@@ -72,7 +72,7 @@ if (-not $compiled) { $hasShort = ([type]$testClass).GetMethod('HasShortName') }
 Yes '  it has one test for a short name' ($null -ne $hasShort)
 if ($hasShort) {
     $short = { param($p) [bool]$hasShort.Invoke($null, @([string]$p)) }
-    $are = @('c:\users\runner~1\appdata\local\temp\x.ps1', 'launcher/obj/AVALON~1/UD3F2A~1.XBQ', 'progra~2', 'scripts/dev/SETUP-~12.PS1', 'a/b~1/c')
+    $are = @('d:\a\_temp\runner~1\x.ps1', 'launcher/obj/AVALON~1/UD3F2A~1.XBQ', 'progra~2', 'scripts/dev/SETUP-~12.PS1', 'a/b~1/c')
     $not = @('launcher/obj/Release/net10.0-windows/win-x64/Avalonia/udkesqkl.xbq~', 'notes~.md', 'a/~1', 'docs/what~ever.md', 'a/b~x/c', 'a/b~1.long/c', '')
     $wrong = @($are | Where-Object { -not (& $short $_) }) + @($not | Where-Object { & $short $_ })
     Yes ('  a short name is a segment shaped like one, and a long name with a ~ is not (' + ($wrong -join ', ') + ')') (-not $wrong.Count)
