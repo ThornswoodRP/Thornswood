@@ -406,8 +406,16 @@ ROLES.append((CLANKER, 0x00E5FF, True, NONE))
 # jail; since #3317 it is one of HOLDS as well.
 OFFICE_HOLDS = list(HOLDS)
 
+# THE HIGH KING (Patrick, 29 Nov 2026, page card q-kingdom-high-king, B): a
+# seat people apply for in #apply-for-a-seat, like a Jarl's, and the head of
+# the Kingdom of Skyrim category. Shown first in the seats of the world,
+# above the Jarls, and nobody on staff may hold it (SEATS).
+HIGH_KING = 'High King'
+ROLES.append((HIGH_KING, 0xF0D27A, True, NONE))
+
 for _h in OFFICE_HOLDS:
     ROLES.append(('Jarl of ' + _h, 0xE0C56A, True, NONE))
+JARLS = tuple('Jarl of ' + _h for _h in OFFICE_HOLDS)
 
 # THE FACTION LEADERS (#3317, Patrick, 22 Oct, page card q-3317-faction-roles,
 # A): one "<faction> Leader" role per named faction, shown in its own group
@@ -442,7 +450,7 @@ def faction_slug(faction):
 for _name in FACTION_LEADERS:
     ROLES.append((_name, 0xD9B45A, True, NONE))
 # The seats of the world: who nobody on staff may also be.
-SEATS = tuple('Jarl of ' + _h for _h in OFFICE_HOLDS) + FACTION_LEADERS
+SEATS = (HIGH_KING,) + JARLS + FACTION_LEADERS
 
 # Made by Discord and by Patreon, so only placed and grouped here (NOT_MADE
 # below): the build sets their member-list group and nothing else of theirs.
@@ -588,6 +596,10 @@ FACTION_STAFF = COUNCIL_ROLES + ('Gamemaster', 'Trial Gamemaster', 'Loremaster')
 #        factionread  its announcements: those read, the Leader and Officers post
 #        factionlead  its leadership: its Leader and Officers, and FACTION_STAFF
 #        factionseats its Leader's panel: the Leader and FACTION_STAFF read
+#        kingdomread  the Kingdom's announcements: Playtester and staff read;
+#                     the High King, every Jarl, the council, Gamemasters and
+#                     Loremasters post
+#        kingdomcourt the Kingdom's court: the High King, every Jarl, HOLD_STAFF
 #        staff        every staff rank talks, invisible to everybody else
 #        staffread    every staff rank reads, the council posts
 #        council      Owner, Co-Owner and the leads, nobody else
@@ -791,7 +803,7 @@ PLAN = [
    dict(kind='text',  name='apply-to-playtest', key='PLAYTEST', mode='membersread',
         topic='How you get into the world. Pick the application below.'),
    dict(kind='text',  name='apply-for-a-seat',  key='SEATS',    mode='membersread',
-        topic='Jarl and Faction Leader, answered in character. Only open seats are listed.'),
+        topic='High King, Jarl and Faction Leader, answered in character. Only open seats are listed.'),
    dict(kind='text',  name='apply-for-staff',   key='JOBS',     mode='membersread',
         topic='Gamemaster, Loremaster, Moderator, Dev and Content Creator.'),
  ]),
@@ -848,6 +860,29 @@ PLAN = [
         topic='Somebody played a blinder. Say so.'),
    dict(kind='text',  name='graveyard',   key='GRAVE',    mode='open',
         topic='They had it coming. Probably.'),
+   # Made by The Infamous Storyteller on 28 Nov 2026 for the laws and the
+   # lore written in the world, and kept here (Patrick, 29 Nov, page card
+   # q-kingdom-lawspeakers, A). Its topic is the one it was given; its tags
+   # are set by hand and the plan leaves them alone.
+   dict(kind='forum', name='lawspeakers-log', mode='open',
+        topic='this forum is for IC documents, namely laws and lore'),
+ ]),
+ # THE KINGDOM OF SKYRIM (Patrick, 29 Nov 2026: "the kingdom category is for
+ # the Kingdom court and stuff"; each hold keeps its own category). Made by
+ # hand on 28 Nov with no permissions, so anybody could see all of it; the
+ # plan keeps its three channels and gives them these, from his page cards
+ # q-kingdom-high-king (B: the High King is a seat) and q-kingdom-stewards
+ # (A: Jarls only in the court):
+ #   announcements  every Playtester and staff read; the High King, every
+ #                  Jarl, the council, Gamemasters and Loremasters post
+ #   the court      the High King, every Jarl, and HOLD_STAFF
+ #   voice          the same as the court
+ ('Kingdom of Skyrim', [
+   dict(kind='text', name='kingdom-announcements', mode='kingdomread',
+        topic='What the High King and the Jarls want all of Skyrim to know. In character.'),
+   dict(kind='text', name='skyrim-court', mode='kingdomcourt',
+        topic='The High King and the Jarls of Skyrim. In character.'),
+   dict(kind='voice', name='Kingdom of Skyrim', mode='kingdomcourt'),
  ]),
 
 ] + [
@@ -1078,6 +1113,7 @@ CATEGORY_MODE = {
     'Roleplay Guide': 'membersread',
     'Out of Character': 'open',
     'In Character': 'open',
+    'Kingdom of Skyrim': 'testersread',
     'Playtesters': 'pathfind',
     'Staff': 'staff',
 }
@@ -1162,12 +1198,14 @@ KEEP = (
     # The release channel and the announcements since 28 Nov 2026, #news and
     # #updates before.
     'updates', 'announcements',
+    # Made by hand on 28 Nov 2026 and kept by Patrick's page cards of 29 Nov.
+    'lawspeakers-log', 'kingdom-announcements', 'skyrim-court', 'Kingdom of Skyrim',
 ) + tuple(
     # The in-world roles (#2551, Patrick, 15 Oct: the office roles go in the
     # never-delete list). Nothing in this script deletes a role today; these
     # are named so that nothing added later ever may. A role holds who is in
     # an office, and deleting one empties that office in the game as well.
-    ['Jarl of ' + _h for _h in OFFICE_HOLDS] + ['Citizen of ' + _h for _h in HOLDS] +
+    [HIGH_KING] + ['Jarl of ' + _h for _h in OFFICE_HOLDS] + ['Citizen of ' + _h for _h in HOLDS] +
     OFFICE_ROLES + list(FACTION_LEADERS) + list(FACTION_MEMBERS) + FACTION_OFFICE_ROLES
 )
 
@@ -1442,6 +1480,11 @@ def mode_audience(mode, hold=None, space=None, faction=None):
         if mode == 'holdcourt':
             return (), HOLD_STAFF + (jarl, steward, court), ()
         return (), HOLD_STAFF + (jarl, guard), ()
+    if mode == 'kingdomread':
+        return (tester, (),
+                (HIGH_KING,) + JARLS + COUNCIL_ROLES + ('Gamemaster', 'Loremaster'))
+    if mode == 'kingdomcourt':
+        return (), HOLD_STAFF + (HIGH_KING,) + JARLS, ()
     if mode in ('faction', 'factionread', 'factionlead', 'factionseats'):
         if faction is None:
             return (), FACTION_STAFF, ()

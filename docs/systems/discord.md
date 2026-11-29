@@ -61,6 +61,7 @@ Holders of Moderator also talk in the Gamemasters space.
 | Content Creator | #D2603F | yes | nothing of its own | the build | Thornswood's own social media and content, not community creators. |
 | Support | #C9B46A | yes | support set | the build | Answers help tickets and playtest applications, and gives Playtester. |
 | Clanker | #00E5FF | yes | nothing of its own | the build | Every bot in the server: Thornswood, Patreon, Jockie Music, DISBOARD and any added later. A build gives it. |
+| High King | #F0D27A | yes | nothing of its own | the build |  |
 | Jarl of Whiterun | #E0C56A | yes | nothing of its own | the build | The seat of Whiterun. Applied for on its own application. |
 | Jarl of Solitude | #E0C56A | yes | nothing of its own | the build | The seat of Solitude. Applied for on its own application. |
 | Jarl of Windhelm | #E0C56A | yes | nothing of its own | the build | The seat of Windhelm. Applied for on its own application. |
@@ -270,7 +271,7 @@ Category mode: membersread.
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
 | #apply-to-playtest | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: How you get into the world. Pick the application below. |
-| #apply-for-a-seat | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Jarl and Faction Leader, answered in character. Only open seats are listed. |
+| #apply-for-a-seat | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: High King, Jarl and Faction Leader, answered in character. Only open seats are listed. |
 | #apply-for-staff | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Gamemaster, Loremaster, Moderator, Dev and Content Creator. |
 
 ### Out of Character
@@ -299,6 +300,17 @@ Category mode: open.
 | #tales | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: What happened out there. One post per story. |
 | #rp-appreciation | text | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: Somebody played a blinder. Say so. |
 | #graveyard | text | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: They had it coming. Probably. |
+| #lawspeakers-log | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: this forum is for IC documents, namely laws and lore |
+
+### Kingdom of Skyrim
+
+Category mode: testersread.
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| #kingdom-announcements | text | kingdomread | everybody on staff, Playtester, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock | the council, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock, Gamemaster, Loremaster | posts: the council, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock, Gamemaster, Loremaster; topic: What the High King and the Jarls want all of Skyrim to know. In character. |
+| #skyrim-court | text | kingdomcourt | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock | topic: The High King and the Jarls of Skyrim. In character. |
+| Kingdom of Skyrim | voice | kingdomcourt | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock |  |
 
 ### Imperial Embassy
 
@@ -725,6 +737,6 @@ Categories retired by the plan, removed by `-Prune` once empty: Help, The Holds,
 
 Channel names the build no longer wants, removed by `-Prune`: tech-help, looking-for-group, off-topic, downloads, links-and-credits, Small Table, The Longhouse, Away, screenshots, clips, bot-commands, The Bannered Mare, The Road, test-these, test-tasks-archive, tickets-and-applications, tickets, seats.
 
-Channels never deleted by anything in the build: announcements, council, council-decisions, dev-test-findings, dev-test-results, dev-test-tasks, general-chat, gm, gm voice, gm-chat, gm-discipline, gm-rules, gm-scene-summaries, gm-suggestions, help voice, jukebox, known-issues, news, play-testing, playtester voice, server-progression-and-economy, staff-announcements, staff-news, staff-updates, suggestions, support, test-findings, test-results, test-tasks, ticket-log, travelers-questions, updates, welcome-travelers.
+Channels never deleted by anything in the build: Kingdom of Skyrim, announcements, council, council-decisions, dev-test-findings, dev-test-results, dev-test-tasks, general-chat, gm, gm voice, gm-chat, gm-discipline, gm-rules, gm-scene-summaries, gm-suggestions, help voice, jukebox, kingdom-announcements, known-issues, lawspeakers-log, news, play-testing, playtester voice, server-progression-and-economy, skyrim-court, staff-announcements, staff-news, staff-updates, suggestions, support, test-findings, test-results, test-tasks, ticket-log, travelers-questions, updates, welcome-travelers.
 
 Roles never deleted: every Jarl, Citizen and office role, and every faction's Leader, member and Officer role.
