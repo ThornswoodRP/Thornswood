@@ -25,7 +25,9 @@ never see it. Voice is how far a spoken word carries, and a colored
 mark above the head while the microphone is open. The wheel is
 animations: eight quick slots in the middle, and every emote in a
 searchable list. Playing one puts its name on the same line as typed
-speech. The number keys 1 to 8 play a slot with the wheel shut. Text
+speech. The number keys 1 to 8 play a slot only while the wheel is
+open; with it shut they are Skyrim's own favourites hotkeys
+([Emotes](emotes.md)). Text
 is what you type. A plain line, a `/me`, a `/do`, a whisper, a shout,
 and an `/ooc` also sit above the head for whoever is close enough to
 read them. Out of character stays in brackets, including there, so a
@@ -63,9 +65,8 @@ server.
 The party cap of 6 is in the server. A friend request, a party
 invite, and a trade offer are answered on the prompt. The wheel's
 eight quick slots, the search, and the sixty emotes are in the
-server. Plain speech in the box is local on the dev voice service,
-same cell, about 57 metres. Left unset, a plain line still goes to
-everybody, which is how the live voice service is left. Text mute,
+server. Plain speech in the box is local on both servers, same cell,
+about 57 metres, as [Chat](chat.md) says. Text mute,
 hiding a name, hiding every name, and the leader's kick, lead, and
 disband are in the server. Staff
 silence is a staff command. It stops their voice, what they type, the
