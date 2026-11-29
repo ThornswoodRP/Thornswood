@@ -357,6 +357,14 @@ foreach (`$t in (Get-ScheduledTask -EA SilentlyContinue)) {
   }
 }
 foreach (`$r in `$roots) {
+  # ONLY A FOLDER A SERVER TASK RUNS IS A SERVER (29 Nov 2026). A deploy
+  # turns the old folder aside with its server-settings.json in it
+  # (C:\Thornswood-Server.prev-<stamp>, C:\Thornswood-Server-Dev.failed-<stamp>),
+  # and the first survey of the full wipe found five of them answering to
+  # dev and main beside the two real servers. No task runs them, and a wipe
+  # that took them would move a copy nobody plays on and call it a server.
+  # So a folder no task runs is said, and left as it is.
+  if (-not `$taskOf.ContainsKey(`$r)) { 'COPY|' + `$r; continue }
   'ROOT|' + `$r
   # Which server this is, as its own settings say (-Server). Settings that
   # cannot be read are said, with why, so -Server never guesses past them.
@@ -365,7 +373,7 @@ foreach (`$r in `$roots) {
   } catch {
     'NAMEERR|' + `$r + '|' + ("`$(`$_.Exception.Message)" -replace '[|\r\n]', ' ')
   }
-  if (`$taskOf.ContainsKey(`$r)) { 'TASK|' + `$r + '|' + `$taskOf[`$r] } else { 'NOTASK|' + `$r }
+  'TASK|' + `$r + '|' + `$taskOf[`$r]
   # A world in MongoDB is counted there; its server keeps no world folder.
   `$w = Get-ThornswoodWorld `$r
   if (`$w.Driver -eq 'mongodb') {
@@ -421,6 +429,7 @@ foreach ($l in $lines) {
   $s = "$l"
   if ($s -eq 'NOROOT') { Die 'No server-settings.json anywhere under C:\ on that machine, so there is no server to wipe.' }
   $bits = $s -split '\|'
+  if ($bits[0] -eq 'COPY') { Say "  left as it is: $($bits[1]), which no scheduled task runs (a deploy's set-aside copy, not a server)" 'DarkGray'; $keep = $false; continue }
   if ($bits[0] -eq 'ROOT') {
     $keep = (-not $Server) -or ($nameOf[$bits[1]] -eq $Server)
     if (-not $keep) { Say "  server at $($bits[1]) is not $Server, so it is left as it is" 'DarkGray'; continue }
@@ -429,7 +438,6 @@ foreach ($l in $lines) {
   switch ($bits[0]) {
     'ROOT'   { $roots += $bits[1]; Say "  server at $($bits[1])" 'DarkGray' }
     'TASK'   { $taskOf[$bits[1]] = $bits[2]; Say ("    run by the '{0}' task" -f $bits[2]) 'DarkGray' }
-    'NOTASK' { Say '    no scheduled task runs out of this folder, so it is moved but not restarted' 'Yellow' }
     'ITEM'  { $items += $bits[1]; Say ("  {0,8:n1} MB  {1}   ({2} file(s))" -f ([int64]$bits[2] / 1MB), $bits[1], $bits[3]) 'Yellow' }
     'CHARS' { Say ("  {0} character record(s) in characters.json" -f $bits[1]) 'Yellow' }
     'LEDGER' { Say ("  merchant ledger: {0} trader(s), {1} with a purse or goods, starts over with none" -f $bits[2], $bits[3]) 'Yellow' }

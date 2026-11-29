@@ -173,8 +173,17 @@ const d={version:2,entries};d.sha256=c.createHash('sha256').update(JSON.stringif
 
     # ---- the survey
     # The survey finds server folders under C:\ on the box; here, under the scratch folder.
-    $out = RunBox ((Fill $survey '').Replace("Get-ChildItem 'C:\'", "Get-ChildItem '" + $T + "'"))
-    Yes 'the survey names the server folder' (@($out | Where-Object { $_ -eq ('ROOT|' + $Root) }).Count -eq 1)
+    # The server's scheduled task, as a stand-in: one task whose action runs
+    # out of the server folder. A deploy's set-aside copy beside it, with its
+    # own server-settings.json, has no task.
+    $copy = Join-Path $T 'Thornswood-Server.prev-20261102-121226'
+    Put (Join-Path $copy 'server-settings.json') '{"thornswoodServer":"main"}'
+    Put (Join-Path $copy 'private\characters.json') '{"who":{"1":{"name":"Z"}}}'
+    $task = "function Get-ScheduledTask { [pscustomobject]@{ TaskName = 'Thornswood Server'; Actions = @([pscustomobject]@{ Execute = 'node'; Arguments = 'dist_back/skymp5-server.js'; WorkingDirectory = '" + $Root + "' }) } }`n"
+    $out = RunBox ($task + (Fill $survey '').Replace("Get-ChildItem 'C:\'", "Get-ChildItem '" + $T + "'"))
+    Yes 'the survey names the server folder its task runs' (@($out | Where-Object { $_ -eq ('ROOT|' + $Root) }).Count -eq 1 -and @($out | Where-Object { $_ -eq ('TASK|' + $Root + '|Thornswood Server') }).Count -eq 1)
+    Yes '  and leaves a deploy''s set-aside copy no task runs, saying so, and counting nothing in it (29 Nov 2026)' (
+        @($out | Where-Object { $_ -eq ('COPY|' + $copy) }).Count -eq 1 -and @($out | Where-Object { $_ -eq ('ROOT|' + $copy) }).Count -eq 0)
     $chars = @($out | Where-Object { $_ -like 'CHARS|*' })
     Yes ('the survey counts the 3 characters in characters.json, and only there (' + ($chars -join ' ') + ')') ($chars.Count -eq 1 -and $chars[0] -eq 'CHARS|3')
     $items = @($out | Where-Object { $_ -like 'ITEM|*' })
