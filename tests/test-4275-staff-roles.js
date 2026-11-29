@@ -46,7 +46,7 @@ function files(dir) {
     const rel = dir + '/' + e.name;
     if (e.isDirectory()) {
       if (!/node_modules|^bot$|^\.git$/.test(e.name) && rel !== 'docs/systems/lists') { out.push(...files(rel)); }
-    } else if (/\.(js|cs|md|py|ps1|axaml)$/.test(e.name) && rel !== 'tests/test-4275-staff-roles.js') { out.push(rel); }
+    } else if (/\.(js|ts|cs|md|py|ps1|axaml)$/.test(e.name) && rel !== 'tests/test-4275-staff-roles.js') { out.push(rel); }
   }
   return out;
 }
@@ -56,6 +56,10 @@ yes('B  no file names the old five as the staff roles (' + all.length + ' files 
 
 const places = [
   ['game/gamemode.js', /staff roles \(access\.dev in site\/config\.example\.json, which folds access\.admin in\)/],
+  ['game/gamemode/seats.ts', /staff roles \(access\.dev in site\/config\.example\.json, which folds access\.admin in\)/],
+  ['game/gamemode/property.ts', /roles \(the access\.dev list in site\/config\.example\.json, by devProfiles/],
+  ['game/gamemode/teleport.ts', /Discord staff roles \(listed in site\/config\.example\.json; #605\)/],
+  ['game/gamemode/staff.ts', /access\.dev roles \(listed in site\/config\.example\.json\) by way of devProfiles/],
   ['game/gamemode.js', /roles \(the access\.dev list in site\/config\.example\.json, by devProfiles/],
   ['game/gamemode.js', /Discord staff roles \(listed in site\/config\.example\.json; #605\)/],
   ['game/gamemode.js', /access\.dev roles \(listed in site\/config\.example\.json\) by way of devProfiles/],
