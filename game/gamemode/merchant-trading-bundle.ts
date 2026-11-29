@@ -2705,8 +2705,7 @@ function createMerchantTrading(deps) {
         sell: sell,
         carried: carried,
         maxSell: canTrade && buy !== null ? Math.min(carried, MAX_COUNT, buy === 0 ? MAX_COUNT : Math.floor(availablePurse / buy)) : 0,
-        stock: count,
-        baseId: held ? held.baseId : null
+        stock: count
       });
       supplyIds.push(resolved.baseId);
     }

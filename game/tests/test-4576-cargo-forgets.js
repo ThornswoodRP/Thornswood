@@ -146,7 +146,8 @@ function world(name, file, register, crates, ships) {
         return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
       },
       set: function (id, k, v) { put(id, k, v); },
-      getDescFromId: function (id) { const c = Object.keys(crates).filter(function (k) { return crates[k].ref === id; })[0]; return c ? crates[c].desc : (Number(id) >>> 0).toString(16) + ':pack-first'; },
+      getDescFromId: function (id) { const c = Object.keys(crates).filter(function (k) { return crates[k].ref === id; })[0]; return c ? crates[c].desc : (id >>> 0).toString(16) + ':Skyrim.esm'; },
+      getIdFromDesc: function (d) { const c = Object.keys(crates).filter(function (k) { return crates[k].desc === d; })[0]; return c ? crates[c].ref : parseInt(String(d).split(':')[0], 16); },
       makeProperty: function () { }
     }
   };
@@ -156,7 +157,7 @@ function world(name, file, register, crates, ships) {
   vm.createContext(box);
   const back = process.cwd();
   function inDir(f) { process.chdir(dir); try { return f(); } finally { process.chdir(back); } }
-  inDir(function () { vm.runInContext('(function () {\n' + fixture + shipsSrc + cartsSrc + '\n})();\n', box, { filename: 'gamemode.js (trade ships and carts)' }); });
+  inDir(function () { vm.runInContext('(function () {\n' + fixture + require('../../tests/fixtures/form-desc-helpers') + shipsSrc + cartsSrc + '\n})();\n', box, { filename: 'gamemode.js (trade ships and carts)' }); });
   return {
     box: box, clock: clock,
     press: function (h, port) { put(X.actor, 'pos', crates[port].pos); return inDir(function () { return h.activated(crates[port].ref, X.actor, 'crate'); }); },
@@ -188,7 +189,7 @@ try {
   }, true);
   const ts = w.box.__thornswoodTradeShips;
   w.press(ts, 'solitude');
-  w.say(ts, '/ship load ship-1 5ace4 0 4 ' + X.actor.toString(16));
+  w.say(ts, '/ship load ship-1 5ace4%3ASkyrim.esm 0 4 ' + X.actor.toString(16));
   w.say(ts, '/ship sail ship-1 windhelm');
   w.clock.now += 91 * MIN; w.fire();
   w.press(ts, 'windhelm');
@@ -198,11 +199,11 @@ try {
   yes('S1 a load delivered whole: line 1 closed, with its two receipts', w.disk().holds['ship-1'].lines['1'].aboard === 0 && was.length === 2);
   w.clock.now = closedAt + 29 * DAY;
   w.press(ts, 'windhelm');
-  w.say(ts, '/ship load ship-1 5ace4 0 1 ' + X.actor.toString(16));
+  w.say(ts, '/ship load ship-1 5ace4%3ASkyrim.esm 0 1 ' + X.actor.toString(16));
   yes('S2 29 days on, a write keeps it', !!w.disk().holds['ship-1'].lines['1'] && was.every(function (k) { return w.disk().receipts[k] === true; }));
   w.clock.now = closedAt + 31 * DAY;
   w.press(ts, 'windhelm');
-  w.say(ts, '/ship load ship-1 5ace4 0 1 ' + X.actor.toString(16));
+  w.say(ts, '/ship load ship-1 5ace4%3ASkyrim.esm 0 1 ' + X.actor.toString(16));
   const d = w.disk();
   yes('S3 31 days on, the next write drops line 1, its outs and its receipts', !d.holds['ship-1'].lines['1'] &&
       !d.holds['ship-1'].outs.some(function (o) { return o.line === 1; }) && was.every(function (k) { return !(k in d.receipts); }));
@@ -229,7 +230,7 @@ try {
   }, false);
   const tc = w.box.__thornswoodTradeCarts;
   w.press(tc, 'whiterun');
-  w.say(tc, '/cart load cart-1 5ace4 0 3 ' + X.actor.toString(16));
+  w.say(tc, '/cart load cart-1 5ace4%3ASkyrim.esm 0 3 ' + X.actor.toString(16));
   w.say(tc, '/cart drive cart-1 riften');
   w.clock.now += 30 * MIN;
   w.press(tc, 'riften');
@@ -240,11 +241,11 @@ try {
   yes('C1 a load driven and collected whole: line 1 closed, with its two receipts', w.disk().holds['cart-1'].lines['1'].aboard === 0 && was.length === 2);
   w.clock.now = closedAt + 29 * DAY;
   w.press(tc, 'riften');
-  w.say(tc, '/cart load cart-1 5ace4 0 1 ' + X.actor.toString(16));
+  w.say(tc, '/cart load cart-1 5ace4%3ASkyrim.esm 0 1 ' + X.actor.toString(16));
   yes('C2 29 days on, a write keeps it', !!w.disk().holds['cart-1'].lines['1'] && was.every(function (k) { return w.disk().receipts[k] === true; }));
   w.clock.now = closedAt + 31 * DAY;
   w.press(tc, 'riften');
-  w.say(tc, '/cart load cart-1 5ace4 0 1 ' + X.actor.toString(16));
+  w.say(tc, '/cart load cart-1 5ace4%3ASkyrim.esm 0 1 ' + X.actor.toString(16));
   const d = w.disk();
   yes('C3 31 days on, the next write drops line 1, its outs and its receipts', !d.holds['cart-1'].lines['1'] &&
       !d.holds['cart-1'].outs.some(function (o) { return o.line === 1; }) && was.every(function (k) { return !(k in d.receipts); }));
