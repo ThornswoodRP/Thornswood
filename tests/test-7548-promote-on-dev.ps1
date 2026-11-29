@@ -1,0 +1,169 @@
+<#
+  test-7548-promote-on-dev.ps1
+
+      pwsh -NoProfile -File .\tests\test-7548-promote-on-dev.ps1
+
+  Issue #7548. promote-main.yml started only by hand, so a build Dev ran
+  reached main only when somebody remembered to start its promotion: on
+  29 Nov 2026 build-1.3.146, with a tester's fix, ran on Dev at 11:08 AM MT
+  and nothing was started for it. .github/workflows/promote-on-dev.yml now
+  starts it when the box marks a Dev Deployment of a build Release a success.
+
+  This takes the workflow's own step script out of the file and runs it in a
+  child pwsh, with a stand-in for gh that answers from a table and writes
+  down every call it is given, and the event file GitHub would write. It
+  holds:
+    1. a Dev Deployment of build-1.3.146, with Main on build-1.3.144 and no
+       promotion of it, starts promote-main.yml on main with that tag, and
+       nothing else is written;
+    2. Main on that build or a newer one starts nothing;
+    3. a promotion of that build started before, whatever it ended in (a
+       rejected one too), starts nothing again;
+    4. a newer build's promotion waiting or running starts nothing;
+    5. an older promotion this workflow started that waits for approval is
+       cancelled before the new one starts; one somebody started by hand is
+       left as it is;
+    6. a Deployment naming no build-1.3.<n> Release starts nothing;
+    7. a read gh refuses stops the step red, starting nothing;
+  and, from the file: it runs on deployment_status only for a success on Dev
+  whose payload names a Release, its job holds actions write and deployments
+  read and nothing else, and promote-main.yml still takes only
+  workflow_dispatch, the only kind of run the deploy agent applies.
+  Red before #7548: the workflow was not there.
+#>
+[CmdletBinding()]
+param()
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = 'Stop'
+$Here = $PSScriptRoot
+if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
+$Repo = Split-Path -Parent $Here
+
+$script:pass = 0
+$script:fail = 0
+function Yes([string]$what, [bool]$cond) {
+    if ($cond) { $script:pass++; Write-Host "PASS  $what" }
+    else { $script:fail++; Write-Host "FAIL  $what" }
+}
+
+$wf = Join-Path $Repo '.github/workflows/promote-on-dev.yml'
+if (-not (Test-Path -LiteralPath $wf)) { Write-Host 'FAIL  .github/workflows/promote-on-dev.yml is there'; Write-Host '0 passed, 1 failed'; exit 1 }
+$text = (Get-Content -Raw -LiteralPath $wf) -replace "`r`n", "`n"
+$lines = $text -split "`n"
+
+# ---- the file ---------------------------------------------------------------
+$on = [regex]::Match($text, '(?ms)^on:\n(.*?)^\S').Groups[1].Value
+Yes 'it starts on deployment_status and nothing else' (($on -replace '\s', '') -eq 'deployment_status:')
+$if = [regex]::Match($text, '(?ms)^    if: >-\n(.*?)\n    runs-on').Groups[1].Value
+Yes '  only for a success' ($if -match "deployment_status\.state == 'success'")
+Yes '  only on Dev' ($if -match "deployment\.environment == 'Dev'")
+Yes '  only when the payload names a Release' ($if -match "deployment\.payload\.release != ''")
+$perm = [regex]::Match($text, '(?m)^    permissions:\n((?:      \S[^\n]*\n)+)').Groups[1].Value
+$scopes = @($perm -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { $_.Trim() } | Sort-Object)
+Yes "its job holds actions write and deployments read only ($($scopes -join ', '))" (($scopes -join ',') -eq 'actions: write,deployments: read')
+Yes 'it runs no action and checks nothing out' ($text -notmatch '(?m)^\s*-?\s*uses:')
+$pm = (Get-Content -Raw -LiteralPath (Join-Path $Repo '.github/workflows/promote-main.yml')) -replace "`r`n", "`n"
+$pmOn = [regex]::Match($pm, '(?ms)^on:\n(.*?)^\S').Groups[1].Value
+Yes 'promote-main.yml still takes only workflow_dispatch, the run the agent applies' ($pmOn -match 'workflow_dispatch:' -and $pmOn -notmatch 'deployment_status|push:|schedule:')
+$agent = Get-Content -Raw -LiteralPath (Join-Path $Repo 'tools/DeployAgent/Agent.cs')
+Yes '  and the agent still asks for a workflow_dispatch run on main' ($agent -match 'r\.HeadBranch != "main" \|\| r\.Event != "workflow_dispatch"')
+
+# ---- the step script ----------------------------------------------------------
+$at = -1
+for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^        run: \|\s*$') { $at = $i; break } }
+$body = New-Object System.Collections.Generic.List[string]
+for ($i = $at + 1; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match '^\s*$') { $body.Add(''); continue }
+    if ($lines[$i] -notmatch '^          ') { break }
+    $body.Add($lines[$i].Substring(10))
+}
+Yes 'the step script is found' ($at -gt 0 -and $body.Count -gt 20)
+
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ("tw-7548-" + [guid]::NewGuid().ToString('N').Substring(0, 8))
+New-Item -ItemType Directory -Path $scratch | Out-Null
+
+# The stand-in for gh: answers GETs from $env:FAKE_TABLE (path -> JSON text,
+# or "!" for a refusal), and writes every call down in $env:FAKE_CALLS.
+$stand = @'
+function gh {
+    $a = @($args)
+    Add-Content -LiteralPath $env:FAKE_CALLS -Value ($a -join ' ')
+    $table = Get-Content -Raw -LiteralPath $env:FAKE_TABLE | ConvertFrom-Json -AsHashtable
+    if ($a[0] -eq 'api' -and $a[1] -eq '-X') { $global:LASTEXITCODE = 0; return '{}' }
+    $path = [string]$a[1]
+    if ($table.ContainsKey($path) -and $table[$path] -ne '!') { $global:LASTEXITCODE = 0; return [string]$table[$path] }
+    $global:LASTEXITCODE = 1; return 'refused'
+}
+'@
+$script = Join-Path $scratch 'step.ps1'
+Set-Content -LiteralPath $script -Value ($stand + "`n" + ($body -join "`n")) -Encoding utf8
+
+$R = 'ThornswoodRP/Thornswood'
+function Dep([int]$id, [string]$release) { [ordered]@{ id = $id; payload = $(if ($release) { [ordered]@{ release = $release } } else { '' }) } }
+function Run-Of([int]$id, [string]$tag, [string]$status, [string]$conclusion, [string]$by) {
+    [ordered]@{ id = $id; display_title = "Promote $tag to main"; status = $status; conclusion = $conclusion; html_url = "https://example.invalid/runs/$id"; triggering_actor = [ordered]@{ login = $by } }
+}
+function Case([string]$name, [string]$tag, $mainDeps, [hashtable]$statuses, $runs, [hashtable]$refuse = @{}) {
+    $table = @{}
+    $table["repos/$R/deployments?environment=Main&per_page=30"] = (ConvertTo-Json -InputObject @($mainDeps) -Depth 6 -Compress)
+    foreach ($k in $statuses.Keys) { $table["repos/$R/deployments/$k/statuses?per_page=1"] = (ConvertTo-Json -InputObject @([ordered]@{ state = $statuses[$k] }) -Compress) }
+    $table["repos/$R/actions/workflows/promote-main.yml/runs?per_page=50"] = (ConvertTo-Json -InputObject ([ordered]@{ workflow_runs = @($runs) }) -Depth 6 -Compress)
+    foreach ($k in $refuse.Keys) { $table[$k] = '!' }
+    $dir = Join-Path $scratch $name
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    $tablePath = Join-Path $dir 'table.json'
+    ConvertTo-Json -InputObject $table -Depth 3 | Set-Content -LiteralPath $tablePath -Encoding utf8
+    $eventPath = Join-Path $dir 'event.json'
+    ConvertTo-Json -InputObject ([ordered]@{ deployment = (Dep 900 $tag); deployment_status = [ordered]@{ state = 'success' } }) -Depth 6 | Set-Content -LiteralPath $eventPath -Encoding utf8
+    $calls = Join-Path $dir 'calls.txt'
+    Set-Content -LiteralPath $calls -Value '' -NoNewline
+    $env:FAKE_TABLE = $tablePath; $env:FAKE_CALLS = $calls
+    $env:GITHUB_EVENT_PATH = $eventPath; $env:GITHUB_REPOSITORY = $R
+    $env:GITHUB_STEP_SUMMARY = Join-Path $dir 'summary.md'
+    $out = & pwsh -NoProfile -NonInteractive -File $script 2>&1 | Out-String
+    $code = $LASTEXITCODE
+    $writes = @(Get-Content -LiteralPath $calls | Where-Object { $_ -match '^api -X ' })
+    [pscustomobject]@{ Out = $out; Code = $code; Writes = $writes }
+}
+$dispatch = "api -X POST repos/$R/actions/workflows/promote-main.yml/dispatches -f ref=main -f inputs[tag]=build-1.3.146"
+
+try {
+    $mainOld = @((Dep 11 ''), (Dep 10 'build-1.3.144'))
+    $c = Case 'start' 'build-1.3.146' $mainOld @{ 10 = 'success' } @((Run-Of 1 'build-1.3.144' 'completed' 'success' 'EvilPatrick06'))
+    Yes '1. Main on build-1.3.144 and no promotion of 1.3.146: promote-main.yml is started on main with it' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+    Yes '   and the step says so' ($c.Out -match 'Started promote-main\.yml for \*\*build-1\.3\.146\*\*')
+
+    $c = Case 'same' 'build-1.3.146' @((Dep 10 'build-1.3.146')) @{ 10 = 'success' } @()
+    Yes '2. Main runs build-1.3.146 already: nothing is started' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'Main runs build-1\.3\.146 already')
+    $c = Case 'newer' 'build-1.3.146' @((Dep 10 'build-1.3.150')) @{ 10 = 'success' } @()
+    Yes '   Main runs a newer build: nothing is started' ($c.Code -eq 0 -and $c.Writes.Count -eq 0)
+    $c = Case 'failed-main' 'build-1.3.146' @((Dep 12 'build-1.3.150'), (Dep 10 'build-1.3.144')) @{ 12 = 'failure'; 10 = 'success' } @()
+    Yes '   a newer Main Deployment that failed is not what Main runs: it is started' ($c.Code -eq 0 -and $c.Writes.Count -eq 1 -and $c.Writes[0] -eq $dispatch)
+
+    $c = Case 'before' 'build-1.3.146' $mainOld @{ 10 = 'success' } @((Run-Of 5 'build-1.3.146' 'completed' 'failure' 'EvilPatrick06'))
+    Yes '3. a promotion of build-1.3.146 that ended (rejected) is not asked again' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'was started before')
+    $c = Case 'waiting-same' 'build-1.3.146' $mainOld @{ 10 = 'success' } @((Run-Of 5 'build-1.3.146' 'waiting' '' 'thornswood-bramble[bot]'))
+    Yes '   one waiting for approval is not started twice' ($c.Code -eq 0 -and $c.Writes.Count -eq 0)
+
+    $c = Case 'newer-run' 'build-1.3.146' $mainOld @{ 10 = 'success' } @((Run-Of 6 'build-1.3.147' 'waiting' '' 'github-actions[bot]'))
+    Yes '4. a newer build waiting for approval: nothing is started or cancelled' ($c.Code -eq 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'newer build-1\.3\.147')
+
+    $c = Case 'cancel' 'build-1.3.146' $mainOld @{ 10 = 'success' } @((Run-Of 7 'build-1.3.145' 'waiting' '' 'github-actions[bot]'), (Run-Of 8 'build-1.3.143' 'waiting' '' 'EvilPatrick06'))
+    Yes '5. an older promotion this workflow started that waits is cancelled, then 1.3.146 is started' ($c.Code -eq 0 -and $c.Writes.Count -eq 2 -and $c.Writes[0] -eq "api -X POST repos/$R/actions/runs/7/cancel" -and $c.Writes[1] -eq $dispatch)
+    Yes '   one started by hand is left as it is' (-not ($c.Writes -match 'runs/8/cancel'))
+
+    $c = Case 'odd-tag' 'build-20261103.2' $mainOld @{ 10 = 'success' } @()
+    Yes '6. a Deployment of no build-1.3.<n> Release starts nothing' ($c.Code -eq 0 -and $c.Writes.Count -eq 0)
+
+    $c = Case 'refused' 'build-1.3.146' $mainOld @{ 10 = 'success' } @() @{ "repos/$R/actions/workflows/promote-main.yml/runs?per_page=50" = $true }
+    Yes '7. the runs cannot be read: the step is red and starts nothing' ($c.Code -ne 0 -and $c.Writes.Count -eq 0 -and $c.Out -match 'could not be read')
+    $c = Case 'refused-main' 'build-1.3.146' $mainOld @{ 10 = 'success' } @() @{ "repos/$R/deployments?environment=Main&per_page=30" = $true }
+    Yes '   the Main Deployments cannot be read: red, nothing started' ($c.Code -ne 0 -and $c.Writes.Count -eq 0)
+}
+finally {
+    Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host "$($script:pass) passed, $($script:fail) failed"
+if ($script:fail -gt 0) { exit 1 }

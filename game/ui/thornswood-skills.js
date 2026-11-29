@@ -165,7 +165,8 @@
 
     property: [ { name, mine: <bool>, locked, keyed, master (#2254), b, by,
                   rent: { amount, every, owed } | null, before, owes (#3893),
-                  sleep: [ { pid, name } ], farm, days, reach } ]
+                  sleep: [ { pid, name } ], farm, days, reach,
+                  upkeep: { missed, asks, hours, wood, mendSeconds, mending } | null } ]
       The property page (#1637, #1603), sent once somebody holds a building
       or a farm or carries a key to one, and left out otherwise: the page is
       drawn from whether this arrived. mine is a place you hold, b is its
@@ -174,6 +175,10 @@
       A farm row has farm, days and reach and nothing else. owes is rent
       still owed on a place you no longer hold, and before the same on one
       you hold again (#3893); a row with owes and no key is that alone.
+      upkeep is the weekly upkeep of a place you hold (#4564): hours until
+      it falls due, asks once it may be met, missed while it is in
+      disrepair, and mending while a minute of mending runs. Keep it up
+      sends '/upkeep wood <b>' and Mend '/upkeep mend <b>'.
 
     body: { food, drink, rest, temp, foodBand, drinkBand, restBand, tempBand,
             resting, place, roof, night, fireAway, fireWorth, tempTarget,
@@ -2517,6 +2522,7 @@
                     : (r.locked ? 'Your key opens the door.'
                                 : 'It is not locked, so your key is not needed yet.')) +
           (r.owes ? ' ' + owesLine(r.owes) : '')));
+      if (r.mine) drawUpkeep(card, r);
       if (r.mine) drawGuests(card, r);
       wrap.appendChild(card);
     });
@@ -2535,6 +2541,54 @@
     var owed = Number(rent.owed) || 0;
     return ' Rent is ' + (Number(rent.amount) || 0) + ' gold every ' + (Number(rent.every) || 7) +
       ' days, ' + (owed ? owed + ' gold owed now.' : 'and nothing is owed now.');
+  }
+
+  /*
+    THE WEEKLY UPKEEP OF A PLACE YOU HOLD (#4564). Patrick, 22 Oct and
+    13 Nov: every week, 2 Firewood or a minute of mending inside, and a
+    week missed leaves its beds resting you at 50 until it is met; the
+    claim stays. The line says where it stands, and while it asks, Keep it
+    up and Mend send '/upkeep wood <b>' and '/upkeep mend <b>'. The server
+    checks that you are inside and that it is yours.
+  */
+  function upkeepHours(h) {
+    h = Number(h) || 0;
+    if (h < 1) return 'less than an hour';
+    if (h < 24) return h + (h === 1 ? ' hour' : ' hours');
+    var d = Math.round(h / 24);
+    return d + (d === 1 ? ' day' : ' days');
+  }
+
+  function drawUpkeep(card, r) {
+    var u = r.upkeep;
+    if (!u || typeof u !== 'object') return;
+    var wood = Number(u.wood) || 2;
+    var desc = u.missed
+      ? 'In disrepair: its upkeep was not met, so its beds rest you at 50 instead of 80 until it is. The claim stays yours.'
+      : (u.asks ? 'Its upkeep for the week falls due in ' + upkeepHours(u.hours) + '.'
+                : 'Kept up for ' + upkeepHours(u.hours) + ' more.');
+    if (u.asks || u.missed) {
+      desc += ' Inside, keep it up with ' + wood + ' Firewood or a minute of mending.';
+    }
+    if (u.mending) desc += ' You are mending it now: stay inside until the minute is up.';
+    card.appendChild(el('div', 'inn', desc));
+    if (!(u.asks || u.missed) || u.mending) return;
+    var row = el('div', 'guest');
+    function button(label, title, how) {
+      var b = el('span', 'act', label);
+      b.title = title;
+      b.onclick = function (ev) {
+        ev.stopPropagation();
+        var line = '/upkeep ' + how + ' ' + String(r.b || '');
+        if (window.thornswoodNet && window.thornswoodNet.say) {
+          window.thornswoodNet.say(line);
+        }
+      };
+      row.appendChild(b);
+    }
+    button('Keep it up', 'Use ' + wood + ' Firewood from your pack to keep ' + String(r.name || 'this place') + ' up for a week', 'wood');
+    button('Mend', 'Spend a minute mending inside ' + String(r.name || 'this place') + ' to keep it up for a week', 'mend');
+    card.appendChild(row);
   }
 
   /* Who may sleep in a place you hold tonight, and a Stop for each. */

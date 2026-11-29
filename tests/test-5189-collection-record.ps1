@@ -298,7 +298,8 @@ try {
     Yes 'S6 the change reads as a line each' ((@(Format-CollectionChangeSet $cs) -join "`n") -match 'add mod 5 file 50: E\.esp after C\.esp' -and (@(Format-CollectionChangeSet $cs) -join "`n") -match 'move mod 2 to file 21, dropping its patch of B\.esp')
     $rec2 = [pscustomobject]@{ mods = @($rec.mods | Where-Object { -not ($_.modId -eq 4 -and $_.fileId -eq 41) } | ForEach-Object { if ($_.modId -eq 2) { [pscustomobject]@{ modId = 2; fileId = 20; name = 'two'; plugins = @('B.esp'); dropPatch = @('B.esp') } } else { $_ } }); plugins = $rec.plugins }
     $cs2 = Get-CollectionChangeSet $rec2 $pubJson
-    Yes 'S7 one of a mod''s two files taken out is refused' (@($cs2.Problems | Where-Object { $_ -match 'keeps its others' }).Count -eq 1) (@($cs2.Problems) -join ' | ')
+    Yes 'S7 one of a mod''s two files taken out is -RemoveFile, and the mod is not taken out (#7524)' ((@($cs2.RemoveFile) -join ',') -eq '41' -and -not @($cs2.Remove | Where-Object { $_ -eq 4 }).Count -and -not @($cs2.Problems | Where-Object { $_ -match 'mod 4\b' }).Count -and -not $cs2.Empty) (@($cs2.Problems) -join ' | ')
+    Yes '   and it reads as a line' ((@(Format-CollectionChangeSet $cs2) -join "`n") -match 'take file 41 out, keeping its mod''s other files')
     Yes 'S8 a dropPatch on a file that does not move is refused' (@($cs2.Problems | Where-Object { $_ -match 'names dropPatch and its file does not move' }).Count -eq 1) (@($cs2.Problems) -join ' | ')
     $same = [pscustomobject]@{ mods = @($pubJson.mods | ForEach-Object { [pscustomobject]@{ modId = $_.source.modId; fileId = $_.source.fileId; name = $_.name; plugins = @() } }); plugins = @([pscustomobject]@{ name = 'B.esp'; after = @('A.esm') }, [pscustomobject]@{ name = 'C.esp'; after = @('B.esp') }) }
     Yes 'S9 a record that is the published revision asks for nothing' ((Get-CollectionChangeSet $same $pubJson).Empty)

@@ -1080,9 +1080,12 @@ foreach ($a in $answerSet) {
 # the archive's own copy: the archive downloaded and held to the revision, its
 # installer run with the answers the entry carries (THE FILES A PATCHED MOD
 # INSTALLS; for a mod taken out that carries no list, TAKING A MOD OUT).
-function Get-EntryFiles($e) {
+# -Remove reads a dinput entry too (#7524, Engine Fixes' preloader): its
+# list only says which plugins it brings, which nexus-collection.js finds
+# under its Data folder, and is never written into the revision.
+function Get-EntryFiles($e, [switch]$ForRemove) {
   $type = if ($e.details -and $e.details.PSObject.Properties['type']) { [string]$e.details.type } else { '' }
-  if ($type) { Die ($e.name + ' is mod type "' + $type + '", which Install-NexusRevision.ps1 does not lay out, so its files cannot be checked.') }
+  if ($type -and -not ($ForRemove -and $type -eq 'dinput')) { Die ($e.name + ' is mod type "' + $type + '", which Install-NexusRevision.ps1 does not lay out, so its files cannot be checked.') }
   $fid = [string]$e.source.fileId
   $got = Step { Get-NexusFileArchive $Game $fid (Join-Path $scratch 'replicate') }
   if ($got.Size -ne [long]$e.source.fileSize -or $got.Md5Hex -ne [string]$e.source.md5) { Die ('The download of ' + $e.name + ' is ' + $got.Size + ' bytes, md5 ' + $got.Md5Hex + ', and revision ' + $BaseRevision + ' says ' + $e.source.fileSize + ' bytes, md5 ' + $e.source.md5 + '.') }
@@ -1122,7 +1125,7 @@ foreach ($rmv in $removals) {
     # reads one (#4511: MCM Recorder carried no list).
     $e = $hits[0]
     if (-not ($e.PSObject.Properties['hashes'] -and @($e.hashes).Count) -and -not ($e.PSObject.Properties['patches'] -and $e.patches)) {
-      $ef = Get-EntryFiles $e
+      $ef = Get-EntryFiles $e -ForRemove
       $rm.hashes = [object[]]@($ef.Hashes)
       $pl = @($ef.Hashes | Where-Object { [string]$_.path -match '^[^\\/]+\.es[mpl]$' } | ForEach-Object { [string]$_.path })
       Say ('    it carries no list of its files; its ' + $ef.Installer + ' installer puts ' + @($ef.Hashes).Count + ' in its folder, plugins: ' + $(if ($pl.Count) { $pl -join ', ' } else { 'none' })) 'DarkGray'

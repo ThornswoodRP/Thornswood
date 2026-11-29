@@ -450,7 +450,8 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
 
   // And the page draws them.
   const parts = ['function propertyRows() {', 'function drawProperty() {', 'function rentLine(rent) {',
-                 'function drawGuests(card, r) {', 'function el(tag, cls, text) {']
+                 'function drawGuests(card, r) {', 'function upkeepHours(h) {', 'function drawUpkeep(card, r) {',
+                 'function el(tag, cls, text) {']
     .map(function (f) { return liftFrom(skills, f, '  '); });
   yes('the page\'s pieces are in thornswood-skills.js', parts.every(Boolean));
   if (parts.every(Boolean)) {
