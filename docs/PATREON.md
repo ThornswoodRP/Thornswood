@@ -65,7 +65,7 @@ Keeps the lights on. You get the Milk Drinker role in Discord, a patron colour o
 Talos Worshiper, $7:
 
 ```
-Everything in Milk Drinker, plus a place on the priority line when the server is full, priority on support tickets, and the patron channels where things get shown off before they ship. You get a say in what gets built next.
+Everything in Milk Drinker, plus a place on the priority line when the server is full, and priority on support tickets.
 ```
 
 Thalmor Boot-Licker, $15:
