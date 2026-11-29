@@ -192,6 +192,22 @@ namespace Thornswood
             if (cannot != null)
             {
                 stuck = true;
+                // Two drives is the one refusal Fix can put right itself: it
+                // moves Thornswood onto the drive Vortex uses (InstallMove).
+                string drive = "";
+                try { drive = OwnGame.DriveToFollow(cfg, src); }
+                catch (Exception ex) { Swallow.Note("Upkeep.Folder, the drive Vortex uses", ex); }
+                if (drive.Length > 0 && InstallMove.CanMove)
+                {
+                    string to = InstallMove.Target(drive);
+                    var move = Issue.Of(IssueKind.MoveDrive, OwnGame.BehindWords(src) + " It cannot be brought up to date from " + Paths.Root +
+                        ": a hard link cannot cross a drive, and Vortex keeps the collection on " + drive + ".",
+                        "Fix moves Thornswood to " + to + ", on " + drive + ", and makes its own Skyrim folder there; your settings and Discord sign-in go with it, the launcher restarts, and the old folder is removed once the new one is made.",
+                        "Press Fix on Diagnostics.", true);
+                    move.MoveTo = to;
+                    l.Add(move);
+                    return true;
+                }
                 l.Add(Issue.Of(IssueKind.Behind, OwnGame.BehindWords(src) + " It cannot be brought up to date: " + cannot, null,
                     "Fix cannot do this: do what that says, then press Scan, and the folder is brought up to date.", true));
                 return true;

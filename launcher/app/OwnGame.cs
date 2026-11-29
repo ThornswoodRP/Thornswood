@@ -490,7 +490,7 @@ namespace Thornswood
             // server's collection there would win over the folder that holds
             // Thornswood's (#6229).
             string why = null, found = "";
-            try { found = Find(out why); }
+            try { found = Find(ShippedPlugins(), out why); }
             catch (Exception ex) { Swallow.Note("OwnGame.DeploysInto, looking through Steam's libraries for Vortex's folder", ex); }
             if (found.Length > 0)
             {
@@ -528,9 +528,8 @@ namespace Thornswood
         /// was being rewritten, and the refresh then found 67 of Thornswood's
         /// 100 plugins missing from the other server's folder. See Choose.
         /// </summary>
-        static string Find(out string why)
+        static string Find(List<string> want, out string why)
         {
-            List<string> want = ShippedPlugins();
             var looked = new List<DeployRecord>();
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string lib in Steam.Libraries())
@@ -551,6 +550,29 @@ namespace Thornswood
                 }
             }
             return Choose(looked, want.Count, out why);
+        }
+
+        /// <summary>
+        /// For the install window, before there is an install: the folder in
+        /// Steam's libraries Vortex deploys into, found as Find finds it with
+        /// no shipped list yet (every readable record holds it, the Steam copy
+        /// first, then the newest), or "" when none is found. The drive
+        /// Thornswood has to go on is this folder's, not the first Steam copy
+        /// of Skyrim's: on 29 November a tester whose Skyrim and Vortex are on
+        /// D: had Thornswood in C:\Thornswood, the window's answer when the
+        /// first Steam copy it finds is an old one on C:, and Thornswood's own
+        /// folder could not follow Vortex to D: (InstallWindow, InstallMove).
+        /// </summary>
+        public static string VortexFolderAtInstall()
+        {
+            string why;
+            try { return Find(new List<string>(), out why); }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+            {
+                // The install window then starts on the first Steam copy's drive, as before.
+                Swallow.Note("OwnGame.VortexFolderAtInstall", ex);
+                return "";
+            }
         }
 
         /// <summary>
@@ -1573,6 +1595,30 @@ namespace Thornswood
             if (!string.IsNullOrEmpty(src) && from.Length > 0 && !string.Equals(from.TrimEnd('\\'), src.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
                 return "Vortex deploys into " + src + " now, and Thornswood's own Skyrim folder holds what Vortex deployed into " + from + ", so the folder is behind the collection.";
             return "Vortex has deployed since Thornswood's own Skyrim folder was last brought up to date, so the folder is behind the collection.";
+        }
+
+        /// <summary>
+        /// The drive Thornswood has to move to so its own folder can follow
+        /// Vortex into <paramref name="src"/>, as "D:", or "" when moving it
+        /// would not be enough or is not needed. The folders the links go to
+        /// are the ones WhyNot holds to Thornswood's drive at its end: the
+        /// folder Vortex deploys into once the folder is made (the Steam copy
+        /// the game is taken from before that) and every folder Vortex keeps
+        /// its mods in. Only when they are all on one drive, and that is not
+        /// Thornswood's, does moving Thornswood there put them together, and
+        /// then Fix does it (InstallMove, 29 November).
+        /// </summary>
+        public static string DriveToFollow(Config cfg, string src)
+        {
+            if (string.IsNullOrEmpty(src) || IsMods(src) || !HasRecord(src)) return "";
+            string game = GameFor(src);
+            bool apart = !SameFolder(game, src);
+            var folders = new List<string> { Active ? src : game };
+            if (apart || Active) folders.AddRange(Staged(src).Staging);
+            string drive = Volume(folders[0]);
+            if (drive.Length == 0) return "";
+            foreach (string f in folders) if (!SameVolume(f, drive + "\\")) return "";
+            return SameVolume(drive + "\\", Paths.Root) ? "" : drive;
         }
 
         static bool Due(string src)

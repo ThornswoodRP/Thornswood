@@ -44,6 +44,8 @@ namespace Thornswood
         // folder is made from it, so the plugins Run finds missing are not a
         // reason to grey Fix out while this is on the list.
         public string VortexFolder;
+        // The folder Fix moves Thornswood to, for a MoveDrive issue.
+        public string MoveTo;
         // In the manifest's light list rather than its mods: one of our own
         // light plugins (#2627).
         public bool WantLight;
@@ -98,6 +100,9 @@ namespace Thornswood
         public const string Update = "update";
         public const string UpdateCheck = "update-check";
         public const string Behind = "behind-vortex";
+        // Behind, and it can follow Vortex only from Vortex's drive: Fix
+        // moves Thornswood there (InstallMove, 29 November).
+        public const string MoveDrive = "move-to-vortex-drive";
         public const string VortexInto = "vortex-into-thornswood";
         public const string Lost = "lost-vortex";
         public const string OursLost = "lost-ours";
