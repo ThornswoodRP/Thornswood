@@ -18,8 +18,9 @@ evening, and it is what pays the work bonus. The person who opened
 it leads it. A trade is two people and what they are holding. A
 friend request, a party invite, and a trade offer are answered on a
 prompt, with Accept and Refuse, and the offer stands for 45 seconds.
-A journal is yours until you share a page with a friend, including
-one who is not online. They see that page while you are online. A faction
+A journal is yours until you share a page or the whole journal with a
+friend, including one who is not online. They see what you shared while
+you are online. A faction
 or a business is a second tab on that same panel, and most people
 never see it. Voice is how far a spoken word carries, and a colored
 mark above the head while the microphone is open. The wheel is
