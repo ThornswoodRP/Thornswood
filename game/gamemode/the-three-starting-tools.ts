@@ -680,11 +680,12 @@ function pickedScript() {
     '    if (st.thornswoodPickedAt === v.at) { return; }',
     '    st.thornswoodPickedAt = v.at;',
     '    var sp = ctx.sp;',
-    '    var ref = sp.ObjectReference.from(sp.Game.getFormEx(v.ref));',
+    '    var formOf = ' + clientFormOfDesc() + ';',
+    '    var ref = sp.ObjectReference.from(formOf(sp, v.ref));',
     '    if (!ref || ref.isHarvested()) { return; }',
     '    ref.setHarvested(true);',
     '    ref.disable(false).then(function () {',
-    '      var again = sp.ObjectReference.from(sp.Game.getFormEx(v.ref));',
+    '      var again = sp.ObjectReference.from(formOf(sp, v.ref));',
     '      if (again) { again.enable(false); }',
     '    });',
     '  } catch (e) { }',
@@ -695,7 +696,9 @@ function pickedScript() {
 /** Empty this plant on the presser's machine. See PICKED_PROPERTY. */
 function showPicked(actorId, refrId) {
   if (!actorId || !refrId) { return; }
-  try { mp.set(actorId, PICKED_PROPERTY, { ref: refrId, at: Date.now() }); } catch (e) {
+  var ref = descOfForm(refrId);   // by plugin, never the raw id (#6245)
+  if (!ref) { return; }
+  try { mp.set(actorId, PICKED_PROPERTY, { ref: ref, at: Date.now() }); } catch (e) {
     log('could not show', refrId.toString(16), 'picked to', actorId.toString(16) + ':', e);
   }
 }
@@ -950,6 +953,7 @@ function swingScript() {
     '    if (!fresh && st.thornswoodSwingSheathing !== v.at) { return; }',
     '    st.thornswoodSwingAt = v.at;',
     '    var sp = ctx.sp;',
+    '    var formOf = ' + clientFormOfDesc() + ';',
     '    var pc = sp.Game.getPlayer();',
     '    if (!pc) { return; }',
     /*
@@ -966,11 +970,11 @@ function swingScript() {
     '    if (v.end) {',
     '      try { sp.Debug.sendAnimationEvent(pc, v.stop); } catch (e) { }',
     '      try { if (v.free) { sp.Debug.sendAnimationEvent(pc, v.free); } } catch (e) { }',
-    '      var restore = (v.tool && st.thornswoodSwingHadTool === v.tool) ? v.tool : 0;',
-    '      st.thornswoodSwingHadTool = 0;',
+    '      var restore = (v.tool && st.thornswoodSwingHadTool === v.tool) ? v.tool : "";',
+    '      st.thornswoodSwingHadTool = "";',
     '      if (restore) {',
     '        try {',
-    '          var back = sp.Form.from(sp.Game.getFormEx(restore));',
+    '          var back = sp.Form.from(formOf(sp, restore));',
     '          if (back) { pc.equipItem(back, false, true); }',
     '        } catch (e) { }',
     '      }',
@@ -1015,14 +1019,14 @@ function swingScript() {
     '      try {',
     '    if (v.tool) {',
     '      try {',
-    '        var it = sp.Form.from(sp.Game.getFormEx(v.tool));',
+    '        var it = sp.Form.from(formOf(sp, v.tool));',
     '        if (it) {',
     '          var had = false;',
     '          try {',
     '            var ac = sp.Actor.from(pc);',
     '            if (ac) { had = !!ac.isEquipped(it); }',
     '          } catch (e2) { had = false; }',
-    '          st.thornswoodSwingHadTool = had ? v.tool : 0;',
+    '          st.thornswoodSwingHadTool = had ? v.tool : "";',
     '          if (had) { pc.unequipItem(it, false, true); }',
     '        }',
     '      } catch (e) { }',
@@ -1097,7 +1101,7 @@ function swing(actorId, anim, lands, opts) {
            { anim: anim, stop: SWING_STOP, free: SWING_FREE,
              ms: SWING_MS, at: Date.now(),
              // Held for a spell of work, and the tool to put in their hands.
-             hold: !!o.hold, tool: Number(o.tool) || 0 });
+             hold: !!o.hold, tool: descOfForm(o.tool) });
   } catch (e) {
     /*
       A person whose property will not take is a person without an animation,
@@ -1169,7 +1173,7 @@ function swingEnd(actorId, tool) {
   try {
     mp.set(actorId, SWING_PROPERTY,
            { anim: '', end: true, stop: SWING_STOP, free: SWING_FREE,
-             tool: Number(tool) || 0, at: Date.now() });
+             tool: descOfForm(tool), at: Date.now() });
   } catch (e) { }
 }
 

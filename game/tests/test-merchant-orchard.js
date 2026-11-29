@@ -119,7 +119,7 @@ for(const defect of ['none','reentry','identity']) {
 {
  const s=setup();s.take();let refreshed=0;
  const get=s.realm.mp.get,set=s.realm.mp.set;
- s.realm.mp.get=(id,key)=>key==='thornswoodPlotLine'?{hex:(8000).toString(16)}:get(id,key);
+ s.realm.mp.get=(id,key)=>key==='thornswoodPlotLine'?{ref:s.realm.mp.getDescFromId(8000)}:get(id,key);
  s.realm.mp.set=(id,key,value)=>{if(key==='thornswoodPlotLine')refreshed++;else set(id,key,value);};
  assert.equal(s.draw().ok,true);assert.equal(refreshed,1,'harvest refreshes the displayed plot line immediately');
 }

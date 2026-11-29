@@ -88,7 +88,7 @@ function world() {
       'require', 'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
       'guard', 'say', 'notify', 'Math', 'Number', 'String', 'Object', 'Array',
       'JSON', 'isFinite', 'parseInt', 'WORLDSPACES',
-      require('../../tests/fixtures/ordinary-quest-items') + block)(
+      require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + block)(
       require, g, mp, { now: function () { return clock.now; } },
       { log: function () { } },
       function (f) { timers.push(f); return timers.length; },

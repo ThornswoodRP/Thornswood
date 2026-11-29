@@ -69,14 +69,10 @@ native records before compiling these permissions for the sixty merchants.
 These are permissions, not starting stock or new gold, and a submitted hold
 price is still required before an item can be traded.
 
-| Trade | Buy identities | Sell identities | Supply identities |
-| --- | ---: | ---: | ---: |
-| Smith | 265 | 265 | 40 |
-| Woodworker | 54 | 54 | 16 |
-| Tailor | 269 | 269 | 23 |
-| Enchanter | 406 | 406 | 16 |
-| Cook | 116 | 116 | 53 |
-| Alchemist | 70 | 70 | 68 |
+How many item records each trade buys, sells and is supplied with is in
+[What each trade deals in](lists/merchant-trades.md), which each content
+build writes from the role tables, so the numbers there are the ones the
+game has.
 
 Public work supplies its owning trade's outputs and ingredients. Crafting
 fees never become goods. A cut duplicate smelt does not remove the ingot

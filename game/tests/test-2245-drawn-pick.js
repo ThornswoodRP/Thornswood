@@ -33,7 +33,7 @@ const consts = {};
 });
 yes('S0 swingScript and SWING_SHEATHE_MOST_MS are in the gamemode', a >= 0 && b > a && consts.SWING_SHEATHE_MOST_MS > 0);
 if (!(a >= 0 && b > a)) { done(); } else {
-const script = new Function('SWING_SHEATHE_MOST_MS', src.slice(a, b + 2) + '\nreturn swingScript();')(consts.SWING_SHEATHE_MOST_MS || 3000);
+const script = new Function('SWING_SHEATHE_MOST_MS', require('../../tests/fixtures/form-desc-helpers') + src.slice(a, b + 2) + '\nreturn swingScript();')(consts.SWING_SHEATHE_MOST_MS || 3000);
 const run = new Function('ctx', script);
 
 const PICK = 0xe3c16;
@@ -51,7 +51,9 @@ function game(opts) {
     isEquipped: function () { return player.worn; }
   };
   const sp = {
-    Game: { getPlayer: function () { return pc; }, getFormEx: function (id) { return { id: id }; } },
+    // The tool comes by plugin (#6245); this game has Skyrim.esm first.
+    Game: { getPlayer: function () { return pc; }, getFormEx: function (id) { return { id: id }; },
+            getModByName: function (f) { return f === 'Skyrim.esm' ? 0 : 255; }, getLightModByName: function () { return 0xffff; } },
     Form: { from: function (f) { return f; } },
     Actor: { from: function () { return actor; } },
     Debug: { sendAnimationEvent: function (who, ev) { calls.push('anim ' + ev); } },
@@ -66,8 +68,8 @@ function game(opts) {
     frame: function (value) { run({ value: value, state: state, sp: sp }); },
     flush: async function () { while (waits.length) { waits.shift()(); await new Promise(function (r) { setImmediate(r); }); } } };
 }
-const START = function (at) { return { at: at, anim: 'IdlePickaxeEnter', stop: 'IdleChairExitStart', free: 'IdleForceDefaultState', hold: true, tool: PICK }; };
-const END = function (at) { return { at: at, end: true, stop: 'IdleChairExitStart', free: 'IdleForceDefaultState', tool: PICK }; };
+const START = function (at) { return { at: at, anim: 'IdlePickaxeEnter', stop: 'IdleChairExitStart', free: 'IdleForceDefaultState', hold: true, tool: 'e3c16:Skyrim.esm' }; };
+const END = function (at) { return { at: at, end: true, stop: 'IdleChairExitStart', free: 'IdleForceDefaultState', tool: 'e3c16:Skyrim.esm' }; };
 
 (async function () {
   // D: the done-when. Pick drawn: sheathe, then on a later frame with the

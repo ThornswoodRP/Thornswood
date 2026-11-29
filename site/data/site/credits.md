@@ -21,6 +21,15 @@ the collection on Nexus, linked from the [Downloads](/downloads) page, and each
 mod in it links to its own page and its author. Go and endorse the ones you
 like.
 
+## Patreon supporters
+
+The server, the domain and the rest of what it costs to keep Thornswood
+running are paid for by the people on its Patreon. Patreon gives each tier
+its role in the Discord, and this page names whoever holds one, read from the
+Discord each time the page is served, so a name comes and goes with its tier.
+
+The names could not be read just now.
+
 ## Thornswood's own work
 
 Thornswood's own code (the launcher, the installer, the overlays, the

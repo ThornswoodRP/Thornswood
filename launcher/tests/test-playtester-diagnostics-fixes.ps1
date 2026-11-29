@@ -21,8 +21,10 @@
        produces "a a plugin".
     4. Locked Vortex state.v2\MANIFEST-* handling: Checks.CollectionRevision
        returns 0 with Checks.CollectionStateLocked=true under an exclusive
-       sharing lock and clears it once unlocked; Shell and ShellCollection tell
-       the person to close Vortex; ShellVortexWatch polls VortexRunning().
+       sharing lock and clears it once unlocked; Shell and ShellCollection say
+       what Vortex had when it opened and that the launcher reads it again
+       when Vortex closes (29 Nov: no download offered); ShellVortexWatch
+       polls VortexRunning().
 
   Builds the full launcher with a driver on .NET 10 SDK (Launcher-Csc.ps1)
   inside a temporary directory and cleans it up afterwards.
@@ -59,10 +61,10 @@ $playSrc = Src (Join-Path $App 'ShellPlay.cs')
 $charsSrc = Src (Join-Path $App 'ShellChars.cs')
 $updSrc = Src (Join-Path $App 'ShellUpdate.cs')
 
-Yes 'Shell.cs explains when Vortex holds state.v2 open and asks to close Vortex' (
-    $shellSrc.Contains('Checks.CollectionStateLocked') -and $shellSrc.Contains('Close Vortex'))
-Yes 'ShellCollection.cs explains when Vortex holds state.v2 open and asks to close Vortex' (
-    $collSrc.Contains('Checks.CollectionStateLocked') -and $collSrc.Contains('Close Vortex'))
+Yes 'Shell.cs explains when Vortex holds state.v2 open and that it is read again once Vortex closes' (
+    $shellSrc.Contains('? VortexOpenNote(collectionRevision)') -and $shellSrc.Contains('the launcher reads it again the moment Vortex closes'))
+Yes 'ShellCollection.cs explains when Vortex holds state.v2 open the same way' (
+    $collSrc.Contains('Checks.CollectionStateLocked') -and $collSrc.Contains('VortexOpenNote(have)'))
 Yes 'ShellVortexWatch.cs checks VortexRunning in VortexOnDisk without touching the database' (
     $watchSrc.Contains('Checks.VortexRunning()'))
 Yes 'ShellPlay.cs checks Checks.MissingDistribution before launching Skyrim' (

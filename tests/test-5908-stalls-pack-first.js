@@ -105,8 +105,12 @@ function mpOf(e) {
     set: function (id, key, v) {
       if (key === 'inventory' && e.people[id]) { e.people[id].live.inv = copy(v); e.plain++; }
     },
-    getDescFromId: function (id) { return (id >>> 0).toString(16); },
-    getIdFromDesc: function (desc) { const n = parseInt(String(desc), 16) >>> 0; return e.people[n] ? n : 0; },
+    // People are made by the server; the things in a pack are Skyrim.esm's (#6245).
+    getDescFromId: function (id) { return (id >>> 0).toString(16) + (e.people[id >>> 0] ? '' : ':Skyrim.esm'); },
+    getIdFromDesc: function (desc) {
+      const d = String(desc), n = parseInt(d.split(':')[0], 16) >>> 0;
+      return d.indexOf(':') >= 0 ? n : (e.people[n] ? n : 0);
+    },
     getNpcAIState: function (id) { return e.people[id] ? { isHuman: true, profileId: e.people[id].who.pid, lifeGeneration: 0, isDead: false } : null; },
     getActorRuntimeIdentity: function () { return '123'; },
     getInventoryReceipt: function (id) { return e.people[id].live.receipt; },
@@ -177,7 +181,7 @@ function boot(dir, e) {
   };
   box.globalThis = box;
   inDir(dir, function () {
-    vm.runInNewContext(P, box, { filename: 'gamemode.js property' });
+    vm.runInNewContext(require('./fixtures/form-desc-helpers') + P, box, { filename: 'gamemode.js property' });
     vm.runInNewContext(S, box, { filename: 'gamemode.js market stalls' });
   });
   if (!box.__thornswoodStalls) { throw new Error('the market stalls block did not start'); }
@@ -206,7 +210,8 @@ function claimed(dir, e) {
   W.stall(ALICE, ['claim']);
   return W;
 }
-const LAY = ['lay', SWORD.toString(16), '0', '2', 'gold', '30'];
+// The item a page sends back is its word by plugin (#6245).
+const LAY = ['lay', encodeURIComponent(SWORD.toString(16) + ':Skyrim.esm'), '0', '2', 'gold', '30'];
 
 // ------------------------------------------------------------- a lay-out
 {
