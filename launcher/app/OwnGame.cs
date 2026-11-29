@@ -567,7 +567,12 @@ namespace Thornswood
         {
             string why;
             try { return Find(new List<string>(), out why); }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) { return ""; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException)
+            {
+                // The install window then starts on the first Steam copy's drive, as before.
+                Swallow.Note("OwnGame.VortexFolderAtInstall", ex);
+                return "";
+            }
         }
 
         /// <summary>
