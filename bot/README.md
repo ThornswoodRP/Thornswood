@@ -25,7 +25,11 @@ pwsh scripts/vps/Box-Run.ps1 -Line 'Apply-Discord'
 
 `-Check` says what it would change, and `-Audit` reads the live server
 against the plan, with who changed channels, permissions and roles in
-Discord's audit log over the last week. `-Record` writes the plan as the
+Discord's audit log over the last week. It also lists every forum post
+with its pictures and link, and prints in full the posts of each forum the
+plan marks `read=True` (#lawspeakers-log), each message with its author and
+when it was last edited, so the laws written there are read off the server
+and nobody pastes them. `-Record` writes the plan as the
 record and asks Discord nothing: once, when there is no record and `-Audit`
 says the live server is the plan. It never writes over a record.
 

@@ -358,9 +358,10 @@
   };
   /*
     The same, for a record the server already holds about a profile and not
-    for a press arriving now: who held a jail claim made before the jail rule
-    (endPreRuleJailClaims, at server start, when nobody has sent a pass). Never
-    for a live action: a live action is keyed on a profile the pass proves.
+    for a press arriving now: who holds an office on the record, as the sweep
+    that ends an office whose role was taken asks it, when nobody has sent a
+    pass. Never for a live action: a live action is keyed on a profile the
+    pass proves.
   */
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficesOnRecord = function (profileId) {
     var n = Number(profileId) || 0;

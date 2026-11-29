@@ -133,8 +133,11 @@ that names none of them is open to anyone who can speak to that
 trader.
 
 One copy at a time. You cannot take it again while it is open, and
-you cannot take it again during the cooldown. The cooldown is yours.
-Another person can hold the same quest.
+you cannot take it again during the cooldown. The cooldown is yours,
+across all your characters on that server: while one of them holds a
+quest or waits on it, none of the others can take it. The daily gold
+limit on the new guild jobs is shared by all your characters the same
+way. Another person can hold the same quest.
 
 ## The cooldown
 

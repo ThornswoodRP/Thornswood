@@ -909,10 +909,19 @@ function applyRemove(collection, rm, lines) {
     if (bad) stop('The files read from ' + e.name + '\'s archive have ' + bad + '.');
   }
   const filesOf = (m) => (m === e && !own) ? rm.hashes : (Array.isArray(m.hashes) ? m.hashes : []);
+  // A dinput entry's paths are from the game folder, not Data (Engine
+  // Fixes' preloader, #7524), so its plugins are the files at the top of
+  // its Data folder and a file at its own top is not one.
   const pluginsOf = (m) => {
     const out = [];
+    const root = m && m.details && m.details.type === 'dinput';
     for (const h of filesOf(m)) {
-      const p = String(h.path || '');
+      let p = String(h.path || '');
+      if (root) {
+        const d = /^data[\\/](.+)$/i.exec(p);
+        if (!d) continue;
+        p = d[1];
+      }
       if (/^[^\\/]+\.es[mpl]$/i.test(p) && out.indexOf(p.toLowerCase()) < 0) out.push(p.toLowerCase());
     }
     return out;
