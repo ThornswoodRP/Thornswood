@@ -415,7 +415,8 @@ try:
     ann.name = 'updates'
     out = run(g, old)
     yes('6e with neither rename done, the old #updates becomes #announcements, keeping its id',
-        named(g, 'announcements', 'Information') is ann)
+        named(g, 'announcements', 'Information') is ann
+        and '#updates in Information becomes #announcements in Information' in out)
     yes('6e and #news becomes #updates, keeping its id, and nothing is made',
         named(g, 'updates', 'Information') is rel
         and not any(c[0] == 'create_text_channel' for c in g.calls))
