@@ -4586,8 +4586,7 @@
   }
 
   if (g.__thornswoodUpkeepTimer) { try { clearInterval(g.__thornswoodUpkeepTimer); } catch (e) { plog('the old upkeep timer would not stop:', e); } }
-  g.__thornswoodUpkeepTimer = setInterval(
-    (typeof guard === 'function') ? guard('upkeepTick', upkeepTick) : upkeepTick, UPKEEP_EVERY_MS);
+  g.__thornswoodUpkeepTimer = setInterval(guard('upkeepTick', upkeepTick), UPKEEP_EVERY_MS);
 
   /*
     ------------------------------------------------------------------- beds
