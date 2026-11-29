@@ -2567,11 +2567,23 @@
     return SPAWN_KEEP_WHO === 'staff' ? isStaff(profileId) : isPlaytester(profileId);
   }
 
+  /*
+    THE PLAYTEST TOOLS ARE STAFF'S AND THE WRITTEN LIST'S, NOT EVERYBODY'S
+    (Patrick, 28 Nov 2026, with the full wipe of Main and Dev: "remove many
+    commands from Playtesters including tp, give, spawn, etc."). Until then
+    this ended with roleFromDoor('Allowed'), and allowed.json holds every
+    profile the site lets in at all, so being let in to play was being a
+    playtester: everybody on either server had /tp, /give, /spawn, /heal,
+    /godmode, /fly and the rest of the playtester tier, on Main as well as
+    Dev. Now the tier is staff (isDev, which folds in the admins and the
+    written thornswoodDevs list) and anybody on the written
+    thornswoodPlaytesters list in server-settings.json, the one place
+    somebody is named a tester on purpose.
+  */
   function isPlaytester(profileId) {
     if (!passTrusts(profileId)) { return false; }
     if (isDev(profileId)) { return true; }
-    if (rolelist('thornswoodPlaytesters').indexOf(Number(profileId)) !== -1) { return true; }
-    return roleFromDoor('Allowed', profileId);
+    return rolelist('thornswoodPlaytesters').indexOf(Number(profileId)) !== -1;
   }
 
   /** What to call somebody in a refusal, so they know which list to be on. */

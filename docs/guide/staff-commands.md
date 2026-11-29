@@ -8,7 +8,7 @@ Staff, testers and admins type these in the game's chat box: Enter opens it. The
 
 | Tier | Who | Runs |
 | --- | --- | --- |
-| Tester | The Playtester role on Discord, which is the door's allowed list, and the profiles in `thornswoodPlaytesters` in the game server's `server-settings.json` on the VPS | [For yourself](#for-yourself) |
+| Tester | Staff, and the profiles in `thornswoodPlaytesters` in the game server's `server-settings.json` on the VPS. Since the full wipe of 29 Nov 2026 the Playtester role on Discord (the door's allowed list) lets a person play and no longer gives these tools | [For yourself](#for-yourself) |
 | Staff | The Discord staff roles, Owner, Dev, Gamemaster, Moderator and Loremaster, and the profiles in `thornswoodDevs` | Everything a tester runs, and everything below except the admin rows |
 | Admin | The Owner and Dev roles, and the profiles in `thornswoodAdmins` | Everything, and `/unpk`, `/embassy` and `/remnant` |
 

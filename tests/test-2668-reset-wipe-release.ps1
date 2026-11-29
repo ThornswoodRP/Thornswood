@@ -103,6 +103,9 @@ Yes ('S4 the gamemode''s release parts are read (' + ($parts -join ', ') + ')') 
 $assign = @($W.ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -in '$Moves', '$WipeDone' }, $true))
 $Moves = @(); $WipeDone = @()
 foreach ($a in $assign) { Set-Variable -Name ("$($a.Left)".TrimStart('$')) -Value @(& ([scriptblock]::Create($a.Right.Extent.Text))) }
+# The fresh merchant ledger's functions (29 Nov 2026), sent with the move.
+$fl = @($W.ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$FreshLedger' }, $true))
+$FreshLedgerText = if ($fl.Count -eq 1) { [string](& ([scriptblock]::Create($fl[0].Right.Extent.Text))) } else { '' }
 # Not 'merchants', the ledger a wipe keeps, nor 'saves' (server-log.js's),
 # since mod-settings.json stays too.
 $expect = @($parts | Where-Object { $_ -ne 'merchants' -and $_ -ne 'saves' -and $_ -ne 'restraints' })
@@ -330,14 +333,18 @@ try {
         $rootsLit = Lit @($root)
         $movesLit = Lit $Moves
         $wipeDoneLit = Lit $WipeDone
+        $FreshLedger = $FreshLedgerText
         $stamp = $stamp
         return $ExecutionContext.InvokeCommand.ExpandString($move)
     }
     function Registers([string]$root) {
         foreach ($f in 'characters.json', 'property.json', 'farm-claims.json', 'law.json', 'beds.json', 'embassy.json', 'books.json',
-                       'last-left.json', 'take-limit.json', 'dungeon-rewards-ledger.json', 'mod-settings.json', 'merchant-ledger.json') {
+                       'last-left.json', 'take-limit.json', 'dungeon-rewards-ledger.json', 'mod-settings.json') {
             Put (Join-Path $root "private\$f") ('{"file":"' + $f + '"}')
         }
+        # A version 2 merchant ledger with one trader not traded with yet,
+        # which the wipe puts aside and writes fresh in its place.
+        Put (Join-Path $root 'private\merchant-ledger.json') '{"version":2,"entries":{"1a66d:Skyrim.esm":null},"sha256":"x"}'
     }
     $w1 = Server 'wipe' '{}'
     Registers $w1
@@ -355,8 +362,9 @@ try {
         $dk.Count -eq $expect.Count -and @($expect | Where-Object { $dk -notcontains $_ }).Count -eq 0 -and
         @($l.done.PSObject.Properties | Where-Object { -not ([long]$_.Value -gt 0) }).Count -eq 0)
     Yes 'W5 the list it set aside stays as it was, for an undo' ([IO.File]::ReadAllText((Join-Path $w1 "private\deleted-characters-before-$stamp.json")) -eq $old)
-    Yes 'W6 the merchant ledger and the mod menu choices stay where they were' (
-        (Test-Path -LiteralPath (Join-Path $w1 'private\merchant-ledger.json')) -and (Test-Path -LiteralPath (Join-Path $w1 'private\mod-settings.json')))
+    Yes 'W6 the merchant ledger starts over in its place, and the mod menu choices stay where they were' (
+        (Test-Path -LiteralPath (Join-Path $w1 'private\merchant-ledger.json')) -and (Test-Path -LiteralPath (Join-Path $w1 "private\merchant-ledger-before-$stamp.json")) -and
+        (Test-Path -LiteralPath (Join-Path $w1 'private\mod-settings.json')))
     $lists.wipe = [IO.File]::ReadAllText($file)
 
     # A list the server took and had not finished (#4920) is set aside and
