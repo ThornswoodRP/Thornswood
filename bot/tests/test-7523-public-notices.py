@@ -237,13 +237,16 @@ yes('one not said yet is withheld and closed not planned', back == [51] and not 
 # ---- wiring ----------------------------------------------------------------
 src = harness_bot.source()
 yes('the loop is started with the others', 'asyncio.create_task(watch_public_notices())' in src)
-notices_src = open(os.path.join(HERE, 'bot_notices.py'), encoding='utf-8').read()
+with open(os.path.join(HERE, 'bot_notices.py'), encoding='utf-8') as f:
+    notices_src = f.read()
 yes('the staff loop answers only staff notices\' take backs',
     'if STAFF_NOTICE_LABEL.lower() in' in notices_src)
-bot_py = open(os.path.join(HERE, 'bot.py'), encoding='utf-8').read()
+with open(os.path.join(HERE, 'bot.py'), encoding='utf-8') as f:
+    bot_py = f.read()
 yes('bot.py imports it, so it goes to the box',
     '\nimport bot_public_notices  # noqa: E402,F401\n' in bot_py)
-mine = open(os.path.join(HERE, 'bot_public_notices.py'), encoding='utf-8').read()
+with open(os.path.join(HERE, 'bot_public_notices.py'), encoding='utf-8') as f:
+    mine = f.read()
 yes('#updates is the release channel by its id, #announcements as restarts find it',
     'client.get_channel(MAIN_NEWS_ID)' in mine and 'return announcements_channel()' in mine)
 yes('no mention pings anybody', 'discord.AllowedMentions.none()' in mine)
