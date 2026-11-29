@@ -123,9 +123,9 @@ async function folder(name, settings) {
       'ef443:Skyrim.esm': 'ef325:Skyrim.esm', 'ef3a2:Skyrim.esm': 'ef325:Skyrim.esm', 'ef43a:Skyrim.esm': 'ef325:Skyrim.esm',
       'ef3a1:Skyrim.esm': 'ef324:Skyrim.esm', 'ef434:Skyrim.esm': 'ef324:Skyrim.esm' }));
   fs.writeFileSync(path.join(root, 'gamemode-tables', 'BUILDING_NAME.json'), JSON.stringify({ '165a0:Skyrim.esm': 'Whiterun Stables' }));
-  // And Falkreath Jail's (Build-JailTable.py): its cell door, shipped locked.
+  // And Falkreath Jail's (Build-JailTable.py): unlocked by default since #7102.
   fs.writeFileSync(path.join(root, 'gamemode-tables', 'JAIL_DOOR.json'), JSON.stringify({ 'ef434:Skyrim.esm': 'falkreath', 'ef3a1:Skyrim.esm': 'falkreath' }));
-  fs.writeFileSync(path.join(root, 'gamemode-tables', 'JAIL_SHUT.json'), JSON.stringify({ 'ef434:Skyrim.esm': 1 }));
+  fs.writeFileSync(path.join(root, 'gamemode-tables', 'JAIL_SHUT.json'), JSON.stringify({}));
   // Dev's merchant ledger and its mark, which the agent copies in (BotPass.cs).
   fs.mkdirSync(path.join(root, 'private'), { recursive: true });
   fs.writeFileSync(path.join(root, 'private', 'merchant-ledger.json'), '{"version":1}');
@@ -187,7 +187,9 @@ function standIn(root, break_) {
     catch (e) { return false; }
   }
   function isGuard(pid) { const h = law().held['guard:falkreath']; return roleOf(pid) && !!(h && h['p:' + pid] && h['p:' + pid].pid === pid); }
-  function cellLocked() { const c = law().cells; return Object.prototype.hasOwnProperty.call(c, CELL) ? c[CELL] === true : true; }
+  const jailShut = JSON.parse(fs.readFileSync(path.join(root, 'gamemode-tables', 'JAIL_SHUT.json'), 'utf8'));
+  const defaultCellLocked = Object.prototype.hasOwnProperty.call(jailShut || {}, CELL);
+  function cellLocked() { const c = law().cells; return Object.prototype.hasOwnProperty.call(c, CELL) ? c[CELL] === true : defaultCellLocked; }
   // The voice port, as the gamemode reads it: from server-settings.json once
   // the pass has written the port the voice service took (#6050).
   let vportRead = 0;
@@ -541,14 +543,14 @@ function failedAt(r, step) {
   yes('  and the merchants line says what the trader said', /Trading with Cook in Falkreath\. Purse 250\./.test((good.r.lines.find((l) => l.step === 'merchants') || {}).detail || ''));
   if (!good.r.ok) { console.log(JSON.stringify(good.r.lines, null, 1)); }
   yes('the relay carried the join pass, the home pick, /needs, /claim, /lock, the trade, the office and the cell\'s three turns, in that order',
-    good.s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/unlock,/lock,/unlock');
+    good.s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/lock,/unlock,/lock');
   yes('  and the copy\'s allowed.json gives the bot\'s profile alone the Guard of Falkreath role, the door watching only',
     (() => { const a = JSON.parse(fs.readFileSync(path.join(good.root, 'private', 'allowed.json'), 'utf8'));
       return a.enforce === false && JSON.stringify(a.profiles) === JSON.stringify([good.r.profileId]) &&
         JSON.stringify(a.offices) === JSON.stringify({ [good.r.profileId]: { guard: ['falkreath'] } }); })());
-  yes('  and the law register holds the cell as the guard left it, unlocked', botPass.cellOn(good.root, {}) === false);
+  yes('  and the law register holds the cell as the guard left it, locked', botPass.cellOn(good.root, {}) === true);
   yes('  and the kept line says the office and the cell came back with the claim',
-    /cell door still offers its guard Lock.*the office, the cell as it was left, the claim and its lock came back/.test((good.r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
+    /cell door still offers its guard Unlock.*the office, the cell as it was left, the claim and its lock came back/.test((good.r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
   yes('  and the claim and the lock are in the register the copy keeps on disk',
     JSON.stringify(botPass.claimOn(good.root, {}, '165a0:Skyrim.esm')) === JSON.stringify({ by: good.r.profileId, name: 'Bot', locked: true }));
   yes('  and the claim line says what the gamemode said, and the kept line that the lock came back',
@@ -583,8 +585,8 @@ function failedAt(r, step) {
     'the bot presses E on the door of Dead Man\'s Drink, 17762', 'the bot steps up beside the trader, at -249,-100,0',
     'the bot presses E on the trader, 3a198', 'the bot presses E on the inn\'s door out, 3a196', 'PASS  merchants',
     'the bot takes the office its role gives, Guard of Falkreath', 'the bot presses E on the barracks\' outside door, ef443',
-    'the bot presses E on the door down into the jail, ef3a1', 'the bot presses E on the cell door, ef434', 'the bot presses unlock at the cell',
-    'the bot presses lock at the cell', 'PASS  jail', 'waiting for the world on disk', 'PASS  saved',
+    'the bot presses E on the door down into the jail, ef3a1', 'the bot presses E on the cell door, ef434', 'the bot presses lock at the cell',
+    'the bot presses unlock at the cell', 'PASS  jail', 'waiting for the world on disk', 'PASS  saved',
     'the server is stopped', 'the server started again', 'PASS  restart', 'a second bot connects', 'PASS  loads back',
     'the bot presses E on the cell door, ef434', 'the bot presses E on the door up out of the jail, ef43a', 'the bot presses E on the barracks\' door out, ef3a2',
     'PASS  kept', 'the pass ends'];
@@ -731,26 +733,39 @@ function failedAt(r, step) {
     failedAt(barred.r, 'jail') && /the door down into the jail opening and taking it through \(to ef324\)/.test(barred.r.lines.find((l) => !l.ok).detail));
   const nocell = await run('nocell', 'no cell line');
   yes('the cell door offers its guard nothing: FAIL on jail, with what it offered',
-    failedAt(nocell.r, 'jail') && /offers "" at "", not unlock at the cell/.test(nocell.r.lines.find((l) => !l.ok).detail));
+    failedAt(nocell.r, 'jail') && /offers "" at "", not lock at the cell/.test(nocell.r.lines.find((l) => !l.ok).detail));
   const cellunsaved = await run('cellunsaved', 'cell unsaved');
   yes('the cell\'s lock not in the law register: FAIL on jail, saying so',
-    failedAt(cellunsaved.r, 'jail') && /law register saying the cell is unlocked/.test(cellunsaved.r.lines.find((l) => !l.ok).detail));
+    failedAt(cellunsaved.r, 'jail') && /law register saying the cell is locked/.test(cellunsaved.r.lines.find((l) => !l.ok).detail));
   const jailforgets = await run('jailforgets', 'jail forgets');
   yes('the office gone after the restart: FAIL on kept, saying the office was lost',
-    failedAt(jailforgets.r, 'kept') && /offers "", not lock, so the guard's office was lost/.test(jailforgets.r.lines.find((l) => !l.ok).detail));
+    failedAt(jailforgets.r, 'kept') && /offers "", not unlock, so the guard's office was lost/.test(jailforgets.r.lines.find((l) => !l.ok).detail));
   const cellforgets = await run('cellforgets', 'cell forgets');
   yes('the cell back as the game ships it after the restart: FAIL on kept, saying the guard\'s turn was lost',
     failedAt(cellforgets.r, 'kept') && /as the game ships it and the guard's turn of it was lost/.test(cellforgets.r.lines.find((l) => !l.ok).detail));
   {
+    // A table set where JAIL_SHUT still ships the cell locked also works,
+    // turning unlock -> lock -> unlock and leaving it unlocked across restart.
+    const root = await folder('shippedlocked');
+    fs.writeFileSync(path.join(root, 'gamemode-tables', 'JAIL_SHUT.json'), JSON.stringify({ 'ef434:Skyrim.esm': 1 }));
+    const s = standIn(root, null);
+    const r = await botPass.pass({ root, spawn: s.spawn, addon: s.addon, loadMs: 2000, stepMs: 4000, log: () => {}, voiceFrom: VOICE });
+    yes('a table set where JAIL_SHUT still ships the cell locked passes too, leaving it unlocked across restart',
+      r.ok === true && s.state.commands.join(',') === '/joinpass,/pick,/needs,/claim,/lock,/pick,/office,/unlock,/lock,/unlock' &&
+      botPass.cellOn(root, {}) === false &&
+      /cell door still offers its guard Lock/.test((r.lines.find((l) => l.step === 'kept') || {}).detail || ''));
+  }
+  {
     const root = await folder('movedjail');
-    fs.writeFileSync(path.join(root, 'gamemode-tables', 'JAIL_SHUT.json'), JSON.stringify({}));
-    yes('tables where the cell is no longer shipped locked are named, not pressed',
-      /no longer give cell door ef434:Skyrim\.esm to falkreath's jail, shipped locked/.test(botPass.jailIn(root).why || ''));
+    fs.writeFileSync(path.join(root, 'gamemode-tables', 'JAIL_DOOR.json'), JSON.stringify({}));
+    yes('tables where the cell is no longer in Falkreath Jail are named, not pressed',
+      /no longer give cell door ef434:Skyrim\.esm to falkreath's jail/.test(botPass.jailIn(root).why || ''));
     const root2 = await folder('movedjail2');
     fs.writeFileSync(path.join(root2, 'gamemode-tables', 'BUILDING_BY_DOOR.json'), JSON.stringify({}));
     yes('  and tables where the way in no longer leads there are named too',
       /no longer give ef443:Skyrim\.esm to ef325:Skyrim\.esm.*way into Falkreath Jail/.test(botPass.jailIn(root2).why || ''));
-    yes('  and the jail is taken when the tables still say it', !botPass.jailIn(await folder('jailok')).why);
+    const jailOk = botPass.jailIn(await folder('jailok'));
+    yes('  and the jail is taken when the tables still say it (default unlocked)', !jailOk.why && jailOk.startsLocked === false);
   }
 
   yes('a failed pass still stops its server', [other, held, nocreate, returning, stays, unsaved, moved, nameless].every((x) => x.s.state.up === false));
