@@ -1,14 +1,15 @@
 <#
 .SYNOPSIS
-  Makes the next revision of the Thornswood collection on Nexus Mods (slug 7essxf), as a draft, from the revision published now with mods moved to a new Nexus file (-Mod), added (-Add), given new installer answers (-Answers), given fresh reference tags (-RefreshTag), given the list of files they install (-Replicate) or taken out (-Remove), plugins given a new load rule (-Rule) or their light flag set or cleared (-SetLight, -ClearLight); and publishes a checked draft (-Publish) or discards one (-Discard) (#2914).
+  Makes the next revision of the Thornswood collection on Nexus Mods (slug 7essxf), as a draft, from the revision published now with mods moved to a new Nexus file (-Mod), added (-Add), given new installer answers (-Answers), given fresh reference tags (-RefreshTag), given the list of files they install (-Replicate) or taken out (-Remove, or one entry by its file with -RemoveFile), plugins given a new load rule (-Rule) or their light flag set or cleared (-SetLight, -ClearLight); and publishes a checked draft (-Publish) or discards one (-Discard) (#2914).
 
 .DESCRIPTION
   Makes the next revision of the Thornswood collection on Nexus Mods (slug
   7essxf), as a draft, from the revision published now with mods moved to a
   new Nexus file (-Mod), added (-Add), given new installer answers (-Answers),
   given fresh reference tags (-RefreshTag), given the list of files they
-  install (-Replicate) or taken out (-Remove), plugins given a new load rule
-  (-Rule) or their light flag set or cleared (-SetLight, -ClearLight); and publishes a checked draft
+  install (-Replicate) or taken out (-Remove, or one entry by its file with
+  -RemoveFile), plugins given a new load rule (-Rule) or their light flag
+  set or cleared (-SetLight, -ClearLight); and publishes a checked draft
   (-Publish) or discards one (-Discard) (#2914).
 
       .\scripts\release\New-NexusRevision.ps1 -Mod 192762 -FileId <new file id> -Archive <the archive uploaded> -WhatIf
