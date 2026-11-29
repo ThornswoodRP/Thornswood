@@ -336,6 +336,8 @@ function start(dir, opt) {
   opt = opt || {};
   const logged = [];
   const mp = {
+    // The engine's pack entry converter (#6245): this fake keeps no load order.
+    ...require('../../tests/fixtures/pack-ids-engine'),
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
@@ -398,6 +400,8 @@ function start(dir, opt) {
   if (opt.before) { opt.before(box); }
   box.globalThis = box;
   vm.createContext(box);
+  // The form ids by plugin block, which the registers go through (#6245).
+  vm.runInContext(require('../../tests/fixtures/form-desc-helpers'), box, { filename: 'gamemode.js (form ids by plugin)' });
   const was = process.cwd();
   process.chdir(dir);
   try {

@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-2700-trade-ship-dock.js
 
@@ -215,6 +216,8 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodIsCompany: function (pid) { return pid === 5001; },
       mp: {
+        // The engine's pack entry converter (#6245): this fake keeps no load order.
+        ...PACK_IDS,
         getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: true }; },
         get: function (id, k) {
           if (k === 'onlinePlayers') { return [ACT.a, ACT.b, ACT.staff]; }

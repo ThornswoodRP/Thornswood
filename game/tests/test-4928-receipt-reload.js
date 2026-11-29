@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-4928-receipt-reload.js
 
@@ -102,6 +103,8 @@ const box = {
     mayCharter: function (who) { return who.company === true; }
   },
   mp: {
+    // The engine's pack entry converter (#6245): this fake keeps no load order.
+    ...PACK_IDS,
     getServerSettings: function () { return { privDir: 'private', thornswoodTradeShips: true }; },
     get: function (id, k) {
       if (k === 'onlinePlayers') { return [A]; }
@@ -220,6 +223,8 @@ try {
     __thornswoodIsAdmin: function () { return false; },
     __thornswoodToProfile: function () { },
     mp: {
+      // The engine's pack entry converter (#6245): this fake keeps no load order.
+      ...PACK_IDS,
       getServerSettings: function () { return { privDir: 'private' }; },
       get: function (id, k) {
         if (k === 'onlinePlayers') { return [A]; }
