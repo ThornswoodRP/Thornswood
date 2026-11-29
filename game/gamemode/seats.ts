@@ -19,8 +19,8 @@
   account already in the world, on both servers. 25 seats are 25 people.
 
   WHO MAY TAKE A STAFF SEAT. Only a profile whose Discord account holds one of
-  the site's staff roles (access.dev, which folds access.admin in: Owner, Dev,
-  Gamemaster, Moderator, Loremaster), from staffRoleProfiles in allowed.json,
+  the site's staff roles (access.dev in site/config.example.json, which folds
+  access.admin in), from staffRoleProfiles in allowed.json,
   and only with a valid join pass on hand, because a profile id on its own is
   a claim (#937). The written thornswoodAdmins and thornswoodDevs lists and the
   site's hand written admins list are not Discord roles and do not count here.

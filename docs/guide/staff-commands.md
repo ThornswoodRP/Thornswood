@@ -9,7 +9,7 @@ Staff, testers and admins type these in the game's chat box: Enter opens it. The
 | Tier | Who | Runs |
 | --- | --- | --- |
 | Tester | Staff, and the profiles in `thornswoodPlaytesters` in the game server's `server-settings.json` on the VPS. Since the full wipe of 29 Nov 2026 the Playtester role on Discord (the door's allowed list) lets a person play and no longer gives these tools | [For yourself](#for-yourself) |
-| Staff | The Discord staff roles, Owner, Dev, Gamemaster, Moderator and Loremaster, and the profiles in `thornswoodDevs` | Everything a tester runs, and everything below except the admin rows |
+| Staff | The Discord staff roles (the site's access.dev list, in `site/config.example.json`), and the profiles in `thornswoodDevs` | Everything a tester runs, and everything below except the admin rows |
 | Admin | The Owner and Dev roles, and the profiles in `thornswoodAdmins` | Everything, and `/unpk`, `/embassy` and `/remnant` |
 
 An admin is staff and staff are testers, so nobody is listed twice. Anybody else is told "That one is not yours to run." Every tier also needs the launcher's join pass, so leave the Thornswood launcher open while you play.
