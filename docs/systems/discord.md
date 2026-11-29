@@ -304,13 +304,13 @@ Category mode: open.
 
 ### Kingdom of Skyrim
 
-Category mode: testersread.
+Category mode: staff.
 
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
-| #kingdom-announcements | text | kingdomread | everybody on staff, Playtester, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock | the council, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock, Gamemaster, Loremaster | posts: the council, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock, Gamemaster, Loremaster; topic: What the High King and the Jarls want all of Skyrim to know. In character. |
-| #skyrim-court | text | kingdomcourt | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock | topic: The High King and the Jarls of Skyrim. In character. |
-| Kingdom of Skyrim | voice | kingdomcourt | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, High King, Jarl of Whiterun, Jarl of Solitude, Jarl of Windhelm, Jarl of Riften, Jarl of Markarth, Jarl of Dawnstar, Jarl of Morthal, Jarl of Falkreath, Jarl of Winterhold, Jarl of Raven Rock |  |
+| #kingdom-announcements | text | staff | everybody on staff | everybody on staff | topic: What the High King and the Jarls want all of Skyrim to know. In character. |
+| #skyrim-court | text | staff | everybody on staff | everybody on staff | topic: The High King and the Jarls of Skyrim. In character. |
+| Kingdom of Skyrim | voice | staff | everybody on staff | everybody on staff |  |
 
 ### Imperial Embassy
 

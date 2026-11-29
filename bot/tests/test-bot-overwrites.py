@@ -88,8 +88,7 @@ ATTACH_FILES = 1 << 15
 RESTRICTED = ('read', 'staffbump', 'open', 'openread', 'chatread', 'membersread', 'testersread', 'hold', 'holdread',
               'holdcourt', 'holdguard', 'staff', 'staffread', 'council',
               'pathfind', 'space', 'spaceread', 'spacerules', 'faction',
-              'factionread', 'factionlead', 'factionseats',
-              'kingdomread', 'kingdomcourt')
+              'factionread', 'factionlead', 'factionseats')
 # The hold a hold mode is asked about, where one is needed, and the staff
 # space a space mode is asked about (#3317).
 HOLD = 'Whiterun'

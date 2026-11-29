@@ -596,10 +596,6 @@ FACTION_STAFF = COUNCIL_ROLES + ('Gamemaster', 'Trial Gamemaster', 'Loremaster')
 #        factionread  its announcements: those read, the Leader and Officers post
 #        factionlead  its leadership: its Leader and Officers, and FACTION_STAFF
 #        factionseats its Leader's panel: the Leader and FACTION_STAFF read
-#        kingdomread  the Kingdom's announcements: Playtester and staff read;
-#                     the High King, every Jarl, the council, Gamemasters and
-#                     Loremasters post
-#        kingdomcourt the Kingdom's court: the High King, every Jarl, HOLD_STAFF
 #        staff        every staff rank talks, invisible to everybody else
 #        staffread    every staff rank reads, the council posts
 #        council      Owner, Co-Owner and the leads, nobody else
@@ -869,20 +865,19 @@ PLAN = [
  ]),
  # THE KINGDOM OF SKYRIM (Patrick, 29 Nov 2026: "the kingdom category is for
  # the Kingdom court and stuff"; each hold keeps its own category). Made by
- # hand on 28 Nov with no permissions, so anybody could see all of it; the
- # plan keeps its three channels and gives them these, from his page cards
- # q-kingdom-high-king (B: the High King is a seat) and q-kingdom-stewards
- # (A: Jarls only in the court):
- #   announcements  every Playtester and staff read; the High King, every
- #                  Jarl, the council, Gamemasters and Loremasters post
- #   the court      the High King, every Jarl, and HOLD_STAFF
- #   voice          the same as the court
+ # hand on 28 Nov with no permissions, so anybody could see all of it. The
+ # plan keeps its three channels, by name and id, and hides all of it from
+ # everybody but staff for now (Patrick, 29 Nov 2026, 9:36 AM: "Make all of
+ # it hidden for now actually"; the High King's seat in #apply-for-a-seat
+ # stays open: "Now the apply seat not hidden"). Who reads and posts once it
+ # opens is on his page cards q-kingdom-high-king (B) and q-kingdom-stewards
+ # (A: Jarls only in the court).
  ('Kingdom of Skyrim', [
-   dict(kind='text', name='kingdom-announcements', mode='kingdomread',
+   dict(kind='text', name='kingdom-announcements', mode='staff',
         topic='What the High King and the Jarls want all of Skyrim to know. In character.'),
-   dict(kind='text', name='skyrim-court', mode='kingdomcourt',
+   dict(kind='text', name='skyrim-court', mode='staff',
         topic='The High King and the Jarls of Skyrim. In character.'),
-   dict(kind='voice', name='Kingdom of Skyrim', mode='kingdomcourt'),
+   dict(kind='voice', name='Kingdom of Skyrim', mode='staff'),
  ]),
 
 ] + [
@@ -1113,7 +1108,7 @@ CATEGORY_MODE = {
     'Roleplay Guide': 'membersread',
     'Out of Character': 'open',
     'In Character': 'open',
-    'Kingdom of Skyrim': 'testersread',
+    'Kingdom of Skyrim': 'staff',
     'Playtesters': 'pathfind',
     'Staff': 'staff',
 }
@@ -1480,11 +1475,6 @@ def mode_audience(mode, hold=None, space=None, faction=None):
         if mode == 'holdcourt':
             return (), HOLD_STAFF + (jarl, steward, court), ()
         return (), HOLD_STAFF + (jarl, guard), ()
-    if mode == 'kingdomread':
-        return (tester, (),
-                (HIGH_KING,) + JARLS + COUNCIL_ROLES + ('Gamemaster', 'Loremaster'))
-    if mode == 'kingdomcourt':
-        return (), HOLD_STAFF + (HIGH_KING,) + JARLS, ()
     if mode in ('faction', 'factionread', 'factionlead', 'factionseats'):
         if faction is None:
             return (), FACTION_STAFF, ()

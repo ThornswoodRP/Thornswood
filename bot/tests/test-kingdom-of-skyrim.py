@@ -5,18 +5,18 @@ The Kingdom of Skyrim category and the High King's role in the plan.
 
 Patrick, 29 Nov 2026: "They don't go in the kingdoms category they get their
 own the kingdom category is for the Kingdom court and stuff". On the page he
-made the High King a seat people apply for (q-kingdom-high-king, B), put
-only the Jarls in the court (q-kingdom-stewards, A) and kept
-#lawspeakers-log in In Character (q-kingdom-lawspeakers, A). This proves:
+made the High King a seat people apply for (q-kingdom-high-king, B) and kept
+#lawspeakers-log in In Character (q-kingdom-lawspeakers, A), and then, at
+9:36 AM: "Make all of it hidden for now actually", "I meant the category",
+with the seat in #apply-for-a-seat left open. This proves:
 
   K1 Kingdom of Skyrim is a category of its own, right after In Character,
      with #kingdom-announcements, #skyrim-court and its voice room, the
      three made by hand on 28 Nov; the holds keep their own categories
-  K2 the announcements: Playtester and staff read and cannot post; the High
-     King, every Jarl, the council, Gamemasters and Loremasters post
-  K3 the court and its voice: the High King, every Jarl and HOLD_STAFF talk;
-     no Steward, Court, Guard, Citizen or Playtester gets in
-  K4 the category: Playtester and staff read, @everyone sees nothing
+  K2 all of it is hidden: every staff rank sees the category and its three
+     channels, and no Playtester, Member, Jarl or the High King does
+  K3 the High King's seat is still offered in #apply-for-a-seat
+  K4 @everyone sees none of it
   K5 the High King is a role of the plan, a seat shown above the Jarls, with
      no permissions, and a seat nobody on staff may hold
   K6 #lawspeakers-log is a forum of In Character with the topic it was given,
@@ -90,47 +90,36 @@ got = [(s['kind'], s['name'], s.get('mode')) for s in plan.get(KINGDOM, [])]
 yes('K1 Kingdom of Skyrim is a category right after In Character',
     KINGDOM in cats and cats.index(KINGDOM) == cats.index('In Character') + 1)
 yes('K1 it holds the announcements, the court and the voice room, and nothing else',
-    got == [('text', 'kingdom-announcements', 'kingdomread'),
-            ('text', 'skyrim-court', 'kingdomcourt'),
-            ('voice', KINGDOM, 'kingdomcourt')])
+    got == [('text', 'kingdom-announcements', 'staff'),
+            ('text', 'skyrim-court', 'staff'),
+            ('voice', KINGDOM, 'staff')])
 yes('K1 every hold keeps its own category, outside the Kingdom',
     all(h in cats for h in B.HOLDS)
     and not [s for s in plan.get(KINGDOM, []) if s.get('hold')])
 
 places = dict((s['name'], B.spec_overwrites(guild, s, roles)) for s in plan[KINGDOM])
-STEWARDS = [n % h for h in B.HOLDS for n in ('Steward of %s', '%s Court', 'Guard of %s',
-                                              'Citizen of %s')]
 
 # ------------------------------------------------------------------ K2 --
-ann = places['kingdom-announcements']
-yes('K2 announcements: a Playtester and every staff rank read and cannot post',
-    can(ann, 'Playtester') == 'read'
-    and all(can(ann, n) in ('read', 'talk') for n in B.STAFF))
-yes('K2 announcements: the High King and every Jarl post',
-    can(ann, B.HIGH_KING) == 'talk' and all(can(ann, j) == 'talk' for j in B.JARLS))
-yes('K2 announcements: the council, Gamemasters and Loremasters post',
-    all(can(ann, n) == 'talk' for n in B.COUNCIL_ROLES + ('Gamemaster', 'Loremaster')))
-yes('K2 announcements: a Moderator, a Dev and Support read only',
-    all(can(ann, n) == 'read' for n in ('Moderator', 'Dev', 'Support')))
-yes('K2 announcements: @everyone sees nothing',
-    ann[everyone].view_channel is False)
+cow = B.category_overwrites(guild, KINGDOM, roles)
+everything = dict(places, category=cow)
+yes('K2 the category and its three channels are staff only',
+    B.category_mode(KINGDOM) == ('staff', None)
+    and all(s.get('mode') == 'staff' for s in plan[KINGDOM]))
+yes('K2 every staff rank sees all four',
+    all(can(ow, n) == 'talk' for ow in everything.values() for n in B.STAFF))
+yes('K2 no Playtester, Member, Jarl or High King sees any of them',
+    all(can(ow, n) is None for ow in everything.values()
+        for n in ('Playtester', 'Member', B.HIGH_KING) + B.JARLS))
 
 # ------------------------------------------------------------------ K3 --
-for name in ('skyrim-court', KINGDOM):
-    ow = places[name]
-    yes('K3 %s: the High King and every Jarl talk' % name,
-        can(ow, B.HIGH_KING) == 'talk' and all(can(ow, j) == 'talk' for j in B.JARLS))
-    yes('K3 %s: every one of HOLD_STAFF talks' % name,
-        all(can(ow, n) == 'talk' for n in B.HOLD_STAFF))
-    yes('K3 %s: no Steward, Court, Guard or Citizen of any hold, and no Playtester' % name,
-        all(can(ow, n) is None for n in STEWARDS + ['Playtester'])
-        and ow[everyone].view_channel is False)
+seat = [s for _, specs in B.PLAN for s in specs if s['name'] == 'apply-for-a-seat']
+yes('K3 #apply-for-a-seat still names the High King, and stays open to members',
+    len(seat) == 1 and seat[0]['mode'] == 'membersread'
+    and seat[0]['topic'].startswith('High King, Jarl and Faction Leader'))
 
 # ------------------------------------------------------------------ K4 --
-cow = B.category_overwrites(guild, KINGDOM, roles)
-yes('K4 the category: a Playtester reads, @everyone sees nothing',
-    B.category_mode(KINGDOM) == ('testersread', None)
-    and can(cow, 'Playtester') == 'read' and cow[everyone].view_channel is False)
+yes('K4 @everyone sees none of it',
+    all(ow[everyone].view_channel is False for ow in everything.values()))
 
 # ------------------------------------------------------------------ K5 --
 names = [r[0] for r in B.ROLES]
