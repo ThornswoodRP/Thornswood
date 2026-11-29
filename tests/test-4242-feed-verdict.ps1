@@ -60,7 +60,7 @@ function Send-FeedStore($channel, $dir, $files) {
             $log = (& pwsh @argv 2>&1 | Out-String)
             $rc = $LASTEXITCODE
             $calls = (Get-Content -LiteralPath $trace -Raw).Trim()
-            $claim = $log -match 'picks (this|it) up|site serves it now'
+            $claim = $log -match 'picks (this|it) up|site serves it now|Downloads page links it within'
             $cfgAfter = [IO.File]::ReadAllText($cfg); $feedAfter = [IO.File]::ReadAllText($feed)
             if ($case -in @('0','65536','1.5','no','-1','999999999999','read-failure','bad-json','bad-shape')) {
                 $expectedCalls = if ($case -in @('read-failure','bad-json','bad-shape')) { 'receive' } else { '' }
