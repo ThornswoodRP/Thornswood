@@ -390,6 +390,71 @@ yes('every text, forum and announcement channel the plan makes has a topic',
     [s['name'] for _c, specs in B.PLAN for s in specs
      if s['kind'] != 'voice' and s.get('make', True) and not s.get('topic')] == [])
 
+# ---- where the pictures are (#7523) ----------------------------------------
+class Pic(object):
+    def __init__(self, kind='image/png', name='flyer.png'):
+        self.content_type, self.filename = kind, name
+
+
+class Msg(object):
+    def __init__(self, pics, url):
+        self.attachments, self.jump_url = pics, url
+
+
+class Hist(object):
+    def __init__(self, msgs):
+        self.msgs = msgs
+
+    def __aiter__(self):
+        self.i = iter(self.msgs)
+        return self
+
+    async def __anext__(self):
+        try:
+            return next(self.i)
+        except StopIteration:
+            raise StopAsyncIteration
+
+
+class Post(object):
+    def __init__(self, name, pid, msgs):
+        self.name, self.id, self.msgs = name, pid, msgs
+        self.jump_url = 'https://discord.com/channels/1/%d' % pid
+
+    def history(self, **kw):
+        return Hist(self.msgs)
+
+
+class Forum(object):
+    name, position = 'lawspeakers-log', 3
+
+    def __init__(self):
+        self.threads = [Post('The Hierarchy of a Hold', 11, [Msg([Pic(), Pic(), Pic('text/plain', 'a.txt')], 'u1'),
+                                                             Msg([Pic('', 'b.JPG')], 'u2')])]
+
+    def archived_threads(self, **kw):
+        return Hist([Post('Old laws', 12, [Msg([], 'u3')])])
+
+
+class Text(object):
+    def __init__(self, name, msgs, pos):
+        self.name, self.msgs, self.position, self.category = name, msgs, pos, None
+
+    def history(self, **kw):
+        return Hist(self.msgs)
+
+
+pg = types.SimpleNamespace(forums=[Forum()],
+                           text_channels=[Text('lore', [Msg([Pic()], 'x1'), Msg([Pic(), Pic()], 'x2')], 1),
+                                          Text('general-chat', [Msg([], 'y')], 2)])
+got = asyncio.run(B.picture_places(pg))
+yes('the audit lists each forum post with its pictures and link, archived ones too',
+    got[0] == '#lawspeakers-log > "The Hierarchy of a Hold"  11  3 picture(s) in 2 message(s)  '
+              'https://discord.com/channels/1/11'
+    and got[1].startswith('#lawspeakers-log > "Old laws"  12  0 picture(s)'))
+yes('and each text channel with pictures, at the message with the most',
+    got[2] == '#lore  3 picture(s) in its last 100 messages, 2 in one at x2' and len(got) == 3)
+
 yes('nothing in any run asked Discord for anything', WRITES == [])
 
 print('')

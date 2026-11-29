@@ -1,9 +1,9 @@
 # Gatherer
 
-Reagents out of the world. Food plants are the farmer's. 46 names,
-105 placed plants.
+Reagents out of the world. Food plants are the farmer's.
 
-Every name: [lists/gatherer.md](../lists/gatherer.md).
+Every name, and how many names and placed plants the current build
+holds: [lists/gatherer.md](../lists/gatherer.md).
 
 ## The rank of a plant
 

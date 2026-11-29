@@ -15,7 +15,7 @@ const observedOfferVersion = require('./fixtures/trade-version');
 // gold are not spawned in the world at all", and "everyone starts with 40
 // gold, and we can add a job for gold later but that's just to start." So
 // today the one mint is purse() in the spoils block: forty gold, once per
-// character, with the mark on the character.
+// account on each server, with the mark on the character (#4670).
 //
 // An economy with a floor is only as good as that staying true, and nothing
 // checked it. The entry's own check was Select-String for 'f:Skyrim\.esm'.
@@ -276,12 +276,26 @@ function bodyOf(key, text) {
 const spoils = lift('// ==== thornswood spoils ====', '// ==== end thornswood spoils ====');
 yes('the spoils block is in the gamemode', spoils !== null);
 
-function spoilsOver(store) {
+// The door list's accounts (#4670): profile -> every profile of its account
+// on this server, forgotten ones included, as __thornswoodAccountProfiles
+// answers; and the engine's profile -> actors.
+function accountsOver(store, kin) {
+  return {
+    __thornswoodAccountProfiles: function (pid) {
+      for (const acct in kin) if (kin[acct].indexOf(Number(pid)) >= 0) return kin[acct].slice();
+      return null;
+    }
+  };
+}
+function spoilsOver(store, kin) {
   try {
     const fn = new Function(
       'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout',
       spoils + '\nreturn globalThis.__thornswoodSpoils;');
-    const api = fn({}, fakeMp(store), { log: function () { } },
+    const actorsOf = function (pid) {
+      return Object.keys(store).map(Number).filter(function (id) { return store[id].profileId === pid; });
+    };
+    const api = fn(accountsOver(store, kin || {}), fakeMp(store, { getActorsByProfileId: actorsOf }), { log: function () { } },
                    function () { return 0; }, {}, function () { });
     return (api && typeof api.purse === 'function') ? api : null;
   } catch (e) {
@@ -290,11 +304,14 @@ function spoilsOver(store) {
 }
 
 const packs = {};
-const first = spoils !== null ? spoilsOver(packs) : null;
+// Account one holds profiles 501 (A), 502 (B) and 503, forgotten (C); 600 is
+// on no account the door list names.
+const KIN = { one: [501, 502, 503] };
+const first = spoils !== null ? spoilsOver(packs, KIN) : null;
 yes('and it hands out a purse', first !== null);
 if (first !== null) {
   const A = 0xff000058, B = 0xff000059;
-  packs[A] = { inventory: { entries: [] } };
+  packs[A] = { inventory: { entries: [] }, profileId: 501 };
 
   yes('the purse is forty, the number Patrick gave', first.PURSE === 40);
   yes('a character nobody has paid is handed it', first.purse(A) === true);
@@ -302,14 +319,32 @@ if (first !== null) {
   yes('a second time they are handed nothing',
       first.purse(A) === false && goldIn(packs[A].inventory) === 40);
 
-  const afterRestart = spoilsOver(packs);
+  const afterRestart = spoilsOver(packs, KIN);
   yes('AFTER A RESTART they are still handed nothing, because the mark is on the character',
       afterRestart !== null && afterRestart.purse(A) === false &&
       goldIn(packs[A].inventory) === 40);
 
-  packs[B] = { inventory: { entries: [] }, broken: first.PURSE_PROPERTY };
+  packs[B] = { inventory: { entries: [] }, profileId: 502, broken: first.PURSE_PROPERTY };
   yes('when the mark cannot be read, nothing is handed over',
       first.purse(B) === false && goldIn(packs[B].inventory) === 0);
+
+  // #4670: forget a character and make the next one on the same account.
+  const C = 0xff00005a, D = 0xff00005b, E = 0xff00005c;
+  packs[C] = { inventory: { entries: [] }, profileId: 503 };
+  yes('FORGET AND REMAKE: another character on an account already paid is handed nothing (#4670)',
+      first.purse(C) === false && goldIn(packs[C].inventory) === 0);
+  const freshKin = { two: [701, 702] };
+  const second = spoilsOver(packs, freshKin);
+  packs[D] = { inventory: { entries: [] }, profileId: 701 };
+  packs[E] = { inventory: { entries: [] }, profileId: 702 };
+  yes('the first character of an account nobody has paid is handed forty',
+      second !== null && second.purse(D) === true && goldIn(packs[D].inventory) === 40);
+  yes('and the account\'s next character, made after it, is handed nothing',
+      second.purse(E) === false && goldIn(packs[E].inventory) === 0);
+  const F = 0xff00005d;
+  packs[F] = { inventory: { entries: [] }, profileId: 600 };
+  yes('a profile the door list names no account for is handed nothing',
+      second.purse(F) === false && goldIn(packs[F].inventory) === 0);
 }
 
 // ---------------------------------------------- 2. every write into a pack
@@ -337,7 +372,7 @@ const WRITERS = {
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
   'property/takeBlankMold': [1, 'only takes a mold away'],
   'property/takeGold': [1, 'takes a carriage or ferry fare out and never puts any in (checked below); the board and drop box take through packFirst (#4901)'],
-  'spoils/purse': [1, 'THE MINT: forty gold, once per character'],
+  'spoils/purse': [1, 'THE MINT: forty gold, once per account'],
   'trade/moveById': [2, 'moves a pile from one pack to the other, one write each (section 4)'],
   'trade/saleById': [2, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; one write each (section 4)'],
   'durability/writePack': [1, 'writes back a pack or chest it has just read: a stack renamed for its condition, or a kit or a broken piece taken away. No base is added and no count grows (test-1384-condition.js)'],
