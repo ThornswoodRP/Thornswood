@@ -31,8 +31,11 @@ Solstheim does not get these counts. Solstheim stays scarce.
 | Expert | 3 | Silverside perch, Cyrodilic spadetail, pearl |
 
 The eight salmon stay where they already stand, on top of the 12.
-Abecean longfin is master, eight spots on the sea, scarce the way
-salmon is scarce. The slaughterfish egg stays the one nest. The
+Abecean longfin is not ordinary water. Its eight markers on Haafingar's
+northern coast are the [longfin work](../merchant-longfin-work.md),
+which the Haafingar Alchemist offers a Master Fisher with a suitable
+pole. A cast there is refused until that work is taken, and the
+[quests page](../quests.md) lists it. The slaughterfish egg stays the one nest. The
 horker stays the one piece on Solstheim.
 
 A press from someone who is not a fisher does not take the water.
