@@ -78,9 +78,11 @@ try {
   yes("the list holds every placed body in hunts.json (" + sum + " of " + records + ")", sum === records);
   yes("and every name (" + Object.keys(tableNames).length + " of " + Object.keys(names).length + ")",
     Object.keys(tableNames).length === Object.keys(names).length);
-  const stated = /^(\d+) names, (\d+) placed bodies\./m.exec(page);
-  yes("the page says " + (stated ? stated[1] + " names, " + stated[2] + " placed bodies" : "no count") + ", which is the table",
-    !!stated && Number(stated[1]) === Object.keys(names).length && Number(stated[2]) === records);
+  // The count is the list's (#4546, #7521): a count copied onto the hand-
+  // written page goes stale with the next content build.
+  const stated = /\b\d+\s+(?:names|placed bodies|bodies)\b/i.exec(page);
+  yes("the page gives no count of names or bodies (" + (stated ? stated[0] : "none") + "), the list does",
+    !stated);
   const idx = /\((\d+) rows, (\d+) records\)/.exec(lineOf(repo(INDEX)));
   yes("the index says " + (idx ? idx[1] + " rows, " + idx[2] + " records" : "nothing") + ", which is the table",
     !!idx && Number(idx[1]) === rows.length && Number(idx[2]) === records);
