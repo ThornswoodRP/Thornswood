@@ -637,11 +637,14 @@ is installed), client, mods, mod list, other servers, auto load, Steam. A
 failed row shuts Play unless it is advisory, which is drawn amber and leaves
 Play alone. Address Library (`Checks.cs:58 AddressLibraryRow()`) is advisory,
 because a new row that blocks and is wrong on somebody's machine locks them out
-with nothing they can press. When Vortex holds `state.v2` open exclusively so
-the collection revision cannot be read, `CollectionStateLocked` tells Shell and
-ShellCollection to ask the person to close Vortex instead of saying the
-collection is missing, and ShellVortexWatch watches `VortexRunning()` to
-recheck as soon as Vortex exits. Finding and closing the game's processes
+with nothing they can press. While Vortex runs it holds the MANIFEST and the
+current log of `state.v2` with no sharing, so `VortexProfileState` reads the
+tables, which hold everything Vortex had when it opened, and
+`CollectionStateLocked` says the revision is that one. It confirms the server's
+revision; any other is a note, never a hold, and its button opens Vortex rather
+than a download, because the change may have been made in Vortex since it
+opened. ShellVortexWatch watches `VortexRunning()` to read it again as soon as
+Vortex exits. Finding and closing the game's processes
 (`Checks.cs:1258 GameRunning()`, `Checks.cs:1456 CloseGame()`). Writes nothing
 except when Fix moves a file aside.
 
