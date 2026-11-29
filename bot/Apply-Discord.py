@@ -337,7 +337,7 @@ STAFF_CATEGORIES = (
     # name          space          prefix     lead                   ranks under the lead
     ('Dev',         'Dev',         'dev',     'Lead Dev',            ('Dev',)),
     ('Gamemasters', 'Gamemasters', 'gm',      'Lead Gamemaster',     ('Gamemaster', 'Trial Gamemaster')),
-    ('Lore',        'Lore',        'lore',    'Lead Loremaster',     ('Loremaster',)),
+    ('Loremasters', 'Loremasters', 'lore',    'Lead Loremaster',     ('Loremaster',)),
     ('Moderation',  'Moderation',  'mod',     'Lead Moderator',      ('Moderator',)),
     ('Content',     'Content',     'content', 'Lead Content Creator', ('Content Creator',)),
     ('Support',     'Support',     'support', 'Lead Support',        ('Support',)),
@@ -683,7 +683,11 @@ def _space(cat, extra=()):
 # A staff space's voice room is "<space> Voice", but for these. Support's is
 # Support Staff, since the Support voice in that category is the public one
 # people come to for help (Patrick, 22 Oct).
-_SPACE_VOICE = {'Gamemasters': 'GM Voice', 'Support': 'Support Staff'}
+# Loremasters' is Lore Voice, its name from before the category was renamed
+# from Lore (Patrick, 29 Nov 2026, page card q-discord-loremasters, A: the
+# category had the public #lore's name).
+_SPACE_VOICE = {'Gamemasters': 'GM Voice', 'Support': 'Support Staff',
+                'Loremasters': 'Lore Voice'}
 _SPACE_VOICE_WAS = {'Support': (('Support', 'Support Voice'),)}
 
 
@@ -703,7 +707,8 @@ PLAN = [
    # wants his hand edits in the plan (page card q-6961-restore-hand-edits:
    # "I want it all put back and the plan updated we made those changes on
    # purpose"). Each keeps its mode, so who sees and talks there is as it was.
-   # They sit as the live sidebar has them, #disboard last.
+   # They sit as the live sidebar has them. #disboard was last, and is at
+   # the bottom of Out of Character since (q-discord-disboard, A).
    #
    # Where a playtester picks the holds whose categories they see, as many
    # as they like (#7053). The bot posts the buttons. It was the top of The
@@ -734,12 +739,6 @@ PLAN = [
         topic='Questions before you apply, or about anything you have read so '
               'far. Ask here and staff will answer.',
         was=(('Out of Character', 'travelers-questions'),)),
-   # Where the Disboard listing is bumped. It was #say-hello until Patrick
-   # renamed it #dishboard on 10 Nov 2026, and #disboard by 12 Nov (the audit
-   # of 12 Nov found it so). Members read it, staff bump (Patrick, 12 Nov).
-   dict(kind='text',  name='disboard',    key='BUMP',     mode='staffbump',
-        topic='Disboard bumps.',
-        was=(('Start Here', 'dishboard'), ('Start Here', 'say-hello'))),
  ]),
  # Help and reports, for anybody, under Start Here where a newcomer looks
  # (#3317, q-3317-ticket-split, A). Support answers help, Moderation reports.
@@ -795,6 +794,17 @@ PLAN = [
    dict(kind='text',  name='factions',    key='FACTIONS', mode='membersread',
         topic='The sixteen factions of 4E 252: who they are, where they keep, '
               'who leads them.', post=True),
+   # A guide with its discussion under it: how the server grows and how its
+   # economy works. It was in Out of Character, between #media and
+   # #suggestions, and sits with the other guides since (Patrick, 29 Nov
+   # 2026, page card q-discord-progression-guide, A). Its mode is its own,
+   # so everybody still talks in it.
+   dict(kind='text',  name='server-progression-and-economy', key='ECONOMY', mode='open',
+        post=True, post_prefix='# Server progression and economy',
+        topic='How the server grows and how its economy works: what you have '
+              'seen, and what you would change. Ideas go in <#SUGGESTIONS>.',
+        was=(('Out of Character', 'server-progression-and-economy'),
+             ('Thornswood', 'server-progression-and-economy'))),
  ]),
  # Where somebody applies, before they have anything (#3317, page card
  # q-3317-ticket-split, A). One channel a kind of application, each with
@@ -826,13 +836,18 @@ PLAN = [
    dict(kind='text',  name='media',       key='MEDIA',    mode='open',
         topic='Screenshots and clips. Talk about one in a thread under it.',
         was=(('Thornswood', 'media'),)),
-   dict(kind='text',  name='server-progression-and-economy', key='ECONOMY', mode='open',
-        post=True, post_prefix='# Server progression and economy',
-        topic='How the server grows and how its economy works: what you have '
-              'seen, and what you would change. Ideas go in <#SUGGESTIONS>.',
-        was=(('Thornswood', 'server-progression-and-economy'),)),
    dict(kind='forum', name='suggestions', key='SUGGESTIONS', mode='open',
         topic=C.SUGGEST_TOPIC, was=(('Help', 'suggestions'),)),
+   # Where the Disboard listing is bumped. It was #say-hello until Patrick
+   # renamed it #dishboard on 10 Nov 2026, and #disboard by 12 Nov (the audit
+   # of 12 Nov found it so). Members read it, staff bump (Patrick, 12 Nov).
+   # It was the last of Start Here, right under the rules a newcomer reads,
+   # and is the last text channel here since (Patrick, 29 Nov 2026, page card
+   # q-discord-disboard, A).
+   dict(kind='text',  name='disboard',    key='BUMP',     mode='staffbump',
+        topic='Disboard bumps.',
+        was=(('Start Here', 'disboard'), ('Start Here', 'dishboard'),
+             ('Start Here', 'say-hello'))),
    # Made by hand for the music bot, and found by the audit of 22 Oct
    # (#3317). Named so -Prune leaves it; never made here. It was in Voice.
    dict(kind='text',  name='jukebox',     mode='open', make=False,
@@ -858,7 +873,10 @@ PLAN = [
    # lore written in the world, and kept here (Patrick, 29 Nov, page card
    # q-kingdom-lawspeakers, A). Its topic is the one it was given; its tags
    # are set by hand and the plan leaves them alone.
-   dict(kind='forum', name='lawspeakers-log', mode='open',
+   # read: the audit prints each of its posts in full (#7523), so the
+   # Storyteller's laws can be brought into the formatted posts and the laws
+   # index from the live server, without anybody pasting them.
+   dict(kind='forum', name='lawspeakers-log', mode='open', read=True,
         topic='this forum is for IC documents, namely laws and lore'),
    dict(kind='forum', name='character-introductions', key='CHARS', mode='open',
         topic='Who are you playing? One post each.'),
@@ -1054,7 +1072,7 @@ PLAN = [
    dict(kind='text',  name='gm',                 mode='space', space='Gamemasters',
         make=False),
  ]),
- ('Lore', _space('Lore')),
+ ('Loremasters', _space('Loremasters')),
  ('Moderation', _space('Moderation')),
  # Support's space, and the voice room people come to for help: Help Voice
  # until Patrick moved it here and named it Support on 22 Oct (#3317). It is
@@ -1098,7 +1116,7 @@ PLAN = [
 # public categories down to In Character, then the staff spaces with Dev
 # after Staff, then the Kingdom of Skyrim, the factions and the holds. Each
 # block above is written where it reads best; this puts them in that order.
-SPACES_ORDER = ('Playtesters', 'Staff', 'Dev', 'Gamemasters', 'Lore',
+SPACES_ORDER = ('Playtesters', 'Staff', 'Dev', 'Gamemasters', 'Loremasters',
                 'Moderation', 'Support', 'Content')
 
 
@@ -1122,6 +1140,7 @@ PLAN = _sidebar(PLAN)
 CATEGORY_WAS = {
     'Out of Character': ('Thornswood',),
     'Playtesters': ('Testing',),
+    'Loremasters': ('Lore',),
 }
 RETIRED_CATEGORIES = ('Help', 'The Holds', 'Voice', 'Factions')
 
@@ -3633,7 +3652,7 @@ def layout():
         r, t, p = _audience_words(mode, faction='The Companions')
         w('| %s (The Companions) | %s | %s | %s |' % (mode, r, t, p or '-'))
     for mode in ('space', 'spaceread', 'spacerules'):
-        r, t, p = _audience_words(mode, space='Lore')
+        r, t, p = _audience_words(mode, space='Loremasters')
         w('| %s (Lore) | %s | %s | %s |' % (mode, r, t, p or '-'))
     w('')
     w('## Categories and channels, in order')
@@ -3714,6 +3733,45 @@ def _pictures(message):
     return sum(1 for f in getattr(message, 'attachments', None) or []
                if str(getattr(f, 'content_type', '') or '').startswith('image/')
                or str(getattr(f, 'filename', '')).lower().endswith(('.png', '.jpg', '.jpeg', '.webp', '.gif')))
+
+
+def read_forums():
+    """The forums the plan marks read=True, whose posts the audit prints."""
+    return set(c['name'] for _, chs in PLAN for c in chs
+               if c.get('kind') == 'forum' and c.get('read'))
+
+
+async def post_texts(guild, names):
+    """For the audit: every post (open and archived) of the forums named, each
+       message oldest first with its author, when it was written and last
+       edited, and its whole text, so a change is seen and read off the live
+       server. Reads only. Lines, a refusal said as a line."""
+    out = []
+    for ch in sorted(getattr(guild, 'forums', None) or [], key=lambda c: c.position):
+        if ch.name not in names:
+            continue
+        posts = list(getattr(ch, 'threads', None) or [])
+        try:
+            async for t in ch.archived_threads(limit=100):
+                if all(t.id != p.id for p in posts):
+                    posts.append(t)
+        except discord.HTTPException as e:
+            out.append('#%s: its archived posts could not be read (%s)' % (ch.name, refused(e)))
+        for t in posts:
+            out.append('#%s > "%s"  %s  %s' % (ch.name, t.name, t.id, t.jump_url))
+            try:
+                n = 0
+                async for m in t.history(limit=200, oldest_first=True):
+                    n += 1
+                    when = m.created_at.strftime('%Y-%m-%d %H:%M UTC')
+                    if m.edited_at:
+                        when += ', edited ' + m.edited_at.strftime('%Y-%m-%d %H:%M UTC')
+                    out.append('  message %d  %s  by %s  %d picture(s)  %s'
+                               % (n, m.id, m.author.display_name, _pictures(m), when))
+                    out.extend('    | ' + s for s in (m.content or '').split('\n'))
+            except discord.HTTPException as e:
+                out.append('  could not be read (%s)' % refused(e))
+    return out
 
 
 async def picture_places(guild):
@@ -4019,6 +4077,12 @@ async def audit(guild):
     # asking anybody for its link. Reads only.
     print('\n  Forum posts and pictures, with links', flush=True)
     for w in await picture_places(guild):
+        line(w)
+
+    # The posts of the forums the plan marks read (#7523), in full, so the
+    # laws written there are read off the server and nobody pastes them.
+    print('\n  The posts of %s, in full' % ', '.join('#' + n for n in sorted(read_forums())), flush=True)
+    for w in await post_texts(guild, read_forums()):
         line(w)
 
     # Who changed what, from Discord's own audit log (#6961), so a hand edit
