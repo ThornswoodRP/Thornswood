@@ -5,8 +5,8 @@ People, bandits, draugr and dragons are not this list. A bandit and
 a draugr are a warrior's kill, not a carcass to dress. See
 [Warrior](../professions/warrior.md) and [Death](../death.md).
 
-92 names, 336 placed bodies. Every name, every part, every yield:
-[lists/hunter.md](../lists/hunter.md).
+Every name, every part, every yield, and how many names and placed
+bodies the current build holds: [lists/hunter.md](../lists/hunter.md).
 
 ## The rank of a body
 

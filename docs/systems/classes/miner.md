@@ -4,7 +4,7 @@ A pickaxe in the pack, not necessarily equipped. Any pickaxe except a
 war pick. 50 uses. When it breaks, a smith makes the next one.
 Nothing hands you another.
 
-18 names, 581 veins. Every name:
+Every name, and how many names and veins the current build holds:
 [lists/miner.md](../lists/miner.md).
 
 | Ore | Rank | Veins | One swing, if you may work it |
@@ -112,7 +112,7 @@ same quest still works the place.
 ## The salt quarry
 
 One quarry this server placed, `dde4ef:Thornswood-Content.esp`. It is
-not one of the 581 veins and it does not use the deposit of 20.
+not one of the veins on the list and it does not use the deposit of 20.
 
 Any miner, from novice. A pickaxe, the same 50 uses. One swing is
 one piece of work. The "always 1" rule above is the ore seams. This
@@ -148,7 +148,7 @@ other hold's own are plants: see [Gatherer](gatherer.md).
 
 ## Where this is
 
-The server has 581 veins and a deposit of 20. A swing takes 1, and
+The server has every vein on the list and a deposit of 20. A swing takes 1, and
 the chance of one more is the rank table above, out of the same 20.
 The common seams come back on the clock above. Heart stone is master.
 The pickaxe has 50 uses. Each rare seam is bound to the
