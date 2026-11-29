@@ -87,10 +87,13 @@ import types
 #                             thread until 11 Oct; forum posts need only Send)
 #   Create Private Threads    one per ticket
 #   Send Messages in Threads  writes the ticket into its thread
+#   Manage Events             a notice labelled "notice: event" makes a
+#                             Discord Event (bot_public_notices.py, #7523)
+#   Pin Messages              a notice labelled "notice: pin" in #updates or
+#                             #announcements (bot_public_notices.py, #7523)
 #
 # Left out on purpose: Administrator, Manage Server, Manage Webhooks, Manage
-# Messages, Pin Messages and Embed Links, which only the build uses or
-# nothing uses. Interaction replies and direct messages need no permission.
+# Messages and Embed Links, which only the build uses or nothing uses. Interaction replies and direct messages need no permission.
 # The bot holds Administrator as well, for good (#3317, Patrick, 22 Oct 2026),
 # so these are the record of what the running bot uses, not its role.
 RUN_BITS = (
@@ -100,10 +103,12 @@ RUN_BITS = (
     ('Attach Files',             15),
     ('Read Message History',     16),
     ('Manage Roles',             28),
+    ('Manage Events',            33),
     ('Manage Threads',           34),
     ('Create Public Threads',    35),
     ('Create Private Threads',   36),
     ('Send Messages in Threads', 38),
+    ('Pin Messages',             51),
 )
 RUN_PERMISSIONS = sum(1 << bit for _, bit in RUN_BITS)
 
@@ -3704,6 +3709,56 @@ def _with_contents(L):
     return L[:first] + toc + [''] + L[first:]
 
 
+def _pictures(message):
+    """How many pictures a message carries."""
+    return sum(1 for f in getattr(message, 'attachments', None) or []
+               if str(getattr(f, 'content_type', '') or '').startswith('image/')
+               or str(getattr(f, 'filename', '')).lower().endswith(('.png', '.jpg', '.jpeg', '.webp', '.gif')))
+
+
+async def picture_places(guild):
+    """For the audit: each forum post (open and archived) with its id, its
+       pictures and messages among its first 50, and its link; then each text
+       channel with pictures in its last 100 messages, with the message that
+       has the most. Reads only. Lines, a refusal said as a line."""
+    out = []
+    for ch in sorted(getattr(guild, 'forums', None) or [], key=lambda c: c.position):
+        posts = list(getattr(ch, 'threads', None) or [])
+        try:
+            async for t in ch.archived_threads(limit=100):
+                if all(t.id != p.id for p in posts):
+                    posts.append(t)
+        except discord.HTTPException as e:
+            out.append('#%s: its archived posts could not be read (%s)' % (ch.name, refused(e)))
+        if not posts:
+            out.append('#%s: no posts' % ch.name)
+        for t in posts:
+            pics = msgs = 0
+            try:
+                async for m in t.history(limit=50, oldest_first=True):
+                    msgs += 1
+                    pics += _pictures(m)
+            except discord.HTTPException as e:
+                out.append('#%s > "%s": could not be read (%s)' % (ch.name, t.name, refused(e)))
+                continue
+            out.append('#%s > "%s"  %s  %d picture(s) in %d message(s)  %s'
+                       % (ch.name, t.name, t.id, pics, msgs, t.jump_url))
+    for ch in sorted(getattr(guild, 'text_channels', None) or [], key=lambda c: (c.category.position if c.category else -1, c.position)):
+        pics, best = 0, None
+        try:
+            async for m in ch.history(limit=100):
+                n = _pictures(m)
+                pics += n
+                if n and (best is None or n > best[0]):
+                    best = (n, m.jump_url)
+        except discord.HTTPException:
+            continue
+        if pics:
+            out.append('#%s  %d picture(s) in its last 100 messages, %d in one at %s'
+                       % (ch.name, pics, best[0], best[1]))
+    return out
+
+
 async def audit(guild):
     """Says, and changes nothing. See AUDIT at the top."""
     have = dict((r.name, r) for r in guild.roles)
@@ -3956,6 +4011,14 @@ async def audit(guild):
     # written into the plan from this, and nothing else says a channel's id.
     print('\n  The sidebar as the live server has it, top first', flush=True)
     for w in live_sidebar(guild):
+        line(w)
+
+    # Where the pictures are (#7523): every forum post, and each text channel
+    # whose last 100 messages hold any, with links, so a post such as the one
+    # holding the Hold Hierarchy flyers can be found and written into without
+    # asking anybody for its link. Reads only.
+    print('\n  Forum posts and pictures, with links', flush=True)
+    for w in await picture_places(guild):
         line(w)
 
     # Who changed what, from Discord's own audit log (#6961), so a hand edit

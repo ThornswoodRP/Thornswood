@@ -9023,6 +9023,19 @@
     block), and when the page closes it: Step back, Escape, or the server
     after a ride that went. The driver is kept as his local form id, never
     as a form, and asked for in the frame it is used.
+
+    IN THE UPDATE FRAME, NEVER IN THE MESSAGE (#4581). 'ride:wants' is a
+    browserMessage, which Skyrim Platform hands over as a tick task with no
+    Papyrus VM, so a game call there throws "can't be called in this
+    context". The reach check made two (Game.getPlayer, Game.getFormEx), its
+    catch read the throw as out of reach, and the panel was dropped on every
+    press: the box's session logs from 27 to 29 November say "the ride panel
+    is not opened: driver 250bbf6d is out of reach (unreadable: Error:
+    'Game.getFormEx' can't be called in this context)" after each "the server
+    sent the ride panel", while the server had measured him 43 to 197 apart.
+    So the message only marks the panel waiting, and the update handler
+    below, where game calls work, opens it once he is in reach and no menu
+    is up, or says why not.
   */
   const RIDE_REACH = 400;
   let rideDriver = 0;
@@ -9042,19 +9055,19 @@
     } catch (err) { return false; }
   }
 
-  // except: the menu that is closing right now, which is not in the way.
+  // Called from the update frame only (see IN THE UPDATE FRAME above).
   // What the panel waited on is said once a wait (#4581): no press on a
   // driver from 15 to 27 November opened it, and the log said nothing after
   // "asked the server where driver ... goes".
   let rideWaitSaid = '';
-  function rideOpenIfFree(except) {
+  function rideOpenIfFree() {
     if (rideState !== 'waiting') { return; }
     if (!rideInReach()) {
       rideState = '';
       say('the ride panel is not opened: driver ' + (rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
       return;
     }
-    const busy = busyMenuOpenNow(except);
+    const busy = busyMenuOpenNow('');
     if (busy) {
       if (rideWaitSaid !== busy) { rideWaitSaid = busy; say('the ride panel waits for the ' + busy + ' to close'); }
       return;
@@ -9144,12 +9157,9 @@
     T.js('try{window.thornswoodRide&&window.thornswoodRide.close();}catch(e){}');
   }));
 
-  sp.on('menuClose', guard('ride panel opens', (e) => {
-    rideOpenIfFree(e && e.name ? e.name : '');
-  }));
-
   sp.on('update', guard('ride distance', () => {
     if (!rideState) { return; }
+    if (rideState === 'waiting') { rideOpenIfFree(); return; }
     const now = Date.now();
     if (now - rideWatchAt < 250) { return; }
     rideWatchAt = now;
@@ -10409,7 +10419,7 @@
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
     if (what === 'ride:wants') {
       say('the server sent the ride panel for driver ' + (rideDriver >>> 0).toString(16));
-      rideState = 'waiting'; rideOpenIfFree(''); return;
+      rideState = 'waiting'; return;
     }
     if (what === 'ride:opened') { rideState = 'up'; T.claimFocus('ride', true); return; }
     if (what === 'ride:closed') {

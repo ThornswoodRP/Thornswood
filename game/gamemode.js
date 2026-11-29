@@ -6306,8 +6306,8 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
 
   Everything between the declaration below and the line that closes the block
   is written by the harvests pass in scripts\dev\Build-HarvestTable.ps1, out of the
-  FLOR and TREE records of the 101 plugins and 5 masters this build enables:
-  105 plants, the same table as the harvests key of
+  FLOR and TREE records of the plugins and masters this build enables: the
+  same table as the harvests key of
   game\data\harvests.json. DO NOT HAND EDIT IT. The next run of that script
   replaces every line between them and takes any correction with it. Same
   arrangement as CROPS_BY_BASE below and SPELL_IDS further down.
@@ -6319,8 +6319,9 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     rank     THE GATHERER'S LADDER, and unlike the crops this is the one that
              gates. harvests.json ranks by the gold value of the produce
              against the thresholds at the top of it, which is a fair reading
-             of what a plant is worth to pick: the 105
-             rows come out 42 novice, 41 advanced, 20 expert and 2 master. That
+             of what a plant is worth to pick: the rows spread across all four
+             rungs (docs/systems/lists/gatherer.md, written with every content
+             build, gives each row's rank and the count). That
              is the opposite of what the same arithmetic did to the crops, where
              ten of eleven landed on one rung, which is why the crops carry a
              hand written rule beside them and the plants do not need one.
@@ -13344,13 +13345,23 @@ log('gamemode loaded:',
         }
       }
       var accounts = {};
+      // Account -> every character it has on this server, the forgotten ones
+      // (retired) too, for the starting purse paid once per account (#4670).
+      var kin = {};
       if (Array.isArray(doc.people)) {
         for (var pe = 0; pe < doc.people.length; pe++) {
           var person = doc.people[pe];
           if (!person || !Array.isArray(person.profiles)) continue;
+          var whose = String(person.id);
+          var all = kin[whose] || (kin[whose] = []);
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
-            if (pp) accounts[pp] = String(person.id);
+            if (pp) { accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp); }
+          }
+          var gone = Array.isArray(person.retired) ? person.retired : [];
+          for (var pr = 0; pr < gone.length; pr++) {
+            var pg = Number(gone[pr]);
+            if (pg && all.indexOf(pg) < 0) all.push(pg);
           }
         }
       }
@@ -13376,7 +13387,7 @@ log('gamemode loaded:',
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, accounts: accounts, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -13485,6 +13496,18 @@ log('gamemode loaded:',
     var l = load();
     var n = Number(profileId) || 0;
     return (l && l.accounts && l.accounts[n]) ? String(l.accounts[n]) : '';
+  };
+  /*
+    Every character the account a profile is on has on this server, its
+    forgotten ones included (#4670), or null when the list names no account
+    for the profile, so the caller cannot tell and must not act as if alone.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountProfiles = function (profileId) {
+    var l = load();
+    var n = Number(profileId) || 0;
+    if (!l || !l.accounts || !l.accounts[n] || !l.kin) return null;
+    var all = l.kin[l.accounts[n]];
+    return Array.isArray(all) ? all.slice() : null;
   };
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficeHolders = function (office, hold) {
     var l = load();
@@ -33353,20 +33376,48 @@ module.exports = {
     evening and not enough to live on, so the job Patrick means to add later is
     still the thing that pays.
 
-    ONCE PER CHARACTER, EVER, and the mark is on the character rather than in a
-    file. Somebody who logs in twice is not somebody who starts twice, and the
-    purse would otherwise be an income of forty gold a session, which is exactly
-    the tap this whole block exists to close.
+    ONCE PER ACCOUNT ON EACH SERVER, and the mark is on the character rather
+    than in a file. Somebody who logs in twice is not somebody who starts twice,
+    and the purse would otherwise be an income of forty gold a session, which is
+    exactly the tap this whole block exists to close.
 
-    IT REACHES CHARACTERS THAT ALREADY EXIST, deliberately. Every character on
-    this server picked their class before any of this was written, and the
-    world they are standing in no longer has a coin in it. A starting purse that
-    only new characters got would leave everybody already here with no money and
-    no way to get any. The tool handout had the same reasoning until tools
-    became a smith's (#1038).
+    THE ACCOUNT, NOT THE CHARACTER (#4670). Forget takes a character off the
+    list and frees its slot, but the character still stands in the world with
+    its forty gold, and the one made in the slot next is new. With the mark
+    read on the one character, forgetting and remaking paid forty each time
+    and the gold piled up for whoever kept it. So before paying, this reads
+    the mark on every character the account has on this server, the forgotten
+    ones too, as the site's door list names them (__thornswoodAccountProfiles
+    in the door block): one marked character anywhere on the account means it
+    was paid. A profile the list names no account for is not paid at all,
+    since there is no telling who else is theirs. A character the site leaves
+    off the list (deleted, or dead for good) is not read, so the one after it
+    starts with forty.
   */
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
+
+  // Whether another character on the account was handed the purse, or null
+  // when that cannot be told, which is treated as yes.
+  function accountPaid(actorId) {
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return null; }
+    var kinOf = g.__thornswoodAccountProfiles;
+    if (pid <= 0 || typeof kinOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') { return null; }
+    var kin = null;
+    try { kin = kinOf(pid); } catch (e) { return null; }
+    if (!Array.isArray(kin)) { return null; }
+    for (var k = 0; k < kin.length; k++) {
+      var actors = null;
+      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return null; }
+      if (!Array.isArray(actors)) { return null; }
+      for (var a = 0; a < actors.length; a++) {
+        if (actors[a] === actorId) { continue; }
+        try { if (mp.get(actors[a], PURSE_PROPERTY)) { return true; } } catch (e) { return null; }
+      }
+    }
+    return false;
+  }
 
   function purse(actorId) {
     try {
@@ -33376,6 +33427,8 @@ module.exports = {
       // costs somebody forty gold once; saying yes hands it out every tick.
       return false;
     }
+    // The same reasoning for the account: paid, or no telling, hands nothing.
+    if (accountPaid(actorId) !== false) { return false; }
     var goldId = GOLD;
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
@@ -74589,6 +74642,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         note('could not read the quests of', actor + ':', e);
         return null;
       }
+      return recordOf(actor, raw, owner);
+    }
+    // A saved quest record read into the working view, or null when it is not one.
+    function recordOf(actor, raw, owner) {
       var out = { open: {}, cool: {}, owner:owner, expected: raw === undefined ? null : raw,
         before: {open: {}, cool: {}} };
       if (raw === undefined || raw === null) return out;
@@ -74627,6 +74684,43 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
       return out;
+    }
+    /*
+      THE WAITS AND THE DAILY ALLOWANCE ARE THE PERSON'S (#4843), not the
+      character's. Each record stays on its own character, where the pack it
+      drew into is, and a job is offered only when none of the account's
+      other characters on this server has it open or waiting, and the
+      allowance counts what they were paid and hold too. Without this, three
+      characters took each job three times in one wait and the 150 gold a day
+      three times. deps.kin names the account's other characters, forgotten
+      ones included (the door list), or null when the list names no account
+      for this one, which leaves it alone. A record of theirs that does not
+      read refuses the job, the same as this character's own would.
+    */
+    function othersOf(actor) {
+      var out = {open: {}, cool: {}, gold: 0, count: 0};
+      var kin = null;
+      try { kin = typeof deps.kin === 'function' ? deps.kin(actor) : null; } catch (e) { return null; }
+      if (!Array.isArray(kin)) return out;
+      for (var i = 0; i < kin.length; i++) {
+        var raw;
+        try { raw = deps.load(kin[i]); } catch (e) { note('could not read the quests of', kin[i] + ':', e); return null; }
+        var o = recordOf(kin[i], raw, null);
+        if (!o) return null;
+        Object.keys(o.open).forEach(function (k) { out.open[k] = true; });
+        Object.keys(o.cool).forEach(function (k) { if (o.cool[k] > (out.cool[k] || 0)) out.cool[k] = o.cool[k]; });
+        if (o.sceneBudget !== undefined && budget) {
+          var v = budget.inspect(o.sceneBudget, deps.now());
+          if (!v.ok) return null;
+          out.gold += v.paidGold + v.reservedGold;
+          out.count += v.openCount;
+        }
+      }
+      return out;
+    }
+    // When this job opens again for the person: the latest wait on any of their characters.
+    function waitOf(b, others, id) {
+      return Math.max(b.cool[id] || 0, others && others.cool[id] || 0);
     }
     // Apply only edits made to the working view, never its read normalization.
     // This keeps newer quest fields and unrelated damaged records verbatim.
@@ -74732,7 +74826,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
       if (own(b.open,id)) return { ok: false, why: 'open' };
-      var left=(b.cool[id] || 0)-deps.now();
+      var others = othersOf(actor);
+      if (!others) return { ok: false, why: 'unread' };
+      if (own(others.open,id)) return { ok: false, why: 'open' };
+      var left=waitOf(b,others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
       var gate = qualify(actor, row, b);
       if (!gate.ok) return gate;
@@ -74746,6 +74843,10 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         var accepted=kills.take(b,id);
         if(!accepted.ok)return accepted;
         if(row.expanded) {
+          var mine=budget.inspect(b.sceneBudget,deps.now());
+          if(!mine.ok)return mine;
+          if(mine.openCount+others.count>=3)return {ok:false,why:'open-limit'};
+          if(mine.availableGold-others.gold<row.gold)return {ok:false,why:'allowance'};
           var reserved=budget.reserve(b.sceneBudget,id,row.gold,deps.now());
           if(!reserved.ok)return reserved;
           b.sceneBudget=reserved.next;
@@ -75126,13 +75227,16 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     function describe(actor,traderRef) {
       var held = questsOf(actor);
       if (!held) return [];
+      // What the account's other characters hold or wait on (#4843).
+      var others = othersOf(actor);
+      if (!others) return [];
       var ready = active && (!deps.ready || deps.ready(actor));
       var offers=SCARCE.filter(bound).filter(function(row){return traderFor(row,traderRef,own(held.open,row.id));}).map(function(row){
-        var open = held.open[row.id], gate = qualify(actor,row,held), until = held.cool[row.id] || 0;
+        var open = held.open[row.id], gate = qualify(actor,row,held), until = waitOf(held,others,row.id);
         var validDraw=row.id!=='mammoth' || !open || !!huntBundles.readMammothDraw(open);
         var huntCheck=row.id==='mammoth' ? 'Master Hunters may dress up to three mammoths. Return the tusks and snouts from the first carcass and keep the other draws. Leaving the work returns all outstanding goods.' : '';
         if(row.id==='mammoth' && validDraw && open && open.drawn>0)huntCheck+=' Return '+open.bundles[0].goods[0]+' Mammoth Tusk and '+open.bundles[0].goods[1]+' Mammoth Snout.';
-        var state = open ? 'open' : until > deps.now() ? 'cooldown' : gate.ok ? 'available' : 'locked';
+        var state = open ? 'open' : own(others.open,row.id) ? 'unavailable' : until > deps.now() ? 'cooldown' : gate.ok ? 'available' : 'locked';
         var location = mineNames[row.id] || '';
         return {id:row.id,name:row.name,who:row.who,ask:row.ask,holds:row.holds,hours:row.hours,check:row.id==='orchard' ? 'Expert Farmers use the existing orchard plots, claims, shovel and seasonal growth. Return four apples, draw at most ten, and keep extras. A complete ripe harvest must fit the remaining allowance.' : huntCheck,
           state:state,drawn:open ? open.drawn : 0,gem:open && open.gem || '',
@@ -75143,35 +75247,35 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       });
       var hold=deps.traderHold && deps.traderHold(traderRef);
       retrievalRows.forEach(function(source){
-        var row=byId[source.quest],open=held.open[row.id],until=held.cool[row.id] || 0;
+        var row=byId[source.quest],open=held.open[row.id],until=waitOf(held,others,row.id),elsewhere=own(others.open,row.id);
         if(!bound(row)||!traderFor(row,traderRef,!!open))return;
         var gate=qualify(actor,row,held),atOffer=descOf(traderRef)===source.merchant,atReturn=descOf(traderRef)===source.destination;
         offers.push({id:row.id,name:row.name,kind:'retrieval',who:'Open to anyone',check:row.check,gold:row.gold,hours:row.hours,
           locations:retrievalPlaces[row.id]+'. Return to the '+(row.handoff?'Eastmarch ':source.hold+' ')+source.role+'.',
-          state:open?'open':until>deps.now()?'cooldown':gate.ok?'available':'locked',drawn:open?open.drawn:0,
+          state:open?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':gate.ok?'available':'locked',drawn:open?open.drawn:0,
           waitMinutes:Math.max(0,Math.ceil((until-deps.now())/60000)),
-          canTake:ready && gate.ok && atOffer && !open && until<=deps.now(),
+          canTake:ready && gate.ok && atOffer && !open && !elsewhere && until<=deps.now(),
           canReturn:ready && gate.ok && atReturn && !!open && open.drawn===1 && open.itemDesc===source.item,
           canAbandon:ready && !!open});
       });
       if(kills)kills.rows.forEach(function(source){
         if(source.hold!==hold || !traderFor(byId[source.id],traderRef,own(held.open,source.id)))return;
-        var row=byId[source.id],hasOpen=own(held.open,row.id),open=held.open[row.id],until=held.cool[row.id] || 0;
+        var row=byId[source.id],hasOpen=own(held.open,row.id),open=held.open[row.id],until=waitOf(held,others,row.id),elsewhere=own(others.open,row.id);
         var liability=row.expanded && held.sceneBudget && held.sceneBudget.held && own(held.sceneBudget.held,row.id);
         var recovered=row.expanded && (hasOpen || liability) && !sceneTerms(row,held);
         var effectiveOpen=hasOpen || !!liability;
         var allowance=row.expanded ? budget.inspect(held.sceneBudget,deps.now()) : null;
         var canLeave=!row.expanded || held.sceneBudget!==undefined && allowance.ok;
-        var funds=!row.expanded || allowance.ok && allowance.openCount<3 && allowance.availableGold>=row.gold;
+        var funds=!row.expanded || allowance.ok && allowance.openCount+others.count<3 && allowance.availableGold-others.gold>=row.gold;
         var gate=qualify(actor,row,held),available=kills.available(row.id),done=hasOpen && kills.ready(held,row.id) && !recovered;
         var count=open && Number.isSafeInteger(open.kills)?open.kills:0;
         offers.push({id:row.id,name:row.name,kind:'kill',
           check:row.check+(row.expanded && effectiveOpen && !canLeave ? ' Ask staff to recover the saved work before changing it.' : ''),
           gold:row.gold,count:row.count,exactMerchant:!!row.expanded,token:row.expanded ? sceneActionToken(row,held) : null,
-          who:row.who,hours:row.hours,locations:source.place,kills:count,state:effectiveOpen?'open':until>deps.now()?'cooldown':!gate.ok?'locked':available&&funds?'available':'unavailable',
+          who:row.who,hours:row.hours,locations:source.place,kills:count,state:effectiveOpen?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':!gate.ok?'locked':available&&funds?'available':'unavailable',
           waitMinutes:until?Math.max(0,Math.ceil((until-deps.now())/60000)):0,
           recovery:canLeave && (recovered || !kills.verified(held,row.id)),
-          canTake:ready && gate.ok && !effectiveOpen && !until && available && funds && kills.verified(held,row.id),
+          canTake:ready && gate.ok && !effectiveOpen && !elsewhere && until<=deps.now() && available && funds && kills.verified(held,row.id),
           canReturn:ready && done,canAbandon:ready && effectiveOpen && canLeave && (!row.expanded || sceneActionToken(row,held)!==null)});
       });
       return current(actor,held.owner) ? offers : [];
@@ -75358,6 +75462,21 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         now: function () { return Date.now(); },
         goldDesc: globalThis.__thornswoodDungeonLoot && globalThis.__thornswoodDungeonLoot.GOLD_DESC,
         load: function (actor) { return mp.get(actor, QUEST_PROPERTY); },
+        // The account's other characters on this server, its forgotten ones
+        // too, from the door list (#4843); null when it names no account.
+        kin: function (actor) {
+          var pid = Number(mp.get(actor, 'profileId')) || 0;
+          var all = pid > 0 && typeof globalThis.__thornswoodAccountProfiles === 'function' ?
+            globalThis.__thornswoodAccountProfiles(pid) : null;
+          if (!Array.isArray(all) || typeof mp.getActorsByProfileId !== 'function') return null;
+          var out = [];
+          all.forEach(function (p) {
+            (mp.getActorsByProfileId(Number(p) || 0) || []).forEach(function (a) {
+              if (a !== actor && out.indexOf(a) < 0) out.push(a);
+            });
+          });
+          return out;
+        },
         log: function () {
           var a = Array.prototype.slice.call(arguments);
           a.unshift('custom quests:');
