@@ -213,7 +213,7 @@ function keep(made) {
 }
 cfg.discord = Object.assign({ clientId:'', clientSecret:'', botToken:'', guildId:'', invite:'' },
                             cfg.discord || {});
-// dev, company and slots3 get their defaults below. The hold offices are not
+// dev, company and the slot lists get their defaults below. The hold offices are not
 // a list here: they are read from the roles' own names (OFFICE_ROLE, #2551).
 cfg.access  = Object.assign({ admin:[], play:[], banned:[] }, cfg.access || {});
 // The one switch (#428). Only a real true opens it: "true", 1 or a typo does not.
@@ -245,12 +245,17 @@ if (!Array.isArray(cfg.access.devBuild)) {
 if (!Array.isArray(cfg.access.company)) {
   cfg.access.company = ['Free Skyrim Trading Company'];
 }
-// Who gets a third character slot at the game's main menu. Everybody gets
-// two; a Patreon tier or a Gamemaster gets three, and so do the admin roles.
-// Decided by Patrick on 20 September. The tier names are Apply-Discord.py's.
-if (!Array.isArray(cfg.access.slots3)) {
-  cfg.access.slots3 = ['Thalmor Boot-Licker', 'Talos Worshiper', 'Milk Drinker', 'Gamemaster'];
-}
+// How many character slots a role gives at the game's main menu (#7568).
+// Everybody gets two, and a Gamemaster and the admin roles get three (Patrick,
+// 20 September). Each Patreon tier gives what its page promises on top of the
+// two (docs/PATREON.md): Milk Drinker one more, Talos Worshiper two more and
+// Thalmor Boot-Licker four more. slotsN names the roles that give N; a person
+// gets the most any of their roles gives (roster.js slotsFor). Until #7568
+// every tier was on slots3, so a Talos Worshiper got three, not four. The tier
+// names are Apply-Discord.py's.
+if (!Array.isArray(cfg.access.slots3)) cfg.access.slots3 = ['Milk Drinker', 'Gamemaster'];
+if (!Array.isArray(cfg.access.slots4)) cfg.access.slots4 = ['Talos Worshiper'];
+if (!Array.isArray(cfg.access.slots6)) cfg.access.slots6 = ['Thalmor Boot-Licker'];
 cfg.admins  = Array.isArray(cfg.admins) ? cfg.admins.map(String) : [];
 /* With no config.json, the file a first start writes is the defaults as the
    lines above complete them: every access list filled and open false, so

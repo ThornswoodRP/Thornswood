@@ -89,12 +89,21 @@ function economyNow(now) {
   return out;
 }
 
-/* How many character slots this person gets at the game's main menu. */
+/* The access lists that give character slots, and how many each gives:
+   slots3 gives 3, slots4 gives 4, slots6 gives 6 (config.js, #7568). */
+const SLOT_LISTS = [['slots3', 3], ['slots4', 4], ['slots6', 6]];
+
+/* How many character slots this person gets at the game's main menu: two,
+   three for staff in the game, or the most any of their roles gives. */
 function slotsFor(st) {
   if (!st) return 2;
-  if (st.admin || st.dev) return 3;
+  let most = (st.admin || st.dev) ? 3 : 2;
   const roles = Array.isArray(st.roles) ? st.roles : [];
-  return (cfg.access.slots3 || []).some((n) => roles.indexOf(n) >= 0) ? 3 : 2;
+  for (const [list, n] of SLOT_LISTS) {
+    const names = Array.isArray(cfg.access[list]) ? cfg.access[list] : [];
+    if (n > most && names.some((r) => roles.indexOf(r) >= 0)) most = n;
+  }
+  return most;
 }
 
 Object.assign(module.exports, { ECONOMY, ECONOMY_KEEP_DAYS, ROSTER,

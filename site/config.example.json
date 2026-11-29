@@ -63,10 +63,14 @@
       "Dev"
     ],
     "slots3": [
-      "Thalmor Boot-Licker",
-      "Talos Worshiper",
       "Milk Drinker",
       "Gamemaster"
+    ],
+    "slots4": [
+      "Talos Worshiper"
+    ],
+    "slots6": [
+      "Thalmor Boot-Licker"
     ],
     "company": [
       "Free Skyrim Trading Company"
