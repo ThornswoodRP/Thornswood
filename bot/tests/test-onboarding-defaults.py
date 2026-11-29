@@ -291,13 +291,14 @@ yes('4 the audit says when a default channel is one the plan gates, and names a 
     'onboarding_shut(guild, ob)' in audit and 'which the server no' in audit)
 none_sees = B._seen_by(None).split(', ')
 yes('7 somebody with no role reads #rules, #welcome-travelers, #general-chat and '
-    '#travelers-questions (Patrick, 26 Nov) and #announcements (Patrick, 28 Nov), and '
+    '#travelers-questions (Patrick, 26 Nov), #announcements and #updates (Patrick, 28 and '
+    '29 Nov), and '
     'nothing else of Start Here or Information, and no Roleplay Guide, ticket or '
     'application channel',
     all(c in none_sees for c in ('#rules', '#welcome-travelers', '#general-chat',
-                                 '#travelers-questions', '#announcements'))
+                                 '#travelers-questions', '#announcements', '#updates'))
     and not any(c in none_sees for c in ('#welcome', '#start-here', '#disboard',
-                                         '#updates', '#faq', '#game-rules',
+                                         '#faq', '#game-rules',
                                          '#lore', '#factions',
                                          '#get-help', '#report-someone',
                                          '#apply-to-playtest', '#apply-for-a-seat',

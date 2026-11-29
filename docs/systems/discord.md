@@ -57,7 +57,7 @@ Holders of Moderator also talk in the Gamemasters space.
 | Gamemaster | #4F9BC7 | yes | gamemaster set | the build | Runs scenes and events in the world. |
 | Loremaster | #57B8A0 | yes | nothing of its own | the build | Makes and watches the lore, helps with events, and checks that gamemasters keep to the lore. |
 | Trial Gamemaster | #79BCDB | yes | gamemaster set | the build | A gamemaster on trial; where every accepted GM starts. |
-| Moderator | #6FA05A | yes | moderator set | the build | Moderates the Discord only. No staff powers in the game. |
+| Moderator | #6FA05A | yes | moderator set and Manage Channels | the build | Moderates the Discord only. No staff powers in the game. |
 | Content Creator | #D2603F | yes | nothing of its own | the build | Thornswood's own social media and content, not community creators. |
 | Support | #C9B46A | yes | support set | the build | Answers help tickets and playtest applications, and gives Playtester. |
 | Clanker | #00E5FF | yes | nothing of its own | the build | Every bot in the server: Thornswood, Patreon, Jockie Music, DISBOARD and any added later. A build gives it. |
@@ -184,6 +184,7 @@ difference. What the running bot itself uses is RUN_BITS in the builder.
 
 - **Administrator**: administrator
 - **council set**: attach_files, ban_members, connect, create_events, deafen_members, embed_links, kick_members, manage_events, manage_messages, manage_nicknames, manage_roles, manage_threads, mention_everyone, moderate_members, move_members, mute_members, read_message_history, send_messages, speak, view_audit_log, view_channel
+- **moderator set and Manage Channels**: attach_files, ban_members, connect, deafen_members, embed_links, kick_members, manage_channels, manage_messages, manage_threads, moderate_members, move_members, mute_members, read_message_history, send_messages, speak, view_channel
 - **moderator set**: attach_files, ban_members, connect, deafen_members, embed_links, kick_members, manage_messages, manage_threads, moderate_members, move_members, mute_members, read_message_history, send_messages, speak, view_channel
 - **gamemaster set**: attach_files, connect, embed_links, manage_messages, manage_threads, moderate_members, move_members, mute_members, read_message_history, send_messages, speak, view_channel
 - **support set**: manage_roles, manage_threads
@@ -249,7 +250,7 @@ Category mode: membersread.
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
 | #announcements | text | read | everybody | the council, Gamemaster, Loremaster | posts: the council; was #updates in Information; topic: Announcements, restarts and outages. Check here before asking why you can't connect. |
-| #updates | announce | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py NEWS, with its Changelog thread; was #news in Information; topic: What changed, every time it changes. |
+| #updates | announce | read | everybody | the council | posts: the council; written by the build from content.py NEWS, with its Changelog thread; was #news in Information; topic: What changed, every time it changes. |
 | #faq | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py FAQ, with its Changelog thread; topic: Read this before you ask. |
 
 ### Roleplay Guide

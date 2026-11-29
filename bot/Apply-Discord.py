@@ -285,6 +285,11 @@ COUNCIL = discord.Permissions(
     discord.Permissions(mention_everyone=True, manage_events=True,
                         create_events=True, view_audit_log=True,
                         manage_nicknames=True, manage_roles=True).value)
+# The Moderator role itself also manages channels (Patrick gave it by hand
+# on 28 Nov 2026, 12:19 PM MT, and kept it on page card
+# q-layout-mod-channels, A). Only the role: MOD stays the set the council
+# is built from, so the leads do not get Manage Channels with it.
+MODERATOR = discord.Permissions(MOD.value | discord.Permissions(manage_channels=True).value)
 # Support handles tickets: it closes and archives the private ticket threads
 # it is added to, and gives Playtester to an accepted playtest application.
 SUPPORT = discord.Permissions(manage_threads=True, manage_roles=True)
@@ -377,7 +382,7 @@ ROLES = [
     ('Gamemaster',           0x4F9BC7, True,  GM),
     ('Loremaster',           0x57B8A0, True,  NONE),    # writes the world
     ('Trial Gamemaster',     0x79BCDB, True,  GM),
-    ('Moderator',            0x6FA05A, True,  MOD),
+    ('Moderator',            0x6FA05A, True,  MODERATOR),
     ('Content Creator',      0xD2603F, True,  NONE),    # Thornswood's own content
     ('Support',              0xC9B46A, True,  SUPPORT),
 ]
@@ -748,7 +753,10 @@ PLAN = [
         topic="Announcements, restarts and outages. Check here before asking "
               "why you can't connect.",
         was=(('Information', 'updates'),)),
-   dict(kind='announce', name='updates',  key='NEWS',     mode='membersread',
+   # Everybody reads it, like #announcements, so somebody who has not
+   # reacted to the rules yet sees the game changing (Patrick, page card
+   # q-layout-updates-open, A, 29 Nov 2026).
+   dict(kind='announce', name='updates',  key='NEWS',     mode='read',
         topic='What changed, every time it changes.', post=True,
         was=(('Information', 'news'),)),
    dict(kind='text',  name='faq',         key='FAQ',      mode='membersread',
@@ -3426,6 +3434,7 @@ ROLE_DOES['Business Owner'] = 'Owns a business book in the game. Support gives i
 # The named permission sets, so a role's line says which and the sets are
 # spelled out once.
 PERMISSION_SETS = (('Administrator', ADMIN), ('council set', COUNCIL),
+                   ('moderator set and Manage Channels', MODERATOR),
                    ('moderator set', MOD), ('gamemaster set', GM),
                    ('support set', SUPPORT), ('nothing of its own', NONE))
 
