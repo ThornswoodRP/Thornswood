@@ -123,10 +123,6 @@ function count(p, desc) {
   return inv(p).filter(function (e) { return e.baseId === id; })
                .reduce(function (n, e) { return n + e.count; }, 0);
 }
-function masters(p) {
-  const id = idOf(MASTER_DESC);
-  return inv(p).filter(function (e) { return e.baseId === id; }).map(function (e) { return String(e.name || ''); });
-}
 function give(p, desc, n, name) {
   const e = { baseId: idOf(desc), count: n };
   if (name) { e.name = name; }
@@ -214,20 +210,7 @@ function to(pid, line) { told.push({ a: pid, line: line }); }
 function atDoor(p) { inDir(function () { W.touched(p.a, DOOR); }); }
 function claim(p) { atDoor(p); return inDir(function () { return W.claim(p.a, p.pid, to); }); }
 function lock(p, on) { atDoor(p); const s = told.length; inDir(function () { W.setLock(p.a, p.pid, to, on); }); return linesTo(p, s).join(' '); }
-function shut(p) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(idOf(DOOR)) !== -1; }); }
-function cut(p) {
-  const s = told.length;
-  inDir(function () { W.cutKey(p.a, p.pid, to, ['/key', FORGE_REF.toString(16), 'master']); });
-  return linesTo(p, s).join(' ');
-}
-function label(no) { return 'Master key to Honeyside, no. ' + no; }
 function claimed() { return W.claims()[HOUSE]; }
-// A mold pressed for the claim as it stands (#4837): the claim names it, and its name carries the number.
-function pressedMold(p, no) {
-  const c = claimed();
-  c.mold = { for: c.by, no: no };
-  give(p, MOLD_DESC, 1, W.moldLabel(HOUSE, no));
-}
 
 
 function cutKey(p) {
