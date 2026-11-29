@@ -450,8 +450,8 @@ if ($Pick -gt 0) {
     Set-StepOutput 'plan' ($plan | ConvertTo-Json -Compress -Depth 5)
     Set-StepOutput 'shares' $(if ($w.Of -eq 0) { '[]' } else { '[' + ((1..$w.Of) -join ',') + ']' })
     Set-StepOutput 'linux_shares' $(if ($l.Of -eq 0) { '[]' } else { '[' + ((1..$l.Of) -join ',') + ']' })
-    Set-StepOutput 'whole' $(if ($whole) { 'true' } else { 'false' })
     Set-StepOutput 'left' $(if ($whole) { '' } elseif ($left) { $left } else { 'change' })
+    Set-StepOutput 'whole' $(if ($whole) { 'true' } else { 'false' })
     exit 0
 }
 if ($Of -gt 1 -or [string]$env:GATE_PLAN) {
