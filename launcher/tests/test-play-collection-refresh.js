@@ -18,6 +18,8 @@
     - OwnGameRefreshIfDue is StartOwnGame(false, true), the same call as
       BtnOwnGameRefresh, not a second refresh;
     - when NeedsRefresh is false, StartPlay still reaches Play();
+    - a folder behind that cannot be brought up to date stops Play and says
+      what stops it (29 November);
     - when the bring-up-to-date succeeds, StartPlay runs again, so one press
       ends in the game, and only once, so a folder that still does not match
       cannot send it round again;
@@ -67,8 +69,15 @@ const again = body(own, 'static async Task PlayAfterRefresh()');
 const wire = body(own, 'static void WireOwnGame()');
 
 yes('OwnGameRefreshIfDue exists', due.length > 0);
-yes('it asks OwnGame.NeedsRefresh, the same test Diagnostics refresh uses',
-    due.indexOf('OwnGame.NeedsRefresh(cfg)') >= 0);
+yes('it asks OwnGame.Behind, the same test Scan uses for the folder (Upkeep.Folder)',
+    due.indexOf('OwnGame.Behind(cfg, out src, out cannot)') >= 0);
+// 29 November: a folder behind that nothing can bring up to date read as
+// not behind, so Play went on from the old folder and nothing said why.
+const stuckAt = due.indexOf('if (cannot != null)');
+const stuckBody = stuckAt < 0 ? '' : due.slice(stuckAt, due.indexOf('return true;', stuckAt) + 12);
+yes('a folder behind that cannot be brought up to date stops Play, with what stops it in the log',
+    stuckAt > due.indexOf('if (!due) return false;') && stuckAt < due.indexOf('StartOwnGame(false, true,') &&
+    /Log\([^;]*OwnGame\.BehindWords\(src\)[^;]*cannot\);/.test(stuckBody) && /return true;$/.test(stuckBody));
 yes('it runs StartOwnGame(false, true, ...), the same bring-up-to-date as the Diagnostics button',
     /StartOwnGame\(\s*false\s*,\s*true\s*,/.test(due));
 // The Diagnostics button went in #2627: Fix runs the same bring-up-to-date
