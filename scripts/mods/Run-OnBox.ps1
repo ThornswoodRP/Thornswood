@@ -76,7 +76,10 @@
   collection installs, the game's own masters among them. A build for a
   revision no server runs yet reads that revision's plugins in its order.
   '{data}' in an argument is the data folder, '{plugins}' the plugin list and
-  '{repo}' the repository folder, all on the box. THORNSWOOD_DATA names the
+  '{repo}' the repository folder, all on the box. An argument that is
+  '{repo}/' and then a file of the commit sends that file up too, so a tool
+  can be pointed at an input outside the folders above
+  (List-ArmourMaterials.py's crafting menu config, #4650). THORNSWOOD_DATA names the
   data folder too, for the tools that read it. The tool runs at below normal
   priority, because the box is also where both game servers run.
 
@@ -163,6 +166,16 @@ $serverRoot = $(if ($Server -eq 'main') { 'C:\Thornswood-Server' } else { 'C:\Th
 $content = Get-ThornswoodContentPaths -Repo $repo -Tool $tool
 $paths = $content.Paths
 $watch = $content.Watch
+# A file of the commit that an argument names as '{repo}/<path>' goes up
+# with it (#4650): the tool is pointed at that file, so the run needs it.
+foreach ($a in $Arguments) {
+    if (-not $a.StartsWith('{repo}/')) { continue }
+    $p = $a.Substring('{repo}/'.Length)
+    if ($p -match '(^|/)\.\.(/|$)' -or $p -match '[{}\\]' -or -not (Test-Path -LiteralPath (Join-Path $repo $p) -PathType Leaf)) {
+        throw "$a does not name a file of this checkout. Nothing was sent."
+    }
+    if (-not @($paths | Where-Object { $p -eq $_ -or $p.StartsWith($_ + '/') }).Count) { $paths += $p }
+}
 $order = @()
 if ($Collection) {
     $recordOrder = Get-ThornswoodContentOrder -Repo $repo
