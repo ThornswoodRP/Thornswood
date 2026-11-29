@@ -66,6 +66,13 @@ namespace Thornswood
             return Words(ex, what, false).TrimEnd('.');
         }
 
+        /// <summary>True when Windows refused access because another process holds the file open.</summary>
+        public static bool IsInUse(Exception ex)
+        {
+            ex = Inner(ex);
+            return ex != null && KindOf(ex) == Kind.InUse;
+        }
+
         static string Words(Exception ex, string what, bool next)
         {
             ex = Inner(ex);

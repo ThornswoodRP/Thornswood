@@ -418,6 +418,34 @@ if (ARBITER !== null && MENU !== null && CAP !== null && WORLD !== null) {
     yes('and the client is told the choice is no longer held', h.heldSaid() === false);
     yes('the NirnLab startup sequence throws nothing', h.threw.length === 0);
   }
+  {
+    // If anything hid the browser while menuPhase === 1 (before the page
+    // answered where, or during a 5s/!ours loadUrl recovery), menuWhere and
+    // loadUrl restore visibility and focus so the choice never stays hidden
+    // behind the smoky main menu.
+    const h = rig({ nirnlab: true });
+    h.run(112); // menuPhase === 0 -> 1, before first "where" tick runs
+    h.browser.visible = false;
+    h.browser.focused = false;
+    h.browser.actualFocused = false;
+    h.run(1200); // "where" answers select -> menuPhase === 2
+    yes('menuWhere restores visibility and focus if the page was hidden during menuPhase 1',
+        h.api.phase() === 2 && h.browser.visible && h.browser.actualFocused && h.threw.length === 0);
+
+    // If the browser navigated away (!ours) and got hidden, menuWhere restores visibility and focus along with loadUrl.
+    const w = rig({ nirnlab: true });
+    w.run(112);
+    w.browser.visible = false;
+    w.browser.focused = false;
+    w.browser.actualFocused = false;
+    w.api.deliver(['thornswood-front', 'where about:blank bare']);
+    yes('menuWhere (!ours) restores visibility and focus alongside loadUrl',
+        w.browser.pendingUrl === PAGE && w.browser.visible && w.browser.actualFocused && w.threw.length === 0);
+
+    // Every loadUrl recovery path in MENU restores visibility and focus.
+    yes('all three loadUrl recovery paths restore visibility and focus',
+        MENU.split('sp.browser.loadUrl(UI_URL); sp.browser.setVisible(true); sp.browser.setFocused(true);').length === 4);
+  }
   // ---------------------------------------------------- S1: THE BUG, Djinn's
   {
     const h = rig({ fallback: LAST });

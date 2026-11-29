@@ -106,7 +106,7 @@
   const UI_URL = (function () {
     try {
       var root = process.cwd().replace(/\\/g, '/').replace(/\/+$/, '');
-      return encodeURI('file:///' + root + '/' + UI_PATH);
+      return encodeURI('file:///' + root + '/' + UI_PATH).replace(/#/g, '%23').replace(/\?/g, '%3F');
     } catch (e) {
       return 'file:///' + UI_PATH;
     }
@@ -1152,7 +1152,7 @@
       if (now - menuAt > 5000 && !menuLoaded) {
         menuLoaded = true;
         log('menu: the page did not answer in five seconds, loading ours');
-        try { sp.browser.loadUrl(UI_URL); } catch (e) { }
+        try { sp.browser.loadUrl(UI_URL); sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { }
         menuAt = now;
       }
       return;
@@ -1200,11 +1200,12 @@
       if (!menuLoaded) {
         menuLoaded = true;
         log('menu: the browser is on', href, 'and not our page; loading ours');
-        try { sp.browser.loadUrl(UI_URL); } catch (e) { }
+        try { sp.browser.loadUrl(UI_URL); sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { }
       }
       return;
     }
     if (has === 'select') {
+      try { sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { log('menu: could not show the browser:', e); }
       setMenuPhase(2); menuAt = Date.now(); menuBeatAt = Date.now();
       log('menu: the page is ours and the choice is up');
       return;
@@ -1247,6 +1248,7 @@
     list.front = true;
     if (has !== 'list' || menuAgain) { T.js('window.THORNSWOOD_SELECT=' + JSON.stringify(list) + ';'); }
     inject('thornswood-select.js');
+    try { sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { log('menu: could not show the browser:', e); }
     setMenuPhase(2); menuAt = Date.now(); menuBeatAt = Date.now();
     log('menu: the page is ours without the choice; put it in,', list.characters.length, 'character(s) listed');
   }
