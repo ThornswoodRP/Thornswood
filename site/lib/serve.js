@@ -2825,7 +2825,7 @@ async function handle(req, res) {
                   'September. The address form goes once no door says this.');
     }
     const linked = jsonFile(LINKED, {});
-    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], people: [], lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
+    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
     const seen = new Set();
     const seenDev = new Set();
     const seenAdmin = new Set();
@@ -2837,6 +2837,7 @@ async function handle(req, res) {
     const seenDevRole = new Set();
     const seenCompany = new Set();
     const seenPriority = new Set();
+    const seenFront = new Set();
     const seenFailed = new Set();
     /* Each door lets in only its own server's characters (#6906): the ids on
        that server's list in linked.json and its spare, never the account's
@@ -2905,6 +2906,10 @@ async function handle(req, res) {
       if (st.priority) {
         for (const n of profiles) if (!seenPriority.has(n)) { seenPriority.add(n); out.priorityProfiles.push(n); }
       }
+      // The tier at the front of that line (#7593).
+      if (st.front) {
+        for (const n of profiles) if (!seenFront.has(n)) { seenFront.add(n); out.frontProfiles.push(n); }
+      }
       // retired: the characters this server's list forgot, which the game
       // reads for the starting purse paid once per account (#4670).
       out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv) });
@@ -2959,6 +2964,7 @@ async function handle(req, res) {
       }
       // Off the priority line too (#7568).
       out.priorityProfiles = out.priorityProfiles.filter((n) => !barred.has(Number(n)));
+      out.frontProfiles = out.frontProfiles.filter((n) => !barred.has(Number(n)));
       for (const role of Object.keys(out.factionLeaderProfiles)) {
         out.factionLeaderProfiles[role] = out.factionLeaderProfiles[role].filter((n) => !barred.has(Number(n)));
         if (!out.factionLeaderProfiles[role].length) delete out.factionLeaderProfiles[role];

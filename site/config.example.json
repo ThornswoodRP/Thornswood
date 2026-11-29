@@ -70,9 +70,16 @@
     "slots4": [
       "Thalmor Boot-Licker"
     ],
+    "slots5": [
+      "Sweetroll Thief"
+    ],
     "priority": [
       "Talos Worshiper",
-      "Thalmor Boot-Licker"
+      "Thalmor Boot-Licker",
+      "Sweetroll Thief"
+    ],
+    "front": [
+      "Sweetroll Thief"
     ],
     "company": [
       "Free Skyrim Trading Company"

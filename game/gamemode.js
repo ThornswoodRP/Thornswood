@@ -13352,6 +13352,14 @@ log('gamemode loaded:',
           if (prid) priorityIds[prid] = true;
         }
       }
+      // The tier at the front of that line (#7593).
+      var frontIds = {};
+      if (Array.isArray(doc.frontProfiles)) {
+        for (var fr = 0; fr < doc.frontProfiles.length; fr++) {
+          var frid = Number(doc.frontProfiles[fr]);
+          if (frid) frontIds[frid] = true;
+        }
+      }
       var accounts = {};
       // Account -> every character it has on this server, the forgotten ones
       // (retired) too, for the starting purse paid once per account (#4670).
@@ -13395,7 +13403,7 @@ log('gamemode loaded:',
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, frontIds: frontIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -13441,6 +13449,11 @@ log('gamemode loaded:',
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodHoldsPriority = function (profileId) {
     var l = load();
     return passProved(profileId) && !!(l && l.priorityIds && l.priorityIds[Number(profileId)]);
+  };
+  // The tier at the front of that line (#7593), proved the same way.
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodHoldsFront = function (profileId) {
+    var l = load();
+    return passProved(profileId) && !!(l && l.frontIds && l.frontIds[Number(profileId)]);
   };
   // Business Owner, the Leader roles held, and the Discord account a book is
   // founded on.
@@ -13898,6 +13911,7 @@ log('gamemode loaded:',
       devRoleProfiles: merged(doc.devRoleProfiles, had.devRoleProfiles),
       companyProfiles: merged(doc.companyProfiles, had.companyProfiles),
       priorityProfiles: merged(doc.priorityProfiles, had.priorityProfiles),
+      frontProfiles: merged(doc.frontProfiles, had.frontProfiles),
       people: people
     };
   }
@@ -14052,6 +14066,7 @@ log('gamemode loaded:',
             doc.devRoleProfiles = kept.devRoleProfiles;
             doc.companyProfiles = kept.companyProfiles;
             doc.priorityProfiles = kept.priorityProfiles;
+            doc.frontProfiles = kept.frontProfiles;
             doc.people = kept.people;
             note(doc.failedProfiles.length + ' profiles could not be checked with Discord ' +
                  'and keep the standing they had' +
@@ -14102,6 +14117,8 @@ log('gamemode loaded:',
               companyProfiles: Array.isArray(doc.companyProfiles) ? doc.companyProfiles : [],
               // The Patreon tiers ahead in the line at the menu (#7568).
               priorityProfiles: Array.isArray(doc.priorityProfiles) ? doc.priorityProfiles : [],
+              // The tier at the front of that line (#7593).
+              frontProfiles: Array.isArray(doc.frontProfiles) ? doc.frontProfiles : [],
               people: doc.people || [],
               // Staff bans with why and until (#412), from the site's own
               // file rather than Discord, so they are fresh even when the
@@ -15814,6 +15831,11 @@ log('gamemode loaded:',
   everybody else, so they are seated first; within each, the order is still
   who asked first. It is read once, when the place is made.
 
+  THE FRONT OF IT (#7593). Patrick, 29 Nov: the Sweetroll Thief tier, the
+  top one, goes to the front of the priority line: behind every other
+  Sweetroll Thief place and ahead of the other priority places
+  (frontProfiles in allowed.json, proved the same way).
+
   A PLACE GOES WITH THE CONNECTION. Patrick, 29 Sep: "they shouldn't need to
   check in while waiting in the queue ... just have it automatically lose a
   player's spot when they disconnect." The relay (voice-server.js) knows when
@@ -16105,18 +16127,20 @@ log('gamemode loaded:',
   }
 
   /*
-    A new place in the line (THE PRIORITY LINE above): at the end, or, for a
-    priority tier, behind the last priority place. Says its place, from 1.
+    A new place in the line (THE PRIORITY LINE and THE FRONT OF IT above):
+    behind every place of the same rank or higher, ahead of the rest. pri is
+    the rank: 2 the front, 1 the priority line, none for everybody else, who
+    go at the end. Says its place, from 1.
   */
   function placeInLine(entry, how) {
-    var pri = false;
-    try { pri = !!(how.holdsPriority && how.holdsPriority(entry.p)); } catch (e) { pri = false; }
-    var at = state.line.length;
-    if (pri) {
-      entry.pri = true;
-      at = 0;
-      while (at < state.line.length && state.line[at].pri) { at++; }
-    }
+    var rank = 0;
+    try {
+      if (how.holdsFront && how.holdsFront(entry.p)) { rank = 2; }
+      else if (how.holdsPriority && how.holdsPriority(entry.p)) { rank = 1; }
+    } catch (e) { rank = 0; }
+    if (rank) { entry.pri = rank; }
+    var at = 0;
+    while (at < state.line.length && (state.line[at].pri || 0) >= rank) { at++; }
     state.line.splice(at, 0, entry);
     return at + 1;
   }
@@ -16327,6 +16351,11 @@ log('gamemode loaded:',
     var f = g.__thornswoodHoldsPriority;
     return typeof f === 'function' ? !!f(pid) : false;
   }
+  /* The tier at the front of the priority line (#7593); see the door block. */
+  function holdsFront(pid) {
+    var f = g.__thornswoodHoldsFront;
+    return typeof f === 'function' ? !!f(pid) : false;
+  }
   function hasPass(pid, now) {
     var seen = g.__thornswoodPassSeen;
     var p = seen && seen.passes ? seen.passes[pid] : null;
@@ -16352,7 +16381,7 @@ log('gamemode loaded:',
     return {
       cap: capOf(s), staffSeats: staffSeatsOf(s), requirePass: requirePass,
       relayOk: !poll || !poll.failAt || poll.okAt >= poll.failAt,
-      holdsStaffRole: holdsStaffRole, holdsPriority: holdsPriority, hasPass: hasPass, accountOf: accountOf,
+      holdsStaffRole: holdsStaffRole, holdsPriority: holdsPriority, holdsFront: holdsFront, hasPass: hasPass, accountOf: accountOf,
       tell: function (p, text) { if (say) { say(p, text); } },
       // The chat commands block posts it to the menu page (__thornswoodSayLine).
       line: function (p, what) { var f = g.__thornswoodSayLine; if (typeof f === 'function') { f(p, what); } },

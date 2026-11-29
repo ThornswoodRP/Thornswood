@@ -14,7 +14,8 @@
 // two priority places keep the order they asked in; a place made before the
 // tier counts is not moved; somebody moved out for being idle who holds a
 // tier waits at the end of the priority places; without a join pass nobody
-// is a priority place.
+// is a priority place. Sweetroll Thief (#7593) goes to the front: behind the
+// other Sweetroll Thief places, ahead of the other priority places.
 //
 // THE DOOR AND THE SITE. The door reads priorityProfiles out of allowed.json,
 // keeps it for a profile Discord could not be asked about, writes it back,
@@ -52,7 +53,7 @@ const block = src.slice(a, b);
 
 const ACTOR = 0xff000000;
 function rig() {
-  const r = { lines: [], logged: [], online: [], pri: {}, now: 1000000 };
+  const r = { lines: [], logged: [], online: [], pri: {}, front: {}, now: 1000000 };
   const box = {};
   box.console = { log: function () { r.logged.push(Array.prototype.join.call(arguments, ' ')); } };
   box.Date = { now: function () { return r.now; } };
@@ -77,6 +78,10 @@ function rig() {
   box.__thornswoodHoldsPriority = function (p) {
     const seen = box.__thornswoodPassSeen.passes[p];
     return !!r.pri[p] && !!seen && seen.x > r.now;
+  };
+  box.__thornswoodHoldsFront = function (p) {
+    const seen = box.__thornswoodPassSeen.passes[p];
+    return !!r.front[p] && !!seen && seen.x > r.now;
   };
   box.__thornswoodCommandPoll = { okAt: 0, failAt: 0 };
   box.__thornswoodPassSeen = { passes: {}, online: {}, said: {} };
@@ -146,6 +151,29 @@ yes('the seat they left goes to the priority place ahead of them', s.lines.some(
 yes('and they are then 1st, ahead of the one without a tier',
     s.lastLine(2).place === 1 && s.lastLine(40).place === 2);
 
+// ---- the front of the priority line (#7593)
+let f = rig();
+f.tick();
+for (let p = 1; p <= 3; p++) { f.join(p); f.tick(); }
+f.want(50); f.tick(1000);
+f.pri[51] = true; f.want(51); f.tick(1000);
+f.pri[52] = true; f.front[52] = true; f.want(52); f.tick(1000);
+f.pri[53] = true; f.front[53] = true; f.want(53); f.tick();
+yes('a Sweetroll Thief goes to the front, ahead of the other priority places',
+    f.lastLine(52).place === 1 && f.lastLine(51).place === 3 && f.lastLine(50).place === 4);
+yes('a second Sweetroll Thief goes behind the first and ahead of the rest', f.lastLine(53).place === 2);
+f.leave(1); f.tick();
+yes('the seat that frees goes to the first Sweetroll Thief', f.lines.some((x) => x.p === 52 && x.what.go));
+yes('the door hands the front on proved by the join pass, and writes and keeps it',
+    /\.__thornswoodHoldsFront = function \(profileId\) \{\s*var l = load\(\);\s*return passProved\(profileId\) && !!\(l && l\.frontIds && l\.frontIds\[Number\(profileId\)\]\);/.test(src) &&
+    /frontProfiles: Array\.isArray\(doc\.frontProfiles\) \? doc\.frontProfiles : \[\]/.test(src) &&
+    /frontProfiles: merged\(doc\.frontProfiles, had\.frontProfiles\)/.test(src) &&
+    /doc\.frontProfiles = kept\.frontProfiles;/.test(src));
+yes('the site sends frontProfiles from access.front, and a ban takes a profile off it',
+    /out\.front = has\(cfg\.access\.front\);/.test(members) &&
+    /if \(st\.front\) \{[\s\S]{0,200}out\.frontProfiles\.push\(n\)/.test(serve) &&
+    /out\.frontProfiles = out\.frontProfiles\.filter\(\(n\) => !barred\.has\(Number\(n\)\)\);/.test(serve));
+
 // ---- the door
 yes('the door reads priorityProfiles out of allowed.json',
     /if \(Array\.isArray\(doc\.priorityProfiles\)\)/.test(src) && /priorityIds: priorityIds/.test(src));
@@ -160,8 +188,8 @@ yes('the seats block asks the door and nothing else for it',
 
 // ---- the site
 yes('the site reads access.priority into the standing', /out\.priority = has\(cfg\.access\.priority\);/.test(members));
-yes('access.priority is Talos Worshiper and Thalmor Boot-Licker unless config.json says otherwise',
-    /cfg\.access\.priority = \['Talos Worshiper', 'Thalmor Boot-Licker'\];/.test(config));
+yes('access.priority is the three tiers from Talos Worshiper up unless config.json says otherwise',
+    /cfg\.access\.priority = \['Talos Worshiper', 'Thalmor Boot-Licker', 'Sweetroll Thief'\];/.test(config));
 yes('/api/allowed sends priorityProfiles from it',
     /priorityProfiles: \[\]/.test(serve) && /if \(st\.priority\) \{[\s\S]{0,200}out\.priorityProfiles\.push\(n\)/.test(serve));
 yes('and a ban or a PK takes a profile off it',

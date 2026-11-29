@@ -91,6 +91,7 @@ Holders of Moderator also talk in the Gamemasters space.
 | Server Booster | #D98FB0 | yes | left to what makes it | Discord | Boosted the server. |
 | Patreon | #F96854 | yes | left to what makes it | Patreon | Supports Thornswood on Patreon; Patreon gives and takes it. |
 | Playtester | #C07A4E | yes | nothing of its own | the build | Plays the main build. Opens the Discord past Information. |
+| Sweetroll Thief | #E3A857 | no | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
 | Thalmor Boot-Licker | #9FBE6B | no | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
 | Talos Worshiper | #D8B24C | no | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
 | Milk Drinker | #BFD3DE | no | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |

@@ -178,6 +178,8 @@ async function standing(discordId) {
   out.company = has(cfg.access.company);
   // A Patreon tier that goes ahead in the line at the menu (#7568).
   out.priority = has(cfg.access.priority);
+  // The tier at the front of that line (#7593).
+  out.front = has(cfg.access.front);
   out.staffRole = holdsStaffRole(out.roles);
   out.businessOwner = holdsNamedRole(out.roles, 'Business Owner');
   out.leads = leaderRoles(out.roles);

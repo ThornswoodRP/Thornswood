@@ -90,8 +90,8 @@ function economyNow(now) {
 }
 
 /* The access lists that give character slots, and how many each gives:
-   slots3 gives 3 and slots4 gives 4 (config.js, #7568). */
-const SLOT_LISTS = [['slots3', 3], ['slots4', 4]];
+   slots3 gives 3, slots4 gives 4 and slots5 gives 5 (config.js, #7568, #7593). */
+const SLOT_LISTS = [['slots3', 3], ['slots4', 4], ['slots5', 5]];
 
 /* How many character slots this person gets at the game's main menu: two,
    three for staff in the game, or the most any of their roles gives. */

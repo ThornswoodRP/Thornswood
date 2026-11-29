@@ -49,12 +49,13 @@ Monthly membership, not per creation. No shipping, no physical goods. Each
 tier's name has to match its Discord role exactly, because the connection
 matches on it.
 
-What the tiers give in the game, Patrick on 29 Nov (#7568): Milk Drinker
-three character slots, Talos Worshiper three and the priority line, Thalmor
-Boot-Licker four and the priority line. Everybody else gets two. The site
-gives exactly that (`site/lib/config.js`, `access.slots3`, `slots4` and
-`priority`), and `site/tests/test-7568-patreon-slots.js` holds these words to
-it, so change both together.
+What the tiers give in the game, Patrick on 29 Nov (#7568, #7593): Milk
+Drinker three character slots, Talos Worshiper three and the priority line,
+Thalmor Boot-Licker four and the priority line, Sweetroll Thief five and the
+front of the priority line. Everybody else gets two. The site gives exactly
+that (`site/lib/config.js`, `access.slots3`, `slots4`, `slots5`, `priority`
+and `front`), and `site/tests/test-7568-patreon-slots.js` holds these words
+to it, so change both together.
 
 Milk Drinker, $3:
 
@@ -72,6 +73,12 @@ Thalmor Boot-Licker, $12:
 
 ```
 Everything in Talos Worshiper, plus a second extra character slot, and your name on the credits page under its own heading.
+```
+
+Sweetroll Thief, $15:
+
+```
+Everything in Thalmor Boot-Licker, plus a third extra character slot, and the front of the priority line, ahead of every other tier.
 ```
 
 ## Connecting it to Discord
