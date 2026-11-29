@@ -102,6 +102,12 @@ Yes 'Read-LauncherStarts takes -Days, a number, and nothing else' ((Words 'Read-
 # Where the cursor came up (#6200): the same, a number of days and nothing else.
 Yes 'Read-CursorLines takes -Days, a number, and nothing else' ((Words 'Read-CursorLines -Days 7') -eq '-Days|7' -and (Words 'Read-CursorLines') -eq '' -and
     (Words 'Read-CursorLines -Days week') -eq 'REFUSED' -and (Words 'Read-CursorLines -Folder x') -eq 'REFUSED')
+# One session's whole log set (#6230): days, a session id, a name or a
+# character number, its out folder set by the gate, and never the folders it reads.
+Yes 'Read-SessionLogs takes -Days, -Session, -Name and -Profile, and names its out parameter' ((Words 'Read-SessionLogs -Days 1 -Name lucky') -eq '-Days|1|-Name|lucky' -and
+    (Words 'Read-SessionLogs -Session 0f3c2a9e-11aa') -eq '-Session|0f3c2a9e-11aa' -and (Words 'Read-SessionLogs -Profile 12') -eq '-Profile|12' -and
+    (Test-ThornswoodGateRequest -Line 'Read-SessionLogs' -Verbs $verbs).Out -eq '-Out' -and (Words 'Read-SessionLogs -Folder x') -eq 'REFUSED' -and
+    (Words 'Read-SessionLogs -Sessions x') -eq 'REFUSED' -and (Words 'Read-SessionLogs -Session ../x') -eq 'REFUSED' -and (Words 'Read-SessionLogs -Profile x') -eq 'REFUSED')
 # What the game wrote about mining (#4549): the same.
 Yes 'Read-MiningLines takes -Days, a number, and nothing else' ((Words 'Read-MiningLines -Days 7') -eq '-Days|7' -and (Words 'Read-MiningLines') -eq '' -and
     (Words 'Read-MiningLines -Days week') -eq 'REFUSED' -and (Words 'Read-MiningLines -Folder x') -eq 'REFUSED')

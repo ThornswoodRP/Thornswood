@@ -445,6 +445,19 @@
         "Days": "^[0-9]{1,3}$"
       }
     },
+    "Read-SessionLogs": {
+      "script": "scripts/vps/Read-SessionLogs.ps1",
+      "timeoutMinutes": 10,
+      "onlyReads": true,
+      "fixed": [],
+      "out": "-Out",
+      "params": {
+        "Days": "^[0-9]{1,3}$",
+        "Session": "^[A-Za-z0-9-]{8,64}$",
+        "Name": "^[A-Za-z0-9][A-Za-z0-9 ._-]{0,39}$",
+        "Profile": "^[0-9]{1,9}$"
+      }
+    },
     "Read-MiningLines": {
       "script": "scripts/vps/Read-MiningLines.ps1",
       "timeoutMinutes": 10,
