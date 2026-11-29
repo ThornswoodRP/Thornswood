@@ -62,9 +62,13 @@ function load(root, standings) {
     'const { slotsFor } = require(' + JSON.stringify(path.join(root, 'lib', 'roster.js')) + ');' +
     'const { cfg } = require(' + JSON.stringify(path.join(root, 'lib', 'config.js')) + ');' +
     'const s = ' + JSON.stringify(standings) + ';' +
-    'process.stdout.write("\\n@@" + JSON.stringify({ slots: s.map(slotsFor), priority: cfg.access.priority }));'],
+    'process.stdout.write("\\n@@" + JSON.stringify({ slots: s.map(slotsFor), priority: cfg.access.priority }) + "@@\\n");'],
     { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  return JSON.parse(out.slice(out.lastIndexOf('\n@@') + 3));
+  // Between the two marks: the site may say more on stdout after it, as it
+  // did on the Windows gate runner.
+  const m = out.match(/\n@@(\{.*\})@@\r?\n/);
+  if (!m) throw new Error('no answer between the marks in: ' + out.slice(-400));
+  return JSON.parse(m[1]);
 }
 
 const PEOPLE = [
@@ -126,4 +130,4 @@ try {
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
