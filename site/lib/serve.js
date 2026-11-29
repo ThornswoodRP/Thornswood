@@ -36,7 +36,7 @@ const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
 const { deleteUpload, GALLERY, GALLERY_ALLOW, GALLERY_CAP, GALLERY_HOLD_DAYS,
   GALLERY_WAITING_EACH, GPENDING, GREPORTS, KIND, listUploads, pendingCopies, pictureSize,
   receiveUpload, shotSrcset, SMALL_CAP, SMALL_KINDS, SMALL_WIDTHS, smallCopy,
-  smallFile, srcsetWidths, submissionName, UP_SMALL, uploadRemoved, UPMETA,
+  smallFile, srcsetWidths, submissionName, UP_SMALL, UPLOAD_CAP, uploadRemoved, UPMETA,
   withGalleryPending } = require('./uploads');
 const { accountBanned, accountOf, activeBans, banMinutes, banUntilText,
   characterBar, dropBan, findDead, heldBroken, modLog, PK, pkActive,
@@ -1556,7 +1556,7 @@ async function handle(req, res) {
   if (p === '/api/upload' && req.method === 'POST') {
     if (!w.member) return sendJson(res, 401, { error: 'sign in first' });
     const asked = (url.searchParams.get('name') || 'file').split(/[\\/]/).pop();
-    return receiveUpload(req, res, asked, 200 * 1024 * 1024, null, (name) => {
+    return receiveUpload(req, res, asked, UPLOAD_CAP, null, (name) => {
       const meta = jsonFile(UPMETA, {});
       meta[name] = {
         orig: asked,
