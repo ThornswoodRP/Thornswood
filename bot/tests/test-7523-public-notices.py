@@ -137,6 +137,23 @@ yes('a first line picture is that message\'s, with its description',
                 'description': 'A scroll titled "Hold Hierarchy"'} and pics[1] is None and pics[2]['url'] == PIC)
 yes('the record holds every message', state['said']['9']['messages'] == [1001, 1002, 1003])
 
+# ---- a linked post ----------------------------------------------------------
+state, w = {}, World()
+link = 'Where: https://discord.com/channels/1549254900000000000/1550000000000000001'
+said, _b, _r = run(state, w, {12: issue(12, link + '\n**On the Royal Family**\n<!-- next message -->\nPart two.',
+                                       labels=('notice: discord',))})
+yes('"notice: discord" posts in the channel or post its Where line links, by its id',
+    said == [12] and [c for c, _m in w.sent] == ['1550000000000000001'] * 2
+    and w.sent[0][1][1] == '**On the Royal Family**')
+yes('and the comment says where', 'the post it links (1550000000000000001)' in w.comments[0][1])
+state, w = {}, World()
+_s, _b, refused = run(state, w, {13: issue(13, 'No link here.', labels=('notice: discord',))})
+yes('without a Where line it is refused', refused == [13] and 'Where:' in w.comments[0][1])
+state, w = {}, World()
+_s, _b, refused = run(state, w, {14: issue(14, 'Where: https://example.com/channels/1/2\nx',
+                                           labels=('notice: discord',))})
+yes('a link that is not Discord\'s is refused', refused == [14])
+
 # ---- pin -------------------------------------------------------------------
 state, w = {}, World()
 run(state, w, {10: issue(10, 'Where things are posted\nOne.<!-- not a split -->\n<!-- next message -->\nTwo.',
@@ -169,7 +186,7 @@ cases = [
      'not ![its description]'),
     ('a picture line below the first', issue(24, body='Words\n![a picture](%s)' % PIC), 'below its first line'),
     ('a description over 1,024', issue(25, body='![%s](%s)' % ('d' * 1025, PIC)), '1025 characters'),
-    ('both channel labels', issue(26, labels=('notice: updates', 'notice: announcements')), 'both'),
+    ('two place labels', issue(26, labels=('notice: updates', 'notice: announcements')), 'one place'),
     ('an issue a day old', issue(27, made=NOW - 25 * 3600), 'a day ago'),
     ('over 10 messages', issue(28, body='\n<!-- next message -->\n'.join(['m'] * 11)), '11 messages'),
     ('an empty message', issue(29, body='one\n<!-- next message -->\n\n<!-- next message -->\nthree'),

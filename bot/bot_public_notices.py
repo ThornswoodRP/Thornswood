@@ -25,8 +25,8 @@ from bot_news import MAIN_NEWS_ID
 from bot_restarts import announcements_channel
 
 
-# A notice for everybody is an issue on the board labelled "notice: updates"
-# or "notice: announcements" (#7523), the way a staff notice is one labelled
+# A notice for everybody is an issue on the board labelled "notice: updates",
+# "notice: announcements" or "notice: discord" (#7523, the last below), the way a staff notice is one labelled
 # "notice: staff" (bot_notices.py). The bot is an Administrator and could
 # always post and pin in both channels; what was missing was a way for the
 # team to tell it what to say there, so the wipe changelog, the Hold
@@ -50,7 +50,16 @@ from bot_restarts import announcements_channel
 PUBLIC_NOTICE_LABELS = (
     ('notice: updates', 'updates'),
     ('notice: announcements', 'announcements'),
+    ('notice: discord', 'link'),
 )
+# "notice: discord" posts where the body's first line points, a channel or a
+# forum post of this server by its link (right click, Copy Link):
+#     Where: https://discord.com/channels/<server>/<channel or post>
+# so the text of a flyer goes in the post the flyer is in, not in a channel
+# where it would be buried (Patrick, 29 Nov 2026).
+WHERE_LINE = re.compile(
+    r'Where:\s*https://(?:www\.|ptb\.|canary\.)?discord(?:app)?\.com/channels/(\d{15,21})/(\d{15,21})(?:/\d{15,21})?\s*',
+    re.I)
 PUBLIC_PIN_LABEL = os.environ.get('PUBLIC_PIN_LABEL', 'notice: pin').strip()
 PUBLIC_NOTICES = os.path.join(DATA_DIR, 'public-notices.json')
 PUBLIC_EVERY = max(30, _int_env('PUBLIC_NOTICE_EVERY', 60))
@@ -70,8 +79,8 @@ def _labels(issue):
 
 
 def notice_channel(issue):
-    """'updates' or 'announcements' for the label on the issue, None when it
-       has neither, and 'both' when it has the two."""
+    """'updates', 'announcements' or 'link' for the label on the issue, None
+       when it has none, and 'both' when it has more than one."""
     names = _labels(issue)
     found = [ch for label, ch in PUBLIC_NOTICE_LABELS if label in names]
     if len(found) > 1:
@@ -129,7 +138,19 @@ def public_notice_of(issue, now):
     """(sender, channel, messages, problems) for the issue's notice."""
     sender = notice_sender(issue)
     channel = notice_channel(issue)
-    messages, problems = notice_messages(issue.get('body'))
+    body = strip_footer(str(issue.get('body') or '').replace('\r\n', '\n')).strip()
+    where_problem = None
+    if channel == 'link':
+        first, _, body = body.partition('\n')
+        m = WHERE_LINE.fullmatch(first.strip())
+        if m:
+            channel = m.group(2)
+        else:
+            where_problem = ('A "notice: discord" issue starts with the line Where: and '
+                             'the link of the channel or post, https://discord.com/channels/...')
+    messages, problems = notice_messages(body)
+    if where_problem:
+        problems.insert(0, where_problem)
     user = issue.get('user') or {}
     if (str(issue.get('author_association') or '') not in ('OWNER', 'MEMBER', 'COLLABORATOR')
             and str(user.get('type') or '') != 'Bot'):
@@ -138,8 +159,8 @@ def public_notice_of(issue, now):
                         "the repository's Apps filed."
                         % (user.get('login') or 'somebody unknown'))
     if channel == 'both':
-        problems.insert(0, 'The issue has both "notice: updates" and "notice: '
-                        'announcements"; a notice goes to one channel.')
+        problems.insert(0, 'The issue has more than one of "notice: updates", "notice: '
+                        'announcements" and "notice: discord"; a notice goes to one place.')
     made = _github_time(issue.get('created_at'))
     if made is not None and now - made > NOTICE_MAX_AGE:
         problems.append('The issue was filed more than a day ago, and a notice '
@@ -175,8 +196,8 @@ async def public_notices_once(state, notices, take_backs, send, delete, pin,
             rec['pinned'] = True
             save(state)
         if not rec.get('told'):
-            comment(num, 'Said in #%s%s. The label "%s" on this issue takes it out again.'
-                    % (rec['channel'], ', and pinned' if rec.get('pin') else '',
+            comment(num, 'Said in %s%s. The label "%s" on this issue takes it out again.'
+                    % (place_name(rec['channel']), ', and pinned' if rec.get('pin') else '',
                        STAFF_TAKE_BACK_LABEL))
             rec['told'] = True
             save(state)
@@ -193,8 +214,9 @@ async def public_notices_once(state, notices, take_backs, send, delete, pin,
         if rec:
             results = [await delete(rec['channel'], mid) for mid in rec.get('messages') or []]
             result = 'deleted' if 'deleted' in results else 'gone'
-            words = ('The notice is taken out of #%s.' % rec['channel'] if result == 'deleted'
-                     else 'The notice was already gone from #%s.' % rec['channel'])
+            words = ('The notice is taken out of %s.' % place_name(rec['channel'])
+                     if result == 'deleted'
+                     else 'The notice was already gone from %s.' % place_name(rec['channel']))
         elif num in notices:
             result = 'withheld'
             words = 'The notice was not said yet, and now it never is.'
@@ -253,15 +275,32 @@ async def public_notices_once(state, notices, take_backs, send, delete, pin,
     return out_said, out_back, out_refused
 
 
-def notice_channel_object(channel):
+async def notice_channel_object(channel):
     """The Discord channel a notice goes to: #updates by the id in
-       news-channel.txt, where the main release news goes, and
-       #announcements as the restart notices find it."""
+       news-channel.txt, where the main release news goes, #announcements as
+       the restart notices find it, and a linked channel or forum post by its
+       id, only in a server the bot is in, an archived post asked of Discord."""
     if channel == 'updates':
         return client.get_channel(MAIN_NEWS_ID) if MAIN_NEWS_ID else None
     if channel == 'announcements':
         return announcements_channel()
+    if str(channel).isdigit():
+        ch = client.get_channel(int(channel))
+        if ch is None:
+            try:
+                ch = await client.fetch_channel(int(channel))
+            except discord.HTTPException:
+                return None
+        guild = getattr(ch, 'guild', None)
+        if guild is None or all(g.id != guild.id for g in client.guilds):
+            return None
+        return ch if hasattr(ch, 'send') else None
     return None
+
+
+def place_name(channel):
+    """How a comment names where a notice went."""
+    return ('#' + channel) if not str(channel).isdigit() else 'the post it links (%s)' % channel
 
 
 async def fetch_picture(picture):
@@ -282,10 +321,10 @@ async def fetch_picture(picture):
 
 
 async def _send(channel, messages, said_once):
-    ch = notice_channel_object(channel)
+    ch = await notice_channel_object(channel)
     if ch is None:
         if channel not in said_once:
-            log('public notices: #%s is not found, so its notices wait' % channel)
+            log('public notices: %s is not found, so its notices wait' % place_name(channel))
             said_once.add(channel)
         return None
     files = []
@@ -318,21 +357,21 @@ async def _send(channel, messages, said_once):
                                           description=got[0]['description'])
             sent.append(await ch.send(**kw))
     except discord.HTTPException as e:
-        log('public notices: #%s refused a message (%s); what went is taken back '
-            'and the notice waits' % (channel, type(e).__name__))
+        log('public notices: %s refused a message (%s); what went is taken back '
+            'and the notice waits' % (place_name(channel), type(e).__name__))
         for m in sent:
             try:
                 await m.delete()
             except discord.HTTPException:
-                log('public notices: message %s in #%s could not be taken back; '
-                    'delete it before the notice goes again' % (m.id, channel))
+                log('public notices: message %s in %s could not be taken back; '
+                    'delete it before the notice goes again' % (m.id, place_name(channel)))
         return None
     said_once.discard(channel)
     return [m.id for m in sent]
 
 
 async def _delete(channel, message_id):
-    ch = notice_channel_object(channel)
+    ch = await notice_channel_object(channel)
     if ch is None or not message_id:
         return 'gone'
     try:
@@ -343,9 +382,9 @@ async def _delete(channel, message_id):
 
 
 async def _pin(channel, message_id):
-    ch = notice_channel_object(channel)
+    ch = await notice_channel_object(channel)
     if ch is None:
-        raise RuntimeError('#%s is not found' % channel)
+        raise RuntimeError('%s is not found' % place_name(channel))
     await ch.get_partial_message(int(message_id)).pin()
 
 

@@ -30,6 +30,7 @@ import urllib.request
 #   rules-carried.json      who reacted to a rules message it sent again
 #   restarts-said.json      which restart notices it has posted
 #   staff-notices.json      which staff notice became which message
+#   public-notices.json     which notice for everybody became which messages
 #   problems-filed.json     the Report a problem issues it has filed
 #   channel-setup.json      the testing channels setup, once applied
 #   known-issues.json       which #known-issues post is which issue

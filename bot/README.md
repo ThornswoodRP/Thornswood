@@ -517,7 +517,10 @@ characters, and a message may start with one site picture,
 docs/NEWS-PICTURES.md names them: the bot sends it as a file carrying that
 description, which screen readers read out, and waits until the site serves
 it. This is how the team posts a changelog, a flyer with its text or a
-pinned guide without pasting it by hand.
+pinned guide without pasting it by hand. Labelled `notice: discord`
+instead, the body's first line is `Where:` and the link of a channel or forum
+post of the server (right click, Copy Link), and the notice goes there: a
+flyer's text goes in the post the flyer is in.
 
 Three staff channels of before (dev notes, deploys and reports) are gone, and
 like the old bug forum the builder keeps their names so that a prune cannot
