@@ -96,6 +96,7 @@ namespace Thornswood
                         sb.Append("plugins.txt|").Append(i.Length).Append('|').Append(i.LastWriteTimeUtc.Ticks).Append('\n');
                     }
                 }
+                sb.Append("vortex=").Append(Checks.VortexRunning() ? '1' : '0').Append('\n');
             }
             catch (Exception ex) { Swallow.Note("Shell.VortexOnDisk", ex); return null; }
             return sb.ToString();

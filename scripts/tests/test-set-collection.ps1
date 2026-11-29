@@ -66,6 +66,9 @@ function Receive-FeedStore([string]`$Channel, [string]`$Dir) {
 }
 function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Add-Content -LiteralPath `$script:StubLog -Value ("send|`$Channel|`$Dir|" + (`$Files -join ','))
+    # The receipt the real Send-FeedStore gives (Feed-Store.ps1): the setter
+    # says the site serves it only when Sent names it (#4242).
+    return @{ Sent = @(`$Files); Same = @() }
 }
 "@
     W (Join-Path $Fake 'scripts\release\Feed-Store.ps1') $stub
@@ -82,7 +85,10 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  version.json gains collectionUrl and keeps its packs' ($v.collectionUrl -eq $Url -and @($v.packs)[0].id -eq 'p1' -and $v.launcherVersion -eq '1.2.1')
     Yes '  with no byte order mark' (-not (Bom (Join-Path $Rel 'version.json')))
     Yes '  nothing received or sent' ((Logged).Count -eq 0)
-    Yes '  and it says it was not pushed' ($r.Out -match 'Not pushed')
+    Yes '  and it says it was not pushed, and that the Downloads page still links the old one' ($r.Out -match 'Not pushed, as asked\. Until it is, the Downloads page still links the old one\.')
+    # #4505: no launcher reads the feed (#5608), so it never says one picks it up.
+    Yes '  it says installed launchers keep their own address and new installs take it from the next setup package' ($r.Out -match 'Other launchers' -and $r.Out -match 'installed ones: unchanged, each keeps the address in its own config\.json' -and $r.Out -match 'new installs: from the next main setup package built after the feed is sent')
+    Yes '  and names no tab or update check that would pick it up' ($r.Out -notmatch 'Add-ons' -and $r.Out -notmatch 'update check' -and $r.Out -notmatch 'Everybody')
 
     # 2. Run again with another address: replaced, not added twice.
     $r = Run @('-Url', ($Url + '/'), '-ReleaseDir', $Rel, '-NoPush')
@@ -99,19 +105,42 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  then sends only version.json for main' ($sent.Count -eq 2 -and $sent[1] -eq "send|main|$Store|version.json")
     Yes '  with the quotes around a pasted address taken off, and the old address replaced' ((J (Join-Path $Store 'version.json')).collectionUrl -eq $Url)
     Yes '  and the folder given to -ReleaseDir untouched' ($null -eq (J (Join-Path $Rel 'version.json')).PSObject.Properties['collectionUrl'])
-
-    # 4. Receiving fails: only this machine changed, and it says so.
+    Yes '  it says the Downloads page links it, at the old collection''s revision until a release is made with this one (#4505)' ($r.Out -match 'sent; the Downloads page links it within a minute' -and $r.Out.Contains('which is still https://old''s until a release is made with this one.'))
+    Yes '  and that installed launchers keep their own' ($r.Out -match 'installed ones: unchanged, each keeps the address in its own config\.json')
     Reset
+    W (Join-Path $Store 'version.json') ('{"launcherVersion":"1.2.1","packs":[],"news":[],"collectionUrl":"' + $Url + '"}')
+    $r = Run @('-Url', $Url)
+    Yes 'the same address again says nothing about an old revision' ($r.Code -eq 0 -and $r.Out -notmatch 'until a release is made')
+
+    # 4. Receiving fails: nothing changed on either side, and it says so (#4242:
+    #    until then this machine's config.json was written first).
+    Reset
+    $cfgBefore = [IO.File]::ReadAllText((Join-Path $Root 'config.json'))
     W (Join-Path $T 'receive-fails') 'x'
     $r = Run @('-Url', $Url)
-    Yes 'a failed receive stops it (exit 1)' ($r.Code -eq 1 -and $r.Out -match 'only this machine was changed')
+    Yes 'a failed receive stops it (exit 1), with this machine untouched too' ($r.Code -eq 1 -and $r.Out -match 'Nothing has been changed' -and [IO.File]::ReadAllText((Join-Path $Root 'config.json')) -eq $cfgBefore)
     Yes '  the store''s version.json is untouched and nothing is sent' ((J (Join-Path $Store 'version.json')).collectionUrl -eq 'https://old' -and @(Logged | Where-Object { $_ -like 'send|*' }).Count -eq 0)
 
-    # 5. -Clear empties both.
+    # 5. There is no -Clear (#4505): the launcher gives an empty address the
+    #    built-in one when it loads its config, and reads no feed, so an
+    #    empty address cleared nothing a launcher uses.
     Reset
+    $before = [IO.File]::ReadAllText((Join-Path $Root 'config.json'))
     $r = Run @('-Clear', '-ReleaseDir', $Rel, '-NoPush')
-    Yes '-Clear writes an empty address into both' ($r.Code -eq 0 -and (J (Join-Path $Root 'config.json')).CollectionUrl -eq '' -and (J (Join-Path $Rel 'version.json')).collectionUrl -eq '')
-    Yes '  and warns about the installer' ($r.Out -match '-NoVortex')
+    Yes '-Clear is refused and nothing is written' ($r.Code -ne 0 -and $r.Out -match 'Clear' -and [IO.File]::ReadAllText((Join-Path $Root 'config.json')) -eq $before -and $null -eq (J (Join-Path $Rel 'version.json')).PSObject.Properties['collectionUrl'])
+    $cfgCs = [IO.File]::ReadAllText((Join-Path $Repo 'launcher\app\Config.cs'))
+    Yes '  because a launcher keeps the built-in address when its config has none (Config.cs)' ($cfgCs -match 'if \(string\.IsNullOrEmpty\(CollectionUrl\)\) CollectionUrl = Collection;')
+    $readers = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'launcher\app') -Filter '*.cs' | Where-Object { [IO.File]::ReadAllText($_.FullName) -cmatch 'collectionUrl' })
+    Yes '  and no launcher code reads the feed''s collectionUrl' ($readers.Count -eq 0)
+    # What the closing lines say about other launchers (#4505): a new install
+    # takes the feed's address through its setup package, and an update never
+    # lays config.json again.
+    $setup = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\release\Build-SetupFiles.ps1'))
+    Yes '  a setup package''s config.json takes the channel feed''s collectionUrl (Build-SetupFiles.ps1)' ($setup.Contains("@('CollectionUrl', 'collectionUrl')"))
+    $steps = [IO.File]::ReadAllText((Join-Path $Repo 'launcher\app\InstallSteps.cs'))
+    Yes '  and the install writes it into its own config.json (InstallSteps.Merge)' ($steps -match '"PresenceImage" or "CollectionUrl" or "Channel"')
+    $mergers = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'launcher\app') -Filter '*.cs' | Where-Object { [IO.File]::ReadAllText($_.FullName) -match 'MergeConfig\(' })
+    Yes '  only the install merges the package''s config.json, so an update leaves an installed launcher''s own' ($mergers.Count -eq 1 -and $mergers[0].Name -eq 'InstallSteps.cs')
 
     # 6. Refusals write nothing.
     foreach ($c in @(@{ L = 'a blank address'; U = '   '; W = 'Nothing given' }, @{ L = 'a non web address'; U = 'ftp://x/y'; W = 'not a web address' })) {

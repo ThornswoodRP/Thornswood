@@ -34,7 +34,7 @@ above every other role.
 |---|---|---|---|
 | Dev | Dev | Lead Dev | Dev |
 | Gamemasters | Gamemasters | Lead Gamemaster | Gamemaster, Trial Gamemaster |
-| Lore | Lore | Lead Loremaster | Loremaster |
+| Loremasters | Loremasters | Lead Loremaster | Loremaster |
 | Moderation | Moderation | Lead Moderator | Moderator |
 | Content | Content | Lead Content Creator | Content Creator |
 | Support | Support | Lead Support | Support |
@@ -57,10 +57,11 @@ Holders of Moderator also talk in the Gamemasters space.
 | Gamemaster | #4F9BC7 | yes | gamemaster set | the build | Runs scenes and events in the world. |
 | Loremaster | #57B8A0 | yes | nothing of its own | the build | Makes and watches the lore, helps with events, and checks that gamemasters keep to the lore. |
 | Trial Gamemaster | #79BCDB | yes | gamemaster set | the build | A gamemaster on trial; where every accepted GM starts. |
-| Moderator | #6FA05A | yes | moderator set | the build | Moderates the Discord only. No staff powers in the game. |
+| Moderator | #6FA05A | yes | moderator set and Manage Channels | the build | Moderates the Discord only. No staff powers in the game. |
 | Content Creator | #D2603F | yes | nothing of its own | the build | Thornswood's own social media and content, not community creators. |
 | Support | #C9B46A | yes | support set | the build | Answers help tickets and playtest applications, and gives Playtester. |
 | Clanker | #00E5FF | yes | nothing of its own | the build | Every bot in the server: Thornswood, Patreon, Jockie Music, DISBOARD and any added later. A build gives it. |
+| High King | #F0D27A | yes | nothing of its own | the build |  |
 | Jarl of Whiterun | #E0C56A | yes | nothing of its own | the build | The seat of Whiterun. Applied for on its own application. |
 | Jarl of Solitude | #E0C56A | yes | nothing of its own | the build | The seat of Solitude. Applied for on its own application. |
 | Jarl of Windhelm | #E0C56A | yes | nothing of its own | the build | The seat of Windhelm. Applied for on its own application. |
@@ -168,8 +169,8 @@ Holders of Moderator also talk in the Gamemasters space.
 | Business Owner | #A08C6A | no | nothing of its own | the build | Owns a business book in the game. Support gives it. |
 | Member | #8D9682 | yes | nothing of its own | the build | Reacted to the rules in #rules, which says 18 or over and the rules accepted. Applies, opens tickets and asks in #travelers-questions. |
 | Banned | #4A4A4A | no | nothing of its own | the build | Takes the site and the game away (site/server.js, access.banned). |
-| News Pings | #8D9682 | no | left to what makes it | the bot (bot_pings.py) |  |
 | Updates Pings | #8D9682 | no | left to what makes it | the bot (bot_pings.py) |  |
+| Announcements Pings | #8D9682 | no | left to what makes it | the bot (bot_pings.py) |  |
 
 @everyone keeps what the server gives it; the build does not change it,
 and the audit prints it. Every other role opens exactly the channels
@@ -184,6 +185,7 @@ difference. What the running bot itself uses is RUN_BITS in the builder.
 
 - **Administrator**: administrator
 - **council set**: attach_files, ban_members, connect, create_events, deafen_members, embed_links, kick_members, manage_events, manage_messages, manage_nicknames, manage_roles, manage_threads, mention_everyone, moderate_members, move_members, mute_members, read_message_history, send_messages, speak, view_audit_log, view_channel
+- **moderator set and Manage Channels**: attach_files, ban_members, connect, deafen_members, embed_links, kick_members, manage_channels, manage_messages, manage_threads, moderate_members, move_members, mute_members, read_message_history, send_messages, speak, view_channel
 - **moderator set**: attach_files, ban_members, connect, deafen_members, embed_links, kick_members, manage_messages, manage_threads, moderate_members, move_members, mute_members, read_message_history, send_messages, speak, view_channel
 - **gamemaster set**: attach_files, connect, embed_links, manage_messages, manage_threads, moderate_members, move_members, mute_members, read_message_history, send_messages, speak, view_channel
 - **support set**: manage_roles, manage_threads
@@ -228,7 +230,9 @@ Category mode: public.
 | #rules | text | read | everybody | the council | posts: the council; written by the build from content.py RULES, with its Changelog thread; topic: Seven rules. Read them. |
 | #welcome | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py WELCOME, with its Changelog thread; topic: Start here. |
 | #start-here | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py START, with its Changelog thread; topic: How to actually get in and play. |
-| #disboard | text | staffbump | everybody on staff, Member, Playtester | everybody on staff | was #dishboard in Start Here; was #say-hello in Start Here; topic: Disboard bumps. |
+| #choose-your-hold | text | testersread | everybody on staff, Playtester | the council | posts: the council; was #choose-your-hold in In Character; was #choose-your-hold in The Holds; topic: Press a hold below to open its channels, and again to close them. Pick as many as you like. |
+| #welcome-travelers | text | read | everybody | the council | posts: the council; was #welcome-travelers in Out of Character; was #welcome-travelers in Thornswood; topic: A card for everybody who joins, posted by the bot. React to the rules in #rules for the Member role. |
+| #travelers-questions | text | openread | everybody | everybody on staff, Playtester, Member | was #travelers-questions in Out of Character; topic: Questions before you apply, or about anything you have read so far. Ask here and staff will answer. |
 
 ### Tickets
 
@@ -245,8 +249,8 @@ Category mode: membersread.
 
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
-| #news | announce | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py NEWS, with its Changelog thread; topic: What changed, every time it changes. |
-| #updates | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Restarts and outages. Check here before asking why you can't connect. |
+| #updates | announce | read | everybody | the council | posts: the council; written by the build from content.py NEWS, with its Changelog thread; was #news in Information; topic: What changed, every time it changes. |
+| #announcements | text | read | everybody | the council, Gamemaster, Loremaster | posts: the council; was #updates in Information; topic: Announcements, restarts and outages. Check here before asking why you can't connect. |
 | #faq | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py FAQ, with its Changelog thread; topic: Read this before you ask. |
 
 ### Roleplay Guide
@@ -258,6 +262,7 @@ Category mode: membersread.
 | #game-rules | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py GAMERULES, with its Changelog thread; was #game-rules in Thornswood; was #game-rules in In Character; topic: How roleplay works here. Nine rules, and what we let slide. |
 | #lore | text | membersread | everybody on staff, Member, Playtester | the council, Loremaster | posts: the council; written by the build from content.py LORE, with its Changelog thread; was #lore in In Character; topic: 4E 252. What happened and who you can be. |
 | #factions | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py FACTIONS, with its Changelog thread; topic: The sixteen factions of 4E 252: who they are, where they keep, who leads them. |
+| #server-progression-and-economy | text | open | everybody on staff, Playtester | everybody on staff, Playtester | written by the build from content.py ECONOMY, with its Changelog thread; was #server-progression-and-economy in Out of Character; was #server-progression-and-economy in Thornswood; topic: How the server grows and how its economy works: what you have seen, and what you would change. Ideas go in #suggestions. |
 
 ### Applications
 
@@ -266,7 +271,7 @@ Category mode: membersread.
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
 | #apply-to-playtest | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: How you get into the world. Pick the application below. |
-| #apply-for-a-seat | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Jarl and Faction Leader, answered in character. Only open seats are listed. |
+| #apply-for-a-seat | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: High King, Jarl and Faction Leader, answered in character. Only open seats are listed. |
 | #apply-for-staff | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; topic: Gamemaster, Loremaster, Moderator, Dev and Content Creator. |
 
 ### Out of Character
@@ -275,12 +280,10 @@ Category mode: open. It was Thornswood.
 
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
-| #welcome-travelers | text | read | everybody | the council | posts: the council; was #welcome-travelers in Thornswood; topic: A card for everybody who joins, posted by the bot. React to the rules in #rules for the Member role. |
-| #travelers-questions | text | openread | everybody | everybody on staff, Playtester, Member | topic: Questions before you apply, or about anything you have read so far. Ask here and staff will answer. |
 | #general-chat | text | chatread | everybody | everybody on staff, Playtester | was #general-chat in Thornswood; topic: Out of character chat for everyone. Talk Thornswood, Skyrim, or whatever's on your mind, and keep it friendly. Bug reports go in #test-findings, screenshots and clips go in #media. |
 | #media | text | open | everybody on staff, Playtester | everybody on staff, Playtester | was #media in Thornswood; topic: Screenshots and clips. Talk about one in a thread under it. |
-| #server-progression-and-economy | text | open | everybody on staff, Playtester | everybody on staff, Playtester | written by the build from content.py ECONOMY, with its Changelog thread; was #server-progression-and-economy in Thornswood; topic: How the server grows and how its economy works: what you have seen, and what you would change. Ideas go in #suggestions. |
 | #suggestions | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | was #suggestions in Help; topic: Mods and features you want. Nexus link if it's a mod, because whether it works here depends on how it's built. |
+| #disboard | text | staffbump | everybody on staff, Member, Playtester | everybody on staff | was #disboard in Start Here; was #dishboard in Start Here; was #say-hello in Start Here; topic: Disboard bumps. |
 | #jukebox | text | open | everybody on staff, Playtester | everybody on staff, Playtester | never made by the build; was #jukebox in Voice; topic: Music bot commands go here. Jockie Music plays in the voice room you are in. |
 | General | voice | open | everybody on staff, Playtester | everybody on staff, Playtester | was General in Voice |
 | AFK | voice | open | everybody on staff, Playtester | everybody on staff, Playtester | was AFK in Voice |
@@ -293,11 +296,128 @@ Category mode: open.
 
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
-| #choose-your-hold | text | testersread | everybody on staff, Playtester | the council | posts: the council; was #choose-your-hold in The Holds; topic: Press a hold below to open its channels, and again to close them. Pick as many as you like. |
+| #lawspeakers-log | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: this forum is for IC documents, namely laws and lore |
 | #character-introductions | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: Who are you playing? One post each. |
 | #tales | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: What happened out there. One post per story. |
 | #rp-appreciation | text | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: Somebody played a blinder. Say so. |
 | #graveyard | text | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: They had it coming. Probably. |
+
+### Playtesters
+
+Category mode: pathfind. It was Testing.
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| #playtester-announcements | text | testersread | everybody on staff, Playtester | the council | posts: the council; topic: Announcements for playtesters. The council posts here. |
+| #playtester-rules | text | testersread | everybody on staff, Playtester | the council | posts: the council; written by the build from content.py TESTERRULES, with its Changelog thread; topic: How playtesting works here. |
+| #test-tasks | forum | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | was #Test-Tasks in Testing; was #test-tasks in Testing; topic: One thread per test task, tagged Main. |
+| #known-issues | text | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | was #known-issues in Testing; topic: Known issues the team is working on. Kept by the bot. |
+| #test-findings | forum | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | was #test-findings in Testing; topic: Pass, fail, and what went wrong. |
+| #playtest-sessions | text | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | topic: Call a session and say you are coming. |
+| #playtester-chat | text | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | topic: Talk about testing: what you are trying and what you found. |
+| Playtester Voice | voice | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | was play-testing in Testing |
+
+### Staff
+
+Category mode: staff.
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| #staff-news | announce | staffread | everybody on staff | the council | posts: the council; was #news in Staff; was #staff-announcements in Staff; topic: Every dev release, and announcements for every staff member. The council posts here. |
+| #council-decisions | text | staffread | everybody on staff | the council | posts: the council; topic: Every council decision, with its date. The council posts here. |
+| #staff-updates | text | staff | everybody on staff | everybody on staff | never made by the build; topic: Only what every staff member must act on: a restart, an outage, or a change to how staff work. The bot and the watchdog post here. |
+| #council | text | council | the council | the council | topic: The council: Owner, Co-Owner and the leads. |
+| #staff-general | text | staff | everybody on staff | everybody on staff | topic: Nobody else can see this. |
+| #ticket-log | text | council | the council | the council | was #tickets in Applications; topic: Every ticket that gets closed, with a link back to it, and any ticket whose private thread would not open. The council only. |
+| Staff Room | voice | staff | everybody on staff | everybody on staff |  |
+| #dev-notes | text | staff | everybody on staff | everybody on staff | never made by the build; topic: What we’re on, and what broke doing it. |
+| #deploys | text | staff | everybody on staff | everybody on staff | never made by the build; topic: Every ship and restart lands here. |
+| #reports | text | staff | everybody on staff | everybody on staff | never made by the build; topic: Reports about people. Staff only. |
+
+### Dev
+
+Category mode: space (Dev).
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| #dev-announcements | text | spaceread | the council, Dev | the council | posts: the council; topic: Announcements for Dev. The council posts here. |
+| #dev-rules | text | spacerules | the council, Dev | Owner and Co-Owner, Lead Dev | posts: Owner and Co-Owner, Lead Dev; written by the build from content.py DEVRULES, with its Changelog thread; topic: How Dev works. Lead Dev, Owner and Co-Owner post here. |
+| #dev-test-tasks | forum | space | the council, Dev | the council, Dev | never made by the build; was #dev-test-tasks in Staff; topic: Test tasks someone on dev has to measure, from the board. Kept by the bot: a post goes when its issue closes as fixed or its test task no longer says Server: Dev. |
+| #dev-test-findings | forum | space | the council, Dev | the council, Dev | was #dev-test-findings in Staff; was #dev-test-results in Staff; topic: Pass, fail, and what went wrong, for the test tasks in #dev-test-tasks. |
+| #dev-coordination | text | space | the council, Dev | the council, Dev | topic: Developers only: a shared file being edited, the dev feed taken. Say it here before you do it. |
+| #dev-chat | text | space | the council, Dev | the council, Dev | topic: Talk between Dev. |
+| Dev Voice | voice | space | the council, Dev | the council, Dev |  |
+
+### Gamemasters
+
+Category mode: space (Gamemasters).
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| #gm-announcements | text | spaceread | the council, Gamemaster, Trial Gamemaster, Moderator, Loremaster | the council | posts: the council; topic: Announcements for Gamemasters. The council posts here. |
+| #gm-rules | text | spacerules | the council, Gamemaster, Trial Gamemaster, Moderator | Owner and Co-Owner, Lead Gamemaster | posts: Owner and Co-Owner, Lead Gamemaster; topic: The GM Rules. Lead Gamemaster, Owner and Co-Owner post here. |
+| #gm-event-plans | text | space | the council, Loremaster, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: What an event will be, before it runs. Loremasters read it. |
+| #gm-scene-summaries | text | space | the council, Loremaster, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: What happened in a scene you ran, after it ends. |
+| #gm-chat | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: Planning, handoffs and questions between gamemasters. |
+| #gm-suggestions | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: Ideas for scenes, events and how we run them. |
+| #gm-discipline | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: Reprimands, punishments and bans only. Nothing else. |
+| GM Voice | voice | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator |  |
+| #gm | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | never made by the build |
+
+### Loremasters
+
+Category mode: space (Loremasters). It was Lore.
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| #lore-announcements | text | spaceread | the council, Loremaster | the council | posts: the council; topic: Announcements for Loremasters. The council posts here. |
+| #lore-rules | text | spacerules | the council, Loremaster | Owner and Co-Owner, Lead Loremaster | posts: Owner and Co-Owner, Lead Loremaster; written by the build from content.py LORERULES, with its Changelog thread; topic: How Loremasters works. Lead Loremaster, Owner and Co-Owner post here. |
+| #lore-chat | text | space | the council, Loremaster | the council, Loremaster | topic: Talk between Loremasters. |
+| Lore Voice | voice | space | the council, Loremaster | the council, Loremaster |  |
+
+### Moderation
+
+Category mode: space (Moderation).
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| #mod-announcements | text | spaceread | the council, Moderator | the council | posts: the council; topic: Announcements for Moderation. The council posts here. |
+| #mod-rules | text | spacerules | the council, Moderator | Owner and Co-Owner, Lead Moderator | posts: Owner and Co-Owner, Lead Moderator; written by the build from content.py MODRULES, with its Changelog thread; topic: How Moderation works. Lead Moderator, Owner and Co-Owner post here. |
+| #mod-chat | text | space | the council, Moderator | the council, Moderator | topic: Talk between Moderation. |
+| Moderation Voice | voice | space | the council, Moderator | the council, Moderator |  |
+
+### Support
+
+Category mode: space (Support).
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| Support | voice | open | everybody on staff, Playtester | everybody on staff, Playtester | was Help Voice in Voice; was Support in Help |
+| #support-announcements | text | spaceread | the council, Support | the council | posts: the council; topic: Announcements for Support. The council posts here. |
+| #support-rules | text | spacerules | the council, Support | Owner and Co-Owner, Lead Support | posts: Owner and Co-Owner, Lead Support; written by the build from content.py SUPPORTRULES, with its Changelog thread; topic: How Support works. Lead Support, Owner and Co-Owner post here. |
+| #support-chat | text | space | the council, Support | the council, Support | topic: Talk between Support. |
+| Support Staff | voice | space | the council, Support | the council, Support | was Support Voice in Support |
+
+### Content
+
+Category mode: space (Content).
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| #content-announcements | text | spaceread | the council, Content Creator | the council | posts: the council; topic: Announcements for Content. The council posts here. |
+| #content-rules | text | spacerules | the council, Content Creator | Owner and Co-Owner, Lead Content Creator | posts: Owner and Co-Owner, Lead Content Creator; written by the build from content.py CONTENTRULES, with its Changelog thread; topic: How Content works. Lead Content Creator, Owner and Co-Owner post here. |
+| #content-chat | text | space | the council, Content Creator | the council, Content Creator | topic: Talk between Content. |
+| Content Voice | voice | space | the council, Content Creator | the council, Content Creator |  |
+
+### Kingdom of Skyrim
+
+Category mode: staff.
+
+| Channel | Kind | Mode | Sees | Talks | Notes |
+|---|---|---|---|---|---|
+| #kingdom-announcements | text | staff | everybody on staff | everybody on staff | topic: What the High King and the Jarls want all of Skyrim to know. In character. |
+| #skyrim-court | text | staff | everybody on staff | everybody on staff | topic: The High King and the Jarls of Skyrim. In character. |
+| Kingdom of Skyrim | voice | staff | everybody on staff | everybody on staff |  |
 
 ### Imperial Embassy
 
@@ -611,119 +731,12 @@ Category mode: hold (Raven Rock).
 | #raven-rock-guard | text | holdguard (Raven Rock) | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, Jarl of Raven Rock, Guard of Raven Rock | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, Jarl of Raven Rock, Guard of Raven Rock | topic: The Jarl and the guards of Raven Rock. In character. |
 | Raven Rock Court | voice | holdcourt (Raven Rock) | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, Jarl of Raven Rock, Steward of Raven Rock, Raven Rock Court | the council, Dev, Gamemaster, Trial Gamemaster, Loremaster, Moderator, Jarl of Raven Rock, Steward of Raven Rock, Raven Rock Court |  |
 
-### Playtesters
-
-Category mode: pathfind. It was Testing.
-
-| Channel | Kind | Mode | Sees | Talks | Notes |
-|---|---|---|---|---|---|
-| #playtester-announcements | text | testersread | everybody on staff, Playtester | the council | posts: the council; topic: Announcements for playtesters. The council posts here. |
-| #playtester-rules | text | testersread | everybody on staff, Playtester | the council | posts: the council; written by the build from content.py TESTERRULES, with its Changelog thread; topic: How playtesting works here. |
-| #test-tasks | forum | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | was #Test-Tasks in Testing; was #test-tasks in Testing; topic: One thread per test task, tagged Main. |
-| #known-issues | text | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | was #known-issues in Testing; topic: Known issues the team is working on. Kept by the bot. |
-| #test-findings | forum | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | was #test-findings in Testing; topic: Pass, fail, and what went wrong. |
-| #playtest-sessions | text | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | topic: Call a session and say you are coming. |
-| #playtester-chat | text | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | topic: Talk about testing: what you are trying and what you found. |
-| Playtester Voice | voice | pathfind | everybody on staff, Playtester | everybody on staff, Playtester | was play-testing in Testing |
-
-### Staff
-
-Category mode: staff.
-
-| Channel | Kind | Mode | Sees | Talks | Notes |
-|---|---|---|---|---|---|
-| #staff-news | announce | staffread | everybody on staff | the council | posts: the council; was #news in Staff; was #staff-announcements in Staff; topic: Every dev release, and announcements for every staff member. The council posts here. |
-| #council-decisions | text | staffread | everybody on staff | the council | posts: the council; topic: Every council decision, with its date. The council posts here. |
-| #staff-updates | text | staff | everybody on staff | everybody on staff | never made by the build; topic: Only what every staff member must act on: a restart, an outage, or a change to how staff work. The bot and the watchdog post here. |
-| #staff-general | text | staff | everybody on staff | everybody on staff | topic: Nobody else can see this. |
-| #council | text | council | the council | the council | topic: The council: Owner, Co-Owner and the leads. |
-| #ticket-log | text | council | the council | the council | was #tickets in Applications; topic: Every ticket that gets closed, with a link back to it, and any ticket whose private thread would not open. The council only. |
-| Staff Room | voice | staff | everybody on staff | everybody on staff |  |
-| #dev-notes | text | staff | everybody on staff | everybody on staff | never made by the build; topic: What we’re on, and what broke doing it. |
-| #deploys | text | staff | everybody on staff | everybody on staff | never made by the build; topic: Every ship and restart lands here. |
-| #reports | text | staff | everybody on staff | everybody on staff | never made by the build; topic: Reports about people. Staff only. |
-
-### Gamemasters
-
-Category mode: space (Gamemasters).
-
-| Channel | Kind | Mode | Sees | Talks | Notes |
-|---|---|---|---|---|---|
-| #gm-announcements | text | spaceread | the council, Gamemaster, Trial Gamemaster, Moderator, Loremaster | the council | posts: the council; topic: Announcements for Gamemasters. The council posts here. |
-| #gm-rules | text | spacerules | the council, Gamemaster, Trial Gamemaster, Moderator | Owner and Co-Owner, Lead Gamemaster | posts: Owner and Co-Owner, Lead Gamemaster; topic: The GM Rules. Lead Gamemaster, Owner and Co-Owner post here. |
-| #gm-event-plans | text | space | the council, Loremaster, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: What an event will be, before it runs. Loremasters read it. |
-| #gm-scene-summaries | text | space | the council, Loremaster, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: What happened in a scene you ran, after it ends. |
-| #gm-chat | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: Planning, handoffs and questions between gamemasters. |
-| #gm-suggestions | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: Ideas for scenes, events and how we run them. |
-| #gm-discipline | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: Reprimands, punishments and bans only. Nothing else. |
-| GM Voice | voice | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator |  |
-| #gm | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | never made by the build |
-
-### Lore
-
-Category mode: space (Lore).
-
-| Channel | Kind | Mode | Sees | Talks | Notes |
-|---|---|---|---|---|---|
-| #lore-announcements | text | spaceread | the council, Loremaster | the council | posts: the council; topic: Announcements for Lore. The council posts here. |
-| #lore-rules | text | spacerules | the council, Loremaster | Owner and Co-Owner, Lead Loremaster | posts: Owner and Co-Owner, Lead Loremaster; written by the build from content.py LORERULES, with its Changelog thread; topic: How Lore works. Lead Loremaster, Owner and Co-Owner post here. |
-| #lore-chat | text | space | the council, Loremaster | the council, Loremaster | topic: Talk between Lore. |
-| Lore Voice | voice | space | the council, Loremaster | the council, Loremaster |  |
-
-### Moderation
-
-Category mode: space (Moderation).
-
-| Channel | Kind | Mode | Sees | Talks | Notes |
-|---|---|---|---|---|---|
-| #mod-announcements | text | spaceread | the council, Moderator | the council | posts: the council; topic: Announcements for Moderation. The council posts here. |
-| #mod-rules | text | spacerules | the council, Moderator | Owner and Co-Owner, Lead Moderator | posts: Owner and Co-Owner, Lead Moderator; written by the build from content.py MODRULES, with its Changelog thread; topic: How Moderation works. Lead Moderator, Owner and Co-Owner post here. |
-| #mod-chat | text | space | the council, Moderator | the council, Moderator | topic: Talk between Moderation. |
-| Moderation Voice | voice | space | the council, Moderator | the council, Moderator |  |
-
-### Support
-
-Category mode: space (Support).
-
-| Channel | Kind | Mode | Sees | Talks | Notes |
-|---|---|---|---|---|---|
-| Support | voice | open | everybody on staff, Playtester | everybody on staff, Playtester | was Help Voice in Voice; was Support in Help |
-| #support-announcements | text | spaceread | the council, Support | the council | posts: the council; topic: Announcements for Support. The council posts here. |
-| #support-rules | text | spacerules | the council, Support | Owner and Co-Owner, Lead Support | posts: Owner and Co-Owner, Lead Support; written by the build from content.py SUPPORTRULES, with its Changelog thread; topic: How Support works. Lead Support, Owner and Co-Owner post here. |
-| #support-chat | text | space | the council, Support | the council, Support | topic: Talk between Support. |
-| Support Staff | voice | space | the council, Support | the council, Support | was Support Voice in Support |
-
-### Content
-
-Category mode: space (Content).
-
-| Channel | Kind | Mode | Sees | Talks | Notes |
-|---|---|---|---|---|---|
-| #content-announcements | text | spaceread | the council, Content Creator | the council | posts: the council; topic: Announcements for Content. The council posts here. |
-| #content-rules | text | spacerules | the council, Content Creator | Owner and Co-Owner, Lead Content Creator | posts: Owner and Co-Owner, Lead Content Creator; written by the build from content.py CONTENTRULES, with its Changelog thread; topic: How Content works. Lead Content Creator, Owner and Co-Owner post here. |
-| #content-chat | text | space | the council, Content Creator | the council, Content Creator | topic: Talk between Content. |
-| Content Voice | voice | space | the council, Content Creator | the council, Content Creator |  |
-
-### Dev
-
-Category mode: space (Dev).
-
-| Channel | Kind | Mode | Sees | Talks | Notes |
-|---|---|---|---|---|---|
-| #dev-announcements | text | spaceread | the council, Dev | the council | posts: the council; topic: Announcements for Dev. The council posts here. |
-| #dev-rules | text | spacerules | the council, Dev | Owner and Co-Owner, Lead Dev | posts: Owner and Co-Owner, Lead Dev; written by the build from content.py DEVRULES, with its Changelog thread; topic: How Dev works. Lead Dev, Owner and Co-Owner post here. |
-| #dev-test-tasks | forum | space | the council, Dev | the council, Dev | never made by the build; was #dev-test-tasks in Staff; topic: Test tasks someone on dev has to measure, from the board. Kept by the bot: a post goes when its issue closes as fixed or its test task no longer says Server: Dev. |
-| #dev-test-findings | forum | space | the council, Dev | the council, Dev | was #dev-test-findings in Staff; was #dev-test-results in Staff; topic: Pass, fail, and what went wrong, for the test tasks in #dev-test-tasks. |
-| #dev-coordination | text | space | the council, Dev | the council, Dev | topic: Developers only: a shared file being edited, the dev feed taken. Say it here before you do it. |
-| #dev-chat | text | space | the council, Dev | the council, Dev | topic: Talk between Dev. |
-| Dev Voice | voice | space | the council, Dev | the council, Dev |  |
-
 ## Retired
 
 Categories retired by the plan, removed by `-Prune` once empty: Help, The Holds, Voice, Factions.
 
 Channel names the build no longer wants, removed by `-Prune`: tech-help, looking-for-group, off-topic, downloads, links-and-credits, Small Table, The Longhouse, Away, screenshots, clips, bot-commands, The Bannered Mare, The Road, test-these, test-tasks-archive, tickets-and-applications, tickets, seats.
 
-Channels never deleted by anything in the build: council, council-decisions, dev-test-findings, dev-test-results, dev-test-tasks, general-chat, gm, gm voice, gm-chat, gm-discipline, gm-rules, gm-scene-summaries, gm-suggestions, help voice, jukebox, known-issues, news, play-testing, playtester voice, server-progression-and-economy, staff-announcements, staff-news, staff-updates, suggestions, support, test-findings, test-results, test-tasks, ticket-log, travelers-questions, welcome-travelers.
+Channels never deleted by anything in the build: Kingdom of Skyrim, announcements, council, council-decisions, dev-test-findings, dev-test-results, dev-test-tasks, general-chat, gm, gm voice, gm-chat, gm-discipline, gm-rules, gm-scene-summaries, gm-suggestions, help voice, jukebox, kingdom-announcements, known-issues, lawspeakers-log, news, play-testing, playtester voice, server-progression-and-economy, skyrim-court, staff-announcements, staff-news, staff-updates, suggestions, support, test-findings, test-results, test-tasks, ticket-log, travelers-questions, updates, welcome-travelers.
 
 Roles never deleted: every Jarl, Citizen and office role, and every faction's Leader, member and Officer role.

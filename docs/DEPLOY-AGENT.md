@@ -54,14 +54,14 @@ build** (the engine).
 | Dev gamemode | Applied by the agent: a merge that changes `game/gamemode.js` makes a signed Release and a Deployment, and the agent reloads the dev server's gamemode with nobody dropped. The gate's `Deploy-Release` verb puts in any such Release by its tag. |
 | Dev engine (the server build) | Applied by the agent (#5219): every Release carries the server build its commit records, and when dev runs another one the agent stops dev, swaps in the build and the gamemode together and starts it under a hold. So a merged engine pin reaches dev with no Publish-Server and no Deploy-DevGamemode. See "A new server build" below. |
 | Dev plugins and load order | Moved by the agent after a dev Deployment (#5180): when the Deployment's commit changed what the order is made from since the agent last moved it (`records/collection.json`, `records/collection-plugins.json`, `records/collection-dropped.json` or `records/load-order.json`, what the box's content build reads its order from, #6209; our own plugins, Thornswood-Content.esp and Thornswood-Last.esp, are the Release's and go in with it, #6175), the agent asks the gate for `Deploy-DevGamemode -LoadOrder -FromRecord -OrderOnly -ShipFollows -At <the Deployment's commit>`, the tested move a person runs with Box-Run, which sends nothing of the gamemode (#6166). See "After a dev Deployment" below. Settings flags (`-RequirePass`, `-Npcs` and the like) stay a person's Deploy-DevGamemode run. |
-| Server load order | Applied with every server Deployment (#6209): the order is the plugin list of the Release's own NPC catalogue (`NPC_POPULATION_DATA.json` in its tables), which the gamemode holds the server's `loadOrder` to name for name, or starts no NPC runtime. When the server loads another, the new order goes into `server-settings.json` in the same stop, swap and start as the Release's plugins, and the bot pass runs on that order first. A plugin the order adds is taken at the bytes the Release commit's `records/collection-plugins.json` names (read from GitHub at that commit), from the server's `plugins` folder when it is there already and otherwise from the box's store of that revision (`C:\Thornswood-Deploys\collection\<slug>-<revision>`, which `Deploy-DevGamemode -LoadOrder -FromRecord` fills). A plugin the server loads that the order leaves out goes only when the Release commit's `records/collection-dropped.json` names it, with why its forms can go, for the revision that commit's `records/collection-plugins.json` is (the rule the gate's `Deploy-DevGamemode -LoadOrder -FromRecord` and `Deploy-Server` hold to). An order that leaves out any other, or adds one that is neither on the server nor in the store at the record's bytes, stops the Deployment before anything is touched. Until 27 Nov 2026 every drop stopped it, so revision 13's first Release, without McmRecorder.esp, could reach neither server. Before this, on 15 Nov 2026, build-1.3.72's catalogue named collection revision 8's 107 plugins while dev ran revision 7's 106, and the bot pass refused it at merchants. |
+| Server load order | Applied with every server Deployment (#6209): the order is the plugin list of the Release's own NPC catalogue (`NPC_POPULATION_DATA.json` in its tables), which the gamemode holds the server's `loadOrder` to name for name, or starts no NPC runtime. When the server loads another, the new order goes into `server-settings.json` in the same stop, swap and start as the Release's plugins, and the bot pass runs on that order first. A plugin the order adds is taken at the bytes the Release commit's `records/collection-plugins.json` names (read from GitHub at that commit), from the server's `plugins` folder when it is there already and otherwise from the box's store of that revision (`C:\Thornswood-Deploys\collection\<slug>-<revision>`, which `Deploy-DevGamemode -LoadOrder -FromRecord` fills). A plugin the server loads that the order leaves out goes only when the Release commit's `records/collection-dropped.json` names it, with why its forms can go, for the revision that commit's `records/collection-plugins.json` is (the rule the gate's `Deploy-DevGamemode -LoadOrder -FromRecord` and `Deploy-Server` hold to). An order that leaves out any other, or adds one that is neither on the server nor in the store at the record's bytes, stops the Deployment before anything is touched. Until 27 Nov 2026 every drop stopped it, so revision 13's first Release, without McmRecorder.esp, could reach neither server. A plugin dropped that way is also written into the settings' `forgetPlugins`, the engine's word that its forms can go, so a save that still names one of them loads without it; without that, main's server stopped at its first start on build-1.3.136 (27 Nov 2026) on a saved head part named 827:McmRecorder.esp, and the agent put the previous build back. The names stay in `forgetPlugins`, and one the order loads again leaves it. Before this, on 15 Nov 2026, build-1.3.72's catalogue named collection revision 8's 107 plugins while dev ran revision 7's 106, and the bot pass refused it at merchants. |
 | Server plugins | Applied with every server Deployment (#6175): the Release's game files carry `Thornswood-Content.esp` and `Thornswood-Last.recipe` from the box's content build, and when the server's `plugins\Thornswood-Content.esp` or `plugins\Thornswood-Last.esp` is not that Release's, the agent puts in the Release's content plugin and the Last plugin it makes from the Release's recipe, out of the server's other plugins and the string tables of `C:\Thornswood-GameData` (the launcher's own `LastPlugin.cs`, compiled in), by a stop, swap and start that keeps the server build when the Release records the one the server runs. A recipe the server's plugins cannot make stops the Deployment before anything is touched. Before this, on 15 Nov 2026, main took build-1.3.69's box-built tables over its committed plugins, and every launcher on it refused Play. |
 | Main | Applied by the agent once `Install-DeployAgent -Main` has run (#5181): the same Release dev ran, after Patrick approves its promotion on GitHub. See "Main" below. |
 | Site, Discord bot | Applied by the agent (#5190, #5187): a merge that changes either makes a Deployment to **Site** or **Discord bot** with the Release's `site.zip` or `discord.zip`, and the agent swaps it in the way Deploy-Docs and Install-Bot -CodeOnly do. See "The site, the Discord bot and voice" below. |
 | Voice | Applied with its server's Deployment: dev voice with dev's (#5187), live voice with main's (#5610). Voice has no Deployment of its own, because the gamemode pushes positions to it, so a promotion puts on live the voice dev ran with that Release. |
 | Content build | Built by the agent (#5191) where `agent.json` names `content`: a merge whose content inputs have no build makes a Deployment to **Content**, and the agent has the gate's `Build-Content` verb build the content plugin and the tables on the box, then puts the build on a draft Release for the merge release. See "The content build" below. |
 | Release news | After a Deployment goes in, the agent leaves its Release's notes for the bot, which posts them once (#5187). See "Release news" below. |
-| Restart notices | Before a server build swap stops a server, the agent leaves a notice the bot posts in #updates (dev's in #staff-updates), counts down in the game, and waits five minutes on main, one on dev (#5784). It says the box's own restart for Windows updates ahead the same way. See "Restart notices" below. |
+| Restart notices | Before a server build swap stops a server, the agent leaves a notice the bot posts in #announcements (dev's in #staff-updates), counts down in the game, and waits five minutes on main, one on dev (#5784). It says the box's own restart for Windows updates ahead the same way. See "Restart notices" below. |
 | Launcher and game files | Not the agent's job: they reach people through the launcher's feed and a Ship. Since #5179 every Release carries them as well (the signed launcher, the game files and the Velopack packages of both), attested, for the launcher's move to Velopack; the agent logs them as left alone. |
 | Bot pass before each dev Deployment | Once `Install-DeployAgent` has set up its task, every Deployment waits on a bot pass on a throwaway copy of dev with the new gamemode (#5196, below). A FAIL fails the Deployment and dev keeps what it runs. A deploy by tag (the gate's `Deploy-Release`, a rollback) does not wait on one. |
 | Steps after a deploy | Run by the agent (#5186), once each, after a Deployment of the Release carrying them succeeds: a pull request's file under `deploy/after/` names gate verbs to run and checks for a person in the game, instead of a run note. See "Steps after a deploy" below. merge-release.yml puts them in every Release as the part `after`. |
@@ -553,7 +553,8 @@ and writes the tag, name and notes to
 `C:\Thornswood-Deploys\for-bot\news-<environment>.json`, a folder only
 SYSTEM, Administrators and the bot's account read. The bot
 (`watch_release_news` in `bot/bot_news.py`) posts each tag once: a merge's release
-in #staff-news, a main release in #news, each by its id. A release
+in #staff-news, a main release in #updates (#news until 28 Nov 2026), each
+by its id. A release
 whose notes start "Nothing people would notice" (merge-release.yml's line for
 a merge whose pull requests say none), and one deployed over a day ago, are
 written down without a post. A rollback by tag is not news and leaves none.
@@ -563,16 +564,17 @@ written down without a post. A rollback by tag is not news and leaves none.
 A server build swap stops the server, so it is said first (#5784, step 3 of
 "A new server build"). The bot (`watch_restarts` in `bot/bot_restarts.py`)
 reads `restart-<environment>.json` from the same folder every 15 seconds and
-posts each restart once ahead: the live server's in #updates, the channel
-whose Updates Pings role promises a ping for restarts, with that role's
+posts each restart once ahead: the live server's in #announcements (#updates
+until 28 Nov 2026), the channel whose Announcements Pings role promises a ping
+for restarts, with that role's
 mention; dev's in #staff-updates, by the id in `staff-channel.txt`, with
 the same mention for the staff who took the role. The time is Discord's own
 timestamp, so each reader sees it in their clock. When the notice moves on
 to "back", "down" or "off" (called off before the stop), that is posted
 once too. A "coming" whose time is over 15 minutes gone, and an end whose
-"coming" never went out, are written down without a post. #updates is found
-as the Information category's `updates` channel, the place
-`bot/Apply-Discord.py` gives it, or by `UPDATES_CHANNEL_ID`; the bot's log
+"coming" never went out, are written down without a post. #announcements is
+found as the Information category's `announcements` channel, the place
+`bot/Apply-Discord.py` gives it, or by `ANNOUNCEMENTS_CHANNEL_ID`; the bot's log
 names the id it found. A gamemode reload is not a restart and says nothing.
 
 The scripts that stop a game server by hand leave the same notice
@@ -613,7 +615,10 @@ The live server takes a Release dev ran, and only once Patrick approves it
 required reviewer). Nothing is built again: main gets the files dev ran,
 byte for byte, held to the same signature.
 
-1. Somebody starts the promotion on main with the Release's tag:
+1. Once the box runs a build Release on Dev,
+   [promote-on-dev.yml](../.github/workflows/promote-on-dev.yml) starts the
+   promotion on main with the Release's tag. Somebody may start one by hand
+   too, to go back to an older build:
    `gh workflow run promote-main.yml --ref main -f tag=build-1.3.<n>`
 2. [promote-main.yml](../.github/workflows/promote-main.yml) holds the tag to
    a published build Release with its signed manifest and a Deployment of it

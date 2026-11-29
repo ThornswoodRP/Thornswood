@@ -33,6 +33,7 @@ from bot_holds import OFFICE_TOWNS
 KINDS = [
     ('playtest',    'Apply to be an alpha playtester',
                     'How you get into the world. Anyone can apply. Break it and write down how.'),
+    ('highking',    'Apply: High King',     'The throne of Skyrim, over every Jarl. In character, and the first one comes out of these.'),
     ('jarl',        'Apply: Jarl',          'A seat in a hold. In character, and the first ones come out of these.'),
     ('faction',     'Apply: Faction Leader', 'A seat at the head of a faction. In character, and the first ones come out of these.'),
     ('gamemaster',  'Apply: Gamemaster',    'Run events, settle disputes, hold the line in character.'),
@@ -50,6 +51,7 @@ KINDS = [
 # anything: giving out the role is still a person deciding.
 ROLE_FOR = {
     'playtest':   'Playtester',
+    'highking':   'High King',
     'jarl':       'Jarl of the hold named below',
     'faction':    'Faction Lead of the faction named below',
     'gamemaster': 'Gamemaster',
@@ -200,6 +202,19 @@ QUESTIONS = {
     # the seat and keep playing.
     # The hold itself is a Select of the open seats only, built in
     # TicketModal (#3317, Patrick, 22 Oct: "only include the open seats").
+    # The High King (Patrick, 29 Nov 2026, page card q-kingdom-high-king, B):
+    # one seat, over every Jarl, so nothing to pick. The Jarl's four
+    # questions, the claim and the change asked of all of Skyrim.
+    'highking': [
+        ('Who is your character?',
+         'Name, where they come from, what they have been doing until now. In character.', True),
+        ('What is their claim to the throne?',
+         'Blood, a war record, the Moot behind them. Something the Jarls would accept.', True),
+        ('What would they change in Skyrim?',
+         'What they actually do with the crown. Answer as them, not as you.', True),
+        ('What happens if they lose the throne?',
+         'A seat that cannot be lost is not a seat. Say how you play that.', True),
+    ],
     'jarl': [
         ('Who is your character?',
          'Name, where they come from, what they have been doing until now. In character.', True),
@@ -267,7 +282,7 @@ HOLD_PICK_Q = 'Which hold?'
 # Trial Gamemaster, Content Creator and Support included, so the names are
 # Apply-Discord.py's STAFF, and test-3317-seats.py holds the two to the same
 # list. STAFF_ROLES ids count too.
-LEADERSHIP_KINDS = ('jarl', 'faction')
+LEADERSHIP_KINDS = ('highking', 'jarl', 'faction')
 SEAT_RULE_STAFF = ('Owner', 'Co-Owner',
                    'Lead Dev', 'Dev',
                    'Lead Gamemaster', 'Gamemaster', 'Trial Gamemaster',
@@ -282,14 +297,18 @@ STAFF_JOB_KINDS = ('gamemaster', 'loremaster', 'moderator', 'dev', 'creator', 's
 FACTION_SHORT = {'Thalmor Remnant': 'Thalmor', 'The Companions': 'Companions'}
 # Djinn, 12 Oct 2026. On the public panel, word for word.
 STAFF_LEADERSHIP_RULE = 'No GM or staff member (Loremaster, Discord Moderator, or any other staff role) may hold an in-game RP role with faction leadership, such as a Jarl or a faction lead.'
-SEAT_STAFF_REFUSED = ('You hold a staff role (%s). Nobody on staff may hold a '
-                      'Jarl seat or lead a faction, so this application is '
-                      'closed to you.')
-SEAT_HELD_REFUSED = ('You hold %s. Nobody who holds a Jarl seat or leads a '
-                     'faction may be on staff. To apply, give the seat up '
-                     'first: say so in an "I need help" ticket.')
+SEAT_STAFF_REFUSED = ('You hold a staff role (%s). Nobody on staff may be '
+                      'High King, hold a Jarl seat or lead a faction, so this '
+                      'application is closed to you.')
+SEAT_HELD_REFUSED = ('You hold %s. Nobody who is High King, holds a Jarl seat '
+                     'or leads a faction may be on staff. To apply, give the '
+                     'seat up first: say so in an "I need help" ticket.')
 NO_OPEN_HOLD = ('Every Jarl seat is held right now, so there is nothing to '
                 'apply for. When one opens it is listed here.')
+THRONE_HELD = ('Skyrim has a High King right now, so there is nothing to '
+               'apply for. When the throne is empty you can apply here.')
+# The High King's role, as Apply-Discord.py makes it (HIGH_KING).
+HIGH_KING = 'High King'
 
 
 def faction_leader_role(faction):
@@ -302,8 +321,9 @@ def jarl_role(hold):
 
 
 def seat_roles():
-    """Every seat of the world, as role names: each Jarl, then each faction leader."""
-    return ([jarl_role(h) for h in OFFICE_TOWNS] +
+    """Every seat of the world, as role names: the High King, each Jarl,
+       then each faction leader."""
+    return ([HIGH_KING] + [jarl_role(h) for h in OFFICE_TOWNS] +
             [faction_leader_role(f) for f in faction_names()])
 
 
@@ -357,6 +377,8 @@ def seat_refusal(kind, who, guild):
                 return SEAT_STAFF_REFUSED % ', '.join(held)
             if kind == 'jarl' and not open_holds(guild):
                 return NO_OPEN_HOLD
+            if kind == 'highking' and not seat_is_open(guild, HIGH_KING):
+                return THRONE_HELD
         if kind in STAFF_JOB_KINDS:
             held = seats_held(who)
             if held:
@@ -1141,6 +1163,17 @@ def can_close_ticket(who, ch):
     return is_faction_leader_thread(ch) and holds_upper_staff(who)
 
 
+# What close_here says when Discord archives a ticket but will not lock it
+# (#6965). Unlocked, anybody in the thread opens it again by posting in it,
+# where the closing line has just said it takes staff.
+UNLOCKED_IN_TICKET = ('Discord would not lock this ticket, so anybody in it '
+                      'can open it again by posting here.')
+UNLOCKED_TO_CLOSER = ('Archived, but Discord would not lock it (%s), so anybody '
+                      'in it can open it again by posting.')
+UNLOCKED_IN_LOG = ('Not locked: **%s**. Discord would not lock it (%s), so '
+                   'anybody in it can open it again by posting.\n%s')
+
+
 async def close_here(interaction, why=None):
     """
     Close the ticket this was used in.
@@ -1187,6 +1220,7 @@ async def close_here(interaction, why=None):
     # closed ticket nobody can find again is barely better than a lost one, so
     # a line is written down somewhere searchable with a link straight back to
     # it. Somewhere being the staff channel, not the one people apply in.
+    book = None
     try:
         book = await log_channel(interaction.guild)
         if book is not None:
@@ -1196,18 +1230,46 @@ async def close_here(interaction, why=None):
     except Exception:
         log('could not write the ticket down:\n' + traceback.format_exc())
 
-    # Sent first, then archived. The other way round the message never lands,
-    # because an archived thread will not take one.
+    # Locked, then archived, as two asks, so a lock Discord refuses is known
+    # as that and said, rather than hidden behind a second archive (#6965).
+    # Archived last: a thread takes no message once it is archived, so the
+    # line below that it is not locked has to land before.
+    lock_refused = None
+    try:
+        await ch.edit(locked=True)
+    except Exception as e:
+        lock_refused = as_typed(getattr(e, 'text', None) or type(e).__name__, 200)
+        log('could not lock the ticket thread:\n' + traceback.format_exc())
+        try:
+            await ch.send(UNLOCKED_IN_TICKET, allowed_mentions=mentions,
+                          suppress_embeds=True)
+        except Exception:
+            log('could not say in the ticket that it is not locked:\n'
+                + traceback.format_exc())
+
     archived = False
     try:
-        await ch.edit(archived=True, locked=True)
+        await ch.edit(archived=True)
         archived = True
     except Exception:
+        log('could not archive the ticket thread:\n' + traceback.format_exc())
+
+    if archived and lock_refused is not None:
         try:
-            await ch.edit(archived=True)
-            archived = True
+            await interaction.followup.send(
+                UNLOCKED_TO_CLOSER % lock_refused, ephemeral=True,
+                allowed_mentions=mentions, suppress_embeds=True)
         except Exception:
-            log('could not archive the ticket thread:\n' + traceback.format_exc())
+            log('could not tell the closer the ticket is not locked:\n'
+                + traceback.format_exc())
+        try:
+            if book is not None:
+                await book.send(
+                    UNLOCKED_IN_LOG % (as_typed(ch.name, 100), lock_refused, ch.jump_url),
+                    allowed_mentions=mentions, suppress_embeds=True)
+        except Exception:
+            log('could not write down that the ticket is not locked:\n'
+                + traceback.format_exc())
 
     if not archived:
         fail_msg = 'Discord could not archive the ticket thread, so it remains open.'

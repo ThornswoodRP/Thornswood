@@ -713,6 +713,11 @@ issue where the card did.
 - **#6394 stays on main though it merged without a card, at bd19971 (main
   367fbec).** (dec_VWpbidKGxPqQrR2NEW_32A) 16 Nov 2026,
   [#6359](https://github.com/ThornswoodRP/Thornswood/issues/6359#issuecomment-6922076527).
+- **#7249 closes unmerged and its branch, magpie/7244-joined-tables, is
+  deleted: it held harnesses that load every gamemode table out of the run
+  when the laid content build lacked one, a band-aid, and it changed no file
+  at 9b4d3fe.** (dec_4IrQiPq54nspktCAR8Vfbw) 27 Nov 2026,
+  [#7260](https://github.com/ThornswoodRP/Thornswood/issues/7260#issuecomment-7212084178).
 
 ### Languages and code
 
@@ -1087,6 +1092,11 @@ issue where the card did.
   one-sided line stays in the book and in J but no trader uses it.**
   (dec_pCxBpUrTSexxbza3hqSbbg) 12 Nov 2026,
   [#5909](https://github.com/ThornswoodRP/Thornswood/issues/5909#issuecomment-6830951836).
+- **Characters are kept from the 29 Nov wipe on. A change to how saved data
+  is shaped ships with a one-shot migration that runs once at server start and
+  is deleted in the next release; no permanent compatibility reader is kept.**
+  (q-wipe-keep-characters) 29 Nov 2026,
+  [#7487](https://github.com/ThornswoodRP/Thornswood/issues/7487#issuecomment-7258830190).
 
 ## Kept, after being asked
 

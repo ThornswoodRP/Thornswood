@@ -10,7 +10,9 @@
 // worse outage than the hole it closes. Run it for a day, read the log, and
 // only then set "enforce": true.
 //
-// The allow list lives at <dataDir>/allowed.json:
+// The allow list lives at <privDir>/allowed.json, in the private folder
+// (server-settings.json's privDir, private unless it says otherwise), never
+// in the data folder, which the server hands to anybody who connects (#4449):
 //
 //     { "enforce": false, "profiles": [123, 456], "devProfiles": [123], "note": "..." }
 //
@@ -205,13 +207,23 @@
         }
       }
       var accounts = {};
+      // Account -> every character it has on this server, the forgotten ones
+      // (retired) too, for the starting purse paid once per account (#4670).
+      var kin = {};
       if (Array.isArray(doc.people)) {
         for (var pe = 0; pe < doc.people.length; pe++) {
           var person = doc.people[pe];
           if (!person || !Array.isArray(person.profiles)) continue;
+          var whose = String(person.id);
+          var all = kin[whose] || (kin[whose] = []);
           for (var pf = 0; pf < person.profiles.length; pf++) {
             var pp = Number(person.profiles[pf]);
-            if (pp) accounts[pp] = String(person.id);
+            if (pp) { accounts[pp] = whose; if (all.indexOf(pp) < 0) all.push(pp); }
+          }
+          var gone = Array.isArray(person.retired) ? person.retired : [];
+          for (var pr = 0; pr < gone.length; pr++) {
+            var pg = Number(gone[pr]);
+            if (pg && all.indexOf(pg) < 0) all.push(pg);
           }
         }
       }
@@ -237,7 +249,7 @@
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, accounts: accounts, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -319,9 +331,10 @@
   };
   /*
     The same, for a record the server already holds about a profile and not
-    for a press arriving now: who held a jail claim made before the jail rule
-    (endPreRuleJailClaims, at server start, when nobody has sent a pass). Never
-    for a live action: a live action is keyed on a profile the pass proves.
+    for a press arriving now: who holds an office on the record, as the sweep
+    that ends an office whose role was taken asks it, when nobody has sent a
+    pass. Never for a live action: a live action is keyed on a profile the
+    pass proves.
   */
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficesOnRecord = function (profileId) {
     var n = Number(profileId) || 0;
@@ -346,6 +359,18 @@
     var l = load();
     var n = Number(profileId) || 0;
     return (l && l.accounts && l.accounts[n]) ? String(l.accounts[n]) : '';
+  };
+  /*
+    Every character the account a profile is on has on this server, its
+    forgotten ones included (#4670), or null when the list names no account
+    for the profile, so the caller cannot tell and must not act as if alone.
+  */
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodAccountProfiles = function (profileId) {
+    var l = load();
+    var n = Number(profileId) || 0;
+    if (!l || !l.accounts || !l.accounts[n] || !l.kin) return null;
+    var all = l.kin[l.accounts[n]];
+    return Array.isArray(all) ? all.slice() : null;
   };
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodOfficeHolders = function (office, hold) {
     var l = load();

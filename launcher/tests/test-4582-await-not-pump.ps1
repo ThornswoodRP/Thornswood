@@ -427,7 +427,8 @@ namespace Thornswood
     {
         public static bool Active = true;
         public static int Asked;
-        public static bool NeedsRefresh(Config c) { Interlocked.Increment(ref Asked); return true; }
+        public static bool Behind(Config c, out string src, out string cannot) { Interlocked.Increment(ref Asked); src = ""; cannot = null; return true; }
+        public static string BehindWords(string src) { return ""; }
     }
     static class Checks { public static bool GameRunning() { return false; } }
     static class Swallow { public static void Note(string where, Exception e) { Shell.Said("NOTE " + where + ": " + e.Message); } }
