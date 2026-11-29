@@ -1,0 +1,1021 @@
+{
+  "about": "A Dev session for the Whiterun market lag (#5053): five minutes standing outside the walls as the control, ten standing in the Plains District market square, five walking between its stalls, and five back outside, with a shot at the start of each. The server's per-connection net: lines for the run's window are read from the box afterwards. The steps up to the world are dev-release.json's.",
+  "steps": [
+    {
+      "do": "page",
+      "why": "the choice page is up and ours",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "choice-page"
+    },
+    {
+      "do": "page",
+      "why": "past the scroll the way a person goes: the sealed scroll, then Continue",
+      "timeout": 60000,
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(!i||getComputedStyle(i).display==='none')return 'no scroll';var o=i.querySelector('.open');if(o&&Number(getComputedStyle(o).opacity)>0.9){i.querySelector('.go').click();return 'continued';}var c=i.querySelector('.closed');if(c)c.click();return '';})()"
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "slots"
+    },
+    {
+      "do": "page",
+      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. When Adventurer is gone (forgotten at the menu at 5:59 PM on 26 Nov, so the run of 27 Nov, 12:18 PM stopped here), the run makes it again in the first empty slot, the name box holding Adventurer as it did on 26 Nov; with no slot empty it fails and names the slots, and never plays another's character. Until the page says it is joining",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, and none is empty to make it in: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": true,
+      "timeout": 90000,
+      "skip": 10,
+      "why": "a character this server has not got is made first: the race menu opens in the hall. A character it has goes straight to the world, and the race menu steps are skipped"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the menu's camera swings round to the character's face while the menu is open and the game paused (#6979); a shot a second after it opens caught the hall door"
+    },
+    {
+      "do": "shot",
+      "name": "race-menu"
+    },
+    {
+      "do": "key",
+      "code": 19,
+      "why": "R, the race menu's Done"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": true,
+      "timeout": 5000,
+      "skip": 2,
+      "why": "the question whether the face is done, when there is one"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter takes the box's first answer"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": false,
+      "timeout": 5000,
+      "why": "the question is answered"
+    },
+    {
+      "do": "page",
+      "why": "a second and a half for the name box, which is inside the race menu and says no menu of its own",
+      "timeout": 15000,
+      "js": "(function(){var k='__ts5197name';window[k]=window[k]||Date.now();return Date.now()-window[k]>1500;})()"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter accepts the name the box holds"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": false,
+      "timeout": 20000,
+      "why": "the face is done"
+    },
+    {
+      "do": "page",
+      "why": "after the face the server moves the character on to choosing and opens the K panel; until its answer comes the panel still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the K panel opened after)",
+      "timeout": 30000,
+      "js": "(function(){var k=window.thornswoodSkills;return !!(k&&k.isCreating&&k.isCreating()===true);})()"
+    },
+    {
+      "do": "page",
+      "why": "a character still in the hall, new or made in an earlier run, takes Starting Location, Whiterun, Review, Confirm on the K panel as a person does; one the server has placed already skips the shot and the trip to town",
+      "skip": 2,
+      "skipIf": "placed",
+      "timeout": 120000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var nav=[].slice.call(r.querySelectorAll('.nav .navrow'));function row(k){for(var i=0;i<nav.length;i++){var e=nav[i].querySelector('.k');if(e&&e.textContent===k)return nav[i];}return null;}var home=row('Starting Location'),review=row('Review');if(!home||!review)return '';var hv=home.querySelector('.v');if(hv&&/\\bneed\\b/.test(hv.className)){if(!/\\bon\\b/.test(home.className)){home.click();return '';}var cards=[].slice.call(r.querySelectorAll('.body .card'));var pick=null;for(var j=0;j<cards.length;j++){var n=cards[j].querySelector('.name');if(n&&/^Whiterun/.test(n.textContent)){pick=cards[j];break;}}if(!pick)pick=cards[0];if(pick)pick.click();return '';}if(!/\\bon\\b/.test(review.className)){review.click();return '';}var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)){c.click();window.__ts5197home='confirmed '+(hv?hv.textContent:'');return window.__ts5197home;}return '';})()"
+    },
+    {
+      "do": "shot",
+      "name": "home-chosen"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "why": "off to the town"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "why": "in the world, no loading screen",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "in-world"
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "task": 5053,
+      "why": "Escape, only if a step before left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000,
+      "task": 5053
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodJournal;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "timeout": 5000,
+      "task": 5053,
+      "why": "and our journal shut"
+    },
+    {
+      "do": "page",
+      "js": "(function(){if(window.__ts5053a){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp whiterun',{quiet:true});window.__ts5053a=1;return 'sent';})()",
+      "timeout": 30000,
+      "why": "step 1, the control: Whiterun's start spot outside the walls, near the stables, in Tamriel",
+      "task": 5053
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "skip": 1,
+      "task": 5053,
+      "why": "the loading screen of the trip; none means the character was there already or the trip was refused, and the shot after shows where it is"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000,
+      "task": 5053,
+      "why": "arrived, no loading screen"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 10000,
+      "task": 5053,
+      "why": "the cell settles before the shot"
+    },
+    {
+      "do": "shot",
+      "name": "control-start",
+      "task": 5053
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 300000,
+      "timeout": 330000,
+      "task": 5053,
+      "why": "step 1: five minutes standing still outside the walls"
+    },
+    {
+      "do": "page",
+      "js": "(function(){if(window.__ts5053b){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp belethor',{quiet:true});window.__ts5053b=1;return 'sent';})()",
+      "timeout": 30000,
+      "why": "step 2: the street door of Belethor's General Goods, on the Plains District market square, between the stalls",
+      "task": 5053
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "skip": 1,
+      "task": 5053,
+      "why": "the loading screen of the trip; none means the character was there already or the trip was refused, and the shot after shows where it is"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000,
+      "task": 5053,
+      "why": "arrived, no loading screen"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 10000,
+      "task": 5053,
+      "why": "the cell settles before the shot"
+    },
+    {
+      "do": "wait",
+      "for": "cell",
+      "name": "Belethor",
+      "in": false,
+      "timeout": 10000,
+      "task": 5053,
+      "why": "on the square outside the shop's street door, not inside the shop; inside, the market steps would measure the wrong place, so the task stops here"
+    },
+    {
+      "do": "shot",
+      "name": "market-start",
+      "task": 5053
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 600000,
+      "timeout": 630000,
+      "task": 5053,
+      "why": "step 2: ten minutes standing still in the market square"
+    },
+    {
+      "do": "shot",
+      "name": "market-walk-start",
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 17,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, W, forward, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 30,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, A, left, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, S, back, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "key",
+      "code": 32,
+      "hold": 3000,
+      "task": 5053,
+      "why": "step 3: walking about between the stalls, D, right, three seconds"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 30000,
+      "task": 5053
+    },
+    {
+      "do": "shot",
+      "name": "market-walk-end",
+      "task": 5053
+    },
+    {
+      "do": "page",
+      "js": "(function(){if(window.__ts5053c){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp whiterun',{quiet:true});window.__ts5053c=1;return 'sent';})()",
+      "timeout": 30000,
+      "why": "step 4: back to the stables spot outside the walls",
+      "task": 5053
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "skip": 1,
+      "task": 5053,
+      "why": "the loading screen of the trip; none means the character was there already or the trip was refused, and the shot after shows where it is"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000,
+      "task": 5053,
+      "why": "arrived, no loading screen"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "timeout": 10000,
+      "task": 5053,
+      "why": "the cell settles before the shot"
+    },
+    {
+      "do": "shot",
+      "name": "control-again",
+      "task": 5053
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 300000,
+      "timeout": 330000,
+      "task": 5053,
+      "why": "step 4: five minutes standing still outside the walls again"
+    },
+    {
+      "do": "shot",
+      "name": "control-end",
+      "task": 5053
+    },
+    {
+      "do": "end"
+    }
+  ]
+}
