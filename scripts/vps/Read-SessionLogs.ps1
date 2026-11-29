@@ -67,7 +67,7 @@ function Stop([string]$why) {
 $KeyRule = '^[A-Za-z0-9-]{8,64}$'
 $Names = @('launcher.log', 'crash.log', 'thornswood-front.log', 'thornswood-voice.log',
     'thornswood-emotes.log', 'thornswood-input.log', 'thornswood-loadorder.txt',
-    'thornswood-plugins-light.txt', 'skyrim-platform.log')
+    'thornswood-plugins-light.txt', 'thornswood-load.log', 'skyrim-platform.log')
 
 if (-not $Out) { Stop 'Say where the logs go with -Out. The gate sets it.' }
 $byOne = [bool]$Session
