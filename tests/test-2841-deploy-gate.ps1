@@ -307,6 +307,14 @@ Yes 'Wipe-Survey only surveys the one server named, and never with -Yes' ((Words
 Yes '  and no verb wipes every server, or main without being a live verb' (@($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.script -eq 'scripts/ops/Wipe-Saves.ps1' -and
     @('-Server dev -Yes -NoPause', '-Survey -NoPause') -notcontains (@($_.Value.fixed) -join ' ') -and
     -not ((@($_.Value.fixed) -join ' ') -eq '-Server main -Yes -NoPause' -and $_.Value.build -eq $true) }).Count -eq 0)
+# Updates and a restart of the box in the wipe window (Patrick, 29 Nov 2026,
+# #7496): the restart is a live verb, so only Bramble starts it on his Main
+# card, and the read of what waits changes nothing.
+Yes 'Restart-Box takes -Updates only and is a live verb' ((Words "Restart-Box -Build $sha") -eq '-NoPause' -and (Words "Restart-Box -Build $sha -Updates") -eq '-NoPause|-Updates' -and
+    (Words 'Restart-Box') -eq 'REFUSED' -and (Words "Restart-Box -Build $sha -Layer x") -eq 'REFUSED' -and (Words "Restart-Box -Build $sha -Check") -eq 'REFUSED' -and
+    $verbs.verbs.'Restart-Box'.build -eq $true -and $verbs.verbs.'Restart-Box'.script -eq 'scripts/vps/Restart-Box.ps1')
+Yes 'Read-BoxUpdates only reads, with -Check fixed, and takes nothing' ((Words 'Read-BoxUpdates') -eq '-Check|-NoPause' -and (Words 'Read-BoxUpdates -Updates') -eq 'REFUSED' -and
+    $verbs.verbs.'Read-BoxUpdates'.onlyReads -eq $true -and -not $verbs.verbs.'Read-BoxUpdates'.build)
 # The installer for the site (#5109) went with the old installer pipeline
 # (#4824): the download is Velopack's Setup.exe on the GitHub Release, which
 # merge-release.yml makes, so the gate has no verb for it and no script of it
