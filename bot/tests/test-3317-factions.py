@@ -19,7 +19,7 @@ channel "called leadership since it's not a court"). This proves:
   F2 the Trading Company role is renamed to the company's member role, so
      everybody holding it keeps it; Business Owner is in the plan
   F3 a category per faction, named after it, in the order of factions.json,
-     after In Character and before the holds: announcements, chat,
+     after In Character and the Kingdom of Skyrim and before the holds: announcements, chat,
      leadership, seats, voice; the chat and voice moved from Factions by name; Factions
      and #seats retired
   F4 a faction's chat and voice: its members, Leader and Officers
@@ -145,8 +145,9 @@ yes('F2 Business Owner is in the plan, with nothing of its own',
 
 # ------------------------------------------------------------------ F3 --
 cats = [c for c, _ in B.PLAN]
-i = cats.index('In Character')
-yes('F3 a category per faction, in the order of factions.json, after In Character and before the first hold',
+i = cats.index('Kingdom of Skyrim')
+yes('F3 a category per faction, in the order of factions.json, after In Character '
+    'and the Kingdom of Skyrim and before the first hold',
     cats[i + 1:i + 1 + len(SIXTEEN)] == SIXTEEN
     and cats.index(B.HOLDS[0]) == i + 1 + len(SIXTEEN))
 yes('F3 the Factions category and #seats are retired, and planned nowhere',
