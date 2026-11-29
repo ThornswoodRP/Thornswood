@@ -62,13 +62,13 @@ Milk Drinker, $3:
 Keeps the lights on. You get the Milk Drinker role in Discord, a patron colour on your name, and one extra character slot on top of the base allowance. Your name goes on the credits page at thornswood.net.
 ```
 
-Talos Worshiper, $7:
+Talos Worshiper, $6:
 
 ```
 Everything in Milk Drinker, plus a place on the priority line when the server is full, and priority on support tickets.
 ```
 
-Thalmor Boot-Licker, $15:
+Thalmor Boot-Licker, $12:
 
 ```
 Everything in Talos Worshiper, plus a second extra character slot, and your name on the credits page under its own heading.
