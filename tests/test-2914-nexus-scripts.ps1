@@ -219,6 +219,7 @@ $env:THORNSWOOD_NEXUS_API_KEY = $null
 $env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX = $null
 $env:THORNSWOOD_SCRATCH_ROOT = (Join-Path $T 'scratch')
 $realAppData = $env:LOCALAPPDATA
+$script:nexusCache = Join-Path $T 'nexus-cache'
 
 $script:outs = New-Object System.Collections.Generic.List[string]
 function Run([string]$name, [string[]]$arguments) {
@@ -229,6 +230,9 @@ function Run([string]$name, [string[]]$arguments) {
     if ($name -eq 'New-NexusRevision.ps1') { $arguments = @($arguments) + @('-Permissions', $script:perm, '-PageRecord', $script:pageRec) }
     # And its light flags to a plugin record of the test's own (#4279).
     if ($name -eq 'New-NexusRevision.ps1' -and $script:plugRec) { $arguments = @($arguments) + @('-PluginRecord', $script:plugRec) }
+    # And its download cache to one of the test's own (#4500), never this
+    # machine's, so an archive is downloaded unless a case puts it there.
+    if ($name -eq 'New-NexusRevision.ps1' -and @($arguments) -notcontains '-Cache') { $arguments = @($arguments) + @('-Cache', $script:nexusCache) }
     $psi.Arguments = ((@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Q (Join-Path $rel $name))) + @($arguments | ForEach-Object { Q $_ }) + @('-NoPause')) -join ' ')
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($psi)
@@ -1147,6 +1151,31 @@ $md5Fish = (Get-FileHash -LiteralPath $want -Algorithm MD5).Hash.ToLowerInvarian
 $md5Light = (Get-FileHash -LiteralPath (Join-Path $fishMod 'Fish-Light.esp') -Algorithm MD5).Hash.ToLowerInvariant()
 & $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===191234);process.exitCode=e&&e.patches&&e.patches['FishingInSkyrim.esp']===process.argv[2]&&Object.keys(e.patches).length===1&&JSON.stringify(e.hashes)===JSON.stringify([{path:'Fish-Light.esp',md5:process.argv[4]},{path:'FishingInSkyrim.esp',md5:process.argv[3]}])&&Object.keys(e).indexOf('hashes')===Object.keys(e).indexOf('source')+1?0:1" (Join-Path $xl 'collection.json') $crcHas $md5Fish $md5Light
 Yes 'its entry lists the files its installer puts in its folder, each with the archive copy''s md5, and patches the plugin under the CRC-32 of the archive''s copy' ($LASTEXITCODE -eq 0 -and $crcM.Groups[1].Value -eq $crcHas)
+# #4500: the layout's run left the archive in the download cache, checked by
+# size and md5, so the same run downloads nothing and leaves the cache as it
+# found it.
+$cachedDir = Join-Path $script:nexusCache '191234'
+New-Item -ItemType Directory -Force -Path $cachedDir | Out-Null
+$cachedFish = Join-Path $cachedDir (Split-Path -Leaf $fishArc)
+Copy-Item -LiteralPath $fishArc -Destination $cachedFish -Force
+$cachedStamps = Join-Path $script:nexusCache 'md5-passed.tsv'
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Replicate', '191234', '-Layout', $lay, '-WhatIf')
+$got = @(Since $n0)
+$crcC = [regex]::Match($r.Out, 'patch: FishingInSkyrim\.esp CRC-32 ([0-9A-F]{8})')
+YesR '#4500 with the archive in the download cache, -SetLight -Replicate -WhatIf takes it from there and asks Nexus for no download' ($r.Code -eq 0 -and $crcC.Success -and $crcC.Groups[1].Value -eq $crcHas -and $r.Out -match 'file 191234: from the download cache' -and @($got | Where-Object { $_.path -like '*191234*' }).Count -eq 0 -and @(Writes $got).Count -eq 0) $r
+Yes '  and the cache keeps the archive and writes no stamps' ((Test-Path -LiteralPath $cachedFish) -and (Get-FileHash -LiteralPath $cachedFish -Algorithm MD5).Hash -eq (Get-FileHash -LiteralPath $fishArc -Algorithm MD5).Hash -and -not (Test-Path -LiteralPath $cachedStamps))
+# A cached file that is not the revision's archive is not used, and is not
+# this script's to delete: the archive is downloaded and the file stays.
+$wrongFish = Join-Path $cachedDir 'Fishing In Skyrim-47618-0-9.7z'
+Remove-Item -LiteralPath $cachedFish
+[IO.File]::WriteAllBytes($wrongFish, [byte[]](1..200 | ForEach-Object { [byte]($_ % 256) }))
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Replicate', '191234', '-Layout', $lay, '-WhatIf')
+$got = @(Since $n0)
+YesR '#4500 a cached file of another size or md5 is passed over: the archive is downloaded for both steps' ($r.Code -eq 0 -and $r.Out -notmatch 'from the download cache' -and @($got | Where-Object { $_.path -eq '/cdn/file/191234' }).Count -eq 2) $r
+Yes '  and the cache''s file stays as it was' ((Test-Path -LiteralPath $wrongFish) -and (Get-Item -LiteralPath $wrongFish).Length -eq 200)
+Remove-Item -LiteralPath $cachedDir -Recurse -Force
 # Read back the way Install-NexusRevision.ps1 applies it, with NexusLayout.cs.
 $diffPath = Join-Path $xl ('patches\A Fishing Mod, ' + $E + 'dition\FishingInSkyrim.esp.diff')
 $applied = Join-Path $fl 'applied.esp'
