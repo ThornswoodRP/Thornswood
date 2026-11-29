@@ -76,10 +76,10 @@ namespace Thornswood
         {
             var l = new List<Issue>();
             try { Update(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the launcher update", ex); }
-            bool behind = false;
+            bool behind = false, stuck = false;
             if (OwnGame.Active)
             {
-                try { behind = Folder(cfg, l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the own folder", ex); }
+                try { behind = Folder(cfg, l, out stuck); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the own folder", ex); }
                 try { LostFiles(cfg, pressed, behind, l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, lost files", ex); }
             }
             if (!Paths.Collection)
@@ -94,7 +94,13 @@ namespace Thornswood
             {
                 try { Made(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the files made from the game", ex); }
             }
-            if (OwnGame.Active)
+            // Not while the folder is behind Vortex and cannot be brought up
+            // to date: the build reads Vortex's record in the folder the own
+            // folder was last brought up to date from, so what it would say
+            // is about that folder and not the one Vortex deploys into now,
+            // and Folder has said what stops the folder catching up. The
+            // files are judged again once it has.
+            if (OwnGame.Active && !stuck)
             {
                 try { Built(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the animation and body files", ex); }
             }
@@ -156,11 +162,15 @@ namespace Thornswood
         /// <summary>
         /// Thornswood's own folder against Vortex's deployment: refused when
         /// Vortex deploys into a Thornswood folder, behind when Vortex has
-        /// deployed since the folder was last brought up to date. True when
-        /// it is behind, so the lost files are not judged on the old record.
+        /// deployed since the folder was last brought up to date, or deploys
+        /// into another folder now. True when it is behind, so the lost files
+        /// are not judged on the old record; <paramref name="stuck"/> when it
+        /// is behind and cannot be brought up to date, which is said with
+        /// what stops it (OwnGame.Behind) instead of nothing (29 November).
         /// </summary>
-        static bool Folder(Config cfg, List<Issue> l)
+        static bool Folder(Config cfg, List<Issue> l, out bool stuck)
         {
+            stuck = false;
             string refused = OwnGame.RefusedSource(cfg);
             if (refused != null)
             {
@@ -168,7 +178,8 @@ namespace Thornswood
                 return false;
             }
             bool due;
-            try { due = OwnGame.NeedsRefresh(cfg); }
+            string src, cannot;
+            try { due = OwnGame.Behind(cfg, out src, out cannot); }
             catch (Exception ex)
             {
                 // Not knowing is said, and Fix brings the folder up to date
@@ -178,7 +189,14 @@ namespace Thornswood
                 return true;
             }
             if (!due) return false;
-            l.Add(Issue.Of(IssueKind.Behind, "Vortex has deployed since Thornswood's own Skyrim folder was last brought up to date, so the folder is behind the collection.",
+            if (cannot != null)
+            {
+                stuck = true;
+                l.Add(Issue.Of(IssueKind.Behind, OwnGame.BehindWords(src) + " It cannot be brought up to date: " + cannot, null,
+                    "Fix cannot do this: do what that says, then press Scan, and the folder is brought up to date.", true));
+                return true;
+            }
+            l.Add(Issue.Of(IssueKind.Behind, OwnGame.BehindWords(src),
                 "Fix brings it up to date from Vortex first.", "The bring-up-to-date's own line in the log says what stopped it.", true));
             return true;
         }

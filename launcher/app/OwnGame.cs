@@ -1514,11 +1514,72 @@ namespace Thornswood
             return at < 0 ? line.Trim() : line.Substring(0, at);
         }
 
+        /// <summary>
+        /// True when Thornswood's own folder should be brought up to date
+        /// from Vortex now: it is behind (Behind) and nothing stops the
+        /// bring-up-to-date.
+        /// </summary>
         public static bool NeedsRefresh(Config cfg)
         {
+            string src, cannot;
+            return Behind(cfg, out src, out cannot) && cannot == null;
+        }
+
+        /// <summary>
+        /// The folder Thornswood's own folder was last brought up to date
+        /// from (made.txt source=), or "" before it is made.
+        /// </summary>
+        public static string MadeFrom { get { return RecordedText("source"); } }
+
+        /// <summary>
+        /// True when Thornswood's own folder is behind what Vortex deploys
+        /// now, with <paramref name="src"/> the folder Vortex deploys into and
+        /// <paramref name="cannot"/> WhyNot's sentence when the folder cannot
+        /// be brought up to date from there (null when it can).
+        ///
+        /// 29 November, a tester whose Skyrim and Vortex are on D: and whose
+        /// Thornswood is in C:\Thornswood: Scan said only that the animation
+        /// and body files could not be built, because Vortex's record in
+        /// C:\SteamLibrary\steamapps\common\Skyrim Special Edition, an old
+        /// copy, named no Pandora. The build reads Vortex's record in the
+        /// folder made.txt names, which a refresh writes. This answered "not
+        /// due" whenever WhyNot refused a refresh (Thornswood on C: and
+        /// Vortex's folder on D:, which no hard link crosses, is one such
+        /// refusal), so a folder that could not follow Vortex stayed on the
+        /// folder it was last brought up to date from, with nothing said
+        /// anywhere. Now behind is told apart from can be brought up to date:
+        /// Scan says what stops it (Upkeep.Folder) and Play will not start
+        /// from a folder left behind (Shell.OwnGameRefreshIfDue). A folder
+        /// brought up to date from another folder than the one Vortex deploys
+        /// into now is behind too, whatever the two records' times.
+        /// </summary>
+        public static bool Behind(Config cfg, out string src, out string cannot)
+        {
+            src = "";
+            cannot = null;
             if (!Active) return false;
-            string src = DeploysInto(cfg);
-            if (WhyNot(cfg, src) != null) return false;
+            src = DeploysInto(cfg);
+            if (!Due(src)) return false;
+            cannot = WhyNot(cfg, src);
+            return true;
+        }
+
+        /// <summary>What the own folder is behind: Vortex's new deploy, or the folder it deploys into now.</summary>
+        public static string BehindWords(string src)
+        {
+            string from = MadeFrom;
+            if (string.IsNullOrEmpty(src))
+                return "Thornswood's own Skyrim folder holds what Vortex deployed into " + from + ", and no folder Vortex deploys into now is found.";
+            if (!string.IsNullOrEmpty(src) && from.Length > 0 && !string.Equals(from.TrimEnd('\\'), src.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+                return "Vortex deploys into " + src + " now, and Thornswood's own Skyrim folder holds what Vortex deployed into " + from + ", so the folder is behind the collection.";
+            return "Vortex has deployed since Thornswood's own Skyrim folder was last brought up to date, so the folder is behind the collection.";
+        }
+
+        static bool Due(string src)
+        {
+            // Vortex deploys into another folder than the one this folder was
+            // brought up to date from.
+            if (!SameFolder(RecordedText("source"), src)) return true;
 
             // The rules changed under a folder that was already made.
             //
@@ -1776,6 +1837,7 @@ namespace Thornswood
             // red after "already matches". ShellOwnGame applies PutInServerOrder
             // after this returns; when nothing changed that write is a no-op.
             if (!string.IsNullOrEmpty(src)
+                && SameFolder(RecordedText("source"), src)
                 && Recorded("rules") == Rules
                 && !KindsDue()
                 && DeploymentStamp(src) == Recorded("deployment")

@@ -216,7 +216,7 @@ namespace Thornswood
         /// and says why. StartPlay rather than Play(), because Play() is also
         /// reached from paths that have not been through Discord.
         ///
-        /// ownGameBusy is read again after the wait. NeedsRefresh runs off the
+        /// ownGameBusy is read again after the wait. OwnGame.Behind runs off the
         /// window's thread (OffThread), and while it does the window's own
         /// loop carries on, so the bring-up-to-date OwnGameAtStart queues when
         /// the window is first shown can start inside that wait. Read only
@@ -224,7 +224,12 @@ namespace Thornswood
         /// game while the folder under it was being rewritten.
         ///
         /// The second StartPlay is awaited inside ownGameRefreshedForPlay, so
-        /// the flag is still up when that pass asks NeedsRefresh again.
+        /// the flag is still up when that pass asks OwnGame.Behind again.
+        ///
+        /// A folder that is behind and cannot be brought up to date stops
+        /// Play with WhyNot's sentence (29 November). It used to read as not
+        /// behind at all, so Play went on from the old folder and the build
+        /// of the animation and body files read the old folder's record.
         /// </summary>
         static async Task<bool> OwnGameRefreshIfDue()
         {
@@ -236,9 +241,10 @@ namespace Thornswood
                 return true;
             }
             bool due = false;
+            string src = "", cannot = null;
             try
             {
-                await OffThread(delegate { due = OwnGame.NeedsRefresh(cfg); });
+                await OffThread(delegate { due = OwnGame.Behind(cfg, out src, out cannot); });
             }
             catch (Exception ex)
             {
@@ -254,6 +260,16 @@ namespace Thornswood
                 return true;
             }
             if (!due) return false;
+            if (cannot != null)
+            {
+                // Behind, and nothing here can bring it up to date: the game
+                // would start from what Vortex deployed before, or into
+                // another folder, and the animation and body files would be
+                // judged on that folder's record (OwnGame.Behind, 29
+                // November). Said with what stops it, as Scan says it.
+                Log("Not starting: " + OwnGame.BehindWords(src) + " It cannot be brought up to date: " + cannot);
+                return true;
+            }
             if (ownGameRefreshedForPlay)
             {
                 // Just brought up to date for this same press, and it still
