@@ -87,12 +87,18 @@
                              slot. The forms are in the world set aside, so
                              the register goes with them and the next start
                              stands its patrols again on the fresh world.
+    private\cargo-pack-debits.json the takes from packs still being written
+                             down for fares, stall trades and ship and cart
+                             loads (#5908), one row per character. Each row
+                             names a character in the world set aside, so it
+                             goes aside with it; left, the fresh world would
+                             hold takes for characters that no longer exist.
 
   The first two were here from the start. property.json and farm-claims.json
   were added on 21 September: without them a fresh world would have come up
   with every house still claimed by somebody who no longer exists. The rest
   were added on 17 October (#2351), and contracts, the hold economy, the
-  orchards and the patrol slots on 29 November 2026, for the full wipe of
+  orchards, the patrol slots and the pack debits on 29 November 2026, for the full wipe of
   Main and Dev Patrick asked for on 28 November: each is a register the gamemode keeps
   that names characters, and a wipe that left them came up with offices, bed
   nights, roll places, book memberships and chest records held by
@@ -251,7 +257,7 @@ $Moves = @('world', 'private\characters.json', 'private\property.json', 'private
            'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json',
            'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json',
            'private\trade-carts.json', 'private\contracts.json', 'private\hold-economy.json',
-           'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json',
+           'private\orchard-plots.json', 'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json',
            'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized',
            'private\deleted-characters.json', 'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json')
 # The release parts (game\gamemode.js PARTS) whose registers are all in

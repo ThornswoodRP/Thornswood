@@ -15,9 +15,9 @@ const path   = require('path');
 const crypto = require('crypto');
 const { FILES, PUBLIC, ROOT, UP } = require('./base');
 const { andList, cfg, forMode, notAcceptedYet } = require('./config');
-const { AGE_PAGES, BLURB, DOCS, escAttr, fillCreditsCommits, fillLoreLine,
+const { AGE_PAGES, BLURB, DOCS, escAttr, fillCreditsCommits, fillCreditsSupporters, fillLoreLine,
   fillPage, LEVEL, MD_PAGES, pageHtml, pageMarkdown, PUBLIC_EDGE_SECONDS,
-  PUBLIC_PAGES, readLines, roadmapBoard } = require('./pages');
+  PUBLIC_PAGES, readLines, roadmapBoard, supporterRoles } = require('./pages');
 const { assetLocation, feedFile, feedSettings, feedView, nativePublished, nativeTag, newestSetup, releaseAsset, releaseCopy,
   releaseList, setupChannel } = require('./feed');
 const { creditsFacts, findPageVersion, PAGES, pageSha256, PUBLIC_ORIGIN,
@@ -64,7 +64,7 @@ const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
 const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./trouble');
 const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, sessionRow } = require('./serverlogs');
-const { changeOffice, departed, officesForDoor, standing } = require('./members');
+const { changeOffice, departed, officesForDoor, standing, supportersByRole } = require('./members');
 const chars = require('./characters');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
@@ -644,6 +644,11 @@ async function handle(req, res) {
         if (md !== null && route === '/credits') {
           const facts = creditsFacts();
           md = fillCreditsCommits(md, facts.deployed, facts.feeds);
+          // The Patreon supporters, by their tier's role (#7592). A list that
+          // cannot be read leaves the page's own words in place.
+          let byRole = null;
+          try { byRole = await supportersByRole(supporterRoles()); } catch (e) { byRole = null; }
+          md = fillCreditsSupporters(md, byRole);
         }
         if (md === null) return send(res, 404, notFoundPage(), TYPES['.html']);
         html = fillPage(html, singlePageHeading(pageHtml(md), blurb[0]));

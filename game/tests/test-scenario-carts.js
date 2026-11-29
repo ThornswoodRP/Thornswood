@@ -74,6 +74,8 @@ const w = standIn.world({
   files: { 'private/trade-carts.json': T.saveRegister(reg) }
 });
 const GOLD = 0xf, IRON = 0x5ace4;
+// What a load takes out of a pack is an engine transaction since #5908, which takes only item records.
+w.record(IRON.toString(16) + ':Skyrim.esm', 'MISC', { editorId: 'IngotIron' });
 w.record(CRATE_BASE, 'CONT');
 const id = w.idOf;
 const WCRATE = w.ref(id('1a001:Skyrim.esm'), { base: CRATE_BASE, cell: TAMRIEL, pos: WHITERUN_AT });
@@ -88,6 +90,8 @@ const SAM = w.person(0xff001003, { profileId: 1006, name: 'Sam', cell: TAMRIEL, 
 const ALL = [BRYNJA, ONUND, HROD, SAM];
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
+// Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
+if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
 ALL.forEach(w.arrive);
 w.run(30000);

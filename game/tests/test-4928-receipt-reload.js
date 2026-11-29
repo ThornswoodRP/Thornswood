@@ -93,6 +93,7 @@ const box = {
   console: { log: function () { } }, require: require, Buffer: Buffer, JSON: JSON, Math: Math,
   Date: { now: function () { return clock.now; } },
   setTimeout: function (fn) { const t = { fn: fn, live: true }; timers.push(t); return t; },
+  setInterval: function () { return 1; }, clearInterval: function () { },   // packFirst's settle, run by hand (#5908)
   clearTimeout: function (t) { if (t) { t.live = false; } },
   log: function () { },
   __thornswoodIsStaff: function () { return false; },
@@ -117,6 +118,8 @@ const box = {
     makeProperty: function () { }
   }
 };
+// A load takes out of the pack through packFirst, with the engine's receipts (#5908).
+if (box.mp) { box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp); box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit }; }
 box.globalThis = box;
 vm.createContext(box);
 vm.runInContext(runSrc, box, { filename: 'gamemode.js (serverRunId)' });
@@ -218,6 +221,7 @@ try {
     console: { log: function () { } }, require: require, Buffer: Buffer, JSON: JSON, Math: Math,
     Date: { now: function () { return clock.now; } },
     setTimeout: function () { return 1; }, clearTimeout: function () { },
+    setInterval: function () { return 1; }, clearInterval: function () { },   // packFirst's settle, run by hand (#5908)
     log: function () { },
     __thornswoodIsStaff: function () { return false; },
     __thornswoodIsAdmin: function () { return false; },
@@ -237,6 +241,9 @@ try {
       makeProperty: function () { }
     }
   };
+  // A load takes out of the pack through packFirst, with the engine's receipts (#5908).
+  cbox.mp = require('../../tests/fixtures/pack-first').receipts(cbox.mp);
+  cbox.__thornswoodMerchantTrade = { withQuestInventoryMutation: cbox.mp.admitPackDebit };
   cbox.globalThis = cbox;
   vm.createContext(cbox);
   vm.runInContext(runSrc, cbox, { filename: 'gamemode.js (serverRunId)' });
