@@ -450,7 +450,7 @@ for (const at of Object.keys(WRITERS)) {
     /mp\.compareAndSetInventoryAndProperty\(actor,before,receipt,next,sequence,human\.profileId,/.test(code));
   yes('the mold writer adds only one named mold after selecting a blank, and refunds its original snapshot',
     /debit = blankMoldAfter\(source.inventory\)/.test(code) &&
-    /named.entries.push\(\{baseId:idOf\(MOLD\),count:1,name:moldLabel\(building\)\}\)/.test(code) &&
+    /named.entries.push\(\{baseId:idOf\(MOLD\),count:1,name:moldLabel\(building, no\)\}\)/.test(code) &&
     /replace\(taken.snapshot, source.inventory, alive\)/.test(code));
   const goldCut = lift('  function goldCut(amount, refusal) {', '\n  }\n') || '';
   const cutOne = lift('  function cutOne(entries, itemDesc) {', '\n  }\n') || '';

@@ -284,6 +284,11 @@
         row.master = { for: Number(c.master.for), no: Number(c.master.no) };
       }
       if (Number.isSafeInteger(c.deed) && c.deed > 0) { row.deed = c.deed; }
+      // The key mold pressed for this holding (#4837): whose and which number.
+      if (c.mold && typeof c.mold === 'object' && Number(c.mold.for) > 0 &&
+          Number.isSafeInteger(Number(c.mold.no)) && Number(c.mold.no) > 0) {
+        row.mold = { for: Number(c.mold.for), no: Number(c.mold.no) };
+      }
       // A steward's grant (#6894): who granted it and when, or it is the holder's own claim.
       if (c.granted && typeof c.granted === 'object' && Number(c.granted.by) > 0) {
         row.granted = { by: Number(c.granted.by), name: String(c.granted.name || 'somebody'),
@@ -306,7 +311,7 @@
     try {
       var text = JSON.stringify({ claims: claims, arrears: arrears,
         funds: funds, notices: notices, boards: boards, steps: steps,
-        masters: masterCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
+        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
         owing: owing }, null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
@@ -327,6 +332,7 @@
   var deedCut = loadDeedCut();
   var arrears = loadArrears();
   var masterCut = loadMasterCut();
+  var moldCut = loadMoldCut();
   var wordBook = loadWord();
   // Read with the rest, before anything can save, so no write leaves them out (#4901).
   var debits = loadDebits();
@@ -482,6 +488,18 @@
     the counter was can never hand out a number already in somebody's pack.
     See MASTER KEYS in locks and keys.
   */
+  /* The key mold counter (#4837), the same shape as the master key's. */
+  function loadMoldCut() {
+    var raw = registerRead.doc;
+    var top = Number.isSafeInteger(raw && raw.molds) && raw.molds > 0 ? raw.molds : 0;
+    for (var b in claims) {
+      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      var m = claims[b] && claims[b].mold;
+      if (m && m.no > top) { top = m.no; }
+    }
+    return top;
+  }
+
   function loadMasterCut() {
     var top = 0;
     var raw = registerRead.doc;
@@ -2101,13 +2119,49 @@
   }
 
   function keyLabel(building) { return 'Key to ' + placeOf(building); }
-  function moldLabel(building) { return 'Key mold for ' + placeOf(building); }
+  /*
+    A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR (#4837).
+
+    Keys came off any mold whose name was the building's, so a mold kept
+    after a lapse, an eviction or a hand over of the deed went on cutting
+    keys to the next holder's house, and a fresh mold did not stop it. A
+    mold's name is the only thing that is its own, so it carries a number,
+    the way a master key does (#2254): each mold is pressed with the next
+    number of a counter that only goes up (molds in property.json), and the
+    claim names that number and the profile it was pressed for
+    (claim.mold). A key comes off a mold only while its number is the
+    claim's and that profile still holds the building. A claim that ends
+    takes its mold record with it, a new holder's claim starts with none,
+    and a new mold replaces the one before. Keys already cut still open, as
+    designed.
+  */
+  function moldLabel(building, no) { return 'Key mold for ' + placeOf(building) + ' (mold ' + no + ')'; }
+
+  /* The mold that cuts keys to this building now, or null. */
+  function liveMold(building) {
+    var held = holderOf(building);
+    if (!held || !held.mold || !(held.mold.no > 0)) { return null; }
+    if (held.mold.for !== held.by) { return null; }
+    return held.mold;
+  }
+
+  /* The next mold for this building is pressed: it replaces the one before. */
+  function pressedMold(building, no) {
+    var held = holderOf(building);
+    if (no > moldCut) { moldCut = no; }
+    if (!held) { save(); return; }
+    held.mold = { for: held.by, no: no };
+    save();
+  }
   // A transfer keeps the deed number. Lapse and eviction end its use. Old
   // unnumbered deeds still work for a claim issued before numbers were added.
   function deedLabel(building, deed) { return 'Deed to ' + placeOf(building) + (deed ? ' (deed ' + deed + ')' : ''); }
 
   function holdsKey(actorId, building) { return holdsNamed(actorId, KEY, keyLabel(building)); }
-  function holdsMold(actorId, building) { return holdsNamed(actorId, MOLD, moldLabel(building)); }
+  function holdsMold(actorId, building) {
+    var m = liveMold(building);
+    return !!m && holdsNamed(actorId, MOLD, moldLabel(building, m.no));
+  }
   function holdsDeed(actorId, building) {
     var held = holderOf(building);
     return !!held && holdsNamed(actorId, DEED, deedLabel(building, held.deed));
@@ -2137,6 +2191,14 @@
   // compares the actual inventory and receipt; a publication exception is
   // classified by readback, never assumed to mean the write was refused.
   function handMold(actorId, profileId, owner, building) {
+    var no = moldCut + 1;
+    var handed = handMoldNumbered(actorId, profileId, owner, building, no);
+    // A mold that may be in a pack keeps its number, so no number is used twice.
+    if (handed.ok || handed.uncertain) { pressedMold(building, no); }
+    return handed;
+  }
+
+  function handMoldNumbered(actorId, profileId, owner, building, no) {
     var merchants = globalThis.__thornswoodMerchantTrade;
     var untouched = 'The mold could not be handed over. Your blank was not spent.';
     var unknown = 'The mold handover could not be confirmed. Ask staff to check it before trying again.';
@@ -2211,7 +2273,7 @@
           debit = blankMoldAfter(source.inventory);
           if (!debit) { return {ok:false,why:untouched}; }
           named = JSON.parse(JSON.stringify(self ? debit : target.inventory));
-          named.entries.push({baseId:idOf(MOLD),count:1,name:moldLabel(building)});
+          named.entries.push({baseId:idOf(MOLD),count:1,name:moldLabel(building, no)});
           if (mp.validateInventoryTransaction(debit) !== true || mp.validateInventoryTransaction(named) !== true) {
             return {ok:false,why:untouched};
           }
@@ -2539,7 +2601,9 @@
         toProfile(profileId, stamped.why || 'The mold could not be handed over. Your blank was not spent.');
         return true;
       }
-    } else if (!giveNamed(owner.actorId, MOLD, moldLabel(building))) {
+    } else if (giveNamed(owner.actorId, MOLD, moldLabel(building, moldCut + 1))) {
+      pressedMold(building, moldCut + 1);
+    } else {
       toProfile(profileId, 'The mold could not be handed over. Say so in the dev channel.');
       return true;
     }
@@ -2777,6 +2841,12 @@
                              'the one you mean, so press a blank key mold into its door first.');
         return true;
       }
+    }
+    if (!building && carriesEndedMold(actorId)) {
+      toProfile(profileId, 'That mold was pressed for a claim that has ended or been replaced, ' +
+                           'so it cuts no keys. A new mold is pressed into the door with ' +
+                           'whoever holds the place standing there.');
+      return true;
     }
     if (!building) {
       toProfile(profileId, 'A key comes off a key mold that has been pressed into a door, and ' +
@@ -3080,23 +3150,43 @@
     return null;
   }
 
-  /** The building whose mold is in this pack, or null. One at a time is enough. */
+  /**
+    The building whose live mold is in this pack, or null. One at a time is
+    enough. Only a mold the building's claim names now counts (#4837).
+  */
   function moldInHand(actorId) {
     var baseId = idOf(MOLD);
     if (!baseId) { return null; }
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return null; }
     var entries = (inv && inv.entries) || [];
+    var live = {};
+    for (var b in claims) {
+      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      var m = liveMold(b);
+      if (m) { live[moldLabel(b, m.no)] = b; }
+    }
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
       if (!e || !(e.count > 0) || e.baseId !== baseId) { continue; }
       var label = String(e.name || '');
-      for (var b in BUILDING_NAME) {
-        if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, b)) { continue; }
-        if (label === moldLabel(b)) { return b; }
-      }
+      if (Object.prototype.hasOwnProperty.call(live, label)) { return live[label]; }
     }
     return null;
+  }
+
+  /** Does this pack carry a pressed mold that cuts nothing now (#4837). */
+  function carriesEndedMold(actorId) {
+    var baseId = idOf(MOLD);
+    if (!baseId) { return false; }
+    var inv = null;
+    try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
+    var entries = (inv && inv.entries) || [];
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e && e.count > 0 && e.baseId === baseId && e.name) { return true; }
+    }
+    return false;
   }
 
   /** Is this a smith. Both halves, because both of them work a forge. */
@@ -9639,6 +9729,8 @@
     holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed,
+    // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
+    liveMold: liveMold,
     // The master key (#2254). See MASTER KEYS in locks and keys.
     holdsMasterKey: holdsMasterKey, masterLabel: masterLabel, liveMaster: liveMaster,
     masterKeysOf: masterKeysOf, MASTER_KEY: MASTER_KEY,
