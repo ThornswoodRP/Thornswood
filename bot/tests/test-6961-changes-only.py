@@ -348,22 +348,22 @@ try:
 
     # ---- 6 ----------------------------------------------------------------
     g, state = live_server()
-    tq = named(g, 'travelers-questions', 'Out of Character')
+    tq = named(g, 'travelers-questions', 'Start Here')
     g.channels.remove(tq)
-    ooc = [c for c in g.channels if getattr(c.category, 'name', None) == 'Out of Character'
+    ooc = [c for c in g.channels if getattr(c.category, 'name', None) == 'Start Here'
            and c.kind != 'voice']
     ooc[-1].position, ooc[-2].position = ooc[-2].position, ooc[-1].position
     hand = [c.name for c in sorted(ooc, key=lambda c: (c.position, c.id))]
     old = copy.deepcopy(state)
-    del old['places']['Out of Character/travelers-questions']
-    old['order']['Out of Character'].remove('travelers-questions')
+    del old['places']['Start Here/travelers-questions']
+    old['order']['Start Here'].remove('travelers-questions')
     run(g, old)
     made = [c for c in g.calls if c[0] == 'create_text_channel']
     yes('a channel new to the plan is made', [c[1] for c in made] == ['travelers-questions'])
     now = [c.name for c in sorted((c for c in g.channels
-                                   if getattr(c.category, 'name', None) == 'Out of Character'
+                                   if getattr(c.category, 'name', None) == 'Start Here'
                                    and c.kind != 'voice'), key=lambda c: (c.position, c.id))]
-    plan = state['order']['Out of Character']
+    plan = state['order']['Start Here']
     above = plan[plan.index('travelers-questions') - 1]
     yes('  it goes straight under the channel the plan has above it',
         now.index('travelers-questions') == now.index(above) + 1)
@@ -402,6 +402,38 @@ try:
     yes('6b -Check says it would rename #news and renames nothing',
         'would move' in out and '#news in Information becomes #updates' in out
         and not any(c[0] == 'edit' for c in g.calls))
+
+    # ---- 6d ---------------------------------------------------------------
+    # A channel the plan moved to another category since the record (28 Nov
+    # 2026: #welcome-travelers from Out of Character to Start Here, by hand
+    # first): moved, keeping its id, never made a second time.
+    g, state = live_server()
+    wt = named(g, 'welcome-travelers', 'Start Here')
+    wt.category = next(c for c in g.categories if c.name == 'Out of Character')
+    old = copy.deepcopy(state)
+    old['places']['Out of Character/welcome-travelers'] = old['places'].pop('Start Here/welcome-travelers')
+    old['order']['Start Here'].remove('welcome-travelers')
+    old['order']['Out of Character'].insert(0, 'welcome-travelers')
+    run(g, old)
+    yes('6d a channel the plan moved is moved, keeping its id, and nothing is made',
+        named(g, 'welcome-travelers', 'Start Here') is wt
+        and not any(c[0] == 'create_text_channel' for c in g.calls))
+
+    # ---- 6c ---------------------------------------------------------------
+    g, state = live_server()
+    side = B.live_sidebar(g)
+    gen = named(g, 'general-chat', 'Out of Character')
+    cats = [l for l in side if not l.startswith('  ')]
+    yes('6c the audit lists the live sidebar: every category in its order, each with its id',
+        [c.split('  ')[0] for c in cats] == [c.name for c in sorted(g.categories, key=lambda c: (c.position, c.id))]
+        and all(c.endswith('  %d' % k.id) for c, k in zip(cats, sorted(g.categories, key=lambda c: (c.position, c.id)))))
+    yes('6c  and every channel under its category, with its id',
+        ('  #general-chat  %d' % gen.id) in side
+        and side.index('  #general-chat  %d' % gen.id) > side.index('Out of Character  %d' % gen.category.id)
+        and len(side) == len(g.categories) + len(g.channels))
+    with open(SCRIPT, encoding='utf-8') as f:
+        src = f.read()
+    yes('6c  and the audit prints it', 'for w in live_sidebar(guild):' in src)
 
     # ---- 7 ----------------------------------------------------------------
     g, state = live_server()

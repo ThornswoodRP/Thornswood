@@ -687,6 +687,40 @@ PLAN = [
    dict(kind='text',  name='disboard',    key='BUMP',     mode='staffbump',
         topic='Disboard bumps.',
         was=(('Start Here', 'dishboard'), ('Start Here', 'say-hello'))),
+   # These three moved here by hand on 28 Nov 2026, 4:05 PM MT, and Patrick
+   # wants his hand edits in the plan (page card q-6961-restore-hand-edits:
+   # "I want it all put back and the plan updated we made those changes on
+   # purpose"). Each keeps its mode, so who sees and talks there is as it was.
+   #
+   # Where the join cards go, and what the server's system channel points at.
+   # JOIN gives the bot Attach Files here as well (JOIN_BOT_NEEDS, #2341).
+   # The bot finds it by this name (JOIN_CHANNEL), so it keeps it.
+   # Everybody reads it, so the Disboard invite, which lands here, lands
+   # somewhere a newcomer can see. Nobody talks here, Members included: it
+   # is where new people arrive, and talk is for #general-chat (Patrick,
+   # 12 Nov).
+   dict(kind='text',  name='welcome-travelers', key='JOIN', mode='read',
+        topic='A card for everybody who joins, posted by the bot. React to the '
+              'rules in <#RULES> for the Member role.',
+        was=(('Out of Character', 'welcome-travelers'),
+             ('Thornswood', 'welcome-travelers'))),
+   # Somebody who has not applied yet asks here: everybody reads it, a
+   # Member asks, Playtester and staff answer (Patrick, 16 Nov 2026: "what
+   # would we name the channel they can post in?", then
+   # "travelers-questions"). Asking takes Member, the rules accepted.
+   dict(kind='text',  name='travelers-questions', key='QUESTIONS', mode='openread',
+        extra_roles=('Member',),
+        topic='Questions before you apply, or about anything you have read so '
+              'far. Ask here and staff will answer.',
+        was=(('Out of Character', 'travelers-questions'),)),
+   # Where a playtester picks the holds whose categories they see, as many
+   # as they like (#7053). The bot posts the buttons. It was the top of The
+   # Holds, which went when each hold got a category of its own (#3317), then
+   # in In Character.
+   dict(kind='text', name='choose-your-hold', key='CHOOSE', mode='testersread',
+        topic="Press a hold below to open its channels, and again to close "
+              "them. Pick as many as you like.",
+        was=(('In Character', 'choose-your-hold'), ('The Holds', 'choose-your-hold'))),
  ]),
  # Help and reports, for anybody, under Start Here where a newcomer looks
  # (#3317, q-3317-ticket-split, A). Support answers help, Moderation reports.
@@ -759,25 +793,6 @@ PLAN = [
  # as #unknown (Patrick, 23 Oct, #3317), so the plan sets it now, in his words
  # with the channels named by key.
  ('Out of Character', [
-   # Where the join cards go, and what the server's system channel points at.
-   # JOIN gives the bot Attach Files here as well (JOIN_BOT_NEEDS, #2341).
-   # The bot finds it by this name (JOIN_CHANNEL), so it keeps it.
-   # Everybody reads it, so the Disboard invite, which lands here, lands
-   # somewhere a newcomer can see. Nobody talks here, Members included: it
-   # is where new people arrive, and talk is for #general-chat (Patrick,
-   # 12 Nov).
-   dict(kind='text',  name='welcome-travelers', key='JOIN', mode='read',
-        topic='A card for everybody who joins, posted by the bot. React to the '
-              'rules in <#RULES> for the Member role.',
-        was=(('Thornswood', 'welcome-travelers'),)),
-   # Somebody who has not applied yet asks here: everybody reads it, a
-   # Member asks, Playtester and staff answer (Patrick, 16 Nov 2026: "what
-   # would we name the channel they can post in?", then
-   # "travelers-questions"). Asking takes Member, the rules accepted.
-   dict(kind='text',  name='travelers-questions', key='QUESTIONS', mode='openread',
-        extra_roles=('Member',),
-        topic='Questions before you apply, or about anything you have read so '
-              'far. Ask here and staff will answer.'),
    # Everybody reads it and does not post, so somebody who has not applied
    # sees the server is alive; Playtester and staff talk (Patrick, 16 Nov
    # 2026: "once approved they can chat in general chat").
@@ -817,13 +832,6 @@ PLAN = [
         topic='Drag the log in. Explain it after.', make=False),
  ]),
  ('In Character', [
-   # Where a playtester picks the holds whose categories they see, as many
-   # as they like (#7053). The bot posts the buttons. It was the top of The Holds, which went when
-   # each hold got a category of its own (#3317).
-   dict(kind='text', name='choose-your-hold', key='CHOOSE', mode='testersread',
-        topic="Press a hold below to open its channels, and again to close "
-              "them. Pick as many as you like.",
-        was=(('The Holds', 'choose-your-hold'),)),
    dict(kind='forum', name='character-introductions', key='CHARS', mode='open',
         topic='Who are you playing? One post each.'),
    dict(kind='forum', name='tales',       key='TALES',    mode='open',
@@ -3877,6 +3885,14 @@ async def audit(guild):
         off('%d categories and channels are out of the plan\'s order; a build '
             'puts them back' % len(moved))
 
+    # The sidebar as the live server has it, with each id (29 Nov 2026,
+    # Patrick on q-6961-restore-hand-edits: "I want it all put back and the
+    # plan updated"). A hand order, or a channel made or moved by hand, is
+    # written into the plan from this, and nothing else says a channel's id.
+    print('\n  The sidebar as the live server has it, top first', flush=True)
+    for w in live_sidebar(guild):
+        line(w)
+
     # Who changed what, from Discord's own audit log (#6961), so a hand edit
     # can be written into the plan and what a run undid can be put back.
     # Only said; none of it is a difference.
@@ -3929,6 +3945,31 @@ def _in_order(have, names, name_of):
     rank = dict((n, i) for i, n in enumerate(names))
     planned = sorted((c for c in have if name_of(c) in rank), key=lambda c: rank[name_of(c)])
     return planned + [c for c in have if name_of(c) not in rank]
+
+
+def live_sidebar(guild):
+    """The live server's categories and channels in the order its sidebar
+       shows them, top first, as lines of words: each category, then its
+       text channels and its voice rooms under it, each with its id. Channels
+       in no category come first, as Discord shows them."""
+    def shown(places):
+        return sorted(places, key=lambda c: (c.position, c.id))
+
+    def under(cat):
+        mine = [ch for ch in guild.channels
+                if not isinstance(ch, discord.CategoryChannel)
+                and getattr(ch, 'category', None) == cat]
+        return (shown(ch for ch in mine if not _is_voice(ch))
+                + shown(ch for ch in mine if _is_voice(ch)))
+
+    out = []
+    for ch in under(None):
+        out.append('  %s%s  %d' % ('' if _is_voice(ch) else '#', ch.name, ch.id))
+    for cat in shown(guild.categories):
+        out.append('%s  %d' % (cat.name, cat.id))
+        for ch in under(cat):
+            out.append('  %s%s  %d' % ('' if _is_voice(ch) else '#', ch.name, ch.id))
+    return out
 
 
 def order_wanted(guild):
