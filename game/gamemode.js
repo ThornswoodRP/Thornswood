@@ -11604,6 +11604,9 @@ const CRAFT_SIZE_BY_FAMILY = {
   'Staves': 'medium', 'Other weapons': 'medium', 'Helmets': 'medium', 'Hats and hoods': 'medium',
   'Gauntlets': 'medium', 'Gloves': 'medium', 'Armoured boots': 'medium', 'Shoes and light boots': 'medium',
   'Robes and body wear': 'medium', 'Other armour and clothing': 'medium', 'Other goods': 'medium',
+  // Build-RecipeTable.ps1's family for a record type it names no family for.
+  // Its one row today is the forge's Key (KEYM, #7546): 5 seconds, as before.
+  'Everything else': 'medium',
   'Greatswords': 'large', 'Battleaxes': 'large', 'Warhammers': 'large', 'Body armour': 'large', 'Shields': 'large'
 };
 const CRAFT_SIZE_BY_BENCH = { alchemy: 'small', enchanting: 'medium' };
