@@ -291,6 +291,12 @@ Yes '  and after Nexus takes the key' ($sk.IndexOf('if (-not (Test-Key)) { Die '
 $nx = Text 'scripts/release/Nexus.ps1'
 Yes 'Nexus.ps1 sends a cloud session to Nexus-Run, not to a variable of its own' ($nx.Contains('A cloud session holds none: run the script through pwsh scripts/release/Nexus-Run.ps1') -and -not $nx.Contains('In a cloud session it is the environment variable'))
 
+# The exit codes the header promises (#4767): a script ended at its time
+# limit leaves the runner with 124, which the ENDED line carries back.
+$nrText = (Text $nr) -replace "`r`n", "`n"
+Yes 'the runner''s half ends a script at its timeoutMinutes with 124' ($nrText -match '(?s)WaitForExit\(\[int\]\$req\.Minutes \* 60000\)\) \{\s*\$proc\.Kill\(\$true\).*?\$code = 124\s*\}')
+Yes '  and the header says 124 is that, beside the script''s own code and 1' ($nrText -match "(?s)Exit code: the script's own; 124 when it ran past its timeoutMinutes in\s+scripts\\release\\nexus-verbs\.json and was ended on the runner; or 1 when it\s+was refused or the answer could not be read\.")
+
 # The session's half refuses a bad line before it asks GitHub for anything.
 $psi = New-Object Diagnostics.ProcessStartInfo
 $psi.FileName = $pwshExe
