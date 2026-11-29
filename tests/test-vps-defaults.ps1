@@ -13,7 +13,7 @@
        vps.json.
     3. The address, from vps.json, is in no tracked file outside the one
        place, except what cannot read vps.json at run time: the launcher's
-       default (Config.cs, config.example.json), the gate's one copy in
+       default (Config.cs, launcher/config.example.json), the gate's one copy in
        thornswood-front.js (the other plugins read it from front), and chat's
        canonical Dev route guard. Prose (the .md files and the site's
        board) may name it. Those baked copies must say the same address as
@@ -136,7 +136,7 @@ foreach ($b in $readsJson) { Write-Host "  $b" -ForegroundColor Red }
 # vps.json. Set-Vps.ps1 rewrites these when the box moves.
 $baked = @(
     'launcher/app/Config.cs',
-    'config.example.json',
+    'launcher/config.example.json',
     # The whose-game gate's one copy (#485); the other plugins read it from front.
     'game/plugins/thornswood-front.js'
     # The page cannot read vps.json; the dedicated Dev socket is allowed
