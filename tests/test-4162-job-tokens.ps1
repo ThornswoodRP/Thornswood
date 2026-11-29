@@ -126,6 +126,8 @@ $Writes = [ordered]@{
     # gh release create/upload/edit of main-<tag> (contents); POST
     # deployments to Main (deployments).
     'promote-main.yml/deploy'     = @('contents', 'deployments')
+    # gh workflow run engine-pin.yml once Main runs the Release (#6464).
+    'promote-main.yml/notice'     = @('actions')
     # Publish-ReleaseFiles.ps1: a draft Release, its files, then published.
     'release-files.yml/files'     = @('contents')
     # Publish-FridaSources.ps1: the same, for the sources' Release.

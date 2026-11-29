@@ -49,6 +49,12 @@
 # the build's own commit). A Release from before the Dev collection copies
 # nothing.
 #
+# MAIN'S SOURCE NOTICE (#6464). THIRD-PARTY.md says which engine Main runs,
+# with its source link, and nothing here is a commit, so once the live server
+# runs the Release the last job starts a look of engine-pin.yml, which writes
+# that line from the Release Main now runs (EnginePin.ps1,
+# Get-EngineMainRuns) in a pull request of its own.
+#
 # Main goes back the same way: promote the Release main ran before. That puts
 # the server back; main's launchers keep the newer package, because Velopack
 # only moves a launcher forward. The gate's Deploy-Release verb never puts a
@@ -324,3 +330,22 @@ jobs:
         run: |
           & ./scripts/release/Wait-Deployment.ps1 -Repo $env:GITHUB_REPOSITORY -Id ([long]$env:ID) -Minutes 15
           exit $LASTEXITCODE
+
+  notice:
+    name: Bring the source notice up to Main
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Only to start engine-pin.yml, which reads what Main runs and opens the
+    # pull request with the pin robot's own token (#6464).
+    permissions:
+      actions: write
+    steps:
+      - name: Start a look of engine-pin.yml
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run engine-pin.yml --repo $env:GITHUB_REPOSITORY --ref main
+          if ($LASTEXITCODE -ne 0) { Write-Host '::error::engine-pin.yml could not be started'; exit 1 }
+          Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value 'engine-pin.yml was started, so THIRD-PARTY.md names the engine Main now runs.'

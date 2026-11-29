@@ -1522,7 +1522,7 @@ rewrite takes it out (#3684).
   The server module's SHA256
   is `1ea14dfffe0a5c4846b90eb05d0f3cfb1d075fbb2379c77277243270e6ad7f0e`, built
   2026-11-29T16:58:40Z. This is the recorded next release, not a deployment
-  claim. Main remains on `0714e444047a994b1013dfe4cac187aef29ad65a` until this goes
+  claim. Main remains on `1dd823314f0a978defd567b3e3c22a3b69ce079a` until this goes
   out.
   <!-- /engine-pin:servers -->
   It goes to the dev server (Publish-Server -Channel dev) and to the dev
@@ -1562,7 +1562,7 @@ https://github.com/ThornswoodRP/skymp/tree/cd0e63c6eb21bb1c0537493ff8fb09d1fa213
 
 For the engine Main runs until then:
 
-https://github.com/ThornswoodRP/skymp/tree/0714e444047a994b1013dfe4cac187aef29ad65a
+https://github.com/ThornswoodRP/skymp/tree/1dd823314f0a978defd567b3e3c22a3b69ce079a
 <!-- /engine-pin:source -->
 
 It is on the branch `thornswood/engine-changes`, it is public, and the branch

@@ -19,6 +19,8 @@
     Update-EnginePinText    writes those blocks, or with -Check names the ones
                             that differ, so a hand edit inside one is caught
     Get-EnginePinStep       what engine-pin.yml does next, from GitHub's answers
+    Get-EngineMainRuns      the Release Main runs and the engine it was built with
+    Get-EngineNoticeStep    whether the page names that engine (#6464)
     Get-EnginePinNotes      the fork pull requests a pin brings in, the
                             Thornswood issues they name, their Test tasks,
                             authored known issues and Release note lines
@@ -118,8 +120,9 @@ function Get-EnginePinFacts([string]$Repo) {
 }
 
 # The commit "On our servers" says main still runs, read out of the page as
-# it is. A main Ship of this pin, or a hand edit, changes it; a pin move never
-# does, since main runs what its last release carried.
+# it is. A pin move never changes what main runs, since main runs what its
+# last release carried; engine-pin.yml writes the line from what Main runs
+# (Get-EngineMainRuns) at every pin and after every promotion (#6464).
 function Get-EnginePinMain([string]$Repo) {
     $p = Join-Path $Repo 'THIRD-PARTY.md'
     $t = [IO.File]::ReadAllText($p)
@@ -128,6 +131,79 @@ function Get-EnginePinMain([string]$Repo) {
     $m = [regex]::Match($t, 'Main runs `([0-9a-f]{40})` as well')
     if ($m.Success) { return $m.Groups[1].Value }
     throw 'THIRD-PARTY.md "On our servers" says neither "Main remains on" nor "Main runs ... as well", so which engine main runs is not known'
+}
+
+# The text of a file GitHub's contents API gave (base64, in lines).
+function Get-EnginePinFileText($File) {
+    $b64 = ([string](Get-EnginePinValue $File 'content')) -replace '\s', ''
+    return [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($b64))
+}
+
+# What Main runs (#6464): the newest Deployment to Main that names a Release
+# and whose newest status is success, the commit it deployed (promote-main.yml
+# makes it on the commit the Release's signed manifest names), and the engine
+# that commit's records\server-build.json names, which is the engine that
+# Release was built with. A newer Deployment that failed or is still going
+# does not count: Main still runs the one before it. Read only.
+function Get-EngineMainRuns([scriptblock]$Get) {
+    $repo = $EnginePinThornswood
+    foreach ($d in @(& $Get ("repos/{0}/deployments?environment=Main&per_page=100" -f $repo) | ForEach-Object { $_ })) {
+        if (-not $d) { continue }
+        $p = Get-EnginePinValue $d 'payload'
+        if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { continue } }
+        $release = [string](Get-EnginePinValue $p 'release')
+        if ($release -notmatch '^build-1\.3\.\d{1,5}$') { continue }
+        $st = @(& $Get ("repos/{0}/deployments/{1}/statuses?per_page=1" -f $repo, $d.id) | ForEach-Object { $_ })
+        if (-not $st.Count -or [string](Get-EnginePinValue $st[0] 'state') -ne 'success') { continue }
+        $commit = ([string](Get-EnginePinValue $d 'sha')).ToLowerInvariant()
+        if ($commit -notmatch '^[0-9a-f]{40}$') { throw "Deployment $($d.id) to Main, of $release, names no commit" }
+        $f = & $Get ("repos/{0}/contents/records/server-build.json?ref={1}" -f $repo, $commit)
+        $text = Get-EnginePinFileText $f
+        $engine = ([string]($text | ConvertFrom-Json).source.commit).ToLowerInvariant()
+        if ($engine -notmatch '^[0-9a-f]{40}$') { throw "records\server-build.json at $commit, the commit of $release, names no engine commit" }
+        return [pscustomobject]@{ Release = $release; Commit = $commit; Engine = $engine; Deployment = [long]$d.id }
+    }
+    throw 'no Deployment to Main of a build Release ended in success, so which engine Main runs is not known'
+}
+
+# Whether "On our servers" names the engine Main runs, once the pin itself
+# needs nothing (#6464). A promotion changes what Main runs without a commit
+# here, and the page's Main line is read back from the page itself
+# (Get-EnginePinMain), so only this brings it up to Main.
+#   pinned:       the page already names it;
+#   notice:       it does not, and engine-pin/next does not carry the fix, so
+#                 make writes it on main's head;
+#   notice-ready: engine-pin/next is one commit that names it, and behind
+#                 main only in a way a pin would not be made again for
+#                 (Get-EnginePinStale); Pr is its open pull request, if any.
+function Get-EngineNoticeStep([string]$PageMain, $Main, [scriptblock]$Get) {
+    $r = [ordered]@{ Step = 'pinned'; Pr = $null; Why = '' }
+    $short = $Main.Engine.Substring(0, 12)
+    if ($PageMain -eq $Main.Engine) { $r.Why = "THIRD-PARTY.md names $short, the engine of $($Main.Release), which Main runs"; return [pscustomobject]$r }
+    $why = "Main runs $($Main.Release), built with engine $short, and THIRD-PARTY.md names $($PageMain.Substring(0, 12))"
+    $branch = [uri]::EscapeDataString($EnginePinBranch)
+    $ours = @(& $Get ("repos/{0}/pulls?state=open&head={1}:{2}" -f $EnginePinThornswood, $EnginePinThornswood.Split('/')[0], $branch) | ForEach-Object { $_ } | Where-Object { $_ }) | Select-Object -First 1
+    $r.Pr = if ($ours) { [int]$ours.number } else { $null }
+    $not = ''
+    $cmp = $null
+    # Only GitHub's "no such branch" means there is none; any other answer stops the look.
+    try { $cmp = & $Get ("repos/{0}/compare/main...{1}" -f $EnginePinThornswood, $branch) } catch { if ($_.Exception.Message -notmatch 'Not Found|HTTP 404') { throw }; $cmp = $null }
+    if (-not $cmp) { $not = "there is no $EnginePinBranch" }
+    elseif ([int](Get-EnginePinValue $cmp 'ahead_by') -ne 1) { $not = "$EnginePinBranch is not one commit on main" }
+    else {
+        $f = & $Get ("repos/{0}/contents/THIRD-PARTY.md?ref={1}" -f $EnginePinThornswood, $branch)
+        $t = Get-EnginePinFileText $f
+        $m = [regex]::Match($t, 'Main (remains on|runs) `([0-9a-f]{40})`')
+        if (-not ($m.Success -and $m.Groups[2].Value -eq $Main.Engine)) { $not = "$EnginePinBranch does not name it" }
+        elseif ([int](Get-EnginePinValue $cmp 'behind_by') -gt 0) {
+            $stale = Get-EnginePinStale $ours $Get
+            if ($stale) { $not = "$EnginePinBranch is behind main and $stale" }
+        }
+    }
+    if ($not) { $r.Step = 'notice'; $r.Why = "$why; $not, so make writes it on main's head"; return [pscustomobject]$r }
+    $r.Step = 'notice-ready'
+    $r.Why = "$why; $EnginePinBranch already names it" + $(if ($r.Pr) { ", in pull request #$($r.Pr)" } else { ', and no pull request is open from it' })
+    return [pscustomobject]$r
 }
 
 # The text of each block, by name, as lines (no line ends).
