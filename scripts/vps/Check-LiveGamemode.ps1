@@ -9,6 +9,16 @@
   beside it there, by their git tree id. Nothing is copied and nothing is
   restarted.
 
+  WHICH IS NEWER (#4829). Two hashes only say that the files differ. To say
+  which side is newer it reads the server's build record, thornswood-build.json
+  beside gamemode.js (BuildStamp.ps1), for the commit it was deployed from, and
+  asks git whether that commit comes before this checkout's. Only when it does
+  is the advice to run Deploy-Gamemode.ps1 and Deploy-Server.ps1: from a
+  checkout that is behind, or on another branch, those would put an older
+  gamemode over the live one. When the record is missing, does not describe the
+  file the server runs, or names a commit this checkout cannot place, it says
+  the files differ and that it cannot tell which is newer, and gives no deploy.
+
   It exists because this question came up three times on 20 September and was
   guessed at each time. Ship.ps1 does not carry gamemode.js: grep it and the
   word does not appear. The gamemode only travels by Deploy-Gamemode.ps1, which
@@ -25,7 +35,8 @@
 
 .EXAMPLE
   .\Check-LiveGamemode.ps1
-  Prints a match or a mismatch, and names what to run if they differ.
+  Prints a match or a mismatch, says which side is newer when the server's build
+  record and git can tell, and names what to run only when this checkout is.
 #>
 [CmdletBinding()]
 param(
@@ -69,15 +80,21 @@ Head 'There'
 # The tables' tree is worked out there by GamemodeId.ps1's own function, sent
 # with the question, so both ends count it the same way.
 $remoteTables = Join-Path (Split-Path -Parent $Remote) 'gamemode-tables'
+$remoteStamp = Join-Path (Split-Path -Parent $Remote) 'thornswood-build.json'
 # Only the function, not the file's comments, so the line ssh carries stays
 # short of cmd.exe's 8191 characters.
 $script = 'function Get-ThornswoodTablesTree {' + "`n" + (Get-Command Get-ThornswoodTablesTree).Definition + "`n}`n" + @"
 `$ProgressPreference = 'SilentlyContinue'
 `$tree = Get-ThornswoodTablesTree '$remoteTables'
+`$stamp = '||'
+try {
+  `$b = Get-Content -LiteralPath '$remoteStamp' -Raw -ErrorAction Stop | ConvertFrom-Json
+  `$stamp = ([string]`$b.commit -replace '[^0-9a-fA-F]', '') + '|' + ([string]`$b.gamemodeSha256 -replace '[^0-9a-fA-F]', '') + '|' + [string]`$b.gamemodeMatchesCommit
+} catch { }
 if (Test-Path -LiteralPath '$Remote') {
   `$f = Get-Item -LiteralPath '$Remote'
-  (Get-FileHash -LiteralPath '$Remote' -Algorithm SHA256).Hash + '|' + `$f.Length + '|' + `$f.LastWriteTimeUtc.ToString('s') + '|' + `$tree
-} else { 'MISSING|||' + `$tree }
+  (Get-FileHash -LiteralPath '$Remote' -Algorithm SHA256).Hash + '|' + `$f.Length + '|' + `$f.LastWriteTimeUtc.ToString('s') + '|' + `$tree + '|' + `$stamp
+} else { 'MISSING|||' + `$tree + '|' + `$stamp }
 "@
 $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
 $answer = (Invoke-ThornswoodNative { & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $enc" } 2>&1) -join ''
@@ -105,6 +122,8 @@ Say ("  $Remote  {0:N0} bytes" -f [int64]$parts[1])
 Say "  $remoteHash"
 if ($parts.Count -gt 2 -and $parts[2]) { Say "  written $($parts[2]) UTC" 'DarkGray' }
 if ($remoteTree) { Say "  $remoteTables  git tree $remoteTree" } else { Say "  $remoteTables is not there" 'Yellow' }
+$recCommit = if ($parts.Count -gt 4) { $parts[4].Trim() } else { '' }
+if ($recCommit) { Say "  $remoteStamp  commit $recCommit" } else { Say "  $remoteStamp is not there, or names no commit" 'Yellow' }
 
 Head 'Verdict'
 if ($remoteHash -eq $localHash -and $remoteTree -eq $localTree) {
@@ -113,17 +132,66 @@ if ($remoteHash -eq $localHash -and $remoteTree -eq $localTree) {
   exit 0
 }
 
+# Which side is newer, from the server's build record and git (#4829).
+$stampCommit = if ($parts.Count -gt 4) { $parts[4].Trim().ToLowerInvariant() } else { '' }
+$stampSha    = if ($parts.Count -gt 5) { $parts[5].Trim().ToLowerInvariant() } else { '' }
+$stampExact  = if ($parts.Count -gt 6) { $parts[6].Trim() } else { '' }
+$repoDir = Join-Path $Here '..\..'
+function Ask-Git([string[]]$words) {
+  $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
+  try { $o = @(& git -C $repoDir @words 2>$null) } finally { $ErrorActionPreference = $eap }
+  return [pscustomobject]@{ Code = $LASTEXITCODE; Out = (($o | ForEach-Object { [string]$_ }) -join "`n").Trim() }
+}
+$why = ''
+$order = ''
+$head = ''
+if (-not $stampCommit) {
+  $why = "the server has no build record ($remoteStamp) naming the commit it runs"
+} elseif ($stampSha -ne $remoteHash) {
+  $why = "the server's build record does not describe the gamemode.js it runs"
+} elseif ($stampExact -ne 'True') {
+  $why = "the server's build record says its gamemode.js had edits that are not in commit $stampCommit"
+} elseif (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+  $why = 'git is not on this machine, so the commits cannot be compared'
+} else {
+  $head = (Ask-Git @('rev-parse', '--short', 'HEAD')).Out
+  $full = Ask-Git @('rev-parse', '--verify', '--quiet', ($stampCommit + '^{commit}'))
+  if ($full.Code -ne 0 -or -not $full.Out) {
+    $why = "this checkout does not have commit $stampCommit, which the server runs (git fetch, then run this again)"
+  } elseif ((Ask-Git @('merge-base', '--is-ancestor', $full.Out, 'HEAD')).Code -eq 0) {
+    $order = if ((Ask-Git @('rev-parse', 'HEAD')).Out -eq $full.Out) { 'same' } else { 'newer' }
+  } elseif ((Ask-Git @('merge-base', '--is-ancestor', 'HEAD', $full.Out)).Code -eq 0) {
+    $order = 'older'
+  } else {
+    $why = "the server runs commit $stampCommit and this checkout is $head, and neither comes before the other"
+  }
+}
+
 if ($remoteHash -eq $localHash) {
   Say '  DIFFERENT TABLES. The server runs this gamemode.js with other tables than game\gamemode-tables (#5191).' 'Yellow'
 } else {
-  Say '  DIFFERENT. The server is running an older gamemode than this repo has.' 'Yellow'
+  Say '  DIFFERENT. The server''s gamemode.js is not the one in this checkout.' 'Yellow'
 }
-Say '  Anything committed to game\gamemode.js since then is not live, however' 'Yellow'
-Say '  many launcher releases have gone out: Ship.ps1 does not carry it.' 'Yellow'
-Say ''
-Say '  Put it right with, in this order:' 'Yellow'
-Say '      .\scripts\deploy\Deploy-Gamemode.ps1' 'Yellow'
-Say '      .\scripts\deploy\Deploy-Server.ps1' 'Yellow'
-Say '  The second one stops and starts the task, so it bounces the process too.' 'Yellow'
+if ($stampCommit) { Say "  The server was deployed from commit $stampCommit; this checkout is $(if ($head) { $head } else { 'at a commit git did not name' })." 'Yellow' }
+
+if ($order -eq 'newer') {
+  Say '  This checkout is newer. Anything committed since then is not live, however' 'Yellow'
+  Say '  many launcher releases have gone out: Ship.ps1 does not carry it.' 'Yellow'
+  Say ''
+  Say '  Put it right with, in this order:' 'Yellow'
+  Say '      .\scripts\deploy\Deploy-Gamemode.ps1' 'Yellow'
+  Say '      .\scripts\deploy\Deploy-Server.ps1' 'Yellow'
+  Say '  The second one stops and starts the task, so it bounces the process too.' 'Yellow'
+} elseif ($order -eq 'older') {
+  Say '  The server is newer than this checkout. Do not deploy from here: it would' 'Yellow'
+  Say '  put an older gamemode over the live one. Bring this checkout up to date first.' 'Yellow'
+} elseif ($order -eq 'same') {
+  Say '  The server runs this checkout''s commit, so the difference is in this checkout''s' 'Yellow'
+  Say '  own files: an edit not committed, or a file git has not been asked about.' 'Yellow'
+  Say '  Commit or put back the change before deciding what goes up.' 'Yellow'
+} else {
+  Say "  Which is newer cannot be told: $why." 'Yellow'
+  Say '  Nothing should be deployed on this check alone.' 'Yellow'
+}
 if (-not $NoPause) { [void](Read-Host 'Enter to exit') }
 exit 2
