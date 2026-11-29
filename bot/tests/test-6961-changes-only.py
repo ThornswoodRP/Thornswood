@@ -31,6 +31,10 @@ and channel a stand-in that records what would have been asked of Discord:
      #announcements by hand, and the plan renames #news to #updates): the
      record's news is found under its old name and renamed, keeping its id,
      nothing is made, and the record's updates is not read as the new one;
+ 6e. the same swap on a server where neither rename is done, #updates
+     above #announcements in the plan as on the live sidebar: the old
+     #updates becomes #announcements before #news takes its name, both
+     keeping their ids (renames_first);
   7. a post whose words changed is the only post written;
   8. Discord refusing a change leaves the record where it was;
   9. without a record a run stops before Discord is asked anything, and
@@ -402,6 +406,21 @@ try:
     yes('6b -Check says it would rename #news and renames nothing',
         'would move' in out and '#news in Information becomes #updates' in out
         and not any(c[0] == 'edit' for c in g.calls))
+
+    # ---- 6e ---------------------------------------------------------------
+    g, state = live_server()
+    rel = named(g, 'updates', 'Information')
+    rel.name = 'news'
+    ann = named(g, 'announcements', 'Information')
+    ann.name = 'updates'
+    out = run(g, old)
+    yes('6e with neither rename done, the old #updates becomes #announcements, keeping its id',
+        named(g, 'announcements', 'Information') is ann)
+    yes('6e and #news becomes #updates, keeping its id, and nothing is made',
+        named(g, 'updates', 'Information') is rel
+        and not any(c[0] == 'create_text_channel' for c in g.calls))
+    yes('6e the plan lists #updates above #announcements, as the live sidebar does',
+        [s['name'] for s in dict(B.PLAN)['Information']][:2] == ['updates', 'announcements'])
 
     # ---- 6d ---------------------------------------------------------------
     # A channel the plan moved to another category since the record (28 Nov
