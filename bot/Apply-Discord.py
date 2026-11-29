@@ -873,7 +873,10 @@ PLAN = [
    # lore written in the world, and kept here (Patrick, 29 Nov, page card
    # q-kingdom-lawspeakers, A). Its topic is the one it was given; its tags
    # are set by hand and the plan leaves them alone.
-   dict(kind='forum', name='lawspeakers-log', mode='open',
+   # read: the audit prints each of its posts in full (#7523), so the
+   # Storyteller's laws can be brought into the formatted posts and the laws
+   # index from the live server, without anybody pasting them.
+   dict(kind='forum', name='lawspeakers-log', mode='open', read=True,
         topic='this forum is for IC documents, namely laws and lore'),
    dict(kind='forum', name='character-introductions', key='CHARS', mode='open',
         topic='Who are you playing? One post each.'),
@@ -3732,6 +3735,45 @@ def _pictures(message):
                or str(getattr(f, 'filename', '')).lower().endswith(('.png', '.jpg', '.jpeg', '.webp', '.gif')))
 
 
+def read_forums():
+    """The forums the plan marks read=True, whose posts the audit prints."""
+    return set(c['name'] for _, chs in PLAN for c in chs
+               if c.get('kind') == 'forum' and c.get('read'))
+
+
+async def post_texts(guild, names):
+    """For the audit: every post (open and archived) of the forums named, each
+       message oldest first with its author, when it was written and last
+       edited, and its whole text, so a change is seen and read off the live
+       server. Reads only. Lines, a refusal said as a line."""
+    out = []
+    for ch in sorted(getattr(guild, 'forums', None) or [], key=lambda c: c.position):
+        if ch.name not in names:
+            continue
+        posts = list(getattr(ch, 'threads', None) or [])
+        try:
+            async for t in ch.archived_threads(limit=100):
+                if all(t.id != p.id for p in posts):
+                    posts.append(t)
+        except discord.HTTPException as e:
+            out.append('#%s: its archived posts could not be read (%s)' % (ch.name, refused(e)))
+        for t in posts:
+            out.append('#%s > "%s"  %s  %s' % (ch.name, t.name, t.id, t.jump_url))
+            try:
+                n = 0
+                async for m in t.history(limit=200, oldest_first=True):
+                    n += 1
+                    when = m.created_at.strftime('%Y-%m-%d %H:%M UTC')
+                    if m.edited_at:
+                        when += ', edited ' + m.edited_at.strftime('%Y-%m-%d %H:%M UTC')
+                    out.append('  message %d  %s  by %s  %d picture(s)  %s'
+                               % (n, m.id, m.author.display_name, _pictures(m), when))
+                    out.extend('    | ' + s for s in (m.content or '').split('\n'))
+            except discord.HTTPException as e:
+                out.append('  could not be read (%s)' % refused(e))
+    return out
+
+
 async def picture_places(guild):
     """For the audit: each forum post (open and archived) with its id, its
        pictures and messages among its first 50, and its link; then each text
@@ -4035,6 +4077,12 @@ async def audit(guild):
     # asking anybody for its link. Reads only.
     print('\n  Forum posts and pictures, with links', flush=True)
     for w in await picture_places(guild):
+        line(w)
+
+    # The posts of the forums the plan marks read (#7523), in full, so the
+    # laws written there are read off the server and nobody pastes them.
+    print('\n  The posts of %s, in full' % ', '.join('#' + n for n in sorted(read_forums())), flush=True)
+    for w in await post_texts(guild, read_forums()):
         line(w)
 
     # Who changed what, from Discord's own audit log (#6961), so a hand edit
