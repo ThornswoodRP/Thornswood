@@ -374,6 +374,23 @@ $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Versio
 Control @{ unknownState = '' }
 YesR 'an upload in a state the spec does not name stops, and no version is made' ($r.Code -eq 1 -and $r.Out -match '"quarantined", which is neither created nor available' -and @((Since $n0) | Where-Object { $_.path -like '/v3/mod-files/*' -and $_.method -eq 'POST' }).Count -eq 0) $r
 
+# Issue #4495: an upload still being processed when the wait runs out. The
+# stop says the upload is on Nexus, and names -UploadId, which this script
+# takes; a run with it carries on from the wait without uploading again.
+Control @{ pollsUntilAvailable = 1000 }
+$n0 = Count
+$r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.3', '-WaitSeconds', '1')
+Control @{ pollsUntilAvailable = 2 }
+$slow = [regex]::Match($r.Out, 'Upload ([0-9a-f-]{36}) was still being processed').Groups[1].Value
+YesR 'a wait that runs out stops, names -UploadId with the upload, and makes no version' ($r.Code -eq 1 -and $slow -and $r.Out.Contains('Run the same command again with -UploadId ' + $slow + ' to carry on from the wait.') -and @((Since $n0) | Where-Object { $_.path -like '/v3/mod-files/*' -and $_.method -eq 'POST' }).Count -eq 0) $r
+YesR '  and says the upload is on Nexus, not that nothing was changed' ($r.Out.Contains('On Nexus from this run: upload ' + $slow + ', started and not available yet, attached to nothing.') -and $r.Out -notmatch 'Nothing was changed on Nexus') $r
+Control @{ versionFails = $true }
+$n0 = Count
+$r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.3', '-UploadId', $slow)
+Control @{ versionFails = $false }
+$got = @(Since $n0)
+YesR '  -UploadId carries on from that wait, sends nothing again, and asks for the version from that upload' ($r.Code -eq 1 -and $r.Out.Contains('carrying on from upload ' + $slow) -and @($got | Where-Object { $_.method -eq 'POST' -and $_.path -like '/v3/uploads*' }).Count -eq 0 -and @($got | Where-Object { $_.path -like '/s3/*' }).Count -eq 0 -and @($got | Where-Object { $_.method -eq 'POST' -and $_.path -eq '/v3/mod-files/file-runtime/versions' -and $_.json.upload_id -eq $slow }).Count -eq 1) $r
+
 # ---- 4: a description ----------------------------------------------------------------
 $LINE = 'THIS MOD IS NOT MADE, GUARANTEED OR SUPPORTED BY ZENIMAX OR ITS AFFILIATES.'
 function StoredOf([string]$t) { return $t.Replace('\', '&#92;').Replace("`n", "`n<br />") }
@@ -788,6 +805,17 @@ $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Mod', '192762', '-Fi
 YesR 'a revision with a mod whose page does not allow it in a collection is refused' ($r.Code -eq 1 -and $r.Out -match 'mod 1111 \(Mod 1111\): its page, read 2026-10-27, does not allow it in a collection') $r
 Perm @{ 1111 = 'allowed'; 1932 = 'allowed'; 47618 = 'not stated'; 192001 = 'ours'; 192762 = 'ours' }
 
+# Issue #4495: the revision's upload still being processed when the wait runs
+# out. This script takes no -UploadId, so the stop names none, and it says the
+# upload is on Nexus.
+Control @{ pollsUntilAvailable = 1000 }
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Mod', '192762', '-FileId', '812346', '-Archive', $newFileArchive, '-WaitSeconds', '1')
+Control @{ pollsUntilAvailable = 2 }
+$slow = [regex]::Match($r.Out, 'Upload ([0-9a-f-]{36}) was still being processed').Groups[1].Value
+YesR 'a revision whose upload is still being processed stops, makes no revision and names no switch the script does not take' ($r.Code -eq 1 -and $slow -and $r.Out -notmatch 'UploadId' -and $r.Out.Contains('A run of the same command again sends the archive as a new upload, and upload ' + $slow + ' stays on Nexus attached to nothing.') -and @((Since $n0) | Where-Object { $_.method -eq 'POST' -and $_.path -like '/v3/collections/*' }).Count -eq 0) $r
+YesR '  and says the upload is on Nexus, not that nothing was changed' ($r.Out.Contains('On Nexus from this run: upload ' + $slow + ', started and not available yet, attached to nothing.') -and $r.Out -notmatch 'Nothing was changed on Nexus') $r
+
 $n0 = Count
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Mod', '192762', '-FileId', '812346', '-Archive', $newFileArchive)
 $got = @(Since $n0)
@@ -795,7 +823,7 @@ YesR 'the real run makes revision 3 as a draft' ($r.Code -eq 0 -and $r.Out -matc
 $order = @($got | Where-Object { $_.method -ne 'GET' -and $_.path -ne '/v2/graphql' } | ForEach-Object { $_.method + ' ' + ($_.path -replace '[0-9a-f]{8}-[0-9a-f-]{27}', 'ID') })
 Yes ('it uploads with md5 and then makes the revision: ' + ($order -join ', ')) (($order -join '|') -eq 'POST /v3/uploads|PUT /s3/single/ID|POST /v3/uploads/ID/finalise|POST /v3/collections/515846/revisions')
 $st = State
-$up = @($st.uploads | Where-Object { $_.filename -eq 'collection_3.7z' }) | Select-Object -First 1
+$up = @($st.uploads | Where-Object { $_.filename -eq 'collection_3.7z' -and $_.claimed }) | Select-Object -First 1
 $saved = if ($up) { Join-Path $T ('save\' + $up.id + '.bin') } else { '' }
 Yes 'the upload is the archive built, bound to its md5' ($up -and $up.md5 -eq (Get-FileHash -LiteralPath $built -Algorithm MD5).Hash.ToLowerInvariant() -and (Test-Path -LiteralPath $saved) -and (Get-FileHash -LiteralPath $saved).Hash -eq (Get-FileHash -LiteralPath $built).Hash)
 $x = Join-Path $T 'unpacked'

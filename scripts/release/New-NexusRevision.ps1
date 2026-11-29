@@ -1333,7 +1333,11 @@ if ($WhatIf) {
 
 Head 'Uploading'
 $said = { param($line) Say ('  ' + $line) }
-$up = Step { Send-NexusUpload $facts $said $WaitSeconds }
+# This script takes no -UploadId: a revision's archive is built again on each
+# run, so an earlier upload cannot be held to it, and a stop names no switch
+# (#4495).
+$up = Step { Send-NexusUpload $facts $said $WaitSeconds { param($id) $script:Done.Add('upload ' + $id + ', started and not available yet, attached to nothing') } 'A run of the same command again sends the archive as a new upload, and upload {0} stays on Nexus attached to nothing.' }
+$script:Done.Clear()
 $script:Done.Add('upload ' + $up + ' is processed and available, attached to nothing')
 $body = '{"upload_id":' + (ConvertTo-Json $up) + ',"collection_data":' + $payloadText + '}'
 $made = Get-NexusField (Step { Invoke-NexusApi 'POST' ('/v3/collections/' + $colId + '/revisions') $body ('Making revision ' + $newRev) }) 'data'
