@@ -153,5 +153,25 @@ yes('C  the smith page says the skyforge opens for a Platewright at advanced',
   /The skyforge opens for a Platewright at advanced\. Its Edgewright and Woodwright rows were cut/.test(smith) &&
   !/for Edgewright, Platewright, or Woodwright, at advanced/.test(smith));
 
+const haber = P('tailor/haberdasher.md');
+yes('C  the smith page says the forge opens for a Smith and nobody else',
+  /The forge opens for a Smith from novice, either half, and for nobody else: no Tailor or Woodwright row is made there\./.test(smith) &&
+  !/for the Tailors and the Woodwright who have rows there/.test(smith));
+yes('C  the tailor page says the forge does not open for a Tailor',
+  /forge does not open for a Tailor: no tailor row is made there\./.test(tailor) && !/forge opens for a Tailor too/.test(tailor) &&
+  /a master line in the loom's table does not keep a novice out of the loom/.test(tailor));
+yes('C  the Haberdasher page says the riekling clothes are made at the loom',
+  /riekling Haberdasher makes them, at the loom like the Riekling Fur Cloak\./.test(haber) && !/at the forge like the Riekling/.test(haber));
+if (ACCESS && RBI) {
+  const forge = byName('CraftingSmithingForge'), loom = byName('MCE_CraftingLoom');
+  const halvesAt = (bench) => new Set((bench && bench.rows || []).map((d) => RBI[d]).filter((r) => r && !r.nobody).map((r) => String(r.half).toLowerCase()));
+  const atForge = halvesAt(forge);
+  yes('C  every row the forge makes is a Platewright or Edgewright row (' + Array.from(atForge).sort().join(', ') + ')',
+    atForge.size > 0 && Array.from(atForge).every((h) => h === 'platewright' || h === 'edgewright'));
+  const loomNames = new Set((loom && loom.rows || []).map((d) => RBI[d]).filter((r) => r && !r.nobody).map((r) => r.name));
+  yes('C  the Riekling Fur Cloak, Belted Tunic and Footwraps are loom rows',
+    ['Riekling Fur Cloak', 'Riekling Belted Tunic', 'Riekling Footwraps'].every((n) => loomNames.has(n)));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

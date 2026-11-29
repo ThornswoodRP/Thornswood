@@ -12,7 +12,7 @@ the metal tiers. The rows are in
 A riekling's plain clothes are this half's novice work since 12
 October 2026 (#614): the Riekling Belted Tunic and the Riekling
 Footwraps, which a new riekling starts in. They are race locked, so a
-riekling Haberdasher makes them, at the forge like the Riekling Fur
+riekling Haberdasher makes them, at the loom like the Riekling Fur
 Cloak.
 
 ## What you are handed

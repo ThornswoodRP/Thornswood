@@ -9,13 +9,13 @@ The loom opens for a Tailor, either half, from novice. The tanning rack
 opens from novice for a Haberdasher, for a Liverywright as the sister
 half, and for the Smiths, whose leather is Platewright novice work. A
 Liverywright's own rack rows are advanced. The
-forge opens for a Tailor too: a few tailor rows are made there. None of
-the three opens for somebody who can make nothing at it.
+forge does not open for a Tailor: no tailor row is made there. Neither
+opens for somebody who can make nothing at it.
 Hair dye is a Tailor's work as well, either half, steeped at a cooking
 spot: [Hair dye](../hair-dye.md).
 At any bench the door is whether you may make one of its recipes, so
-a master line in the forge table does not keep a novice out of the
-forge; the recipe's rank refuses them that row.
+a master line in the loom's table does not keep a novice out of the
+loom; the recipe's rank refuses them that row.
 
 At novice, a Haberdasher makes one Linen Wrap from one Tundra Cotton at the
 loom. This is the ordinary material used by clothing recipes.
