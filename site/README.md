@@ -302,7 +302,10 @@ deadline. The retention sweep can remove the file once the hold ends.
 A submission lands in `uploads\` under the same stamped name `/api/upload` uses
 (`receiveUpload` in `lib\uploads.js` is the one helper both go through) and adds
 `{ name, by, note, at, from: 'web'|'launcher', discordId? }` to the queue. The
-cap is 100 MB rather than the 200 MB `/api/upload` takes for logs, and video as
+cap is 100 MB, the most Cloudflare passes to the site on the zone's Free plan,
+and `/api/upload` takes no more for logs (`UPLOAD_CAP`, #4933): over it,
+Cloudflare answers its own 413 page and the site never sees the file, so a
+bigger log is sent zipped or in parts. Video as
 well as images is taken (mp4 and webm alongside png, jpg, jpeg, webp and gif):
 `/shot` answers byte ranges through `rangeReply`, so browsers can stream and
 play video. Staff means the `access.dev` roles (Owner, Dev, Gamemaster,

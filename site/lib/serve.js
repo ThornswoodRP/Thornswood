@@ -36,7 +36,7 @@ const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
 const { deleteUpload, GALLERY, GALLERY_ALLOW, GALLERY_CAP, GALLERY_HOLD_DAYS,
   GALLERY_WAITING_EACH, GPENDING, GREPORTS, KIND, listUploads, pendingCopies, pictureSize,
   receiveUpload, shotSrcset, SMALL_CAP, SMALL_KINDS, SMALL_WIDTHS, smallCopy,
-  smallFile, srcsetWidths, submissionName, UP_SMALL, uploadRemoved, UPMETA,
+  smallFile, srcsetWidths, submissionName, UP_SMALL, UPLOAD_CAP, uploadRemoved, UPMETA,
   withGalleryPending } = require('./uploads');
 const { accountBanned, accountOf, activeBans, banMinutes, banUntilText,
   characterBar, dropBan, findDead, heldBroken, modLog, PK, pkActive,
@@ -1556,7 +1556,7 @@ async function handle(req, res) {
   if (p === '/api/upload' && req.method === 'POST') {
     if (!w.member) return sendJson(res, 401, { error: 'sign in first' });
     const asked = (url.searchParams.get('name') || 'file').split(/[\\/]/).pop();
-    return receiveUpload(req, res, asked, 200 * 1024 * 1024, null, (name) => {
+    return receiveUpload(req, res, asked, UPLOAD_CAP, null, (name) => {
       const meta = jsonFile(UPMETA, {});
       meta[name] = {
         orig: asked,
@@ -2900,7 +2900,9 @@ async function handle(req, res) {
       if (st.company) {
         for (const n of profiles) if (!seenCompany.has(n)) { seenCompany.add(n); out.companyProfiles.push(n); }
       }
-      out.people.push({ id: String(d), name: st.name || row.name || '', profiles });
+      // retired: the characters this server's list forgot, which the game
+      // reads for the starting purse paid once per account (#4670).
+      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv) });
     }
     /* THE HOLD OFFICES (#2551), by profile, for every account let in above
        (out.people), read from its roles: the game reads every office through

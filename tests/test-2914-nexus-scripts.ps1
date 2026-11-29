@@ -781,6 +781,17 @@ $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', '192001', '
 YesR '-Remove of a mod with patches is refused, saying so' ($r.Code -eq 1 -and $r.Out -match 'Thornswood Content carries patches') $r
 $r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-Remove', 'x', '-WhatIf')
 YesR '-Remove of something that is not a mod number is refused' ($r.Code -eq 1 -and $r.Out -match '-Remove x is not a mod number') $r
+# #7524: -RemoveFile takes one entry out by the Nexus file it installs, for
+# a mod the revision carries twice (Engine Fixes' preloader and main file).
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-RemoveFile', '2222', '-CollectionRecord', $colRecord, '-WhatIf')
+YesR '#7524 -RemoveFile -WhatIf takes the entry out by its file, with the same files, and writes nothing' ($r.Code -eq 0 -and $r.Out -match 'A Hashed Mod, removed: file 2222' -and $r.Out -match 'the same 5 files and folders as revision 2' -and $r.Out -match 'the plugins'' masters, by the record: 1 plugin' -and @(Writes @(Since $n0)).Count -eq 0) $r
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-RemoveFile', '999', '-WhatIf')
+YesR '#7524 -RemoveFile of a file the revision does not install is refused' ($r.Code -eq 1 -and $r.Out -match 'has 0 entries for Nexus file 999, so there is no one entry to take out') $r
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-RemoveFile', '2222', '-Remove', '1111', '-WhatIf')
+YesR '#7524 -RemoveFile of a file whose mod -Remove names too is refused' ($r.Code -eq 1 -and $r.Out -match 'File 2222 is named in -RemoveFile and its mod 1111 in -Mod or -Remove') $r
+$r = Run 'New-NexusRevision.ps1' @('-From', $baseArchive, '-RemoveFile', '0', '-WhatIf')
+YesR '#7524 -RemoveFile of something that is not a file id is refused' ($r.Code -eq 1 -and $r.Out -match '-RemoveFile needs a nonempty list of distinct positive Nexus file ids') $r
 # Issue #2969: with no -From the published revision comes from Nexus, as it
 # does in a cloud session, where there is no Vortex.
 Control @{ addRevision = @{ n = 2; id = 801014; status = 'published'; archive = $baseArchive } }
@@ -1196,6 +1207,7 @@ foreach ($case in @(
     @(@('-Replicate', '2222'), 'already carries the list', 'an entry that has its list'),
     @(@('-Replicate', '191234', '-RefreshTag', '192762'), 'repairs identities alone', 'a tag repair'),
     @(@('-Replicate', '191234', '-Remove', '47618'), 'named in -Replicate and its mod', 'a mod also taken out'),
+    @(@('-Replicate', '191234', '-RemoveFile', '191234'), 'named in -Replicate and in -RemoveFile', 'a file also taken out (#7524)'),
     @(@('-Replicate', '191234', '-Publish', '3'), 'takes no', 'publishing'),
     @(@('-Replicate', '191234', '-Discard', '3'), 'takes no', 'discarding'))) {
     $n0 = Count

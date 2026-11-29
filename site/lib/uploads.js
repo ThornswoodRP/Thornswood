@@ -56,6 +56,13 @@ const GREPORTS = path.join(DATA, 'gallery-reports.json');
 // recordings. The launcher AllowExt must match this list.
 const GALLERY_ALLOW = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.webm'];
 const GALLERY_CAP = 100 * 1024 * 1024;
+/* The biggest log /api/upload takes (#4933). thornswood.net is proxied by
+   Cloudflare, whose Free plan (the zone's, records/cloudflare-cache-rules.json)
+   passes no request body over 100 MB; it answers its own 413 page instead.
+   The door took 200 MB, so a log between the two never reached the site and
+   never got its "that file is over" answer. No door may take more than the
+   zone passes. */
+const UPLOAD_CAP = 100 * 1024 * 1024;
 /* How many pictures one account may have waiting for staff at once (#4404).
    The hourly budget is per address, so one account sending from a few
    addresses, through the site and the launcher, could fill the queue for 90
@@ -518,7 +525,7 @@ function receiveUpload(req, res, asked, cap, allow, saved, copy) {
 
 Object.assign(module.exports, { GALLERY, GALLERY_ALLOW, GALLERY_CAP,
   GALLERY_HOLD_DAYS, GALLERY_WAITING_EACH, GPENDING, GREPORTS, KIND, SMALL_CAP, SMALL_KINDS,
-  SMALL_WIDTHS, UP_PART, UP_SMALL, UPLOAD_FREE_FLOOR, UPMETA });
+  SMALL_WIDTHS, UP_PART, UP_SMALL, UPLOAD_CAP, UPLOAD_FREE_FLOOR, UPMETA });
 
 // From modules loaded after this one, taken once this one is whole, so a
 // module that needs this one back finds all of it.
