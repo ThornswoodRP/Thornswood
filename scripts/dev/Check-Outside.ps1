@@ -11,53 +11,63 @@
   not run itself, and says which of them is broken or has moved. Nothing
   watched them. Watch-Services looks at ports on the server and nothing else,
   and the build check on GitHub only runs when somebody opens a pull request.
-  So a Release whose package nobody can download, or a Steam update that
-  changes what a new install starts from, was found out when a person could
-  not get in.
+  So a Release missing a file, or a Steam update that changes what a new
+  install starts from, was found out when a person could not get in.
+
+  WHAT A FIRST INSTALL READS since #5796 (launcher\app\Velo*.cs, GitHub.cs,
+  ModlistFetch.cs). The setup program is Velopack's, on a Release of this
+  repository; the launcher it puts down reads its channel's Releases through
+  GitHub's API itself, never thornswood.net (#5608), and every file of them
+  through GitHub.AssetUrl, which takes only this repository's
+  /releases/assets/<id> addresses. Before #5796 a launcher read version.json
+  on the site and checked every pack against its AllowedHosts; neither is
+  read by anything a new install runs now, so neither is asked here.
 
   What it asks, all of it anonymously, the way a launcher on somebody's
   machine asks with no token of its own:
 
-    the Releases  the launcher's own repository's Releases (Velo.Repo in
-                  launcher\app\Velo.cs), a hundred a page and at most five
-                  pages, as launcher\app\GitHub.cs reads them. The channel's
-                  Release is the newest published one carrying its Velopack
-                  feed, releases.<channel>.json, which is the one every
-                  launcher on that channel goes to (VeloUpdate.cs, THE
-                  CHANNEL'S RELEASE). Its feed is read through the asset API
-                  with Accept octet-stream, as the launcher reads it.
-    what it names the newest full package the feed names has to be a file
-                  of that Release that GitHub finished taking, of the size and
-                  sha256 the feed gives, or the launcher fetches it and refuses
-                  it. The Release has to carry setup-files.<channel>.json,
-                  the files beside Game a first start reads, and the
-                  installer, Thornswood-Setup.exe (Thornswood-Dev-Setup.exe on
-                  dev), which is what a new person downloads.
-    the bytes     the package and the installer, asked for the way the
+    the Releases  this repository's list (the name in Velo.cs), a hundred a
+                  page, up to five pages, as GitHub.Releases reads it. One
+                  listing answers for every file below: a stranger gets sixty
+                  GitHub API calls an hour, and every launcher on the same
+                  connection shares the sixty.
+    the channel   the newest published Release carrying
+                  releases.<channel>.json, the one VeloUpdate.cs's
+                  ChannelSource takes. Its feed is downloaded and read: the
+                  full package it names must be on that Release, uploaded,
+                  and the size the feed gives.
+    the record    the build Release that made that package (build-1.3.<n>,
+                  VeloRecord.TagOf): manifest.json, manifest.cat,
+                  game-files.json and collection-modlist.wabbajack, and the
+                  channel's setup-files.<channel>.json (on the main- Release
+                  for main, VeloRecord.Setup).
+    the setup     the setup program the Downloads page offers: the newest
+                  Release of the channel's kind with Thornswood-Setup.exe
+                  (main-build-<n>) or Thornswood-Dev-Setup.exe (build-<n>),
+                  the way site\lib\feed.js picks it, with GitHub's sha256.
+    the bytes     the package and the setup program, asked for the way the
                   launcher asks (Accept octet-stream), then the first byte of
-                  wherever GitHub sends that on to.
+                  wherever GitHub sends that on to, against the size GitHub
+                  lists.
+    7-Zip         the Release the modlist install takes 7-Zip from
+                  (ModlistFetch.cs, SevenZip.Repo and Tag): both files it
+                  pins, there at the size it pins, and their first bytes.
     Steam         the public build of Skyrim Special Edition, against the one
                   written down in steam-build.json. It comes from
                   api.steamcmd.net, a third party and not Valve, so when that
                   does not answer it is "unchecked", not a fault here.
-    Nexus         the collection the launcher ships with (Config.Collection),
-                  through the same anonymous GraphQL POST Watch-Outside uses
-                  (api.nexusmods.com/v2/graphql). Name and revision when it
-                  answers, and its summary and description against
-                  records\collection-page.json (requires Node). Red when Nexus
-                  says there is no such collection or the text differs;
-                  "unchecked" only when Nexus does not answer at all. A plain
-                  page request still gets 403 and is not used.
-
-  Until 27 Nov 2026 this walked the site's version.json, its packs and the
-  AllowedHosts list in Updater.cs, none of which a launcher has read since it
-  took its updates from GitHub's Releases through Velopack (#5608, #5796). So
-  it was red on every run, its harness with it, and said nothing about the
-  path a launcher does take (#7114).
+    Nexus         the collection, through the same anonymous GraphQL POST
+                  Watch-Outside uses (api.nexusmods.com/v2/graphql). Name and
+                  revision when it answers, and its summary and description
+                  against records\collection-page.json (requires Node). Red
+                  when Nexus says there is no such collection or the text
+                  differs; "unchecked" only when Nexus does not answer
+                  at all. A plain page request still gets 403 and is not used.
 
   What it cannot ask: whether the three depot manifests Downgrade.cs pins at
   1.6.1170 can still be downloaded. Steam hands a depot only to an account
-  that owns the game, so that stays a check by hand.
+  that owns the game, so that stays a check by hand. Nor the archives the
+  modlist itself downloads, which are listed inside the .wabbajack.
 
   When Steam's public build moves this goes red on purpose, because that is
   the day somebody should try the downgrade on one machine. Once it works,
@@ -65,8 +75,7 @@
 
   Read only. It sends no token and reads no config.json, and it never
   contacts the server: thornswood.net and the game server are the VPS, and
-  Watch-Services and Check-Site are what look at those. An address that
-  points at the server is reported and not requested. The signed download
+  Watch-Services and Check-Site are what look at those. The signed download
   address GitHub redirects to is never printed, only its host, because the
   address is itself a credential for as long as it lasts.
 
@@ -74,10 +83,10 @@
 #>
 [CmdletBinding()]
 param(
-  # owner/name of the repository whose Releases the launcher reads. Left out,
-  # it is the launcher's own, Velo.Repo.
+  # owner/name of the repository whose Releases a launcher reads. Left out,
+  # the one launcher\app\Velo.cs names.
   [string]$Repo,
-  # main is the live channel, dev the dev one.
+  # main or dev: the channel a new install is on.
   [ValidateSet('main', 'dev')]
   [string]$Branch = 'main',
   # The Steam build last looked at and accepted. records\steam-build.json.
@@ -92,6 +101,7 @@ try {
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 } catch { }
 
+
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Head($m) { Write-Host ''; Write-Host "  $m" -ForegroundColor Cyan }
 
@@ -105,6 +115,11 @@ function Ok($m)   { Note 'ok'   'ok         ' $m 'Green' }
 function Bad($m)  { $script:Problems++; Note 'bad' 'WRONG      ' $m 'Red' }
 function Skip($m) { Note 'skip' 'unchecked  ' $m 'Yellow' }
 function Line($m) { Note 'line' '           ' $m 'Gray' }
+function Few($names, [int]$n = 10) {
+  $all = @($names | ForEach-Object { $_ })
+  foreach ($x in ($all | Select-Object -First $n)) { Line ('  ' + $x) }
+  if ($all.Count -gt $n) { Line ('  and ' + ($all.Count - $n) + ' more') }
+}
 
 # ------------------------------------------------------------ asking
 # One anonymous GET. HttpWebRequest rather than Invoke-WebRequest for the
@@ -186,7 +201,7 @@ function Allowance() {
     try { $t = ' until ' + [DateTimeOffset]::FromUnixTimeSeconds([long]$script:Reset).ToLocalTime().ToString('HH:mm') } catch { }
   }
   return ("GitHub's sixty anonymous API calls an hour for this connection are used up" + $t +
-          ". That is GitHub, not the feed, and every launcher on this connection is turned away the same way until then.")
+          ". That is GitHub, not the Releases, and every launcher on this connection is turned away the same way until then.")
 }
 
 function Host-Of([string]$url) {
@@ -206,17 +221,12 @@ function Next-Link([string]$link) {
   return ''
 }
 
-# ------------------------------------------------------------ what the launcher reads
-# The launcher's repository, from Velo.cs, and the collection and the server,
-# from its own config, which is the one place Set-Vps.ps1 and a rename keep
-# them true.
-function Read-Defaults([string]$configCs, [string]$veloCs = '') {
-  $o = @{ Repo = ''; Collection = ''; SiteHost = 'thornswood.net'; ServerAddress = '' }
-  if (-not $veloCs) { $veloCs = Join-Path (Split-Path -Parent $configCs) 'Velo.cs' }
-  if (Test-Path -LiteralPath $veloCs) {
-    $m = [regex]::Match([IO.File]::ReadAllText($veloCs), 'const\s+string\s+Repo\s*=\s*"([^"/\s]+/[^"\s]+)"')
-    if ($m.Success) { $o.Repo = $m.Groups[1].Value }
-  }
+
+# ------------------------------------------------------------ what the launcher names
+# The collection and the server, from the launcher's own config, which is the
+# one place Set-Vps.ps1 and a rename keep them true.
+function Read-Defaults([string]$configCs) {
+  $o = @{ Collection = ''; SiteHost = 'thornswood.net'; ServerAddress = '' }
   if (-not (Test-Path -LiteralPath $configCs)) { return $o }
   $cs = [IO.File]::ReadAllText($configCs)
   $m = [regex]::Match($cs, 'const\s+string\s+Collection\s*=\s*"([^"]+)"')
@@ -228,73 +238,135 @@ function Read-Defaults([string]$configCs, [string]$veloCs = '') {
   return $o
 }
 
-# The installer a new person downloads, by channel (merge-release.yml, the
-# Velopack step).
-function Setup-Name([string]$channel) {
-  if ($channel -eq 'dev') { return 'Thornswood-Dev-Setup.exe' }
-  return 'Thornswood-Setup.exe'
-}
-
-# The file called $name a Release carries and GitHub finished taking, or $null.
-function File-Of($rel, [string]$name) {
-  foreach ($a in @($rel.assets)) {
-    if ($null -eq $a) { continue }
-    if ([string]$a.name -ne $name) { continue }
-    if ($a.PSObject.Properties['state'] -and $a.state -and [string]$a.state -ne 'uploaded') { continue }
-    return $a
-  }
-  return $null
-}
-
-# GitHub's sha256 of a file, lower case, or '' when it gave none.
-function Digest-Of($a) {
-  $d = ''
-  if ($a.PSObject.Properties['digest']) { $d = [string]$a.digest }
-  if ($d -match '^sha256:([0-9a-fA-F]{64})$') { return $Matches[1].ToLowerInvariant() }
+# The repository whose Releases every launcher reads (Velo.Repo), so the name
+# here cannot go stale. Empty when Velo.cs names none.
+function Read-VeloRepo([string]$veloCs) {
+  if (-not (Test-Path -LiteralPath $veloCs)) { return '' }
+  $m = [regex]::Match([IO.File]::ReadAllText($veloCs), 'const\s+string\s+Repo\s*=\s*"([A-Za-z0-9-]+/[A-Za-z0-9._-]+)"')
+  if ($m.Success) { return $m.Groups[1].Value }
   return ''
 }
 
-# "1.3.135" and "1.3.135-x" as numbers to compare, $null when it is not one.
-function Version-Of([string]$v) {
-  $out = $null
-  if ([version]::TryParse(([string]$v).Split('-')[0], [ref]$out)) { return $out }
+# The 7-Zip Release the modlist install fetches and the two files it pins
+# (SevenZip in ModlistFetch.cs), or $null when the file does not say.
+function Read-SevenZip([string]$fetchCs) {
+  if (-not (Test-Path -LiteralPath $fetchCs)) { return $null }
+  $cs = [IO.File]::ReadAllText($fetchCs)
+  $repo = [regex]::Match($cs, 'class\s+SevenZip[\s\S]*?const\s+string\s+Repo\s*=\s*"([^"]+)"')
+  $tag = [regex]::Match($cs, 'class\s+SevenZip[\s\S]*?const\s+string\s+Tag\s*=\s*"([^"]+)"')
+  $pins = @()
+  foreach ($which in @('Unpacker', 'Installer')) {
+    $m = [regex]::Match($cs, 'static\s+Pin\s+' + $which + '\s*=\s*new\s+Pin\s*\{\s*Name\s*=\s*"([^"]+)",\s*Size\s*=\s*(\d+)')
+    if ($m.Success) { $pins += [pscustomobject]@{ Name = $m.Groups[1].Value; Size = [long]$m.Groups[2].Value } }
+  }
+  if (-not $repo.Success -or -not $tag.Success -or $pins.Count -ne 2) { return $null }
+  return [pscustomobject]@{ Repo = $repo.Groups[1].Value; Tag = $tag.Groups[1].Value; Pins = $pins }
+}
+
+# ------------------------------------------------------------ the pieces
+# The kind of Release each channel's setup program is on, and its name: the
+# same as SETUP_KINDS in site\lib\feed.js, which picks the one the Downloads
+# page offers.
+$script:SetupKinds = @{
+  main = @{ Tag = '^main-build-(?:\d{8}\.\d+|1\.3\.\d+)$'; Name = 'Thornswood-Setup.exe' }
+  dev  = @{ Tag = '^build-(?:\d{8}\.\d+|1\.3\.\d+)$'; Name = 'Thornswood-Dev-Setup.exe' }
+}
+
+function When-Of($r) {
+  $t = $r.published_at
+  if ($t -is [DateTime]) { return $t.ToUniversalTime() }
+  $d = [DateTime]::MinValue
+  if ([DateTime]::TryParse([string]$t, [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]'AdjustToUniversal,AssumeUniversal', [ref]$d)) { return $d }
+  return [DateTime]::MinValue
+}
+
+# The asset of a Release by name, only once its upload has finished, as
+# GitHub.Release.File and the launcher's Uploaded read it. $null otherwise.
+function Asset-Named($r, [string]$name) {
+  if ($null -eq $r) { return $null }
+  foreach ($a in @($r.assets)) {
+    if ($null -ne $a -and [string]$a.name -eq $name -and [string]$a.state -eq 'uploaded') { return $a }
+  }
   return $null
 }
 
-# Every Release a stranger can see, the way GitHub.Releases reads them: a
-# hundred a page, five pages at most, drafts and unpublished ones left out,
-# newest published first.
-function Read-Releases([string]$api) {
+# The address the launcher fetches an asset from: its API address, which has
+# to be one of that repository's Release files (GitHub.AssetUrl and SaveTo).
+# Empty when GitHub named anything else.
+function Url-Of($a, [string]$repo) {
+  $want = 'https://api.github.com/repos/' + $repo + '/releases/assets/'
+  $u = [string]$a.url
+  if (-not $u) { $u = $want + [string]$a.id }
+  if (-not $u.StartsWith($want, [StringComparison]::OrdinalIgnoreCase)) { return '' }
+  if ($u.Substring($want.Length) -notmatch '^\d{1,19}$') { return '' }
+  return $u
+}
+
+# One page after another of the Releases a stranger sees, newest published
+# first, until $Enough says the walk has what it needs or GitHub has no more
+# (five pages at most, as GitHub.cs reads). ok is false with the probe that
+# failed when a page could not be read.
+function Read-Releases([string]$repo, [scriptblock]$Enough) {
   $all = New-Object 'System.Collections.Generic.List[object]'
-  $url = $api + '/releases?per_page=100'
+  $url = 'https://api.github.com/repos/' + $repo + '/releases?per_page=100'
   for ($page = 0; $page -lt 5 -and $url; $page++) {
     $p = Ask $url 'application/vnd.github+json' -Body
     if ($p.code -ne 200) { return @{ ok = $false; probe = $p; list = $all } }
-    $list = $null
-    try { $list = $p.body | ConvertFrom-Json } catch { return @{ ok = $false; probe = @{ code = 0; error = 'the listing was not JSON' }; list = $all } }
-    foreach ($rel in @($list)) {
-      if ($null -eq $rel -or $rel.draft -or -not $rel.published_at -or -not $rel.tag_name) { continue }
-      $all.Add($rel)
-    }
+    $got = $null
+    try { $got = $p.body | ConvertFrom-Json } catch { return @{ ok = $false; probe = @{ code = 0; error = 'the listing was not JSON' }; list = $all } }
+    foreach ($r in @($got)) { if ($null -ne $r -and -not $r.draft -and $r.tag_name) { $all.Add($r) } }
+    if (& $Enough $all) { break }
     $url = Next-Link $p.link
   }
-  $sorted = @($all | Sort-Object -Property @{ Expression = { [DateTimeOffset]$_.published_at } } -Descending)
+  $sorted = @($all | Sort-Object -Property @{ Expression = { When-Of $_ }; Descending = $true })
   return @{ ok = $true; list = $sorted }
 }
 
-# The body of a Release's file through its API address, as GitHub.Download
-# fetches it: Accept octet-stream, GitHub answers 302 to its storage, and the
-# body comes from there. A hashtable with ok, body, and why when it is not ok.
-function Read-File($a) {
-  $p = Ask ([string]$a.url) 'application/octet-stream' -Body
-  if (Spent $p) { return @{ ok = $false; why = ([string]$a.name + ' was not read. ' + (Allowance)) } }
-  if (($p.code -eq 301 -or $p.code -eq 302 -or $p.code -eq 307) -and $p.location) {
-    $to = Host-Of $p.location
-    $p = Ask $p.location '' -Body
-    if ($p.code -ne 200) { return @{ ok = $false; why = ('GitHub sends ' + [string]$a.name + ' on to ' + $to + ', which answers ' + (Answer $p) + '.') } }
+# One Release by tag: from the pages already read, or one more call.
+function Release-Tagged([string]$repo, $list, [string]$tag) {
+  foreach ($r in @($list)) { if ([string]$r.tag_name -eq $tag) { return @{ ok = $true; release = $r } } }
+  $p = Ask ('https://api.github.com/repos/' + $repo + '/releases/tags/' + [Uri]::EscapeDataString($tag)) 'application/vnd.github+json' -Body
+  if ($p.code -ne 200) { return @{ ok = $false; probe = $p } }
+  try { return @{ ok = $true; release = ($p.body | ConvertFrom-Json) } } catch { return @{ ok = $false; probe = @{ code = 0; error = 'the Release was not JSON' } } }
+}
+
+# A small file of a Release (a Velopack feed), the way GitHub.Download asks:
+# its API address with Accept octet-stream, then wherever GitHub sends it on
+# to. ok is false with what was said when it did not arrive.
+function Read-Asset([string]$url) {
+  $a = Ask $url 'application/octet-stream' -Body
+  if (Spent $a) { return @{ ok = $false; why = (Allowance) } }
+  if ($a.code -eq 200) { return @{ ok = $true; body = $a.body } }
+  if (($a.code -eq 301 -or $a.code -eq 302 -or $a.code -eq 307) -and $a.location) {
+    $b = Ask $a.location '' -Body
+    if ($b.code -eq 200) { return @{ ok = $true; body = $b.body } }
+    return @{ ok = $false; why = ('GitHub sends it on to ' + (Host-Of $a.location) + ', which answers ' + (Answer $b) + '.') }
   }
-  elseif ($p.code -ne 200) { return @{ ok = $false; why = ('GitHub answers ' + (Answer $p) + ' when a launcher asks for ' + [string]$a.name + '.') } }
-  return @{ ok = $true; body = $p.body }
+  return @{ ok = $false; why = ('GitHub answers ' + (Answer $a) + '.') }
+}
+
+# The full package a Velopack feed names for its Release: of its Full
+# entries, the highest version, which is the Release's own (vpk keeps the
+# full package of the release before in the feed too; ChannelRelease in
+# VeloUpdate.cs). $null when it names none.
+function Full-Of($feed) {
+  $best = $null; $bestV = $null
+  foreach ($e in @($feed.Assets)) {
+    if ($null -eq $e) { continue }
+    if ([string]$e.Type -ne 'Full' -and [string]$e.Type -ne '1') { continue }
+    $v = $null
+    if (-not [Version]::TryParse([string]$e.Version, [ref]$v)) { continue }
+    if ($null -eq $best -or $v -gt $bestV) { $best = $e; $bestV = $v }
+  }
+  return $best
+}
+
+# The tag of the build Release that made a package of this version, the way
+# VeloRecord.TagOf names it: 1.3.N is build-1.3.N. Empty for any other.
+function Record-Tag([string]$version) {
+  $m = [regex]::Match([string]$version, '^1\.3\.(\d{1,5})$')
+  if (-not $m.Success -or [int]$m.Groups[1].Value -gt 65534) { return '' }
+  return ('build-1.3.' + [int]$m.Groups[1].Value)
 }
 
 function Fetch-One($it) {
@@ -308,7 +380,7 @@ function Fetch-One($it) {
     if ($b.code -eq 206 -or $b.code -eq 200) {
       $total = Total-Of $b.range
       if ($it.Bytes -gt 0 -and $total -gt 0 -and $total -ne $it.Bytes) {
-        Bad ($it.Name + ' is ' + $total + ' bytes at ' + $to + ' and GitHub lists it at ' + $it.Bytes + '. The launcher will fetch it and refuse it.')
+        Bad ($it.Name + ' is ' + $total + ' bytes at ' + $to + ' and GitHub lists it as ' + $it.Bytes + '. The launcher will fetch it and refuse it.')
         return
       }
       $size = ''
@@ -374,6 +446,7 @@ function Check-CollectionPage($collection, [string]$slug, [string]$record) {
   else { Ok 'the public summary and description match collection-page.json.' }
 }
 
+
 # ------------------------------------------------------------ the walk
 function Invoke-Outside {
   param(
@@ -382,102 +455,163 @@ function Invoke-Outside {
     [string]$SteamRecord,
     [string]$Collection,
     [string]$PageRecord = (Join-Path $PSScriptRoot '../../records/collection-page.json'),
-    [string[]]$Server
+    [string[]]$Server,
+    # SevenZip's Release and pins, from Read-SevenZip. $null when it could not be read.
+    $SevenZip
   )
   $script:Problems = 0
   $script:Found = New-Object 'System.Collections.Generic.List[object]'
   $script:Left = ''; $script:Reset = ''
   $script:ServerHosts = @(@($Server) | Where-Object { $_ })
+  $ch = $Branch
+  $feedName = 'releases.' + $ch + '.json'
+  $kind = $script:SetupKinds[$ch]
+  Say ('  ' + $Repo + ', the ' + $ch + ' channel') 'DarkGray'
 
-  $feedName = 'releases.' + $Branch + '.json'
-  $setupList = 'setup-files.' + $Branch + '.json'
-  $setupExe = Setup-Name $Branch
-  $api = 'https://api.github.com/repos/' + $Repo
-  Say ('  releases  ' + $api + '/releases, the ' + $Branch + ' channel') 'DarkGray'
+  # ---- the Releases
+  Head 'The Releases'
+  $channel = $null; $setupRel = $null; $setup = $null
+  # Run by Read-Releases from inside this walk, so $feedName and $kind are this
+  # walk's own.
+  $enough = {
+    param($list)
+    $a = @($list | Where-Object { Asset-Named $_ $feedName }).Count -gt 0
+    $b = @($list | Where-Object { [string]$_.tag_name -match $kind.Tag -and (Asset-Named $_ $kind.Name) }).Count -gt 0
+    return ($a -and $b)
+  }
+  $rs = $null
+  if (-not $Repo) { Bad 'no repository was named, and launcher\app\Velo.cs names none, so there are no Releases to read.' }
+  else { $rs = Read-Releases $Repo $enough }
+  if ($rs -and -not $rs.ok) {
+    $p = $rs.probe
+    if (Spent $p) { Bad ('the Releases were not read. ' + (Allowance)) }
+    elseif ($p.code -eq 404) { Bad ($Repo + ' answers a stranger with 404: it is private, or it is gone. Every launcher reads its Releases with no token, so nobody can install or update.') }
+    else { Bad ('could not list the Releases of ' + $Repo + ': ' + (Answer $p) + '. Nothing below them was checked.') }
+    $rs = $null
+  }
+  $list = @()
+  if ($rs) {
+    $list = @($rs.list)
+    Ok ($Repo + ' lists ' + $list.Count + ' published Releases to a stranger.')
+    foreach ($r in $list) { if (-not $channel -and (Asset-Named $r $feedName)) { $channel = $r } }
+    foreach ($r in $list) {
+      if ($setupRel) { break }
+      if ([string]$r.tag_name -notmatch $kind.Tag) { continue }
+      $a = Asset-Named $r $kind.Name
+      if ($null -eq $a) { continue }
+      if ([string]$a.digest -notmatch '^sha256:[0-9a-f]{64}$' -or [long]$a.size -le 0) { continue }
+      $setupRel = $r; $setup = $a
+    }
+  }
 
-  # ---- the channel's Release
-  Head 'The launcher on GitHub'
-  $rel = $null
-  if (-not $Repo) {
-    Bad 'could not read the launcher''s repository out of launcher\app\Velo.cs, so no Release was checked.'
-  } else {
-    $r = Read-Releases $api
-    if (-not $r.ok) {
-      $p = $r.probe
-      if (Spent $p) { Bad ('the Releases were not listed. ' + (Allowance)) }
-      elseif ($p.code -eq 404) { Bad ($Repo + ' answers a stranger with 404: it is private, or it is gone, and no launcher can find an update or an install there.') }
-      else { Bad ('could not list the Releases in ' + $Repo + ': ' + (Answer $p) + '. No launcher can find an update there either.') }
+  # ---- the channel's Release and its feed
+  $package = $null
+  $recordTag = ''
+  if ($rs) {
+    Head ('The ' + $ch + ' channel')
+    if (-not $channel) {
+      Bad ('no published Release carries ' + $feedName + ', so a launcher on ' + $ch + ' finds nothing to install or update to.')
     } else {
-      foreach ($x in @($r.list)) { if (File-Of $x $feedName) { $rel = $x; break } }
-      if (-not $rel) {
-        Bad ('none of the ' + @($r.list).Count + ' published Releases a stranger can see in ' + $Repo + ' carries ' + $feedName +
-             ', so no launcher on ' + $Branch + ' can find an update, and a new install has nothing to take.')
-      } else {
-        $when = ''
-        try { $when = ', published ' + ([DateTimeOffset]$rel.published_at).UtcDateTime.ToString('d MMM yyyy HH:mm', [Globalization.CultureInfo]::InvariantCulture) + ' UTC' } catch { }
-        Ok ('the ' + $Branch + ' channel is on ' + $rel.tag_name + $when + ', the newest Release that carries ' + $feedName + '.')
-      }
-    }
-  }
-
-  # ---- what its feed names
-  $fetch = @()
-  if ($rel) {
-    $feed = $null
-    $got = Read-File (File-Of $rel $feedName)
-    if (-not $got.ok) { Bad ($feedName + ' on ' + $rel.tag_name + ' cannot be read: ' + $got.why + ' No launcher on ' + $Branch + ' can check for an update.') }
-    else {
-      try { $feed = ([string]$got.body).TrimStart([char]0xFEFF) | ConvertFrom-Json } catch { $feed = $null }
-      if ($null -eq $feed -or $null -eq $feed.Assets) {
-        Bad ($feedName + ' on ' + $rel.tag_name + ' answers but is not a Velopack feed: it is not JSON, or it names no packages.')
-        $feed = $null
-      }
-    }
-    if ($feed) {
-      $full = $null
-      foreach ($e in @($feed.Assets)) {
-        if ($null -eq $e -or [string]$e.Type -ne 'Full') { continue }
-        $v = Version-Of ([string]$e.Version)
-        if ($null -eq $v) { continue }
-        if ($null -eq $full -or $v -gt (Version-Of ([string]$full.Version))) { $full = $e }
-      }
-      if (-not $full) {
-        Bad ($feedName + ' on ' + $rel.tag_name + ' names no full package, so the launcher takes nothing from it.')
-      } else {
-        $pkg = File-Of $rel ([string]$full.FileName)
-        $sha = ([string]$full.SHA256).ToLowerInvariant()
-        if (-not $pkg) {
-          Bad ($feedName + ' names ' + $full.FileName + ' (' + $full.Version + '), and ' + $rel.tag_name + ' carries no finished file of that name. The launcher will find the update and fail to fetch it.')
-        }
-        elseif ([long]$pkg.size -ne [long]$full.Size) {
-          Bad ($full.FileName + ' is ' + $pkg.size + ' bytes on ' + $rel.tag_name + ' and ' + $feedName + ' says ' + $full.Size + '. The launcher will fetch it and refuse it.')
-        }
-        elseif ((Digest-Of $pkg) -and $sha -and (Digest-Of $pkg) -ne $sha) {
-          Bad ($full.FileName + ' on ' + $rel.tag_name + ' has the sha256 ' + (Digest-Of $pkg) + ' and ' + $feedName + ' says ' + $sha + '. The launcher will fetch it and refuse it.')
-        }
+      Ok ('the newest Release with ' + $feedName + ' is ' + $channel.tag_name + '.')
+      $fa = Asset-Named $channel $feedName
+      $fu = Url-Of $fa $Repo
+      $feed = $null
+      if (-not $fu) { Bad ($feedName + ' on ' + $channel.tag_name + ' is not at one of ' + $Repo + '''s Release file addresses, and the launcher fetches nothing else.') }
+      else {
+        $got = Read-Asset $fu
+        if (-not $got.ok) { Bad ($feedName + ' on ' + $channel.tag_name + ' could not be read: ' + $got.why) }
         else {
-          Ok ($feedName + ' names launcher ' + $full.Version + ', ' + $full.FileName + ', and the Release carries it at the size' + $(if (Digest-Of $pkg) { ' and sha256' } else { '' }) + ' the feed gives.')
-          $fetch += [pscustomobject]@{ Name = $full.FileName; Url = [string]$pkg.url; Bytes = [long]$pkg.size }
+          try { $feed = ([string]$got.body).TrimStart([char]0xFEFF) | ConvertFrom-Json } catch { $feed = $null }
+          if ($null -eq $feed -or $null -eq $feed.Assets) { Bad ($feedName + ' on ' + $channel.tag_name + ' is not a Velopack feed, so no launcher can read it.'); $feed = $null }
+        }
+      }
+      if ($feed) {
+        $full = Full-Of $feed
+        if (-not $full) { Bad ($feedName + ' on ' + $channel.tag_name + ' names no full package, so a new install has nothing to take.') }
+        else {
+          $pa = Asset-Named $channel ([string]$full.FileName)
+          if (-not $pa) { Bad ($feedName + ' on ' + $channel.tag_name + ' names ' + $full.FileName + ', which that Release does not carry as a finished upload.') }
+          elseif ([long]$full.Size -gt 0 -and [long]$pa.size -ne [long]$full.Size) { Bad ($full.FileName + ' on ' + $channel.tag_name + ' is ' + $pa.size + ' bytes and the feed says ' + $full.Size + '. Velopack will fetch it and refuse it.') }
+          else {
+            Ok ('it names the full package ' + $full.FileName + ', version ' + $full.Version + ', which the Release carries.')
+            $pu = Url-Of $pa $Repo
+            if (-not $pu) { Bad ($full.FileName + ' is not at one of ' + $Repo + '''s Release file addresses, and the launcher fetches nothing else.') }
+            else { $package = [pscustomobject]@{ Name = $full.FileName; Url = $pu; Bytes = [long]$pa.size } }
+          }
+          $recordTag = Record-Tag ([string]$full.Version)
+          if (-not $recordTag) { Bad ('the package''s version, ' + $full.Version + ', is not one a Thornswood release makes, so the launcher has no signed record to hold it to.') }
         }
       }
     }
-    if (File-Of $rel $setupList) { Ok ($rel.tag_name + ' carries ' + $setupList + ', the files a first start reads beside Game.') }
-    else { Bad ($rel.tag_name + ' carries no ' + $setupList + ', so a launcher that takes it cannot check the files a first start reads, and refuses it.') }
-    $exe = File-Of $rel $setupExe
-    if ($exe) {
-      Ok ($rel.tag_name + ' carries ' + $setupExe + ', the installer a new person downloads.')
-      $fetch += [pscustomobject]@{ Name = $setupExe; Url = [string]$exe.url; Bytes = [long]$exe.size }
-    }
-    else { Bad ($rel.tag_name + ' carries no ' + $setupExe + ', so nobody new can install from the ' + $Branch + ' channel.') }
   }
 
-  # ---- the bytes, for what a launcher and a new person fetch
-  Head 'The downloads'
-  foreach ($it in $fetch) {
-    if (On-Server $it.Url) { Skip ($it.Name + ' is on the server, which this does not contact.'); continue }
-    Fetch-One $it
+  # ---- the signed record and its lists
+  if ($recordTag) {
+    Head 'The signed record'
+    $rec = Release-Tagged $Repo $list $recordTag
+    if (-not $rec.ok) {
+      if (Spent $rec.probe) { Bad ('the Release ' + $recordTag + ' was not read. ' + (Allowance)) }
+      else { Bad ('the Release ' + $recordTag + ', which made the package, answers ' + (Answer $rec.probe) + '. The launcher holds the package to its record, so it refuses it.') }
+    } else {
+      $want = @('manifest.json', 'manifest.cat', 'game-files.json', 'collection-modlist.wabbajack')
+      if ($ch -ne 'main') { $want += ('setup-files.' + $ch + '.json') }
+      $gone = @($want | Where-Object { -not (Asset-Named $rec.release $_) })
+      if ($gone.Count) { Bad ($recordTag + ' does not carry ' + ($gone -join ', ') + ', which the launcher reads from it on the first start.') }
+      else { Ok ($recordTag + ' carries ' + ($want -join ', ') + '.') }
+      if ($ch -eq 'main') {
+        $mainTag = 'main-' + $recordTag
+        $setupList = 'setup-files.main.json'
+        $mr = Release-Tagged $Repo $list $mainTag
+        if (-not $mr.ok) {
+          if (Spent $mr.probe) { Bad ('the Release ' + $mainTag + ' was not read. ' + (Allowance)) }
+          else { Bad ('the Release ' + $mainTag + ' answers ' + (Answer $mr.probe) + ', and a main launcher reads ' + $setupList + ' from it.') }
+        }
+        elseif (-not (Asset-Named $mr.release $setupList)) { Bad ($mainTag + ' does not carry ' + $setupList + ', which a main launcher reads from it on the first start.') }
+        else { Ok ($mainTag + ' carries ' + $setupList + '.') }
+      }
+    }
   }
-  if ($fetch.Count -eq 0) { Skip 'nothing to download: nothing above could be found to fetch.' }
+
+  # ---- the setup program the Downloads page offers
+  if ($rs) {
+    Head 'The setup program'
+    if (-not $setup) { Bad ('no published Release of the ' + $ch + ' kind carries ' + $kind.Name + ' with GitHub''s sha256, so the Downloads page has no installer to offer.') }
+    else { Ok ($kind.Name + ' is on ' + $setupRel.tag_name + ', ' + $setup.size + ' bytes.') }
+  }
+
+  # ---- the bytes, for the two things a new install downloads first
+  if ($rs) {
+    Head 'The downloads'
+    $tried = 0
+    if ($package) { $tried++; Fetch-One $package }
+    if ($setup) {
+      $su = Url-Of $setup $Repo
+      if (-not $su) { Bad ($kind.Name + ' is not at one of ' + $Repo + '''s Release file addresses.') }
+      else { $tried++; Fetch-One ([pscustomobject]@{ Name = $kind.Name; Url = $su; Bytes = [long]$setup.size }) }
+    }
+    if ($tried -eq 0) { Skip 'nothing to download: every file above was already wrong or could not be found.' }
+  }
+
+  # ---- 7-Zip, which the modlist install takes from its own Release
+  Head '7-Zip'
+  if ($null -eq $SevenZip) { Bad 'could not read which 7-Zip Release launcher\app\ModlistFetch.cs pins, so it was not checked.' }
+  else {
+    $z = Release-Tagged $SevenZip.Repo @() $SevenZip.Tag
+    if (-not $z.ok) {
+      if (Spent $z.probe) { Bad ('7-Zip ' + $SevenZip.Tag + ' was not read. ' + (Allowance)) }
+      else { Bad ('7-Zip''s Release ' + $SevenZip.Tag + ' in ' + $SevenZip.Repo + ' answers ' + (Answer $z.probe) + ', and the modlist install takes 7-Zip from it.') }
+    } else {
+      foreach ($pin in @($SevenZip.Pins)) {
+        $a = Asset-Named $z.release $pin.Name
+        if (-not $a) { Bad ('7-Zip''s Release ' + $SevenZip.Tag + ' has no ' + $pin.Name + ', which the modlist install downloads.'); continue }
+        if ([long]$a.size -ne [long]$pin.Size) { Bad ($pin.Name + ' on 7-Zip''s Release ' + $SevenZip.Tag + ' is ' + $a.size + ' bytes and the launcher pins ' + $pin.Size + ', so it refuses it.'); continue }
+        $u = Url-Of $a $SevenZip.Repo
+        if (-not $u) { Bad ($pin.Name + ' is not at one of ' + $SevenZip.Repo + '''s Release file addresses.'); continue }
+        Fetch-One ([pscustomobject]@{ Name = ('7-Zip''s ' + $pin.Name); Url = $u; Bytes = [long]$pin.Size })
+      }
+    }
+  }
+
   # ---- Steam, which no Release names
   Head 'Steam'
   Check-Steam $SteamRecord
@@ -530,17 +664,18 @@ function Invoke-Outside {
 }
 
 # Dot-sourced by tests\test-check-outside.ps1, which wants the functions and
-# not a run against the real feed.
+# not a run against the real Releases.
 if ($MyInvocation.InvocationName -eq '.') { return }
 
 $d = Read-Defaults (Join-Path $Here '..\..\launcher\app\Config.cs')
-if (-not $Repo) { $Repo = $d.Repo }
+if (-not $Repo) { $Repo = Read-VeloRepo (Join-Path $Here '..\..\launcher\app\Velo.cs') }
 if (-not $SteamRecord) { $SteamRecord = Join-Path $Here '..\..\records\steam-build.json' }
+$sevenZip = Read-SevenZip (Join-Path $Here '..\..\launcher\app\ModlistFetch.cs')
 
 Write-Host ''
 Write-Host '  THORNSWOOD  -  what a first install needs that we do not run' -ForegroundColor White
 
 $problems = Invoke-Outside -Repo $Repo -Branch $Branch -SteamRecord $SteamRecord `
-  -Collection $d.Collection -Server @($d.SiteHost, $d.ServerAddress)
+  -Collection $d.Collection -Server @($d.SiteHost, $d.ServerAddress) -SevenZip $sevenZip
 if ($problems -gt 0) { exit 1 }
 exit 0

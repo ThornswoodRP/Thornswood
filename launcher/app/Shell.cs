@@ -2216,12 +2216,7 @@ namespace Thornswood
         {
             if (shot == null || shot.Image == null) return;
             if (galleryImage != null)
-            {
-                galleryImage.Stretch = Stretch.UniformToFill;
-                galleryImage.HorizontalAlignment = HorizontalAlignment.Stretch;
-                galleryImage.VerticalAlignment = VerticalAlignment.Stretch;
                 galleryImage.Source = shot.Image;
-            }
             if (galleryBy != null)
                 galleryBy.Text = (shot.By != null && shot.By.Length > 0)
                     ? "By " + shot.By
@@ -2897,10 +2892,11 @@ namespace Thornswood
                 if (unsure && (collectionNoteUp || !updateBar.IsVisible))
                 {
                     txtUpdateTitle.Text = "Your mods could not be confirmed";
-                    txtUpdateNote.Text =
-                        "The launcher could not read which revision of the Thornswood collection " +
-                        "Vortex has installed. If you have not installed it, or are not sure, open " +
-                        "the collection and let Vortex install or update it. Play is not held for this.";
+                    txtUpdateNote.Text = Checks.CollectionStateLocked
+                        ? "Vortex is open and holding its database file, so the launcher cannot read which revision of the Thornswood collection is installed yet. Close Vortex so the launcher can confirm your mods (if you have not installed the collection yet, open it and install it first). Play is not held for this."
+                        : "The launcher could not read which revision of the Thornswood collection " +
+                          "Vortex has installed. If you have not installed it, or are not sure, open " +
+                          "the collection and let Vortex install or update it. Play is not held for this.";
                     InstallLabel(CollectionButtonText(collectionRevision));
                     btnInstallNow.IsEnabled = true;
                     updateBar.IsVisible = true;

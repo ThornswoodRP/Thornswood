@@ -35,9 +35,8 @@ so switching back to your usual profile and running Purge Mods leaves your own
 Skyrim the way it was.
 
 1. From the [Downloads](/downloads) page take the installer. One file. Run it.
-   It fetches Thornswood's own content while you watch, about half a gigabyte,
-   and puts the launcher, the script extender and Thornswood's content into
-   your Skyrim.
+   It fetches Thornswood's own content while you watch, and puts the launcher,
+   the script extender and Thornswood's content into your Skyrim.
 2. Open Thornswood from the desktop shortcut. If your Skyrim is newer than
    1.6.1170, which most copies are, a card on the front page says so. Press
    **Downgrade** and Steam downloads that build under your own account. It is
@@ -166,7 +165,8 @@ is handed over at the moment its pick is made.
 
 These are the keys a fresh install has. Every one is changed in the game, on
 **Settings** at the foot of the help panel and of the K, P and J panels: press
-Change beside it, then the key you want. It takes effect at once.
+Change beside it, then the key you want. It takes effect at once. Its Screen
+and chat page has the text size too, which draws every panel bigger.
 
 - **Enter** opens the chat, and **/** opens it with the slash already typed.
 - **K** your character panel, **P** your friends and party, **J** your journals.
@@ -216,7 +216,8 @@ they accept.
 
 If you are a Tailor, carry a bottle of water and what the dye needs, press
 **E** on the cooking spot, and stay by the fire until the dye is done. Walk
-away before then and nothing is made or used. The dye goes into your pack,
+away before then and nothing is made or used. Logging out does not lose it:
+come back by the fire once it is done and the dye is made. The dye goes into your pack,
 under its own name. Anyone who is not a Haberdasher or Liverywright and
 tries it is turned away and keeps everything they carry. They are told:
 "Steeping hair dye is work for a Haberdasher or Liverywright. Nothing was

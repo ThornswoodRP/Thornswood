@@ -4,20 +4,16 @@
       pwsh -NoProfile -File .\tests\test-check-outside.ps1
 
   Check-Outside.ps1 walks what a first install needs that this project does
-  not run: the launcher's Releases on GitHub, the package and the installer
-  the channel's Release carries, the downloads, Steam's public build and the
-  Nexus collection. Nothing watched any of it before.
+  not run: this repository's Releases as GitHub serves them to a stranger
+  (the channel's Velopack feed, its package, the signed record's files, the
+  setup program), the 7-Zip Release the modlist install takes, Steam's public
+  build and the Nexus collection.
 
-  MEASURED 27 NOVEMBER 2026, from a cloud session. main was on
-  main-build-1.3.128: releases.main.json named
-  Thornswood-1.3.128-main-full.nupkg at 102,164,205 bytes, the Release carried
-  it at that size and sha256 with setup-files.main.json and
-  Thornswood-Setup.exe (109,897,200 bytes), and both answered 302 to
-  release-assets.githubusercontent.com and then their first byte. dev was on
-  build-1.3.135 the same way, with Thornswood-Dev-Setup.exe. Until then the
-  script walked the site's version.json and the AllowedHosts list in
-  Updater.cs, neither of which a launcher has read since #5796, so it and
-  this harness were red on every run (#7114).
+  Since #5796 a launcher reads its channel's Releases through GitHub's API
+  itself (launcher\app\Velo*.cs, GitHub.cs) and no version.json at all, so
+  #7232 moved the walk off the feed and its AllowedHosts and onto the
+  Releases. A Nexus collection page answers a bare request with 403; from
+  #1064 the check asks Nexus GraphQL instead.
 
   These drive the real walk, dot-sourced out of the shipped script, with the
   one function that touches the network (Probe) replaced by answers from a
@@ -70,10 +66,11 @@ function Probe([string]$url, [string]$accept = '', [switch]$Body, [switch]$First
 }
 
 $A = 'Owner/Public'
-$Repos  = 'https://api.github.com/repos/Owner/Public'
-function Api([string]$id) { return ($Repos + '/releases/assets/' + $id) }
-$List1  = $Repos + '/releases?per_page=100'
-$List2  = 'https://api.github.com/repositories/42/releases?per_page=100&page=2'
+$Z = 'ip7z/7zip'
+function Api([string]$repo, [string]$id) { return ('https://api.github.com/repos/' + $repo + '/releases/assets/' + $id) }
+$ListA1 = 'https://api.github.com/repos/Owner/Public/releases?per_page=100'
+$ListA2 = 'https://api.github.com/repositories/42/releases?per_page=100&page=2'
+function TagUrl([string]$repo, [string]$tag) { return ('https://api.github.com/repos/' + $repo + '/releases/tags/' + $tag) }
 $Steam  = 'https://api.steamcmd.net/v1/info/489830'
 $Nexus  = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/abc123'
 $Gql    = 'https://api.nexusmods.com/v2/graphql'
@@ -87,71 +84,70 @@ function NexusJson([string]$name, $rev, [hashtable]$text = @{ summary = $summary
 }
 $Signed = '?sp=r&sv=2018&jwt=SECRETJWTSIGNATURE'
 function Cdn([string]$id) { return ('https://release-assets.githubusercontent.com/github-production-release-asset/1/' + $id + $Signed) }
-$ShaPkg = ('ab' * 32)
+$Digest = 'sha256:' + ('ab' * 32)
 
-# A file of a Release as GitHub's list gives it.
-function File([string]$id, [string]$name, [long]$size, [string]$sha = '', [string]$state = 'uploaded', [string]$url = '') {
-  $f = [ordered]@{ id = [long]$id; url = $(if ($url) { $url } else { Api $id }); name = $name; size = $size; state = $state }
-  if ($sha) { $f.digest = 'sha256:' + $sha }
-  return $f
+# One asset of a Release, as GitHub lists it.
+function File([string]$repo, [string]$id, [string]$name, [long]$size = 10, [string]$state = 'uploaded', [string]$digest = $Digest) {
+  return [ordered]@{ id = [long]$id; name = $name; state = $state; size = $size; digest = $digest; url = (Api $repo $id) }
 }
-function Rel([string]$tag, [string]$at, $files, [bool]$pre = $false, [bool]$draft = $false) {
-  $r = [ordered]@{ tag_name = $tag; draft = $draft; prerelease = $pre; published_at = $(if ($draft) { $null } else { $at }); assets = @($files) }
-  return $r
+function Rel([string]$tag, [string]$when, $files, [bool]$pre = $false) {
+  return [ordered]@{ tag_name = $tag; draft = $false; prerelease = $pre; published_at = $when; assets = @($files) }
 }
 function ListJson($rels) { return (ConvertTo-Json -InputObject @($rels) -Depth 8) }
-# A Velopack feed: each entry "version:type:file:size:sha".
-function FeedJson([string[]]$entries) {
-  $as = @()
-  foreach ($e in $entries) {
-    $b = $e -split ':'
-    $as += [ordered]@{ PackageId = 'Thornswood'; Version = $b[0]; Type = $b[1]; FileName = $b[2]; SHA256 = $b[4].ToUpperInvariant(); Size = [long]$b[3] }
-  }
-  return (ConvertTo-Json -InputObject ([ordered]@{ Assets = @($as) }) -Depth 6)
+# A Velopack feed: the full package of the release before is kept in it too.
+function FeedJson([long]$size = 3000, [string]$version = '1.3.50') {
+  $f = [ordered]@{ Assets = @(
+    [ordered]@{ PackageId = 'Thornswood'; Version = '1.3.49'; Type = 'Full'; FileName = 'Thornswood-1.3.49-full.nupkg'; Size = 2900 },
+    [ordered]@{ PackageId = 'Thornswood'; Version = $version; Type = 'Full'; FileName = ('Thornswood-' + $version + '-full.nupkg'); Size = $size },
+    [ordered]@{ PackageId = 'Thornswood'; Version = $version; Type = 'Delta'; FileName = ('Thornswood-' + $version + '-delta.nupkg'); Size = 40 }) }
+  return (ConvertTo-Json -InputObject $f -Depth 6)
 }
 function SteamJson([string]$build) {
   return ('{"data":{"489830":{"depots":{"branches":{"public":{"buildid":"' + $build + '","timeupdated":"1787839209"}}}}},"status":"success"}')
 }
 $gh = @{ left = '55'; reset = '1790000000' }
 
-# The main channel's Release, its files as they should be.
-function MainFiles {
-  return @(
-    (File '10' 'releases.main.json' 300),
-    (File '11' 'Thornswood-1.3.128-main-full.nupkg' 1234 $ShaPkg),
-    (File '12' 'setup-files.main.json' 50),
-    (File '13' 'Thornswood-Setup.exe' 5000))
+# The Releases as a good main channel has them: main-build-1.3.50 serves the
+# feed, the package, the setup list and the setup program; build-1.3.50 is
+# the signed record.
+function Record-Files([string[]]$leave = @()) {
+  $all = @((File $A '1' 'manifest.json'), (File $A '2' 'manifest.cat'), (File $A '3' 'game-files.json'), (File $A '4' 'collection-modlist.wabbajack'), (File $A '5' 'setup-files.dev.json'))
+  return @($all | Where-Object { $leave -notcontains $_.name })
 }
-$MainFeed = FeedJson @(('1.3.127:Full:Thornswood-1.3.127-main-full.nupkg:999:' + ('cd' * 32)), ('1.3.128:Full:Thornswood-1.3.128-main-full.nupkg:1234:' + $ShaPkg))
+function Main-Files([string[]]$leave = @(), [long]$pkgSize = 3000, [string]$setupDigest = $Digest) {
+  $all = @(
+    (File $A '10' 'releases.main.json' 400),
+    (File $A '11' 'Thornswood-1.3.50-full.nupkg' $pkgSize),
+    (File $A '12' 'setup-files.main.json'),
+    (File $A '21' 'Thornswood-Setup.exe' 5000 'uploaded' $setupDigest))
+  return @($all | Where-Object { $leave -notcontains $_.name })
+}
+function List-Of($main = (Main-Files), $record = (Record-Files)) {
+  return @(
+    (Rel 'main-build-1.3.50' '2026-11-21T03:00:00Z' $main),
+    (Rel 'build-1.3.50' '2026-11-20T03:00:00Z' $record $true),
+    (Rel 'main-build-1.3.49' '2026-11-10T03:00:00Z' @((File $A '90' 'releases.main.json'), (File $A '91' 'Thornswood-Setup.exe' 4000))))
+}
+function Download([string]$id, [long]$size) {
+  Serve (Api $A $id) 302 '' @{ location = (Cdn $id); left = '52' }
+  Serve (Cdn $id) 206 '' @{ range = ('bytes 0-0/' + $size) }
+}
 
-# Everything answering the way it should. Page one: a draft carrying main's
-# feed (no stranger sees it, and it is never taken), dev's newer Release,
-# main's Release, and a Release that carries no feed at all. Page two: an
-# older main Release.
-function Clean([string]$feed = $MainFeed) {
+# Everything answering the way it should.
+function Clean {
   $script:Served = @{}
-  $page1 = @(
-    (Rel 'main-build-9.9.9' '' @((File '90' 'releases.main.json' 300)) $false $true),
-    (Rel 'build-1.3.135' '2026-11-27T00:42:32Z' @((File '20' 'releases.dev.json' 300), (File '21' 'Thornswood-1.3.135-dev-full.nupkg' 777 $ShaPkg), (File '22' 'setup-files.dev.json' 50), (File '23' 'Thornswood-Dev-Setup.exe' 6000)) $true),
-    (Rel 'main-build-1.3.128' '2026-11-26T21:07:01Z' (MainFiles)),
-    (Rel 'content-dev-abc' '2026-11-26T22:00:00Z' @((File '30' 'Thornswood-Content.esp' 10))))
-  Serve $List1 200 (ListJson $page1) @{ left = '54'; reset = '1790000000'; link = ('<' + $List2 + '>; rel="next", <' + $List2 + '>; rel="last"') }
-  Serve $List2 200 (ListJson @((Rel 'main-build-1.3.100' '2026-11-10T10:00:00Z' @((File '40' 'releases.main.json' 300))))) @{ left = '53'; reset = '1790000000'; link = ('<' + $List1 + '>; rel="prev"') }
-  Serve (Api '10') 302 '' @{ location = (Cdn '10'); left = '52' }
-  Serve (Cdn '10') 200 $feed
-  Serve (Api '20') 302 '' @{ location = (Cdn '20') }
-  Serve (Cdn '20') 200 (FeedJson @(('1.3.135:Full:Thornswood-1.3.135-dev-full.nupkg:777:' + $ShaPkg)))
-  foreach ($pair in @(@('11', '1234'), @('13', '5000'), @('21', '777'), @('23', '6000'))) {
-    Serve (Api $pair[0]) 302 '' @{ location = (Cdn $pair[0]); left = '51' }
+  Serve $ListA1 200 (ListJson (List-Of)) @{ left = '54'; reset = '1790000000'; link = ('<' + $ListA2 + '>; rel="next"') }
+  Serve (Api $A '10') 302 '' @{ location = (Cdn '10'); left = '53' }
+  Serve (Cdn '10') 200 (FeedJson)
+  Download '11' 3000
+  Download '21' 5000
+  Serve (TagUrl $Z '25.01') 200 (ConvertTo-Json -Depth 6 -InputObject (Rel '25.01' '2025-08-03T00:00:00Z' @((File $Z '31' '7zr.exe' 601088), (File $Z '32' '7z2501-x64.exe' 1643509)))) $gh
+  foreach ($pair in @(@('31', '601088'), @('32', '1643509'))) {
+    Serve (Api $Z $pair[0]) 302 '' @{ location = (Cdn $pair[0]) }
     Serve (Cdn $pair[0]) 206 '' @{ range = ('bytes 0-0/' + $pair[1]) }
   }
   Serve $Steam 200 (SteamJson '100')
   Serve $Gql 200 (NexusJson 'Thornswood' 1)
-}
-# Main's Release again, with its files as given.
-function MainWith($files) {
-  $page1 = @((Rel 'main-build-1.3.128' '2026-11-26T21:07:01Z' $files))
-  Serve $List1 200 (ListJson $page1) $gh
 }
 
 $root = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-outside-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -161,11 +157,12 @@ $record = Join-Path $root 'steam-build.json'
 $pageRecord = Join-Path $root 'collection-page.json'
 $page = @{ version = 1; collection = 'abc123'; revision = 1; summary = 'Try [[SkyUI|12604]].'; description = $description; installInstructions = ''; notSaid = @() }
 [IO.File]::WriteAllText($pageRecord, (ConvertTo-Json -InputObject $page))
+$SevenZip = Read-SevenZip (Join-Path $RepoRoot 'launcher\app\ModlistFetch.cs')
 
-function Run([string]$branch = 'main', [string]$steamRecord = $record, [string]$collection = $Nexus, [string]$repo = $A) {
+function Run([string]$branch = 'main', [string]$steamRecord = $record, [string]$collection = $Nexus, $sevenZip = $SevenZip, [string]$repo = $A) {
   $script:Asked.Clear()
   $all = @(Invoke-Outside -Repo $repo -Branch $branch -SteamRecord $steamRecord `
-             -Collection $collection -PageRecord $pageRecord -Server @('thornswood.net', '192.0.2.99') 6>&1)
+             -Collection $collection -PageRecord $pageRecord -Server @('thornswood.net', '192.0.2.99') -SevenZip $sevenZip 6>&1)
   $n = @($all | Where-Object { $_ -is [int] }) | Select-Object -Last 1
   $text = (@($all | Where-Object { $_ -is [Management.Automation.InformationRecord] } | ForEach-Object { [string]$_.MessageData }) -join "`n")
   return [pscustomobject]@{
@@ -180,36 +177,37 @@ function Run([string]$branch = 'main', [string]$steamRecord = $record, [string]$
 }
 function Has($list, [string]$like) { return (@($list | Where-Object { $_ -like $like }).Count -gt 0) }
 function AskedFor($r, [string]$url) { return (@($r.Asked | Where-Object { $_.Url -eq $url }).Count -gt 0) }
+function Relist($rels, [hashtable]$more = @{ left = '54'; reset = '1790000000' }) { Serve $ListA1 200 (ListJson $rels) $more }
 
 try {
   # ---- the files it reads out of the repository ------------------------------
+  Yes 'the repository is read out of the real Velo.cs' ((Read-VeloRepo (Join-Path $RepoRoot 'launcher\app\Velo.cs')) -eq 'ThornswoodRP/Thornswood')
+  Yes 'the 7-Zip Release and both its pins are read out of the real ModlistFetch.cs' ($null -ne $SevenZip -and $SevenZip.Repo -eq $Z -and @($SevenZip.Pins).Count -eq 2 -and @($SevenZip.Pins | Where-Object { $_.Size -gt 0 }).Count -eq 2)
   $d = Read-Defaults (Join-Path $RepoRoot 'launcher\app\Config.cs')
-  Yes 'the launcher''s repository is read out of the real Velo.cs' ($d.Repo -eq 'ThornswoodRP/Thornswood')
   Yes 'the collection address is read out of the real Config.cs' ($d.Collection -like 'https://*nexusmods.com/*')
   Yes 'and the site, so it can be kept off it' ($d.SiteHost -eq 'thornswood.net')
   $real = [IO.File]::ReadAllText((Join-Path $RepoRoot 'records\steam-build.json')) | ConvertFrom-Json
   Yes 'records\steam-build.json records app 489830 and a build number' ($real.appId -eq 489830 -and ([string]$real.publicBuildId) -match '^\d+$')
-  $merge = [IO.File]::ReadAllText((Join-Path $RepoRoot '.github\workflows\merge-release.yml'))
-  Yes 'the installers it looks for are the ones merge-release.yml publishes' (
-    $merge.Contains("'Thornswood-Dev-Setup.exe'") -and $merge.Contains("'Thornswood-Setup.exe'") -and (Setup-Name 'dev') -eq 'Thornswood-Dev-Setup.exe' -and (Setup-Name 'main') -eq 'Thornswood-Setup.exe')
-  $velo = [IO.File]::ReadAllText((Join-Path $RepoRoot 'launcher\app\VeloUpdate.cs'))
-  Yes 'and the feed is the one the launcher reads, releases.<channel>.json' ($velo.Contains('feedName = "releases." + channel + ".json"'))
+  Yes 'the setup kinds are the ones site\lib\feed.js offers' ((Get-Content -Raw (Join-Path $RepoRoot 'site\lib\feed.js')).Contains("'Thornswood-Setup.exe'") -and (Get-Content -Raw (Join-Path $RepoRoot 'site\lib\feed.js')).Contains("'Thornswood-Dev-Setup.exe'"))
 
   # ---- everything as it should be ------------------------------------------
   Clean
   $r = Run
   Yes 'with nothing wrong it finds nothing, so it can exit 0' ($r.N -eq 0 -and $r.Bad.Count -eq 0)
-  Yes 'the main channel is the newest published Release with main''s feed, not dev''s newer one nor a draft' (Has $r.Ok 'the main channel is on main-build-1.3.128, published 26 Nov 2026 21:07 UTC*')
-  Yes 'the second page of the list is followed, as the launcher reads up to five' (AskedFor $r $List2)
-  Yes 'the feed is read the way the launcher reads it, its API address with Accept octet-stream' (@($r.Asked | Where-Object { $_.Url -eq (Api '10') -and $_.Accept -eq 'application/octet-stream' }).Count -eq 1)
-  Yes 'of the two full packages a feed names, the highest numbered is the one checked' (Has $r.Ok 'releases.main.json names launcher 1.3.128, Thornswood-1.3.128-main-full.nupkg, and the Release carries it at the size and sha256 the feed gives.')
-  Yes 'the files a first start reads and the installer are found' ((Has $r.Ok '*carries setup-files.main.json*') -and (Has $r.Ok '*carries Thornswood-Setup.exe*'))
-  Yes 'the package is asked for with Accept octet-stream, then only the first byte of where GitHub sends it' (
-    (@($r.Asked | Where-Object { $_.Url -eq (Api '11') -and $_.Accept -eq 'application/octet-stream' }).Count -eq 1) -and (@($r.Asked | Where-Object { $_.Url -eq (Cdn '11') -and $_.FirstByte }).Count -eq 1))
-  Yes 'and the installer the same way' (@($r.Asked | Where-Object { $_.Url -eq (Cdn '13') -and $_.FirstByte }).Count -eq 1)
-  Yes 'nothing of dev''s Release, the draft or an older Release is fetched' (-not ((AskedFor $r (Api '20')) -or (AskedFor $r (Api '90')) -or (AskedFor $r (Api '40')) -or (AskedFor $r (Api '21'))))
-  $apiCalls = @($r.Asked | Where-Object { $_.Url -like 'https://api.github.com/*' }).Count
-  Yes ('the whole walk costs ' + $apiCalls + ' of a stranger''s sixty GitHub API calls') ($apiCalls -le 5)
+  Yes 'the channel is the newest Release with its feed' (Has $r.Ok 'the newest Release with releases.main.json is main-build-1.3.50.')
+  Yes 'the feed is asked for the way the launcher asks, Accept octet-stream' (@($r.Asked | Where-Object { $_.Url -eq (Api $A '10') -and $_.Accept -eq 'application/octet-stream' }).Count -eq 1)
+  Yes 'and read from where GitHub sends it' (AskedFor $r (Cdn '10'))
+  Yes 'the full package is the highest version the feed names, not the one before' (Has $r.Ok '*full package Thornswood-1.3.50-full.nupkg, version 1.3.50*')
+  Yes 'the signed record is the build Release that made it' (Has $r.Ok 'build-1.3.50 carries manifest.json, manifest.cat, game-files.json, collection-modlist.wabbajack.')
+  Yes 'main''s setup list is read off main''s Release' (Has $r.Ok 'main-build-1.3.50 carries setup-files.main.json.')
+  Yes 'the setup program is the newest of the main kind' (Has $r.Ok 'Thornswood-Setup.exe is on main-build-1.3.50, 5000 bytes.')
+  Yes 'the package is asked for with Accept octet-stream, then only its first byte' ((@($r.Asked | Where-Object { $_.Url -eq (Api $A '11') -and $_.Accept -eq 'application/octet-stream' }).Count -eq 1) -and (@($r.Asked | Where-Object { $_.Url -eq (Cdn '11') -and $_.FirstByte }).Count -eq 1))
+  Yes 'the setup program downloads too' (Has $r.Ok 'Thornswood-Setup.exe downloads: GitHub sends it on to release-assets.githubusercontent.com, 5000 bytes.')
+  Yes 'both 7-Zip files download at their pinned size' ((Has $r.Ok '7-Zip''s 7zr.exe downloads*601088 bytes.') -and (Has $r.Ok '7-Zip''s 7z2501-x64.exe downloads*1643509 bytes.'))
+  Yes 'a record file is not downloaded, the listing already covers it' (-not (AskedFor $r (Api $A '1')))
+  Yes 'one page of Releases was enough, so the second is not asked' (-not (AskedFor $r $ListA2))
+  Yes 'the record is found in the listing, not asked for again' (-not (AskedFor $r (TagUrl $A 'build-1.3.50')))
+  Yes 'no version.json is asked for anywhere' (@($r.Asked | Where-Object { $_.Url -like '*version.json*' }).Count -eq 0)
   Yes 'the Steam build matches the record' (Has $r.Ok "Steam's public build is still 100, as recorded 2026-09-24.")
   Yes 'Nexus GraphQL found reports name and revision' (Has $r.Ok 'the collection "Thornswood" is there, revision 1.')
   Yes 'Nexus is asked by anonymous GraphQL POST, not the collection page' (@($r.Asked | Where-Object { $_.Url -eq $Gql -and $_.Method -eq 'POST' -and $_.PostBody -like '*abc123*skyrimspecialedition*' }).Count -eq 1)
@@ -218,117 +216,161 @@ try {
   Yes 'the signed download address is never printed' (($r.Text + ($r.Ok -join ' ')) -notmatch 'SECRETJWT|jwt=')
   Yes 'only its host is' ($r.Text -match 'release-assets\.githubusercontent\.com')
 
+  # ---- the budget: a stranger gets sixty calls an hour ----------------------
+  $apiCalls = @($r.Asked | Where-Object { $_.Url -like 'https://api.github.com/*' }).Count
+  Yes ('a clean walk costs ' + $apiCalls + ' GitHub API calls of the sixty') ($apiCalls -le 7)
+
   # ---- the dev channel -------------------------------------------------------
   Clean
+  $devFiles = @(Record-Files) + @((File $A '40' 'releases.dev.json' 400), (File $A '41' 'Thornswood-1.3.50-full.nupkg' 3000), (File $A '42' 'Thornswood-Dev-Setup.exe' 6000))
+  Relist @((Rel 'build-1.3.50' '2026-11-20T03:00:00Z' $devFiles $true), (Rel 'main-build-1.3.49' '2026-11-10T03:00:00Z' (Main-Files)))
+  Serve (Api $A '40') 302 '' @{ location = (Cdn '40') }
+  Serve (Cdn '40') 200 (FeedJson)
+  Download '41' 3000
+  Download '42' 6000
   $r = Run 'dev'
-  Yes 'the dev channel takes dev''s Release, a prerelease, and dev''s installer' ($r.N -eq 0 -and (Has $r.Ok 'the dev channel is on build-1.3.135*') -and (Has $r.Ok '*carries Thornswood-Dev-Setup.exe*'))
-  Yes 'and fetches its package, not main''s' ((AskedFor $r (Api '21')) -and -not (AskedFor $r (Api '11')))
+  Yes 'the dev channel reads its own feed, record and setup list' ($r.N -eq 0 -and (Has $r.Ok 'the newest Release with releases.dev.json is build-1.3.50.') -and (Has $r.Ok 'build-1.3.50 carries *setup-files.dev.json.'))
+  Yes 'and offers the dev setup program off a build Release' (Has $r.Ok 'Thornswood-Dev-Setup.exe is on build-1.3.50, 6000 bytes.')
+  Yes 'a dev walk asks for no main- Release' (@($r.Asked | Where-Object { $_.Url -like '*/releases/tags/main-*' }).Count -eq 0)
 
-  # ---- the newest by when it was published, wherever it is on the list --------
+  # ---- paging: what is not on the first page is on the next -----------------
   Clean
-  Serve $List2 200 (ListJson @((Rel 'main-build-1.3.129' '2026-11-27T01:00:00Z' (MainFiles)))) $gh
+  Relist @((Rel 'main-build-1.3.50' '2026-11-21T03:00:00Z' (Main-Files @('Thornswood-Setup.exe')))) @{ left = '54'; link = ('<' + $ListA2 + '>; rel="next"') }
+  Serve $ListA2 200 (ListJson @((Rel 'build-1.3.50' '2026-11-20T03:00:00Z' (Record-Files) $true), (Rel 'main-build-1.3.49' '2026-11-10T03:00:00Z' @((File $A '91' 'Thornswood-Setup.exe' 4000))))) @{ left = '53' }
+  Download '91' 4000
   $r = Run
-  Yes 'a Release published later on the second page is the channel''s, as the launcher sorts them' (Has $r.Ok 'the main channel is on main-build-1.3.129*')
-
-  # ---- the list itself ---------------------------------------------------------
-  Clean
-  Serve $List1 404 '{"message":"Not Found"}' $gh
-  $r = Run
-  Yes 'a repository a stranger gets 404 for is wrong, and said' ($r.N -ge 1 -and (Has $r.Bad 'Owner/Public answers a stranger with 404*'))
-  Yes 'and nothing else of GitHub is asked' (@($r.Asked | Where-Object { $_.Url -like 'https://api.github.com/*' }).Count -eq 1)
-  Yes 'Steam is still asked, it does not come from GitHub' (AskedFor $r $Steam)
+  Yes 'the second page is followed when the setup program is not on the first' ((AskedFor $r $ListA2) -and $r.N -eq 0)
+  Yes 'and the older setup program is the one offered' (Has $r.Ok 'Thornswood-Setup.exe is on main-build-1.3.49, 4000 bytes.')
 
   Clean
-  Serve $List1 403 '{"message":"API rate limit exceeded"}' @{ left = '0'; reset = '1790000000' }
+  Relist @((Rel 'main-build-1.3.50' '2026-11-21T03:00:00Z' (Main-Files)))
+  Serve (TagUrl $A 'build-1.3.50') 200 (ConvertTo-Json -Depth 6 -InputObject (Rel 'build-1.3.50' '2026-11-20T03:00:00Z' (Record-Files) $true)) $gh
   $r = Run
-  Yes 'a spent allowance is said as that' (Has $r.Bad 'the Releases were not listed. GitHub*used up*')
+  Yes 'a record Release past the pages read is asked for by its tag' ((AskedFor $r (TagUrl $A 'build-1.3.50')) -and $r.N -eq 0)
+
+  # ---- the channel ------------------------------------------------------------
+  Clean
+  Relist @((Rel 'build-1.3.50' '2026-11-20T03:00:00Z' (Record-Files) $true))
+  $r = Run
+  Yes 'no Release with the channel''s feed is wrong' (Has $r.Bad 'no published Release carries releases.main.json*nothing to install or update to.')
+  Yes 'and no setup program is said too' (Has $r.Bad 'no published Release of the main kind carries Thornswood-Setup.exe*')
+
+  Clean
+  Relist (List-Of (Main-Files @('Thornswood-1.3.50-full.nupkg')))
+  $r = Run
+  Yes 'a feed naming a package its Release does not carry is wrong' ($r.N -eq 1 -and (Has $r.Bad '*names Thornswood-1.3.50-full.nupkg, which that Release does not carry*'))
+
+  Clean
+  Relist (List-Of (Main-Files @() 2999))
+  $r = Run
+  Yes 'a package whose size is not the feed''s is wrong' ($r.N -eq 1 -and (Has $r.Bad 'Thornswood-1.3.50-full.nupkg on main-build-1.3.50 is 2999 bytes and the feed says 3000*'))
+
+  Clean
+  $half = @(Main-Files @('Thornswood-1.3.50-full.nupkg')) + @(File $A '11' 'Thornswood-1.3.50-full.nupkg' 3000 'starter')
+  Relist (List-Of $half)
+  $r = Run
+  Yes 'an upload that never finished counts as not there' (Has $r.Bad '*does not carry as a finished upload.')
+  Yes 'and it is not downloaded' (-not (AskedFor $r (Api $A '11')))
+
+  Clean
+  Serve (Cdn '10') 200 '<html>no</html>'
+  $r = Run
+  Yes 'a feed that is not a Velopack feed is wrong' (Has $r.Bad 'releases.main.json on main-build-1.3.50 is not a Velopack feed*')
+
+  Clean
+  Serve (Cdn '10') 200 (FeedJson 3000 '2.0.1')
+  $r = Run
+  Yes 'a package version no Thornswood release makes is wrong' (Has $r.Bad '*version, 2.0.1, is not one a Thornswood release makes*')
+
+  Clean
+  Serve (Api $A '10') 404 '' $gh
+  $r = Run
+  Yes 'a feed GitHub will not hand out is wrong' (Has $r.Bad 'releases.main.json on main-build-1.3.50 could not be read: GitHub answers 404.')
+
+  Clean
+  $off = @(Main-Files @('releases.main.json')) + @([ordered]@{ id = 10; name = 'releases.main.json'; state = 'uploaded'; size = 400; digest = $Digest; url = 'https://evil.example.com/releases/assets/10' })
+  Relist (List-Of $off)
+  $r = Run
+  Yes 'a file GitHub lists at any other address is wrong, and not asked for' ((Has $r.Bad '*is not at one of Owner/Public''s Release file addresses*') -and -not (@($r.Asked | Where-Object { $_.Url -like '*evil.example.com*' }).Count))
+
+  # ---- the signed record --------------------------------------------------------
+  Clean
+  Relist (List-Of (Main-Files) (Record-Files @('manifest.cat', 'game-files.json')))
+  $r = Run
+  Yes 'a record missing its files is wrong, and names them' ($r.N -eq 1 -and (Has $r.Bad 'build-1.3.50 does not carry manifest.cat, game-files.json*'))
+
+  Clean
+  Relist (List-Of (Main-Files @('setup-files.main.json')))
+  $r = Run
+  Yes 'a main Release without its setup list is wrong' ($r.N -eq 1 -and (Has $r.Bad 'main-build-1.3.50 does not carry setup-files.main.json*'))
+
+  Clean
+  Relist @((Rel 'main-build-1.3.50' '2026-11-21T03:00:00Z' (Main-Files)))
+  Serve (TagUrl $A 'build-1.3.50') 404 '{"message":"Not Found"}' $gh
+  $r = Run
+  Yes 'a record Release that is gone is wrong' (Has $r.Bad 'the Release build-1.3.50, which made the package, answers 404*')
+
+  # ---- the setup program -------------------------------------------------------
+  Clean
+  Relist (List-Of (Main-Files @() 3000 ''))
+  Download '91' 4000
+  $r = Run
+  Yes 'a setup program without GitHub''s sha256 is passed over, as the site passes it over' (Has $r.Ok 'Thornswood-Setup.exe is on main-build-1.3.49, 4000 bytes.')
+
+  Clean
+  Serve (Cdn '21') 206 '' @{ range = 'bytes 0-0/4999' }
+  $r = Run
+  Yes 'a setup program whose size is not GitHub''s is wrong' (Has $r.Bad 'Thornswood-Setup.exe is 4999 bytes at release-assets.githubusercontent.com and GitHub lists it as 5000*')
+
+  Clean
+  Serve (Cdn '11') 403 ''
+  $r = Run
+  Yes 'a redirect to something that will not hand it over is wrong' (Has $r.Bad 'Thornswood-1.3.50-full.nupkg: GitHub sends it on to release-assets.githubusercontent.com, which answers 403*')
+
+  # ---- the Releases themselves ---------------------------------------------------
+  Clean
+  Serve $ListA1 404 '{"message":"Not Found"}' $gh
+  $r = Run
+  Yes 'Releases a stranger gets 404 for are wrong' (Has $r.Bad 'Owner/Public answers a stranger with 404*nobody can install or update.')
+  Yes 'and nothing below them is asked' (-not (AskedFor $r (Api $A '10')))
+  Yes 'Steam is still asked, it is not on the Releases' (AskedFor $r $Steam)
+
+  Clean
+  Serve $ListA1 403 '{"message":"API rate limit exceeded"}' @{ left = '0'; reset = '1790000000' }
+  $r = Run
+  Yes 'a spent allowance is said as that' (Has $r.Bad 'the Releases were not read. GitHub*used up*')
   Yes 'and is not called a private repository' (-not (Has $r.Bad '*private*'))
 
   Clean
-  Serve $List1 200 '<html>busy</html>' $gh
+  $r = Run 'main' $record $Nexus $SevenZip ''
+  Yes 'with no repository named it says so rather than passing blind' (Has $r.Bad 'no repository was named*')
+
+  # ---- 7-Zip ------------------------------------------------------------------
+  Clean
+  Serve (TagUrl $Z '25.01') 404 '' $gh
   $r = Run
-  Yes 'a list that is not JSON is wrong' (Has $r.Bad 'could not list the Releases in Owner/Public: nothing (the listing was not JSON)*')
+  Yes '7-Zip''s Release being gone is wrong' ($r.N -eq 1 -and (Has $r.Bad '7-Zip''s Release 25.01 in ip7z/7zip answers 404*'))
 
   Clean
-  Serve $List1 200 (ListJson @((Rel 'content-dev-abc' '2026-11-26T22:00:00Z' @((File '30' 'Thornswood-Content.esp' 10))))) $gh
-  Serve $List2 200 '[]' $gh
+  Serve (TagUrl $Z '25.01') 200 (ConvertTo-Json -Depth 6 -InputObject (Rel '25.01' '2025-08-03T00:00:00Z' @((File $Z '31' '7zr.exe' 601000)))) $gh
   $r = Run
-  Yes 'no Release carrying the channel''s feed is wrong' ($r.N -eq 1 -and (Has $r.Bad 'none of the 1 published Releases a stranger can see in Owner/Public carries releases.main.json*'))
+  Yes 'a 7-Zip file at another size than pinned is wrong' (Has $r.Bad '7zr.exe on 7-Zip''s Release 25.01 is 601000 bytes and the launcher pins 601088*')
+  Yes 'and a pinned file it no longer has is wrong' (Has $r.Bad '7-Zip''s Release 25.01 has no 7z2501-x64.exe*')
 
   Clean
-  $r = Run 'main' $record $Nexus ''
-  Yes 'no repository read out of Velo.cs is wrong, not a pass' (Has $r.Bad 'could not read the launcher''s repository*')
-
-  # ---- the feed ----------------------------------------------------------------
-  Clean '{ not json'
-  $r = Run
-  Yes 'a feed that is not a Velopack feed is wrong' ($r.N -eq 1 -and (Has $r.Bad 'releases.main.json on main-build-1.3.128 answers but is not a Velopack feed*'))
-
-  Clean
-  Serve (Cdn '10') 403 ''
-  $r = Run
-  Yes 'a feed GitHub sends on to storage that refuses it is wrong' (Has $r.Bad 'releases.main.json on main-build-1.3.128 cannot be read: GitHub sends releases.main.json on to release-assets.githubusercontent.com, which answers 403.*')
-
-  Clean (FeedJson @(('1.3.128:Delta:Thornswood-1.3.128-main-delta.nupkg:5:' + $ShaPkg)))
-  $r = Run
-  Yes 'a feed with no full package is wrong' (Has $r.Bad '*names no full package*')
-
-  # ---- what the feed names -------------------------------------------------------
-  Clean
-  MainWith @((File '10' 'releases.main.json' 300), (File '12' 'setup-files.main.json' 50), (File '13' 'Thornswood-Setup.exe' 5000))
-  $r = Run
-  Yes 'a package the feed names and the Release does not carry is wrong' ($r.N -eq 1 -and (Has $r.Bad 'releases.main.json names Thornswood-1.3.128-main-full.nupkg (1.3.128), and main-build-1.3.128 carries no finished file of that name*'))
-  Yes 'and it is not fetched' (-not (AskedFor $r (Api '11')))
-
-  Clean
-  MainWith @((File '10' 'releases.main.json' 300), (File '11' 'Thornswood-1.3.128-main-full.nupkg' 1234 $ShaPkg 'starter'), (File '12' 'setup-files.main.json' 50), (File '13' 'Thornswood-Setup.exe' 5000))
-  $r = Run
-  Yes 'an upload that never finished counts as not there' (Has $r.Bad '*carries no finished file of that name*')
-
-  Clean
-  MainWith @((File '10' 'releases.main.json' 300), (File '11' 'Thornswood-1.3.128-main-full.nupkg' 1200 $ShaPkg), (File '12' 'setup-files.main.json' 50), (File '13' 'Thornswood-Setup.exe' 5000))
-  $r = Run
-  Yes 'a package of another size than the feed''s is wrong' (Has $r.Bad 'Thornswood-1.3.128-main-full.nupkg is 1200 bytes on main-build-1.3.128 and releases.main.json says 1234*')
-
-  Clean
-  MainWith @((File '10' 'releases.main.json' 300), (File '11' 'Thornswood-1.3.128-main-full.nupkg' 1234 ('ef' * 32)), (File '12' 'setup-files.main.json' 50), (File '13' 'Thornswood-Setup.exe' 5000))
-  $r = Run
-  Yes 'a package whose sha256 is not the feed''s is wrong' (Has $r.Bad '*has the sha256 efef*releases.main.json says abab*')
-
-  Clean
-  MainWith @((File '10' 'releases.main.json' 300), (File '11' 'Thornswood-1.3.128-main-full.nupkg' 1234 $ShaPkg), (File '13' 'Thornswood-Setup.exe' 5000))
-  $r = Run
-  Yes 'a Release with no setup-files list is wrong' ($r.N -eq 1 -and (Has $r.Bad 'main-build-1.3.128 carries no setup-files.main.json*'))
-
-  Clean
-  MainWith @((File '10' 'releases.main.json' 300), (File '11' 'Thornswood-1.3.128-main-full.nupkg' 1234 $ShaPkg), (File '12' 'setup-files.main.json' 50))
-  $r = Run
-  Yes 'a Release with no installer is wrong' ($r.N -eq 1 -and (Has $r.Bad 'main-build-1.3.128 carries no Thornswood-Setup.exe, so nobody new can install from the main channel.'))
-
-  # ---- the downloads themselves ----------------------------------------------
-  Clean
-  Serve (Cdn '11') 206 '' @{ range = 'bytes 0-0/4000' }
-  $r = Run
-  Yes 'a package whose bytes are not the size GitHub lists is wrong' (Has $r.Bad 'Thornswood-1.3.128-main-full.nupkg is 4000 bytes at release-assets.githubusercontent.com and GitHub lists it at 1234*')
-
-  Clean
-  Serve (Cdn '13') 403 ''
-  $r = Run
-  Yes 'a redirect to something that will not hand it over is wrong' (Has $r.Bad 'Thornswood-Setup.exe: GitHub sends it on to release-assets.githubusercontent.com, which answers 403*')
-
-  Clean
-  Serve (Api '11') 404 '' $gh
-  $r = Run
-  Yes 'a listed file GitHub will not hand out is wrong' (Has $r.Bad 'GitHub answers 404 when a launcher asks for Thornswood-1.3.128-main-full.nupkg*')
+  $r = Run 'main' $record $Nexus $null
+  Yes 'with no 7-Zip pin to read it says so rather than passing blind' (Has $r.Bad 'could not read which 7-Zip Release*')
 
   # ---- the server is never asked --------------------------------------------
   Clean
-  MainWith @((File '10' 'releases.main.json' 300), (File '11' 'Thornswood-1.3.128-main-full.nupkg' 1234 $ShaPkg), (File '12' 'setup-files.main.json' 50), (File '13' 'Thornswood-Setup.exe' 5000 '' 'uploaded' 'https://thornswood.net/Thornswood-Setup.exe'))
-  $r = Run
-  Yes 'a file whose address is on the server is unchecked, not asked' ((-not (AskedFor $r 'https://thornswood.net/Thornswood-Setup.exe')) -and (Has $r.Skip 'Thornswood-Setup.exe is on the server*'))
-  Clean
   $r = Run 'main' $record 'https://thornswood.net/collection'
-  Yes 'a collection address on the server is not asked either' ((-not (AskedFor $r 'https://thornswood.net/collection')) -and (Has $r.Skip '*on the server, which this does not contact.'))
+  Yes 'a collection address on the server is not asked' ((-not (AskedFor $r 'https://thornswood.net/collection')) -and (Has $r.Skip '*its address is on the server, which this does not contact.'))
+  # The one path that reaches the guard inside Ask itself: a feed GitHub
+  # sends on to the server.
+  Clean
+  Serve (Api $A '10') 302 '' @{ location = 'https://thornswood.net/feed.json' }
+  $r = Run
+  Yes 'a redirect to the server is refused before any request, and said' ((-not (AskedFor $r 'https://thornswood.net/feed.json')) -and (Has $r.Bad '*sends it on to thornswood.net, which answers nothing (not asked, that is the server).'))
 
   # ---- Steam -----------------------------------------------------------------
   Clean
@@ -389,6 +431,7 @@ try {
   $code = [regex]::Replace($code, '(?m)^\s*#.*$', '')
   Yes 'no token, key or launcher config is touched' ($code -notmatch 'Authorization|Bearer|UpdateToken|GITHUB_TOKEN|GH_TOKEN|config\.json|bot\.env')
   Yes 'Method is set once from the caller (GET by default, POST for Nexus GraphQL)' (([regex]::Matches($code, '\.Method\s*=')).Count -eq 1 -and $code -match '-Method ''POST''' -and $code -match '\$r\.Method = \$\(if \(\$Method\)')
+  Yes 'no version.json and no AllowedHosts are read any more (#5796)' ($code -notmatch 'version\.json|AllowedHosts|Updater\.cs')
   Yes 'no other web cmdlet is used that could send something else' ($code -notmatch 'Invoke-WebRequest|Invoke-RestMethod|WebClient|HttpClient')
 }
 finally {

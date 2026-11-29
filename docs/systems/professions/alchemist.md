@@ -79,8 +79,8 @@ the bottom of each half.
 ## Where this is
 
 The lab gate is in the server. A batch is one piece of work, and
-Master Chemist's second bottle goes on the same stack once the first
-is in the pack. The mixtures list is in the server and asks the
+Master Chemist is one craft that gives two: the server doubles the
+batch before the engine hands it over. The mixtures list is in the server and asks the
 effects the engine names for each brew (see [Mixtures](../mixtures.md)).
 What your character has eaten and brewed is the alchemy block in
 `game/gamemode.js`: it hears an ingredient eaten from the engine's own

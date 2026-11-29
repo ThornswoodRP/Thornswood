@@ -1,8 +1,10 @@
 """
 test-ping-buttons.py
 
-The News and Updates ping buttons are in #welcome, every Member can press
-them, News Pings is pinged in #news, and every bot holds Clanker.
+The Updates and Announcements ping buttons are in #welcome, every Member can
+press them, Updates Pings is pinged in #updates, and every bot holds Clanker.
+News Pings and Updates Pings are renamed, in order, to Updates Pings and
+Announcements Pings (Patrick, 28 Nov 2026), and no second role is made.
 
 Patrick, 12 Nov 2026, of the buttons under the holds in #choose-your-hold:
 "those buttons don't fit well there and also aren't IC nor about choosing a
@@ -24,7 +26,7 @@ So this checks:
   S  the bot's start posts the panel in #welcome when it is not there,
      rewrites one with old words, and leaves a current one alone; the
      build's -Posts run never deletes a message with buttons
-  N  a post in #news pings News Pings and nobody else; so does one in
+  N  a post in #updates pings Updates Pings and nobody else; so does one in
      #staff-news, the dev channel (Patrick, 15 Nov 2026)
   C  Clanker is in the plan, shown apart, under staff and above the rest,
      with no permissions; a build gives it to every bot and to nobody else,
@@ -110,8 +112,8 @@ class Person(object):
         self.roles.remove(role)
 
 
-ROLES = dict((n, Role(n)) for n in ('Member', 'Playtester', 'Support', 'News Pings',
-                                     'Updates Pings'))
+ROLES = dict((n, Role(n)) for n in ('Member', 'Playtester', 'Support', 'Updates Pings',
+                                     'Announcements Pings'))
 TOP = Role('Thornswood', 200)
 
 
@@ -169,14 +171,15 @@ def run(coro):
 
 # ------------------------------------------------------------------ P --
 panel = P.PingPanel()
-yes('P the ping buttons are a panel of their own: News pings and Updates pings',
-    [c.custom_id for c in panel.children] == ['thornswood:ping:news', 'thornswood:ping:updates']
-    and [c.label for c in panel.children] == ['News pings', 'Updates pings'])
+yes('P the ping buttons are a panel of their own: Updates pings and Announcements pings',
+    [c.custom_id for c in panel.children] == ['thornswood:ping:updates', 'thornswood:ping:announcements']
+    and [c.label for c in panel.children] == ['Updates pings', 'Announcements pings'])
 yes('P they go in #welcome', P.PING_CHANNEL == ['welcome'])
-yes('P the words say what #news and #updates get: changes to the live server, and a '
+yes('P the words say what #updates and #announcements get: changes to the live server, and a '
     'warning before the live game server restarts',
-    '#news' in P.PING_PANEL and 'live server' in P.PING_PANEL
-    and '#updates' in P.PING_PANEL and 'restarts' in P.PING_PANEL)
+    '#updates' in P.PING_PANEL and 'live server' in P.PING_PANEL
+    and '#announcements' in P.PING_PANEL and 'restarts' in P.PING_PANEL
+    and '#news' not in P.PING_PANEL)
 yes('P the hold panel has no ping button and no word of pings',
     not any(i.startswith('thornswood:ping:') for row in H._hold_rows_wanted() for i in row)
     and 'ping' not in H.HOLD_PANEL.lower())
@@ -206,14 +209,14 @@ class Interaction(object):
 g = guild_with(Channel('welcome'))
 nobody = Person('n')
 i = Interaction(g, nobody)
-run(P.toggle_ping(i, 'News Pings'))
+run(P.toggle_ping(i, 'Updates Pings'))
 yes('W somebody with no role is told to react to the rules for Member, and given nothing',
     not nobody.roles and '#rules' in i.said[0][0] and i.said[0][1])
 m = Person('m', [ROLES['Member']])
-run(P.toggle_ping(Interaction(g, m), 'News Pings'))
-yes('W a press gives a Member News Pings', ROLES['News Pings'] in m.roles)
-run(P.toggle_ping(Interaction(g, m), 'News Pings'))
-yes('W a second press takes it off', ROLES['News Pings'] not in m.roles)
+run(P.toggle_ping(Interaction(g, m), 'Updates Pings'))
+yes('W a press gives a Member Updates Pings', ROLES['Updates Pings'] in m.roles)
+run(P.toggle_ping(Interaction(g, m), 'Updates Pings'))
+yes('W a second press takes it off', ROLES['Updates Pings'] not in m.roles)
 
 # ------------------------------------------------------------------ S --
 P.client = types.SimpleNamespace(user=types.SimpleNamespace(id=ME))
@@ -265,13 +268,64 @@ parts = dict(title='t', description='d', color=1, author='a', footer='f', at=Non
 run(N._news_send('main', parts, set()))
 run(N._news_send('dev', parts, set()))
 content, allowed = news_ch.sends[0]
-yes('N a post in #news pings News Pings, and only that role',
-    content == ROLES['News Pings'].mention and allowed.roles == [ROLES['News Pings']]
+yes('N a post in #updates pings Updates Pings, and only that role',
+    content == ROLES['Updates Pings'].mention and allowed.roles == [ROLES['Updates Pings']]
     and allowed.everyone is False and allowed.users is False)
 content, allowed = dev_ch.sends[0]
-yes('N a post in #staff-news, the dev channel, pings News Pings too, and only that role',
-    content == ROLES['News Pings'].mention and allowed.roles == [ROLES['News Pings']]
+yes('N a post in #staff-news, the dev channel, pings Updates Pings too, and only that role',
+    content == ROLES['Updates Pings'].mention and allowed.roles == [ROLES['Updates Pings']]
     and allowed.everyone is False and allowed.users is False)
+
+# ------------------------------------------------------------------ R --
+# The renames of 28 Nov 2026: News Pings to Updates Pings and Updates Pings to
+# Announcements Pings, each keeping its id and who holds it.
+class Renamable(Role):
+    def __init__(self, name, refuse=False):
+        Role.__init__(self, name)
+        self.refuse = refuse
+
+    async def edit(self, name=None, reason=None):
+        if self.refuse:
+            raise RuntimeError('refused')
+        self.name = name
+
+
+def old_guild(refuse=False):
+    news, upd = Renamable('News Pings'), Renamable('Updates Pings', refuse)
+    made = []
+
+    async def create_role(name=None, mentionable=None, reason=None):
+        made.append(name)
+    g = types.SimpleNamespace(
+        name='Thornswood', roles=[news, upd, TOP],
+        me=types.SimpleNamespace(top_role=TOP,
+                                 guild_permissions=types.SimpleNamespace(manage_roles=True)),
+        create_role=create_role)
+    return g, news, upd, made
+
+
+g, news, upd, made = old_guild()
+run(P.ensure_ping_roles(g))
+yes('R the old Updates Pings becomes Announcements Pings and the old News Pings becomes '
+    'Updates Pings, each the same role, and no role is made',
+    upd.name == 'Announcements Pings' and news.name == 'Updates Pings' and made == [])
+run(P.ensure_ping_roles(g))
+yes('R a second start renames nothing and makes nothing',
+    upd.name == 'Announcements Pings' and news.name == 'Updates Pings' and made == [])
+g, news, upd, made = old_guild(refuse=True)
+run(P.ensure_ping_roles(g))
+yes('R a refused rename stops there: nothing else is renamed and no role is made beside it',
+    upd.name == 'Updates Pings' and news.name == 'News Pings' and made == [])
+g = types.SimpleNamespace(name='Thornswood', roles=[TOP], me=old_guild()[0].me)
+made = []
+
+
+async def _make(name=None, mentionable=None, reason=None):
+    made.append(name)
+g.create_role = _make
+run(P.ensure_ping_roles(g))
+yes('R a server with neither role gets both, by their new names',
+    made == ['Updates Pings', 'Announcements Pings'])
 
 # ------------------------------------------------------------------ C --
 names = [n for n, _c, _h, _p in B.ROLES]

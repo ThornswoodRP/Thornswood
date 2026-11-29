@@ -1087,6 +1087,11 @@ issue where the card did.
   one-sided line stays in the book and in J but no trader uses it.**
   (dec_pCxBpUrTSexxbza3hqSbbg) 12 Nov 2026,
   [#5909](https://github.com/ThornswoodRP/Thornswood/issues/5909#issuecomment-6830951836).
+- **Characters are kept from the 29 Nov wipe on. A change to how saved data
+  is shaped ships with a one-shot migration that runs once at server start and
+  is deleted in the next release; no permanent compatibility reader is kept.**
+  (q-wipe-keep-characters) 29 Nov 2026,
+  [#7487](https://github.com/ThornswoodRP/Thornswood/issues/7487#issuecomment-7258830190).
 
 ## Kept, after being asked
 
