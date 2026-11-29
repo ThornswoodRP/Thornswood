@@ -1374,6 +1374,22 @@
       "fixed": ["-NoPause"],
       "params": {}
     },
+    "Read-BoxUpdates": {
+      "script": "scripts/vps/Restart-Box.ps1",
+      "timeoutMinutes": 10,
+      "onlyReads": true,
+      "fixed": ["-Check", "-NoPause"],
+      "params": {}
+    },
+    "Restart-Box": {
+      "script": "scripts/vps/Restart-Box.ps1",
+      "timeoutMinutes": 40,
+      "build": true,
+      "fixed": ["-NoPause"],
+      "params": {
+        "Updates": "switch"
+      }
+    },
     "Rehearse-Restore": {
       "script": "scripts/vps/Rehearse-OnBox.ps1",
       "reads": [
