@@ -1468,6 +1468,12 @@ namespace Thornswood
                 string stamp = DirStamp(kv.Value);
                 if (stamp != null) lines.Add(kv.Key + "|" + stamp);
             }
+            foreach (KeyValuePair<string, string> kv in rec.From)
+            {
+                if (!IsPluginRel(kv.Key)) continue;
+                string fid = FileId(kv.Value);
+                if (fid != null) lines.Add("plugin:" + kv.Key + "|" + fid);
+            }
             WriteRecord(ModsSeenFile, lines);
         }
 
@@ -1853,8 +1859,17 @@ namespace Thornswood
                             if (!old.TryGetValue(rel, out oldRec) || oldRec.Kind != 'L' || MustCopy(rel, deployed)) continue;
                             string fromPath = FromVortex(src, rel, apart, currentRec, deployed);
                             if (fromPath == null || FetchedOverride(fetched, rel, fromPath)) continue;
-                            string destPath = Path.Combine(Folder, rel);
-                            if (File.Exists(destPath) && !SameFile(destPath, fromPath)) scope.Vortex.Add(rel);
+                            // Only pull an unchanged-record plugin into scope when Vortex's own
+                            // staging file changed inode (e.g. mod reinstalled with identical size
+                            // and mtime). A pack replacing destPath inside Game\Data leaves Vortex's
+                            // staging file ID unchanged and must stay untouched (#1255).
+                            if (modsBefore != null)
+                            {
+                                string prevId;
+                                string nowId = FileId(fromPath);
+                                if (nowId != null && (!modsBefore.TryGetValue("plugin:" + rel, out prevId) || nowId != prevId))
+                                    scope.Vortex.Add(rel);
+                            }
                         }
                     }
                 }

@@ -1564,13 +1564,16 @@ namespace Thornswood
                     {
                         try
                         {
-                            string made = MadeFromGame.Ensure();
-                            if (!string.IsNullOrEmpty(made))
-                            {
-                                say(made);
-                                n++;
-                                lock (crcCache) { crcCache.Clear(); }
-                            }
+                            byte[] lastBytes = LastPlugin.Make(Paths.Game);
+                            string dest = Path.Combine(Paths.Game, LastPlugin.File);
+                            Directory.CreateDirectory(Path.GetDirectoryName(dest));
+                            string next = dest + ".thornswood-new";
+                            File.WriteAllBytes(next, lastBytes);
+                            if (File.Exists(dest)) OwnGame.DropName(dest);
+                            File.Move(next, dest);
+                            say("Made " + LastPlugin.Name + " from your game's own files.");
+                            n++;
+                            lock (crcCache) { crcCache.Clear(); }
                         }
                         catch (Exception ex) { Swallow.Note("Verify.Fix, remaking last plugin after staging sync", ex); }
                     }
