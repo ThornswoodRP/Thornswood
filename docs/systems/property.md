@@ -141,6 +141,14 @@ own list, and the key goes into the smith's pack, named for the
 building. The mold is kept for the next one. The key opens that
 building.
 
+A mold cuts keys only for the claim it was pressed for. Each mold
+carries a number on its name, "Key mold for Honeyside, Windhelm (mold
+3)", and the claim names that number and whose claim it was. When the
+claim lapses, is evicted or passes to someone with the deed, its mold
+cuts nothing more, and the next holder presses a new one. Pressing a new
+mold replaces the old one, so a lost mold stops working once a new one
+is pressed. Keys already cut still open the door.
+
 A key can be lifted, the same as any other thing in a pack. The server
 does not change which key a door wants.
 

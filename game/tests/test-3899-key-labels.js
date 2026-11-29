@@ -231,7 +231,7 @@ if (!W || !W.keyLabel || !W.placeOf || !W.LABEL_NO) { done(); } else {
   [['key', W.keyLabel], ['key mold', W.moldLabel], ['deed', W.deedLabel]].forEach(function (k) {
     const by = {};
     buildings.forEach(function (b) {
-      const l = k[1](b);
+      const l = k[1](b, 1);
       (by[l] = by[l] || []).push(b);
     });
     const shared = Object.keys(by).filter(function (l) { return by[l].length > 1; });
@@ -253,7 +253,7 @@ if (!W || !W.keyLabel || !W.placeOf || !W.LABEL_NO) { done(); } else {
       (lone.length ? ': ' + lone.join('; ') : ''), lone.length === 0);
   yes('U5 the hold is on the name: "' + W.keyLabel(WHITERUN_HALL) + '"',
       W.keyLabel(WHITERUN_HALL) === 'Key to Hall of the Dead, Whiterun' &&
-      W.moldLabel(MARKARTH_HALL) === 'Key mold for Hall of the Dead, Markarth' &&
+      W.moldLabel(MARKARTH_HALL, 1) === 'Key mold for Hall of the Dead, Markarth (mold 1)' &&
       W.deedLabel(MARKARTH_HALL) === 'Deed to Hall of the Dead, Markarth');
   yes('U5 and a number where name and hold still clash: "' + W.keyLabel('965b3:Skyrim.esm') + '"',
       W.keyLabel('90232:WindhelmSSE.esp') === 'Key to Warehouse, Windhelm, no. 1' &&
@@ -262,7 +262,7 @@ if (!W || !W.keyLabel || !W.placeOf || !W.LABEL_NO) { done(); } else {
       W.deedLabel('165a8:Skyrim.esm') === 'Deed to Breezehome, Whiterun');
   yes('U6 town gate keys and molds keep their issued names when the hold table adds those gates',
       W.keyLabel('gate:whiterun-main') === 'Key to Whiterun Main Gate' &&
-      W.moldLabel('gate:riften-main') === 'Key mold for Riften Main Gate');
+      W.moldLabel('gate:riften-main', 1) === 'Key mold for Riften Main Gate (mold 1)');
 }
 
 // ============================================= B. two Halls of the Dead
@@ -315,7 +315,9 @@ if (!W_DOOR || !M_DOOR) { done(); } else {
 }
 {
   // A mold pressed at Markarth's hall, in a smith's pack: it is Markarth's.
-  give(ADRIAN, MOLD_DESC, 1, W.moldLabel(MARKARTH_HALL));
+  // The claim names the mold pressed for it (#4837).
+  W.claims()[MARKARTH_HALL].mold = { for: W.claims()[MARKARTH_HALL].by, no: 1 };
+  give(ADRIAN, MOLD_DESC, 1, W.moldLabel(MARKARTH_HALL, 1));
   yes('B7 a mold for Markarth\'s is read back as Markarth\'s, not the first hall in the table',
       W.moldInHand(ADRIAN.a) === MARKARTH_HALL);
   yes('B8 and a mold for Markarth\'s is not one for Whiterun\'s', W.holdsMold(ADRIAN.a, WHITERUN_HALL) === false &&
