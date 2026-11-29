@@ -247,15 +247,17 @@ if (!Array.isArray(cfg.access.company)) {
 }
 // How many character slots a role gives at the game's main menu (#7568).
 // Everybody gets two, and a Gamemaster and the admin roles get three (Patrick,
-// 20 September). Each Patreon tier gives what its page promises on top of the
-// two (docs/PATREON.md): Milk Drinker one more, Talos Worshiper two more and
-// Thalmor Boot-Licker four more. slotsN names the roles that give N; a person
-// gets the most any of their roles gives (roster.js slotsFor). Until #7568
-// every tier was on slots3, so a Talos Worshiper got three, not four. The tier
-// names are Apply-Discord.py's.
-if (!Array.isArray(cfg.access.slots3)) cfg.access.slots3 = ['Milk Drinker', 'Gamemaster'];
-if (!Array.isArray(cfg.access.slots4)) cfg.access.slots4 = ['Talos Worshiper'];
-if (!Array.isArray(cfg.access.slots6)) cfg.access.slots6 = ['Thalmor Boot-Licker'];
+// 20 September). The Patreon tiers, Patrick on 29 Nov: Milk Drinker three,
+// Talos Worshiper three, Thalmor Boot-Licker four. slotsN names the roles
+// that give N; a person gets the most any of their roles gives (roster.js
+// slotsFor). The tier names are Apply-Discord.py's.
+if (!Array.isArray(cfg.access.slots3)) cfg.access.slots3 = ['Milk Drinker', 'Talos Worshiper', 'Gamemaster'];
+if (!Array.isArray(cfg.access.slots4)) cfg.access.slots4 = ['Thalmor Boot-Licker'];
+// Who goes ahead in the line at the menu when the world is full (#7568):
+// Talos Worshiper and Thalmor Boot-Licker (Patrick, 29 Nov). The site sends
+// their profiles to the door as priorityProfiles, and the seats block puts
+// them in line ahead of everybody without it, in the order they asked.
+if (!Array.isArray(cfg.access.priority)) cfg.access.priority = ['Talos Worshiper', 'Thalmor Boot-Licker'];
 cfg.admins  = Array.isArray(cfg.admins) ? cfg.admins.map(String) : [];
 /* With no config.json, the file a first start writes is the defaults as the
    lines above complete them: every access list filled and open false, so

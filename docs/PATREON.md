@@ -49,6 +49,13 @@ Monthly membership, not per creation. No shipping, no physical goods. Each
 tier's name has to match its Discord role exactly, because the connection
 matches on it.
 
+What the tiers give in the game, Patrick on 29 Nov (#7568): Milk Drinker
+three character slots, Talos Worshiper three and the priority line, Thalmor
+Boot-Licker four and the priority line. Everybody else gets two. The site
+gives exactly that (`site/lib/config.js`, `access.slots3`, `slots4` and
+`priority`), and `site/tests/test-7568-patreon-slots.js` holds these words to
+it, so change both together.
+
 Milk Drinker, $3:
 
 ```
@@ -58,13 +65,13 @@ Keeps the lights on. You get the Milk Drinker role in Discord, a patron colour o
 Talos Worshiper, $7:
 
 ```
-Everything in Milk Drinker, plus two extra character slots instead of one, priority on support tickets, and the patron channels where things get shown off before they ship. You get a say in what gets built next.
+Everything in Milk Drinker, plus a place on the priority line when the server is full, priority on support tickets, and the patron channels where things get shown off before they ship. You get a say in what gets built next.
 ```
 
 Thalmor Boot-Licker, $15:
 
 ```
-Everything in Talos Worshiper, plus four extra character slots, first look at test builds, and your name on the credits page under its own heading. You also get to live with the name you chose.
+Everything in Talos Worshiper, plus a second extra character slot, first look at test builds, and your name on the credits page under its own heading. You also get to live with the name you chose.
 ```
 
 ## Connecting it to Discord

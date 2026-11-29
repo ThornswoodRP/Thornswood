@@ -45,8 +45,9 @@
   Which roles mean what (#3317). Each -Access is one list, written whole:
   pass every role name the list should hold, not just the new one. The lists
   are the site's cfg.access ones: admin, play, dev, devBuild, banned, company,
-  and slots3, slots4 and slots6 (the roles that give that many character
-  slots, #7568). Lists not named keep what they hold.
+  slots3 and slots4 (the roles that give that many character slots, #7568)
+  and priority (the roles ahead in the line when the world is full). Lists
+  not named keep what they hold.
 
     .\Set-DiscordLogin.ps1 -NoSecrets -Access 'company=Free Skyrim Trading Company'
 
@@ -275,7 +276,7 @@ if ($Patreon -and $Patreon -ne 'none') {
 
 # The access lists, checked here so nothing odd leaves this machine: a list
 # the site has, and role names in plain words.
-$accessLists = 'admin', 'play', 'dev', 'devBuild', 'banned', 'company', 'slots3', 'slots4', 'slots6'
+$accessLists = 'admin', 'play', 'dev', 'devBuild', 'banned', 'company', 'slots3', 'slots4', 'priority'
 $acc = @{}
 foreach ($a in @($Access | Where-Object { "$_".Trim() })) {
   if ("$a" -notmatch '^\s*([A-Za-z0-9]+)\s*=(.*)$' -or $accessLists -cnotcontains $Matches[1]) {

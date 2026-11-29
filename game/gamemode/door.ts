@@ -206,6 +206,14 @@
           if (coid) companyIds[coid] = true;
         }
       }
+      // The Patreon tiers that go ahead in the line at the menu (#7568).
+      var priorityIds = {};
+      if (Array.isArray(doc.priorityProfiles)) {
+        for (var pr = 0; pr < doc.priorityProfiles.length; pr++) {
+          var prid = Number(doc.priorityProfiles[pr]);
+          if (prid) priorityIds[prid] = true;
+        }
+      }
       var accounts = {};
       // Account -> every character it has on this server, the forgotten ones
       // (retired) too, for the starting purse paid once per account (#4670).
@@ -249,7 +257,7 @@
           }
         }
       }
-      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
+      list = { enforce: doc.enforce === true, ids: ids, devIds: devIds, adminIds: adminIds, offices: offices, clash: clash, staffRoleIds: staffRoleIds, devRoleIds: devRoleIds, businessIds: businessIds, leadRoles: leadRoles, companyIds: companyIds, priorityIds: priorityIds, accounts: accounts, kin: kin, barred: barred, count: Object.keys(ids).length };
     } catch (e) {
       list = null;
     }
@@ -289,6 +297,12 @@
   (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodHoldsStaffRole = function (profileId) {
     var l = load();
     return passProved(profileId) && !!(l && l.staffRoleIds && l.staffRoleIds[Number(profileId)]);
+  };
+  // A Patreon tier that goes ahead in the line at the menu (#7568), proved
+  // by the join pass like a staff role, so a profile id alone moves nobody.
+  (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodHoldsPriority = function (profileId) {
+    var l = load();
+    return passProved(profileId) && !!(l && l.priorityIds && l.priorityIds[Number(profileId)]);
   };
   // Business Owner, the Leader roles held, and the Discord account a book is
   // founded on.
@@ -745,6 +759,7 @@
       factionLeaderProfiles: leaders,
       devRoleProfiles: merged(doc.devRoleProfiles, had.devRoleProfiles),
       companyProfiles: merged(doc.companyProfiles, had.companyProfiles),
+      priorityProfiles: merged(doc.priorityProfiles, had.priorityProfiles),
       people: people
     };
   }
@@ -898,6 +913,7 @@
             doc.factionLeaderProfiles = kept.factionLeaderProfiles;
             doc.devRoleProfiles = kept.devRoleProfiles;
             doc.companyProfiles = kept.companyProfiles;
+            doc.priorityProfiles = kept.priorityProfiles;
             doc.people = kept.people;
             note(doc.failedProfiles.length + ' profiles could not be checked with Discord ' +
                  'and keep the standing they had' +
@@ -946,6 +962,8 @@
               // company sale. Without this line the door read a list it
               // never wrote.
               companyProfiles: Array.isArray(doc.companyProfiles) ? doc.companyProfiles : [],
+              // The Patreon tiers ahead in the line at the menu (#7568).
+              priorityProfiles: Array.isArray(doc.priorityProfiles) ? doc.priorityProfiles : [],
               people: doc.people || [],
               // Staff bans with why and until (#412), from the site's own
               // file rather than Discord, so they are fresh even when the

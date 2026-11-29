@@ -37,6 +37,13 @@
   their menu joins by itself. A staff role with a pass is given a staff seat
   at once, ahead of the line.
 
+  THE PRIORITY LINE (#7568). Patrick, 29 Nov: the Talos Worshiper and
+  Thalmor Boot-Licker Patreon tiers have a priority line. A place whose
+  account holds one (priorityProfiles in allowed.json, proved by a join pass
+  like a staff role) goes in behind every other such place and ahead of
+  everybody else, so they are seated first; within each, the order is still
+  who asked first. It is read once, when the place is made.
+
   A PLACE GOES WITH THE CONNECTION. Patrick, 29 Sep: "they shouldn't need to
   check in while waiting in the queue ... just have it automatically lose a
   player's spot when they disconnect." The relay (voice-server.js) knows when
@@ -328,6 +335,26 @@
   }
 
   /*
+    A new place in the line (THE PRIORITY LINE above): at the end, or, for a
+    priority tier, behind the last priority place. Says its place, from 1.
+  */
+  function placeInLine(entry, how) {
+    var pri = false;
+    try { pri = !!(how.holdsPriority && how.holdsPriority(entry.p)); } catch (e) { pri = false; }
+    var at = state.line.length;
+    if (pri) {
+      entry.pri = true;
+      at = 0;
+      while (at < state.line.length && state.line[at].pri) { at++; }
+    }
+    state.line.splice(at, 0, entry);
+    return at + 1;
+  }
+  function placeSaid(entry, place) {
+    return state.line.length + ' in line' + (entry.pri ? ', ' + place + ' of them on the priority line for a Patreon tier' : '');
+  }
+
+  /*
     One "/line" from the menu, under the profile the relay says sent it. A
     first ask goes to the end of the line; a later one only says they are
     still there. Somebody a seat is held for is told again to come in, so a
@@ -394,8 +421,9 @@
     // it is not put at the end of the line meanwhile.
     if (noPassYet) { how.line(pid, { pass: true }); return 'no pass'; }
     if (how.requirePass && !hasOne) { how.line(pid, { pass: true }); return 'no pass'; }
-    state.line.push({ p: pid, since: now, seen: now, said: 0, saidAt: 0 });
-    how.log('[thornswood] line: profile ' + pid + ' is waiting at the menu, ' + state.line.length + ' in line');
+    var asked = { p: pid, since: now, seen: now, said: 0, saidAt: 0 };
+    var place = placeInLine(asked, how);
+    how.log('[thornswood] line: profile ' + pid + ' is waiting at the menu, ' + placeSaid(asked, place));
     return 'joined';
   }
 
@@ -488,9 +516,10 @@
       how.end(pid, actorId);
     }
     if (lineIndex(pid) < 0 && !state.held[pid]) {
-      state.line.push({ p: pid, since: now, seen: now, said: 0, saidAt: 0, idle: true });
+      var idleEntry = { p: pid, since: now, seen: now, said: 0, saidAt: 0, idle: true };
+      var outAt = placeInLine(idleEntry, how);
       how.log('[thornswood] line: profile ' + pid + ' was moved out for being idle and waits at the menu, ' +
-              state.line.length + ' in line');
+              placeSaid(idleEntry, outAt));
     }
     how.line(pid, { afk: 'out' });
     return had ? 'seat freed' : 'in line';
@@ -523,6 +552,11 @@
     var f = g.__thornswoodHoldsStaffRole;
     return typeof f === 'function' ? !!f(pid) : false;
   }
+  /* A Patreon tier on the priority line (#7568), as the site knows it; see the door block. */
+  function holdsPriority(pid) {
+    var f = g.__thornswoodHoldsPriority;
+    return typeof f === 'function' ? !!f(pid) : false;
+  }
   function hasPass(pid, now) {
     var seen = g.__thornswoodPassSeen;
     var p = seen && seen.passes ? seen.passes[pid] : null;
@@ -548,7 +582,7 @@
     return {
       cap: capOf(s), staffSeats: staffSeatsOf(s), requirePass: requirePass,
       relayOk: !poll || !poll.failAt || poll.okAt >= poll.failAt,
-      holdsStaffRole: holdsStaffRole, hasPass: hasPass, accountOf: accountOf,
+      holdsStaffRole: holdsStaffRole, holdsPriority: holdsPriority, hasPass: hasPass, accountOf: accountOf,
       tell: function (p, text) { if (say) { say(p, text); } },
       // The chat commands block posts it to the menu page (__thornswoodSayLine).
       line: function (p, what) { var f = g.__thornswoodSayLine; if (typeof f === 'function') { f(p, what); } },

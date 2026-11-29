@@ -64,12 +64,14 @@
     ],
     "slots3": [
       "Milk Drinker",
+      "Talos Worshiper",
       "Gamemaster"
     ],
     "slots4": [
-      "Talos Worshiper"
+      "Thalmor Boot-Licker"
     ],
-    "slots6": [
+    "priority": [
+      "Talos Worshiper",
       "Thalmor Boot-Licker"
     ],
     "company": [
