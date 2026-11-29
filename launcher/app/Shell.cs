@@ -4261,7 +4261,7 @@ namespace Thornswood
                         if (!st.Dev)
                         {
                             Ask.Tell(
-                                "The dev build is for the staff roles: Owner, Dev, Gamemaster, Moderator and Loremaster. Your account does not have one; ask Patrick if you need it.",
+                                "The dev build is for the staff roles, and your account does not have one. Ask Patrick if you need it.",
                                 "Thornswood", Ask.Icon.Warning);
                             return;
                         }

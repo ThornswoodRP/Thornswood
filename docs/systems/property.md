@@ -197,7 +197,7 @@ included (Patrick, 17 Oct, #2551). Staff hold no office by being staff,
 so this is not a steward's office: it is the same Evict, Set rent and
 No rent on the Office page of K, which staff get at every door, saying
 they act as staff there. Staff are who the staff commands take (the
-Owner, Dev, Gamemaster, Moderator and Loremaster roles, and the admins),
+site's staff roles and the admins),
 and a press needs what a staff command needs: the chat proved who they
 are and the launcher's pass is on hand. Every press is one line in the
 staff log, the one the staff commands write, which the bot says in the
