@@ -87,10 +87,12 @@ $script = 'function Get-ThornswoodTablesTree {' + "`n" + (Get-Command Get-Thorns
 `$ProgressPreference = 'SilentlyContinue'
 `$tree = Get-ThornswoodTablesTree '$remoteTables'
 `$stamp = '||'
-try {
-  `$b = Get-Content -LiteralPath '$remoteStamp' -Raw -ErrorAction Stop | ConvertFrom-Json
-  `$stamp = ([string]`$b.commit -replace '[^0-9a-fA-F]', '') + '|' + ([string]`$b.gamemodeSha256 -replace '[^0-9a-fA-F]', '') + '|' + [string]`$b.gamemodeMatchesCommit
-} catch { }
+if (Test-Path -LiteralPath '$remoteStamp') {
+  try {
+    `$b = Get-Content -LiteralPath '$remoteStamp' -Raw -ErrorAction Stop | ConvertFrom-Json
+    `$stamp = ([string]`$b.commit -replace '[^0-9a-fA-F]', '') + '|' + ([string]`$b.gamemodeSha256 -replace '[^0-9a-fA-F]', '') + '|' + [string]`$b.gamemodeMatchesCommit
+  } catch { `$stamp = 'UNREADABLE||' }
+}
 if (Test-Path -LiteralPath '$Remote') {
   `$f = Get-Item -LiteralPath '$Remote'
   (Get-FileHash -LiteralPath '$Remote' -Algorithm SHA256).Hash + '|' + `$f.Length + '|' + `$f.LastWriteTimeUtc.ToString('s') + '|' + `$tree + '|' + `$stamp
@@ -123,7 +125,7 @@ Say "  $remoteHash"
 if ($parts.Count -gt 2 -and $parts[2]) { Say "  written $($parts[2]) UTC" 'DarkGray' }
 if ($remoteTree) { Say "  $remoteTables  git tree $remoteTree" } else { Say "  $remoteTables is not there" 'Yellow' }
 $recCommit = if ($parts.Count -gt 4) { $parts[4].Trim() } else { '' }
-if ($recCommit) { Say "  $remoteStamp  commit $recCommit" } else { Say "  $remoteStamp is not there, or names no commit" 'Yellow' }
+if ($recCommit -eq 'UNREADABLE') { Say "  $remoteStamp will not parse" 'Yellow' } elseif ($recCommit) { Say "  $remoteStamp  commit $recCommit" } else { Say "  $remoteStamp is not there, or names no commit" 'Yellow' }
 
 Head 'Verdict'
 if ($remoteHash -eq $localHash -and $remoteTree -eq $localTree) {
@@ -145,7 +147,9 @@ function Ask-Git([string[]]$words) {
 $why = ''
 $order = ''
 $head = ''
-if (-not $stampCommit) {
+if ($stampCommit -eq 'unreadable') {
+  $why = "the server's build record ($remoteStamp) is there but will not parse, so the commit it runs is not known"
+} elseif (-not $stampCommit) {
   $why = "the server has no build record ($remoteStamp) naming the commit it runs"
 } elseif ($stampSha -ne $remoteHash) {
   $why = "the server's build record does not describe the gamemode.js it runs"

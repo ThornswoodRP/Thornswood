@@ -20,9 +20,10 @@
        and not to deploy from here, and gives no deploy step;
     C  the server runs B and the checkout is C, on another branch: it cannot
        tell, says why, and gives no deploy step;
-    D  no build record, a record that does not describe the file the server
-       runs, a record whose gamemode had edits, and a commit this checkout
-       does not have: each says it cannot tell and why, and gives no deploy;
+    D  no build record, a record that will not parse, a record that does not
+       describe the file the server runs, a record whose gamemode had edits,
+       and a commit this checkout does not have: each says it cannot tell and
+       why, and gives no deploy;
     E  the same file and tables still say MATCH and exit 0, and every
        difference above exits 2;
     F  the far side's line stays short of cmd.exe's 8191 characters.
@@ -37,7 +38,7 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $repo = Split-Path -Parent $Here
-. (Join-Path $Here 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
@@ -156,7 +157,8 @@ try { & (Get-Process -Id $PID).Path -NoProfile -File $f } finally { Remove-Item 
             @('no build record', { Server 'A' $null }, 'has no build record'),
             @('a record for another file', { Server 'A' $cA (Sha 'something else') }, 'does not describe the gamemode\.js it runs'),
             @('a record whose gamemode had edits', { Server 'A' $cA '' $false }, 'had edits that are not in commit'),
-            @('a commit this checkout does not have', { Server 'A' 'abcdef1' }, 'does not have commit abcdef1')
+            @('a commit this checkout does not have', { Server 'A' 'abcdef1' }, 'does not have commit abcdef1'),
+            @('a record that will not parse', { Server 'A' $cA; Put $record '{ not json' }, 'is there but will not parse')
         )
         foreach ($c in $cases) {
             & $c[1]
