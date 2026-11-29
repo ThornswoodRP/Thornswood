@@ -180,7 +180,9 @@ foreach ($want in 'build.yml', 'nightly.yml', 'merge-release.yml', 'drop-claims.
 # checkout, for MergeRelease.ps1, which finds main's launcher package.
 # engine-pin-forward.yml (#7100) checks out nothing either: it asks GitHub's
 # compare API about the two pins with the job's read token.
-$noActions = @('drop-claims.yml', 'expire-claims.yml', 'done-on-merge.yml', 'area-label.yml', 'clone-report.yml', 'pr-events.yml', 'engine-pin-aside.yml', 'engine-pin-forward.yml')
+# promote-on-dev.yml (#7548) checks nothing out and starts promote-main.yml
+# with gh and the job's token, held by tests\test-7548-promote-on-dev.ps1.
+$noActions = @('drop-claims.yml', 'expire-claims.yml', 'done-on-merge.yml', 'area-label.yml', 'clone-report.yml', 'pr-events.yml', 'engine-pin-aside.yml', 'engine-pin-forward.yml', 'promote-on-dev.yml')
 
 $all = @()
 foreach ($f in $files) {
