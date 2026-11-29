@@ -196,15 +196,18 @@ try {
     $oldSpotPath = 'docs/HUNTING-SPOTS.csv'
     $newSpotPath = 'game/data/HUNTING-SPOTS.csv'
     $spotFile = Join-Path $repo $newSpotPath
+    # A build from before #6699 carried the spot tables under docs/. Every
+    # build main keeps is newer, so a docs/ path is a file the chain does not
+    # write, left like any other, never copied to game/data (#7551).
     $spots = @{ $oldSpotPath = $enc.GetBytes('the older signed build data') }
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (Plant $spots), '-Output', '')
-    Check '3 -Newest lays verified legacy spot bytes at the new path' (
-        $r.Code -eq 0 -and (Test-Path -LiteralPath $spotFile) -and
-        (Sha ([IO.File]::ReadAllBytes($spotFile))) -ceq (Sha $spots[$oldSpotPath]) -and
-        -not (Test-Path -LiteralPath (Join-Path $repo $oldSpotPath)))
+    Check '3 -Newest leaves an old docs/ spot path and lays nothing at game/data for it' (
+        $r.Code -eq 0 -and -not (Test-Path -LiteralPath $spotFile) -and
+        -not (Test-Path -LiteralPath (Join-Path $repo $oldSpotPath)) -and $r.Text -match 'left \d+ file\(s\) of the build')
+    TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
     $spots[$newSpotPath] = $enc.GetBytes('new location in the build')
     $r = Run @('-Repo', $repo, '-Newest', '-ArtifactDir', (Plant $spots), '-Output', '')
-    Check '3 -Newest prefers the verified current path when both are present' (
+    Check '3 -Newest lays the spot table at game/data' (
         $r.Code -eq 0 -and (Sha ([IO.File]::ReadAllBytes($spotFile))) -ceq (Sha $spots[$newSpotPath]))
     TGit $repo @('clean', '--quiet', '-fdx') | Out-Null
     $badSpot = @{ $oldSpotPath = ('0' * 64); $newSpotPath = (Sha $spots[$newSpotPath]) }
