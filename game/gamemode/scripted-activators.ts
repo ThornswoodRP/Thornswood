@@ -36,8 +36,8 @@
 
   Everything between the declaration below and the line that closes the block
   is written by the harvests pass in scripts\dev\Build-HarvestTable.ps1, out of the
-  FLOR and TREE records of the 101 plugins and 5 masters this build enables:
-  105 plants, the same table as the harvests key of
+  FLOR and TREE records of the plugins and masters this build enables: the
+  same table as the harvests key of
   game\data\harvests.json. DO NOT HAND EDIT IT. The next run of that script
   replaces every line between them and takes any correction with it. Same
   arrangement as CROPS_BY_BASE below and SPELL_IDS further down.
@@ -49,8 +49,9 @@
     rank     THE GATHERER'S LADDER, and unlike the crops this is the one that
              gates. harvests.json ranks by the gold value of the produce
              against the thresholds at the top of it, which is a fair reading
-             of what a plant is worth to pick: the 105
-             rows come out 42 novice, 41 advanced, 20 expert and 2 master. That
+             of what a plant is worth to pick: the rows spread across all four
+             rungs (docs/systems/lists/gatherer.md, written with every content
+             build, gives each row's rank and the count). That
              is the opposite of what the same arithmetic did to the crops, where
              ten of eleven landed on one rung, which is why the crops carry a
              hand written rule beside them and the plants do not need one.
