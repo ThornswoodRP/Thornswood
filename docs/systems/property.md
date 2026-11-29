@@ -90,6 +90,8 @@ apart, and where two in one hold share a name a number follows it, as on
 a master key: Warehouse, Windhelm, no. 2. Newly mapped doors and rooms
 carry a short site code so two nearby gates can keep distinct deeds even
 when they have the same name. Keys and key molds identify the same site.
+Keys and master keys sit under Keys in the inventory, beside Skyrim's
+own; a mold is under Misc and a deed under Books.
 
 What you hold is on the property page of the K panel: each building,
 whether it is locked, the rent owed on it, and your farm with the days
