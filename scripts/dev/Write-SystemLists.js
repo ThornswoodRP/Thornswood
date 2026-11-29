@@ -19,6 +19,7 @@ const ORES = path.join(ROOT, 'game', 'data', 'ores.json');
 const HUNTS = path.join(ROOT, 'game', 'data', 'hunts.json');
 const RACES = path.join(ROOT, 'game', 'data', 'races.json');
 const SOURCES = path.join(ROOT, 'game', 'data', 'item-sources.json');
+const ROLES = path.join(ROOT, 'game', 'data', 'merchant-role-tables.json');
 
 function clean(s) {
   return String(s == null ? '' : s)
@@ -57,6 +58,7 @@ const ores = JSON.parse(fs.readFileSync(ORES, 'utf8'));
 const hunts = JSON.parse(fs.readFileSync(HUNTS, 'utf8'));
 const races = JSON.parse(fs.readFileSync(RACES, 'utf8'));
 const sources = JSON.parse(fs.readFileSync(SOURCES, 'utf8'));
+const roles = JSON.parse(fs.readFileSync(ROLES, 'utf8'));
 
 fs.mkdirSync(OUT, { recursive: true });
 // The audit also reads Check-Makers.waiting.json, this step's unchanged gap policy.
@@ -284,6 +286,19 @@ write('playable-races.md', head('Races a person can be', 'game/data/races.json',
   playable.length + ' races have the playable bit set.') +
   playable.map(function (n) { return '- ' + n; }).join('\n') + '\n');
 index.push('- [Playable races](playable-races.md) (' + playable.length + ')');
+
+// What each trade's merchants buy, sell and are supplied with, counted from
+// the role tables this same content build wrote (#4468). The expansion page
+// links here rather than copying the numbers, which move with every build.
+const tradeRows = Object.keys(roles.counts).map(function (trade) {
+  const n = roles.counts[trade];
+  return '| ' + trade + ' | ' + n.buy + ' | ' + n.sell + ' | ' + n.supply + ' |';
+});
+write('merchant-trades.md', head('What each trade deals in', 'game/data/merchant-role-tables.json',
+  'One row for each of the ' + tradeRows.length + ' trades: how many item records its merchants buy, sell and are supplied with.') +
+  '| Trade | Buy identities | Sell identities | Supply identities |\n| --- | ---: | ---: | ---: |\n' +
+  tradeRows.join('\n') + '\n');
+index.push('- [What each trade deals in](merchant-trades.md) (' + tradeRows.length + ' trades)');
 
 function distinctWork(title, from, bag, extra, opts) {
   opts = opts || {};

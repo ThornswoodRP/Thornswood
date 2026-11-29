@@ -45,7 +45,7 @@ try {
     fs.copyFileSync(path.join(REPO_DIR, "scripts", "dev", name), path.join(tmp, "scripts", "dev", name));
   });
   fs.mkdirSync(path.join(tmp, "game", "data"), { recursive: true });
-  ["recipes", "harvests", "ores", "hunts", "races", "item-sources"].forEach(function (n) {
+  ["recipes", "harvests", "ores", "hunts", "races", "item-sources", "merchant-role-tables"].forEach(function (n) {
     fs.copyFileSync(path.join(REPO_DIR, "game", "data", n + ".json"), path.join(tmp, "game", "data", n + ".json"));
   });
   fs.copyFileSync(path.join(REPO_DIR, "game", "gamemode.js"), path.join(tmp, "game", "gamemode.js"));
