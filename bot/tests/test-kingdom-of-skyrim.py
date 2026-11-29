@@ -10,7 +10,7 @@ made the High King a seat people apply for (q-kingdom-high-king, B) and kept
 9:36 AM: "Make all of it hidden for now actually", "I meant the category",
 with the seat in #apply-for-a-seat left open. This proves:
 
-  K1 Kingdom of Skyrim is a category of its own, right after In Character,
+  K1 Kingdom of Skyrim is a category of its own, after the staff spaces,
      with #kingdom-announcements, #skyrim-court and its voice room, the
      three made by hand on 28 Nov; the holds keep their own categories
   K2 all of it is hidden: every staff rank sees the category and its three
@@ -87,8 +87,10 @@ def can(ow, name):
 # ------------------------------------------------------------------ K1 --
 cats = [c for c, _ in B.PLAN]
 got = [(s['kind'], s['name'], s.get('mode')) for s in plan.get(KINGDOM, [])]
-yes('K1 Kingdom of Skyrim is a category right after In Character',
-    KINGDOM in cats and cats.index(KINGDOM) == cats.index('In Character') + 1)
+yes('K1 Kingdom of Skyrim is a category after the staff spaces and before the factions, '
+    'where the live sidebar has it',
+    KINGDOM in cats and cats.index(KINGDOM) == cats.index(B.SPACES_ORDER[-1]) + 1
+    and cats.index(KINGDOM) + 1 == cats.index(B.FACTIONS[0]))
 yes('K1 it holds the announcements, the court and the voice room, and nothing else',
     got == [('text', 'kingdom-announcements', 'staff'),
             ('text', 'skyrim-court', 'staff'),

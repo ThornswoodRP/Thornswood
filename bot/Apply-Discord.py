@@ -694,17 +694,20 @@ PLAN = [
         topic="Start here.", post=True),
    dict(kind='text',  name='start-here',  key='START',    mode='membersread',
         topic="How to actually get in and play.", post=True),
-   # Where the Disboard listing is bumped. It was #say-hello until Patrick
-   # renamed it #dishboard on 10 Nov 2026, and #disboard by 12 Nov (the audit
-   # of 12 Nov found it so). Members read it, staff bump (Patrick, 12 Nov).
-   dict(kind='text',  name='disboard',    key='BUMP',     mode='staffbump',
-        topic='Disboard bumps.',
-        was=(('Start Here', 'dishboard'), ('Start Here', 'say-hello'))),
    # These three moved here by hand on 28 Nov 2026, 4:05 PM MT, and Patrick
    # wants his hand edits in the plan (page card q-6961-restore-hand-edits:
    # "I want it all put back and the plan updated we made those changes on
    # purpose"). Each keeps its mode, so who sees and talks there is as it was.
+   # They sit as the live sidebar has them, #disboard last.
    #
+   # Where a playtester picks the holds whose categories they see, as many
+   # as they like (#7053). The bot posts the buttons. It was the top of The
+   # Holds, which went when each hold got a category of its own (#3317), then
+   # in In Character.
+   dict(kind='text', name='choose-your-hold', key='CHOOSE', mode='testersread',
+        topic="Press a hold below to open its channels, and again to close "
+              "them. Pick as many as you like.",
+        was=(('In Character', 'choose-your-hold'), ('The Holds', 'choose-your-hold'))),
    # Where the join cards go, and what the server's system channel points at.
    # JOIN gives the bot Attach Files here as well (JOIN_BOT_NEEDS, #2341).
    # The bot finds it by this name (JOIN_CHANNEL), so it keeps it.
@@ -726,14 +729,12 @@ PLAN = [
         topic='Questions before you apply, or about anything you have read so '
               'far. Ask here and staff will answer.',
         was=(('Out of Character', 'travelers-questions'),)),
-   # Where a playtester picks the holds whose categories they see, as many
-   # as they like (#7053). The bot posts the buttons. It was the top of The
-   # Holds, which went when each hold got a category of its own (#3317), then
-   # in In Character.
-   dict(kind='text', name='choose-your-hold', key='CHOOSE', mode='testersread',
-        topic="Press a hold below to open its channels, and again to close "
-              "them. Pick as many as you like.",
-        was=(('In Character', 'choose-your-hold'), ('The Holds', 'choose-your-hold'))),
+   # Where the Disboard listing is bumped. It was #say-hello until Patrick
+   # renamed it #dishboard on 10 Nov 2026, and #disboard by 12 Nov (the audit
+   # of 12 Nov found it so). Members read it, staff bump (Patrick, 12 Nov).
+   dict(kind='text',  name='disboard',    key='BUMP',     mode='staffbump',
+        topic='Disboard bumps.',
+        was=(('Start Here', 'dishboard'), ('Start Here', 'say-hello'))),
  ]),
  # Help and reports, for anybody, under Start Here where a newcomer looks
  # (#3317, q-3317-ticket-split, A). Support answers help, Moderation reports.
@@ -752,21 +753,21 @@ PLAN = [
  # the bot still finds the release channel by news-channel.txt; it finds
  # #announcements by this name (bot_restarts.py). The keys stay NEWS and
  # UPDATES, which content.py and the bot use, so nothing that points at
- # either channel by key changes. announcements comes first so that, on a
- # server where neither rename is done, its was takes #updates before
- # #news takes that name.
+ # either channel by key changes. They sit in the order the live sidebar
+ # has them, #updates first; change_places renames #updates to
+ # #announcements before #news takes that name (renames_first).
  ('Information', [
-   dict(kind='text',  name='announcements', key='UPDATES', mode='read',
-        extra_roles=('Gamemaster', 'Loremaster'),
-        topic="Announcements, restarts and outages. Check here before asking "
-              "why you can't connect.",
-        was=(('Information', 'updates'),)),
    # Everybody reads it, like #announcements, so somebody who has not
    # reacted to the rules yet sees the game changing (Patrick, page card
    # q-layout-updates-open, A, 29 Nov 2026).
    dict(kind='announce', name='updates',  key='NEWS',     mode='read',
         topic='What changed, every time it changes.', post=True,
         was=(('Information', 'news'),)),
+   dict(kind='text',  name='announcements', key='UPDATES', mode='read',
+        extra_roles=('Gamemaster', 'Loremaster'),
+        topic="Announcements, restarts and outages. Check here before asking "
+              "why you can't connect.",
+        was=(('Information', 'updates'),)),
    dict(kind='text',  name='faq',         key='FAQ',      mode='membersread',
         topic='Read this before you ask.', post=True),
  ]),
@@ -848,6 +849,12 @@ PLAN = [
         topic='Drag the log in. Explain it after.', make=False),
  ]),
  ('In Character', [
+   # Made by The Infamous Storyteller on 28 Nov 2026 for the laws and the
+   # lore written in the world, and kept here (Patrick, 29 Nov, page card
+   # q-kingdom-lawspeakers, A). Its topic is the one it was given; its tags
+   # are set by hand and the plan leaves them alone.
+   dict(kind='forum', name='lawspeakers-log', mode='open',
+        topic='this forum is for IC documents, namely laws and lore'),
    dict(kind='forum', name='character-introductions', key='CHARS', mode='open',
         topic='Who are you playing? One post each.'),
    dict(kind='forum', name='tales',       key='TALES',    mode='open',
@@ -856,12 +863,6 @@ PLAN = [
         topic='Somebody played a blinder. Say so.'),
    dict(kind='text',  name='graveyard',   key='GRAVE',    mode='open',
         topic='They had it coming. Probably.'),
-   # Made by The Infamous Storyteller on 28 Nov 2026 for the laws and the
-   # lore written in the world, and kept here (Patrick, 29 Nov, page card
-   # q-kingdom-lawspeakers, A). Its topic is the one it was given; its tags
-   # are set by hand and the plan leaves them alone.
-   dict(kind='forum', name='lawspeakers-log', mode='open',
-        topic='this forum is for IC documents, namely laws and lore'),
  ]),
  # THE KINGDOM OF SKYRIM (Patrick, 29 Nov 2026: "the kingdom category is for
  # the Kingdom court and stuff"; each hold keeps its own category). Made by
@@ -989,10 +990,10 @@ PLAN = [
    dict(kind='text',  name='staff-updates', mode='staff', make=False,
         topic='Only what every staff member must act on: a restart, an outage, '
               'or a change to how staff work. The bot and the watchdog post here.'),
-   dict(kind='text',  name='staff-general', mode='staff',
-        topic='Nobody else can see this.'),
    dict(kind='text',  name='council',       mode='council',
         topic='The council: Owner, Co-Owner and the leads.'),
+   dict(kind='text',  name='staff-general', mode='staff',
+        topic='Nobody else can see this.'),
    # Where the bot writes closed tickets, and where it puts a whole ticket,
    # reports included, when the private thread will not open. Every kind of
    # ticket lands here, so it is the council's: the people who read every
@@ -1085,6 +1086,28 @@ PLAN = [
               'taken. Say it here before you do it.'),
  ])),
 ]
+
+# THE SIDEBAR'S ORDER, as Patrick has it on the live server (page card
+# q-6961-restore-hand-edits: "I want it all put back and the plan updated we
+# made those changes on purpose"; the audit of 29 Nov 2026 listed it): the
+# public categories down to In Character, then the staff spaces with Dev
+# after Staff, then the Kingdom of Skyrim, the factions and the holds. Each
+# block above is written where it reads best; this puts them in that order.
+SPACES_ORDER = ('Playtesters', 'Staff', 'Dev', 'Gamemasters', 'Lore',
+                'Moderation', 'Support', 'Content')
+
+
+def _sidebar(plan):
+    names = [c for c, _ in plan]
+    head = names[:names.index('In Character') + 1]
+    order = head + list(SPACES_ORDER) + ['Kingdom of Skyrim'] + list(FACTIONS) + list(HOLDS)
+    if sorted(order) != sorted(names):
+        raise ValueError('SPACES_ORDER and PLAN name different categories')
+    specs = dict(plan)
+    return [(c, specs[c]) for c in order]
+
+
+PLAN = _sidebar(PLAN)
 
 # Categories renamed in place (#3317), so a run renames the old one instead of
 # making a second. Help was emptied into Out of Character and Voice, Voice
@@ -4316,6 +4339,18 @@ def renamed_from(catname, spec, oldp, newp):
     return None
 
 
+def renames_first(catname, specs):
+    """specs, each that was renamed from a name another spec of this
+       category now has first, so a swap of two names (#updates to
+       #announcements, #news to #updates, 28 Nov 2026) renames the one
+       holding the name before the other takes it."""
+    names = set(s['name'] for s in specs)
+    first = [s for s in specs
+             if any(oc == catname and on in names and on != s['name']
+                    for oc, on in s.get('was') or ())]
+    return first + [s for s in specs if s not in first]
+
+
 def record_of(catname, spec, oldp, newp):
     """(the record's entry for this planned channel or None, and the was
        key it is under or None)."""
@@ -4611,7 +4646,7 @@ async def change_places(guild, old, new, roles, found):
             else:
                 await change_overwrites(cat, o['overwrites'], w['overwrites'],
                                         'category ' + catname, roles)
-        for spec in specs:
+        for spec in renames_first(catname, specs):
             key = place_key(catname, spec)
             o, was = record_of(catname, spec, oldp, newp)
             w = newp[key]
