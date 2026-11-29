@@ -1331,11 +1331,12 @@ function world(opts) {
   /*
     The same press from an honest client: a door its lock script locked is
     never sent. The script locks what the server's lock list (thornswoodLocks,
-    { shut: [ids], open: [ids] }) names as shut.
+    { shut: [descriptors], open: [descriptors] }) names as shut.
   */
   w.honestActivate = function (ref, actorId) {
     const locks = (store.get(actorId >>> 0) || {}).thornswoodLocks;
-    if (locks && Array.isArray(locks.shut) && locks.shut.indexOf(ref >>> 0) >= 0) {
+    // The lists keep each door by its plugin (#6245).
+    if (locks && Array.isArray(locks.shut) && locks.shut.indexOf(w.descOf(ref >>> 0)) >= 0) {
       saw(actorId >>> 0, 'activate', ref >>> 0, 'not sent: locked on the client');
       return { allowed: false, opened: false, notSent: true };
     }

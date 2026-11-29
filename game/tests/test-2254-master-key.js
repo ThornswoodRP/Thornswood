@@ -263,7 +263,7 @@ function to(pid, line) { told.push({ a: pid, line: line }); }
 function atDoor(p) { inDir(function () { W.touched(p.a, DOOR); }); }
 function claim(p) { atDoor(p); return inDir(function () { return W.claim(p.a, p.pid, to); }); }
 function lock(p, on) { atDoor(p); const s = told.length; inDir(function () { W.setLock(p.a, p.pid, to, on); }); return linesTo(p, s).join(' '); }
-function shut(p) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(idOf(DOOR)) !== -1; }); }
+function shut(p) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(DOOR) !== -1; }); }
 function cut(p) {
   const s = told.length;
   inDir(function () { W.cutKey(p.a, p.pid, to, ['/key', FORGE_REF.toString(16), 'master']); });
