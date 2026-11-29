@@ -2,7 +2,7 @@
   "builtFrom": "game/data/recipes.json",
   "note": "References held out of the open craft book. recipes.json is not edited by the script that writes this file.",
   "counts": {
-    "cut": 3421,
+    "cut": 3430,
     "embassy": 19,
     "thalmor": 10,
     "kept": 591
@@ -32,6 +32,66 @@
       "fires": true,
       "disposition": "cut",
       "why": "Asks for Dragon Bone, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event."
+    },
+    {
+      "id": "46dfb:Immersive Weapons.esp",
+      "name": "Emerald",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made."
+    },
+    {
+      "id": "2731b:Immersive Weapons.esp",
+      "name": "Gold Ore",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made."
+    },
+    {
+      "id": "42d58:Immersive Weapons.esp",
+      "name": "Gold Ore",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made."
+    },
+    {
+      "id": "46dfc:Immersive Weapons.esp",
+      "name": "Ruby",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made."
+    },
+    {
+      "id": "46dfa:Immersive Weapons.esp",
+      "name": "Sapphire",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made."
     },
     {
       "id": "2731d:Immersive Weapons.esp",
@@ -7616,6 +7676,54 @@
       "fires": true,
       "disposition": "cut",
       "why": "Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made."
+    },
+    {
+      "id": "bff25:Playable Rieklings.esp",
+      "name": "Spell Tome: Conjure Boar",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made."
+    },
+    {
+      "id": "bff2a:Playable Rieklings.esp",
+      "name": "Spell Tome: Conjure Mounted Riekling",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made."
+    },
+    {
+      "id": "bff28:Playable Rieklings.esp",
+      "name": "Spell Tome: Conjure Riekling Melee",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made."
+    },
+    {
+      "id": "bff29:Playable Rieklings.esp",
+      "name": "Spell Tome: Conjure Riekling Range",
+      "plugin": "",
+      "half": "",
+      "owner": "",
+      "family": "",
+      "rank": "",
+      "fires": true,
+      "disposition": "cut",
+      "why": "Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made."
     },
     {
       "id": "285e:Immersive Weapons.esp",
