@@ -6,7 +6,8 @@
 // re-cut from the mold for 2 iron ingots, the new one replacing the old.
 //
 // Part R reads the record in the committed content plugin with its own
-// reader: ThornswoodMiscMasterKey, a MISC on the key's mesh, and no recipe
+// reader: ThornswoodMiscMasterKey, a KEYM on the key's mesh (#7171: so it
+// sorts under Keys), and no recipe
 // anywhere makes it. Part A runs the REAL property block over a stand-in
 // server (packs, places, the people online, the engine's record lookup) and a
 // clock turned by hand: the claim, the door, the lock, the beds, a lapse, a
@@ -71,8 +72,8 @@ const z = (b) => b ? b.toString('latin1').replace(/\0+$/, '') : '';
 {
   const r = records(fs.readFileSync(ESP));
   const m = r[MASTER];
-  yes('R1 the plugin has ThornswoodMiscMasterKey at 0x50154E0, a MISC called Master Key',
-      !!m && m.tag === 'MISC' && z(m.subs.EDID) === 'ThornswoodMiscMasterKey' && z(m.subs.FULL) === 'Master Key');
+  yes('R1 the plugin has ThornswoodMiscMasterKey at 0x50154E0, a KEYM called Master Key',
+      !!m && m.tag === 'KEYM' && z(m.subs.EDID) === 'ThornswoodMiscMasterKey' && z(m.subs.FULL) === 'Master Key');
   yes('R2 on the key\'s own mesh, weightless and worth nothing, like the key',
       !!m && !!r[KEY] && z(m.subs.MODL) === z(r[KEY].subs.MODL) && z(m.subs.MODL) === 'Clutter\\Key01.nif' &&
       m.subs.DATA.readUInt32LE(0) === 0 && m.subs.DATA.readFloatLE(4) === 0);
@@ -82,7 +83,7 @@ const z = (b) => b ? b.toString('latin1').replace(/\0+$/, '') : '';
   yes('R3 no recipe makes one: it is handed at a claim and cut at a forge by the server', makers.length === 0);
   const tool = fs.readFileSync(path.join(ROOT, 'scripts', 'mods', 'Add-ContentRecords.py'), 'utf8');
   yes('R4 the content tool builds it, so the plugin is the tool\'s output',
-      /MASTER_KEY = 0x50154E0/.test(tool) && /misc\(MASTER_KEY, 'ThornswoodMiscMasterKey',/.test(tool));
+      /MASTER_KEY = 0x50154E0/.test(tool) && /key_record\(MASTER_KEY, 'ThornswoodMiscMasterKey',/.test(tool));
   yes('R5 and the gamemode names the same record', /var MASTER_KEY = '154e0:Thornswood-Content\.esp';/.test(gm));
 }
 
@@ -203,7 +204,7 @@ function boot() {
       return online.filter(function (a) { return refs[a] && refs[a].worldOrCellDesc === cell; });
     },
     lookupEspmRecordById: function (id) {
-      if (id === idOf(MASTER_DESC)) { return w.masterRecord ? { record: { type: 'MISC' } } : null; }
+      if (id === idOf(MASTER_DESC)) { return w.masterRecord ? { record: { type: 'KEYM' } } : null; }
       return null;
     }
   };
@@ -271,6 +272,12 @@ function cut(p) {
 }
 function label(no) { return 'Master key to Honeyside, no. ' + no; }
 function claimed() { return W.claims()[HOUSE]; }
+// A mold pressed for the claim as it stands (#4837): the claim names it, and its name carries the number.
+function pressedMold(p, no) {
+  const c = claimed();
+  c.mold = { for: c.by, no: no };
+  give(p, MOLD_DESC, 1, W.moldLabel(HOUSE, no));
+}
 
 // ---------------------------------------------------------------- the claim
 {
@@ -323,7 +330,7 @@ function claimed() { return W.claims()[HOUSE]; }
   give(ADRIAN, INGOT, 2);
   let s = cut(ADRIAN);
   yes('F1 no mold in the pack cuts nothing: "' + s + '"', /key mold/.test(s) && count(ADRIAN, INGOT) === 2);
-  give(ADRIAN, MOLD_DESC, 1, 'Key mold for Honeyside');
+  pressedMold(ADRIAN, 1);
   online = online.filter(function (a) { return a !== HULDA.a; });
   s = cut(ADRIAN);
   yes('F2 with the holder not there, nothing is cut and nothing is taken: "' + s + '"',
@@ -420,7 +427,7 @@ function claimed() { return W.claims()[HOUSE]; }
   yes('N1 a server without the record hands the deed and no master key, and the claim names none',
       count(HULDA, DEED_DESC) === 1 && masters(HULDA).length === 0 && !claimed().master);
   give(ADRIAN, INGOT, 2);
-  give(ADRIAN, MOLD_DESC, 1, 'Key mold for Honeyside');
+  pressedMold(ADRIAN, 1);
   const s = cut(ADRIAN);
   yes('N2 and a forge cuts none, taking nothing: "' + s + '"', /no master keys on this server yet/.test(s) &&
       count(ADRIAN, INGOT) === 2);

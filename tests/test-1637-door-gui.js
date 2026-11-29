@@ -342,7 +342,9 @@ function give(p, baseDesc, n, name) {
   if (name) { e.name = name; }
   pack(p).push(e);
 }
-give(ALICE, MOLD_DESC, 1, W.moldLabel(HOME));
+// The claim names the mold pressed for it, and the mold's name carries its number (#4837).
+W.claims()[HOME].mold = { for: W.holderOf(HOME).by, no: 1 };
+give(ALICE, MOLD_DESC, 1, W.moldLabel(HOME, 1));
 give(ALICE, INGOT, 2);
 smithAt(ALICE, 1100);
 {
@@ -350,7 +352,7 @@ smithAt(ALICE, 1100);
   yes('K1 a smith at the forge with the mold cuts a key named for the building: "' + r.told + '"',
       holds(ALICE, KEY_DESC, W.keyLabel(HOME)));
   yes('K1 for one iron ingot, the Key\'s price at a forge', count(ALICE, INGOT) === 1);
-  yes('K1 and the mold is kept', holds(ALICE, MOLD_DESC, W.moldLabel(HOME)));
+  yes('K1 and the mold is kept', holds(ALICE, MOLD_DESC, W.moldLabel(HOME, 1)));
 }
 function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf(KEY_DESC); }).length; }
 {
@@ -365,7 +367,7 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
   const z = word(ALICE, '/key', ['zz']);
   yes('K4 an id that is not one cuts nothing', keys(ALICE) === had && count(ALICE, INGOT) === 1);
   refs[CAROL.a].pos = [1100, 1000, 0];
-  give(CAROL, MOLD_DESC, 1, W.moldLabel(HOME));
+  give(CAROL, MOLD_DESC, 1, W.moldLabel(HOME, 1));
   give(CAROL, INGOT, 1);
   const c = word(CAROL, '/key', [FORGE_REF.toString(16)]);
   yes('K5 somebody who is not a smith is told it is a smith\'s work', /smith/.test(c.told) && keys(CAROL) === 0 && count(CAROL, INGOT) === 1);

@@ -2,7 +2,7 @@
   "builtFrom": "game/data/recipes.json",
   "note": "References held out of the open craft book. recipes.json is not edited by the script that writes this file.",
   "counts": {
-    "cut": 3430,
+    "cut": 3428,
     "embassy": 19,
     "thalmor": 10,
     "kept": 591
@@ -36,30 +36,6 @@
     {
       "id": "46dfb:Immersive Weapons.esp",
       "name": "Emerald",
-      "plugin": "",
-      "half": "",
-      "owner": "",
-      "family": "",
-      "rank": "",
-      "fires": true,
-      "disposition": "cut",
-      "why": "Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made."
-    },
-    {
-      "id": "2731b:Immersive Weapons.esp",
-      "name": "Gold Ore",
-      "plugin": "",
-      "half": "",
-      "owner": "",
-      "family": "",
-      "rank": "",
-      "fires": true,
-      "disposition": "cut",
-      "why": "Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made."
-    },
-    {
-      "id": "42d58:Immersive Weapons.esp",
-      "name": "Gold Ore",
       "plugin": "",
       "half": "",
       "owner": "",
