@@ -5559,7 +5559,8 @@
       for (var p = 0; p < entries.length; p++) {
         var e = entries[p];
         if (!e || Number(e.baseId) === GOLD_ID || e.worn || e.wornLeft) { continue; }
-        pack.push({ slot: p, baseId: Number(e.baseId) >>> 0, what: itemName(e), count: Number(e.count) || 0 });
+        // The item by its plugin, as one word the page hands back (#6245).
+        pack.push({ slot: p, baseId: descWord(e.baseId), what: itemName(e), count: Number(e.count) || 0 });
       }
       try {
         var books = g.__thornswoodBooks;
@@ -7452,7 +7453,8 @@
       return true;
     }
     var slot = /^\d+$/.test(written.slot) ? Number(written.slot) : -1;
-    var base = /^\d+$/.test(written.baseId) ? Number(written.baseId) : 0;
+    // The word the board's view gave the page, back as this load order's id (#6245).
+    var base = idOfWord(written.baseId);
     var count = /^\d+$/.test(written.count) ? Number(written.count) : 0;
     if (!Number.isSafeInteger(slot) || slot < 0 || !Number.isSafeInteger(base) || !(base > 0) || base === GOLD_ID ||
         !Number.isSafeInteger(count) || count < 1) {

@@ -1730,7 +1730,8 @@
     var v = null;
     try { v = mp.get(actorId, PLOT_LINE_PROPERTY); } catch (e) { v = null; }
     var hex = (refrId >>> 0).toString(16);
-    if (v && typeof v === 'object' && v.hex === hex && (!grant || grant.current())) {
+    // The line keeps its crop by plugin (#6245), so it is that it is matched by.
+    if (v && typeof v === 'object' && v.ref && v.ref === descOfForm(refrId) && (!grant || grant.current())) {
       plotLine(actorId, profileOf(actorId), ['/plot', hex],grant && grant.current);
     }
     return said;

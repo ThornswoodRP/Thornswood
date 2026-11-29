@@ -648,11 +648,12 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const timers=[],writes=[];let runtime='100';
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\nconst SWING_QUIET',start);
-  const ctx={mp:{set:(...args)=>writes.push(args),getActorRuntimeIdentity:()=>runtime},
+  const ctx={mp:{set:(...args)=>writes.push(args),getActorRuntimeIdentity:()=>runtime,
+    getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'},
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
   ctx.swing(90,'old',null,{alive:()=>{ctx.swing(90,'new',null,{});return true;}});
   timers[0].fn();
   yes('a cleanup validation callback cannot erase a newer swing',writes.at(-1)[2].anim==='new');
@@ -718,11 +719,11 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\nconst SWING_QUIET',start);
   const ctx={mp:{set:(...args)=>{writes.push(args);if(publish && args[2].end){publish=false;ctx.swing(95,'new',null,{});}},
-    getActorRuntimeIdentity:()=> '100'},
+    getActorRuntimeIdentity:()=> '100',getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'},
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
   publish=true;ctx.swingEnd(95,1);
   const before=writes.length;
   timers.filter(t=>t.ms===1500).forEach(t=>t.fn());

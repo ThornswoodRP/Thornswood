@@ -92,7 +92,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodNear` | social.ts | server-made ids (people near) | view |
 | `thornswoodSocial` | social.ts | no form id | state |
 | `thornswoodPartyAt` | social.ts | descriptors (cells), server-made ids (members) | view |
-| `thornswoodSocialView` | social.ts | descriptor (a journal's owner), server-made ids (people) | view |
+| `thornswoodSocialView` | social.ts | descriptor (a journal's owner), descriptor words (the notice board's parcel pack, from property.ts), since #6245; server-made ids (people) | view |
 | `thornswoodSpoilPack` | spoilage.ts | no form id | state |
 | `thornswoodSpoilChest` | spoilage.ts | no form id | state |
 | `thornswoodPreserveView` | spoilage.ts | descriptor words (each row's item), since #6245 | view |

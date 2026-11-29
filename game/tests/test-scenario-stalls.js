@@ -146,14 +146,14 @@ v = stall(ALICE, 'open ' + HERS);
 const swords = (v.pack || []).filter(function (x) { return x.what === 'Iron Sword'; });
 yes('C1 her panel lists what she carries to lay out: not gold, not the sword she wears (' + JSON.stringify(swords) + ')',
     swords.length === 1 && swords[0].count === 3 && v.pack.every(function (x) { return x.what !== 'Gold'; }));
-v = stall(ALICE, 'lay ' + SWORD.toString(16) + ' 0 2 gold 30');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SWORD)) + ' 0 2 gold 30');
 yes('C2 she lays out 2 swords at 30 gold: they leave her pack and are on the stall (' + v.said + ')',
     count(ALICE, SWORD) === 1 && v.lines.length === 1 && v.lines[0].count === 2 && v.lines[0].words === '30 gold');
-v = stall(ALICE, 'lay ' + GOLD.toString(16) + ' 0 10 gold 1');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(GOLD)) + ' 0 10 gold 1');
 yes('C3 gold is refused as goods, and nothing moves (' + v.said + ')', /price, not goods/.test(v.said) && count(ALICE, GOLD) === 100);
 v = stall(ALICE, 'find iron ingot');
-yes('C4 Find turns up Iron Ingot for a goods price', (v.found || []).some(function (f) { return f.name === 'Iron Ingot' && f.base === INGOT.toString(16); }));
-v = stall(ALICE, 'lay ' + SALT.toString(16) + ' 0 3 goods ' + INGOT.toString(16) + ' 2');
+yes('C4 Find turns up Iron Ingot for a goods price', (v.found || []).some(function (f) { return f.name === 'Iron Ingot' && f.base === encodeURIComponent(w.descOf(INGOT)); }));
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' 0 3 goods ' + encodeURIComponent(w.descOf(INGOT)) + ' 2');
 const salt = lineOf(v, 'Salt Pile');
 yes('C5 she lays out 3 salt at 2 Iron Ingot a piece (' + JSON.stringify(salt) + ')',
     !!salt && salt.count === 3 && salt.words === '2 Iron Ingot' && count(ALICE, SALT) === 2);
@@ -198,7 +198,7 @@ v = stall(ALICE, 'buy ' + sword.n + ' 1');
 yes('E3 she cannot buy from her own stall (' + v.said + ')', v.said === 'It is your own stall.');
 
 // ---------------------------------------------- F. her prices, her goods --
-v = stall(ALICE, 'price ' + sword.n + ' goods ' + INGOT.toString(16) + ' 3');
+v = stall(ALICE, 'price ' + sword.n + ' goods ' + encodeURIComponent(w.descOf(INGOT)) + ' 3');
 yes('F1 she changes the sword\'s price to goods (' + v.said + ')', lineOf(v, 'Iron Sword').words === '3 Iron Ingot');
 stall(BOB, 'open ' + HERS);
 v = stall(BOB, 'price ' + sword.n + ' gold 1');
@@ -220,7 +220,7 @@ v = stall(BOB, 'buy ' + lineOf(v, 'Salt Pile').n + ' 1');
 yes('G2 and it sells (' + v.said + ')', v.said === 'Bought Salt Pile.' && count(BOB, SALT) === 3 && count(BOB, INGOT) === 0 && count(ALICE, INGOT) === 6);
 
 stall(ALICE, 'open ' + HERS);
-v = stall(ALICE, 'lay ' + SALT.toString(16) + ' 0 1 gold 5');
+v = stall(ALICE, 'lay ' + encodeURIComponent(w.descOf(SALT)) + ' 0 1 gold 5');
 yes('G3 she lays out one more salt, at 5 gold (' + v.said + ')', lineOf(v, 'Salt Pile').words === '5 gold' && count(ALICE, SALT) === 1);
 
 // --------------------------------------- H. a steward, staff, letting go --

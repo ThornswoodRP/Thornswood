@@ -96,8 +96,8 @@ function lastLine(a) { const h = w.heard(a); return h.length ? h[h.length - 1] :
 function claimOnDisk() { const r = w.readPrivate('property.json'); return r && r.claims ? r.claims[HOUSE] : null; }
 function deedIn(a) { return (w.row(a).inventory.entries || []).filter(function (e) { return e.baseId === DEED && /Jorn/.test(e.name || ''); }).length; }
 function keyIn(id, label) { return (w.row(id).inventory.entries || []).filter(function (e) { return e.baseId === KEY && e.name === label; }).reduce(function (n, e) { return n + e.count; }, 0); }
-function shutFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(FRONT) >= 0; }
-function openFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(FRONT) >= 0; }
+function shutFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(w.descOf(FRONT)) >= 0; }
+function openFor(a) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(w.descOf(FRONT)) >= 0; }
 
 // ------------------------------------------------------------ A. claim --
 const a1 = w.activate(FRONT, BRENNA);

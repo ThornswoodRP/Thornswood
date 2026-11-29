@@ -69,8 +69,8 @@ w.run(30000);
 const P = () => w.box().__thornswoodProperty;
 function last(a) { const h = w.heard(a); return h.length ? h[h.length - 1] : ''; }
 function law() { return w.readPrivate('law.json') || {}; }
-function shutFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(id) >= 0; }
-function openFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(id) >= 0; }
+function shutFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.shut) && l.shut.indexOf(w.descOf(id)) >= 0; }
+function openFor(a, id) { const l = w.prop(a, 'thornswoodLocks'); return !!l && Array.isArray(l.open) && l.open.indexOf(w.descOf(id)) >= 0; }
 const hex = CELL.toString(16);
 
 // ------------------------------------------------------------ A. offices --

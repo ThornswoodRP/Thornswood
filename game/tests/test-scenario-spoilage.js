@@ -107,7 +107,7 @@ yes('A1 and the piece Corvin bought keeps its day (' + show(CORVIN) + ')', has(C
 
 // ----------------------------------------------------------- B. preserving --
 const corvinWas = show(CORVIN);
-answer = say(CORVIN, '/preserve salt ' + id(RAW).toString(16) + ' 7 ' + SNOUT);
+answer = say(CORVIN, '/preserve salt ' + encodeURIComponent(w.descOf(id(RAW))) + ' 7 ' + SNOUT);
 yes('B1 Corvin is told preserving is a cook\'s work, and nothing is used (' + answer + ')',
   /^Salting and smoking food is a cook's work\./.test(answer) && show(CORVIN) === corvinWas);
 yes('B2 Brenna\'s inventory shows the key\'s line', !!w.prop(BRENNA, 'thornswoodPreserveLine') && w.prop(BRENNA, 'thornswoodPreserveLine').on === true);
@@ -115,17 +115,17 @@ say(BRENNA, '/preserve');
 const view = w.prop(BRENNA, 'thornswoodPreserveView') || {};
 yes('B2 the key draws the panel: her snout, 7 days, with her salt and wood (' + JSON.stringify(view.rows) + ')',
   view.may === true && view.salt === 2 && view.wood === 1 && (view.rows || []).length === 1 && view.rows[0].left === 7 && view.rows[0].count === 10);
-answer = say(BRENNA, '/preserve salt ' + id(RAW).toString(16) + ' 7 ' + SNOUT);
+answer = say(BRENNA, '/preserve salt ' + encodeURIComponent(w.descOf(id(RAW))) + ' 7 ' + SNOUT);
 yes('B3 Salt: two snouts salted, a Salt Pile each (' + answer + ', ' + show(BRENNA) + ')',
   answer === '2 of your Mammoth Snout are salted and will not spoil. You used 2 Salt Piles.' &&
   has(BRENNA, SNOUT + ' (salted)') === 2 && has(BRENNA, left(7)) === 8 && w.count(BRENNA, id(SALT)) === 0);
 const brennaWas = show(BRENNA);
-answer = say(BRENNA, '/preserve smoke ' + id(RAW).toString(16) + ' 7 ' + SNOUT);
+answer = say(BRENNA, '/preserve smoke ' + encodeURIComponent(w.descOf(id(RAW))) + ' 7 ' + SNOUT);
 yes('B4 smoking with no fire is refused and nothing is used (' + answer + ')',
   /^Smoking takes a lit fire\./.test(answer) && show(BRENNA) === brennaWas);
 w.say(BRENNA, '/place indoors - 0 1 0 50');
 w.run(1000);
-answer = say(BRENNA, '/preserve smoke ' + id(RAW).toString(16) + ' 7 ' + SNOUT);
+answer = say(BRENNA, '/preserve smoke ' + encodeURIComponent(w.descOf(id(RAW))) + ' 7 ' + SNOUT);
 yes('B5 at a fire one Firewood smokes five, and the rest of the stack is left (' + answer + ', ' + show(BRENNA) + ')',
   answer === '5 of your Mammoth Snout are smoked and will not spoil. You used a Firewood.' &&
   has(BRENNA, SNOUT + ' (smoked)') === 5 && has(BRENNA, left(7)) === 3 && w.count(BRENNA, id(WOOD)) === 0);
