@@ -564,6 +564,8 @@ jobs:
     # harness share stops starting harnesses inside its own budget and
     # prints the list itself.
     name: Put the night on the board
+    # Every other job, shares too (#7453): a failed shares job is a failed
+    # night in its own name, not only a skipped harnesses job.
     needs: [nightly, shares, harnesses, harness-report, bot]
     # Main only, as "nightly" above says (#3550).
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}

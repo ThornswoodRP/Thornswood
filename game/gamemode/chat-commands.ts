@@ -200,6 +200,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // or the property page ending a guest's night (#1603). Sent by
                // the plugin and the K panel, never typed; see sleepHere.
                '/sleephere',
+               // Keep it up and Mend on the property page of K (#4564). Sent
+               // by the K panel, never typed; see upkeepCmd.
+               '/upkeep',
                // The client's load order, every two minutes. Sent by the front
                // plugin, never typed; see the load order refusal block.
                // Its light plugins too, as /loadorderlight (#1715).

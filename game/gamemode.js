@@ -22946,6 +22946,10 @@ module.exports = {
         row.granted = { by: Number(c.granted.by), name: String(c.granted.name || 'somebody'),
                         at: Number(c.granted.at) || at };
       }
+      // How long the place is kept up for (#4564): one time, or the week from the claim.
+      if (c.upkeep && typeof c.upkeep === 'object' && Number(c.upkeep.until) > 0) {
+        row.upkeep = { until: Number(c.upkeep.until) };
+      }
 
       out[k] = row;
       kept++;
@@ -24044,8 +24048,10 @@ module.exports = {
                      owed: 0, since: Number(held.rent.since) || now2 };
       }
       // Keep the field and deed number with the building when it changes hands.
+      // And its upkeep (#4564): a place in disrepair is still in disrepair in the next hands.
       claims[building] = { by: mine, name: who2, at: now2, touched: now2,
-                           locked: !!held.locked, ground: held.ground };
+                           locked: !!held.locked, ground: held.ground,
+                           upkeep: { until: upkeepUntil(held) } };
       if (held.deed) { claims[building].deed = held.deed; }
       if (keepRent) { claims[building].rent = keepRent; }
       save();
@@ -24092,6 +24098,8 @@ module.exports = {
         say(actorId, lateLine);
       }
     }
+    // The holder is told when the place asks for its weekly upkeep (#4564).
+    if (mine && held.by === mine) { upkeepAtDoor(actorId, building, held); }
     if (mine && held.by === mine && (Date.now() - held.touched) > 3600000) {
       // Once an hour at most. A door is opened a great many times and the
       // register does not need writing on every one of them.
@@ -24335,7 +24343,8 @@ module.exports = {
       return true;
     }
     claims[building] = { by: profileId, name: who, at: now, touched: now,
-                         locked: false, ground: ground, deed: deed };
+                         locked: false, ground: ground, deed: deed,
+                         upkeep: { until: now + UPKEEP_WEEK_MS } };
     deedCut = deed;
     if (!save()) {
       delete claims[building];
@@ -24428,7 +24437,8 @@ module.exports = {
     var by = personName(actorId);
     claims[building] = { by: pid, name: whoName, at: now, touched: now, locked: false,
                          ground: groundHere(actorId), deed: deed,
-                         granted: { by: profileId, name: by, at: now } };
+                         granted: { by: profileId, name: by, at: now },
+                         upkeep: { until: now + UPKEEP_WEEK_MS } };
     deedCut = deed;
     if (!save()) {
       delete claims[building];
@@ -26969,6 +26979,274 @@ module.exports = {
   }
 
   /*
+    ----------------------------------------------------------------- upkeep
+
+    A HELD PLACE IS KEPT UP EVERY WEEK, IN GOODS OR LABOUR (#4564). Patrick,
+    22 Oct: upkeep is weekly, and missing it does not take the claim away
+    but brings a penalty, the way an unkept home falls into disrepair. His
+    answers of 13 Nov say what it is and what it costs: the same for every
+    building, 2 Firewood out of the pack or one minute of mending inside it,
+    and while a week is missed its beds rest everybody at 50 an hour, the
+    holder too, instead of the holder's 80. Locks, chests, the claim, the
+    lapse and the rent are untouched by it. Rent is gold a steward asks for;
+    upkeep is the place itself, and nobody is owed it.
+
+    THE CLOCK IS ONE TIME ON THE CLAIM, upkeep.until: the place is kept up
+    until then. A claim or a steward's grant starts a week of it. Meeting the
+    upkeep adds a week from that time, or from now when the week was missed,
+    so missed weeks are not owed and paying early keeps the same weekday. It
+    asks for the next week only in the last UPKEEP_ASK_DAYS before it falls
+    due, or once it has; until then there is nothing to meet. A deed that
+    changes hands keeps the time, so handing a place in disrepair to another
+    character does not mend it.
+
+    WHERE IT IS MET. Inside the place, by its holder, from the property page
+    of K: Keep it up with 2 Firewood, or Mend for a minute. The wood leaves
+    the pack the way every take out of a pack does (#4901): the debit is
+    written first, the pack and its marker together, and the week is counted
+    only once the engine says the pack was saved without the wood
+    (landUpkeep). The mending is a minute spent inside: leaving the building,
+    leaving the world or the place changing hands before the minute is up
+    ends it with nothing counted, and starting again starts the minute again.
+    A mending is not written to the register, so a restart ends it the same
+    way, and nothing was counted.
+
+    THE BEDS ASK upkeepMissed (bedVerdict), on every lie down and every bed
+    tick, so the rate changes under somebody already asleep when the week
+    falls due or is met.
+  */
+  var UPKEEP_WEEK_MS = 7 * 86400000;
+  // INVENTED: three days is a weekend and a day either side, for somebody who plays once a week.
+  var UPKEEP_ASK_DAYS = 3;
+  var UPKEEP_WOOD = '6f993:Skyrim.esm';   // Firewood, the record game/data/items.json names
+  var UPKEEP_WOOD_COUNT = 2;
+  var UPKEEP_MEND_MS = 60000;
+  var UPKEEP_EVERY_MS = 5000;
+  if (!g.__thornswoodUpkeepState) { g.__thornswoodUpkeepState = { mending: {}, told: {} }; }
+  var upkeepState = g.__thornswoodUpkeepState;
+
+  /* The time a claim is kept up until: its own, or the week from when it was made. */
+  function upkeepUntil(c) {
+    if (c && c.upkeep && Number(c.upkeep.until) > 0) { return Number(c.upkeep.until); }
+    return (Number(c && c.at) || Date.now()) + UPKEEP_WEEK_MS;
+  }
+
+  /* A week missed: the place is in disrepair until it is met. */
+  function upkeepMissed(c) {
+    return !!c && Date.now() >= upkeepUntil(c);
+  }
+
+  /* The place is asking for its next week: it falls due within UPKEEP_ASK_DAYS, or has. */
+  function upkeepAsks(c) {
+    return !!c && (upkeepUntil(c) - Date.now()) <= UPKEEP_ASK_DAYS * 86400000;
+  }
+
+  /* The week met, on the claim, from its time or from now when it was missed. */
+  function upkeepMet(c) {
+    c.upkeep = { until: Math.max(upkeepUntil(c), Date.now()) + UPKEEP_WEEK_MS };
+    return c.upkeep.until;
+  }
+
+  /* A time the way a person reads it: how many days and hours from now. */
+  function upkeepSpan(ms) {
+    var h = Math.max(0, Math.round(ms / 3600000));
+    if (h < 1) { return 'less than an hour'; }
+    if (h < 24) { return h + (h === 1 ? ' hour' : ' hours'); }
+    var d = Math.round(h / 24);
+    return d + (d === 1 ? ' day' : ' days');
+  }
+  function upkeepIn(ms) {
+    return ms < 3600000 ? 'within the hour' : 'in ' + upkeepSpan(ms);
+  }
+
+  /*
+    What the property page of K is told about a place's upkeep, for its
+    holder. Whole hours left and not a clock, so the page is drawn again
+    once an hour at most for it (NOTHING REDRAWS FOR NOTHING, in the panel).
+  */
+  function upkeepOf(building) {
+    var c = holderOf(building);
+    if (!c) { return null; }
+    var m = bedHas(upkeepState.mending, String(c.by)) ? upkeepState.mending[String(c.by)] : null;
+    return { missed: upkeepMissed(c), asks: upkeepAsks(c),
+             hours: Math.max(0, Math.floor((upkeepUntil(c) - Date.now()) / 3600000)),
+             wood: UPKEEP_WOOD_COUNT, mendSeconds: UPKEEP_MEND_MS / 1000,
+             mending: !!(m && m.building === building) };
+  }
+
+  /* A sentence about a place's upkeep, for its holder at the door and on /upkeep. */
+  function upkeepLine(building, c) {
+    var name = nameOf(building);
+    if (upkeepMissed(c)) {
+      return name + ' has fallen into disrepair: its upkeep was not met, so its beds rest you at 50 instead of 80 ' +
+             'until it is. Inside, Keep it up on the property page of K takes ' + UPKEEP_WOOD_COUNT +
+             ' Firewood, or Mend takes a minute of work.';
+    }
+    if (upkeepAsks(c)) {
+      return name + '\'s upkeep for the week falls due ' + upkeepIn(upkeepUntil(c) - Date.now()) +
+             '. Inside, Keep it up on the property page of K takes ' + UPKEEP_WOOD_COUNT +
+             ' Firewood, or Mend takes a minute of work.';
+    }
+    return name + ' is kept up for ' + upkeepSpan(upkeepUntil(c) - Date.now()) + ' more.';
+  }
+
+  /*
+    The holder at one of their own doors is told once an hour at most while
+    the place asks for its upkeep or has fallen into disrepair. A door is
+    opened many times and a line each time would be noise.
+  */
+  function upkeepAtDoor(actorId, building, held) {
+    if (!held || !upkeepAsks(held)) { return; }
+    var key = String(held.by) + ':' + building;
+    var last = Number(upkeepState.told[key]) || 0;
+    if (Date.now() - last < 3600000) { return; }
+    upkeepState.told[key] = Date.now();
+    var line = upkeepLine(building, held);
+    try { notify(actorId, line); } catch (e) { plog('could not show the upkeep line:', e); }
+    try { say(actorId, line); } catch (e2) { plog('could not say the upkeep line:', e2); }
+  }
+
+  /* The building this person stands inside and holds, or the refusal. */
+  function upkeepWhere(actorId, profileId, building) {
+    var cell = '';
+    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+    var b = String(building || '') || cell;
+    var held = (b && isBuilding(b)) ? holderOf(b) : null;
+    if (!held || !profileId || held.by !== profileId) {
+      return { why: (b && isBuilding(b)) ? 'Only whoever holds ' + nameOf(b) + ' keeps it up.'
+                                         : 'That is not a building you hold.' };
+    }
+    if (cell !== b) { return { why: 'Go inside ' + nameOf(b) + ' to keep it up.' }; }
+    if (!upkeepAsks(held)) { return { why: upkeepLine(b, held) + ' There is nothing to meet yet.' }; }
+    return { building: b, held: held };
+  }
+
+  /*
+    /upkeep wood <building>, /upkeep mend <building>, from the property page
+    of K (Keep it up and Mend), never typed. A bare /upkeep says where the
+    place you stand in is.
+  */
+  function upkeepCmd(parts, actorId, profileId, toProfile) {
+    var how = String((parts && parts[1]) || '').toLowerCase();
+    var building = (parts && parts.length > 2) ? parts.slice(2).join(' ') : '';
+    if (how !== 'wood' && how !== 'mend') {
+      var cell = '';
+      try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+      var c = isBuilding(cell) ? holderOf(cell) : null;
+      toProfile(profileId, c && c.by === profileId ? upkeepLine(cell, c)
+                                                    : 'Stand inside a building you hold to see its upkeep.');
+      return true;
+    }
+    var w = upkeepWhere(actorId, profileId, building);
+    if (w.why) { toProfile(profileId, w.why); redrawPanel(actorId); return true; }
+    if (how === 'mend') {
+      upkeepState.mending[String(profileId)] = { building: w.building, actor: actorId, at: Date.now() };
+      plog(w.held.name, 'began mending', nameOf(w.building));
+      toProfile(profileId, 'You set to mending ' + nameOf(w.building) + '. Stay inside for a minute and the week is kept up.');
+      redrawPanel(actorId);
+      return true;
+    }
+    var woodId = idOf(UPKEEP_WOOD);
+    var r = packs.begin(actorId, function (entries) {
+      var have = 0;
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i] && entries[i].baseId === woodId) { have += Number(entries[i].count) || 0; }
+      }
+      if (have < UPKEEP_WOOD_COUNT) {
+        return 'Keeping ' + nameOf(w.building) + ' up takes ' + UPKEEP_WOOD_COUNT + ' Firewood, and you have ' +
+               (have ? have : 'none') + '. A woodwright splits it at a chopping block, or Mend takes a minute of work instead.';
+      }
+      var left = UPKEEP_WOOD_COUNT;
+      for (var j = entries.length - 1; j >= 0 && left > 0; j--) {
+        var e = entries[j];
+        if (!e || e.baseId !== woodId) { continue; }
+        var take = Math.min(left, Number(e.count) || 0);
+        e.count = (Number(e.count) || 0) - take;
+        left -= take;
+        if (e.count <= 0) { entries.splice(j, 1); }
+      }
+      return { entries: entries, taken: [{ baseId: woodId, count: UPKEEP_WOOD_COUNT }] };
+    }, 'upkeep', { building: w.building });
+    if (r.why) { toProfile(profileId, r.why); redrawPanel(actorId); return true; }
+    toProfile(profileId, r.line || ('The ' + UPKEEP_WOOD_COUNT + ' Firewood go into keeping ' + nameOf(w.building) +
+                                    ' up once your pack is saved, in a moment.'));
+    redrawPanel(actorId);
+    return true;
+  }
+
+  /* The wood is out of the pack and saved (#4901): the week is met. Answers the holder's line. */
+  function landUpkeep(row, landed) {
+    var building = String(row.data.building || '');
+    if (!landed) {
+      return 'Your pack was not saved without the Firewood, so it is still in your pack and ' + nameOf(building) +
+             '\'s upkeep is not met.';
+    }
+    /*
+      The wood went into the building, so its upkeep is the building's: a
+      deed presented between the take and its save keeps the week it paid
+      for, as a deed keeps the time (upkeep.until) in the next hands.
+    */
+    var c = Object.prototype.hasOwnProperty.call(claims, building) ? claims[building] : null;
+    if (!c) {
+      plog('upkeep wood for', nameOf(building), 'landed after its claim ended, so it keeps nothing up');
+      return 'Nobody holds ' + nameOf(building) + ' now, so the Firewood kept nothing up.';
+    }
+    var until = upkeepMet(c);
+    plog(c.name, 'kept up', nameOf(building), 'with', UPKEEP_WOOD_COUNT, 'Firewood, until', new Date(until).toISOString());
+    var actor = onlineActorOf(c.by);
+    if (actor) { redrawPanel(actor); }
+    return 'The ' + UPKEEP_WOOD_COUNT + ' Firewood keep ' + nameOf(building) + ' up for the next ' +
+           upkeepSpan(until - Date.now()) + '.';
+  }
+
+  /* Every mending under way: ended when the mender left, finished when the minute is up. */
+  function upkeepTick() {
+    var now = Date.now();
+    for (var pid in upkeepState.mending) {
+      if (!bedHas(upkeepState.mending, pid)) { continue; }
+      var m = upkeepState.mending[pid];
+      var actor = onlineActorOf(Number(pid));
+      var cell = '';
+      if (actor) { try { cell = String(mp.get(actor, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; } }
+      var c = holderOf(m.building);
+      if (!actor || actor !== m.actor || cell !== m.building || !c || c.by !== Number(pid)) {
+        delete upkeepState.mending[pid];
+        plog('mending', nameOf(m.building), 'ended before the minute was up');
+        if (actor) {
+          tellBed(actor, !c || c.by !== Number(pid)
+            ? nameOf(m.building) + ' is no longer yours, so the mending stops.'
+            : 'You left ' + nameOf(m.building) + ' before the minute was up, so the mending did not count. Mend again to start it over.');
+          redrawPanel(actor);
+        }
+        continue;
+      }
+      if (now - m.at < UPKEEP_MEND_MS) { continue; }
+      delete upkeepState.mending[pid];
+      // The wood met the week while the minute ran: the minute counts for nothing more.
+      if (!upkeepAsks(c)) {
+        tellBed(actor, upkeepLine(m.building, c));
+        redrawPanel(actor);
+        continue;
+      }
+      var was = c.upkeep;
+      var until = upkeepMet(c);
+      if (!save()) {
+        if (was) { c.upkeep = was; } else { delete c.upkeep; }
+        tellBed(actor, 'The register could not write the mending down, so it did not count. Ask staff to check it.');
+        redrawPanel(actor);
+        continue;
+      }
+      plog(c.name, 'kept up', nameOf(m.building), 'with a minute of mending, until', new Date(until).toISOString());
+      tellBed(actor, 'You mended ' + nameOf(m.building) + '. It is kept up for the next ' +
+                     upkeepSpan(until - now) + '.');
+      redrawPanel(actor);
+    }
+  }
+
+  if (g.__thornswoodUpkeepTimer) { try { clearInterval(g.__thornswoodUpkeepTimer); } catch (e) { plog('the old upkeep timer would not stop:', e); } }
+  g.__thornswoodUpkeepTimer = setInterval(guard('upkeepTick', upkeepTick), UPKEEP_EVERY_MS);
+
+  /*
     ------------------------------------------------------------------- beds
 
     WHOSE BED IT IS DECIDES THE REST, AND A BED IS ONE THE SERVER SAW
@@ -27380,9 +27658,12 @@ module.exports = {
       return out;
     }
     if (profileId && held.by === profileId) {
-      out.kind = 'bed';
+      // A place in disrepair rests its holder as it rests a guest, at 50 (#4564). See upkeep.
+      out.disrepair = upkeepMissed(held);
+      out.kind = out.disrepair ? 'inn' : 'bed';
       return out;
     }
+    if (upkeepMissed(held)) { out.disrepair = true; }
     if (allowedIn(actorId, profileId, building, held)) {
       out.kind = 'inn';
       out.guest = guestOf(building, held, profileId);
@@ -27441,10 +27722,11 @@ module.exports = {
     if (p.what === 'furn') { return ''; }
     var e = { ref: p.ref, roll: !!p.roll, seat: p.what === 'seat', kind: '', guestAt: 0,
               at: Date.now() };
+    var v = null;
     if (e.seat) {
       e.kind = fireNear(actorId) ? 'campfire' : 'sit';
     } else {
-      var v = bedVerdict(actorId, profileId, p.ref);
+      v = bedVerdict(actorId, profileId, p.ref);
       if (v.line) { return v.line; }
       e.kind = v.kind;
       e.guestAt = v.guest ? v.guest.at : 0;
@@ -27459,6 +27741,11 @@ module.exports = {
     // Sitting down says nothing: people sit at every table in every inn, and
     // the Rest bar is what shows it counting.
     if (e.seat) { return ''; }
+    // Your own bed in a place in disrepair rests you as a guest's would (#4564).
+    if (v && v.disrepair && v.held && v.held.by === profileId) {
+      return (line ? line + ' ' : '') + nameOf(v.building) + ' has fallen into disrepair, so its beds rest you at 50 ' +
+             'until its upkeep is met.';
+    }
     return line || 'You are resting.';
   }
 
@@ -28969,7 +29256,9 @@ module.exports = {
     'haul': landHaul,
     'parcel': landParcel,
     'parcel-hand': landParcelHand,
-    'owed': landOwed
+    'owed': landOwed,
+    // Firewood for a place's weekly upkeep (#4564).
+    'upkeep': landUpkeep
   }, tellPerson, 'thornswoodPropertyDebit', commitPackDebit, newId, admitPackDebit);
 
   if (g.__thornswoodPackTimer) { try { clearInterval(g.__thornswoodPackTimer); } catch (e) { plog('the old pack timer would not stop:', e); } }
@@ -31346,6 +31635,8 @@ module.exports = {
       return true;
     }
     if (word === '/sleephere') { return sleepHere(parts, actorId, profileId, toProfile); }
+    // Keep it up and Mend on the property page of K (#4564). See upkeep.
+    if (word === '/upkeep') { return upkeepCmd(parts, actorId, profileId, toProfile); }
     if (word === '/notice') { return post(parts, actorId, profileId, toProfile, false); }
     if (word === '/job') {
       // Pay the reward sends /job done <n> (#2554); a reward is a number, so the two never meet.
@@ -32045,6 +32336,8 @@ module.exports = {
     haulTenth: haulTenth, haulTick: haulTick, saleCuts: saleCuts, inCompany: inCompany,
     holdStanding: holdStanding,
     rentDue: rentDue, funds: function () { return funds; },
+    // Weekly upkeep (#4564): what the property page of K shows of it.
+    upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
     // Rent still owed on a place by somebody who no longer holds it (#3893).
     arrears: function () { return arrears; },
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,
@@ -38464,6 +38757,8 @@ return module.exports;
         rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
+                    // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
+                    upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
                     keyed: W.holdsKey(actorId, b), b: b,
                     sleep: (B && B.guestsOf) ? B.guestsOf(b) : [] });
       }
@@ -39934,7 +40229,7 @@ return module.exports;
         word === '/unlock' || word === '/mold' || word === '/moldhere' || word === '/doorlook' || word === '/key' ||
         word === '/companyterms' ||
         word === '/office' || word === '/evict' || word === '/dropbox' ||
-        word === '/rent' || word === '/sleephere' || word === '/notice' || word === '/job' ||
+        word === '/rent' || word === '/sleephere' || word === '/upkeep' || word === '/notice' || word === '/job' ||
         word === '/board' || word === '/take' ||
         word === '/haul' || word === '/world' ||
         word === '/letter-post-v1' || word === '/letter' || word === '/deliver' ||
@@ -46285,6 +46580,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // or the property page ending a guest's night (#1603). Sent by
                // the plugin and the K panel, never typed; see sleepHere.
                '/sleephere',
+               // Keep it up and Mend on the property page of K (#4564). Sent
+               // by the K panel, never typed; see upkeepCmd.
+               '/upkeep',
                // The client's load order, every two minutes. Sent by the front
                // plugin, never typed; see the load order refusal block.
                // Its light plugins too, as /loadorderlight (#1715).
@@ -54527,15 +54825,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     // row unless WATERS names it otherwise.
     waterClass: { river: 'river', still: 'standing', marsh: 'standing', puddle: 'standing',
                   deep: 'sea', ice: 'ice' },
-    // What drinking takes first: the worst you are carrying, never a guess in
-    // your favour.
-    waterOrder: ['standing', 'sea', 'river', 'ice', 'well', 'boiled'],
-    unboiled: ['standing', 'sea', 'river'],
     // drink.md: "Boiling is a cook fire, a minute at it." Leaving the fire
     // before the minute is up, as the client reports it, loses the boil.
     boilSeconds: 60,
-    // An empty wine bottle fills; a bottle of water is what it fills into.
-    waterItems: { empty: 'f2012:Skyrim.esm', full: '13f598:WindhelmSSE.esp' },
+    /*
+      An empty wine bottle fills; what it fills into says where the water
+      came from (#4790). full is Glacier Water, clean: a well's, a boil's or
+      an inn's. river is the content plugin's River Water, which the water
+      bucket fills and a boil turns into full. Each is a record of its own,
+      so the bottle carries where it came from through a trade, a sale, a
+      drop or a chest, and a drink is judged by the bottle drunk. Before
+      #4790 every filled bottle was Glacier Water and the server counted
+      sources on the person who filled it, a count that stayed behind when
+      a bottle left their pack.
+    */
+    waterItems: { empty: 'f2012:Skyrim.esm', full: '13f598:WindhelmSSE.esp', river: '18040:Thornswood-Content.esp' },
     /*
       THE WELLS (Patrick, 12 Oct 2026): activating a well with an empty bottle
       fills it, at the game's own activation range. Every placed vanilla well
@@ -54952,9 +55256,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       mealFeast: !!v.mealFeast,
       // When a burnt meal's slow stamina ends (#2906).
       burntUntil: Number(v.burntUntil) || 0,
-      // Water carried, by where it came from, a boil under way, and the
-      // wells this person has filled at lately (#1382).
-      water: waterHeld(v.water),
+      // A boil under way, and the wells this person has filled at lately
+      // (#1382). Where carried water came from is the bottle's own record
+      // (#4790, NEEDS.waterItems), never a count here.
       boilFrom: (typeof v.boilFrom === 'number') ? v.boilFrom : null,
       boilFire: !!v.boilFire,
       wellAt: wellsUsed(v.wellAt)
@@ -55998,7 +56302,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   function consumed(actorId, baseId) {
     if (!baseId) { return ''; }
-    if (isWaterItem(baseId)) { return drankWater(actorId); }
+    if (isWaterItem(baseId)) { return drankWater(actorId, baseId); }
     var kind = foodKind(baseId);
     var group = foodGroup(baseId);
     if (group === 'ale' || group === 'drink' || group === 'potion') { kind = group; }
@@ -56703,17 +57007,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   function waterOwn(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
 
-  function waterHeld(v) {
-    var out = {};
-    if (!v || typeof v !== 'object') { return out; }
-    for (var k in NEEDS.waterSource) {
-      if (!waterOwn(NEEDS.waterSource, k) || !waterOwn(v, k)) { continue; }
-      var c = Math.floor(Number(v[k]) || 0);
-      if (c > 0) { out[k] = c; }
-    }
-    return out;
-  }
-
   function wellsUsed(v) {
     var out = {};
     if (!v || typeof v !== 'object') { return out; }
@@ -56730,20 +57023,69 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       waterIds = {};
       try { waterIds.empty = idOf(NEEDS.waterItems.empty) || 0; } catch (e) { waterIds.empty = 0; }
       try { waterIds.full = idOf(NEEDS.waterItems.full) || 0; } catch (e) { waterIds.full = 0; }
+      try { waterIds.river = idOf(NEEDS.waterItems.river) || 0; } catch (e) { waterIds.river = 0; }
     }
     return waterIds[which] || 0;
   }
-  function isWaterItem(baseId) { return !!baseId && baseId === waterId('full'); }
+  function isWaterItem(baseId) { return !!baseId && (baseId === waterId('full') || baseId === waterId('river')); }
 
   function nearFire(n) {
     var d = Number(n && n.fire);
     return isFinite(d) && d >= 0 && d < (NEEDS.fire.reach || 1);
   }
 
-  function unboiledHeld(n) {
-    var c = 0;
-    for (var i = 0; i < NEEDS.unboiled.length; i++) { c += (n.water && n.water[NEEDS.unboiled[i]]) || 0; }
+  function packEntries(actorId) {
+    var inv = null;
+    try { inv = mp.get(actorId, 'inventory'); } catch (e) { inv = null; }
+    return (inv && Array.isArray(inv.entries)) ? inv.entries : null;
+  }
+
+  // The bottles of river water in the pack, by their record (#4790).
+  function riverHeld(actorId) {
+    var river = waterId('river'), entries = packEntries(actorId) || [], c = 0;
+    if (!river) { return 0; }
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i] && entries[i].baseId === river) { c += Math.max(0, Number(entries[i].count) || 0); }
+    }
     return c;
+  }
+
+  /*
+    A FINISHED BOIL (#4790): every bottle of river water in the pack becomes
+    Glacier Water, in one write of the pack, but keep: the one a drink is
+    taking as the boil finishes stays river water for the engine to take
+    off after the drink (MpActor::OnEquip takes it by its record). Answers
+    how many were boiled, the kept one among them.
+  */
+  function boilCarried(actorId, keep) {
+    var river = waterId('river'), full = waterId('full');
+    var entries = packEntries(actorId);
+    if (!river || !full || !entries) { return 0; }
+    var held = 0, out = [];
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e && e.baseId === river) { held += Math.max(0, Number(e.count) || 0); continue; }
+      out.push(e);
+    }
+    var left = Math.min(held, Math.max(0, keep || 0));
+    var moved = held - left;
+    if (!held) { return 0; }
+    if (moved > 0) {
+      var plain = null;
+      for (var j = 0; j < out.length; j++) {
+        var o = out[j];
+        if (o && o.baseId === full && Object.keys(o).every(function (k) { return k === 'baseId' || k === 'count'; })) {
+          plain = o; break;
+        }
+      }
+      if (plain) { plain.count = (Number(plain.count) || 0) + moved; } else { out.push({ baseId: full, count: moved }); }
+    }
+    if (left > 0) { out.push({ baseId: river, count: left }); }
+    try { mp.set(actorId, 'inventory', { entries: out }); } catch (e2) {
+      log('needs: could not boil the water of', Number(actorId).toString(16) + ':', e2);
+      return 0;
+    }
+    return held;
   }
 
   /*
@@ -56757,38 +57099,37 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return 'You have drawn from this well today. Try another well, or wait ' +
              left + (left === 1 ? ' minute.' : ' minutes.');
     }
-    var refused = fillBottle(actorId);
+    var refused = fillBottle(actorId, NEEDS.waterItems.full);
     if (refused !== null) { return refused; }
-    n.water.well = (n.water.well || 0) + 1;
     n.wellAt[wellKey] = Date.now();
     write(actorId, n);
     return 'You fill a bottle at the well. The water is clean.';
   }
 
   /*
-    An empty bottle swapped for a full one. Answers null when it filled, else
-    what to tell them, '' when the bottles are not known at all.
+    An empty bottle swapped for a full one, of the record fullDesc (#4790).
+    Answers null when it filled, else what to tell them, '' when the bottles
+    are not known at all.
   */
-  function fillBottle(actorId) {
-    var empty = waterId('empty'), full = waterId('full');
+  function fillBottle(actorId, fullDesc) {
+    var empty = waterId('empty'), full = 0;
+    try { full = idOf(fullDesc) || 0; } catch (e) { full = 0; }
     if (!empty || !full) { return ''; }
     if (typeof takeItemById !== 'function' || !takeItemById(actorId, empty, 1)) {
       return 'You need an empty bottle to draw water.';
     }
-    if (typeof addItem !== 'function' || !addItem(actorId, NEEDS.waterItems.full, 1)) {
+    if (typeof addItem !== 'function' || !addItem(actorId, fullDesc, 1)) {
       if (typeof addItem === 'function') { addItem(actorId, NEEDS.waterItems.empty, 1); }
       return 'The bottle would not fill.';
     }
     return null;
   }
 
-  // At the water bucket by a river or a lake (#1382): river water, to boil.
+  // At the water bucket by a river or a lake (#1382): a bottle of River
+  // Water, to boil (#4790).
   function fillAtRiver(actorId) {
-    var n = settle(actorId);
-    var refused = fillBottle(actorId);
+    var refused = fillBottle(actorId, NEEDS.waterItems.river);
     if (refused !== null) { return refused; }
-    n.water.river = (n.water.river || 0) + 1;
-    write(actorId, n);
     return 'You fill a bottle from the water. Boil it before you drink it.';
   }
 
@@ -56807,7 +57148,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     if (benchKeyword && benchKeyword === NEEDS.cookKeyword) {
       var n = settle(actorId);
-      if (!unboiledHeld(n) || typeof n.boilFrom === 'number') { return ''; }
+      if (!riverHeld(actorId) || typeof n.boilFrom === 'number') { return ''; }
       n.boilFrom = Date.now();
       n.boilFire = nearFire(n);
       write(actorId, n);
@@ -56817,8 +57158,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   // A boil under way: done after a minute at the fire, lost if they left it.
-  // Writes and answers a line when something changed, or ''.
-  function boilCheck(actorId, n) {
+  // Writes and answers a line when something changed, or ''. keep is the
+  // bottle of river water a drink is taking, left for the engine (boilCarried);
+  // done.boiled says whether the boil finished.
+  function boilCheck(actorId, n, keep, done) {
     if (typeof n.boilFrom !== 'number') { return ''; }
     if (n.boilFire && !nearFire(n)) {
       n.boilFrom = null;
@@ -56827,27 +57170,27 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       return 'You left the fire, and the water did not boil.';
     }
     if (Date.now() - n.boilFrom < NEEDS.boilSeconds * 1000) { return ''; }
-    var moved = unboiledHeld(n);
-    for (var i = 0; i < NEEDS.unboiled.length; i++) { delete n.water[NEEDS.unboiled[i]]; }
-    if (moved) { n.water.boiled = (n.water.boiled || 0) + moved; }
+    var moved = boilCarried(actorId, keep);
     n.boilFrom = null;
     n.boilFire = false;
     write(actorId, n);
-    // A hair dye's steep can have spent the last unboiled bottle first
-    // (#2675): with nothing boiled there is nothing to say.
+    if (done) { done.boiled = true; }
+    // The river water can have gone from the pack before the minute was up
+    // (drunk, handed on or dropped): with nothing boiled there is nothing to
+    // say.
     return moved ? 'The water has boiled. It is safe to drink.' : '';
   }
 
   /*
     EVERYTHING AT THE FIRE, in one order, wherever it is settled from (#2675):
-    a hair dye steeping there first, then the boil. The steep spends its
-    bottle through spendWater, which writes the record, so the boil reads the
-    record again rather than writing back the one it was handed. Answers the
-    lines and the record as it now is. boilSay and a drink both come here, so
-    a drink before the next place report cannot boil the bottle a finished
-    steep was about to take.
+    a hair dye steeping there first, then the boil. The steep takes a bottle
+    of Glacier Water from the pack as its recipe says, and the boil reads the
+    pack after it. Answers the lines, the record as it now is and whether a
+    boil finished. boilSay and a drink both come here, so a drink before the
+    next place report settles the fire first; keep is a drink's bottle of
+    river water (boilCheck).
   */
-  function fireSettle(actorId, n) {
+  function fireSettle(actorId, n, keep) {
     var lines = [];
     var D = g.__thornswoodHairDye;
     if (D && D.fireCheck) {
@@ -56855,9 +57198,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       try { dyeLine = D.fireCheck(actorId, nearFire(n)) || ''; } catch (eDye) { log('the hair dye steep threw:', eDye); }
       if (dyeLine) { lines.push(dyeLine); n = settle(actorId); }
     }
-    var line = boilCheck(actorId, n);
+    var done = { boiled: false };
+    var line = boilCheck(actorId, n, keep, done);
     if (line) { lines.push(line); }
-    return { lines: lines, n: n };
+    return { lines: lines, n: n, boiled: done.boiled };
   }
 
   function boilSay(actorId, n) {
@@ -56868,44 +57212,20 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return lines.join(' ');
   }
 
-  /*
-    ONE BOTTLE OUT OF THE LEDGER, by the rule a drink uses: the worst source
-    carried first, never a guess in anybody's favour. Answers the source, or
-    'safe' for a bottle the ledger never counted (an inn's). A drink and a
-    hair dye's steep (#2675) both spend through here, so the count of bottles
-    by source stays the count of bottles carried.
-  */
-  function spendBottle(n) {
-    for (var i = 0; i < NEEDS.waterOrder.length; i++) {
-      var src = NEEDS.waterOrder[i];
-      if (n.water[src] > 0) {
-        n.water[src]--;
-        if (!n.water[src]) { delete n.water[src]; }
-        return src;
-      }
-    }
-    return 'safe';
-  }
-
-  /* Bottles of water used up by something other than a drink (#2675). */
-  function spendWater(actorId, count) {
-    var n = settle(actorId);
-    var k = Math.max(0, Math.floor(Number(count) || 0));
-    var spent = [];
-    for (var i = 0; i < k; i++) { spent.push(spendBottle(n)); }
-    if (k) { write(actorId, n); }
-    return spent;
-  }
-
   /* Whether the client last said a fire is in reach, without settling (#2675). */
   function fireNear(actorId) { return nearFire(read(actorId)); }
 
-  function drankWater(actorId) {
-    var atFire = fireSettle(actorId, settle(actorId));
-    var n = atFire.n;
+  /*
+    A BOTTLE DRUNK, judged by its own record (#4790): River Water is the
+    river's row unless a boil finished as it went down, Glacier Water is
+    clean. The fire is settled first, with the river bottle being drunk kept
+    for the engine to take off.
+  */
+  function drankWater(actorId, baseId) {
+    var river = !!baseId && baseId === waterId('river');
+    var atFire = fireSettle(actorId, settle(actorId), river ? 1 : 0);
     var first = atFire.lines.join(' ');
-    var src = spendBottle(n);
-    if (src !== 'safe') { write(actorId, n); }
+    var src = river && !atFire.boiled ? 'river' : 'safe';
     var row = NEEDS.waterSource[src];
     var line = ate(actorId, 'drink', row.thirst);
     if (row.fouled) {
@@ -58056,9 +58376,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     eaten: eaten,
     // Water at a well and over a cooking fire, from mp.onActivate (#1382).
     activatedWater: activatedWater, drankWater: drankWater,
-    // A bottle used up by a hair dye's steep, and the fire it steeps at (#2675).
-    spendWater: spendWater, fireNear: fireNear,
-    waterItem: function () { return NEEDS.waterItems.full; },
+    // The fire a hair dye steeps at (#2675).
+    fireNear: fireNear,
     // The potion window (#1382), asked by mp.onEatItem before the engine applies it.
     potionScale: potionScale,
     // What the engine applies of a swallowed record: 0 for a food whose own
@@ -58117,18 +58436,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   back away from the fire it is lost. It is kept in this block's memory
   only, so a server restart loses it, and nothing was taken yet.
 
-  THE BOTTLE OF WATER A DYE TAKES IS SPENT FROM THE WATER LEDGER. The game
-  cannot mark where a bottle's water came from, so the needs block counts
-  bottles by source (n.water). Taking a bottle for a dye without telling it
-  would leave a bottle counted that is no longer carried, and the next drink
-  would be judged by a bottle that is gone. So the steep hands the count to
-  the needs block's spendWater, the same worst-first rule a drink uses.
+  THE BOTTLE OF WATER A DYE TAKES IS A BOTTLE OF GLACIER WATER, the clean
+  water a well or a boil gives, taken from the pack as the dye's inputs say.
+  Where a bottle's water came from is its own record since #4790 (River
+  Water is the content plugin's), so nothing else is counted or spent.
 
-  ONE PRESS, A DYE AND UNBOILED WATER. The same press starts both, and they
-  are settled in one order: the steep first, spending its bottle (the worst
-  one carried, an unboiled one when there is one), then the boil, which turns
-  whatever unboiled water is still carried into boiled. Neither eats the
-  other, and a boil left with nothing to boil says nothing.
+  ONE PRESS, A DYE AND RIVER WATER. The same press starts both, and they are
+  settled in one order: the steep first, taking its bottle of clean water,
+  then the boil, which turns whatever River Water is still carried into
+  Glacier Water. Neither eats the other.
 
   USING ONE. Your own hair from the Hair dye page on K, anywhere. Somebody
   else's from that page with them in front of you (the look prompt's K), or
@@ -58630,15 +58946,10 @@ module.exports = {
     var pack = packOf(actorId);
     var next = HAIR_DYE.afterSteep(pack, dye, LIST, inputIds(), dyeItemId());
     if (!next) { return 'You no longer carry everything ' + dye.name + ' takes, so nothing steeped.'; }
-    var N = g.__thornswoodNeeds;
-    var water = (N && N.waterItem) ? N.waterItem() : '';
-    var bottles = 0;
-    dye.inputs.forEach(function (p) { if (p.item === water) { bottles += p.count; } });
     try { setPack(actorId, next); } catch (e) {
       hlog('could not write the pack of', Number(actorId).toString(16), 'for', dye.name + ':', e);
       return 'The dye would not steep. Say so in the dev channel.';
     }
-    if (bottles && N && N.spendWater) { N.spendWater(actorId, bottles); }
     hlog(auditPerson(actorId), 'steeped', dye.name);
     redraw(actorId);
     return dye.name + ' has steeped. It is in your pack.';
