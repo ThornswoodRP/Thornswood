@@ -497,7 +497,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     try { t = fs.readFileSync(FILE, 'utf8'); }
     catch (e) { if (!e || e.code !== 'ENOENT') { unreadable = String((e && e.code) || e); } }
     if (unreadable) { return; }
-    try { state = BOOK.openRegister(t); }
+    try { state = BOOK.openRegister(packText(mp, t, 'in', FILE, ['base'])); }
     catch (e2) { unreadable = String((e2 && e2.message) || e2); state = null; }
   })();
   if (settingsWhy) {
@@ -509,7 +509,8 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function commit(next) {
     if (unreadable || !state) { return false; }
     try {
-      var text = BOOK.saveRegister(next);
+      // Its pieces and prices kept by plugin (#6245, packText).
+      var text = packText(mp, BOOK.saveRegister(next), 'out', FILE, ['base']);
       fs.mkdirSync(path.dirname(FILE), { recursive: true });
       fs.writeFileSync(FILE + '.tmp', text);
       fs.renameSync(FILE + '.tmp', FILE);

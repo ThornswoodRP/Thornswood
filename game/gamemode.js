@@ -734,6 +734,95 @@ function clientHexOfDesc() {
     ' return id ? id.toString(16) : "";' +
     ' }';
 }
+
+/*
+  WHOLE PACK ENTRIES ARE KEPT BY PLUGIN TOO (#6245, part two). A merchant's
+  stock and trades, a stall's goods, a cart's or a ship's load keep whole
+  inventory entries, and a brewed bottle's baseId is a hash over its
+  effects' raw ids that only the engine can work out again. So the engine
+  does it: mp.encodeInventory and mp.decodeInventory hand an inventory to
+  the same StableIds the save driver keeps forms with.
+
+  packIds(engine, value, way, where, bare) gives a copy of value with every
+  object in it that has a baseId (an entry, a stock row, an item) put
+  through the engine, way 'out' to what is kept and 'in' to this load
+  order's ids, and each key named in bare (a stall price's goods base) the
+  same as a lone baseId. Only the keys the engine keeps ids in are touched;
+  the rest of each object, and the order of its keys, stay as they were. A
+  plain number reads as itself, so a value kept before this reads the same.
+  Coming in, what came from a plugin in forgetPlugins is dropped, and so is
+  whatever holds it, up to the nearest list: a stock row goes from the
+  stock, a line from the stall. A plugin neither loaded nor forgotten throws,
+  naming where. The engine's notes go to the server log.
+*/
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment'];
+function packIds(engine, value, way, where, bare) {
+  var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
+  if (!call) { throw new Error('packIds goes out or in, not ' + way); }
+  if (!engine || typeof engine[call] !== 'function') {
+    throw new Error('the engine has no ' + call + ', so ' + where + ' cannot be kept by plugin');
+  }
+  var keys = bare || [];
+  var own = Object.prototype.hasOwnProperty;
+  var copyOf = value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  var found = [], rows = [];
+  (function walk(v) {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (!v || typeof v !== 'object') { return; }
+    Object.keys(v).forEach(function (k) { walk(v[k]); });
+    // A row that names its entry's baseId beside the entry (a merchant's
+    // stock) follows the entry: a brewed bottle's id is worked out from
+    // what the entry carries, and the row carries none of it.
+    var e = v.entry;
+    if (e && typeof e === 'object' && own.call(v, 'baseId') && own.call(e, 'baseId') && v.baseId === e.baseId) {
+      rows.push(v);
+    } else if (own.call(v, 'baseId') && v.baseId !== null) { found.push({ at: v, key: '' }); }
+    keys.forEach(function (k) {
+      if (own.call(v, k) && (typeof v[k] === 'number' || typeof v[k] === 'string')) { found.push({ at: v, key: k }); }
+    });
+  })(copyOf);
+  if (!found.length) { return copyOf; }
+  function follow() { rows.forEach(function (r) { r.baseId = r.entry.baseId; }); }
+  var entries = found.map(function (f, i) {
+    var e = { thornswoodAt: i };
+    if (f.key) { e.baseId = f.at[f.key]; return e; }
+    PACK_ID_KEYS.forEach(function (k) { if (own.call(f.at, k)) { e[k] = f.at[k]; } });
+    return e;
+  });
+  var back = engine[call]({ entries: entries }, where);
+  var byAt = {};
+  ((back && back.entries) || []).forEach(function (e) { byAt[e.thornswoodAt] = e; });
+  var dropped = [];
+  found.forEach(function (f, i) {
+    var e = byAt[i];
+    if (!e) { dropped.push(f.at); return; }
+    if (f.key) { f.at[f.key] = e.baseId; return; }
+    PACK_ID_KEYS.forEach(function (k) {
+      if (own.call(e, k)) { f.at[k] = e[k]; } else { delete f.at[k]; }
+    });
+  });
+  follow();
+  function keep(v) {
+    if (Array.isArray(v)) {
+      for (var i = v.length - 1; i >= 0; i--) { if (!keep(v[i])) { v.splice(i, 1); } }
+      return true;
+    }
+    if (!v || typeof v !== 'object') { return true; }
+    var ok = dropped.indexOf(v) < 0;
+    Object.keys(v).forEach(function (k) { if (!keep(v[k])) { ok = false; } });
+    return ok;
+  }
+  if (!keep(copyOf)) {
+    throw new Error(where + ' holds a piece from a forgotten plugin in no list it can be dropped from');
+  }
+  return copyOf;
+}
+
+/* The same over a register's text, for the files in the private folder. */
+function packText(engine, text, way, where, bare) {
+  if (text === null || text === undefined || text === '') { return text; }
+  return JSON.stringify(packIds(engine, JSON.parse(String(text).replace(/^\uFEFF/, '')), way, where, bare));
+}
 // ==== end thornswood form ids by plugin ====
 
 /**
@@ -35925,7 +36014,7 @@ return module.exports;
     try { t = fs.readFileSync(FILE, 'utf8'); }
     catch (e) { if (!e || e.code !== 'ENOENT') { unreadable = String((e && e.code) || e); } }
     if (unreadable) { return; }
-    try { reg = TRADE_CARGO.openRegister(t); }
+    try { reg = TRADE_CARGO.openRegister(packText(mp, t, 'in', FILE)); }
     catch (e2) { unreadable = String((e2 && e2.message) || e2); reg = null; }
   })();
   if (settingsWhy) {
@@ -35939,7 +36028,8 @@ return module.exports;
     try {
       // A line closed more than 30 days ago goes as the register writes (#4576).
       next.ships.forget(next.state, Date.now());
-      var text = TRADE_CARGO.saveRegister(next);
+      // Its pieces kept by plugin (#6245, packText).
+      var text = packText(mp, TRADE_CARGO.saveRegister(next), 'out', FILE);
       fs.mkdirSync(path.dirname(FILE), { recursive: true });
       fs.writeFileSync(FILE + '.tmp', text);
       fs.renameSync(FILE + '.tmp', FILE);
@@ -36972,7 +37062,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     try { t = fs.readFileSync(FILE, 'utf8'); }
     catch (e) { if (!e || e.code !== 'ENOENT') { unreadable = String((e && e.code) || e); } }
     if (unreadable) { return; }
-    try { state = BOOK.openRegister(t); }
+    try { state = BOOK.openRegister(packText(mp, t, 'in', FILE, ['base'])); }
     catch (e2) { unreadable = String((e2 && e2.message) || e2); state = null; }
   })();
   if (settingsWhy) {
@@ -36984,7 +37074,8 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function commit(next) {
     if (unreadable || !state) { return false; }
     try {
-      var text = BOOK.saveRegister(next);
+      // Its pieces and prices kept by plugin (#6245, packText).
+      var text = packText(mp, BOOK.saveRegister(next), 'out', FILE, ['base']);
       fs.mkdirSync(path.dirname(FILE), { recursive: true });
       fs.writeFileSync(FILE + '.tmp', text);
       fs.renameSync(FILE + '.tmp', FILE);
@@ -37780,7 +37871,7 @@ return module.exports;
     try { t = fs.readFileSync(FILE, 'utf8'); }
     catch (e) { if (!e || e.code !== 'ENOENT') { unreadable = String((e && e.code) || e); } }
     if (unreadable) { return; }
-    try { reg = TRADE_CARGO.openRegister(t, { driven: true }); }
+    try { reg = TRADE_CARGO.openRegister(packText(mp, t, 'in', FILE), { driven: true }); }
     catch (e2) { unreadable = String((e2 && e2.message) || e2); reg = null; }
   })();
   if (settingsWhy) {
@@ -37794,7 +37885,8 @@ return module.exports;
     try {
       // A line closed more than 30 days ago goes as the register writes (#4576).
       next.ships.forget(next.state, Date.now());
-      var text = TRADE_CARGO.saveRegister(next);
+      // Its pieces kept by plugin (#6245, packText).
+      var text = packText(mp, TRADE_CARGO.saveRegister(next), 'out', FILE);
       fs.mkdirSync(path.dirname(FILE), { recursive: true });
       fs.writeFileSync(FILE + '.tmp', text);
       fs.renameSync(FILE + '.tmp', FILE);
@@ -67970,10 +68062,13 @@ catch(error) { log('Shared resource stock could not start: '+error); }
 })();
 // ==== end thornswood gameplay inspection ====
 // NPC MERCHANT PURSES BEGIN
-function createPrivateMerchantLedger(fs,path,settings,references,durableWriter) {
-  return createPrivateEconomyLedger(fs,path,settings,'merchant',references,durableWriter);
+// engine, when given, is mp: the ledger is kept with its pieces by plugin
+// and read back in this load order's ids (#6245, packIds). The checksum is
+// over what is kept.
+function createPrivateMerchantLedger(fs,path,settings,references,durableWriter,engine) {
+  return createPrivateEconomyLedger(fs,path,settings,'merchant',references,durableWriter,engine);
 }
-function createPrivateEconomyLedger(fs,path,settings,name,references,durableWriter) {
+function createPrivateEconomyLedger(fs,path,settings,name,references,durableWriter,engine) {
   if(name!=='merchant' && name!=='dungeon-rewards') throw new Error('Unknown private economy ledger');
   const dir=path.resolve(settings.privDir || 'private'),served=path.resolve(settings.dataDir || 'data');
   function realPath(input) {
@@ -67993,12 +68088,15 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   checkPrivate();
   const file=path.join(dir,name+'-ledger.json'),marker=path.join(dir,name+'-ledger.initialized');
   const checksum=doc=>require('crypto').createHash('sha256').update(JSON.stringify([doc.version,doc.entries])).digest('hex');
+  const kept=doc=>engine ? {version:doc.version,entries:packIds(engine,doc.entries,'out','the '+name+' ledger')} : doc;
+  const given=doc=>engine ? Object.assign({},doc,{entries:packIds(engine,doc.entries,'in','the '+name+' ledger')}) : doc;
   function requireMerchantEvidence() {
     if(name==='merchant' && (!fs.existsSync(file) || !fs.existsSync(marker)))
       throw new Error('Saved merchant ledger or initialization evidence is missing');
   }
-  function save(doc) {
+  function save(state) {
     checkPrivate();
+    const doc=kept(state);
     const bytes=JSON.stringify({version:doc.version,entries:doc.entries,sha256:checksum(doc)});
     requireMerchantEvidence();
     if(typeof durableWriter==='function') {
@@ -68024,9 +68122,10 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
       for(const reference of references) entries[reference]=null;
       save({version:1,entries});
     }
-    const doc=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
-    if(!doc || typeof doc.sha256!=='string' || doc.sha256!==checksum(doc))
+    const stored=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,''));
+    if(!stored || typeof stored.sha256!=='string' || stored.sha256!==checksum(stored))
       throw new Error('Saved merchant ledger integrity cannot be verified');
+    const doc=given(stored);
     // Existing documents pass the native path and alias checks before use.
     requireMerchantEvidence();
     if(typeof durableWriter==='function') save(doc);
@@ -68057,7 +68156,9 @@ function npcMerchantManifest(data) {
   }
   return Array.from(entries.values());
 }
-function createNpcMerchantPurses(api,data,storage) {
+// engine, when given, is mp: each trader's own saved copy (property) keeps
+// its pieces by plugin, as the ledger does (#6245, packIds).
+function createNpcMerchantPurses(api,data,storage,engine) {
   const invoke=Reflect.apply;
   if(!storage) throw new Error('A durable merchant ledger is required');
   const retirement=data.merchantRoster!==undefined;
@@ -68073,6 +68174,8 @@ function createNpcMerchantPurses(api,data,storage) {
   try {
   if(typeof storage.load!=='function' || typeof storage.save!=='function') throw new Error('A durable merchant ledger is required');
   const property='thornswoodMerchant',catalogue=new Map(),verified=new Set();
+  const copyOut=state=>state===null || state===undefined || !engine ? state : packIds(engine,state,'out','a trader\'s saved copy');
+  const copyIn=state=>state===null || state===undefined || !engine ? state : packIds(engine,state,'in','a trader\'s saved copy');
   let initialized=0,active=true;
   function assertOwner() {
     if(!active || owners.get(key)!==lease) throw new Error('Merchant purse service is unavailable');
@@ -68173,7 +68276,7 @@ function createNpcMerchantPurses(api,data,storage) {
     const actor=call(api,'getNpcAIState',id);
     if(!actor || actor.isHuman || actor.profileId>0) throw new Error('A human cannot receive an NPC merchant purse');
     if(call(api,'get',id,'baseDesc')!==identity.base) throw new Error('Merchant base does not match its authored reference');
-    const projection=call(api,'get',id,property);
+    const projection=copyIn(call(api,'get',id,property));
     if(projection!==undefined && projection!==null && !valid(projection,identity))
       throw new Error('Saved merchant state cannot be verified');
     let state=ledger.entries[identity.reference];
@@ -68195,7 +68298,7 @@ function createNpcMerchantPurses(api,data,storage) {
     // Native saves are asynchronous. A lost or older mirror uses the ledger's
     // current balance, including zero; it never creates another grant.
     assertCurrent();
-    if(JSON.stringify(projection)!==JSON.stringify(state)) call(api,'set',id,property,JSON.parse(JSON.stringify(state)));
+    if(JSON.stringify(projection)!==JSON.stringify(state)) call(api,'set',id,property,copyOut(JSON.parse(JSON.stringify(state))));
     assertCurrent();
     verified.add(id);
     return JSON.parse(JSON.stringify(state));
@@ -68243,7 +68346,7 @@ function createNpcMerchantPurses(api,data,storage) {
     }
     assertOwner();
     ledger=next;
-    if(identity.active) api.set(id, property, JSON.parse(JSON.stringify(committed)));
+    if(identity.active) api.set(id, property, copyOut(JSON.parse(JSON.stringify(committed))));
     assertOwner();
     return JSON.parse(JSON.stringify(committed));
   }
@@ -68396,7 +68499,7 @@ function createNpcMerchantPurses(api,data,storage) {
         if(!names(api.get(id,property))) continue;
         const state=ledger.entries[identity.reference];
         if(names(state)) throw new Error('Merchant state still names a released character');
-        api.set(id,property,state===null ? null : JSON.parse(JSON.stringify(state)));
+        api.set(id,property,state===null ? null : copyOut(JSON.parse(JSON.stringify(state))));
         assertOwner();
         counts.copies++;
       }
@@ -70464,6 +70567,19 @@ function createSettlement(deps) {
   var active = true, cursor = 0, busy = false;
   var errors = new Map();
   /*
+    The hashes a pending transfer's terms keep are over its pieces by plugin
+    (#6245), so terms saved under one load order still hold under another,
+    once the ledger has given the pieces back in this one's ids.
+    deps.stableForm is the gamemode's packIds out. Terms saved before that
+    hashed the ids of the load order they were saved in, and hold while it
+    is the same one.
+  */
+  function hashesOver(form) {
+    return {digest:function(value) {return digest(form(value));},goods:function(items) {return goodsDigest(form(items));}};
+  }
+  var keptHashes=hashesOver(typeof deps.stableForm==='function'?deps.stableForm:function(value) {return value;});
+  var rawHashes=hashesOver(function(value) {return value;});
+  /*
     How each transfer this instance finished ended, by its pending id, until
     the trading layer asks (#5419). A transfer finishes in a later tick, once
     the engine's save storage has acknowledged its receipts, never inside the
@@ -70554,12 +70670,16 @@ function createSettlement(deps) {
         var terms=pending.terms;
         if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
             !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
-            ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}) ||
-            terms.credit!==goodsDigest(credit) || terms.next!==digest(next) || terms.previousSupply!==digest(previous.supply) ||
-            (pending.kind==='buy'?terms.goods!==goodsDigest(credit):terms.gold!==goldCount(credit)))
+            ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}))
           throw new Error('Merchant compact terms cannot be verified.');
+        var held=function(h) {
+          return terms.credit===h.goods(credit) && terms.next===h.digest(next) && terms.previousSupply===h.digest(previous.supply) &&
+            (pending.kind==='buy'?terms.goods===h.goods(credit):terms.gold===goldCount(credit));
+        };
+        var by=held(keptHashes)?keptHashes:held(rawHashes)?rawHashes:null;
+        if(!by) throw new Error('Merchant compact terms cannot be verified.');
         if(pending.version===4) {
-          if(terms.previousCommissions!==digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
+          if(terms.previousCommissions!==by.digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
           commissionTransition(pending,previous,next,null,terms.gold);
         }
       }
@@ -70583,9 +70703,14 @@ function createSettlement(deps) {
       throw new Error('Merchant transfer does not conserve goods and gold.');
     supplyTransition(pending,previous,next,fresh,moved);
     if(pending.version===4)commissionTransition(pending,previous,next,moved,gold);
-    var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:goodsDigest(moved),credit:goodsDigest(credit),next:digest(next),previousSupply:digest(previous.supply)};
-    if(pending.version===4)summary.previousCommissions=digest(previous.commissions);
-    if(pending.terms!==undefined && !equal(canonical(pending.terms),canonical(summary))) throw new Error('Merchant terms cannot be verified.');
+    var summaryBy=function(h) {
+      var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:h.goods(moved),credit:h.goods(credit),next:h.digest(next),previousSupply:h.digest(previous.supply)};
+      if(pending.version===4)summary.previousCommissions=h.digest(previous.commissions);
+      return summary;
+    };
+    var summary=summaryBy(keptHashes);
+    if(pending.terms!==undefined && !equal(canonical(pending.terms),canonical(summary)) &&
+        !equal(canonical(pending.terms),canonical(summaryBy(rawHashes)))) throw new Error('Merchant terms cannot be verified.');
     return summary;
   }
   function commissionTransition(pending,previous,next,moved,gold) {
@@ -72688,7 +72813,7 @@ function createMerchantTrading(deps) {
       if (sessions.get(done.profileId) === done.session) { done.session.note = note; done.session.view = null; }
     });
   }
-  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now});
+  var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now,stableForm:deps.stableForm});
   var retirementRequired=deps.retirementRequired===true;
   var active = deps.suspended !== true && !retirementRequired, closed = false;
   var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,rewards:deps.rewards,
@@ -73350,6 +73475,7 @@ function installMerchantTrading(env) {
     },
     minted: minted,
     log:log,
+    stableForm: env.stableForm,
     prices: {
       quote: function (hold, item) {
         var books = g.__thornswoodBooks;
@@ -73925,10 +74051,12 @@ try {
       log('Shared NPC runtime starts over: '+(!runtimeCarry || !populationCarry ? 'the previous gamemode load handed nothing over' :
         !key ? 'this load cannot name its NPC code' : 'the previous gamemode load had other NPC code or another catalogue'));
     const retirement=populationData.merchantRoster!==undefined;
+    // The ledger, each trader's copy of it and a trade's terms keep their
+    // pieces by plugin, through the engine (#6245, packIds).
     merchants=createNpcMerchantPurses(mp,populationData,
       createPrivateMerchantLedger(require('fs'),require('path'),cfgNpc,
         npcMerchantManifest(populationData).map(identity=>identity.reference),
-        typeof mp.writePrivateEconomyLedger==='function' ? mp.writePrivateEconomyLedger.bind(mp) : null));
+        typeof mp.writePrivateEconomyLedger==='function' ? mp.writePrivateEconomyLedger.bind(mp) : null,mp),mp);
     current();
     // A deleted character's supply waits and waiting trade are let go here,
     // once the purses are read and before trading or any tick can act on
@@ -73944,6 +74072,7 @@ try {
         catalog: roleStage.catalog,
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
+        stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
         retirementRequired: retirement,
         log: function (line) { log(line); }
