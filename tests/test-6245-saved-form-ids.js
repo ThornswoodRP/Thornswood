@@ -11,9 +11,8 @@
 
     - every property a part of game/gamemode makes is a row of that list,
       and every row is a property the gamemode makes, so a new property is
-      written down with what it keeps before it can merge; the one row that
-      still says raw, the merchant's pack entries, waits on the engine's
-      own converter for a whole pack entry (the list says so);
+      written down with what it keeps before it can merge, and no row
+      keeps a raw id;
     - no owner's or neighbour's script hands a value it was sent straight to
       Game.getFormEx, which is how a raw id reached a client: a script finds
       what it was sent with the form ids by plugin block's helpers;
@@ -21,7 +20,14 @@
       order is the same record under another that put a plugin in front of
       its own, a server-made id comes back as itself, a word a page sends
       back survives a plugin name with spaces, and the client's helper turns
-      a full, a light and a server-made descriptor into that game's ids.
+      a full, a light and a server-made descriptor into that game's ids;
+    - whole pack entries (packIds, packText): a merchant's state, a stall
+      book's text and its prices come back under a load order with a plugin
+      put in front as the same records, a brewed bottle by what it carries,
+      a plain number as itself, a forgotten plugin's piece dropped with its
+      row, a missing plugin as a stop naming what was read; and the merchant
+      ledger, the traders' copies, a trade's terms and the stall, ship and
+      cart registers go through them.
 
   Nothing leaves this machine.
 */
@@ -182,6 +188,133 @@ yes('C4 a plugin the game does not have is none, and so is nonsense',
     idIn(game, '1812:Light.esp') === 0);
 yes('C5 the form and the hex are of that id', formIn(game, '1d4:Update.esm').id === 0x020001d4 &&
     formIn(game, '1:Gone.esp') === null && hexIn(game, '812:Light.esp') === 'fe001812' && hexIn(game, '1:Gone.esp') === '');
+
+// ------------------------------------- 4. whole pack entries (part two)
+/*
+  A fake of the engine's encodeInventory and decodeInventory (StableIds in the
+  fork, whose own unit test holds the real one): an id a plugin owns becomes
+  its descriptor, a brewed bottle whose baseId is the hash of what it carries
+  becomes "made", and back; a plain number reads as itself; a forgotten
+  plugin's entry is dropped; a plugin neither loaded nor forgotten throws.
+*/
+const hash = (made) => {
+  const h = made.effects.reduce((a, x) => Math.imul(a ^ (Number(x.effectId) >>> 0), 16777619) >>> 0, 2166136261);
+  return (0xff800000 | ((h ^ (h >>> 23)) & 0x7fffff)) >>> 0;
+};
+function stable(full, light, forget) {
+  const e = engine(full, light);
+  const out = (id) => (!id || id >= 0xff000000) ? id : e.getDescFromId(id);
+  const back = (v, where) => {
+    if (typeof v === 'number') { return v; }
+    const file = v.slice(v.indexOf(':') + 1);
+    if (full.indexOf(file) < 0 && light.indexOf(file) < 0) {
+      if ((forget || []).indexOf(file) >= 0) { return null; }
+      throw new Error(where + ' is ' + v + ', but ' + file + ' is not in the server\'s load order');
+    }
+    return e.getIdFromDesc(v);
+  };
+  return {
+    encodeInventory(inv) {
+      return { entries: inv.entries.map((x) => {
+        const y = JSON.parse(JSON.stringify(x));
+        const made = y.made && y.baseId === hash(y.made);
+        if (y.made) { y.made.effects.forEach((f) => { f.effectId = out(f.effectId); }); }
+        y.baseId = made ? 'made' : out(y.baseId);
+        if (y.poisonId) { y.poisonId = out(y.poisonId); }
+        return y;
+      }) };
+    },
+    decodeInventory(inv, where) {
+      const kept = [];
+      inv.entries.forEach((x, i) => {
+        const y = JSON.parse(JSON.stringify(x));
+        if (y.made) {
+          y.made.effects.forEach((f) => { f.effectId = back(f.effectId, where); });
+          if (y.made.effects.some((f) => f === null || f.effectId === null)) { return; }
+        }
+        y.baseId = y.baseId === 'made' ? hash(y.made) : back(y.baseId, where + ' entry ' + i + ' baseId');
+        if (y.baseId === null) { return; }
+        if (y.poisonId) {
+          y.poisonId = back(y.poisonId, where + ' entry ' + i + ' poisonId');
+          if (y.poisonId === null) { delete y.poisonId; delete y.poisonCount; }
+        }
+        kept.push(y);
+      });
+      return { entries: kept };
+    }
+  };
+}
+const packed = new Function(helpers + 'return { packIds: packIds, packText: packText };')();
+const oldOrder = [['Skyrim.esm', 'Update.esm', 'Sword.esp'], ['Light.esp']];
+const newOrder = [['Skyrim.esm', 'New.esp', 'Update.esm', 'Sword.esp'], ['NewLight.esp', 'Light.esp']];
+const was = stable(oldOrder[0], oldOrder[1]), now = stable(newOrder[0], newOrder[1]);
+const sword = 0x02000801, lantern = 0xfe000812;
+const brew = (order) => ({ name: 'Sword Oil', effects: [{ effectId: order === newOrder ? 0x03000900 : 0x02000900, magnitude: 1 }] });
+const bottleEntry = (order) => { const made = brew(order); return { baseId: hash(made), count: 1, made: made }; };
+const bottleOld = bottleEntry(oldOrder), bottleNew = bottleEntry(newOrder);
+// A trader's state as the ledger keeps it: stock rows that name their entry's
+// baseId beside it, a waiting trade with an inventory in it, gold.
+const trader = {
+  version: 1, purse: 250, revision: 3,
+  stock: [
+    { baseId: sword, count: 2, name: 'Sword', entry: { baseId: sword, count: 2 } },
+    { baseId: bottleOld.baseId, count: 1, name: 'Sword Oil', entry: bottleOld },
+    { baseId: lantern, count: 1, name: 'Lamp', entry: { baseId: lantern, count: 1, poisonId: sword, poisonCount: 2 } }
+  ],
+  pending: { credit: [{ baseId: 15, count: 40 }], creditAttempt: { expected: { entries: [{ baseId: sword, count: 1 }] } } },
+  commissions: { held: {}, cool: {} }
+};
+const kept = packed.packIds(was, trader, 'out', 'the merchant ledger');
+const keptText = JSON.stringify(kept);
+yes('P1 a trader kept by plugin names plugins, and a brewed bottle as made',
+    keptText.indexOf('"801:Sword.esp"') >= 0 && keptText.indexOf('"812:Light.esp"') >= 0 &&
+    kept.stock[1].entry.baseId === 'made' && kept.stock[1].baseId === 'made' && kept.pending.credit[0].baseId === 'f:Skyrim.esm' &&
+    kept.stock[2].entry.poisonId === '801:Sword.esp');
+const back = packed.packIds(now, kept, 'in', 'the merchant ledger');
+yes('P2 read under a load order with a plugin put in front, every piece is the same record at its new id',
+    back.stock[0].entry.baseId === 0x03000801 && back.stock[0].baseId === 0x03000801 &&
+    back.stock[2].entry.baseId === 0xfe001812 && back.stock[2].entry.poisonId === 0x03000801 &&
+    back.pending.creditAttempt.expected.entries[0].baseId === 0x03000801);
+yes('P3 a stock row follows its brewed bottle, whose id is worked out again from what it carries',
+    back.stock[1].entry.baseId === bottleNew.baseId && back.stock[1].baseId === bottleNew.baseId &&
+    bottleNew.baseId !== bottleOld.baseId && back.stock[1].name === 'Sword Oil');
+yes('P4 the rest of the trader is as it was, keys in their order',
+    back.purse === 250 && back.revision === 3 && JSON.stringify(Object.keys(back.stock[2])) === JSON.stringify(Object.keys(trader.stock[2])) &&
+    JSON.stringify(back.commissions) === JSON.stringify(trader.commissions));
+yes('P5 a trader kept before this, in plain numbers, reads as itself',
+    JSON.stringify(packed.packIds(was, trader, 'in', 'the merchant ledger')) === JSON.stringify(trader));
+const forgot = stable(['Skyrim.esm', 'Update.esm'], ['Light.esp'], ['Sword.esp']);
+const without = packed.packIds(forgot, kept, 'in', 'the merchant ledger');
+yes('P6 a forgotten plugin\'s piece is dropped, with the row that holds it, and the rest stays',
+    without.stock.length === 1 && without.stock[0].name === 'Lamp' && without.stock[0].entry.poisonId === undefined &&
+    without.pending.creditAttempt.expected.entries.length === 0);
+let threw = '';
+try { packed.packIds(stable(['Skyrim.esm', 'Update.esm'], ['Light.esp']), kept, 'in', 'the merchant ledger'); } catch (e) { threw = String(e.message); }
+yes('P7 a plugin neither loaded nor forgotten stops the read, naming what was read', /merchant ledger/.test(threw) && /Sword\.esp/.test(threw));
+const book = JSON.stringify({ version: 1, state: { stalls: { a: { lines: [{ n: 1, entry: { baseId: sword }, count: 1, price: { goods: { base: lantern, count: 2, name: 'Lamp' } } }] } }, out: [], next: 2 } });
+const bookKept = packed.packText(was, book, 'out', 'market-stalls.json', ['base']);
+const bookBack = JSON.parse(packed.packText(now, bookKept, 'in', 'market-stalls.json', ['base']));
+yes('P8 a register\'s text keeps its pieces and a price\'s goods base by plugin',
+    /"812:Light\.esp"/.test(bookKept) && /"801:Sword\.esp"/.test(bookKept) &&
+    bookBack.state.stalls.a.lines[0].entry.baseId === 0x03000801 && bookBack.state.stalls.a.lines[0].price.goods.base === 0xfe001812 &&
+    packed.packText(now, null, 'in', 'x') === null);
+let noEngine = '';
+try { packed.packIds({}, trader, 'out', 'the merchant ledger'); } catch (e) { noEngine = String(e.message); }
+yes('P9 an engine without the converter is said, never written raw', /no encodeInventory/.test(noEngine));
+
+// Where the gamemode keeps whole pack entries, it goes through them.
+const src = (f) => fs.readFileSync(path.join(dir, f), 'utf8');
+yes('W1 the merchant ledger and the traders\' copies are given the engine',
+    /createPrivateMerchantLedger\([\s\S]{0,400}writePrivateEconomyLedger\.bind\(mp\) : null,mp\),mp\)/.test(src('npc-server-startup.ts')));
+yes('W2 a trade\'s terms are hashed over its pieces by plugin',
+    /stableForm: function \(value\) \{ return packIds\(mp, value, 'out'/.test(src('npc-server-startup.ts')) &&
+    /stableForm:deps\.stableForm/.test(fs.readFileSync(path.join(ROOT, 'game', 'merchant-trading.js'), 'utf8')) &&
+    /stableForm: env\.stableForm/.test(fs.readFileSync(path.join(ROOT, 'game', 'merchant-trading.js'), 'utf8')));
+yes('W3 the stall, ship and cart registers are read and written through packText',
+    ['market-stalls-bundle.ts', 'trade-dock-bundle.ts', 'trade-carts-bundle.ts'].every((f) =>
+      /openRegister\(packText\(mp, t, 'in', FILE/.test(src(f)) && /packText\(mp, [A-Z_]+\.saveRegister\(next\), 'out', FILE/.test(src(f))));
+const rawRows = [...rows].filter(([, r]) => /\braw\b/.test(r.keeps)).map(([n]) => n);
+yes('W4 no row of the list keeps a raw id' + (rawRows.length ? ' (' + rawRows.join(', ') + ')' : ''), rawRows.length === 0);
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
