@@ -5,10 +5,10 @@ Dinners and desserts.
 - [Hearthcook](cook/hearthcook.md) makes the meals. See the [Hearthcook recipe list](../lists/cook-hearthcook.md).
 - [Confectioner](cook/confectioner.md) makes the desserts. See the [Confectioner recipe list](../lists/cook-confectioner.md).
 
-The oven is either half, from novice. The cookpot is the
-Hearthcook's, from novice, so a confectioner at the pot is making
-their sister half and stops at novice meals.
-The grain mill is Hearthcook only.
+The oven is either half, from novice. The cookpot and the grain mill
+are the Hearthcook's, from novice, and both open for a Confectioner
+too, as the sister half: at the pot a confectioner stops at novice
+meals, and the mill's one row, flour, is Hearthcook novice work.
 
 ## Salting and smoking
 

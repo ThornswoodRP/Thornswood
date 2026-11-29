@@ -6,7 +6,9 @@ Clothes, robes, and the dress of a faction.
 - [Haberdasher](tailor/haberdasher.md) makes common and fine clothing. See the [Haberdasher recipe list](../lists/tailor-haberdasher.md).
 
 The loom opens for a Tailor, either half, from novice. The tanning rack
-opens for a Haberdasher from novice and a Liverywright at advanced. The
+opens from novice for a Haberdasher, for a Liverywright as the sister
+half, and for the Smiths, whose leather is Platewright novice work. A
+Liverywright's own rack rows are advanced. The
 forge opens for a Tailor too: a few tailor rows are made there. None of
 the three opens for somebody who can make nothing at it.
 Hair dye is a Tailor's work as well, either half, steeped at a cooking

@@ -8,8 +8,8 @@ Armour and weapons. The largest craft in the book.
 The forge opens for a Smith from novice, and for the Tailors and the
 Woodwright who have rows there; it does not open for anybody else. The
 recipe's owner and rank refuse you what is not yours. The skyforge opens
-for Edgewright, Platewright, or Woodwright, at advanced. A novice smith
-cannot use it. The aetherium forge is shut for everybody.
+for a Platewright at advanced. Its Edgewright and Woodwright rows were
+cut, so an Edgewright and a novice smith cannot use it. The aetherium forge is shut for everybody.
 
 Every forge and every skyforge burns one charcoal. No charcoal of
 the grade the metal asks for, the piece is not made. The four grades
