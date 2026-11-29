@@ -467,7 +467,16 @@ function game(opts) {
       yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
           picks.length > 0 && picks.every(function (s) {
             const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
-            return byName >= 0 && byEmpty > byName && /none is empty[^']*: '\+names\.join/.test(s.js);
+            return byName >= 0 && byEmpty > byName && /none is empty.*: '\+names\.join/.test(s.js);
+          }));
+      // Patrick, 29 Nov 11:20 AM, on Dev: the run may play any existing
+      // character. It still takes only one made with the name box's default,
+      // Adventurer and a number, after the name and the empty slot, so it
+      // never joins as a character somebody named.
+      yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
+          picks.length > 0 && picks.every(function (s) {
+            const byEmpty = s.js.indexOf("classList.contains('empty')"), byDefault = s.js.indexOf('/^Adventurer\\d+$/');
+            return byEmpty >= 0 && byDefault > byEmpty;
           }));
       yes(n + ': an empty slot is drawn with the class empty',
           /\(e\.c \? '' : ' empty'\)/.test(sel));
