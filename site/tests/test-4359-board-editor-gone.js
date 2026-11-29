@@ -147,7 +147,8 @@ function cookieFor(secret, id, name) {
       /A modded Skyrim roleplay server\. Fewer NPCs, more people who matter\./.test(pat) &&
       /Patreon pays for the server, the domain, and other expenses of keeping it running/.test(pat));
   // The prices Patreon itself shows (Patrick's screenshot, 29 Nov, #7568).
-  yes('C2 and the three tiers, at Patreon\'s prices', /Milk Drinker, \$3:/.test(pat) && /Talos Worshiper, \$6:/.test(pat) && /Thalmor Boot-Licker, \$12:/.test(pat));
+  yes('C2 and the four tiers, at Patreon\'s prices', /Milk Drinker, \$3:/.test(pat) && /Talos Worshiper, \$6:/.test(pat) && /Thalmor Boot-Licker, \$12:/.test(pat) &&
+      /Sweetroll Thief, \$15:/.test(pat));
 
   // ---------------------------------------------------- D. the deploy --
   // Deploy-Docs still had -Boards, -Board and a seed step that put the

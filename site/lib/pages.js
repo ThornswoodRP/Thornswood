@@ -487,7 +487,7 @@ function fillCreditsCommits(md, deployed, feeds) {
 /*
   THE PATREON SUPPORTERS ON THE CREDITS PAGE (#7592). The Patreon page says
   every tier puts your name on the credits page, and Thalmor Boot-Licker
-  puts it under its own heading (docs/PATREON.md). Patreon gives each tier
+  and Sweetroll Thief (#7593) put it under its own heading (docs/PATREON.md). Patreon gives each tier
   its Discord role, so the names are whoever holds those roles, read when
   the page is served (members.js, supportersByRole), and a name comes and
   goes with its tier. Each entry below is one heading, top tier first; a
@@ -501,6 +501,7 @@ function fillCreditsCommits(md, deployed, feeds) {
 */
 // ==== thornswood credits supporters ====
 const SUPPORTER_TIERS = [
+  { heading: 'Sweetroll Thief', roles: ['Sweetroll Thief'] },
   { heading: 'Thalmor Boot-Licker', roles: ['Thalmor Boot-Licker'] },
   { heading: 'Talos Worshiper and Milk Drinker', roles: ['Talos Worshiper', 'Milk Drinker'] }
 ];
