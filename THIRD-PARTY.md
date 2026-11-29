@@ -430,10 +430,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `cd0e63c6` (in full, `cd0e63c6eb21bb1c0537493ff8fb09d1fa213aab`). That
+commit `0729e955` (in full, `0729e95534210f4c1c349023474384243ac8b8f0`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...cd0e63c6.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...0729e955.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -520,7 +520,7 @@ the record.
 | cpp-httplib | 0.40.0 | MIT | `SkyrimPlatformImpl.dll` |
 | directxmath | 2026-03-12 | MIT | `SkyrimPlatformImpl.dll` |
 | directxtk | 2026-03-31 | MIT | `SkyrimPlatformImpl.dll` |
-| fmt | 11.2.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
+| fmt | 11.2.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
 | frida-gum | 16.0.19 | BSD-3-Clause AND LGPL-2.0-or-later AND LGPL-2.0-or-later WITH WxWindows-exception-3.1 AND LGPL-2.1-or-later AND MIT AND NCSA | `SkyrimPlatformImpl.dll` |
 | makeid | 1.0.3 | not declared; its text is in `makeid.txt` | `SkyrimPlatformImpl.dll` |
 | mhook | 2.5.1 | not declared; its text is in `mhook.txt` | `SkyrimPlatformImpl.dll` |
@@ -534,7 +534,7 @@ the record.
 | simdjson | 4.6.0 | (Apache-2.0 OR MIT) | `MpClientPlugin.dll` |
 | simpleini | 4.25 | MIT | `SkyrimPlatformImpl.dll` |
 | slikenet | 2021-06-07 | not declared; its text is in `slikenet.txt` | `MpClientPlugin.dll` |
-| spdlog | 1.17.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
+| spdlog | 1.17.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
 | zlib | 1.3.1 | Zlib | `SkyrimPlatformImpl.dll` |
 <!-- /engine-pin:ports -->
 
@@ -708,7 +708,7 @@ at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
 67 files, 8,676,550 bytes, from commit
-`cd0e63c6`, the commit the client record names.
+`0729e955`, the commit the client record names.
 Its build.js is 2,445,110
 bytes, sha256
 `781bfbb02a2ccedd982092bbf770ffe1442df78098722344b04a8ca9357af7e4`, and every
@@ -1513,15 +1513,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `cd0e63c6eb21bb1c0537493ff8fb09d1fa213aab` on the public fork. The
+  name `0729e95534210f4c1c349023474384243ac8b8f0` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...cd0e63c6. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...0729e955. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `1ea14dfffe0a5c4846b90eb05d0f3cfb1d075fbb2379c77277243270e6ad7f0e`, built
-  2026-11-29T16:58:40Z. This is the recorded next release, not a deployment
+  is `0e24e1f777845fd597a7776584d2f11e3501fbbf2525909c62d05b26d8043792`, built
+  2026-11-29T17:52:10Z. This is the recorded next release, not a deployment
   claim. Main remains on `0714e444047a994b1013dfe4cac187aef29ad65a` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1558,7 +1558,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/cd0e63c6eb21bb1c0537493ff8fb09d1fa213aab
+https://github.com/ThornswoodRP/skymp/tree/0729e95534210f4c1c349023474384243ac8b8f0
 
 For the engine Main runs until then:
 
