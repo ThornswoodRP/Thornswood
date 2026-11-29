@@ -13,8 +13,7 @@ gives the counts by rank and shows each recipe's bench, race and whether
 it reaches the server.
 
 The Dawnguard bench is closed: this half at advanced. The skyforge is
-advanced as well, shared with the smiths. The sharpening wheel is
-this half or Edgewright, from novice, but tempering never reaches the server.
+advanced as well, shared with the smiths. The sharpening wheel and the armour table do not open, for anybody. Pressing either says that tempering is not done there and that a piece is mended with a repair kit, and a temper that reaches the server anyway is refused and not counted as work. See [Durability](../../durability.md).
 
 A recipe has no gold price. What a piece sells for is the price a
 person posts.
@@ -44,5 +43,5 @@ Every recipe, by rank and with its id: [woodworker-woodwright](../../lists/woodw
 
 ## Where this is
 
-The server gates crafting. Tempering at the wheel is not scored.
+The server gates crafting. The sharpening wheel is shut, and a temper is refused.
 Master Carver's fire is in the server. The axe wear is in the server.

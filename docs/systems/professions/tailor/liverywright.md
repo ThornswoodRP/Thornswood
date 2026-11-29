@@ -30,5 +30,7 @@ Every recipe, by rank and with its id: [tailor-liverywright](../../lists/tailor-
 
 ## Where this is
 
-The server gates crafts by owner and rank. The warmth and the hidden
-armour are not.
+The server gates crafts by owner and rank. Master Weaver is in the
+server, both halves: the pick on K, the warmth, and the hidden armour on
+a Master-Lined garment (see [Tailor](../tailor.md)). The armour table is
+shut for everybody, and a temper is refused.
