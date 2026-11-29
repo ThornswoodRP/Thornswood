@@ -99,6 +99,11 @@ server was built against and names its number. Install that revision, not a
 newer one Nexus may show first: a newer one keeps Play shut until the server
 catches up.
 
+No Vortex yet? Download it from [its page on Nexus Mods](https://www.nexusmods.com/site/mods/1)
+and install it. Open Vortex, log in to Nexus Mods in it with the same account,
+and let it handle Nexus download links when it offers to. Then press **Add to
+Vortex** on the collection's page, and Nexus hands the collection to Vortex.
+
 A new Nexus account has two stops before Vortex can start. First, some of the
 collection's mods are marked adult, and Nexus hides the collection until you
 turn on adult content in your Nexus Mods settings. In some countries Nexus
