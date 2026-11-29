@@ -12,12 +12,17 @@
                       newest feed every minute; site\lib\downloads.js puts
                       main's Release's revision on it)
 
-  What it does NOT do. Every other launcher keeps the address built into it,
-  Config.Collection in launcher\app\Config.cs: no launcher has read the feed
-  since #5608, so a new collection reaches other people only in a launcher
-  built with that address. And the Downloads link carries the revision main's
-  Release names, which is the old collection's until a release is made with
-  the new one (#4505).
+  What it does NOT do. A launcher already installed keeps the address in its
+  own config.json, the one its setup package carried, or the built-in one
+  (Config.Collection in launcher\app\Config.cs) when that has none: no
+  launcher reads the feed (#5608), and an update does not lay config.json
+  again (launcher\app\SyncPackage.cs). A new install takes the new address
+  only from a main setup package built after the feed is sent:
+  Build-SetupFiles.ps1 copies the main feed's collectionUrl into the
+  package's config.json when merge-release.yml builds it, and the install
+  writes it into its own (InstallSteps.Merge). And the Downloads link
+  carries the revision main's Release names, which is the old collection's
+  until a release is made with the new one (#4505).
 
   There is no -Clear (#4505). It was there to put the installer back to
   carrying the mods, which no build does any more, and an empty address
@@ -125,10 +130,11 @@ else { $doc | Add-Member -NotePropertyName 'collectionUrl' -NotePropertyValue $U
 Write-FeedVersionFile $vFile $doc
 Say ("  now  " + $Url) 'Green'
 
-# Said whatever happens to the feed: no launcher reads it (#5608, #4505).
+# Said whatever happens to the feed (#4505): no launcher reads it (#5608),
+# and only a setup package built after it is sent carries it (Build-SetupFiles.ps1).
 Head 'Other launchers'
-Say '  unchanged: each keeps the address built into it (Collection in' 'Yellow'
-Say '  launcher\app\Config.cs) until a launcher built with a new one goes out' 'Yellow'
+Say '  installed ones: unchanged, each keeps the address in its own config.json' 'Yellow'
+Say '  new installs: from the next main setup package built after the feed is sent' 'Yellow'
 
 if ($NoPush) {
   Write-Host ''

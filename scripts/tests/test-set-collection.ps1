@@ -87,7 +87,7 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  nothing received or sent' ((Logged).Count -eq 0)
     Yes '  and it says it was not pushed, and that the Downloads page still links the old one' ($r.Out -match 'Not pushed, as asked\. Until it is, the Downloads page still links the old one\.')
     # #4505: no launcher reads the feed (#5608), so it never says one picks it up.
-    Yes '  it says other launchers keep the address built into them' ($r.Out -match 'Other launchers' -and $r.Out -match 'unchanged: each keeps the address built into it' -and $r.Out -match 'Config\.cs\) until a launcher built with a new one goes out')
+    Yes '  it says installed launchers keep their own address and new installs take it from the next setup package' ($r.Out -match 'Other launchers' -and $r.Out -match 'installed ones: unchanged, each keeps the address in its own config\.json' -and $r.Out -match 'new installs: from the next main setup package built after the feed is sent')
     Yes '  and names no tab or update check that would pick it up' ($r.Out -notmatch 'Add-ons' -and $r.Out -notmatch 'update check' -and $r.Out -notmatch 'Everybody')
 
     # 2. Run again with another address: replaced, not added twice.
@@ -106,7 +106,7 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  with the quotes around a pasted address taken off, and the old address replaced' ((J (Join-Path $Store 'version.json')).collectionUrl -eq $Url)
     Yes '  and the folder given to -ReleaseDir untouched' ($null -eq (J (Join-Path $Rel 'version.json')).PSObject.Properties['collectionUrl'])
     Yes '  it says the Downloads page links it, at the old collection''s revision until a release is made with this one (#4505)' ($r.Out -match 'sent; the Downloads page links it within a minute' -and $r.Out.Contains('which is still https://old''s until a release is made with this one.'))
-    Yes '  and that other launchers keep their own' ($r.Out -match 'unchanged: each keeps the address built into it')
+    Yes '  and that installed launchers keep their own' ($r.Out -match 'installed ones: unchanged, each keeps the address in its own config\.json')
     Reset
     W (Join-Path $Store 'version.json') ('{"launcherVersion":"1.2.1","packs":[],"news":[],"collectionUrl":"' + $Url + '"}')
     $r = Run @('-Url', $Url)
@@ -132,6 +132,15 @@ function Send-FeedStore([string]`$Channel, [string]`$Dir, [string[]]`$Files) {
     Yes '  because a launcher keeps the built-in address when its config has none (Config.cs)' ($cfgCs -match 'if \(string\.IsNullOrEmpty\(CollectionUrl\)\) CollectionUrl = Collection;')
     $readers = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'launcher\app') -Filter '*.cs' | Where-Object { [IO.File]::ReadAllText($_.FullName) -cmatch 'collectionUrl' })
     Yes '  and no launcher code reads the feed''s collectionUrl' ($readers.Count -eq 0)
+    # What the closing lines say about other launchers (#4505): a new install
+    # takes the feed's address through its setup package, and an update never
+    # lays config.json again.
+    $setup = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\release\Build-SetupFiles.ps1'))
+    Yes '  a setup package''s config.json takes the channel feed''s collectionUrl (Build-SetupFiles.ps1)' ($setup.Contains("@('CollectionUrl', 'collectionUrl')"))
+    $steps = [IO.File]::ReadAllText((Join-Path $Repo 'launcher\app\InstallSteps.cs'))
+    Yes '  and the install writes it into its own config.json (InstallSteps.Merge)' ($steps -match '"PresenceImage" or "CollectionUrl" or "Channel"')
+    $mergers = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'launcher\app') -Filter '*.cs' | Where-Object { [IO.File]::ReadAllText($_.FullName) -match 'MergeConfig\(' })
+    Yes '  only the install merges the package''s config.json, so an update leaves an installed launcher''s own' ($mergers.Count -eq 1 -and $mergers[0].Name -eq 'InstallSteps.cs')
 
     # 6. Refusals write nothing.
     foreach ($c in @(@{ L = 'a blank address'; U = '   '; W = 'Nothing given' }, @{ L = 'a non web address'; U = 'ftp://x/y'; W = 'not a web address' })) {
