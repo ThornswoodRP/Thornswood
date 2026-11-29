@@ -2795,9 +2795,12 @@ const SWING_STOP = 'IdleChairExitStart';
 /** The graph's unconditional reset. See the note on SWING_PROPERTY. */
 const SWING_FREE = 'IdleForceDefaultState';
 
-/* How long a sheathe is given before the swing starts (#2245). Skyrim's own
-   sheathe takes about two thirds of a second; one second covers a slow one. */
-const SWING_SHEATHE_MS = 1000;
+/* The longest a drawn weapon is waited on before the swing starts anyway
+   (#2245, #4549). The swing waits for the sheathe itself, frame by frame,
+   not for a time: Skyrim's own sheathe takes about two thirds of a second,
+   and one that is still going when the idle is asked for gets the idle
+   refused. */
+const SWING_SHEATHE_MOST_MS = 3000;
 
 /*
   Run on the person's own machine EVERY FRAME for as long as SWING_PROPERTY
@@ -2836,7 +2839,9 @@ function swingScript() {
     */
     '    var st = ctx.state;',
     '    if (!st) { return; }',
-    '    if (st.thornswoodSwingAt === v.at) { return; }',
+    // A start still waiting for its sheathe is looked at every frame (below).
+    '    var fresh = st.thornswoodSwingAt !== v.at;',
+    '    if (!fresh && st.thornswoodSwingSheathing !== v.at) { return; }',
     '    st.thornswoodSwingAt = v.at;',
     '    var sp = ctx.sp;',
     '    var formOf = ' + clientFormOfDesc() + ';',
@@ -2896,9 +2901,9 @@ function swingScript() {
       raised, which is still drawn, so the animation was silently refused
       while the server's strikes went on paying ore: "mining with the pickaxe
       already out skips the animation and gives ore on click". So a drawn
-      weapon is sheathed, and the rest of the start runs once the sheathe has
-      had SWING_SHEATHE_MS, and only if no newer message (an end, or another
-      start) has arrived meanwhile.
+      weapon is sheathed, and the rest of the start runs once the weapon is
+      down (see #4549 below), and only if no newer message (an end, or
+      another start) has arrived meanwhile.
     */
     '    var go = function () {',
     '      if (st.thornswoodSwingAt !== v.at) { return; }',
@@ -2943,9 +2948,24 @@ function swingScript() {
     '    try {',
     '      var ad = sp.Actor.from(pc);',
     '      drawn = !!(ad && ad.isWeaponDrawn());',
-    '      if (drawn) { ad.sheatheWeapon(); }',
+    '      if (drawn && fresh) { ad.sheatheWeapon(); }',
     '    } catch (e) { drawn = false; }',
-    '    if (drawn) { sp.Utility.wait(' + (SWING_SHEATHE_MS / 1000) + ').then(go); } else { go(); }',
+    /*
+      #4549: THE SWING WAITS FOR THE SHEATHE, IN THE FRAME, NOT FOR A TIME.
+      Until 29 Nov the rest of a drawn start ran in Utility.wait(1).then(go),
+      outside the frame this script is called in. Patrick's drawn mine on
+      Dev that day never got there: no unequip reached the server and no
+      IdlePickaxeEnter was sent in the 2.3 s before he pressed again, while
+      his sheathed and unequipped mines either side of it played. And a
+      weapon still out at one second had the idle refused (23 Nov). Now a
+      drawn start is marked waiting and looked at on every frame this script
+      runs, and goes in that frame the first time the weapon is down, or
+      after SWING_SHEATHE_MOST_MS.
+    */
+    '    if (drawn && fresh) { st.thornswoodSwingSheathing = v.at; st.thornswoodSwingSheatheSince = Date.now(); return; }',
+    '    if (drawn && Date.now() - (st.thornswoodSwingSheatheSince || 0) < ' + SWING_SHEATHE_MOST_MS + ') { return; }',
+    '    st.thornswoodSwingSheathing = 0;',
+    '    go();',
     '  } catch (e) { }',
     '})();'
   ].join('\n');
