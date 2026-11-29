@@ -27,6 +27,10 @@ and channel a stand-in that records what would have been asked of Discord:
      the record;
   6. a channel new to the plan is made and goes under the channel the plan
      has above it, and the hand order in its category stays;
+  6b. two channels that swap names (28 Nov 2026: #updates became
+     #announcements by hand, and the plan renames #news to #updates): the
+     record's news is found under its old name and renamed, keeping its id,
+     nothing is made, and the record's updates is not read as the new one;
   7. a post whose words changed is the only post written;
   8. Discord refusing a change leaves the record where it was;
   9. without a record a run stops before Discord is asked anything, and
@@ -149,6 +153,10 @@ class Channel(object):
             self.ow = dict(kw['overwrites'])
         if 'topic' in kw:
             self.topic = kw['topic']
+        if 'name' in kw:
+            self.name = kw['name']
+        if 'category' in kw:
+            self.category = kw['category']
 
 
 class Guild(object):
@@ -362,6 +370,38 @@ try:
     yes('  and the hand order of the rest stays',
         [n for n in now if n != 'travelers-questions'] == hand)
     yes('  nothing else is edited', [c for c in g.calls if c[0] == 'edit'] == [])
+
+    # ---- 6b ---------------------------------------------------------------
+    g, state = live_server()
+    rel = named(g, 'updates', 'Information')
+    rel.name = 'news'
+    rel_id = rel.id
+    ann = named(g, 'announcements', 'Information')
+    old = copy.deepcopy(state)
+    old['places']['Information/news'] = old['places'].pop('Information/updates')
+    old['places']['Information/updates'] = dict(
+        old['places'].pop('Information/announcements'),
+        topic="Restarts and outages. Check here before asking why you can't connect.")
+    old['order']['Information'] = ['news', 'updates', 'faq']
+    out = run(g, old)
+    yes('6b the plan renaming #news to #updates is said as a rename',
+        '#Information/updates is #Information/news renamed' in out
+        and 'Information/news left the plan' not in out)
+    yes('6b #news is renamed #updates in place, keeping its id, and nothing is made',
+        named(g, 'updates', 'Information').id == rel_id
+        and not any(c[0] == 'create_text_channel' for c in g.calls))
+    yes('6b #announcements, the old #updates renamed by hand, keeps its id and is not renamed',
+        named(g, 'announcements', 'Information') is ann
+        and not any(c[0] == 'edit' and c[1] == 'announcements' and 'name' in c[2]
+                    for c in g.calls))
+    yes('6b the record moves on to the plan', os.path.exists(RECORD)
+        and read_json(RECORD)['places'].get('Information/news') is None)
+    g, state = live_server()
+    named(g, 'updates', 'Information').name = 'news'
+    out = run(g, old, check=True)
+    yes('6b -Check says it would rename #news and renames nothing',
+        'would move' in out and '#news in Information becomes #updates' in out
+        and not any(c[0] == 'edit' for c in g.calls))
 
     # ---- 7 ----------------------------------------------------------------
     g, state = live_server()
