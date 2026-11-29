@@ -71,7 +71,7 @@ Everything in Milk Drinker, plus a place on the priority line when the server is
 Thalmor Boot-Licker, $15:
 
 ```
-Everything in Talos Worshiper, plus a second extra character slot, first look at test builds, and your name on the credits page under its own heading. You also get to live with the name you chose.
+Everything in Talos Worshiper, plus a second extra character slot, and your name on the credits page under its own heading.
 ```
 
 ## Connecting it to Discord
