@@ -36115,7 +36115,7 @@ return module.exports;
       slog('a load out of a pack is saved and could not go aboard', row.data.hold + ':', (e && e.message) || e);
       return null;
     }
-    return 'The ' + name + ' is aboard.';
+    return 'Loaded: ' + (piece ? piece.count + ' ' : '') + name + ' is aboard.';
   }
 
   g.__thornswoodCargoHands = {
@@ -36847,7 +36847,7 @@ function sell(state, id, n, count) {
   there, as its own line when it is not, and to the hold's drop box for the
   keeper when the keeping ended meanwhile. hold is the stall's.
 */
-function putBack(state, id, hold, keeper, line, count) {
+function returnToStall(state, id, hold, keeper, line, count) {
   var r = rec(state, id);
   if (r && r.keeper && same(r.keeper, keeper)) {
     var at = lineOf(r, line.n);
@@ -37057,7 +37057,7 @@ module.exports = {
   checkTable: checkTable, priceOf: priceOf, costOf: costOf, priceWords: priceWords,
   openRegister: openRegister, saveRegister: saveRegister, emptyState: emptyState,
   keeperOf: keeperOf, keeps: keeps, claim: claim, touch: touch, lay: lay, setPrice: setPrice,
-  takeBack: takeBack, sell: sell, restoreLine: restoreLine, putBack: putBack, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
+  takeBack: takeBack, sell: sell, restoreLine: restoreLine, returnToStall: returnToStall, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
   release: release, countsOf: countsOf, parse: parse, stallView: stallView
 };
 return module.exports;
@@ -37228,7 +37228,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   }
 
   /* Pieces onto the entries, each onto the stack it matches or as its own. */
-  function putIn(entries, pieces) {
+  function addPieces(entries, pieces) {
     var shape = function (e) { var c = copy(e); delete c.count; return JSON.stringify(c); };
     pieces.forEach(function (p) {
       var want = shape(p), done = false;
@@ -37262,13 +37262,13 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
         e.count -= take;
         left -= take;
       }
-      return { entries: putIn(entries.filter(function (e) { return !(e && e.count <= 0); }), [goods]), taken: out };
+      return { entries: addPieces(entries.filter(function (e) { return !(e && e.count <= 0); }), [goods]), taken: out };
     };
   }
 
   /* Pieces into a pack: a take back, or a price owed to a keeper. Nothing is taken. */
   function giveCut(pieces) {
-    return function (entries) { return { entries: putIn(entries, pieces), taken: [] }; };
+    return function (entries) { return { entries: addPieces(entries, pieces), taken: [] }; };
   }
 
   function admitPackDebit(actor, change) {
@@ -37572,7 +37572,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function landBuy(row, landed, next) {
     var d = row.data;
     if (!landed) {
-      BOOK.putBack(next, d.id, d.hold, d.keeper, d.line, d.count);
+      BOOK.returnToStall(next, d.id, d.hold, d.keeper, d.line, d.count);
       return { line: 'Your pack was not saved with the sale, so nothing was bought and nothing was taken.', after: sendOut };
     }
     BOOK.owePrice(next, newId(), d.keeper, row.taken, '');
@@ -37589,7 +37589,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function landBack(row, landed, next) {
     var d = row.data;
     if (landed) { return { line: 'Taken back.' }; }
-    BOOK.putBack(next, d.id, d.hold, d.keeper, d.line, d.count);
+    BOOK.returnToStall(next, d.id, d.hold, d.keeper, d.line, d.count);
     return { line: 'Your pack was not saved with it, so it is still on the stall.', after: sendOut };
   }
 

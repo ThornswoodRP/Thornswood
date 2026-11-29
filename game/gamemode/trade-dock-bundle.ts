@@ -820,7 +820,7 @@ return module.exports;
       slog('a load out of a pack is saved and could not go aboard', row.data.hold + ':', (e && e.message) || e);
       return null;
     }
-    return 'The ' + name + ' is aboard.';
+    return 'Loaded: ' + (piece ? piece.count + ' ' : '') + name + ' is aboard.';
   }
 
   g.__thornswoodCargoHands = {

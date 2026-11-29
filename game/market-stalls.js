@@ -306,7 +306,7 @@ function sell(state, id, n, count) {
   there, as its own line when it is not, and to the hold's drop box for the
   keeper when the keeping ended meanwhile. hold is the stall's.
 */
-function putBack(state, id, hold, keeper, line, count) {
+function returnToStall(state, id, hold, keeper, line, count) {
   var r = rec(state, id);
   if (r && r.keeper && same(r.keeper, keeper)) {
     var at = lineOf(r, line.n);
@@ -516,6 +516,6 @@ module.exports = {
   checkTable: checkTable, priceOf: priceOf, costOf: costOf, priceWords: priceWords,
   openRegister: openRegister, saveRegister: saveRegister, emptyState: emptyState,
   keeperOf: keeperOf, keeps: keeps, claim: claim, touch: touch, lay: lay, setPrice: setPrice,
-  takeBack: takeBack, sell: sell, restoreLine: restoreLine, putBack: putBack, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
+  takeBack: takeBack, sell: sell, restoreLine: restoreLine, returnToStall: returnToStall, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
   release: release, countsOf: countsOf, parse: parse, stallView: stallView
 };

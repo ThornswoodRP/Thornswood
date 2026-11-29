@@ -42,13 +42,15 @@ function clean(s) { return String(s).indexOf(EM) < 0 && !BANNED.test(String(s));
 const GOLD = 0x0000000F;
 const VIEW = 'thornswoodRideView';
 const block = slice(gm, '// ==== thornswood carriages ====', '// ==== end thornswood carriages ====');
-const takeSrc = slice(gm, '  function takeGold(actorId, amount) {', '\n  }\n');
+// The fare takes through packFirst since #5908: payFare, goldCut and landFare, over a pack first that lands at once.
+const takeSrc = ['  function payFare(actorId, hold, amount, reason) {', '  function goldCut(amount, refusal) {',
+                 '  function landFare(row, landed) {'].map(function (f) { return slice(gm, f, '\n  }\n'); }).join('\n');
 const depositSrc = slice(gm, '  var LEDGER_HOLDS = [', '\n  }\n');
-yes('the carriages block, takeGold and deposit are where this expects them', !!block && !!takeSrc && !!depositSrc);
+yes('the carriages block, payFare and deposit are where this expects them', !!block && !!depositSrc &&
+    /function payFare\(/.test(takeSrc) && /function goldCut\(/.test(takeSrc) && /function landFare\(/.test(takeSrc));
 
 // ===================================================================== the server
-const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {',
-                '  function boxFare(hold, amount, reason) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
+const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
 // What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
 function fareBox(dropbox) {
   function row(k) {
@@ -67,9 +69,18 @@ function fareBox(dropbox) {
 function ledger(mp) {
   const funds = {};
   const dropbox = {};
+  const packs = 'var packs = { begin: function (actorId, cut, kind, data) {\n' +
+    '  var inv = mp.get(actorId, "inventory");\n' +
+    '  var out = cut(JSON.parse(JSON.stringify(inv.entries)));\n' +
+    '  if (typeof out === "string") { return { why: out }; }\n' +
+    '  mp.set(actorId, "inventory", { entries: out.entries });\n' +
+    '  var line = landFare({ kind: kind, data: data, human: { profileId: 0 } }, true);\n' +
+    '  save();\n' +
+    '  return { line: line };\n' +
+    '} };';
   const fn = new Function('mp', 'funds', 'save', 'plog', 'GOLD_ID', 'dropbox', 'BOX_LOG_KEEP',
-    takeSrc + '\n' + depositSrc + '\n' + boxSrc.join('\n') +
-    '\nreturn { takeGold: takeGold, deposit: deposit, boxFare: boxFare, LEDGER_HOLDS: LEDGER_HOLDS };');
+    takeSrc + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + packs +
+    '\nreturn { payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
   const api = fn(mp, funds, function () { }, function () { }, GOLD, dropbox, 500);
   api.ledger = funds;
   api.funds = fareBox(dropbox);
@@ -112,7 +123,7 @@ function rig() {
   const box = { mp: mp, console: { log: function () { } }, Date: { now: function () { return clock; } } };
   box.globalThis = box;
   box.__thornswoodStaffState = { frozen: {} };
-  box.__thornswoodProperty = { takeGold: L.takeGold, deposit: L.deposit, boxFare: L.boxFare };
+  box.__thornswoodProperty = { payFare: L.payFare, deposit: L.deposit };
   vm.runInNewContext(block, box);
   return { forms: forms, views: views, made: made, L: L, C: box.__thornswoodCarriages };
 }
