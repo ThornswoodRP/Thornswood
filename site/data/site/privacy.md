@@ -32,6 +32,12 @@ this is how the server knows who you are and whether you are allowed in. It is
 the only identity Thornswood has: there are no passwords here and no email
 addresses.
 
+**Your name on the credits page, if you support the Patreon.** Every Patreon
+tier puts your name on the public [credits page](/credits), the name the
+Discord shows for you there, under your tier. It is read from your tier's
+role each time the page is served and is not kept anywhere else, so it goes
+when the role does.
+
 **Your application.** Applying in the Discord keeps what you wrote in a
 private ticket only you and staff can read, and on the site for staff. Your
 answer to whether you accept the rules is also kept on the site against your
