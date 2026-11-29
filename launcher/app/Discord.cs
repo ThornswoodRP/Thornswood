@@ -884,6 +884,12 @@ namespace Thornswood
                     new string[] { "thornswood-input.log",       Path.Combine(plat, "thornswood-input.log") },
                     new string[] { "thornswood-loadorder.txt",   Path.Combine(plat, "thornswood-loadorder.txt") },
                     new string[] { "thornswood-plugins-light.txt", Path.Combine(plat, "thornswood-plugins-light.txt") },
+                    // How the game's start went, from SkyrimPlatform's load to
+                    // the game's data load (#6200, the start trace): those
+                    // lines are at the head of skyrim-platform.log, which is
+                    // sent only by its tail, so the trace keeps them in a
+                    // small file of their own as well.
+                    new string[] { "thornswood-load.log",        Path.Combine(plat, "thornswood-load.log") },
                     // Skyrim Platform's own log: the browser, the native calls
                     // the plugins make, and any script that threw. The game
                     // starts it afresh each run, so it is this session's. Last,
