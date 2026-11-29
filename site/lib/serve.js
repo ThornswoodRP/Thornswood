@@ -2900,7 +2900,9 @@ async function handle(req, res) {
       if (st.company) {
         for (const n of profiles) if (!seenCompany.has(n)) { seenCompany.add(n); out.companyProfiles.push(n); }
       }
-      out.people.push({ id: String(d), name: st.name || row.name || '', profiles });
+      // retired: the characters this server's list forgot, which the game
+      // reads for the starting purse paid once per account (#4670).
+      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv) });
     }
     /* THE HOLD OFFICES (#2551), by profile, for every account let in above
        (out.people), read from its roles: the game reads every office through
