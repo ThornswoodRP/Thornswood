@@ -135,8 +135,13 @@ namespace Thornswood
                 Themes.Apply(this, "Forge");
 
             steamRoot = Steam.Path_();
-            skyrimPath = Steam.SkyrimPath();
-            skyrimDrive = InstallPlace.DriveOf(skyrimPath);
+            // The drive Thornswood goes on is the one Vortex deploys into,
+            // since its own folder is hard links to Vortex's files. It used
+            // to be the first Steam copy of Skyrim found, and on 29 November
+            // a tester whose Skyrim and Vortex are on D: had Thornswood in
+            // C:\Thornswood, where its folder could not follow Vortex
+            // (InstallPlace.SkyrimForInstall).
+            skyrimPath = InstallPlace.SkyrimForInstall(Steam.SkyrimPath(), OwnGame.VortexFolderAtInstall(), Steam.IsSkyrimCopy, out skyrimDrive);
             installRoot = InstallPlace.StartRoot(skyrimDrive);
 
             Content = Build();

@@ -149,6 +149,21 @@ namespace Thornswood
                 // that Fix ends (MakeFixEnded, #6086), so a launcher shut
                 // while it runs runs it again at the next start.
                 if (active) fixAfterMake = OwnGame.FixAfterMakeWaiting;
+                // Fix moved Thornswood onto the drive Vortex uses
+                // (InstallMove): once its own folder is made here, what the
+                // old folder held goes, so that drive gets its room back.
+                if (active)
+                {
+                    string tidied = null;
+                    try { tidied = InstallMove.TidyOld(); }
+                    catch (Exception ex) { tidied = "The old Thornswood folder could not be removed yet (" + Failure.Why("ShellOwnGame.OwnGameAtStart, the old folder", ex) + "); the launcher tries again the next time it starts."; }
+                    if (tidied != null)
+                    {
+                        string line = tidied;
+                        try { Dispatcher.UIThread.Post(delegate { Log(line); }); }
+                        catch (Exception ex) { Swallow.Note("ShellOwnGame.OwnGameAtStart, the old folder's line", ex); }
+                    }
+                }
                 try
                 {
                     // Vortex deploying into a Thornswood folder is refused
@@ -509,6 +524,9 @@ namespace Thornswood
             {
                 try { Paths.Init(Paths.Root); }
                 catch (Exception ex) { Swallow.Note("ShellOwnGame.StartOwnGame, pointing Paths at the new folder", ex); }
+                // Made after Fix moved Thornswood here: the old folder goes now.
+                try { string tidied = InstallMove.TidyOld(); if (tidied != null) say(tidied); }
+                catch (Exception ex) { say("The old Thornswood folder could not be removed yet (" + Failure.Why("ShellOwnGame.StartOwnGame, the old folder", ex) + "); the launcher tries again the next time it starts."); }
                 // Fix runs in the new folder straight after this (#5937, the
                 // finish below), and this note runs it on the next start
                 // instead when the launcher closes first: an update going in,
