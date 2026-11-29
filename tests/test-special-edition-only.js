@@ -273,6 +273,22 @@ yes('the mentions left are all in tables that only describe a record or list it 
   yes('...a kept quest may not, nor the arrival talk',
       inLast.some(function (h) { return !h.allowed && /306b/.test(h.key); }) &&
       inLast.some(function (h) { return !h.allowed && /306c/.test(h.key); }));
+  // last-plugin-policy.json keeps the frozen historicPropertySites list (#7463).
+  const policy = { name: 'last-plugin-policy.json', text: JSON.stringify({
+    authoredDoorDefaults: {
+      historicPropertySites: ['2f98:Update.esm', '2:ccBGSSSE001-Fish.esm'],
+      protectedCells: { '306b:Update.esm': 'Not historic' }
+    },
+    gatesUnlocked: { gates: ['306c:Update.esm'] }
+  }) };
+  const inPolicy = C.gamemodeUses(records, [policy], true);
+  yes('in last-plugin-policy.json historicPropertySites may name an Update.esm record',
+      inPolicy.some(function (h) { return h.allowed && /2f98/.test(h.key); }));
+  yes('...but not a Creation Club file',
+      inPolicy.some(function (h) { return !h.allowed && h.why === 'a Creation Club file'; }));
+  yes('...nor any other section of last-plugin-policy.json, including object keys',
+      inPolicy.some(function (h) { return !h.allowed && /306b/.test(h.key); }) &&
+      inPolicy.some(function (h) { return !h.allowed && /306c/.test(h.key); }));
 }
 
 // The twenty bone wolf rows are what keeps those refs out of the world: each is
