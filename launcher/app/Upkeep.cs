@@ -107,6 +107,10 @@ namespace Thornswood
             {
                 try { Client(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the client runtime", ex); }
             }
+            if (!Paths.OwnFirst)
+            {
+                try { Distribution(cfg, l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the client runtime dependencies", ex); }
+            }
             try { SteamUp(l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, Steam", ex); }
             try { GameBuild(cfg, l); } catch (Exception ex) { Swallow.Note("Upkeep.Look, the Skyrim build", ex); }
             LastIssues = l;
@@ -334,6 +338,21 @@ namespace Thornswood
                 "Neither had the recorded build: reinstall the launcher from thornswood.net, and send the launcher log to the Discord if it says this again.", true));
         }
 
+        /// <summary>Third-party CEF and Node runtime dependencies under Data\Platform\Distribution (Thornswood Client Runtime).</summary>
+        static void Distribution(Config cfg, List<Issue> l)
+        {
+            List<string> missing = Checks.MissingDistribution(Paths.Game);
+            if (missing.Count == 0) return;
+            var names = new List<string>(missing.Count);
+            foreach (string rel in missing) names.Add(Path.GetFileName(rel));
+            bool inStaging = OwnGame.AllInStaging(cfg, missing);
+            string what = Count(missing.Count, "of the client runtime dependency files") + " missing from Data\\Platform\\Distribution: " + Some(names) +
+                          ". Without them, SkyrimPlatformImpl.dll fails to load.";
+            l.Add(Issue.Of(IssueKind.ClientDeps, what,
+                inStaging ? "Fix puts " + (missing.Count == 1 ? "it" : "them") + " back from Vortex's own copies." : null,
+                "Open Vortex, make sure Thornswood Client Runtime is enabled and installed on the Mods page, press Deploy Mods, then press Scan.", true));
+        }
+
         /// <summary>Steam, which the game checks ownership through.</summary>
         static void SteamUp(List<Issue> l)
         {
@@ -411,6 +430,11 @@ namespace Thornswood
                     try { string built = GeneratedHere.Ensure(say); if (!string.IsNullOrEmpty(built)) say(built); }
                     catch (GeneratedStop ex) { say(Failure.Say("Upkeep.FixOnDisk, the generated files", ex)); }
                     catch (Exception ex) { say("The animation and body files could not be built: " + Failure.Say("Upkeep.FixOnDisk, the animation and body files", ex)); }
+                }
+                if (kinds.Contains(IssueKind.ClientDeps))
+                {
+                    try { OwnGame.RestoreStaged(cfg, Checks.MissingDistribution(Paths.Game), say); }
+                    catch (Exception ex) { say("The client runtime dependencies could not be put back: " + Failure.Say("Upkeep.FixOnDisk, client runtime dependencies", ex)); }
                 }
                 if (kinds.Contains(IssueKind.Client))
                 {

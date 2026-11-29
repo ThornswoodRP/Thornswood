@@ -161,11 +161,14 @@ namespace Thornswood
                         ? (blocking == 1 ? "1 problem will stop you connecting" : blocking + " problems will stop you connecting") +
                           (rest > 0 ? ", and " + rest + " more worth putting right" : "")
                         : (all.Count == 1 ? "1 thing worth putting right" : all.Count + " things worth putting right");
+                var ordered = new List<Issue>(all.Count);
+                foreach (Issue i in all) if (i.Blocking) ordered.Add(i);
+                foreach (Issue i in all) if (!i.Blocking) ordered.Add(i);
                 var sb = new System.Text.StringBuilder();
                 int shown = 0;
-                foreach (Issue i in all)
+                foreach (Issue i in ordered)
                 {
-                    if (shown >= 4) { sb.Append("\nand " + (all.Count - shown) + " more, in the launcher log."); break; }
+                    if (shown >= 4) { sb.Append("\nand " + (ordered.Count - shown) + " more, in the launcher log."); break; }
                     if (shown > 0) sb.Append("\n");
                     sb.Append(Says(i));
                     shown++;

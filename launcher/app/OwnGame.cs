@@ -1355,6 +1355,130 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Intentionally locally-fetched release plugins (Verify.FetchPlugin) that
+        /// were detached from Vortex staging, mapped to the staging FileId they
+        /// superseded so routine refreshes do not revert them to Vortex's copy.
+        /// </summary>
+        static string FetchedFile { get { return Path.Combine(Dir, "fetched.txt"); } }
+
+        /// <summary>Per-mod staging directory stamps from the last refresh, to spot in-place reinstalls.</summary>
+        static string ModsSeenFile { get { return Path.Combine(Dir, "mods-seen.txt"); } }
+
+        public static void MarkFetched(string rel)
+        {
+            if (!Active || string.IsNullOrEmpty(rel)) return;
+            try
+            {
+                string src = RecordedText("source");
+                if (string.IsNullOrEmpty(src)) return;
+                Record rec = Staged(src);
+                string from;
+                if (!rec.From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from)) return;
+                string fromId = FileId(from);
+                if (string.IsNullOrEmpty(fromId)) return;
+                Dictionary<string, string> d = ReadFetched();
+                d[rel] = fromId;
+                WriteFetched(d);
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.MarkFetched, " + rel, ex); }
+        }
+
+        static Dictionary<string, string> ReadFetched()
+        {
+            var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try
+            {
+                if (!File.Exists(FetchedFile)) return d;
+                foreach (string line in File.ReadAllLines(FetchedFile))
+                {
+                    int bar = line.IndexOf('|');
+                    if (bar <= 0) continue;
+                    string rel = line.Substring(0, bar);
+                    string id = line.Substring(bar + 1);
+                    if (rel.Length > 0 && id.Length > 0) d[rel] = id;
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.ReadFetched", ex); }
+            return d;
+        }
+
+        static void WriteFetched(Dictionary<string, string> d)
+        {
+            var lines = new List<string>();
+            foreach (KeyValuePair<string, string> kv in d) lines.Add(kv.Key + "|" + kv.Value);
+            WriteRecord(FetchedFile, lines);
+        }
+
+        static bool FetchedOverride(Dictionary<string, string> fetched, string rel, string from)
+        {
+            string expectedId;
+            if (fetched == null || !fetched.TryGetValue(rel, out expectedId)) return false;
+            string currentId = FileId(from);
+            if (!string.IsNullOrEmpty(currentId) && currentId == expectedId) return true;
+            fetched.Remove(rel);
+            return false;
+        }
+
+        static string DirStamp(string dir)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return null;
+                string p = dir.Length >= 260 && !dir.StartsWith(@"\\?\") ? @"\\?\" + Path.GetFullPath(dir) : dir;
+                using (SafeFileHandle h = CreateFile(p, FileReadAttributes, FileShareAll, IntPtr.Zero, OpenExisting, BackupSemantics, IntPtr.Zero))
+                {
+                    if (h.IsInvalid) return null;
+                    FileInfoByHandle info;
+                    if (!GetFileInformationByHandle(h, out info)) return null;
+                    return info.VolumeSerialNumber + ":" + info.FileIndexHigh + ":" + info.FileIndexLow + ":" +
+                           info.CreationTime.dwHighDateTime + ":" + info.CreationTime.dwLowDateTime + ":" +
+                           info.LastWriteTime.dwHighDateTime + ":" + info.LastWriteTime.dwLowDateTime;
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.DirStamp, " + dir, ex); return null; }
+        }
+
+        static Dictionary<string, string> ReadModsSeen(string src)
+        {
+            try
+            {
+                if (!File.Exists(ModsSeenFile)) return null;
+                string[] lines = File.ReadAllLines(ModsSeenFile);
+                if (lines.Length == 0 || !lines[0].StartsWith("source=", StringComparison.Ordinal) ||
+                    !SameFolder(lines[0].Substring("source=".Length), src)) return null;
+                var d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                for (int i = 1; i < lines.Length; i++)
+                {
+                    int bar = lines[i].LastIndexOf('|');
+                    if (bar <= 0) continue;
+                    string mod = lines[i].Substring(0, bar);
+                    string stamp = lines[i].Substring(bar + 1);
+                    if (mod.Length > 0 && stamp.Length > 0) d[mod] = stamp;
+                }
+                return d;
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.ReadModsSeen", ex); return null; }
+        }
+
+        static void WriteModsSeen(string src, Record rec)
+        {
+            var lines = new List<string> { "source=" + src };
+            foreach (KeyValuePair<string, string> kv in rec.ModDirs)
+            {
+                string stamp = DirStamp(kv.Value);
+                if (stamp != null) lines.Add(kv.Key + "|" + stamp);
+            }
+            WriteRecord(ModsSeenFile, lines);
+        }
+
+        static bool IsPluginRel(string rel)
+        {
+            return rel.EndsWith(".esp", StringComparison.OrdinalIgnoreCase)
+                || rel.EndsWith(".esm", StringComparison.OrdinalIgnoreCase)
+                || rel.EndsWith(".esl", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
         /// The files whose entry in Vortex's record is not the one the folder
         /// last took in: another mod or another time, new to the record, or
         /// gone from it (#2210, decided by Patrick on 12 Oct). Vortex writes
@@ -1590,7 +1714,9 @@ namespace Thornswood
             Directory.Move(temp, Folder);
             // Vortex's record as the folder took it in, so the first refresh
             // after a Vortex deploy opens only what moved (VortexMoved).
-            WriteVortexSeen(src, Staged(src), failed, null, null);
+            Record initialRec = Staged(src);
+            WriteVortexSeen(src, initialRec, failed, null, null);
+            WriteModsSeen(src, initialRec);
             WriteMade(src, SumCopied(lines), 1, skyrimFrom);
             SettleSettings(true);
             string payloadLeft = DropPayload();
@@ -1675,6 +1801,16 @@ namespace Thornswood
             // earlier record of Vortex's for this folder to compare with.
             long rulesWere = Recorded("rules");
             Dictionary<string, string> seenBefore = ReadVortexSeen(src);
+            Dictionary<string, string> modsBefore = ReadModsSeen(src);
+            Dictionary<string, string> fetched = ReadFetched();
+            Dictionary<string, Rec> old = ReadFiles();
+            HashSet<string> deployed = Deployed(src);
+            uiHashedWalkRoot = src;
+            ResetUiHashedOurs();
+            HashSet<string> owned = Owned(deployed);
+            HashSet<string> ours = Ours(deployed);
+            Record currentRec = Staged(src);
+            bool apart = !SameFolder(GameFor(src), src);
             Scope scope = null;
             if (!KindsDue() && Recorded("deployment") != 0)
             {
@@ -1686,8 +1822,41 @@ namespace Thornswood
                 }
                 if (scope != null && DeploymentStamp(src) != Recorded("deployment"))
                 {
-                    scope.Vortex = VortexMoved(seenBefore, Staged(src), Deployed(src));
+                    scope.Vortex = VortexMoved(seenBefore, currentRec, deployed);
                     if (scope.Vortex == null) scope = null;
+                    else
+                    {
+                        if (modsBefore != null)
+                        {
+                            var dirtyMods = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                            foreach (KeyValuePair<string, string> kv in currentRec.ModDirs)
+                            {
+                                string prevStamp;
+                                string nowStamp = DirStamp(kv.Value);
+                                if (!modsBefore.TryGetValue(kv.Key, out prevStamp) || (nowStamp != null && nowStamp != prevStamp))
+                                    dirtyMods.Add(kv.Key);
+                            }
+                            if (dirtyMods.Count > 0)
+                            {
+                                foreach (KeyValuePair<string, string> kv in currentRec.Entry)
+                                {
+                                    int bar = kv.Value.IndexOf('|');
+                                    string modName = bar > 0 ? kv.Value.Substring(0, bar) : kv.Value;
+                                    if (dirtyMods.Contains(modName)) scope.Vortex.Add(kv.Key);
+                                }
+                            }
+                        }
+                        foreach (string rel in deployed)
+                        {
+                            if (!IsPluginRel(rel) || scope.Vortex.Contains(rel) || owned.Contains(rel)) continue;
+                            Rec oldRec;
+                            if (!old.TryGetValue(rel, out oldRec) || oldRec.Kind != 'L' || MustCopy(rel, deployed)) continue;
+                            string fromPath = FromVortex(src, rel, apart, currentRec, deployed);
+                            if (fromPath == null || FetchedOverride(fetched, rel, fromPath)) continue;
+                            string destPath = Path.Combine(Folder, rel);
+                            if (File.Exists(destPath) && !SameFile(destPath, fromPath)) scope.Vortex.Add(rel);
+                        }
+                    }
                 }
             }
             // What the last refresh left out outside those paths stays on the
@@ -1708,12 +1877,6 @@ namespace Thornswood
                     if (line.Trim().Length > 0 && !InScope(LeftRel(line), scope)) leftBefore.Add(line);
             }
 
-            Dictionary<string, Rec> old = ReadFiles();
-            HashSet<string> deployed = Deployed(src);
-            uiHashedWalkRoot = src;
-            ResetUiHashedOurs();
-            HashSet<string> owned = Owned(deployed);
-            HashSet<string> ours = Ours(deployed);
             // Until every record of Thornswood's own files is here, nothing is
             // taken out for being on none of them (OursKnown).
             bool sortNow = OursKnown();
@@ -1751,7 +1914,8 @@ namespace Thornswood
                 Rec r;
                 bool had = old.TryGetValue(f.Rel, out r);
 
-                if (exists && (owned.Contains(f.Rel) || (had && r.Size == f.Size && r.Ticks == f.Ticks)))
+                bool must = MustCopy(f.Rel, deployed);
+                if (exists && (owned.Contains(f.Rel) || SameInPlace(f, dest, origin, must, had, r, fetched)))
                 {
                     // Unchanged in Vortex, or Thornswood's own update wrote it.
                     // Recorded against what the source holds now either way.
@@ -1775,7 +1939,6 @@ namespace Thornswood
                     // many names it has, which undid what a Thornswood folder
                     // Vortex deployed into, or one hard linked from another,
                     // kept doing, instead of those setups being refused.
-                    bool must = MustCopy(f.Rel, deployed);
                     bool relink = rule6 && !must && origin == 'V'
                                   && f.Rel.StartsWith("Data\\Platform\\Distribution\\", StringComparison.OrdinalIgnoreCase);
                     if (!had || (rule5 && must) || relink)
@@ -1987,7 +2150,9 @@ namespace Thornswood
             // compare with (VortexMoved), after files.txt and before made.txt:
             // a refresh cut short before files.txt keeps the old one, so the
             // next start looks at the same files again.
-            WriteVortexSeen(src, Staged(src), failed, scope, seenBefore);
+            WriteVortexSeen(src, currentRec, failed, scope, seenBefore);
+            WriteModsSeen(src, currentRec);
+            if (File.Exists(FetchedFile) || fetched.Count > 0) WriteFetched(fetched);
             // Sorted into the three kinds only when every record was here and
             // nothing was held open; otherwise the next start refreshes again
             // once it can finish (KindsDue).
@@ -2024,6 +2189,30 @@ namespace Thornswood
             return "Thornswood's own Skyrim folder is up to date with " + (IsMods(src) ? "Mod Organizer 2" : "Vortex") + ": " + added.ToString("n0") + " new, " +
                    changed.ToString("n0") + " changed, " + removed.ToString("n0") + " taken out" +
                    (copyBytes > 0 ? ", " + Mb(copyBytes) + " copied" : "") + "." + own + cost;
+        }
+
+        /// <summary>
+        /// True when <paramref name="dest"/> already holds the same source file
+        /// that <paramref name="f"/> points at, honoring fetched served plugin
+        /// overrides and NTFS inode identity for hard-linked Vortex plugins.
+        /// </summary>
+        static bool SameInPlace(Found f, string dest, char origin, bool must, bool had, Rec r,
+            Dictionary<string, string> fetched)
+        {
+            if (!had || r.Size != f.Size || r.Ticks != f.Ticks) return false;
+            if (FetchedOverride(fetched, f.Rel, f.From)) return true;
+            if (!must && origin == 'V' && r.Kind == 'L' && IsPluginRel(f.Rel))
+            {
+                // Same byte size and preserved archive time can still point to
+                // an old inode after Vortex reinstalls or replaces staging.
+                return SameFile(dest, f.From);
+            }
+            try
+            {
+                var di = new FileInfo(dest);
+                return di.Length == f.Size && di.LastWriteTimeUtc.Ticks == f.Ticks;
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.Refresh, dest info " + f.Rel, ex); return false; }
         }
 
         /// <summary>
@@ -2226,6 +2415,159 @@ namespace Thornswood
                 {
                     say(p + " could not be put back (" + Failure.Why("OwnGame.RestoreMissingPlugins, placing " + p, ex, p) + "). Close Skyrim and Vortex and press Fix again.");
                 }
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Updates non-served plugins in Thornswood's own folder when Vortex's
+        /// staging copy differs from the copy in Folder (for instance after a
+        /// mod reinstall whose file size and archive timestamp stayed equal).
+        /// Caller holds the folder (Alone). Returns how many were updated.
+        /// </summary>
+        public static int SyncChangedPlugins(Config cfg, IList<string> plugins, Action<string> say)
+        {
+            if (say == null) say = delegate(string m) { };
+            if (!Active || Paths.OwnFirst || plugins == null || plugins.Count == 0) return 0;
+            string src = "";
+            try { src = DeploysInto(cfg); }
+            catch (Exception ex) { Swallow.Note("OwnGame.SyncChangedPlugins, DeploysInto", ex); return 0; }
+            if (string.IsNullOrEmpty(src) || WhyNot(cfg, src) != null) return 0;
+
+            Record rec;
+            HashSet<string> deployed;
+            try { rec = Staged(src); deployed = Deployed(src); }
+            catch (Exception ex) { Swallow.Note("OwnGame.SyncChangedPlugins, reading staging", ex); return 0; }
+
+            Dictionary<string, Rec> old = ReadFiles();
+            int n = 0;
+            foreach (string p in plugins)
+            {
+                if (string.IsNullOrEmpty(p)) continue;
+                string rel = "Data\\" + p;
+                string from;
+                if (!rec.From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from) || !File.Exists(from)) continue;
+                string dest = Path.Combine(Folder, rel);
+                bool copy = MustCopy(rel, deployed);
+                try
+                {
+                    if (File.Exists(dest) && (copy ? SameBytes(dest, from) : SameFile(dest, from))) continue;
+                    if (File.Exists(dest)) DropName(dest);
+                    bool linked;
+                    Place(from, dest, copy, out linked);
+                    var fi = new FileInfo(from);
+                    old[rel] = new Rec { Kind = linked ? 'L' : 'C', Origin = 'V', Size = fi.Length, Ticks = fi.LastWriteTimeUtc.Ticks };
+                    say(p + " was updated from Vortex's mods folder.");
+                    n++;
+                }
+                catch (Exception ex)
+                {
+                    say(p + " could not be updated from Vortex's mods folder (" + Failure.Why("OwnGame.SyncChangedPlugins, " + p, ex, p) + "). Close Skyrim and Vortex and press Fix again.");
+                }
+            }
+            if (n > 0) WriteUpdatedFiles(old);
+            return n;
+        }
+
+        static bool SameBytes(string a, string b)
+        {
+            try
+            {
+                var fa = new FileInfo(a);
+                var fb = new FileInfo(b);
+                if (fa.Length != fb.Length) return false;
+                if (SameFile(a, b)) return true;
+                using (var sa = File.OpenRead(a))
+                using (var sb = File.OpenRead(b))
+                {
+                    var ba = new byte[8192];
+                    var bb = new byte[8192];
+                    while (true)
+                    {
+                        int ra = sa.Read(ba, 0, ba.Length);
+                        int rb = sb.Read(bb, 0, bb.Length);
+                        if (ra != rb) return false;
+                        if (ra == 0) return true;
+                        for (int i = 0; i < ra; i++) if (ba[i] != bb[i]) return false;
+                    }
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.SameBytes", ex); return false; }
+        }
+
+        static void WriteUpdatedFiles(Dictionary<string, Rec> records)
+        {
+            var lines = new List<string>(records.Count);
+            foreach (KeyValuePair<string, Rec> kv in records)
+                lines.Add(kv.Value.Kind + "|" + kv.Value.Origin + "|" + kv.Value.Size + "|" + kv.Value.Ticks + "|" + kv.Key);
+            WriteRecord(FilesList, lines);
+        }
+
+        /// <summary>True when every listed relative path exists in Vortex staging for this install.</summary>
+        public static bool AllInStaging(Config cfg, IList<string> rels)
+        {
+            if (rels == null || rels.Count == 0) return false;
+            try
+            {
+                string src = DeploysInto(cfg);
+                if (string.IsNullOrEmpty(src)) return false;
+                Record rec = Staged(src);
+                foreach (string rel in rels)
+                {
+                    string from;
+                    if (!rec.From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from) || !File.Exists(from))
+                        return false;
+                }
+                return true;
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.AllInStaging", ex); return false; }
+        }
+
+        /// <summary>
+        /// Restores missing Vortex-deployed files into Paths.Game from Vortex
+        /// staging and records them in files.txt when running in the own folder.
+        /// Caller holds the folder (Alone).
+        /// </summary>
+        public static int RestoreStaged(Config cfg, IList<string> rels, Action<string> say)
+        {
+            if (say == null) say = delegate(string m) { };
+            if (Paths.OwnFirst || rels == null || rels.Count == 0) return 0;
+            string src = "";
+            try { src = DeploysInto(cfg); }
+            catch (Exception ex) { Swallow.Note("OwnGame.RestoreStaged, DeploysInto", ex); return 0; }
+            if (string.IsNullOrEmpty(src)) return 0;
+
+            Record rec;
+            HashSet<string> deployed;
+            try { rec = Staged(src); deployed = Deployed(src); }
+            catch (Exception ex) { Swallow.Note("OwnGame.RestoreStaged, Staged", ex); return 0; }
+
+            Dictionary<string, Rec> old = Active ? ReadFiles() : null;
+            int n = 0;
+            string game = Paths.Game;
+            foreach (string rel in rels)
+            {
+                string from;
+                if (!rec.From.TryGetValue(rel, out from) || string.IsNullOrEmpty(from) || !File.Exists(from)) continue;
+                string dest = Path.Combine(game, rel);
+                try
+                {
+                    if (File.Exists(dest)) continue;
+                    bool linked;
+                    Place(from, dest, MustCopy(rel, deployed), out linked);
+                    if (old != null)
+                    {
+                        var fi = new FileInfo(from);
+                        old[rel] = new Rec { Kind = linked ? 'L' : 'C', Origin = 'V', Size = fi.Length, Ticks = fi.LastWriteTimeUtc.Ticks };
+                    }
+                    n++;
+                }
+                catch (Exception ex) { say(rel + " could not be put back (" + Failure.Why("OwnGame.RestoreStaged, " + rel, ex, rel) + "). Close Skyrim and Vortex and press Fix again."); }
+            }
+            if (n > 0)
+            {
+                if (old != null) WriteUpdatedFiles(old);
+                say(n + " client runtime dependency file" + (n == 1 ? "" : "s") + " put back from Vortex's mods folder.");
             }
             return n;
         }
@@ -2458,6 +2800,36 @@ namespace Thornswood
                     throw new IOException("Windows did not say how many names " + path + " has", Marshal.GetHRForLastWin32Error());
                 return (int)info.NumberOfLinks;
             }
+        }
+
+        /// <summary>
+        /// Volume serial and NTFS file index of <paramref name="path"/>, or null
+        /// when it cannot be asked or is a directory: two hard links to the same
+        /// file share one answer.
+        /// </summary>
+        static string FileId(string path)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(path)) return null;
+                string p = path.Length >= 260 && !path.StartsWith(@"\\?\") ? @"\\?\" + Path.GetFullPath(path) : path;
+                using (SafeFileHandle h = CreateFile(p, FileReadAttributes, FileShareAll, IntPtr.Zero, OpenExisting, BackupSemantics, IntPtr.Zero))
+                {
+                    if (h.IsInvalid) return null;
+                    FileInfoByHandle info;
+                    if (!GetFileInformationByHandle(h, out info)) return null;
+                    if ((info.FileAttributes & 0x10) != 0) return null;
+                    return info.VolumeSerialNumber + ":" + info.FileIndexHigh + ":" + info.FileIndexLow;
+                }
+            }
+            catch (Exception ex) { Swallow.Note("OwnGame.FileId, " + path, ex); return null; }
+        }
+
+        static bool SameFile(string a, string b)
+        {
+            string ia = FileId(a);
+            string ib = FileId(b);
+            return ia != null && ia == ib;
         }
 
         /// <summary>
@@ -3556,6 +3928,7 @@ namespace Thornswood
             // The same paths to "mod|time" as the record has them, which is
             // what a refresh compares with the last one (VortexMoved, #2210).
             public Dictionary<string, string> Entry = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            public Dictionary<string, string> ModDirs = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             public List<string> Staging = new List<string>();
             public List<string> Refused = new List<string>();
         }
@@ -3630,6 +4003,7 @@ namespace Thornswood
                             r.Refused.Add(rel + "  (Vortex's record points outside Thornswood's folder or Vortex's mods folder)");
                             continue;
                         }
+                        if (!r.ModDirs.ContainsKey(e.source)) r.ModDirs[e.source] = mod.TrimEnd('\\');
                         if (!r.From.ContainsKey(rel))
                         {
                             r.From[rel] = mod + under;
