@@ -29,6 +29,14 @@ no hunter has a verb for them.
 A 0-0 yield on your rank means you may not dress that body. You are
 told the rank. The parts stay on the corpse for someone who has it.
 
+Three mammoths are not ordinary bodies. The three at Bleakwind Basin
+are dressed only through the
+[mammoth-ground work](../merchant-mammoth-work.md), which the Whiterun
+Cook offers a Master Hunter. Pressing one before the work is taken is
+refused, and one taking of the work dresses three at most. The other
+mammoths are dressed the ordinary way, at master. The
+[quests page](../quests.md) lists the work.
+
 ## Hanging game
 
 A pheasant on a hook is not a corpse. It is a plant-shaped record in
