@@ -141,13 +141,15 @@ and a `<Hold> Court` voice room. A hold's Citizen role opens its category.
 ### The ping buttons
 
 `#welcome` has the bot's two ping buttons (`bot_pings.py`, moved there from
-under the holds on 12 Nov 2026), so every Member can press them. News Pings
-is pinged when the bot posts a change to the live server in `#news`, and
-Updates Pings when it warns of a live game server restart in `#updates`.
-Staff who took a role are pinged on the staff side as well: News Pings for a
-dev release in `#staff-news`, Updates Pings for a dev server restart in
-`#staff-updates` (Patrick, 15 Nov 2026). Pressing one again takes the role
-off.
+under the holds on 12 Nov 2026), so every Member can press them. Updates
+Pings is pinged when the bot posts a change to the live server in `#updates`,
+and Announcements Pings when it warns of a live game server restart in
+`#announcements`. Staff who took a role are pinged on the staff side as well:
+Updates Pings for a dev release in `#staff-news`, Announcements Pings for a
+dev server restart in `#staff-updates` (Patrick, 15 Nov 2026). Pressing one
+again takes the role off. Patrick renamed the channels and the roles on 28 Nov
+2026: `#updates` was called news and `#announcements` was called updates, and the bot
+renamed News Pings and Updates Pings to match, so each kept its holders.
 
 ### The factions
 
@@ -488,10 +490,10 @@ legacy confirmed receipts and cleanup when the source session expires stay
 in place. Malformed source data cannot prove expiry. The local watcher
 regression is `bot\tests\test-4943-trouble-receipts.py`.
 
-`#staff-news` (the staff `#news` until #3317, then staff-announcements
-until 15 Nov 2026; dev releases are posted here, the staff side of `#news`),
-`#council-decisions`, `#staff-updates` (dev server restarts, the staff side of
-`#updates`, and the watchdog), `#staff-general`,
+`#staff-news` (the staff news channel until #3317, then staff-announcements
+until 15 Nov 2026; dev releases are posted here, the staff side of
+`#updates`), `#council-decisions`, `#staff-updates` (dev server restarts, the
+staff side of `#announcements`, and the watchdog), `#staff-general`,
 `#council`, `#ticket-log` and a Staff Room. Invisible to everybody else, and
 `#council` and `#ticket-log` are the council's only. `#dev-test-tasks` (a
 forum the bot keeps, see Testing above) and `#dev-test-findings` are in the
@@ -546,7 +548,7 @@ two different servers stitched together.
 | Business Owner | Owns a business book in the game. Support gives it |
 | Member | Reacted to the rules in `#rules`, which the bot gives it for. Reads Start Here, Tickets, Information, the Roleplay Guide and Applications |
 | Banned | What the site keys a ban off. No permissions, not hoisted |
-| News Pings, Updates Pings | Made by the bot, never here, and handed out by its buttons in `#welcome`. They are in the builder's list for their place in the order and nothing else |
+| Updates Pings, Announcements Pings | Made by the bot, never here, and handed out by its buttons in `#welcome`. They are in the builder's list for their place in the order and nothing else |
 
 The council is Owner, Co-Owner and the six leads. It talks and posts in
 every read only channel and sees every staff space. "Everybody on staff" in
@@ -848,11 +850,12 @@ Since #5187 a release's news is posted when the release is deployed. The box's
 deploy agent leaves each deployed Release's notes in
 `C:\Thornswood-Deploys\for-bot`, and the bot posts each release once: a
 merge's release in #staff-news (`dev-channel.txt`), a main release
-in #news (`news-channel.txt`, by id). Notes that say nothing people would
+in #updates (`news-channel.txt`, by id; the channel was called news until 28
+Nov 2026). Notes that say nothing people would
 notice are not posted. What follows is how a Ship posts, which still holds
 for a release the agent does not deploy.
 
-The build makes a webhook in `#news` and saves it to `news-webhook.txt` beside
+The build makes a webhook in `#updates` and saves it to `news-webhook.txt` beside
 these files. `Ship.ps1` calls `Publish-Discord.ps1` at the end of every
 release, which reads the newest entry out of `version.json` and posts it.
 

@@ -28,7 +28,7 @@ git pull
 .\scripts\release\Ship.ps1 "what changed, in plain words"
 ```
 
-Ship writes nothing to this repository. The note has the same shape as a dev note. This publish goes to the live feed, the launcher News tab, the site news page, and Discord #news. On the dev feed it changes only which notes are marked DEV, and `mainVersion`, so the dev News tab stops marking what main now has (see [Mark the dev notes again](release-to-dev.md#mark-the-dev-notes-again)).
+Ship writes nothing to this repository. The note has the same shape as a dev note. This publish goes to the live feed, the launcher News tab, the site news page, and Discord #updates. On the dev feed it changes only which notes are marked DEV, and `mainVersion`, so the dev News tab stops marking what main now has (see [Mark the dev notes again](release-to-dev.md#mark-the-dev-notes-again)).
 
 ## Deploy the live pieces the pull request touched
 
@@ -73,7 +73,7 @@ dev feed and the dev baseline (`feed-dev` in the VPS store), the dev ports,
 and the dev server told. It runs from
 any branch on any developer's machine. There is no installer for it, and it
 posts to #staff-news in Discord and the dev launcher's News tab,
-never #news. There is one dev feed and the last dev Ship wins, so a Dev says in #dev-coordination before taking it. Main and Dev have independent feeds and baselines. A Main
+never #updates. There is one dev feed and the last dev Ship wins, so a Dev says in #dev-coordination before taking it. Main and Dev have independent feeds and baselines. A Main
 Ship leaves Dev's release unchanged; advance Dev through its own Ship. What a
 Main Ship does change on the dev feed is which notes are marked DEV and its
 `mainVersion`, right after main's feed is out (`Refresh-DevNews.ps1`, which
@@ -124,7 +124,7 @@ the channel it shipped, and then the release is announced as it always was:
    what is up there, and optional `-FeedDir` and `-AssetDir` that nothing here
    passes: it works this machine's working copy out from the channel itself.
    That is the only feed a launcher polls since #907 (`docs\FEED.md`).
-2. **The site news, the #news post and the server's countdown**, unchanged, the
+2. **The site news, the #updates post and the server's countdown**, unchanged, the
    news main only as it always was. Those tell people to update, which is why
    the feed is mirrored before them.
 
@@ -155,7 +155,7 @@ line naming it. A remirror that exits 1 has refused to publish a feed naming
 bytes the site does not hold, which leaves the site one release behind rather
 than pointing launchers at a 404, and the website lane asked for that to be a
 line as well. So Ship names what did not happen on its last screen, with the
-command for each, and still exits 0: a release that is on the feed, in #news and
+command for each, and still exits 0: a release that is on the feed, in #updates and
 on the server is out. Both halves ask before they act, so
 `Publish-PostShip.ps1` can be run again by hand.
 

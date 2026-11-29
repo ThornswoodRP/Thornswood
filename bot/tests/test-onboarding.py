@@ -83,7 +83,7 @@ def gated():
     """The server as Apply-Discord.py's PLAN and the hand set gate describe it."""
     c = [ch(1, 'welcome', 'read'), ch(2, 'rules', 'read'), ch(3, 'start-here', 'read'),
          ch(4, 'say-hello', 'public'), ch(5, 'apply-to-playtest', 'read'),
-         ch(6, 'news', 'membersread', 5), ch(7, 'general', 'open'),
+         ch(6, 'updates', 'membersread', 5), ch(7, 'general', 'open'),
          ch(8, 'media', 'open'), ch(9, 'character-introductions', 'open'),
          ch(10, 'tales', 'open', 15), ch(11, 'rp-appreciation', 'open'),
          ch(12, 'test-these', 'pathfind'), ch(13, 'choose-your-hold', 'membersread')]
@@ -96,7 +96,7 @@ def opened():
     """The same server with the nine r25n channels open to everybody: four
        read only, five everybody can post in."""
     g = gated()
-    mode = {'news': 'read', 'general': 'public', 'media': 'public',
+    mode = {'updates': 'read', 'general': 'public', 'media': 'public',
             'character-introductions': 'public', 'tales': 'public',
             'rp-appreciation': 'public'}
     g['channels'] = [ch(c['id'], c['name'], mode[c['name']], c['type'])

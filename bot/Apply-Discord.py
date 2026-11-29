@@ -534,8 +534,10 @@ ROLES.append(('Banned', 0x4A4A4A, False, NONE))
 
 # The bottom two, under Banned on the live server. The bot makes both, so
 # they are here for their place in the order and nothing else.
-ROLES.append(('News Pings',   0x8D9682, False, NONE))
-ROLES.append(('Updates Pings', 0x8D9682, False, NONE))
+# News Pings and Updates Pings until 28 Nov 2026; the bot renamed them
+# (bot_pings.py, PING_WAS).
+ROLES.append(('Updates Pings',       0x8D9682, False, NONE))
+ROLES.append(('Announcements Pings', 0x8D9682, False, NONE))
 
 # ROLES THIS NEVER MAKES, only puts in order.
 #
@@ -546,7 +548,7 @@ ROLES.append(('Updates Pings', 0x8D9682, False, NONE))
 # whichever of the two Discord shows is a coin toss. Nor are their
 # permissions changed: the build leaves those to whatever made them. Their
 # member-list group is the plan's (#3317, keep_role).
-NOT_MADE = ('Server Booster', 'Patreon', 'News Pings', 'Updates Pings')
+NOT_MADE = ('Server Booster', 'Patreon', 'Updates Pings', 'Announcements Pings')
 
 # Who sees every hold. The gamemaster ranks and the Loremasters run things in
 # the holds, Moderators keep the talk there civil, and the council sees
@@ -694,11 +696,27 @@ PLAN = [
    dict(kind='text',  name='report-someone', key='REPORT', mode='membersread',
         topic='Something happened and it should not have. Only you and staff see it.'),
  ]),
+ # RENAMED 28 Nov 2026, before the wipe of 29 Nov (Patrick: "News needs
+ # changed to Updates, News pings to Updates pings, Updates needs changed to
+ # Announcements and Updates pings needs changed to Announcements pings").
+ # #updates became #announcements first, by hand at 4:08 PM MT that day,
+ # which opened it to everybody and let Gamemasters and Loremasters post in
+ # it; the plan has it so. #news is #updates since. Each keeps its id, so
+ # the bot still finds the release channel by news-channel.txt; it finds
+ # #announcements by this name (bot_restarts.py). The keys stay NEWS and
+ # UPDATES, which content.py and the bot use, so nothing that points at
+ # either channel by key changes. announcements comes first so that, on a
+ # server where neither rename is done, its was takes #updates before
+ # #news takes that name.
  ('Information', [
-   dict(kind='announce', name='news',     key='NEWS',     mode='membersread',
-        topic='What changed, every time it changes.', post=True),
-   dict(kind='text',  name='updates',     key='UPDATES',  mode='membersread',
-        topic="Restarts and outages. Check here before asking why you can't connect."),
+   dict(kind='text',  name='announcements', key='UPDATES', mode='read',
+        extra_roles=('Gamemaster', 'Loremaster'),
+        topic="Announcements, restarts and outages. Check here before asking "
+              "why you can't connect.",
+        was=(('Information', 'updates'),)),
+   dict(kind='announce', name='updates',  key='NEWS',     mode='membersread',
+        topic='What changed, every time it changes.', post=True,
+        was=(('Information', 'news'),)),
    dict(kind='text',  name='faq',         key='FAQ',      mode='membersread',
         topic='Read this before you ask.', post=True),
  ]),
@@ -1125,6 +1143,9 @@ KEEP = (
     # page card q-3317-ticket-split deletes it (RETIRED).
     'ticket-log', 'staff-announcements', 'staff-news', 'playtester voice',
     'news', 'help voice', 'support', 'council', 'council-decisions',
+    # The release channel and the announcements since 28 Nov 2026, #news and
+    # #updates before.
+    'updates', 'announcements',
 ) + tuple(
     # The in-world roles (#2551, Patrick, 15 Oct: the office roles go in the
     # never-delete list). Nothing in this script deletes a role today; these
@@ -3428,7 +3449,7 @@ def _made_by(name):
         return 'Discord'
     if name == 'Patreon':
         return 'Patreon'
-    if name in ('News Pings', 'Updates Pings'):
+    if name in ('Updates Pings', 'Announcements Pings'):
         return 'the bot (bot_pings.py)'
     return 'the build'
 
@@ -4192,6 +4213,35 @@ def write_record(path, state):
     os.replace(tmp, path)
 
 
+def renamed_from(catname, spec, oldp, newp):
+    """The record's key for a channel the plan renamed or moved since the
+       record: the first of its was places that the record holds and the
+       plan no longer has. None when there is none, and the channel is the
+       record's under its own name.
+
+       Its own name is not enough when two channels swap names: #updates
+       became #announcements and #news became #updates (28 Nov 2026), so
+       the record's Information/updates is the channel now called
+       #announcements, and the record's Information/news is what the plan
+       calls updates now. Read by name alone, the new #updates would be
+       compared with the old one and looked for under a name nothing has
+       yet, and #news would never be renamed."""
+    for old_cat, old_name in spec.get('was') or ():
+        k = place_key(old_cat, dict(spec, name=old_name))
+        if k in oldp and k not in newp:
+            return k
+    return None
+
+
+def record_of(catname, spec, oldp, newp):
+    """(the record's entry for this planned channel or None, and the was
+       key it is under or None)."""
+    was = renamed_from(catname, spec, oldp, newp)
+    if was is not None:
+        return oldp[was], was
+    return oldp.get(place_key(catname, spec)), None
+
+
 def plan_changes(old, new):
     """Every part of the plan that differs between the record and now, in
        words, top of the server first. [] when the plan has not changed."""
@@ -4214,19 +4264,27 @@ def plan_changes(old, new):
     for cat in new['order']:
         if old['order'].get(cat) != new['order'][cat] and cat in old['order']:
             out.append('the order of the channels in %s' % (cat or 'no category'))
+    was_of = {}
+    for catname, specs in PLAN:
+        for spec in specs:
+            r = renamed_from(catname, spec, old['places'], new['places'])
+            if r is not None:
+                was_of[place_key(catname, spec)] = r
     for key in sorted(new['places']):
-        o, w = old['places'].get(key), new['places'][key]
+        o, w = old['places'].get(was_of.get(key, key)), new['places'][key]
         what = ('category ' + key) if w['kind'] == 'category' else '#' + key
         if o is None:
             out.append('%s is new' % what)
             continue
+        if key in was_of:
+            out.append('#%s is #%s renamed' % (key, was_of[key]))
         for name in sorted(set(o['overwrites']) | set(w['overwrites'])):
             if o['overwrites'].get(name) != w['overwrites'].get(name):
                 out.append('%s, %s: %s' % (what, name, pair_words(w['overwrites'].get(name))))
         for k in ('topic', 'kind', 'make'):
             if o.get(k) != w.get(k):
                 out.append('%s: its %s' % (what, k))
-    for key in sorted(set(old['places']) - set(new['places'])):
+    for key in sorted(set(old['places']) - set(new['places']) - set(was_of.values())):
         out.append('%s left the plan' % key)
     for key in sorted(new['posts']):
         if old['posts'].get(key) != new['posts'][key]:
@@ -4472,7 +4530,8 @@ async def change_places(guild, old, new, roles, found):
                                         'category ' + catname, roles)
         for spec in specs:
             key = place_key(catname, spec)
-            o, w = oldp.get(key), newp[key]
+            o, was = record_of(catname, spec, oldp, newp)
+            w = newp[key]
             want = _place_name(key)
             if o is None:
                 await ensure_channel(guild, cat, spec, roles, found)
@@ -4482,6 +4541,12 @@ async def change_places(guild, old, new, roles, found):
                 if c.name == want and getattr(c, 'category', None) == cat:
                     ch = c
                     break
+            if ch is None and was is not None:
+                # Renamed by the plan since the record: found under its old
+                # name and renamed, so its id, history and posts go with it.
+                ch = await bring_back(guild, cat, spec, want)
+                if ch is False:
+                    continue
             if ch is None:
                 if spec.get('make', True) and o.get('make', True):
                     say('left', '#%s is not in %s; it was at the last run, so it was '
