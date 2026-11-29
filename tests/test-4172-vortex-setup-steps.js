@@ -65,7 +65,8 @@ function dlRaw() {
   const end = rest.indexOf('<div class="step">', 1);
   return (end < 0 ? rest : rest.slice(0, end)).split('\n').filter(function (l) { return !/^\s*\/\//.test(l); }).join('\n');
 }
-const VORTEX = 'https://www.nexusmods.com/site/mods/1';
+// The link itself, as markdown or as an href, to exactly that address.
+const LINK = /(?:\]\(|href=")https:\/\/www\.nexusmods\.com\/site\/mods\/1(?:\)|")/;
 const steps = [
   ['join.md, 4. Install the collection in Vortex', section(join, '## 4. Install the collection in Vortex'), section(join, '## 4. Install the collection in Vortex')],
   ['help.md, Installing it the first time', section(help, '## Installing it the first time'), section(help, '## Installing it the first time')],
@@ -76,7 +77,7 @@ steps.forEach(function (s) {
   const where = s[0], t = s[1], raw = s[2];
   yes(where + ': the step is there', t.length > 0);
   yes(where + ': says where to download Vortex, and links its page on Nexus Mods',
-      /Download it from \[?its page on Nexus Mods/.test(t) && raw.indexOf(VORTEX) >= 0);
+      /Download it from \[?its page on Nexus Mods/.test(t) && LINK.test(raw));
   yes(where + ': says to log Vortex in to the same Nexus Mods account',
       /log in to Nexus Mods in it with the same account/.test(t));
   yes(where + ': names the button on the collection\'s page that hands it to Vortex',
