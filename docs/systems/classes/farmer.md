@@ -41,16 +41,19 @@ sack only a game script opens, so nobody is ever handed the sack.
 ## How long, and how many
 
 The base wait is on the crop, for a novice multiplier of 1. Cabbage,
-leek, potato, gourd, carrot, ash yam, tomato, and both apples are 75
-minutes. Wheat is 135 minutes. The rank shortens it, once, at sowing,
-and the answer is kept on the plot:
+leek, potato and carrot are 20 minutes. Gourd, ash yam and tomato are
+25. Both apples are 40, and wheat is 45. Every wait is under the hour
+the game regrows a plant in on its own, so a plot never stands looking
+ripe while it is still growing. The rank shortens it, once, at sowing,
+and the answer is kept on the plot. The times are in minutes, and "no"
+is a crop that rank cannot sow:
 
-| Rank | Multiplier | A 75 minute crop | Wheat |
-| --- | --- | --- | --- |
-| Novice | 1 | 75 minutes | 135, and a novice cannot sow it |
-| Advanced | 0.85 | 63.75 minutes | 114.75 minutes |
-| Expert | 0.7 | 52.5 minutes | 94.5 minutes |
-| Master | 0.55 | 41.25 minutes | 74.25 minutes |
+| Rank | Multiplier | Cabbage, leek, potato, carrot | Gourd | Ash yam, tomato | Wheat | Apples |
+| --- | --- | --- | --- | --- | --- | --- |
+| Novice | 1 | 20 | 25 | no | no | no |
+| Advanced | 0.85 | 17 | 21.25 | 21.25 | 38.25 | no |
+| Expert | 0.7 | 14 | 17.5 | 17.5 | 31.5 | 28 |
+| Master | 0.55 | 11 | 13.75 | 13.75 | 24.75 | 22 |
 
 What you bring in is more than the one you sowed:
 

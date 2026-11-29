@@ -56,7 +56,7 @@ the plant's rank is the same: nothing is taken.
 ## Wheat, nirnroot, and the hive
 
 Wheat (`bb953:Skyrim.esm`, TreeFloraWheat01) is in the reagent table
-at advanced, gold 5, and it is also a crop with a 135 minute grow.
+at advanced, gold 5, and it is also a crop with a 45 minute grow.
 The crop wins. A gatherer who presses it is not handed the wheat.
 See [Farmer](farmer.md).
 
