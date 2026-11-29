@@ -87,10 +87,11 @@ import types
 #                             thread until 11 Oct; forum posts need only Send)
 #   Create Private Threads    one per ticket
 #   Send Messages in Threads  writes the ticket into its thread
+#   Pin Messages              a notice labelled "notice: pin" in #updates or
+#                             #announcements (bot_public_notices.py, #7523)
 #
 # Left out on purpose: Administrator, Manage Server, Manage Webhooks, Manage
-# Messages, Pin Messages and Embed Links, which only the build uses or
-# nothing uses. Interaction replies and direct messages need no permission.
+# Messages and Embed Links, which only the build uses or nothing uses. Interaction replies and direct messages need no permission.
 # The bot holds Administrator as well, for good (#3317, Patrick, 22 Oct 2026),
 # so these are the record of what the running bot uses, not its role.
 RUN_BITS = (
@@ -104,6 +105,7 @@ RUN_BITS = (
     ('Create Public Threads',    35),
     ('Create Private Threads',   36),
     ('Send Messages in Threads', 38),
+    ('Pin Messages',             51),
 )
 RUN_PERMISSIONS = sum(1 << bit for _, bit in RUN_BITS)
 

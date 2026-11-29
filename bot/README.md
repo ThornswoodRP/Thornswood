@@ -507,6 +507,18 @@ closes the issue, and the label `notice: take back` takes it out again
 no ssh to the box. The issue is public, so a notice that must stay with
 staff goes over ssh.
 
+A notice for everybody is the same, labelled `notice: updates` or
+`notice: announcements` (#7523): the bot posts it in that channel with no
+sender in front and no pings, adds `notice: pin` to pin its first message,
+and `notice: take back` deletes what it became. A line holding only
+`<!-- next message -->` starts another message, each under 2,000
+characters, and a message may start with one site picture,
+`![its description](https://thornswood.net/news-<name>.png)` as
+docs/NEWS-PICTURES.md names them: the bot sends it as a file carrying that
+description, which screen readers read out, and waits until the site serves
+it. This is how the team posts a changelog, a flyer with its text or a
+pinned guide without pasting it by hand.
+
 Three staff channels of before (dev notes, deploys and reports) are gone, and
 like the old bug forum the builder keeps their names so that a prune cannot
 take a channel of that name and no run makes them again.

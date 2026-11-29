@@ -292,6 +292,12 @@ async def watch_staff_notices():
                 None, github_labelled, STAFF_NOTICE_LABEL, 'open', get)
             take_backs = await loop.run_in_executor(
                 None, github_labelled, STAFF_TAKE_BACK_LABEL, 'all', get)
+            # The label takes back a notice for everybody as well
+            # (bot_public_notices.py, #7523); only a staff notice's is this
+            # loop's to answer.
+            take_backs = dict((n, i) for n, i in take_backs.items()
+                              if STAFF_NOTICE_LABEL.lower() in
+                              [str((l or {}).get('name') or '').lower() for l in i.get('labels') or []])
             said, back, refused = await staff_notices_once(
                 state, notices, take_backs, send, _notice_delete,
                 github_say, github_close, save)
