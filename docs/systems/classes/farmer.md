@@ -110,10 +110,12 @@ number.
 A field starts empty. A cook is not handed a starter pack. The
 first meals come from a harvest, a trade, or a hunt.
 
-A crop grows or it does not by the temperature, the weather, and the
-kind of place, the same meters as
-[Temperature and weather](../temperature.md). The hold's name does
-not decide it. Whiterun is not the wheat hold.
+Only the season decides whether a crop grows today. The crop clock
+reads the season and nothing else: not the temperature, not the
+weather, and not the kind of place. Letting the temperature and the
+weather of [Temperature and weather](../temperature.md) stop a crop is
+planned, not built. The hold's name does not decide it either.
+Whiterun is not the wheat hold.
 
 Four seasons, 7 real days each, the same week as rent. The province
 shares one season. It starts in spring the first time the server
@@ -128,8 +130,9 @@ counts one. The hold's name does not pick it.
 
 Winter stops a crop even on a warm day. It does not lock the sky to
 snow. The odds, and the colder outdoor target, are on
-[Temperature and weather](../temperature.md). Spring, summer, and
-autumn still need the temperature and the weather. A plot that waited
+[Temperature and weather](../temperature.md). In spring, summer, and
+autumn a crop grows whatever the temperature and the weather, as the
+table says. A plot that waited
 through winter finishes in spring from where the clock stopped.
 
 ## Butter, milk, and the nest
@@ -195,8 +198,9 @@ in the server: four of them, 7 real days each, starting in spring.
 Winter stops the crop clock and the plot stays sown. The season's
 quarter on a bring-in is in the server (#3144). A placed hive
 is a farmer verb: 1 Honeycomb, 10 minutes, one piece of work, no rank
-gate. Spring, summer and autumn do not yet stop a crop for temperature.
-The page names that and gives no degree. The cold link into hunger
+gate. Only the season stops a crop: spring, summer and autumn do not
+yet stop one for the temperature or the weather, and the page gives no
+degree. The cold link into hunger
 and thirst is not here.
 
 The line at a plot is in the front plugin and the farming block
