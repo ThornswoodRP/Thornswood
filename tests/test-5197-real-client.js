@@ -1228,6 +1228,105 @@ foreach ($scan in @(1,23,36)) {
   const sh = st.filter(function (l) { return l.do === 'sheathe'; })[0];
   yes('  and sheathe puts the weapon away', !!sh && sh.ok && pc.drawn === false);
 }
+// Unequip (#4549): the game's own unequip, so its unequip event comes, and
+// the step passes once the item is no longer equipped.
+{
+  const g = game({ steps: [{ do: 'unequip', form: '0E3C16', timeout: 5000, task: 4549 }, { do: 'end' }] });
+  const pick = { id: 0x0E3C16 };
+  const pc = { on: true, calls: [],
+    getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; }, isSprinting: function () { return false; },
+    isWeaponDrawn: function () { return false; }, isEquipped: function (f) { return f === pick && this.on; },
+    unequipItem: function (f, a, b) { this.calls.push([f === pick, a, b]); this.on = false; } };
+  g.world.cell = { getName: function () { return 'Iron-Breaker Mine'; } };
+  g.world.pc = pc;
+  g.box.skyrimPlatform.Game.getFormEx = function (id) { return id === 0x0E3C16 ? pick : null; };
+  for (let i = 0; i < 6; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('unequip calls the game\'s unequip once on the item, and passes once it is off',
+      pc.calls.length === 1 && pc.calls[0][0] === true && st.length >= 1 && st[0].do === 'unequip' && st[0].ok && /unequipped 0E3C16/.test(st[0].note));
+}
+// Stacks (#7169): each named form's container entries, with every extra
+// list's Count and display name, as a results line.
+{
+  const g = game({ steps: [{ do: 'stacks', forms: ['15493:Thornswood-Content.esp', '154e0:Thornswood-Content.esp', 'zz'], label: 'two deeds', timeout: 5000, task: 7169 }, { do: 'end' }] });
+  const deed = { getFormID: function () { return 0x0A015493; } };
+  const master = { getFormID: function () { return 0x0A0154E0; } };
+  g.world.cell = { getName: function () { return 'Whiterun'; } };
+  g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+    getItemCount: function (f) { return f === deed ? 2 : f === master ? 2 : 0; } };
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) {
+    if (file !== 'Thornswood-Content.esp') { return null; }
+    return id === 0x15493 ? deed : id === 0x154e0 ? master : null;
+  };
+  let asked = -1;
+  g.box.skyrimPlatform.getExtraContainerChanges = function (id) {
+    asked = id;
+    return [
+      { baseId: 0x0A015493, count: 2, extendDataList: [[{ type: 'TextDisplayData', name: 'Deed: Breezehome' }], [{ type: 'TextDisplayData', name: 'Deed: Drunken Huntsman' }]] },
+      { baseId: 0x0A0154E0, count: 2, extendDataList: [[{ type: 'Count', count: 2 }, { type: 'TextDisplayData', name: 'Master key: Breezehome' }]] },
+      { baseId: 0x0F, count: 100, extendDataList: [] }
+    ];
+  };
+  for (let i = 0; i < 6; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('stacks fails a form not named as <id>:<plugin>, naming it', st.length >= 1 && st[0].ok === false && /"zz"/.test(st[0].note));
+}
+{
+  const g = game({ steps: [{ do: 'stacks', forms: ['15493:Thornswood-Content.esp', '154e0:Thornswood-Content.esp'], label: 'two deeds', timeout: 5000, task: 7169 }, { do: 'end' }] });
+  const deed = { getFormID: function () { return 0x0A015493; } };
+  const master = { getFormID: function () { return 0x0A0154E0; } };
+  g.world.cell = { getName: function () { return 'Whiterun'; } };
+  g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+    getItemCount: function (f) { return f === deed ? 2 : f === master ? 2 : 0; } };
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) {
+    if (file !== 'Thornswood-Content.esp') { return null; }
+    return id === 0x15493 ? deed : id === 0x154e0 ? master : null;
+  };
+  let asked = -1;
+  g.box.skyrimPlatform.getExtraContainerChanges = function (id) {
+    asked = id;
+    return [
+      { baseId: 0x0A015493, count: 2, extendDataList: [[{ type: 'TextDisplayData', name: 'Deed: Breezehome' }], [{ type: 'TextDisplayData', name: 'Deed: Drunken Huntsman' }]] },
+      { baseId: 0x0A0154E0, count: 2, extendDataList: [[{ type: 'Count', count: 2 }, { type: 'TextDisplayData', name: 'Master key: Breezehome' }]] },
+      { baseId: 0x0F, count: 100, extendDataList: [] }
+    ];
+  };
+  for (let i = 0; i < 6; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  const line = g.lines().filter(function (l) { return l.t === 'stacks'; })[0];
+  const d = line && line.forms[0], m = line && line.forms[1];
+  yes('stacks reads the player\'s own container changes and passes', asked === 0x14 && st.length >= 1 && st[0].do === 'stacks' && st[0].ok);
+  yes('  two count-1 lists with their own names stay two, each with its name',
+      !!d && d.held === 2 && d.entries.length === 1 && d.entries[0].lists.length === 2 &&
+      d.entries[0].lists[0].name === 'Deed: Breezehome' && d.entries[0].lists[1].name === 'Deed: Drunken Huntsman' && d.entries[0].lists[0].count === null);
+  yes('  and one list of Count 2 shows its count and its one name',
+      !!m && m.entries[0].lists.length === 1 && m.entries[0].lists[0].count === 2 && m.entries[0].lists[0].name === 'Master key: Breezehome' && line.label === 'two deeds');
+}
+// Stacks with "add": the game is given the items first, with addItemEx as
+// the client gives them, and the pack is read two updates later.
+{
+  const g = game({ steps: [{ do: 'stacks', add: [{ form: '15493:Thornswood-Content.esp', count: 1, name: 'Deed to Test A' }, { form: '15493:Thornswood-Content.esp', count: 1, name: 'Deed to Test B' }],
+    forms: ['15493:Thornswood-Content.esp'], label: 'two named adds', timeout: 5000, task: 7169 }, { do: 'end' }] });
+  const deed = { getFormID: function () { return 0x0A015493; } };
+  const lists = [];
+  const pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; }, getItemCount: function () { return lists.length; } };
+  g.world.cell = { getName: function () { return 'Whiterun'; } };
+  g.world.pc = pc;
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return id === 0x15493 && file === 'Thornswood-Content.esp' ? deed : null; };
+  const calls = [];
+  let readAt = -1;
+  g.box.skyrimPlatform.TESModPlatform = { addItemEx: function () { const a = Array.prototype.slice.call(arguments); calls.push(a); lists.push([{ type: 'TextDisplayData', name: a[8] }]); } };
+  g.box.skyrimPlatform.getExtraContainerChanges = function () { readAt = calls.length; return [{ baseId: 0x0A015493, count: lists.length, extendDataList: lists.slice() }]; };
+  for (let i = 0; i < 8; i++) { g.frame(100); }
+  const line = g.lines().filter(function (l) { return l.t === 'stacks'; })[0];
+  yes('stacks with add gives each item through addItemEx with its count and name, on the player',
+      calls.length === 2 && calls[0][0] === pc && calls[0][1] === deed && calls[0][2] === 1 && calls[0][8] === 'Deed to Test A' && calls[1][8] === 'Deed to Test B');
+  yes('  and reads the pack after the adds, writing both names',
+      readAt === 2 && !!line && line.forms[0].entries[0].lists.length === 2 && line.forms[0].entries[0].lists[1].name === 'Deed to Test B' && line.added.length === 2);
+}
 {
   const g = game({ steps: [{ do: 'equip', form: '0E3C16', draw: true, timeout: 500, task: 1 }, { do: 'end' }] });
   g.world.cell = {};
