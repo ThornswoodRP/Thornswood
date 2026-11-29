@@ -28,7 +28,11 @@ $AsSystem = $false
 # The voice cap, made the way Install-Voice.ps1 makes it: the record's dev
 # numbers, since $Root is the dev voice folder. Empty only when the record
 # gives no voice number, which is no cap, as the install says too.
+# Loaded under Stop, so a MaxOnline.ps1 that is missing or does not parse
+# ends the check here (#3006); the rest runs under Continue as before.
+$ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '..\deploy\MaxOnline.ps1')
+$ErrorActionPreference = 'Continue'
 $mostSet = ''
 $mostGot = Get-MostOnline -Channel dev
 if ($mostGot.Voice -gt 0) { $mostSet = "set THORNSWOOD_VOICE_MOST=$([int]$mostGot.Voice)&& " }
