@@ -460,6 +460,17 @@ function game(opts) {
           picks.length > 0 && picks.every(function (s) { return !/thornswoodSelect\.play\(\)/.test(s.js) && /\.name'\)/.test(s.js) && /textContent==='[^']+'/.test(s.js); }));
       yes(n + ': the slot card, its name and its click are where the page draws them',
           /el\('div', 'slot'/.test(sel) && /el\('div', 'name'/.test(sel) && /card\.onclick = function/.test(sel));
+      // When its character is gone (forgotten at the menu, 26 Nov 5:59 PM),
+      // the run makes it again in an empty slot, after looking for it by
+      // name, and with none empty it fails naming the slots; it never falls
+      // back to a taken slot.
+      yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
+          picks.length > 0 && picks.every(function (s) {
+            const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
+            return byName >= 0 && byEmpty > byName && /none is empty[^']*: '\+names\.join/.test(s.js);
+          }));
+      yes(n + ': an empty slot is drawn with the class empty',
+          /\(e\.c \? '' : ' empty'\)/.test(sel));
     }
     // After the face the K panel's view still says not creating until the
     // server's answer comes, so the run waits for creating before the step

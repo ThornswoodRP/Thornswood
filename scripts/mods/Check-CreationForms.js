@@ -248,13 +248,22 @@ function pluginUses(buf, cc, base, self) {
   that is a record written down as kept out, the same as a cut row. The rest
   of the manifest (the kept quests, the arrival talk) may not name one. A rule's
   list may sit inside an object, written as a dotted path.
+
+  last-plugin-policy.json (#7463) keeps authoredDoorDefaults.historicPropertySites,
+  the frozen list of building site identities already published in BUILDING_NAME
+  and doors.json so later runs keep their names. Like BUILDING_NAME and
+  doors.json, it only describes Update.esm's own rooms and never hands anything
+  out, spawns anything or sends anybody anywhere. Every other part of
+  last-plugin-policy.json (and any Creation Club file anywhere in it) is
+  refused.
 */
 const DESCRIBE_ONLY = ['WARMTH', 'RACES', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'BUILDING_HOLD', 'LABEL_NO'];
 const DESCRIBE_ONLY_FILES = ['warmth.json', 'races.json', 'doors.json', 'building-holds.json', 'harvests.json#unranked',
                              'hunts.json#skipped'];
 const LEFT_OUT_ROWS = {
   'npc-population.json': { list: 'npcs', leftOut: function (row) { return row && row.keep === false; } },
-  'last-plugin.json': { list: 'quests.stopped', leftOut: function (row) { return !!row; } }
+  'last-plugin.json': { list: 'quests.stopped', leftOut: function (row) { return !!row; } },
+  'last-plugin-policy.json': { list: 'authoredDoorDefaults.historicPropertySites', leftOut: function (row) { return typeof row === 'string'; } }
 };
 
 /** The table a line of gamemode.js sits in: the nearest declaration at or above it. */
@@ -371,7 +380,7 @@ function rowHits(cc, f, base, text, all, hits) {
     } else if (Array.isArray(value)) {
       for (const v of value) { scan(v, leftOut, where); }
     } else if (value && typeof value === 'object') {
-      for (const k of Object.keys(value)) { scan(value[k], leftOut, where); }
+      for (const k of Object.keys(value)) { scan(k, leftOut, where); scan(value[k], leftOut, where); }
     }
   }
   if (!data) { scan(text, false, 1); return; }
@@ -382,6 +391,7 @@ function rowHits(cc, f, base, text, all, hits) {
       } else if (k === rest[0] && rest.length > 1 && obj[k] && typeof obj[k] === 'object' && !Array.isArray(obj[k])) {
         walk(obj[k], rest.slice(1));
       } else {
+        scan(k, false, 1);
         scan(obj[k], false, 1);
       }
     }

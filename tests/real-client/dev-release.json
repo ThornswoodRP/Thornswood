@@ -29,9 +29,9 @@
     },
     {
       "do": "page",
-      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. Until the page says it is joining",
+      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. When Adventurer is gone (forgotten at the menu at 5:59 PM on 26 Nov, so the run of 27 Nov, 12:18 PM stopped here), the run makes it again in the first empty slot, the name box holding Adventurer as it did on 26 Nov; with no slot empty it fails and names the slots, and never plays another's character. Until the page says it is joining",
       "timeout": 120000,
-      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer';})()"
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, and none is empty to make it in: '+names.join(', ');})()"
     },
     {
       "do": "wait",

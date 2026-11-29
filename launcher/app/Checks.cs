@@ -155,12 +155,13 @@ namespace Thornswood
                 // held to is Dev's own, so it is given in Dev's numbering.
                 if (OwnGame.FromMods)
                 {
+                    CollectionStateLocked = false;
                     int mods = OwnGame.ModsRevision();
                     int offset = Updater.ServerRecordRevision > 0 && Updater.ServerCollectionRevision > 0 ? Updater.ServerRecordRevision - Updater.ServerCollectionRevision : 0;
                     return mods > 0 ? mods - offset : mods;
                 }
                 string slug = CollectionSlug(cfg);
-                if (slug.Length == 0) return 0;
+                if (slug.Length == 0) { CollectionStateLocked = false; return 0; }
                 int fromState = CollectionRevisionFromState(slug);
                 if (fromState > 0) return fromState;
                 return CollectionRevisionFromFolder(slug);
@@ -173,6 +174,19 @@ namespace Thornswood
         // time: "not confirmed" on the card with no line saying why was #4690.
         static string lastCollectionWhy;
         static readonly object collectionWhyGate = new object();
+
+        /// <summary>True when reading Vortex's state.v2 failed because another process holds MANIFEST open.</summary>
+        public static bool CollectionStateLocked { get; private set; }
+
+        /// <summary>Optional Vortex state.v2 directory override used by isolated tests.</summary>
+        public static string VortexStateDirForTest = null;
+
+        /// <summary>True when Vortex is running on this machine.</summary>
+        public static bool VortexRunning()
+        {
+            try { return Process.GetProcessesByName("Vortex").Length > 0; }
+            catch (Exception ex) { Swallow.Note("Checks.VortexRunning", ex); return false; }
+        }
 
         static void CollectionReadFailed(string where, Exception ex)
         {
@@ -198,11 +212,19 @@ namespace Thornswood
         public static int CollectionRevisionFromState(string slug)
         {
             try {
-                if (string.IsNullOrEmpty(slug)) return 0;
-                string dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vortex\\state.v2");
+                if (string.IsNullOrEmpty(slug)) { CollectionStateLocked = false; return 0; }
+                string dir = !string.IsNullOrEmpty(VortexStateDirForTest)
+                    ? VortexStateDirForTest
+                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vortex\\state.v2");
+                CollectionStateLocked = false;
                 return VortexProfileState.CollectionRevision(dir, slug);
             }
-            catch (Exception ex) { CollectionReadFailed("Checks.CollectionRevisionFromState, Vortex's state.v2", ex); return 0; }
+            catch (Exception ex)
+            {
+                CollectionStateLocked = Failure.IsInUse(ex);
+                CollectionReadFailed("Checks.CollectionRevisionFromState, Vortex's state.v2", ex);
+                return 0;
+            }
         }
         /// <summary>
         /// The legacy fallback: the revision out of the old folder name, or 0.
@@ -914,6 +936,43 @@ namespace Thornswood
         /// above Play judge the same reading (#6944). Left at -1 it is read
         /// here.
         /// </summary>
+        /// <summary>
+        /// Third-party client runtime files (CEF and Node libraries) shipped by
+        /// the Thornswood Client Runtime mod under Data\Platform\Distribution that
+        /// SkyrimPlatformImpl.dll needs to load.
+        /// </summary>
+        public static readonly string[] DistributionFiles = {
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libcef.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libnode.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\chrome_elf.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\d3dcompiler_47.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libEGL.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\libGLESv2.dll",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\icudtl.dat",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\snapshot_blob.bin",
+            "Data\\Platform\\Distribution\\RuntimeDependencies\\v8_context_snapshot.bin",
+            "Data\\Platform\\Distribution\\CEF\\chrome_100_percent.pak",
+            "Data\\Platform\\Distribution\\CEF\\chrome_200_percent.pak",
+            "Data\\Platform\\Distribution\\CEF\\resources.pak",
+            "Data\\Platform\\Distribution\\CEF\\locales\\en-US.pak",
+        };
+
+        /// <summary>
+        /// Relative paths in DistributionFiles missing from <paramref name="game"/>
+        /// while SkyrimPlatform is installed there.
+        /// </summary>
+        public static List<string> MissingDistribution(string game)
+        {
+            var missing = new List<string>();
+            if (string.IsNullOrEmpty(game)) return missing;
+            bool hasPlatform = File.Exists(Path.Combine(game, "Data\\SKSE\\Plugins\\SkyrimPlatform.dll"))
+                || File.Exists(Path.Combine(game, "Data\\Platform\\Distribution\\RuntimeDependencies\\SkyrimPlatformImpl.dll"));
+            if (!hasPlatform) return missing;
+            foreach (string rel in DistributionFiles)
+                if (!File.Exists(Path.Combine(game, rel))) missing.Add(rel);
+            return missing;
+        }
+
         public static List<Check> All(Config cfg, int collectionRevision = -1)
         {
             // The game these rows are about. With the own folder chosen and not
@@ -933,8 +992,10 @@ namespace Thornswood
                   { Problem = "Script Extender missing" });
             // Advisory, so it warns and never shuts Play. See AddressLibraryRow.
             l.Add(AddressLibraryRow(game, bytes == cfg.ExpectedExeBytes));
-            l.Add(new Check("Multiplayer", File.Exists(Paths.MpClient), "SkyMP client")
-                  { Problem = "Multiplayer client missing" });
+            bool mpOk = File.Exists(Paths.MpClient);
+            bool depsOk = Paths.OwnFirst || MissingDistribution(game).Count == 0;
+            l.Add(new Check("Multiplayer", mpOk && depsOk, !mpOk ? "SkyMP client" : !depsOk ? "client dependencies missing" : "SkyMP client")
+                  { Problem = !mpOk ? "Multiplayer client missing" : "Client runtime dependencies missing" });
             // The other half of the client, and the half that connects.
             // See ClientRuntime: every row above this one asks whether a
             // file exists, and a bundle that is present but not ours is

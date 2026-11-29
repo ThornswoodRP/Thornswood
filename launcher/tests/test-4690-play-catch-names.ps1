@@ -118,6 +118,7 @@ namespace T4690_$n {
   }
   static class Failure {
     public static string Plain(Exception e, string what) { return e.Message; }
+    public static bool IsInUse(Exception e) { return false; }
   }
   static class VortexProfileState {
     public static string Why = "state.v2 is not a LevelDB: bad magic";
@@ -125,6 +126,8 @@ namespace T4690_$n {
   }
   public static class Checks {
     $fields
+    public static bool CollectionStateLocked { get; private set; }
+    public static string VortexStateDirForTest = null;
     $failed
     $fromState
     $fromFolder
