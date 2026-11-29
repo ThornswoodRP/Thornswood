@@ -374,6 +374,13 @@ namespace Thornswood
             }
 
             Paths.Init(root);
+            // Discord.cs keeps the ticket beside launcher.log rather than in
+            // config.json, so a config that gets copied between machines does
+            // not carry somebody else's account with it. Set here, the moment
+            // Profile is known, because the settings fetch below already asks
+            // whether this copy is linked (Discord.Folder says what asking
+            // before this did).
+            Discord.Folder = Paths.ProfileDir;
             // The log and the support zips are kept for LocalKeep.Days days on
             // this PC, and the privacy page says so (#3679). Here, inside this
             // install's mutex and before anything else in it writes the log.
@@ -863,11 +870,6 @@ namespace Thornswood
             buttonDiscord  = win.ButtonDiscord;
             labelDiscord   = win.LabelDiscord;
             discordAvatar  = win.DiscordAvatar;
-
-            // Discord.cs keeps the ticket beside launcher.log rather than in
-            // config.json, so a config that gets copied between machines does
-            // not carry somebody else's account with it.
-            Discord.Folder = Paths.ProfileDir;
 
             BindPages();
         }
