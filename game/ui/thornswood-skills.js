@@ -2563,24 +2563,25 @@
     var u = r.upkeep;
     if (!u || typeof u !== 'object') return;
     var wood = Number(u.wood) || 2;
-    var line = u.missed
+    var desc = u.missed
       ? 'In disrepair: its upkeep was not met, so its beds rest you at 50 instead of 80 until it is. The claim stays yours.'
       : (u.asks ? 'Its upkeep for the week falls due in ' + upkeepHours(u.hours) + '.'
                 : 'Kept up for ' + upkeepHours(u.hours) + ' more.');
     if (u.asks || u.missed) {
-      line += ' Inside, keep it up with ' + wood + ' Firewood or a minute of mending.';
+      desc += ' Inside, keep it up with ' + wood + ' Firewood or a minute of mending.';
     }
-    if (u.mending) line += ' You are mending it now: stay inside until the minute is up.';
-    card.appendChild(el('div', 'inn', line));
+    if (u.mending) desc += ' You are mending it now: stay inside until the minute is up.';
+    card.appendChild(el('div', 'inn', desc));
     if (!(u.asks || u.missed) || u.mending) return;
     var row = el('div', 'guest');
     function button(label, title, how) {
-      var b = el('span', 'stop', label);
+      var b = el('span', 'act', label);
       b.title = title;
       b.onclick = function (ev) {
         ev.stopPropagation();
+        var line = '/upkeep ' + how + ' ' + String(r.b || '');
         if (window.thornswoodNet && window.thornswoodNet.say) {
-          window.thornswoodNet.say('/upkeep ' + how + ' ' + String(r.b || ''));
+          window.thornswoodNet.say(line);
         }
       };
       row.appendChild(b);

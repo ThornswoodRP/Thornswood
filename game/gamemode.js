@@ -27156,13 +27156,15 @@ module.exports = {
       return 'Your pack was not saved without the Firewood, so it is still in your pack and ' + nameOf(building) +
              '\'s upkeep is not met.';
     }
+    /*
+      The wood went into the building, so its upkeep is the building's: a
+      deed presented between the take and its save keeps the week it paid
+      for, as a deed keeps the time (upkeep.until) in the next hands.
+    */
     var c = Object.prototype.hasOwnProperty.call(claims, building) ? claims[building] : null;
-    if (!c || c.by !== row.human.profileId) {
-      // The place changed hands between the take and its save: the wood goes back to who gave it.
-      owe(row.human.profileId, { baseId: idOf(UPKEEP_WOOD), count: UPKEEP_WOOD_COUNT },
-          nameOf(building) + ' is no longer yours, so the Firewood comes back to you.');
-      plog('upkeep wood for', nameOf(building), 'came back: it changed hands before the pack was saved');
-      return '';
+    if (!c) {
+      plog('upkeep wood for', nameOf(building), 'landed after its claim ended, so it keeps nothing up');
+      return 'Nobody holds ' + nameOf(building) + ' now, so the Firewood kept nothing up.';
     }
     var until = upkeepMet(c);
     plog(c.name, 'kept up', nameOf(building), 'with', UPKEEP_WOOD_COUNT, 'Firewood, until', new Date(until).toISOString());
