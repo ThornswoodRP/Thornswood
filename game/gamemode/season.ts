@@ -185,7 +185,9 @@
       var kind = String(row.kind || '');
       var desc = String(row.desc || '');
       var until = Number(row.until) || 0;
-      var id = Number(row.id) || 0;
+      // The id is this load order's for the desc, never one saved (#6245).
+      var id = 0;
+      try { id = (typeof idOf === 'function') ? (Number(idOf(desc)) || 0) : 0; } catch (eId) { id = 0; }
       if (!kind || !desc || until <= 0) { continue; }
       rolls[String(k)] = { kind: kind, desc: desc, id: id, hex: id ? id.toString(16) : '', until: until };
     }
@@ -199,7 +201,7 @@
         if (!Object.prototype.hasOwnProperty.call(state.rolls, k)) { continue; }
         if (k === '__proto__') { continue; }
         var row = state.rolls[k];
-        rolls[k] = { kind: row.kind, desc: row.desc, id: row.id, until: row.until };
+        rolls[k] = { kind: row.kind, desc: row.desc, until: row.until };
       }
       storeWrite(seasonPath(), JSON.stringify({ epoch: state.epoch, rolls: rolls }), seasonRead);
     } catch (e) { slog('could not write the season file:', e); }
@@ -396,7 +398,7 @@
       '  try {',
       '    var v = ctx.value;',
       '    if (!v || typeof v !== "object") { return; }',
-      '    var id = Number(v.id) || 0;',
+      '    var id = String(v.desc || "");',
       '    var st = ctx.state;',
       '    if (!st) { return; }',
       // The owner state survives a native load in the same client. A freshly
@@ -411,7 +413,8 @@
       '      st.thornswoodSkyPayload = v;',
       '      return;',
       '    }',
-      '    var form = ctx.sp.Game.getFormEx(id);',
+      '    var formOf = ' + clientFormOfDesc() + ';',
+      '    var form = formOf(ctx.sp, id);',
       '    if (!form) { return; }',
       '    var weather = ctx.sp.Weather.from(form);',
       '    if (weather && weather.forceActive) {',
@@ -433,18 +436,19 @@
     });
   } catch (e) { }
 
-  function pushSky(actorId, id) {
-    id = Number(id) || 0;
-    if (pushed[actorId] === id) { return; }
+  /* The sky by its desc, which the owner's script finds in its own load order (#6245). */
+  function pushSky(actorId, desc) {
+    desc = String(desc || '');
+    if (pushed[actorId] === desc) { return; }
     // Remember only a value the server accepted, so the next sky update can
     // publish the same roll or release if this write was refused.
-    try { mp.set(actorId, SKY_PROPERTY, { id: id, at: Date.now() }); }
+    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, at: Date.now() }); }
     catch (e) {
       slog('could not publish shared sky to actor 0x' + Number(actorId).toString(16) +
-           ' for sky 0x' + id.toString(16) + ':', (e && e.message) || e);
+           ' for sky ' + (desc || 'none') + ':', (e && e.message) || e);
       return;
     }
-    pushed[actorId] = id;
+    pushed[actorId] = desc;
   }
 
   function skyAdjust(actorId, n) {
@@ -472,7 +476,7 @@
         }
       }
     }
-    pushSky(actorId, roll && roll.id ? roll.id : 0);
+    pushSky(actorId, roll && roll.id ? roll.desc : '');
     return {
       sky: sky, place: place, id: roll ? roll.id : 0,
       kind: roll ? roll.kind : '', climate: climate,

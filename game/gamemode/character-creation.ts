@@ -943,9 +943,11 @@ function closeRaceMenu(actorId) {
 function faceMark(a) {
   if (!a || typeof a !== 'object') return '';
   try {
-    return [a.raceId, a.isFemale, a.weight, a.hairColor, a.skinColor,
-            a.headTextureSetId, a.name,
-            (a.headpartIds || []).join('.'),
+    // The race and the head parts by their plugins, so the mark it keeps on
+    // the character reads the same under another load order (#6245).
+    return [descOfForm(a.raceId), a.isFemale, a.weight, a.hairColor, a.skinColor,
+            descOfForm(a.headTextureSetId), a.name,
+            (a.headpartIds || []).map(descOfForm).join('.'),
             (a.tints || []).length].join('|');
   } catch (e) {
     return '';
@@ -1276,7 +1278,7 @@ function chargenTick() {
       // PICKED_PROPERTY): the order is done with once they are back.
       try {
         const order = mp.get(actorId, PICKED_PROPERTY);
-        if (order && order.at) { mp.set(actorId, PICKED_PROPERTY, { ref: 0, at: 0 }); }
+        if (order && order.at) { mp.set(actorId, PICKED_PROPERTY, { ref: '', at: 0 }); }
       } catch (e) {
         log('login', actorId.toString(16), 'could not clear the last picked plant:', e);
       }

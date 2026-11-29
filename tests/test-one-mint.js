@@ -1000,7 +1000,7 @@ function tradeWorld() {
   });
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',
-    require('./fixtures/ordinary-quest-items') + tradeBlock)(
+    require('./fixtures/ordinary-quest-items') + require('./fixtures/form-desc-helpers') + tradeBlock)(
     require, g, mp, { log: function () { } }, function () { return 1; }, function () { },
     function (n, f) { return f; }, function () { }, function () { });
   return {
