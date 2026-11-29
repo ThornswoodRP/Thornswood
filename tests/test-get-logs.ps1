@@ -258,8 +258,11 @@ try {
     Yes 'a rolled generation the box has comes down: server.log.1' (Test-Path -LiteralPath (Pulled 'server.log.1'))
     Yes 'one that rolled away between the question and the read is said as not read' ($words -match '(?m)^\s*server\.log\.2\s+could not be read\. ssh exit 1: .*server\.log\.2')
     Yes 'and nothing is written for it' (-not (Test-Path -LiteralPath (Pulled 'server.log.2')))
+    # The server.log.bak here is the one kept by hand (#4477, below), never
+    # the box's, which is 7 lines.
     Yes 'files beside a log that are not its generations are not read: server.log.bak, server.log.1.old' (
-        -not (Test-Path -LiteralPath (Pulled 'server.log.bak')) -and -not (Test-Path -LiteralPath (Pulled 'server.log.1.old')) -and
+        (Get-Content -LiteralPath (Pulled 'server.log.bak') -Raw).Trim() -eq 'kept by hand' -and
+        -not (Test-Path -LiteralPath (Pulled 'server.log.1.old')) -and
         -not ($reads | Where-Object { $_ -match '\.bak$|\.old$' }))
     Yes 'door.log comes down, and door.log.1 does not, because door.log does not roll' (
         (Test-Path -LiteralPath (Pulled 'door.log')) -and -not (Test-Path -LiteralPath (Pulled 'door.log.1')))

@@ -6,10 +6,12 @@
   What a few harnesses need on a CI runner that the runner does not have, put
   where they look for it, for the gate's shares and the nightly's (#7114):
 
-    - eslint 9.39.5 in herald-lint in the temp folder, the folder
+    - eslint 9.39.5 in herald-lint under RUNNER_TEMP, named in
+      THORNSWOOD_ESLINT_CACHE for the steps after this one, the folder
       tests\test-eslint-amp-path.ps1 copies it from (the same pinned install
       scripts\dev\Lint.ps1 makes). Without it that harness says SKIP and
-      exits 2.
+      exits 2. Not the system temp folder, which nobody empties
+      (tests\test-temp-folder.ps1, #4264).
     - the bot's hash-pinned libraries (bot\requirements.txt) in a venv of
       this run's own under RUNNER_TEMP, never the runner's Python, named in
       THORNSWOOD_BOT_PYTHON for the steps after this one. tests\bot-python.js
@@ -29,16 +31,18 @@ param()
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
-$cache = Join-Path ([IO.Path]::GetTempPath()) 'herald-lint'
+# A runner's own folder, which the runner empties after the job (#4264).
+if (-not $env:RUNNER_TEMP) { Write-Host '::error::RUNNER_TEMP is not set: this installs for a CI runner''s harnesses only'; exit 1 }
+$cache = Join-Path $env:RUNNER_TEMP 'herald-lint'
 & npm install --prefix $cache --no-save --no-audit --no-fund --silent eslint@9.39.5
 if (-not (Test-Path -LiteralPath (Join-Path (Join-Path (Join-Path (Join-Path $cache 'node_modules') 'eslint') 'bin') 'eslint.js'))) {
     Write-Host '::error::could not install eslint 9.39.5 into herald-lint, so the lint harness has nothing to copy'
     exit 1
 }
-Write-Host ('eslint 9.39.5 is in ' + $cache)
+if ($env:GITHUB_ENV) { "THORNSWOOD_ESLINT_CACHE=$cache" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
+Write-Host ('eslint 9.39.5 is in ' + $cache + ' (THORNSWOOD_ESLINT_CACHE)')
 
-$base = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [IO.Path]::GetTempPath() }
-$venv = Join-Path $base 'harness-bot-venv'
+$venv = Join-Path $env:RUNNER_TEMP 'harness-bot-venv'
 & python -m venv $venv
 if ($LASTEXITCODE -ne 0) { Write-Host '::error::could not make the venv for the bot''s libraries'; exit 1 }
 $py = if ($IsWindows) { Join-Path (Join-Path $venv 'Scripts') 'python.exe' } else { Join-Path (Join-Path $venv 'bin') 'python' }
