@@ -71,6 +71,33 @@ yes('a rule naming the entry still stops it, as for -Remove', () => {
   assert.throws(() => applySwaps(c, [rm(), masters]), /mod rules name Engine Fixes - SKSE64 Preloader/);
 });
 
+// The preloader is a dinput entry with no list of its files: its paths are
+// from the game folder, so only what is under its Data folder can be a
+// plugin, and a file at its top is not one.
+function dinputBase() {
+  const c = base();
+  delete c.mods[0].hashes;
+  c.mods[0].details.type = 'dinput';
+  c.plugins.push({ name: 'Root.esp', enabled: true });
+  c.mods[2].hashes.push({ path: 'Root.esp', md5: md5('9') });
+  return { c };
+}
+yes('a dinput entry with no list is taken out with the files read from its archive, and brings no plugin from the game folder', () => {
+  const { c } = dinputBase();
+  const read = [{ path: 'd3dx9_42.dll', md5: md5('1') }, { path: 'Root.esp', md5: md5('5') }];
+  const lines = applySwaps(c, [rm({ hashes: read }), { masters: { 'QuickLootIE.esp': ['Skyrim.esm'], 'Root.esp': ['Skyrim.esm'] } }]);
+  assert.deepEqual(c.mods.map(m => m.name), ['Engine Fixes - Main File', 'QuickLoot IE']);
+  assert.deepEqual(c.plugins.map(p => p.name), ['QuickLootIE.esp', 'Root.esp']);
+  assert.deepEqual(lines, ['Engine Fixes - SKSE64 Preloader\tremoved\t\tfile 725261']);
+});
+yes('  a plugin under a dinput entry\'s Data folder is one it brings, and comes off the list', () => {
+  const { c } = dinputBase();
+  c.plugins.push({ name: 'Under.esp', enabled: true });
+  const read = [{ path: 'd3dx9_42.dll', md5: md5('1') }, { path: 'Data\\Under.esp', md5: md5('6') }];
+  applySwaps(c, [rm({ hashes: read }), { masters: { 'QuickLootIE.esp': ['Skyrim.esm'], 'Root.esp': ['Skyrim.esm'] } }]);
+  assert.deepEqual(c.plugins.map(p => p.name), ['QuickLootIE.esp', 'Root.esp']);
+});
+
 const root = path.join(__dirname, '..');
 const ps = fs.readFileSync(path.join(root, 'scripts', 'release', 'New-NexusRevision.ps1'), 'utf8');
 yes('New-NexusRevision.ps1 takes -RemoveFile and sends its file id with the remove', () => {
@@ -81,7 +108,9 @@ yes('New-NexusRevision.ps1 takes -RemoveFile and sends its file id with the remo
   const loop = ps.slice(at, ps.indexOf('# ------------------------------------------------- the files they install ---', at));
   assert.match(loop, /foreach \(\$rf in \$RemoveFile\)/);
   assert.match(loop, /\$rm\.fileId = \$rmv\.FileId/);
-  assert.match(loop, /\$ef = Get-EntryFiles \$e/, 'an entry with no list still has its archive read (#4511)');
+  assert.match(loop, /\$ef = Get-EntryFiles \$e -ForRemove/, 'an entry with no list still has its archive read (#4511), a dinput one too');
+  const fn = ps.slice(ps.indexOf('function Get-EntryFiles('), ps.indexOf('function Get-EntryFiles(') + 600);
+  assert.match(fn, /-not \(\$ForRemove -and \$type -eq 'dinput'\)/, 'only a remove reads a dinput entry; -Replicate still refuses one');
 });
 yes('  and the masters a remove needs are read for -RemoveFile too', () => {
   assert.match(ps, /if \(\$adds\.Count -or \$rules\.Count -or \$removals\.Count\) \{/);

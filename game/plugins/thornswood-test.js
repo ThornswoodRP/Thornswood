@@ -144,6 +144,8 @@ let faceTry = null;        // the bed and the spots beside it still to try
 let cellName = '';         // the name of the cell the character is in
 let gearAsk = null;        // an equip or sheathe step's work for update
 let gearDone = null;       // { ok, note } once update has done it
+let stacksAsk = null;      // a stacks step's forms, for update to read
+let stacksDone = null;     // { ok, note } once update has read them
 const moves = [];          // { t, z, sprint, drawn } a frame, for watch steps
 function isBed(ref) {
   const T = globalThis.Thornswood;
@@ -321,6 +323,12 @@ function gearStep(pc, g, now) {
   }
   const form = sp.Game.getFormEx(parseInt(String(g.form), 16));
   if (!form) { return { ok: false, note: 'no form ' + g.form + ' in this load order' }; }
+  // A real unequip, so the game sends its unequip event: what #4549's "after
+  // mining" lines wait for, after the next equip.
+  if (g.do === 'unequip') {
+    if (!g.asked) { g.asked = now; pc.unequipItem(form, false, true); return null; }
+    return pc.isEquipped(form) ? null : { ok: true, note: 'unequipped ' + g.form + ' after ' + (now - g.asked) + ' ms' };
+  }
   if (!g.equippedAt) {
     if (pc.getItemCount(form) < 1) {
       if (g.give && !g.gave) {
@@ -337,6 +345,72 @@ function gearStep(pc, g, now) {
   if (!g.draw) { return { ok: true, note: 'equipped ' + g.form + (g.gave ? ', given by ' + g.give : '') }; }
   if (!g.drawAt) { if (now - g.equippedAt < 500) { return null; } g.drawAt = now; pc.drawWeapon(); return null; }
   return pc.isWeaponDrawn() ? { ok: true, note: 'equipped ' + g.form + (g.gave ? ', given by ' + g.give : '') + ', drawn after ' + (now - g.drawAt) + ' ms' } : null;
+}
+// What the game holds for each named form, as its container changes list it
+// (#7169): the entry's count and each extra list's Count and display name.
+// Two count-1 lists with their own names, or one list of Count 2 with one
+// name, is what tells where keys and deeds of two properties fold into one
+// row.
+//
+// "add" first gives the pack items the game alone makes, with
+// TESModPlatform.addItemEx as the client does, each { form, count, name }, and
+// reads two updates later: what the game folds is what it does with two adds
+// of one record that differ only in their name. The server takes test items
+// back on its next pass, which is fine once the read is written.
+function formOf(desc) {
+  const m = /^([0-9a-f]{1,6}):(\S+\.es[mpl])$/i.exec(String(desc || ''));
+  return m ? { form: sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]) } : null;
+}
+function readStacks(pc, s, now) {
+  const adds = Array.isArray(s.add) ? s.add : [];
+  if (adds.length && !s.addedAt) {
+    for (let i = 0; i < adds.length; i++) {
+      const a = adds[i] || {};
+      const f = formOf(a.form);
+      if (!f) { return { ok: false, note: 'a stacks step names its forms as <id>:<plugin>, not ' + JSON.stringify(a.form) }; }
+      if (!f.form) { return { ok: false, note: 'no ' + a.form + ' in this load order to add' }; }
+      try {
+        sp.TESModPlatform.addItemEx(pc, f.form, Math.max(1, Math.floor(Number(a.count) || 1)), 1, null, 0, false, 0,
+          a.name ? String(a.name) : '', 0, null, 0);
+      } catch (e) { return { ok: false, note: 'addItemEx threw for ' + a.form + ': ' + e }; }
+    }
+    s.addedAt = now; s.updates = 0;
+    return null;
+  }
+  if (adds.length && ++s.updates < 2) { return null; }
+  const out = [];
+  const forms = Array.isArray(s.forms) ? s.forms : [];
+  let changes = [];
+  try { changes = sp.getExtraContainerChanges(pc.getFormID()) || []; } catch (e) { return { ok: false, note: 'getExtraContainerChanges threw: ' + e }; }
+  for (let i = 0; i < forms.length; i++) {
+    const m = /^([0-9a-f]{1,6}):(\S+\.es[mpl])$/i.exec(String(forms[i] || ''));
+    if (!m) { return { ok: false, note: 'a stacks step names its forms as <id>:<plugin>, not ' + JSON.stringify(forms[i]) }; }
+    const form = sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]);
+    if (!form) { out.push({ form: forms[i], missing: true }); continue; }
+    const id = form.getFormID() >>> 0;
+    const entries = changes.filter(function (c) { return c && (c.baseId >>> 0) === id; }).map(function (c) {
+      return {
+        count: Number(c.count) || 0,
+        lists: (c.extendDataList || []).map(function (l) {
+          const o = { count: null, name: null, types: [] };
+          (l || []).forEach(function (x) {
+            if (!x) { return; }
+            o.types.push(String(x.type));
+            if (x.type === 'Count') { o.count = Number(x.count); }
+            if (x.type === 'TextDisplayData') { o.name = String(x.name || ''); }
+          });
+          return o;
+        })
+      };
+    });
+    out.push({ form: forms[i], id: id.toString(16), held: pc.getItemCount(form), entries: entries });
+  }
+  write({ t: 'stacks', label: String(s.label || ''), added: adds, forms: out });
+  return { ok: true, note: out.map(function (f) {
+    return f.missing ? f.form + ' not in this load order' :
+      f.form + ' held ' + f.held + ' in ' + f.entries.length + ' entr' + (f.entries.length === 1 ? 'y' : 'ies') + ' with ' +
+      f.entries.reduce(function (n, e) { return n + e.lists.length; }, 0) + ' extra list(s)';
+  }).join('; ') };
 }
 let lastUpdateAt = 0;
 const updateTimes = [];
@@ -384,6 +458,7 @@ sp.on('update', function () {
       moves.push({ t: lastUpdateAt, z: pc.getPositionZ(), sprint: !!pc.isSprinting(), drawn: !!pc.isWeaponDrawn() });
       if (moves.length > 2000) { moves.splice(0, moves.length - 2000); }
       if (gearAsk && !gearDone) { gearDone = gearStep(pc, gearAsk, lastUpdateAt); }
+      if (stacksAsk && !stacksDone) { stacksDone = readStacks(pc, stacksAsk, lastUpdateAt); }
     }
   } catch (e) { if (gearAsk && !gearDone) { gearDone = { ok: false, note: 'threw: ' + e }; } else { log('could not read how the character moves:', e); } }
 });
@@ -676,6 +751,8 @@ function failTask() {
   seatPress = null; seatExitPress = null; seatHold = null; confirmedSeatEntry = null;
   gearAsk = null;
   gearDone = null;
+  stacksAsk = null;
+  stacksDone = null;
 }
 function tasksNote() {
   return failedTasks.length ? 'test task(s) failed: ' + failedTasks.map(function (t) { return '#' + t; }).join(', ') : '';
@@ -846,7 +923,19 @@ sp.on('tick', function () {
       }
       return;
     }
+    case 'stacks': {
+      if (!stacksAsk) { stacksAsk = Object.assign({}, s); stacksDone = null; return; }
+      if (stacksDone) {
+        const done = stacksDone;
+        stacksAsk = null; stacksDone = null;
+        if (done.ok) { pass(done.note); } else { fail(done.note); }
+        return;
+      }
+      if (late) { stacksAsk = null; fail('no update came in ' + limit + ' ms to read the pack'); }
+      return;
+    }
     case 'equip':
+    case 'unequip':
     case 'sheathe': {
       if (!gearAsk) { gearAsk = Object.assign({}, s); gearDone = null; return; }
       if (gearDone) {
@@ -857,6 +946,7 @@ sp.on('tick', function () {
       }
       if (late) {
         const why = s.do === 'sheathe' ? 'the weapon was still out after ' + limit + ' ms' :
+          s.do === 'unequip' ? (gearAsk.asked ? s.form + ' was still equipped after ' + limit + ' ms' : 'no update came in ' + limit + ' ms to unequip ' + s.form) :
           gearAsk.equippedAt ? 'the weapon was not drawn in ' + limit + ' ms' :
           gearAsk.gave ? 'no ' + s.form + ' reached the pack in ' + limit + ' ms after ' + s.give : 'no ' + s.form + ' in the pack';
         gearAsk = null; gearDone = null;

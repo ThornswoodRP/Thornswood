@@ -748,13 +748,15 @@ function Compare-CollectionRecord($Want, $Got) {
   What New-NexusRevision.ps1 has to do to the published revision to make the
   revision the record describes. $Collection is the published revision's
   collection.json, as Vortex wrote it. Returns
-    { Add; Answers; Remove; Move; Rule; Problems; Empty }
+    { Add; Answers; Remove; RemoveFile; Move; Rule; Problems; Empty }
   Add     one per new file: { modId; fileId; plugins = [{ name; after }];
           choices? }, New-NexusRevision -Add's file
   Answers one per file both keep whose installer answers the record gives
           and the published revision does not: { modId; fileId; plugins;
           choices }, New-NexusRevision -Answers' file (#5531)
   Remove  mod numbers, every file of each gone (New-NexusRevision -Remove)
+  RemoveFile file ids gone from a mod whose other files stay
+          (New-NexusRevision -RemoveFile, #7524: Engine Fixes' preloader)
   Move    { modId; fileId; dropPatch; choices? } (-Mod, -FileId, -DropPatch);
           choices are the record's answers for the new file of an entry that
           lists its files, which New-NexusRevision reads from the record (#6908)
@@ -777,6 +779,7 @@ function Get-CollectionChangeSet($R, $Collection) {
     $mods = @(@($pubLeft | ForEach-Object { $_.ModId }) + @($recLeft | ForEach-Object { $_.ModId }) | Sort-Object -Unique)
     $add = New-Object Collections.Generic.List[object]
     $remove = New-Object Collections.Generic.List[long]
+    $removeFile = New-Object Collections.Generic.List[long]
     $move = New-Object Collections.Generic.List[object]
     $addedPlugins = @{}
     $pluginBy = @{}
@@ -787,7 +790,7 @@ function Get-CollectionChangeSet($R, $Collection) {
         $pAll = @($pub | Where-Object { $_.ModId -eq $mid })
         if ($there.Count -and -not $here.Count) {
             if ($there.Count -eq $pAll.Count) { $remove.Add($mid) }
-            else { $problems.Add("the record takes file $(@($there | ForEach-Object { $_.FileId }) -join ', ') of mod $mid out and keeps its others; New-NexusRevision takes a mod out whole") }
+            else { foreach ($t in $there) { $removeFile.Add($t.FileId) } }
             continue
         }
         if ($here.Count -and -not $there.Count) {
@@ -859,10 +862,11 @@ function Get-CollectionChangeSet($R, $Collection) {
         Add      = $add.ToArray()
         Answers  = $answers.ToArray()
         Remove   = [long[]]$remove.ToArray()
+        RemoveFile = [long[]]$removeFile.ToArray()
         Move     = $move.ToArray()
         Rule     = $rule.ToArray()
         Problems = $problems.ToArray()
-        Empty    = (-not $add.Count -and -not $answers.Count -and -not $remove.Count -and -not $move.Count -and -not $rule.Count)
+        Empty    = (-not $add.Count -and -not $answers.Count -and -not $remove.Count -and -not $removeFile.Count -and -not $move.Count -and -not $rule.Count)
     }
 }
 
@@ -873,6 +877,7 @@ function Format-CollectionChangeSet($C) {
     foreach ($a in @($C.Answers)) { $out.Add("give mod $($a.modId) file $($a.fileId) its installer answers as Vortex records them") }
     foreach ($m in @($C.Move)) { $out.Add("move mod $($m.modId) to file $($m.fileId)" + $(if (@($m.dropPatch).Count) { ', dropping its patch of ' + (@($m.dropPatch) -join ', ') } else { '' })) }
     foreach ($r in @($C.Remove)) { $out.Add("take mod $r out") }
+    foreach ($r in @($C.RemoveFile)) { $out.Add("take file $r out, keeping its mod's other files") }
     foreach ($r in @($C.Rule)) { $out.Add("$($r.name) loads after $(@($r.after) -join ', ')") }
     return $out.ToArray()
 }

@@ -615,7 +615,10 @@ The live server takes a Release dev ran, and only once Patrick approves it
 required reviewer). Nothing is built again: main gets the files dev ran,
 byte for byte, held to the same signature.
 
-1. Somebody starts the promotion on main with the Release's tag:
+1. Once the box runs a build Release on Dev,
+   [promote-on-dev.yml](../.github/workflows/promote-on-dev.yml) starts the
+   promotion on main with the Release's tag. Somebody may start one by hand
+   too, to go back to an older build:
    `gh workflow run promote-main.yml --ref main -f tag=build-1.3.<n>`
 2. [promote-main.yml](../.github/workflows/promote-main.yml) holds the tag to
    a published build Release with its signed manifest and a Deployment of it
