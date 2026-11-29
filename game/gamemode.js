@@ -36658,7 +36658,13 @@ function entryOk(e) {
 }
 function shape(e) { return JSON.stringify(e); }
 
-function emptyState() { return { stalls: {}, out: [], next: 1 }; }
+function emptyState() { return { stalls: {}, out: [], next: 1, debits: [], owed: [] }; }
+
+var DEBIT_KINDS = ['lay', 'buy', 'back', 'owed'];
+var UUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+function packEntry(e) {
+  return isObj(e) && Number.isInteger(e.baseId) && e.baseId > 0 && e.baseId <= 0xffffffff && whole(e.count);
+}
 
 /*
   THE REGISTER, private/market-stalls.json: { version: 1, state }. Read row
@@ -36701,6 +36707,31 @@ function openRegister(text) {
     }
     out.out.push({ receipt: x.receipt, hold: x.hold, entry: copy(x.entry), count: x.count, of: x.of ? copy(x.of) : null, why: x.why });
   });
+  /*
+    THE TAKES OUT OF A PACK (#5908), state.debits: the rows packFirst keeps
+    for a lay-out, a sale or a take back while its pack is not yet saved,
+    and state.owed: a sale's price owed into its keeper's pack. A book from
+    before either was kept has none of each.
+  */
+  if (has(s, 'debits')) {
+    if (!Array.isArray(s.debits)) { throw new Error('The takes out of a pack do not read.'); }
+    s.debits.forEach(function (d) {
+      if (!isObj(d) || DEBIT_KINDS.indexOf(d.kind) < 0 || !isObj(d.human) || !isObj(d.data) || !Array.isArray(d.taken)) {
+        throw new Error('A take out of a pack does not read.');
+      }
+      out.debits.push(copy(d));
+    });
+  }
+  if (has(s, 'owed')) {
+    if (!Array.isArray(s.owed)) { throw new Error('What is owed into a pack does not read.'); }
+    s.owed.forEach(function (o) {
+      if (!isObj(o) || typeof o.id !== 'string' || !UUID_RE.test(o.id) || !party(o.to) || !Array.isArray(o.entries) ||
+          !o.entries.length || !o.entries.every(packEntry) || typeof o.line !== 'string') {
+        throw new Error('A price owed into a pack does not read.');
+      }
+      out.owed.push({ id: o.id, to: copy(o.to), entries: copy(o.entries), line: o.line });
+    });
+  }
   return out;
 }
 
@@ -36810,6 +36841,35 @@ function sell(state, id, n, count) {
   return { piece: off.piece, cost: cost, keeper: copy(r.keeper), line: off.line };
 }
 
+/*
+  count pieces of a line back onto its stall, when the pack they were going
+  into was not saved with them (#5908). Onto the line when it is still
+  there, as its own line when it is not, and to the hold's drop box for the
+  keeper when the keeping ended meanwhile. hold is the stall's.
+*/
+function putBack(state, id, hold, keeper, line, count) {
+  var r = rec(state, id);
+  if (r && r.keeper && same(r.keeper, keeper)) {
+    var at = lineOf(r, line.n);
+    if (at >= 0) { r.lines[at].count += count; return 'stall'; }
+    r.lines.push({ n: line.n, entry: copy(line.entry), count: count, price: copy(line.price) });
+    r.lines.sort(function (a, b) { return a.n - b.n; });
+    return 'stall';
+  }
+  var piece = copy(line.entry);
+  piece.count = count;
+  toBox(state, hold, piece, keeper, 'it was on a stall whose keeping ended');
+  return 'box';
+}
+
+/* A price owed into the keeper's pack, once the buyer's pack is saved without it (#5908). */
+function owePrice(state, id, to, entries, line) {
+  if (!UUID_RE.test(String(id)) || !party(to) || !Array.isArray(entries) || !entries.length || !entries.every(packEntry)) {
+    throw new Error('That price cannot be owed.');
+  }
+  state.owed.push({ id: id, to: copy(to), entries: copy(entries), line: String(line || '') });
+}
+
 /* A line put back as it was, when the rest of a sale or a take back could not be done. */
 function restoreLine(state, id, line) {
   var r = rec(state, id);
@@ -36875,7 +36935,7 @@ function lapsed(state, now, days) {
   stays, its goods go to the box for them, and they take them back there.
 */
 function release(state, who) {
-  var counts = { stalls: 0, pieces: 0 };
+  var counts = { stalls: 0, pieces: 0, owed: 0 };
   var person = function (p) { return !!p && who.profile(p.profile); };
   var character = function (p) { return !!p && (who.actor(p.actor) || who.profile(p.profile)); };
   Object.keys(state.stalls).forEach(function (id) {
@@ -36883,6 +36943,10 @@ function release(state, who) {
     if (character(k)) { counts.stalls++; end(state, id, 'its keeper is gone', !person(k)); }
   });
   state.out.forEach(function (x) { if (person(x.of)) { x.of = null; counts.pieces++; } });
+  // A price owed into a character's pack goes with that character, the way the pack itself does.
+  var owed = state.owed.length;
+  state.owed = state.owed.filter(function (o) { return !character(o.to); });
+  counts.owed = owed - state.owed.length;
   return counts;
 }
 
@@ -36891,7 +36955,7 @@ function countsOf(state) {
   Object.keys(state.stalls).forEach(function (id) {
     if (state.stalls[id].keeper) { kept++; lines += state.stalls[id].lines.length; }
   });
-  return { kept: kept, lines: lines, out: state.out.length };
+  return { kept: kept, lines: lines, out: state.out.length, pending: state.debits.length, owed: state.owed.length };
 }
 
 /*
@@ -36993,7 +37057,7 @@ module.exports = {
   checkTable: checkTable, priceOf: priceOf, costOf: costOf, priceWords: priceWords,
   openRegister: openRegister, saveRegister: saveRegister, emptyState: emptyState,
   keeperOf: keeperOf, keeps: keeps, claim: claim, touch: touch, lay: lay, setPrice: setPrice,
-  takeBack: takeBack, sell: sell, restoreLine: restoreLine, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
+  takeBack: takeBack, sell: sell, restoreLine: restoreLine, putBack: putBack, owePrice: owePrice, end: end, toBox: toBox, delivered: delivered, lapsed: lapsed,
   release: release, countsOf: countsOf, parse: parse, stallView: stallView
 };
 return module.exports;
@@ -37109,7 +37173,6 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var inv = mp.get(actorId, 'inventory');
     return copy((inv && inv.entries) || []);
   }
-  function writePack(actorId, entries) { mp.set(actorId, 'inventory', { entries: entries }); }
 
   /* What they carry to lay out, coin and worn pieces left out: [{ baseId, nth, count, name }]. nth is which stack of that base. */
   function packList(actorId) {
@@ -37131,28 +37194,41 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     return n;
   }
 
-  /* n of that stack out of the pack, every other field kept. */
-  function packTake(actorId, base, nthOf, n) {
-    if (BOOK.isCoin(base)) { throw new Error('Gold is a price, not goods.'); }
-    if (questItemBlocked(base)) { throw new Error('Quest items stay with their assigned work.'); }
-    var entries = entriesOf(actorId);
-    var seen = -1, i = -1;
-    for (var k = 0; k < entries.length; k++) {
-      if (entries[k] && entries[k].baseId === base && ++seen === nthOf) { i = k; break; }
-    }
-    if (i < 0 || !(entries[i].count >= n)) { throw new Error('You do not carry that many.'); }
-    if (entries[i].worn || entries[i].wornLeft) { throw new Error('Take it off first.'); }
-    var piece = copy(entries[i]);
-    piece.count = n;
-    entries[i].count -= n;
-    if (entries[i].count <= 0) { entries.splice(i, 1); }
-    writePack(actorId, entries);
-    return piece;
+  /*
+    WHAT A PACK GIVES AND TAKES GOES THROUGH packFirst (#5908). A lay-out, a
+    sale and a take back used to write the pack with a plain inventory write
+    and the stall book at once. The book is written now and the pack is saved
+    with the character later, so a server that stopped between the two came
+    back with the goods in the pack as it was saved and on the stall too, or
+    with a sale's price in the buyer's pack and in the keeper's.
+
+    Now each is a debit row in the stall book, written durably before the
+    pack, and the pack is written once with its receipt and marker; the book
+    lands what it did (goods on the stall, the price owed to the keeper) only
+    once the engine says the pack was saved with it, and puts a line back if
+    it was not. These cuts are what that one pack write does: each answers
+    { entries, taken } or the refusal.
+  */
+  function layCut(base, nthOf, n) {
+    return function (entries) {
+      if (BOOK.isCoin(base)) { return 'Gold is a price, not goods.'; }
+      if (questItemBlocked(base)) { return 'Quest items stay with their assigned work.'; }
+      var seen = -1, i = -1;
+      for (var k = 0; k < entries.length; k++) {
+        if (entries[k] && entries[k].baseId === base && ++seen === nthOf) { i = k; break; }
+      }
+      if (i < 0 || !(entries[i].count >= n)) { return 'You do not carry that many.'; }
+      if (entries[i].worn || entries[i].wornLeft) { return 'Take it off first.'; }
+      var piece = copy(entries[i]);
+      piece.count = n;
+      entries[i].count -= n;
+      if (entries[i].count <= 0) { entries.splice(i, 1); }
+      return { entries: entries, taken: [piece] };
+    };
   }
 
-  /* Pieces into the pack, each onto the stack it matches or as its own. */
-  function packGive(actorId, pieces) {
-    var entries = entriesOf(actorId);
+  /* Pieces onto the entries, each onto the stack it matches or as its own. */
+  function putIn(entries, pieces) {
     var shape = function (e) { var c = copy(e); delete c.count; return JSON.stringify(c); };
     pieces.forEach(function (p) {
       var want = shape(p), done = false;
@@ -37161,33 +37237,200 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
       }
       if (!done) { entries.push(copy(p)); }
     });
-    writePack(actorId, entries);
+    return entries;
   }
 
   /*
-    count pieces of one record out of the pack, worn ones left alone, from
-    whichever stacks hold it: the pieces as they were, each with its count.
-    Gold is the record 0xF, so a gold price comes out the same way.
+    A sale in one pack write: count pieces of the price's record out of the
+    buyer's pack, worn ones left alone, from whichever stacks hold it (gold
+    is the record 0xF, so a gold price comes out the same way), and the goods
+    in. taken is the price as it was paid, each piece with its count.
   */
-  function packPay(actorId, base, count) {
-    var entries = entriesOf(actorId);
-    var have = 0;
-    entries.forEach(function (e) { if (e && e.baseId === base && !e.worn && !e.wornLeft) { have += Number(e.count) || 0; } });
-    if (have < count) { return null; }
-    var left = count, out = [];
-    for (var i = 0; i < entries.length && left > 0; i++) {
-      var e = entries[i];
-      if (!e || e.baseId !== base || e.worn || e.wornLeft) { continue; }
-      var take = Math.min(left, Number(e.count) || 0);
-      var piece = copy(e);
-      piece.count = take;
-      out.push(piece);
-      e.count -= take;
-      left -= take;
-    }
-    writePack(actorId, entries.filter(function (e) { return !(e && e.count <= 0); }));
-    return out;
+  function buyCut(base, count, goods, short) {
+    return function (entries) {
+      var have = 0;
+      entries.forEach(function (e) { if (e && e.baseId === base && !e.worn && !e.wornLeft) { have += Number(e.count) || 0; } });
+      if (have < count) { return short; }
+      var left = count, out = [];
+      for (var i = 0; i < entries.length && left > 0; i++) {
+        var e = entries[i];
+        if (!e || e.baseId !== base || e.worn || e.wornLeft) { continue; }
+        var take = Math.min(left, Number(e.count) || 0);
+        var piece = copy(e);
+        piece.count = take;
+        out.push(piece);
+        e.count -= take;
+        left -= take;
+      }
+      return { entries: putIn(entries.filter(function (e) { return !(e && e.count <= 0); }), [goods]), taken: out };
+    };
   }
+
+  /* Pieces into a pack: a take back, or a price owed to a keeper. Nothing is taken. */
+  function giveCut(pieces) {
+    return function (entries) { return { entries: putIn(entries, pieces), taken: [] }; };
+  }
+
+  function admitPackDebit(actor, change) {
+    var merchants = g.__thornswoodMerchantTrade;
+    return merchants ? merchants.withQuestInventoryMutation(actor, change) : null;
+  }
+
+  // -- pack first (#4901), begin --
+  /*
+    Write the intent before taking from a pack. The engine saves the
+    inventory and an operation marker together. The receipt identifies the
+    character and sequence, and the marker identifies the specific debit.
+    This register keeps one pending debit and one fixed-size marker per
+    character. Only a later admitted debit can replace the marker after the
+    earlier intent has finished. Completion replaces the durable intent
+    with the finished register state before making that state visible.
+  */
+  function packFirst(mp, book, keep, landers, tell, markerField, commit, nextMarker, admit) {
+    var registered = false;
+    try {
+      mp.makeProperty(markerField, {
+        isVisibleByOwner: false, isVisibleByNeighbors: false, updateOwner: '', updateNeighbor: ''
+      });
+      registered = true;
+    } catch (err) { tell(0, '', err); }
+
+    function sequenceOf(receipt, who) {
+      var doc = JSON.parse(receipt);
+      if (doc === null) { return 0; }
+      if (!doc || doc.actor !== who.desc || doc.profile !== who.profileId ||
+          !Number.isSafeInteger(doc.sequence) || doc.sequence < 1) {
+        throw new Error('the pack receipt belongs to a different character or has an invalid sequence');
+      }
+      return doc.sequence;
+    }
+    function ready() {
+      return registered && ['compareAndSetInventoryAndProperty', 'getInventoryReceipt',
+        'getSavedInventoryReceipt', 'getActorRuntimeIdentity', 'getNpcAIState',
+        'getDescFromId', 'getIdFromDesc', 'get'].every(function (k) { return typeof mp[k] === 'function'; });
+    }
+    function person(actorId) {
+      var ai = mp.getNpcAIState(actorId);
+      var desc = mp.getDescFromId(actorId);
+      var runtime = mp.getActorRuntimeIdentity(actorId);
+      if (!ai || ai.isHuman !== true || !Number.isInteger(ai.profileId) || ai.profileId < 1 ||
+          !Number.isSafeInteger(ai.lifeGeneration) || ai.lifeGeneration < 0 ||
+          typeof desc !== 'string' || !desc || typeof runtime !== 'string' || !/^[1-9][0-9]{0,19}$/.test(runtime)) {
+        return null;
+      }
+      return { desc: desc, profileId: ai.profileId, life: ai.lifeGeneration, runtime: runtime };
+    }
+    function validMarker(value) {
+      return typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(value);
+    }
+    function readMarker(id) {
+      var value = mp.get(id, markerField);
+      if (value == null || validMarker(value)) { return value == null ? null : value; }
+      throw new Error('the pack debit marker is invalid');
+    }
+    function sameOwner(row, who) {
+      return row && row.human && row.human.desc === who.desc && row.human.profileId === who.profileId;
+    }
+    function wellFormed(row) {
+      return !!row && Object.prototype.hasOwnProperty.call(landers, row.kind) &&
+        !!row.human && typeof row.human.desc === 'string' && Number.isInteger(row.human.profileId) &&
+        row.human.profileId > 0 && Number.isSafeInteger(row.human.life) && row.human.life >= 0 &&
+        Number.isSafeInteger(row.sequence) && row.sequence > 0 && validMarker(row.marker) &&
+        (row.previousMarker === null || validMarker(row.previousMarker)) && Array.isArray(row.taken);
+    }
+    function settleOne(row) {
+      if (!wellFormed(row)) { return ''; }
+      var id = mp.getIdFromDesc(row.human.desc) >>> 0;
+      if (!id) { return ''; }
+      var who = person(id);
+      if (!who || !sameOwner(row, who)) { return ''; }
+      var mark = readMarker(id);
+      var saved = sequenceOf(mp.getSavedInventoryReceipt(id), who);
+      var live = sequenceOf(mp.getInventoryReceipt(id), who);
+      if (mark === row.marker && saved >= row.sequence && live >= saved) {
+        return commit(landers[row.kind], row, true, id);
+      }
+      if (mark === row.previousMarker && who.life === row.human.life && live === saved && saved >= row.sequence - 1) {
+        return commit(landers[row.kind], row, false, id);
+      }
+      return '';
+    }
+    function begin(actorId, cut, kind, data) {
+      if (!ready()) { return { why: 'That is not running on this server. Nothing was taken.' }; }
+      try {
+        var admitted = admit(actorId, function (owner, stillActive) {
+          return { debit: beginAdmitted(actorId, cut, kind, data, owner, stillActive) };
+        });
+        if (admitted && admitted.debit) { return admitted.debit; }
+      } catch (e) {
+        tell(0, '', e);
+      }
+      return { why: 'Your pack is busy or could not be checked. Nothing was taken.' };
+    }
+    function beginAdmitted(actorId, cut, kind, data, owner, stillActive) {
+      var who, receipt, before, previousMarker, sequence, marker;
+      try {
+        who = person(actorId);
+        if (!who || !owner || owner.desc !== who.desc || owner.profileId !== who.profileId || !stillActive()) {
+          return { why: 'Your pack owner could not be verified. Nothing was taken.' };
+        }
+        if (book().some(function (row) { return sameOwner(row, who); })) {
+          return { why: 'The server is still writing down your last take. Nothing was taken.' };
+        }
+        receipt = mp.getInventoryReceipt(actorId);
+        if (mp.getSavedInventoryReceipt(actorId) !== receipt) {
+          return { why: 'Your pack is still being saved after your last change. Try again in a moment. Nothing was taken.' };
+        }
+        sequence = sequenceOf(receipt, who) + 1;
+        if (!Number.isSafeInteger(sequence)) { throw new Error('the pack receipt sequence is exhausted'); }
+        previousMarker = readMarker(actorId);
+        marker = nextMarker();
+        var inv = mp.get(actorId, 'inventory');
+        before = JSON.parse(JSON.stringify((inv && inv.entries) || []));
+      } catch (e) {
+        tell(0, '', e);
+        return { why: 'Your pack could not be read. Nothing was taken.' };
+      }
+      var out = cut(JSON.parse(JSON.stringify(before)));
+      if (typeof out === 'string') { return { why: out }; }
+      var row = { kind: kind, data: data, human: { desc: who.desc, profileId: who.profileId, life: who.life },
+                  sequence: sequence, marker: marker, previousMarker: previousMarker, taken: out.taken, at: Date.now() };
+      if (!validMarker(marker) || marker === previousMarker) {
+        return { why: 'The server could not identify that debit. Nothing was taken.' };
+      }
+      var rows = book();
+      rows.push(row);
+      if (!keep()) {
+        rows.splice(rows.indexOf(row), 1);
+        return { why: 'The server could not write that down. Nothing was taken.' };
+      }
+      if (!stillActive()) { return { line: '' }; }
+      try {
+        mp.compareAndSetInventoryAndProperty(actorId, { entries: before }, receipt, { entries: out.entries },
+          sequence, who.profileId, { name: markerField, expected: previousMarker, replacement: marker,
+                                   expectedLifeGeneration: who.life, expectedRuntimeIdentity: who.runtime });
+      } catch (e2) {
+        tell(0, '', e2);
+      }
+      try { return { line: settleOne(row) }; }
+      catch (e3) {
+        tell(0, '', e3);
+        return { line: '' };
+      }
+    }
+    function settle() {
+      if (!ready()) { return; }
+      var rows = book().slice();
+      for (var i = 0; i < rows.length; i++) {
+        var line = '';
+        try { line = settleOne(rows[i]); }
+        catch (e) { tell(0, '', e); }
+        if (line) { tell(rows[i].human.profileId, line); }
+      }
+    }
+    return { begin: begin, settle: settle, ready: ready };
+  }
+  // -- pack first (#4901), end --
 
   // ------------------------------------------------- the hold's drop box --
 
@@ -37234,7 +37477,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     if (unreadable || !state) { return { counts: { stalls: 0, pieces: 0 }, saved: false }; }
     var next = copy(state);
     var c = BOOK.release(next, who);
-    if (!c.stalls && !c.pieces) { return { counts: c, saved: true }; }
+    if (!c.stalls && !c.pieces && !c.owed) { return { counts: c, saved: true }; }
     return { counts: c, saved: commit(next) };
   }
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('stalls', release); }
@@ -37252,6 +37495,148 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   var counts = BOOK.countsOf(state);
   slog('ready:', Object.keys(stalls).length, 'stall(s),', counts.kept, 'kept,', counts.lines, 'line(s) laid out,',
        counts.out, 'piece(s) waiting for a drop box');
+  if (counts.pending || counts.owed) {
+    slog(counts.pending, 'take(s) out of a pack wait on its save,', counts.owed, 'price(s) are owed into a keeper\'s pack');
+  }
+
+  // -------------------------------------------------- the book's pack takes --
+
+  /*
+    The write a take out of a pack stands on (#5908): whole, the way the
+    property block's save(true) and the furniture register are, so the row
+    is on disk before the pack is written. A book that did not read at this
+    start is never written over.
+  */
+  function keepBook(next) {
+    if (unreadable || !state) { return false; }
+    try {
+      var text = BOOK.saveRegister(next);
+      fs.mkdirSync(path.dirname(FILE), { recursive: true });
+      mp.writeFileWhole(FILE, text);
+    } catch (e) {
+      slog('could not write', FILE + ' for a take out of a pack:', (e && e.message) || e);
+      return false;
+    }
+    state = next;
+    return true;
+  }
+
+  function onlineActorOf(pid) {
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    for (var i = 0; i < online.length; i++) {
+      var a = Number(online[i]) >>> 0;
+      if (profileOf(a) === pid) { return a; }
+    }
+    return 0;
+  }
+
+  /* A line to a person, from a take that landed or was let go without them asking. */
+  function tellStall(pid, line, err) {
+    if (err) { slog('a take out of a pack:', (err && err.message) || err); return; }
+    if (!line) { return; }
+    var tell = g.__thornswoodToProfile;
+    if (typeof tell === 'function') { try { tell(Number(pid), line); } catch (eSay) { slog('could not tell profile', pid, 'a line:', (eSay && eSay.message) || eSay); } }
+    var to = onlineActorOf(Number(pid));
+    if (to && sessions[to]) { show(to, Number(pid), line); }
+  }
+
+  /*
+    One take landed or let go: its row off the book, and what it did, in one
+    whole write. A lander answers { line, after }: line is for whoever's pack
+    it was, and after runs only once the write went through.
+  */
+  function commitPackDebit(land, row, paid) {
+    var next = copy(state);
+    next.debits = next.debits.filter(function (d) { return d.marker !== row.marker; });
+    var out = land(copy(row), paid, next) || {};
+    if (!keepBook(next)) { return ''; }
+    if (typeof out.after === 'function') { out.after(); }
+    return out.line || '';
+  }
+
+  /* A lay-out, once the pack is saved without the goods: onto the stall, or the hold's drop box when the stall will not take them. */
+  function landLay(row, landed, next) {
+    var d = row.data, piece = row.taken[0];
+    if (!landed) { return { line: 'Your pack was not saved with it out, so it is still in your pack and not on the stall.' }; }
+    try {
+      BOOK.lay(next, d.id, d.me, piece, d.price);
+      return { line: 'Laid out at ' + BOOK.priceWords(BOOK.priceOf(d.price)) + ' a piece.' };
+    } catch (e) {
+      BOOK.toBox(next, d.hold, piece, d.me, 'it could not go on the stall: ' + String((e && e.message) || e));
+      return { line: 'It could not go on the stall (' + String((e && e.message) || e) + '), so it is in the hold\'s drop box for you.', after: sendOut };
+    }
+  }
+
+  /* A sale, once the buyer's pack is saved with the price out and the goods in: the price owed to the keeper. Not saved: the goods back on the stall. */
+  function landBuy(row, landed, next) {
+    var d = row.data;
+    if (!landed) {
+      BOOK.putBack(next, d.id, d.hold, d.keeper, d.line, d.count);
+      return { line: 'Your pack was not saved with the sale, so nothing was bought and nothing was taken.', after: sendOut };
+    }
+    BOOK.owePrice(next, newId(), d.keeper, row.taken, '');
+    return {
+      line: 'Bought ' + d.what + '.',
+      after: function () {
+        tellStall(d.keeper.profile, d.keeperNote);
+        payOwed();
+      }
+    };
+  }
+
+  /* A take back, once the keeper's pack is saved with the goods. Not saved: back on the stall. */
+  function landBack(row, landed, next) {
+    var d = row.data;
+    if (landed) { return { line: 'Taken back.' }; }
+    BOOK.putBack(next, d.id, d.hold, d.keeper, d.line, d.count);
+    return { line: 'Your pack was not saved with it, so it is still on the stall.', after: sendOut };
+  }
+
+  /* A keeper's prices, once their pack is saved with them: off the book. Not saved: still owed. */
+  function landOwed(row, landed, next) {
+    if (!landed) { return { line: '' }; }
+    var paid = {};
+    row.data.ids.forEach(function (id) { paid[id] = true; });
+    next.owed = next.owed.filter(function (o) { return !paid[o.id]; });
+    return { line: row.data.lines.filter(Boolean).join(' ') };
+  }
+
+  var newId = require('crypto').randomUUID;
+  var packs = packFirst(mp, function () { return state.debits; }, function () { return keepBook(state); }, {
+    lay: landLay, buy: landBuy, back: landBack, owed: landOwed
+  }, tellStall, 'thornswoodStallDebit', commitPackDebit, newId, admitPackDebit);
+
+  /* Every price owed to a keeper in the world, into their pack, one take for each keeper. */
+  function payOwed() {
+    if (!packs.ready()) { return; }
+    var by = {};
+    state.owed.forEach(function (o) {
+      var k = String(o.to.profile);
+      (by[k] = by[k] || []).push(o);
+    });
+    Object.keys(by).forEach(function (k) {
+      var rows = by[k], to = rows[0].to;
+      var online = [];
+      try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+      var here = online.some(function (x) { return (Number(x) >>> 0) === to.actor; });
+      if (!here || profileOf(to.actor) !== to.profile) { return; }
+      var pieces = [];
+      rows.forEach(function (o) { pieces = pieces.concat(copy(o.entries)); });
+      var r = packs.begin(to.actor, giveCut(pieces), 'owed', {
+        ids: rows.map(function (o) { return o.id; }),
+        lines: rows.map(function (o) { return o.line; })
+      });
+      if (r.line) { tellStall(to.profile, r.line); }
+    });
+  }
+
+  function packTick() {
+    packs.settle();
+    payOwed();
+  }
+  if (g.__thornswoodStallPackTimer) { try { clearInterval(g.__thornswoodStallPackTimer); } catch (e) { slog('the old stall pack timer would not stop:', e); } }
+  g.__thornswoodStallPackTimer = setInterval(guard('stallPackTick', packTick), 1000);
 
   // ------------------------------------------------------------ the panel --
 
@@ -37332,78 +37717,63 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     var id = sessions[actorId].id, me = partyOf(actorId);
     if (!BOOK.keeps(state, id, me)) { throw new Error('This stall is not yours.'); }
     var price = priceFor(w.price);
-    var piece = packTake(actorId, w.base, w.nth, w.count);
-    try { change(function (next) { BOOK.lay(next, id, me, piece, price); }); }
-    catch (e) {
-      try { packGive(actorId, [piece]); } catch (eBack) {
-        slog('could not lay out', JSON.stringify(piece), 'and could not put it back in the pack:', (eBack && eBack.message) || eBack);
-        throw new Error('It could not be laid out, and it could not be put back in your pack. Say so in the dev channel.');
-      }
-      throw e;
-    }
-    return 'Laid out at ' + BOOK.priceWords(BOOK.priceOf(price)) + ' a piece.';
+    // What the pack or the stall would refuse is refused before the pack is touched.
+    var probe = layCut(w.base, w.nth, w.count)(entriesOf(actorId));
+    if (typeof probe === 'string') { throw new Error(probe); }
+    BOOK.lay(copy(state), id, me, probe.taken[0], price);
+    // Onto the stall only once the pack is saved without it (#5908): landLay.
+    var b = packs.begin(actorId, layCut(w.base, w.nth, w.count), 'lay', { id: id, hold: stalls[id].hold, me: me, price: price });
+    if (b.why) { throw new Error(b.why); }
+    return b.line || 'It goes on the stall once your pack is saved, in a moment.';
+  }
+
+  /*
+    A line's count off the stall in the same write as the debit row that
+    puts its pieces into a pack (#5908), so nobody else can buy or take what
+    is on its way. Answers what begin answered.
+  */
+  function offTheStall(actorId, id, takeOff, cut, kind, data) {
+    var held = state;
+    state = copy(state);
+    var off = takeOff(state);
+    data.line = off.line;
+    var b = packs.begin(actorId, cut(off), kind, data);
+    if (b.why) { state = held; }
+    return b;
   }
 
   function takeBack(w, actorId) {
     var id = sessions[actorId].id, me = partyOf(actorId);
-    var off = change(function (next) { return BOOK.takeBack(next, id, me, w.line, w.count); });
-    try { packGive(actorId, [off.piece]); } catch (e) {
-      change(function (next) { BOOK.restoreLine(next, id, off.line); });
-      throw new Error('It could not be put in your pack, so it stays on the stall.');
-    }
-    return 'Taken back.';
+    var b = offTheStall(actorId, id, function (next) { return BOOK.takeBack(next, id, me, w.line, w.count); },
+                        function (off) { return giveCut([off.piece]); },
+                        'back', { id: id, hold: stalls[id].hold, keeper: me, count: w.count });
+    if (b.why) { throw new Error(b.why); }
+    return b.line || 'It goes into your pack once your pack is saved, in a moment.';
   }
 
   /*
     A sale. The keeper must be at the stall (Patrick, 22 Oct: a stall sells
-    only while its keeper is there). The price comes out of the buyer's
-    pack, the book is written, the goods go to the buyer and the price to
-    the keeper standing there.
+    only while its keeper is there). The goods come off the line in the same
+    write as the sale's debit row, and the buyer's pack is written once, the
+    price out and the goods in (#5908). Once the engine says it was saved
+    that way the price is owed to the keeper, in the book, and paid into
+    their pack the same way; a pack that was not saved puts the goods back.
   */
   function buy(w, actorId) {
     var id = sessions[actorId].id, me = partyOf(actorId);
     if (BOOK.keeps(state, id, me)) { throw new Error('It is your own stall.'); }
     if (!keeperHere(id)) { throw new Error('The keeper is not at the stall, so nothing is sold.'); }
-    var probe = copy(state);
-    var sale = BOOK.sell(probe, id, w.line, w.count);
-    var base = sale.cost.gold ? BOOK.GOLD_BASE : sale.cost.goods.base;
-    var owed = sale.cost.gold || sale.cost.goods.count;
-    var paid = packPay(actorId, base, owed);
-    if (!paid) {
-      throw new Error(sale.cost.gold ? 'You do not carry ' + owed + ' gold.' : 'You do not carry ' + owed + ' ' + sale.cost.goods.name + '.');
-    }
-    var done = null;
-    try { done = change(function (next) { return BOOK.sell(next, id, w.line, w.count); }); }
-    catch (e) { packGive(actorId, paid); throw e; }
-    // The keeper is paid before the piece moves, so a pack that will not take
-    // the price undoes the whole sale and nothing is lost.
-    try { packGive(done.keeper.actor, paid); }
-    catch (ePay) {
-      change(function (next) { BOOK.restoreLine(next, id, done.line); });
-      packGive(actorId, paid);
-      throw new Error('The keeper\'s pack could not take the price, so nothing was sold.');
-    }
-    var whatName = itemName(done.piece);
-    var boxed = false;
-    try { packGive(actorId, [done.piece]); }
-    catch (eGive) {
-      // Paid for and the keeper paid: it waits in the hold's drop box for the buyer.
-      change(function (next) { BOOK.toBox(next, stalls[id].hold, done.piece, me, 'bought at a stall, and your pack would not take it'); });
-      sendOut();
-      boxed = true;
-    }
-    var keeperNote = (w.count > 1 ? w.count + ' ' : '') + whatName + ' sold for ' + (sale.cost.gold ? owed + ' gold.' : owed + ' ' + sale.cost.goods.name + '.');
-    // Told in their chat (stalls.md, Buying): an ordinary line to their
-    // profile. __thornswoodSayLine is the menu page's data line, which the
-    // chat page reads as data and never draws, so a sentence sent that way
-    // reached nobody (#5473).
-    var tell = g.__thornswoodToProfile;
-    if (typeof tell === 'function') { try { tell(done.keeper.profile, keeperNote); } catch (eSay) { } }
-    if (sessions[done.keeper.actor] && sessions[done.keeper.actor].id === id) {
-      show(done.keeper.actor, done.keeper.profile, keeperNote);
-    }
-    if (boxed) { return 'Bought ' + (w.count > 1 ? w.count + ' ' : '') + whatName + '. Your pack would not take it, so it is in this hold\'s drop box for you.'; }
-    return 'Bought ' + (w.count > 1 ? w.count + ' ' : '') + whatName + '.';
+    var probe = BOOK.sell(copy(state), id, w.line, w.count);
+    var base = probe.cost.gold ? BOOK.GOLD_BASE : probe.cost.goods.base;
+    var owed = probe.cost.gold || probe.cost.goods.count;
+    var short = probe.cost.gold ? 'You do not carry ' + owed + ' gold.' : 'You do not carry ' + owed + ' ' + probe.cost.goods.name + '.';
+    var what = (w.count > 1 ? w.count + ' ' : '') + itemName(probe.piece);
+    var keeperNote = what + ' sold for ' + (probe.cost.gold ? owed + ' gold.' : owed + ' ' + probe.cost.goods.name + '.');
+    var b = offTheStall(actorId, id, function (next) { return BOOK.sell(next, id, w.line, w.count); },
+                        function (off) { return buyCut(base, owed, off.piece, short); },
+                        'buy', { id: id, hold: stalls[id].hold, keeper: probe.keeper, count: w.count, what: what, keeperNote: keeperNote });
+    if (b.why) { throw new Error(b.why); }
+    return b.line || 'You buy ' + what + '. It goes into your pack once your pack is saved, in a moment.';
   }
 
   function endBy(actorId, profileId, cmd) {
