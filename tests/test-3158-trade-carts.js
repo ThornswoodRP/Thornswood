@@ -196,6 +196,8 @@ try {
       require: require, Buffer: Buffer, JSON: JSON, Math: Math,
       Date: { now: function () { return clock.now; } },
       setTimeout: function () { return 1; }, clearTimeout: function () { },
+      // A load takes out of the pack through packFirst (#5908); the harness settles by hand.
+      setInterval: function () { return 1; }, clearInterval: function () { },
       log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
       kindIsContainer: function (desc) { return desc === 'container'; },
       __thornswoodIsStaff: function (pid) { return pid === 5005; },
@@ -214,6 +216,30 @@ try {
         makeProperty: function () { }
       }
     };
+    // The engine's inventory receipts, with a save that keeps up with every write (#5908).
+    box.mp = require('./fixtures/pack-first').receipts(box.mp);
+    box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
+    /*
+      opt.held: the packs as the engine last saved them, kept across a
+      restart (#5908). Each pack's save is held back until savePack, and a
+      restart starts the block again over the saved packs, their receipts
+      and their load markers, as the engine keeps them together.
+    */
+    const held = opt.held || null;
+    if (held) {
+      const liveReceipt = box.mp.getInventoryReceipt;
+      [ACT.a, ACT.b, ACT.staff].forEach(function (id) {
+        box.mp.getDescFromId(id);   // the engine finds a character by its desc after a restart
+        const was = held[id];
+        if (!was) { held[id] = { inv: JSON.parse(JSON.stringify(store[id].inventory)), receipt: 'null', marker: null }; return; }
+        put(id, 'inventory', was.inv);
+        if (was.receipt !== 'null') {
+          box.mp.compareAndSetInventoryAndProperty(id, was.inv, 'null', was.inv, JSON.parse(was.receipt).sequence, PID[id],
+            { name: 'thornswoodCargoDebit', expected: null, replacement: was.marker, expectedLifeGeneration: 0, expectedRuntimeIdentity: '123' });
+        }
+      });
+      box.mp.getSavedInventoryReceipt = function (id) { return held[id] ? held[id].receipt : liveReceipt(id); };
+    }
     box.globalThis = box;
     vm.createContext(box);
     const back = process.cwd();
@@ -229,7 +255,16 @@ try {
       view: function (actor) { return (store[actor] || {}).thornswoodCartView; },
       pack: function (actor) { return store[actor].inventory.entries; },
       at: function (actor, pos) { store[actor].pos = pos; },
-      disk: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'private', 'trade-carts.json'), 'utf8')); }
+      disk: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'private', 'trade-carts.json'), 'utf8')); },
+      loads: function () {
+        try { return JSON.parse(fs.readFileSync(path.join(dir, 'private', 'cargo-pack-debits.json'), 'utf8')).debits; }
+        catch (e) { return []; }
+      },
+      settle: function () { process.chdir(dir); try { box.__thornswoodCargoHands.settleLoads(); } finally { process.chdir(back); } },
+      savePack: function (id) {
+        held[id] = { inv: JSON.parse(JSON.stringify(store[id].inventory)), receipt: box.mp.getInventoryReceipt(id),
+                     marker: box.mp.get(id, 'thornswoodCargoDebit') };
+      }
     };
   }
   function server(name, register) {
@@ -257,8 +292,11 @@ try {
   yes('W3 coin is refused before the pack is touched (' + w.view(ACT.a).note + ')', /Coin is not cargo/.test(w.view(ACT.a).note) && JSON.stringify(w.pack(ACT.a)) === before);
   w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' 0 10 ' + ACT.b.toString(16));
   const line1 = w.disk().cargo.holds['cart-1'].lines['1'];
-  yes('W4 a load: ten out of the pack and on the cart for Onund, through a debit receipt, on disk', count(w.pack(ACT.a), IRON) === 30 &&
-      line1.aboard === 10 && line1.for.actor === ACT.b && line1.by.profile === 5001 && /^cart-debit:/.test(line1.receipt));
+  const loadBook = JSON.parse(fs.readFileSync(path.join(d1, 'private', 'cargo-pack-debits.json'), 'utf8'));
+  // The load lands once the pack is saved (#5908): the debit's marker is its receipt, and the debit is crossed off.
+  yes('W4 a load: ten out of the pack and on the cart for Onund, through the debit\'s receipt, on disk', count(w.pack(ACT.a), IRON) === 30 &&
+      line1.aboard === 10 && line1.for.actor === ACT.b && line1.by.profile === 5001 && /^pack:[0-9a-f-]{36}$/.test(line1.receipt) &&
+      loadBook.v === 1 && loadBook.debits.length === 0);
   w.press(ACT.b, CRATE.whiterun);
   w.say(ACT.b, '/cart drive cart-1 riften');
   yes('W5 somebody with nothing on it does not drive it off', /goods of their own/.test(w.view(ACT.b).note) && !w.disk().cargo.holds['cart-1'].sailing);
@@ -354,6 +392,58 @@ try {
   const all = w.logged.concat(off.logged).join('\n');
   yes('W31 the log never says a form id or a profile id', [ACT.a, ACT.b, ACT.staff].every(function (n) { return all.indexOf(n.toString(16)) < 0 && all.indexOf(String(n)) < 0; }) &&
       ['5001', '5002', '5005'].every(function (p) { return all.indexOf(p) < 0; }));
+
+  // ================================================================== C
+  /*
+    A CRASH MID-LOAD (#5908). A load came out of the pack with a plain
+    write and went aboard at once, so a server that stopped before the pack
+    was saved came back with the goods in the pack and on the cart. Now the
+    load takes through packFirst: here each pack's save is held back, and a
+    restart starts the block again over the saved packs.
+  */
+  function aboard(world, base) {
+    const lines = world.disk().cargo.holds['cart-1'].lines;
+    return Object.keys(lines).reduce(function (n, k) { return n + (lines[k].entry.baseId === base ? lines[k].aboard : 0); }, 0);
+  }
+  function loaded(name) {
+    const dir = server(name, text), held = {};
+    const c = start(dir, { held: held });
+    c.press(ACT.a, CRATE.whiterun);
+    c.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
+    return { dir: dir, held: held, c: c };
+  }
+  {
+    const x = loaded('crash-before-save');
+    yes('C1 a load leaves the live pack and waits on the pack\'s save, not aboard (' + x.c.view(ACT.a).note + ')',
+        count(x.c.pack(ACT.a), IRON) === 30 && aboard(x.c, IRON) === 0 && x.c.loads().length === 1);
+    x.c.say(ACT.a, '/cart drive cart-1 riften');
+    yes('C2 a cart with a load waiting does not leave', /still being loaded/.test(x.c.view(ACT.a).note) &&
+        !x.c.disk().cargo.holds['cart-1'].sailing);
+    const r = start(x.dir, { held: x.held });
+    r.settle();
+    yes('C3 a restart before the pack is saved finds the ten in the pack and none aboard, and the load let go',
+        count(r.pack(ACT.a), IRON) === 40 && aboard(r, IRON) === 0 && r.loads().length === 0);
+  }
+  {
+    const x = loaded('crash-after-save');
+    x.c.savePack(ACT.a);
+    const r = start(x.dir, { held: x.held });
+    r.settle(); r.settle();
+    const r2 = start(x.dir, { held: x.held });
+    r2.settle();
+    yes('C4 a restart after the pack is saved finds the ten aboard, once, and out of the pack',
+        count(r2.pack(ACT.a), IRON) === 30 && aboard(r2, IRON) === 10 && r2.loads().length === 0);
+  }
+  {
+    const x = loaded('no-crash');
+    x.c.settle();
+    const before = aboard(x.c, IRON);
+    x.c.savePack(ACT.a);
+    x.c.settle(); x.c.settle();
+    yes('C5 with no restart it goes aboard only once the pack is saved, and then once (' + before + ' before, ' + aboard(x.c, IRON) + ' after)',
+        before === 0 && aboard(x.c, IRON) === 10 && count(x.c.pack(ACT.a), IRON) === 30 && x.c.loads().length === 0);
+    yes('C6 and the loader is told it is aboard', x.c.told.some(function (t) { return t.pid === 5001 && /is aboard/.test(t.text); }));
+  }
 
   // ================================================================== R
   const onAct = gm.slice(gm.indexOf("mp.onActivate = guard('onActivate'"), gm.indexOf('const shut = benchGate(casterRefrId, baseDesc);'));

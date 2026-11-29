@@ -88,6 +88,10 @@ const w = standIn.world({
     'private/market-stalls.json': BOOK.saveRegister(before)
   }
 });
+// What a stall takes out of a pack is an engine transaction since #5908, which takes only item records.
+w.record(SWORD.toString(16) + ':Skyrim.esm', 'WEAP', { editorId: 'IronSword' });
+w.record(INGOT.toString(16) + ':Skyrim.esm', 'MISC', { editorId: 'IngotIron' });
+w.record(SALT.toString(16) + ':Skyrim.esm', 'INGR', { editorId: 'SaltPile' });
 
 const CITY = ROW.world;
 function at(dx) { return [ROW.pos[0] + dx, ROW.pos[1], ROW.pos[2]]; }
@@ -103,6 +107,8 @@ w.person(DAGNY_ID, { profileId: 1003, name: 'Dagny', town: 'whiterun', cell: CIT
 const EVERYONE = [ALICE, BOB, HROKI, SAM];
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
+// Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
+if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
 EVERYONE.forEach(w.arrive);
 w.run(30000);
@@ -210,6 +216,8 @@ yes('F2 she takes the sword back into her pack (' + v.said + ')', count(ALICE, S
 const kept = JSON.stringify(book());
 const r = w.restart();
 yes('G1 the server restarts', r.loaded);
+// A restarted gamemode asks the inventory reservation again (#5908).
+if (r.loaded) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 EVERYONE.forEach(w.arrive);
 w.run(30000);
 v = stall(BOB, 'open ' + HERS);

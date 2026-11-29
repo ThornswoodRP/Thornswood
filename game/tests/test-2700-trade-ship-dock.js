@@ -208,6 +208,7 @@ try {
       require: require, Buffer: Buffer, JSON: JSON, Math: Math,
       Date: { now: function () { return clock.now; } },
       setTimeout: function (fn, ms) { const t = { fn: fn, ms: ms, live: true }; timers.push(t); return t; },
+      setInterval: function () { return 1; }, clearInterval: function () { },   // packFirst's settle, run by hand (#5908)
       clearTimeout: function (t) { if (t) { t.live = false; } },
       log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
       kindIsContainer: function (desc) { return desc === 'container'; },
@@ -229,6 +230,8 @@ try {
     };
     if (opt.company !== false) { box.__thornswoodCompany = companyRule(opt.calls); }
     if (opt.property) { box.__thornswoodProperty = opt.property; }
+    // A load takes out of the pack through packFirst, with the engine's receipts (#5908).
+    if (box.mp) { box.mp = require('../../tests/fixtures/pack-first').receipts(box.mp); box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit }; }
     box.globalThis = box;
     vm.createContext(box);
     const back = process.cwd();
@@ -269,8 +272,8 @@ try {
   yes('W3 coin is refused before the pack is touched (' + w.view(ACT.a).note + ')', /Coin is not cargo/.test(w.view(ACT.a).note) && JSON.stringify(w.pack(ACT.a)) === before);
   w.say(ACT.a, '/ship load ship-1 5ace4%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
   const line1 = w.disk().cargo.holds['ship-1'].lines['1'];
-  yes('W4 a load: ten out of the pack and aboard for Onund, through a debit receipt, on disk', count(w.pack(ACT.a), IRON) === 30 && line1.aboard === 10 &&
-      line1.for.actor === ACT.b && line1.by.profile === 5001 && /^debit:/.test(line1.receipt));
+  yes('W4 a load: ten out of the pack and aboard for Onund, through its debit\'s receipt (#5908), on disk', count(w.pack(ACT.a), IRON) === 30 && line1.aboard === 10 &&
+      line1.for.actor === ACT.b && line1.by.profile === 5001 && /^pack:[0-9a-f-]{36}$/.test(line1.receipt));
   yes('W5 the charter was asked once a load, as mayCharter(who, terms)', calls2.length >= 1 && JSON.stringify(calls2[calls2.length - 1].who) === '{"company":true,"staff":false}');
   w.say(ACT.a, '/ship load ship-1 34cdf%3ASkyrim.esm 0 1 ' + ACT.a.toString(16));
   yes('W6 every field of a stack goes aboard with it', w.disk().cargo.holds['ship-1'].lines['2'].entry.health === 1.2);

@@ -28,7 +28,8 @@ function receipts(mp) {
   const markers = new Map();
   const get = mp.get.bind(mp);
   mp.get = function (id, key) {
-    return key === 'thornswoodPropertyDebit' || key === 'thornswoodFurnitureDebit'
+    // Every block's pack first marker: property, furniture, cargo loads, stalls (#4901, #5908).
+    return /^thornswood[A-Za-z]+Debit$/.test(String(key))
       ? markers.get(id + ':' + key) ?? null : get(id, key);
   };
   if (typeof mp.makeProperty !== 'function') { mp.makeProperty = function () {}; }
