@@ -128,6 +128,8 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"wait","for":"shut","menus":["InventoryMenu"]}` | none of those menus is open. |
 | `{"do":"wait","for":"crosshair","what":"bed"}` | a bed is under the crosshair, so the game shows its prompt. |
 | `{"do":"face","what":"vein","other":true}` | as a face step, passing over every reference an earlier face step stood before: the second spell of mining needs a seam the first did not empty. |
+| `{"do":"face","what":"forge"}` | as a face step, before the nearest furniture in the cell whose name holds "forge". |
+| `{"do":"face","what":"board"}` | as a face step, before the nearest notice board within 4000 units: the server's own reference of the content plugin's board (`BOARD_BASE_DESC` in the gamemode), which stands in the open and may be in the cell beside the character's, so it is looked for around the character and not in its cell. |
 | `{"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}` | the character stands 100 units out from the carriage or ferry driver whose placed reference that is, on the side it was on, turned to him and looking level. He is named by his reference because a driver stands outside, where the nearest person is as likely a guard. A driver not loaded near the character, or one `thornswood-front.js` does not take for a driver (its `isRideDriverRef`, the rule E on a driver goes by), fails the step. |
 | `{"do":"wait","for":"crosshair","what":"driver"}` | a driver is under the crosshair. |
 | `{"do":"wait","for":"running","ms":10000}` | the game kept sending updates for that long with no gap of a second, so the world was not paused (a menu that should leave the world running, #6408). |
@@ -295,3 +297,15 @@ acceptance needs an appropriate view or another observer. This fixture does not 
 phase needs a safe before/after Body Rest observation for the same character
 and session over the existing ten-minute recovery acceptance interval; it
 must not replace missing furniture events with a manufactured rest report.
+
+## A picture of the launcher's Scan
+
+A steps file with `"scanShot": true` beside its steps asks the runner for a
+picture of the launcher's Diagnostics page after a Scan, before Play
+(`news-pictures.json`, for the wipe news of 29 Nov). The runner presses
+Diagnostics, then Scan, waits for the launcher's "Scan finished." line in
+launcher.log, which it writes after painting the card, and saves
+`launcher-scan.png`. Then it goes back to the Play page and presses Play.
+When the picture cannot be taken the run says why and goes on to Play. The
+page can show folder paths, which carry the PC's user name, so the picture is
+read before it goes anywhere.
