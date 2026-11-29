@@ -177,7 +177,7 @@ Staff.
 | `/unsilence <person>` | Lets them speak again |
 | `/kick <person> [why]` | Tells them, then ends their session four seconds later |
 
-Freezes and timed silences are saved before a command reports success. A restart does not renew a silence: its original deadline still applies. A profile number works for `/unfreeze` and `/unsilence` while that person is offline; you cannot release your own restraint.
+A freeze and a silence are on the person, not only the character staff named (#4640). A silence covers every character of their account on this server. While one of their characters is frozen, any other character of theirs that comes into the world has its session ended with a line telling them to come back on the frozen one and wait. `/unfreeze` or `/unsilence` on any of their characters lifts it, and nobody can lift one on themselves from another of their own characters. Freezes and timed silences are saved before a command reports success. A restart does not renew a silence: its original deadline still applies. A profile number works for `/unfreeze` and `/unsilence` while that person is offline; you cannot release your own restraint.
 
 Moving a frozen character with `/bring` or `/tp` saves the new frozen position. If a move or its save cannot be confirmed, staff are told it may already have happened. Only that character's session is ended and its next login is refused until staff repair the storage problem and explicitly `/unfreeze <profile>`. The server does not retry the move or return them to the old position.
 

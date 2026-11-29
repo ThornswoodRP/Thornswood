@@ -1,0 +1,122 @@
+# Starts promote-main.yml for a build once the box runs it on Dev, so every
+# Dev release waits for Patrick's approval on Main without anybody starting it.
+#
+# WHY. Main releases without anybody asking for each one (Patrick, 31 Oct to
+# 2 Nov 2026): his approval on the Main environment is the only step that
+# waits for a person. But promote-main.yml starts only by hand, so a build
+# reached main only when a session or Bramble remembered to start it. On
+# 29 Nov 2026 build-1.3.144 was promoted at 10:55 AM MT, build-1.3.146 ran on
+# Dev at 11:08 AM with the fix a tester was waiting for, and no promotion
+# was started for it until somebody asked an hour later.
+#
+# WHEN. The box deploy agent marks a Deployment to Dev a success once the dev
+# server runs the Release (docs/DEPLOY-AGENT.md). That status starts this,
+# when the Deployment's payload names a build Release (GitHub's own
+# Deployments for a job waiting on an environment have no payload). It starts
+# promote-main.yml on main with the Release's tag, which holds the tag to a
+# Release dev ran and then waits for Patrick as when it is started by hand.
+# The run is a workflow_dispatch on main, the only kind the agent applies
+# (tools/DeployAgent/Agent.cs, NotApproved). The run's own token may start
+# one: GitHub starts no run for an event that token makes, except
+# workflow_dispatch and repository_dispatch.
+#
+# WHAT IT LEAVES. Nothing is started when Main already runs this build or a
+# newer one, when a promotion of a newer build is waiting or running, or when
+# a run for this build was started before, whatever it ended in, so a
+# promotion Patrick rejected is not asked again. A promotion this workflow
+# started for an older build that still waits for his approval is cancelled,
+# so he is asked once, for the newest build; nothing of it ran but its
+# check. A promotion somebody started by hand is never cancelled: it may be
+# main going back to an older build on purpose (promote-main.yml's header).
+#
+# The run's own token. It runs no action and checks nothing out.
+name: Promote what Dev runs
+run-name: Promote what Dev runs now
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-on-dev
+  cancel-in-progress: false
+
+jobs:
+  start:
+    name: Start the promotion to main
+    if: >-
+      ${{ github.event.deployment_status.state == 'success' &&
+          github.event.deployment.environment == 'Dev' &&
+          github.event.deployment.payload.release != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      deployments: read
+    steps:
+      - name: Start promote-main.yml for the Release Dev runs
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          function Stop-Start([string]$why) { Write-Host "::error title=Not started::$why"; exit 1 }
+          function Leave([string]$why) { Write-Host $why; Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $why; exit 0 }
+          function Version-Of([string]$tag) {
+            if ($tag -match '^build-(\d+)\.(\d+)\.(\d+)$') { return [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])" }
+            return $null
+          }
+          function Release-Of($d) {
+            $p = $d.payload
+            if ($p -is [string]) { try { $p = $p | ConvertFrom-Json } catch { return '' } }
+            if ($null -eq $p -or -not $p.PSObject.Properties['release']) { return '' }
+            return [string]$p.release
+          }
+          $repo = $env:GITHUB_REPOSITORY
+
+          # The Release's tag, from the Deployment in the event file, never
+          # pasted into this script's text.
+          $event = Get-Content -Raw -LiteralPath $env:GITHUB_EVENT_PATH | ConvertFrom-Json
+          $tag = Release-Of $event.deployment
+          $version = Version-Of $tag
+          if ($null -eq $version -or $tag -notmatch '^build-1\.3\.\d{1,5}$') { Leave "Dev runs $tag, which is no build-1.3.<n> Release, so no promotion is started." }
+
+          # What Main runs: its newest Deployment of a Release that ended in success.
+          $raw = gh api "repos/$repo/deployments?environment=Main&per_page=30"
+          if ($LASTEXITCODE -ne 0) { Stop-Start 'the Deployments to Main could not be read' }
+          foreach ($d in @(($raw -join "`n") | ConvertFrom-Json)) {
+            $main = Release-Of $d
+            if (-not $main) { continue }
+            $st = gh api "repos/$repo/deployments/$($d.id)/statuses?per_page=1"
+            if ($LASTEXITCODE -ne 0) { Stop-Start "the statuses of Deployment $($d.id) could not be read" }
+            $last = @(($st -join "`n") | ConvertFrom-Json)
+            if ($last.Count -eq 0 -or $last[0].state -ne 'success') { continue }
+            $mv = Version-Of $main
+            if ($null -ne $mv -and $mv -ge $version) { Leave "Main runs $main already, so $tag is not promoted." }
+            break
+          }
+
+          # The promotions started before.
+          $raw = gh api "repos/$repo/actions/workflows/promote-main.yml/runs?per_page=50"
+          if ($LASTEXITCODE -ne 0) { Stop-Start 'the runs of promote-main.yml could not be read' }
+          $older = @()
+          foreach ($r in @((($raw -join "`n") | ConvertFrom-Json).workflow_runs)) {
+            if ([string]$r.display_title -notmatch '^Promote (\S+) to main$') { continue }
+            $rtag = $Matches[1]
+            if ($rtag -eq $tag) { Leave "A promotion of $tag was started before (run $($r.id), $($r.status) $($r.conclusion)): $($r.html_url)" }
+            if ($r.status -eq 'completed') { continue }
+            $rv = Version-Of $rtag
+            if ($null -ne $rv -and $rv -gt $version) { Leave "A promotion of the newer $rtag is $($r.status) (run $($r.id)), so $tag is not promoted." }
+            if ($r.status -eq 'waiting' -and $r.triggering_actor.login -eq 'github-actions[bot]') { $older += $r }
+          }
+
+          foreach ($r in $older) {
+            gh api -X POST "repos/$repo/actions/runs/$($r.id)/cancel" | Out-Null
+            if ($LASTEXITCODE -ne 0) { Stop-Start "the waiting promotion run $($r.id) could not be cancelled" }
+            Write-Host "Cancelled run $($r.id), $($r.display_title), which waited for approval: $tag is newer."
+          }
+
+          gh api -X POST "repos/$repo/actions/workflows/promote-main.yml/dispatches" -f ref=main -f "inputs[tag]=$tag" | Out-Null
+          if ($LASTEXITCODE -ne 0) { Stop-Start "promote-main.yml could not be started for $tag" }
+          Leave "Started promote-main.yml for **$tag**, which Dev runs now. It goes on the live server once Patrick approves that run."
