@@ -520,7 +520,11 @@ it. This is how the team posts a changelog, a flyer with its text or a
 pinned guide without pasting it by hand. Labelled `notice: discord`
 instead, the body's first line is `Where:` and the link of a channel or forum
 post of the server (right click, Copy Link), and the notice goes there: a
-flyer's text goes in the post the flyer is in.
+flyer's text goes in the post the flyer is in. Labelled `notice: event`,
+the body's first four lines are `Name:`, `Starts:` and `Ends:` (times with
+their offset, like `2026-11-29T14:00-07:00`) and `Where:`, and the rest is
+what the event says: the bot makes it a Discord Event, which shows at the top
+of the server with a countdown.
 
 Three staff channels of before (dev notes, deploys and reports) are gone, and
 like the old bug forum the builder keeps their names so that a prune cannot

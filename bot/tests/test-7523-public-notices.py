@@ -154,6 +154,34 @@ _s, _b, refused = run(state, w, {14: issue(14, 'Where: https://example.com/chann
                                            labels=('notice: discord',))})
 yes('a link that is not Discord\'s is refused', refused == [14])
 
+# ---- events ----------------------------------------------------------------
+def at(t):
+    return time.strftime('%Y-%m-%dT%H:%M:%S+00:00', time.gmtime(t))
+
+
+ev = 'Name: The wipe\nStarts: %s\nEnds: %s\nWhere: The Main and Dev servers\nEverybody starts fresh.' % (
+    at(NOW + 3600), at(NOW + 7200))
+state, w = {}, World()
+said, _b, _r = run(state, w, {15: issue(15, ev, labels=('notice: event',))})
+yes('"notice: event" makes an event with its name, times, place and words',
+    said == [15] and w.sent == [('event', ('event', {
+        'name': 'The wipe', 'start': NOW + 3600, 'end': NOW + 7200,
+        'where': 'The Main and Dev servers', 'description': 'Everybody starts fresh.'}))]
+    and "the server's Events" in w.comments[0][1])
+_s, back, _r = run(state, w, {}, {15: issue(15, ev, labels=('notice: event',))})
+yes('and take back deletes it', w.deleted == [('event', 1001)])
+for what, body, word in [
+        ('a missing line', 'Name: x\nStarts: %s\nWhere: y' % at(NOW + 60), 'Ends:'),
+        ('a time without its offset', ev.replace(at(NOW + 3600), '2027-01-01T14:00'), 'offset'),
+        ('a start in the past', ev.replace(at(NOW + 3600), at(NOW - 60)), 'past'),
+        ('an end before the start', ev.replace(at(NOW + 7200), at(NOW + 1800)), 'ends before')]:
+    state, w = {}, World()
+    _s, _b, refused = run(state, w, {16: issue(16, body, labels=('notice: event',))})
+    yes('an event with %s is refused' % what, refused == [16] and word in w.comments[0][1] and not w.sent)
+state, w = {}, World()
+_s, _b, refused = run(state, w, {17: issue(17, ev, labels=('notice: event', 'notice: pin'))})
+yes('an event cannot be pinned', refused == [17])
+
 # ---- pin -------------------------------------------------------------------
 state, w = {}, World()
 run(state, w, {10: issue(10, 'Where things are posted\nOne.<!-- not a split -->\n<!-- next message -->\nTwo.',

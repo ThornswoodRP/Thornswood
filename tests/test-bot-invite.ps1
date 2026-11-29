@@ -79,7 +79,7 @@ $Documented = @{
 $Intended = @('MANAGE_CHANNELS', 'VIEW_CHANNEL', 'SEND_MESSAGES', 'ATTACH_FILES',
               'READ_MESSAGE_HISTORY', 'MANAGE_ROLES', 'MANAGE_THREADS',
               'CREATE_PUBLIC_THREADS', 'CREATE_PRIVATE_THREADS',
-              'SEND_MESSAGES_IN_THREADS', 'PIN_MESSAGES')
+              'SEND_MESSAGES_IN_THREADS', 'PIN_MESSAGES', 'MANAGE_EVENTS')
 
 $py = (Get-Command python -EA SilentlyContinue).Source
 if (-not $py) { $py = (Get-Command py -EA SilentlyContinue).Source }
@@ -151,8 +151,9 @@ try {
     # session thread under #test-tasks (bot.py, the live smoke section). It
     # took the number from 361045789712 to 395405528080. PIN_MESSAGES joined
     # on 29 Nov 2026 for the notices the team pins in #updates and
-    # #announcements (bot_public_notices.py, #7523). MANAGE_MESSAGES stays out.
-    Yes ('  and it is the sum of those bits, {0}' -f $sum) ($n -eq $sum -and $n -eq [UInt64]2252195219213328)
+    # #announcements, and MANAGE_EVENTS for the events made from the board
+    # (bot_public_notices.py, #7523). MANAGE_MESSAGES stays out.
+    Yes ('  and it is the sum of those bits, {0}' -f $sum) ($n -eq $sum -and $n -eq [UInt64]2252203809147920)
 
     # ---- 4. the builder's names are the page's names ------------------------
     Yes ('RUN_BITS in the builder names {0} bits' -f $pairs.Count) ($pairs.Count -eq $Intended.Count)

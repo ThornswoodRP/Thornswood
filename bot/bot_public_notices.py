@@ -4,6 +4,7 @@ Notices from the board in #updates and #announcements (#7523).
 Part of the bot: bot.py loads it (#5357).
 """
 import asyncio
+import datetime
 import io
 import os
 import re
@@ -51,7 +52,22 @@ PUBLIC_NOTICE_LABELS = (
     ('notice: updates', 'updates'),
     ('notice: announcements', 'announcements'),
     ('notice: discord', 'link'),
+    ('notice: event', 'event'),
 )
+# "notice: event" makes a Discord Event instead of a message (Patrick's A on
+# q-discord-events, 29 Nov 2026): it shows at the top of the server with a
+# countdown and an Interested count. Its body is four lines, then what the
+# event's page says:
+#     Name: The wipe
+#     Starts: 2026-11-29T14:00-07:00
+#     Ends: 2026-11-29T16:00-07:00
+#     Where: The Main and Dev servers
+# Times are ISO 8601 with their offset, so nobody's clock is guessed at.
+# "notice: take back" deletes the event.
+EVENT_FIELDS = ('Name', 'Starts', 'Ends', 'Where')
+EVENT_DESCRIPTION_MAX = 1000
+EVENT_NAME_MAX = 100
+EVENT_WHERE_MAX = 100
 # "notice: discord" posts where the body's first line points, a channel or a
 # forum post of this server by its link (right click, Copy Link):
 #     Where: https://discord.com/channels/<server>/<channel or post>
@@ -134,8 +150,53 @@ def notice_messages(body):
     return out, problems
 
 
+def _when(text):
+    """An ISO 8601 time with its offset, in unix seconds, or None."""
+    try:
+        t = datetime.datetime.fromisoformat(str(text).strip().replace('Z', '+00:00'))
+    except ValueError:
+        return None
+    return t.timestamp() if t.tzinfo is not None else None
+
+
+def event_of(body, now):
+    """(event, problems): event is {'name', 'start', 'end', 'where',
+       'description'} with the times in unix seconds."""
+    lines = body.split('\n')
+    got, problems = {}, []
+    for field in EVENT_FIELDS:
+        line = lines.pop(0).strip() if lines else ''
+        prefix = field + ':'
+        if not line.lower().startswith(prefix.lower()):
+            problems.append('An event starts with the lines Name:, Starts:, Ends: and '
+                            'Where:, in that order; line %d is not %s'
+                            % (EVENT_FIELDS.index(field) + 1, prefix))
+            return None, problems
+        got[field] = line[len(prefix):].strip()
+    description = '\n'.join(lines).strip()
+    start, end = _when(got['Starts']), _when(got['Ends'])
+    if not got['Name'] or len(got['Name']) > EVENT_NAME_MAX:
+        problems.append('The event needs a name of 1 to %d characters.' % EVENT_NAME_MAX)
+    if not got['Where'] or len(got['Where']) > EVENT_WHERE_MAX:
+        problems.append('The event needs a Where of 1 to %d characters.' % EVENT_WHERE_MAX)
+    if start is None or end is None:
+        problems.append('Starts and Ends are times with their offset, like '
+                        '2026-11-29T14:00-07:00.')
+    elif start <= now:
+        problems.append('The event starts in the past, and Discord makes only '
+                        'events still to come.')
+    elif end <= start:
+        problems.append('The event ends before it starts.')
+    if len(description) > EVENT_DESCRIPTION_MAX:
+        problems.append('What the event says is %d characters and %d is the most.'
+                        % (len(description), EVENT_DESCRIPTION_MAX))
+    return ({'name': got['Name'], 'start': start, 'end': end, 'where': got['Where'],
+             'description': description}, problems)
+
+
 def public_notice_of(issue, now):
-    """(sender, channel, messages, problems) for the issue's notice."""
+    """(sender, channel, messages, problems) for the issue's notice. For an
+       event, messages is [('event', the event)]."""
     sender = notice_sender(issue)
     channel = notice_channel(issue)
     body = strip_footer(str(issue.get('body') or '').replace('\r\n', '\n')).strip()
@@ -148,7 +209,13 @@ def public_notice_of(issue, now):
         else:
             where_problem = ('A "notice: discord" issue starts with the line Where: and '
                              'the link of the channel or post, https://discord.com/channels/...')
-    messages, problems = notice_messages(body)
+    if channel == 'event':
+        event, problems = event_of(body, now)
+        messages = [('event', event)]
+        if notice_pins(issue):
+            problems.append('An event cannot be pinned; take "notice: pin" off.')
+    else:
+        messages, problems = notice_messages(body)
     if where_problem:
         problems.insert(0, where_problem)
     user = issue.get('user') or {}
@@ -160,7 +227,8 @@ def public_notice_of(issue, now):
                         % (user.get('login') or 'somebody unknown'))
     if channel == 'both':
         problems.insert(0, 'The issue has more than one of "notice: updates", "notice: '
-                        'announcements" and "notice: discord"; a notice goes to one place.')
+                        'announcements", "notice: discord" and "notice: event"; a notice '
+                        'goes to one place.')
     made = _github_time(issue.get('created_at'))
     if made is not None and now - made > NOTICE_MAX_AGE:
         problems.append('The issue was filed more than a day ago, and a notice '
@@ -300,6 +368,8 @@ async def notice_channel_object(channel):
 
 def place_name(channel):
     """How a comment names where a notice went."""
+    if channel == 'event':
+        return 'the server\'s Events'
     return ('#' + channel) if not str(channel).isdigit() else 'the post it links (%s)' % channel
 
 
@@ -320,7 +390,34 @@ async def fetch_picture(picture):
             return data if len(data) <= PUBLIC_PICTURE_BYTES else None
 
 
+def _guild():
+    return client.guilds[0] if len(client.guilds) == 1 else None
+
+
+async def _make_event(event):
+    """Makes the Discord Event and gives [its id], or None."""
+    guild = _guild()
+    if guild is None:
+        log('public notices: the bot is in %d servers, so no event is made' % len(client.guilds))
+        return None
+    utc = datetime.timezone.utc
+    try:
+        made = await guild.create_scheduled_event(
+            name=event['name'], description=event['description'] or None,
+            start_time=datetime.datetime.fromtimestamp(event['start'], utc),
+            end_time=datetime.datetime.fromtimestamp(event['end'], utc),
+            entity_type=discord.EntityType.external, location=event['where'],
+            privacy_level=discord.PrivacyLevel.guild_only,
+            reason='A notice from the board (#7523)')
+    except discord.HTTPException as e:
+        log('public notices: Discord would not make the event (%s); it waits' % type(e).__name__)
+        return None
+    return [made.id]
+
+
 async def _send(channel, messages, said_once):
+    if channel == 'event':
+        return await _make_event(messages[0][1])
     ch = await notice_channel_object(channel)
     if ch is None:
         if channel not in said_once:
@@ -371,6 +468,16 @@ async def _send(channel, messages, said_once):
 
 
 async def _delete(channel, message_id):
+    if channel == 'event':
+        guild = _guild()
+        try:
+            ev = guild and await guild.fetch_scheduled_event(int(message_id))
+            if not ev:
+                return 'gone'
+            await ev.delete(reason='notice: take back (#7523)')
+            return 'deleted'
+        except discord.NotFound:
+            return 'gone'
     ch = await notice_channel_object(channel)
     if ch is None or not message_id:
         return 'gone'

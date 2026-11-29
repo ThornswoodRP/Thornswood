@@ -87,6 +87,8 @@ import types
 #                             thread until 11 Oct; forum posts need only Send)
 #   Create Private Threads    one per ticket
 #   Send Messages in Threads  writes the ticket into its thread
+#   Manage Events             a notice labelled "notice: event" makes a
+#                             Discord Event (bot_public_notices.py, #7523)
 #   Pin Messages              a notice labelled "notice: pin" in #updates or
 #                             #announcements (bot_public_notices.py, #7523)
 #
@@ -101,6 +103,7 @@ RUN_BITS = (
     ('Attach Files',             15),
     ('Read Message History',     16),
     ('Manage Roles',             28),
+    ('Manage Events',            33),
     ('Manage Threads',           34),
     ('Create Public Threads',    35),
     ('Create Private Threads',   36),
