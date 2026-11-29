@@ -180,9 +180,9 @@ yes('O1 offices.md gives Raven Rock its Citizen role and channels',
     /discord\.md#raven-rock/.test(page.offices));
 
 // ------------------------------------------------------------ V: voice
-yes('V0 staff.ts: /silence saves the end, and /unsilence saves the removal after checking for self-release',
+yes('V0 staff.ts: /silence saves the end, and /unsilence saves the removal of every silence on the person after checking for self-release (#4932, #4640)',
     /requireRestraintSave\(pid, function \(doc\) \{\s*doc\.silenced\[them\.pid\] = \{ until: Date\.now\(\) \+ mins \* 60000/.test(silenceBranch) &&
-    /if \(them\.pid === pid\) \{[^}]*return true;\s*\}[\s\S]*requireRestraintSave\(pid, function \(doc\) \{ delete doc\.silenced\[them\.pid\];/.test(unsilenceBranch));
+    /if \(samePerson\(pid, them\.pid\)\) \{[^}]*return true;\s*\}[\s\S]*var hushed = coveringOf\(state\.silenced, them\.pid\);[\s\S]*requireRestraintSave\(pid, function \(doc\) \{ hushed\.forEach\(function \(k\) \{ delete doc\.silenced\[k\]; \}\);/.test(unsilenceBranch));
 const staffPart = page.voice.slice(page.voice.indexOf('## Staff silence'), page.voice.indexOf('## Voice as words'));
 yes('V1 voice.md: ' + SILENCE_DEFAULT + ' minutes unless said, a day at most (' + SILENCE_MAX + ' minutes)',
     SILENCE_MAX === 24 * 60 && new RegExp('minutes if not ' + SILENCE_DEFAULT + ' \\(a day at most\\)').test(staffPart));
