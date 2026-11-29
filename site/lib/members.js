@@ -8,7 +8,7 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { changeOffice, departed, officesForDoor, standing };
+module.exports = { changeOffice, departed, officesForDoor, standing, supportersByRole };
 
 const { cfg } = require('./config');
 const { jsonFile } = require('./store');
@@ -279,6 +279,33 @@ async function jarlRoleHolders() {
       if (!out[h]) out[h] = new Map();
       out[h].set(String(id), m.nick || (m.user && (m.user.global_name || m.user.username)) || '');
     }
+  }
+  return out;
+}
+
+/*
+  The Patreon supporters on the credits page (#7592): { role name: [the
+  names of the people holding it] } for each of these role names, or null
+  when the member list cannot be read (guildMembers needs the Server Members
+  intent, and says null without it). Somebody holding more than one is
+  under the first of them, so the list goes from the top tier down. The
+  name is the one the Discord shows: the server nickname, else the
+  account's display name, else its username. Bots are left out.
+*/
+async function supportersByRole(roleOrder) {
+  const all = await guildMembers();
+  if (!all) return null;
+  const names = await roleNames();
+  const out = {};
+  for (const r of roleOrder) out[r] = [];
+  for (const id of Object.keys(all)) {
+    const m = all[id] || {};
+    if (m.user && m.user.bot) continue;
+    const held = (m.roles || []).map((r) => names[r]).filter(Boolean);
+    const tier = roleOrder.find((r) => held.indexOf(r) >= 0);
+    if (!tier) continue;
+    const name = String(m.nick || (m.user && (m.user.global_name || m.user.username)) || '').trim();
+    if (name) out[tier].push(name);
   }
   return out;
 }
