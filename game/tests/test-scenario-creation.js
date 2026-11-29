@@ -47,7 +47,13 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'creation' });
+// The door list names each profile's account, as the live site sends it: the
+// starting purse is paid once per account on a server (#4670), and a profile
+// on no account the list names is not paid.
+const w = standIn.world({ name: 'creation', files: {
+  'private/allowed.json': { profiles: [1000, 1001], people: [
+    { id: 'acct-nell', profiles: [1000], retired: [] }, { id: 'acct-rikk', profiles: [1001], retired: [] }] }
+} });
 const id = w.idOf;
 const HALL = '19bad4:Skyrim Unbound.esp', HALL_POS = [3755.7, -495.7, -207.7];
 const TAMRIEL = '3c:Skyrim.esm', START = [19189.1, -12006.5, -4558.4];   // Whiterun's start spot, chargen.json

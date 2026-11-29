@@ -512,6 +512,128 @@ function idOf(descriptor) {
   }
 }
 
+// ==== thornswood form ids by plugin ====
+/*
+  A FORM ID THAT IS SAVED IS SAVED BY PLUGIN (#6245).
+
+  A runtime form id carries its plugin's place in the load order in its top
+  byte (0xFE and a 12 bit slot for a light plugin), so a number saved in a
+  property points at another record, or none, once a plugin is added in
+  front of its own or taken out. What a property keeps, and what an owner's
+  script is handed in one, is the descriptor ("3a4b:Skyrim.esm"), the way the
+  engine keeps the ids inside a saved form (#6237, StableIds in the fork). An
+  id the server made (0xFF000000 and up: a character, a dropped item, a
+  placed piece of furniture, a brewed bottle) has no plugin, and its
+  descriptor is its low hex alone, which idOf turns back into the same id.
+  docs/SAVED-FORM-IDS.md lists every property and what it keeps, and
+  tests/test-6245-saved-form-ids.js holds it to that.
+*/
+
+/** The descriptor a saved value keeps for a runtime form id, or '' for none. */
+function descOfForm(id) {
+  var n = Number(id) >>> 0;
+  if (!n) { return ''; }
+  try {
+    return String(mp.getDescFromId(n) || '');
+  } catch (e) {
+    return '';
+  }
+}
+
+/*
+  The same, as one word of a chat command a page sends back: a plugin name
+  can hold spaces ("Populated Cities Towns Villages Legendary.esp"), so the
+  descriptor goes through encodeURIComponent and comes back through
+  idOfWord.
+*/
+function descWord(id) {
+  var d = descOfForm(id);
+  return d ? encodeURIComponent(d) : '';
+}
+
+/*
+  A PANEL'S VIEW IS A PROPERTY TOO, so the rows of a pack it lists keep
+  their item as a descWord, put there as the view is written, and the word
+  a page sends back is this load order's hex again before the panel's own
+  parser reads it (hexOfWord). The panels themselves go on working in this
+  load order's ids, which are right for as long as the server runs.
+*/
+function rowsByWord(rows, field) {
+  field = field || 'base';
+  if (!Array.isArray(rows)) { return rows; }
+  return rows.map(function (r) {
+    if (!r || typeof r !== 'object') { return r; }
+    var o = {};
+    for (var k in r) { if (Object.prototype.hasOwnProperty.call(r, k)) { o[k] = r[k]; } }
+    var raw = r[field];
+    var n = typeof raw === 'number' ? raw : (/^[0-9a-f]{1,8}$/i.test(String(raw || '')) ? parseInt(raw, 16) : 0);
+    o[field] = n > 0 ? descWord(n) : '';
+    return o;
+  });
+}
+
+/** A descWord a page sent back, as the hex of this load order's id, or ''. */
+function hexOfWord(word) {
+  var id = idOfWord(word);
+  return id ? id.toString(16) : '';
+}
+
+/** The runtime form id a descWord names, or 0. */
+function idOfWord(word) {
+  var d = '';
+  try { d = decodeURIComponent(String(word || '')); } catch (e) { return 0; }
+  if (!/^[0-9a-f]{1,8}(:.+)?$/i.test(d)) { return 0; }
+  return Number(idOf(d)) >>> 0;
+}
+
+/*
+  The functions an owner's or a neighbour's script turns a descriptor into
+  this game's form id with, written into the script as their source. The id
+  is worked out from the plugin's place in this game's load order
+  (Game.getModByName, and Game.getLightModByName for a light plugin), the
+  way the game numbers its forms, so a reference in a cell nobody has loaded
+  gets its id all the same, as the raw id it replaces did. A form the server
+  made keeps the server's own id. 0 when this game has no such plugin.
+*/
+function clientIdOfDesc() {
+  return 'function (sp, d) {' +
+    ' d = String(d || "");' +
+    ' var c = d.indexOf(":");' +
+    ' var n = parseInt(c < 0 ? d : d.slice(0, c), 16);' +
+    ' if (!(n > 0) || n > 0xffffff) { return 0; }' +
+    ' if (c < 0) { return (0xff000000 + n) >>> 0; }' +
+    ' var file = d.slice(c + 1);' +
+    ' try {' +
+    '  var m = sp.Game.getModByName(file);' +
+    '  if (m >= 0 && m < 0xff) { return ((m << 24) | n) >>> 0; }' +
+    '  var l = sp.Game.getLightModByName(file);' +
+    '  if (l >= 0 && l < 0xfff && n <= 0xfff) { return (0xfe000000 | (l << 12) | n) >>> 0; }' +
+    ' } catch (e) { /* a game without the lookup names no plugin form, as below */ }' +
+    ' return 0;' +
+    ' }';
+}
+
+/* The form a descriptor names in the client's game, or null. */
+function clientFormOfDesc() {
+  return 'function (sp, d) {' +
+    ' var id = (' + clientIdOfDesc() + ')(sp, d);' +
+    ' if (!id) { return null; }' +
+    ' try { return sp.Game.getFormEx(id); } catch (e) { return null; }' +
+    ' }';
+}
+
+/*
+  The hex of that id, the hex the front plugin compares with the reference
+  under the crosshair, or '' when the client has no such plugin.
+*/
+function clientHexOfDesc() {
+  return 'function (sp, d) {' +
+    ' var id = (' + clientIdOfDesc() + ')(sp, d);' +
+    ' return id ? id.toString(16) : "";' +
+    ' }';
+}
+// ==== end thornswood form ids by plugin ====
+
 /**
  * The log's copy of a line said to somebody. say() below is what puts it on
  * their screen, and every caller sends both.

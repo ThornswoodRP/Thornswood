@@ -108,7 +108,7 @@ const ME = 0xff000058;
 
 const fbox = { console: { log: function () {} } };
 fbox.globalThis = fbox;
-vm.runInNewContext(block, fbox);
+vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + block, fbox);
 const create = fbox.__thornswoodDurabilityCreate;
 yes('A0 the block hands over its factory', typeof create === 'function');
 if (typeof create !== 'function') { done(); } else {

@@ -74,6 +74,8 @@ const w = standIn.world({
   files: { 'private/trade-carts.json': T.saveRegister(reg) }
 });
 const GOLD = 0xf, IRON = 0x5ace4;
+// What a load takes out of a pack is an engine transaction since #5908, which takes only item records.
+w.record(IRON.toString(16) + ':Skyrim.esm', 'MISC', { editorId: 'IngotIron' });
 w.record(CRATE_BASE, 'CONT');
 const id = w.idOf;
 const WCRATE = w.ref(id('1a001:Skyrim.esm'), { base: CRATE_BASE, cell: TAMRIEL, pos: WHITERUN_AT });
@@ -88,6 +90,8 @@ const SAM = w.person(0xff001003, { profileId: 1006, name: 'Sam', cell: TAMRIEL, 
 const ALL = [BRYNJA, ONUND, HROD, SAM];
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
+// Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
+if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
 ALL.forEach(w.arrive);
 w.run(30000);
@@ -109,9 +113,9 @@ yes('A1 and the stop\'s panel opens, with the cart and its 24 lines (' + JSON.st
     JSON.stringify(v).indexOf('cart-1') >= 0 && /"max":24/.test(JSON.stringify(v)));
 
 // ----------------------------------------------------- B. load and drive --
-v = cart(BRYNJA, 'load cart-1 f 0 10 ' + hex(ONUND));
+v = cart(BRYNJA, 'load cart-1 ' + encodeURIComponent(w.descOf(0xf)) + ' 0 10 ' + hex(ONUND));
 yes('B1 coin is refused as cargo, and nothing leaves the pack (' + v.note + ')', /Coin is not cargo/.test(v.note) && w.count(BRYNJA, GOLD) === 100);
-v = cart(BRYNJA, 'load cart-1 5ace4 0 10 ' + hex(ONUND));
+v = cart(BRYNJA, 'load cart-1 ' + encodeURIComponent(w.descOf(0x5ace4)) + ' 0 10 ' + hex(ONUND));
 const line1 = cart1().lines['1'];
 yes('B2 she loads 10 iron for Onund: out of her pack and on the cart (' + v.note + ')',
     w.count(BRYNJA, IRON) === 30 && !!line1 && line1.aboard === 10 && line1.for.profile === 1001 && line1.by.profile === 1000);

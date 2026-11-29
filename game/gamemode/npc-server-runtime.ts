@@ -99,7 +99,8 @@ function startNpcServerRuntime(api, timers, now, report) {
     report('NPC server routine stopped: ' + error);
   }
   function save() {
-    api.set(actor, property, {version: 1, mesh, route, target, dwellUntil});
+    // The mesh by its plugin, never the raw id (#6245).
+    api.set(actor, property, {version: 1, mesh: api.getDescFromId(mesh), route, target, dwellUntil});
   }
   function onSegment(pos, a, b) {
     const delta = b.map((v,i)=>v-a[i]);
@@ -118,14 +119,15 @@ function startNpcServerRuntime(api, timers, now, report) {
     for (const id of meshes) {
       const record = api.lookupEspmRecordById(id).record;
       const field = record.fields.find(f => f.type === 'NVNM');
+      const savedHere = !!saved && typeof saved.mesh === 'string' && saved.mesh === api.getDescFromId(id);
       const candidate = field && npcLocalRoute(field.data, loc.pos,
-        saved && saved.mesh === id ? saved.route : null);
+        savedHere ? saved.route : null);
       if (!candidate) continue;
       mesh = id;
       meshData = field.data;
       route = candidate;
       let recovered = false;
-      if (saved && saved.version === 1 && saved.mesh === mesh &&
+      if (savedHere && saved.version === 1 &&
           Array.isArray(saved.route) && saved.route.length === 4 &&
           saved.route.every(p=>Array.isArray(p) && p.length===3 && p.every(Number.isFinite)) &&
           Number.isInteger(saved.target) && saved.target >= 0 && saved.target < 4 &&
@@ -818,7 +820,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       path:[],dwell:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
       mode:'ambient',savedMode:'ambient',target:0,policy:policies.get(id)};
     actors.set(id,a);queue(a,now());indexActor(a);
-    nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient',cell:a.cell});
+    nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient'});
   }
   // Runs right after humanTick has read where everybody is.
   function settleHeld() {
@@ -888,7 +890,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           path:[],dwell:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
           mode:'ambient',savedMode:'ambient',target:0,policy:policies.get(id)};
         actors.set(id,a);queue(a,now());indexActor(a);
-        nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient',cell:a.cell});
+        nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient'});
       } catch(e) { reject(id,e); }
     }
     wake();
@@ -1193,7 +1195,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // with nobody on. An NPC that only wanders starts after a restart where
     // it was last written, inside its home.
     if(a.mode!==a.savedMode) {
-      nativeCall('set',a.id,property,{version:2,sequence:a.sequence,mode:a.mode,cell:a.cell});a.savedMode=a.mode;
+      nativeCall('set',a.id,property,{version:2,sequence:a.sequence,mode:a.mode});a.savedMode=a.mode;
     }
   }
   function step(id,longest=SEEN_STEP) {

@@ -218,7 +218,7 @@ jobs:
         with:
           keep: ${{ runner.temp }}/content-laid
       - name: Hand the build to the shares
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: content-laid
           path: |
@@ -443,7 +443,7 @@ jobs:
         # report job names this share as having left no report and is red,
         # so the failure is said where the report is read.
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-report-${{ matrix.shard }}
           path: ${{ runner.temp }}/gate-report/share.xml
@@ -531,7 +531,7 @@ jobs:
         # report job names this share as having left no report and is red,
         # so the failure is said where the report is read.
         continue-on-error: true
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-report-linux-${{ matrix.shard }}
           path: ${{ runner.temp }}/gate-report/share.xml
@@ -582,7 +582,7 @@ jobs:
           exit $LASTEXITCODE
       - name: Keep the merged report with the run
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-report
           path: ${{ runner.temp }}/gate-report.xml
@@ -807,6 +807,14 @@ jobs:
           # Issue #4507: scripts/dev/List-KillMoveIdles.py read against five
           # small masters it builds. Nothing ran it until #4195.
           & python tests/test-4507-killmove-idles.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the armour material reader
+        shell: pwsh
+        run: |
+          # Issue #4650: scripts/dev/List-ArmourMaterials.py read against the
+          # small masters it builds.
+          & python tests/test-4650-armour-materials.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the voice service's /health harness

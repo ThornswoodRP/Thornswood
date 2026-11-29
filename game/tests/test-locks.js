@@ -59,13 +59,30 @@ if (builder && everyM) {
     change the number in the gamemode and this follows, instead of two numbers
     drifting apart and nobody noticing which one the client is using.
   */
-  const body = new Function('LOCK_EVERY_MS', builder + '\nreturn lockScript();')(EVERY);
+  const body = new Function('LOCK_EVERY_MS', require('../../tests/fixtures/form-desc-helpers') + builder + '\nreturn lockScript();')(EVERY);
 
   /*
     A world where a door only resolves once its cell has been loaded, which is
     the whole point: getFormEx answers null for anything in a cell nobody is
     standing near.
   */
+  /*
+    The server sends each door by its plugin (#6245): the doors here are
+    Skyrim.esm's, and the game below has it first.
+  */
+  function byPlugin(value) {
+    if (!value || typeof value !== 'object') { return value; }
+    const out = Object.assign({}, value);
+    for (const k of ['shut', 'open', 'claimShut', 'own']) {
+      if (Array.isArray(out[k])) {
+        out[k] = out[k].map(function (id) { return typeof id === 'number' ? id.toString(16) + ':Skyrim.esm' : id; });
+      }
+    }
+    return out;
+  }
+  const LOAD_ORDER = { getModByName: function (f) { return f === 'Skyrim.esm' ? 0 : 255; },
+                       getLightModByName: function () { return 0xffff; } };
+
   function world() {
     const clock = { now: 1700000000000 };
     const loaded = {};        // form id -> true once its cell is in
@@ -77,6 +94,7 @@ if (builder && everyM) {
 
     const sp = {
       Game: {
+        getModByName: LOAD_ORDER.getModByName, getLightModByName: LOAD_ORDER.getLightModByName,
         getFormEx: function (id) {
           resolves++;
           return loaded[id] ? { id: id } : null;
@@ -103,7 +121,7 @@ if (builder && everyM) {
 
     const state = {};
     function frame(value) {
-      const ctx = { value: value, state: state, sp: sp };
+      const ctx = { value: byPlugin(value), state: state, sp: sp };
       new Function('ctx', 'Date',
         body)(ctx, { now: function () { return clock.now; } });
     }
@@ -297,14 +315,15 @@ if (builder && everyM) {
     const locks = {};
     let calls = 0;
     const sp = {
-      Game: { getFormEx: function (id) { return { id: id }; } },
+      Game: { getFormEx: function (id) { return { id: id }; },
+              getModByName: LOAD_ORDER.getModByName, getLightModByName: LOAD_ORDER.getLightModByName },
       ObjectReference: {
         from: function (f) { return { lock: function (on) { calls++; locks[f.id] = !!on; } }; }
       }
     };
     for (let i = 0; i < 5; i++) {
       new Function('ctx', 'Date', body)(
-        { value: { shut: [A], open: [], at: 1 }, state: null, sp: sp },
+        { value: byPlugin({ shut: [A], open: [], at: 1 }), state: null, sp: sp },
         { now: function () { return clock.now; } });
     }
     yes('a client with nowhere to remember does it every time, as it always did',
@@ -403,14 +422,13 @@ function liftFn(name) {
       function () { return false; },
       function (d) { return ID[d] || 0; },
       function () { return null; },
-      function (profileId, shut) { if (jailLock) shut.push(0x502); },
+      function (profileId, shut) { if (jailLock) shut.push('502:Test.esp'); },
       // 0x113 carries the house's working master key (#2254).
       function (actorId, b) { return actorId === 0x113 && b === HOUSE; });
   }
-  function ids(list) { return list.slice().sort(function (x, y) { return x - y; }).join(','); }
-  function same(list, want) {
-    return ids(list) === ids(want.map(function (d) { return ID[d]; }));
-  }
+  // Each door by its plugin (#6245), as the table names it.
+  function ids(list) { return list.slice().sort().join(','); }
+  function same(list, want) { return ids(list) === ids(want); }
 
   if (parts[1] && parts[2] && parts[3]) {
     {
@@ -425,13 +443,13 @@ function liftFn(name) {
         same(s.shut, ['f0:Test.esp', 'b0:Test.esp']));
     const withJail = town(true, true).shutFor(0x109, STRANGER);
     yes('the server labels only ordinary claim locks for release tracking',
-        withJail.shut.includes(0x502) && same(withJail.claimShut, ['f0:Test.esp', 'b0:Test.esp']));
+        withJail.shut.includes('502:Test.esp') && same(withJail.claimShut, ['f0:Test.esp', 'b0:Test.esp']));
     yes('and every way out of the house open, so nobody inside is shut in',
         same(s.open, ['f1:Test.esp', 'b1:Test.esp', 'r1:Test.esp', 'c1:Test.esp']));
     yes('the door up out of the cellar is one of them',
-        s.open.indexOf(0xc1) !== -1 && s.shut.indexOf(0xc1) === -1);
+        s.open.indexOf('c1:Test.esp') !== -1 && s.shut.indexOf('c1:Test.esp') === -1);
     yes('and the cellar door, which is its own building nobody holds, is left alone',
-        s.open.indexOf(0xc0) === -1 && s.shut.indexOf(0xc0) === -1);
+        s.open.indexOf('c0:Test.esp') === -1 && s.shut.indexOf('c0:Test.esp') === -1);
 
     const h = T.shutFor(0x107, HOLDER);
     yes('the holder still finds every door of the house open', h.shut.length === 0 &&
