@@ -364,6 +364,14 @@ $script:Seconds = @{}
 $script:OnLinux = [System.Collections.Generic.HashSet[string]]::new()
 $run = $gate
 $whole = $true
+# What a run that is not the whole gate left out (#7101 thread, 29 Nov 2026):
+# 'change' when the pick narrowed it to what a pull request's change reaches,
+# 'content' when it is the whole gate but the content checks that read an
+# input the newest content build is not of. Main's build left out the same
+# content checks as the merge queue's run of the same tree, so it built
+# again for nothing after every merge; scripts\dev\Tested-Tree.js reads
+# this from the shares' names and takes a queue run that left out only those.
+$left = ''
 if ($Pick -gt 0) {
     # THE PICK (#5183): one job before the shares picks and splits, so every
     # share runs its part of one list from one map. Each share fetching the
@@ -373,7 +381,7 @@ if ($Pick -gt 0) {
     $list = $gate
     if ($env:GITHUB_EVENT_NAME -eq 'pull_request') {
         $picked = Select-Affected
-        if ($null -ne $picked) { $list = $picked; $whole = $false }
+        if ($null -ne $picked) { $list = $picked; $whole = $false; $left = 'change' }
     } else {
         # Main, the merge queue's run and a run by hand run the whole gate;
         # the map only times it. The queue's commit is the one that lands on
@@ -399,6 +407,7 @@ if ($Pick -gt 0) {
             $list = @($list | Where-Object { $stale -notcontains $_ })
             if ($list.Count -lt $before) {
                 $whole = $false
+                if (-not $left) { $left = 'content' }
                 Say ('{0} content checks do not run here: the newest content build is not of this checkout''s inputs, and each reads one it changed (named above). The merge release runs every content check over the merge''s own build before anything carries it.' -f ($before - $list.Count))
             }
         }
@@ -442,6 +451,7 @@ if ($Pick -gt 0) {
     Set-StepOutput 'shares' $(if ($w.Of -eq 0) { '[]' } else { '[' + ((1..$w.Of) -join ',') + ']' })
     Set-StepOutput 'linux_shares' $(if ($l.Of -eq 0) { '[]' } else { '[' + ((1..$l.Of) -join ',') + ']' })
     Set-StepOutput 'whole' $(if ($whole) { 'true' } else { 'false' })
+    Set-StepOutput 'left' $(if ($whole) { '' } elseif ($left) { $left } else { 'change' })
     exit 0
 }
 if ($Of -gt 1 -or [string]$env:GATE_PLAN) {
