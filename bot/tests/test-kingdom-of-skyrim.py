@@ -6,7 +6,7 @@ The Kingdom of Skyrim category and the High King's role in the plan.
 Patrick, 29 Nov 2026: "They don't go in the kingdoms category they get their
 own the kingdom category is for the Kingdom court and stuff". On the page he
 made the High King a seat people apply for (q-kingdom-high-king, B) and kept
-#lawspeakers-log in In Character (q-kingdom-lawspeakers, A), and then, at
+#lawspeakers-saga (made as #lawspeakers-log) in In Character (q-kingdom-lawspeakers, A), and then, at
 9:36 AM: "Make all of it hidden for now actually", "I meant the category",
 with the seat in #apply-for-a-seat left open. This proves:
 
@@ -19,7 +19,7 @@ with the seat in #apply-for-a-seat left open. This proves:
   K4 @everyone sees none of it
   K5 the High King is a role of the plan, a seat shown above the Jarls, with
      no permissions, and a seat nobody on staff may hold
-  K6 #lawspeakers-log is a forum of In Character with the topic it was given,
+  K6 #lawspeakers-saga is a forum of In Character with the topic it was given,
      and none of the four channels is ever deleted
 
 Apply-Discord.py is imported for real, under another name, so its __main__
@@ -135,12 +135,12 @@ yes('K5 it is a seat, so nobody on staff may hold it, and it is never deleted',
     B.SEATS[0] == B.HIGH_KING and B.HIGH_KING in B.KEEP)
 
 # ------------------------------------------------------------------ K6 --
-law = [s for s in plan['In Character'] if s['name'] == 'lawspeakers-log']
-yes('K6 #lawspeakers-log is a forum of In Character with the topic it was given',
+law = [s for s in plan['In Character'] if s['name'] == 'lawspeakers-saga']
+yes('K6 #lawspeakers-saga is a forum of In Character with the topic it was given',
     len(law) == 1 and law[0]['kind'] == 'forum' and law[0]['mode'] == 'open'
     and law[0]['topic'] == 'this forum is for IC documents, namely laws and lore')
 yes('K6 none of the four is ever deleted',
-    all(n in B.KEEP for n in ('lawspeakers-log', 'kingdom-announcements',
+    all(n in B.KEEP for n in ('lawspeakers-saga', 'lawspeakers-log', 'kingdom-announcements',
                               'skyrim-court', KINGDOM)))
 
 print('')
