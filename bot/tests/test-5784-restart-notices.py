@@ -170,7 +170,8 @@ yes('the loop is started with the others', 'asyncio.create_task(watch_restarts()
 yes('it reads the folder the agent writes', bot.restart_docs.__defaults__ == (None,) and bot.NEWS_DIR in (
     r'C:\Thornswood-Deploys\for-bot', os.environ.get('THORNSWOOD_NEWS_DIR')))
 yes('it looks often enough for dev\'s one-minute lead', bot.RESTART_EVERY <= 30)
-_plan = open(os.path.join(HERE, 'Apply-Discord.py'), encoding='utf-8').read()
+with open(os.path.join(HERE, 'Apply-Discord.py'), encoding='utf-8') as _f:
+    _plan = _f.read()
 yes('#announcements is the Information category\'s, as Apply-Discord.py plans it',
     "('Information', [" in _plan and "name='announcements'" in _plan
     and bot.ANNOUNCEMENTS_CATEGORY == 'information' and bot.ANNOUNCEMENTS_NAME == 'announcements')
