@@ -60,7 +60,7 @@ yes('S2 TRAP_BOUNDS is Basket06\'s own (-30, -19, 0, 30, 17, 28)',
 for (const [, edid, name, , , value, weight] of ITEMS) {
   const model = edid === 'ThornswoodMiscFishTrap' ? 'TRAP' : 'POLE';
   const re = new RegExp("misc\\(\\w+, '" + edid + "', '" + name + "', " + model + '_MODEL, ' + model + '_BOUNDS, ' +
-                        value + ', ' + weight.toFixed(1).replace(/\.0$/, '.0') + '\\)');
+                        value + ', ' + weight.toFixed(1).replace('.', '\\.') + '\\)');
   yes('S3 ' + edid + ' is written with misc() on ' + model + '_MODEL', re.test(tool));
   yes('S3 ' + edid + ' is no stick() any more', !new RegExp("stick\\(\\w+, '" + edid + "'").test(tool));
 }
