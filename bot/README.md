@@ -385,8 +385,12 @@ board themselves, from two places, and each one becomes an issue in
 
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
-hub's Sessions page at that session (`/sessions?find=<session>`), or, from
-Discord, at the account's sessions. What the tester typed goes into the
+hub's Sessions page at that session (`/sessions?find=<session>`). The
+repository is public, so no Discord id goes in the issue, not even in a link
+(#7820): the issue names the character and profile, and the bot's post for
+the report in the staff channel links the account's sessions by Discord id,
+which is where a report from Discord, or one with no open session, sends
+staff. What the tester typed goes into the
 issue inside a `<pre>` block, so nothing in it can mention anybody or turn
 into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
 `tests\test-3155-report-problem.js` the game's and the site's.
