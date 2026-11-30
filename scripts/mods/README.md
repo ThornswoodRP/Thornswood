@@ -40,6 +40,7 @@ Scripts that build, verify and manage Thornswood's plugins, recipes and mod asse
 | [OnBox.ps1](OnBox.ps1) | Helper scripts sent to the box by Run-OnBox.ps1 (#2899). |
 | [PluginRuleLoops.ps1](PluginRuleLoops.ps1) | The plugin rules of a collection that LOOT can never keep because of game load order constraints. |
 | [Read-PexCalls.js](Read-PexCalls.js) | Lists the native functions each compiled script of a collection layout calls, for Install-NexusRevision -Scripts (#7000). |
+| [Compare-PexNatives.js](Compare-PexNatives.js) | Holds the native calls in a scripts.json to the fork's registered natives, sorted into #5035's four groups (#5792). |
 | [Rebuild-ContentTables.ps1](Rebuild-ContentTables.ps1) | Rebuilds tables read out of load order plugins after content changes. |
 | [Run-OnBox.ps1](Run-OnBox.ps1) | Runs content tools on the VPS box and brings back generated files. |
 | [Send-GameArchives.ps1](Send-GameArchives.ps1) | Puts Skyrim game archives and string tables into the VPS store. |

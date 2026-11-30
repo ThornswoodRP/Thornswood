@@ -41,11 +41,13 @@ function yes(what, cond) {
 
 if (!fs.existsSync(TOOL)) {
   yes('scripts/mods/Compare-PexNatives.js is there', false);
-  console.log('\n' + pass + ' passed, ' + fail + ' failed');
-  process.exit(1);
+} else {
+  run(require(TOOL));
 }
-const C = require(TOOL);
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exitCode = fail ? 1 : 0;
 
+function run(C) {
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-5792-'));
 try {
   // ---- a stand-in fork
@@ -228,10 +230,8 @@ try {
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
+}
 
 function GROUPS_IN(md) {
   return ['mod setup menus', 'character creation helpers', 'spell and item scripts', 'world mechanics'].every(function (g) { return md.indexOf('### ' + g) >= 0; });
 }
-
-console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
