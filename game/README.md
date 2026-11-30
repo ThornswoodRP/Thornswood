@@ -100,7 +100,6 @@ markers. Edit the source, run the builder, then `Build-Gamemode.js`.
 | `hair-dye.js` | `scripts\dev\Build-HairDyeGamemode.js`, with `data\hair-dyes.json` |
 | `trading-company.js` | `scripts\dev\Build-TradingCompanyGamemode.js`, with `data\trading-company.json` |
 | `form-id.js` | not part of the gamemode: the original of the form id helpers, which `tests\test-2870-form-id-shape.js` holds every copy to |
-| `merchant-roster-admission.js` | not part of the gamemode: only its harness, `game\tests\test-merchant-ledger-inspection.js`, requires it |
 | `quest-fishing-sources.js` | not part of the gamemode: only its harness, `game\tests\test-quest-fishing-sources.js`, requires it |
 
 ## The tables in `data`

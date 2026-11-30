@@ -69596,10 +69596,9 @@ function npcMerchantManifest(data) {
 function createNpcMerchantPurses(api,data,storage) {
   const invoke=Reflect.apply;
   if(!storage) throw new Error('A durable merchant ledger is required');
-  const retirement=data.merchantRoster!==undefined;
-  if(retirement && (!data.merchantRoster || typeof data.merchantRoster!=='object' ||
+  if(data.merchantRoster!==undefined && (!data.merchantRoster || typeof data.merchantRoster!=='object' ||
       Object.keys(data.merchantRoster).length!==2 || data.merchantRoster.version!==1 ||
-      !['existing','alpha'].includes(data.merchantRoster.worldMode))) throw new Error('Invalid existing-world merchant roster');
+      data.merchantRoster.worldMode!=='alpha')) throw new Error('Invalid merchant roster');
   const owners=globalThis.__thornswoodMerchantLedgerOwners || (globalThis.__thornswoodMerchantLedgerOwners=new Map());
   const key=storage.namespace || storage;
   const prior=owners.get(key);
@@ -69680,9 +69679,6 @@ function createNpcMerchantPurses(api,data,storage) {
         'Saved merchant ledger entry '+reference+' cannot be verified: its commission books do not read' :
         'Saved merchant ledger entry cannot be verified');
   }
-  if(retirement && data.merchantRoster.worldMode==='existing' &&
-      Array.from(references.values()).some(identity=>identity.active && ledger.entries[identity.reference]===null))
-    throw new Error('Existing-world roster activation requires every retained saved purse');
   function prepare(id,owner) {
     return mutate(()=>prepareState(id,owner));
   }
@@ -72050,7 +72046,7 @@ function createSettlement(deps) {
     var id=COMMISSION_STATE.formIdOf(human && human.desc);
     return id>0 && owner[0]===id;
   }
-  function supplyTransition(pending,previous,next,fresh,moved) {
+  function supplyTransition(pending,previous,next,moved) {
     if(pending.kind!=='supply') {
       if(!equal(canonical(previous.supply),canonical(next.supply))) throw new Error('Merchant supply cannot be verified.');
       return;
@@ -72060,18 +72056,14 @@ function createSettlement(deps) {
     delete before[key];delete after[key];
     if(!equal(canonical(before),canonical(after))) throw new Error('Merchant supply cannot be verified.');
     try {owner=JSON.parse(key);} catch(error) {owner=null;}
-    if(fresh || pending.terms!==undefined) {
-      if(!Array.isArray(owner) || owner.length!==3 || !supplier(owner,pending.human) || owner[1]!==pending.human.profileId ||
-          typeof owner[2]!=='string' || !owner[2] || owner[2]!==owner[2].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
-      if(moved) {
-        var labels=Array.from(new Set(moved.map(function(row) {return row.label;})));
-        if(labels.length!==1 || owner[2]!==labels[0].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
-      }
-    } else if(Array.isArray(owner) && (owner.length!==3 || !supplier(owner,pending.human) || owner[1]!==pending.human.profileId ||
-        typeof owner[2]!=='string' || !owner[2]))
-      throw new Error('Merchant supply owner cannot be verified.');
+    if(!Array.isArray(owner) || owner.length!==3 || !supplier(owner,pending.human) || owner[1]!==pending.human.profileId ||
+        typeof owner[2]!=='string' || !owner[2] || owner[2]!==owner[2].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
+    if(moved) {
+      var labels=Array.from(new Set(moved.map(function(row) {return row.label;})));
+      if(labels.length!==1 || owner[2]!==labels[0].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
+    }
   }
-  function conservation(pending, fresh) {
+  function conservation(pending) {
     bounded(pending,MAX_INTENT_BYTES);
     var credit=nativeRows({entries:pending.credit}), next=pendingSnapshot(pending,pending.next);
     stockRows(next.stock);
@@ -72081,25 +72073,23 @@ function createSettlement(deps) {
         throw new Error('Merchant recovery inventory cannot be verified.');
     }
     var isCompact=compact(pending), previous=pendingSnapshot(pending,pending.previous,isCompact);
-    supplyTransition(pending,previous,next,fresh);
+    supplyTransition(pending,previous,next);
     if(isCompact) {
       if(pending.kind==='buy') {
         if(!credit.length || credit.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
       } else goldCount(credit);
-      if(pending.terms!==undefined) {
-        var terms=pending.terms;
-        if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
-            !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
-            ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}) ||
-            terms.credit!==goodsDigest(credit) || terms.next!==digest(next) || terms.previousSupply!==digest(previous.supply) ||
-            (pending.kind==='buy'?terms.goods!==goodsDigest(credit):terms.gold!==goldCount(credit)))
-          throw new Error('Merchant compact terms cannot be verified.');
-        if(pending.version===4) {
-          if(terms.previousCommissions!==digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
-          commissionTransition(pending,previous,next,null,terms.gold);
-        }
+      var terms=pending.terms;
+      if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
+          !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
+          ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}) ||
+          terms.credit!==goodsDigest(credit) || terms.next!==digest(next) || terms.previousSupply!==digest(previous.supply) ||
+          (pending.kind==='buy'?terms.goods!==goodsDigest(credit):terms.gold!==goldCount(credit)))
+        throw new Error('Merchant compact terms cannot be verified.');
+      if(pending.version===4) {
+        if(terms.previousCommissions!==digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
+        commissionTransition(pending,previous,next,null,terms.gold);
       }
-      return pending.terms;
+      return terms;
     }
     // A saved full transfer must still fit its eventual native replacement.
     nativeRows(addEntries(pending.debit,pending.credit));
@@ -72108,16 +72098,15 @@ function createSettlement(deps) {
       difference(stockRows(next.stock),stockRows(previous.stock),true);
     if(!moved.length || moved.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
     // A commission's pay is new gold (#6180): the trader's purse stays as it
-    // was, and the person is paid the promise's gold. A turn-in saved before
-    // that took the pay from the purse, and it finishes as it was saved.
+    // was, and the person is paid the promise's gold.
     var gold=pending.kind==='buy'?next.purse-previous.purse:pending.kind==='commission'?goldCount(credit):previous.purse-next.purse;
-    if(pending.kind==='commission'&&next.purse!==previous.purse&&next.purse!==previous.purse-gold)
+    if(pending.kind==='commission'&&next.purse!==previous.purse)
       throw new Error('Merchant transfer does not conserve goods and gold.');
     if(gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
       goldCount(removed)!==gold || goodsDigest(credit)!==goodsDigest(moved):
       removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)!==gold))
       throw new Error('Merchant transfer does not conserve goods and gold.');
-    supplyTransition(pending,previous,next,fresh,moved);
+    supplyTransition(pending,previous,next,moved);
     if(pending.version===4)commissionTransition(pending,previous,next,moved,gold);
     var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:goodsDigest(moved),credit:goodsDigest(credit),next:digest(next),previousSupply:digest(previous.supply)};
     if(pending.version===4)summary.previousCommissions=digest(previous.commissions);
@@ -72156,10 +72145,10 @@ function createSettlement(deps) {
         var state=record && record.state, pending=state && state.pending;
         if(!record || !state || !Number.isInteger(record.merchantId) || record.merchantId<=0 || record.merchantId>0xffffffff ||
             record.reference!==state.reference || !valid(pending,state)) throw new Error('Pending merchant records cannot be verified.');
-        if(pending.version!==4&&state.commissions!==undefined)throw new Error('Legacy transfer cannot own commission promises.');
+        if(pending.version!==4&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
         var previous=pendingSnapshot(pending,pending.previous,pending.phase==='credit'), next=pendingSnapshot(pending,pending.next);
         if(!equal(pendingSnapshot(pending,state),pending.phase==='debit'?previous:next)) throw new Error('Pending merchant records cannot be verified.');
-        conservation(pending,false);
+        conservation(pending);
         [[merchants,record.merchantId],[references,record.reference],[transactions,pending.id],[humans,humanKey(pending.human)],
           [receipts,pending.debitReceipt],[receipts,pending.finalReceipt]].forEach(function(pair) {
           if(pair[0].has(pair[1])) throw new Error('Pending merchant records cannot be verified.');
@@ -72200,7 +72189,7 @@ function createSettlement(deps) {
     return equal(human, pending.human) ? id : 0;
   }
   function valid(pending, state) {
-    return state && pending && (pending.version===2 && pending.terms===undefined || (pending.version===3||pending.version===4) && pending.terms!==undefined) && pending.world === world &&
+    return state && pending && (pending.version===3||pending.version===4) && pending.terms!==undefined && pending.world === world &&
       pending.reference === state.reference && pending.base === state.base &&
       typeof pending.id === 'string' && pending.id.length>0 && humanKey(pending.human) &&
       (['buy','sell','supply'].indexOf(pending.kind)>=0||pending.version===4&&pending.kind==='commission') &&
@@ -72255,7 +72244,7 @@ function createSettlement(deps) {
   function complete(id, state) {
     var pending = state.pending, next = Object.assign({}, copy(state), {pending:null});
     if (pending.kind === 'supply') {
-      // Completion, including legacy intents, follows the exact saved final
+      // Completion follows the exact saved final
       // receipt. A disconnect cannot consume the six-hour window in advance.
       var key = changedSupplyKey(pending.previous, pending.next), at = now();
       if (!key || !Number.isSafeInteger(at) || at <= 0) throw new Error('Supply completion cannot be verified.');
@@ -72372,7 +72361,7 @@ function createSettlement(deps) {
       [expected,pending.debit,addEntries(pending.debit,pending.credit)].forEach(function (snapshot) {
         if(transfer.validate(snapshot)!==true) throw new Error('Native inventory validation failed.');
       });
-      pending.terms=conservation(pending,true);
+      pending.terms=conservation(pending);
       var armed = Object.assign({}, copy(state), {pending:pending});
       if(!valid(pending,state)) {active=false;throw new Error('Pending merchant records cannot be verified.');}
       // Either recovery inventory can reach the native/JS inventory limit.
@@ -72452,12 +72441,6 @@ function createSettlement(deps) {
       return !!human && admitted(human,'',false) && transfer.saved(actorId)===transfer.receipt(actorId) && active;
     } finally {busy=false;}
   }
-  function canRetire() {
-    if(!available() || busy) return false;
-    busy=true;
-    try {return records().every(function(record) {return record.state.pending.version===3||record.state.pending.version===4;});}
-    finally {busy=false;}
-  }
   function changeCommissions(id,state,next,human,caller,action) {
     if(!available()||busy||purses.callerGuard!==true||typeof caller!=='function')return null;
     busy=true;
@@ -72485,7 +72468,7 @@ function createSettlement(deps) {
     var how = outcomes.get(pendingId); outcomes.delete(pendingId);
     return how;
   }
-  return {begin:begin,tick:tick,outcome:outcome,available:available,canRetire:canRetire,changeCommissions:changeCommissions,pruneSupplyHistory:pruneSupplyHistory,
+  return {begin:begin,tick:tick,outcome:outcome,available:available,changeCommissions:changeCommissions,pruneSupplyHistory:pruneSupplyHistory,
     withInventoryMutation:withInventoryMutation,withPairedInventoryMutation:withPairedInventoryMutation,
     canInventoryMutation:canInventoryMutation,shutdown:function () { active=false; }};
 }
@@ -73391,7 +73374,7 @@ function prepareMerchantRoleStage(population,catalog,stage,native) {
   if(!object(population) || !object(stage))fail();
   const retirement=population.merchantRoster!==undefined,count=retirement?60:249;
   if(retirement && (!object(population.merchantRoster) || population.merchantRoster.version!==1 ||
-      !['existing','alpha'].includes(population.merchantRoster.worldMode) || Object.keys(population.merchantRoster).length!==2 ||
+      population.merchantRoster.worldMode!=='alpha' || Object.keys(population.merchantRoster).length!==2 ||
       JSON.stringify(population.merchantHistory)!==JSON.stringify(stage.history)))fail();
   if(!object(stage) || stage.version!==1 || !Array.isArray(stage.history) || stage.history.length!==249 ||
       !Array.isArray(stage.merchants) || stage.merchants.length!==60 || !object(stage.tables) ||
@@ -74141,22 +74124,26 @@ function agedMerchantStock(state, spoilage, merchantId, now) {
     throw new Error('Merchant food aging is unavailable. Nothing moved.');
   if (!Number.isSafeInteger(now) || now <= 0) throw new Error('The shop clock cannot be verified. Nothing moved.');
   var next = JSON.parse(JSON.stringify(state)), clock = state.spoilClock;
-  var legacy = clock === undefined;
-  if (legacy) clock = {at:now,days:0};
+  // A shop's clock starts the first time it opens, which is before anything
+  // can go on its shelf: every trade, supply and turn-in opens the shop first.
+  // A shelf with goods and no clock was not written by this code.
+  if (clock === undefined) {
+    if (Array.isArray(state.stock) && state.stock.length)
+      throw new Error('The shop food clock cannot be verified. Nothing moved.');
+    clock = {at:now,days:0};
+  }
   if (!clock || typeof clock !== 'object' || Array.isArray(clock) || Object.keys(clock).length !== 2 ||
       !Number.isSafeInteger(clock.at) || clock.at <= 0 || clock.at > now ||
       !Number.isSafeInteger(clock.days) || clock.days < 0 || clock.days > Math.floor((now-clock.at)/spoilage.DAY_MS))
     throw new Error('The shop food clock cannot be verified. Nothing moved.');
   var time = spoilage.storageTime(merchantId,clock.at,clock.days,now);
   next.stock.forEach(function (row) {
-    if (Object.prototype.hasOwnProperty.call(row,'ageUnknown') && row.ageUnknown !== true)
+    if (Object.prototype.hasOwnProperty.call(row,'ageUnknown'))
       throw new Error('The shop food age cannot be verified. Nothing moved.');
     var entry = row.entry || {baseId:row.baseId,count:row.count};
     SETTLEMENT.inventory({entries:[entry]});
     if (entry.baseId !== row.baseId || entry.count !== row.count)
       throw new Error('The shop food count cannot be verified. Nothing moved.');
-    if (legacy && spoilage.lifeOf(entry.baseId) && !spoilage.keptOf(entry)) row.ageUnknown = true;
-    if (row.ageUnknown) return;
     var changed = spoilage.aged([entry],time.turned).entries[0];
     if (!changed || changed.count !== row.count) throw new Error('The shop food count cannot be verified. Nothing moved.');
     if (JSON.stringify(changed) !== JSON.stringify(entry)) {
@@ -74225,8 +74212,7 @@ function createMerchantTrading(deps) {
     });
   }
   var settlement = SETTLEMENT.createSettlement({purses:purses,transfer:transfer,world:deps.namespace || purses.namespace,log:deps.log,now:now});
-  var retirementRequired=deps.retirementRequired===true;
-  var active = deps.suspended !== true && !retirementRequired, closed = false;
+  var active = deps.suspended !== true, closed = false;
   var commissions=COMMISSIONS.createCommissions({rows:deps.commissions||[],purses:purses,transfer:transfer,rewards:deps.rewards,
     eligible:deps.commissionEligible,settlement:settlement,addStock:addStock,now:now});
 
@@ -74243,7 +74229,7 @@ function createMerchantTrading(deps) {
     entries.forEach(function (entry) {
       var key = SETTLEMENT.metadataKey(entry);
       var row = stock.find(function (held) {
-        return !held.ageUnknown && held.name === name && SETTLEMENT.metadataKey(held.entry || {baseId:held.baseId,count:held.count}) === key;
+        return held.name === name && SETTLEMENT.metadataKey(held.entry || {baseId:held.baseId,count:held.count}) === key;
       });
       if (row) {
         if (row.count + entry.count > MAX_GOLD) throw new Error('The shelf is full.');
@@ -74257,7 +74243,7 @@ function createMerchantTrading(deps) {
     var entries = [], left = count;
     for (var i = 0; i < stock.length && left > 0; i++) {
       var row = stock[i];
-      if (row.ageUnknown || row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
+      if (row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
       var n = Math.min(row.count, left);
       entries.push(Object.assign({}, row.entry || {baseId:row.baseId}, {count:n}));
       row.count -= n; left -= n;
@@ -74318,11 +74304,8 @@ function createMerchantTrading(deps) {
     var id = COMMISSION_STATE.formIdOf(human && human.desc);
     return id ? JSON.stringify([id, human.profileId, itemName.toLowerCase()]) : '';
   }
-  function lastSupply(state, key, itemName) {
-    var stamps = state.supply || {};
-    // Old item-only stamps cannot be assigned to a character. Keep their
-    // original window rather than resetting an unidentified completed supply.
-    return Math.max(stamps[key] || 0, stamps[itemName.toLowerCase()] || 0);
+  function lastSupply(state, key) {
+    return (state.supply || {})[key] || 0;
   }
 
   function sessionCurrent(actorId, profileId, session) {
@@ -74396,12 +74379,12 @@ function createMerchantTrading(deps) {
       if (buy !== null) quotedBuy = true;
       if (buy !== null && carried > 0) carriedBuy = true;
       var held = (state.stock || []).find(function (entry) {
-        return !entry.ageUnknown && entry.baseId === resolved.baseId && String(entry.name || '').toLowerCase() === key;
+        return entry.baseId === resolved.baseId && String(entry.name || '').toLowerCase() === key;
       });
       var count = 0;
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
-        if (!stock[s].ageUnknown && stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key) count += stock[s].count;
+        if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key) count += stock[s].count;
       }
       offers.push({
         name: name,
@@ -74421,7 +74404,7 @@ function createMerchantTrading(deps) {
     for (var k = 0; k < offers.length; k++) {
       if (offers[k].buy == null || !permits(state.reference,'supply',supplyIds[k])) continue;
       var pay = offers[k].buy * SUPPLY_COUNT;
-      var last = owns ? lastSupply(state, supplyKey(human, offers[k].canonicalName), offers[k].canonicalName) : 0;
+      var last = owns ? lastSupply(state, supplyKey(human, offers[k].canonicalName)) : 0;
       var ready = !!owns && canTrade && availablePurse >= pay && (!last || at - last >= SUPPLY_WAIT);
       supply.push({ name: offers[k].name, pay: pay, unit: offers[k].buy, count: SUPPLY_COUNT, ready: ready });
     }
@@ -74445,9 +74428,7 @@ function createMerchantTrading(deps) {
         'This trader cannot afford the goods you are carrying.',
       supply: supply,
       quests: questView(actorId,merchantId),
-      note: note || (settlement.available()
-        ? ((state.stock || []).some(function(row){return row.ageUnknown;}) ? 'Some older food has no verified age and is not for sale.' : '')
-        : 'Buying and selling wait on the native transfer. Nothing has moved.')
+      note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
     if (!active || sessions.get(profileId) !== viewSession || viewIdentity && currentIdentity !== viewIdentity) return null;
@@ -74722,7 +74703,7 @@ function createMerchantTrading(deps) {
       var human = transfer.identity(actorId);
       if (!human || !COMMISSION_STATE.formIdOf(human.desc) || human.profileId !== profileId) return fail('That request is not yours.');
       completedSupplyKey = supplyKey(human, itemName);
-      var last = lastSupply(state, completedSupplyKey, itemName);
+      var last = lastSupply(state, completedSupplyKey);
       if (last && now() - last < SUPPLY_WAIT) return fail('That supply is not due.');
     }
     if (npcBuys && COMMISSION_STATE.spendable(state) < gold) return fail('The trader cannot pay that much from its purse.');
@@ -74813,13 +74794,7 @@ function createMerchantTrading(deps) {
     command: command,
     activate: activate,
     recover: recover,
-    retirementReady: function () {
-      var ready=!closed && settlement.canRetire();
-      return !closed && ready;
-    },
     start: function () {
-      if(!settlement.available() || closed) throw new Error('Trading is unavailable.');
-      if(retirementRequired && !settlement.canRetire()) throw new Error('Legacy work blocks roster activation.');
       if(!settlement.available() || closed) throw new Error('Trading is unavailable.');
       active=true;
       return true;
@@ -74967,7 +74942,6 @@ function installMerchantTrading(env) {
       }catch(error){return false;}
     },
     suspended: env.suspended,
-    retirementRequired: env.retirementRequired,
     quests: function () { return g.__thornswoodQuests; },
     resolve: function (name) {
       var fn = g.__thornswoodResolveItem;
@@ -75045,7 +75019,7 @@ function installMerchantTrading(env) {
     return true;
   };
   if(trading.nativeReady()) {
-    if(env.suspended===true || env.retirementRequired===true) scheduleAdvance();
+    if(env.suspended===true) scheduleAdvance();
     else trading.start();
   }
   return trading;
@@ -75460,7 +75434,6 @@ try {
     if(!carried && priorControllers[1][2])
       log('Shared NPC runtime starts over: '+(!runtimeCarry || !populationCarry ? 'the previous gamemode load handed nothing over' :
         !key ? 'this load cannot name its NPC code' : 'the previous gamemode load had other NPC code or another catalogue'));
-    const retirement=populationData.merchantRoster!==undefined;
     merchants=createNpcMerchantPurses(mp,populationData,
       createPrivateMerchantLedger(require('fs'),require('path'),cfgNpc,
         npcMerchantManifest(populationData).map(identity=>identity.reference),
@@ -75481,13 +75454,12 @@ try {
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
         suspended: true,
-        retirementRequired: retirement,
         log: function (line) { log(line); }
       });
     function ready() {
       current();
-      if(!trading.nativeReady() || retirement && !trading.retirementReady())
-        throw new Error('Merchant roster admission is unavailable or legacy work remains');
+      if(!trading.nativeReady())
+        throw new Error('Merchant roster admission is unavailable');
       current();
     }
     ready();
@@ -75625,8 +75597,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   SCARCE.concat(SCENE).forEach(function (row) { byId[row.id] = row; });
   var LEGACY_TRADE = {longfin:'Alchemist',pearl:'Enchanter',ebony:'Smith',gem:'Enchanter',stalhrim:'Smith',heartstone:'Smith',
     wolf:'Tailor',sabre:'Tailor',camp:'Smith',bear:'Tailor',barrow:'Smith',giant:'Smith',crimson:'Alchemist',geode:'Enchanter',mammoth:'Cook',orchard:'Cook'};
-  // New legacy work has one appointed specialist. Already accepted work
-  // keeps its former compatible trade and destination rules after the cut.
+  // Each of these jobs has one appointed specialist, who offers it, takes it
+  // back and pays for it.
   var LEGACY_OFFER_REF = {longfin:'198d2:Skyrim.esm',pearl:'177da:Dragonborn.esm',ebony:'1828f:Dragonborn.esm',gem:'177da:Dragonborn.esm',
     stalhrim:'1828f:Dragonborn.esm',heartstone:'1828f:Dragonborn.esm',
     wolf:'1a684:Skyrim.esm',sabre:'1b124:Skyrim.esm',camp:'1a67c:Skyrim.esm',
@@ -75665,7 +75637,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if(row.expanded)return active && typeof row.role==='string' && row.role.length>0 &&
         role===row.role && descOf(ref)===row.merchantRef;
       return active && (role==='' || typeof role==='string' && role===(row.role || LEGACY_TRADE[row.id]) &&
-        (recovery===true || descOf(ref)===LEGACY_OFFER_REF[row.id]));
+        descOf(ref)===LEGACY_OFFER_REF[row.id]);
     }
     function captureAdmission(actor,ref) {
       if(typeof deps.traderRole!=='function')return undefined;
