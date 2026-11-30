@@ -4482,7 +4482,13 @@
           let off = false;
           try { off = !!r.isDisabled(); } catch (e) { off = false; }
           if (off) { continue; }
-          w.out.push([r.getPositionX(), r.getPositionY(), r.getPositionZ(), b.getFormID()]);
+          /* Its scale too: a flame drawn at half size burns half as far
+             (#7467, fireNearest). */
+          const scale = r.getScale();
+          if (!Number.isFinite(scale) || scale <= 0) {
+            throw new Error('a fire has an invalid reference scale');
+          }
+          w.out.push([r.getPositionX(), r.getPositionY(), r.getPositionZ(), b.getFormID(), scale]);
         } catch (e) {
           if (onThrew) { onThrew(e); }
         }
@@ -5080,9 +5086,23 @@
 
   // Runtime ids of the 'craft' rows: warmth only, never the catch (#2259).
   const fireCraft = {};
-  // The nearest lit fire that is not a crafting station, set by fireDistance.
+  // The nearest lit fire that is not a crafting station, set by fireDistance,
+  // as that flame's own size measures it (see fireNearest).
   let fireFlame = -1;
 
+  /*
+    A FLAME BURNS AS FAR AS IT IS DRAWN (#7467). FIRE_INSIDE is the coals of
+    a campfire drawn at its own size. The same flame effects are placed
+    smaller on braziers and lanterns: in the Palace of the Kings the two
+    braziers either side of the Windhelm throne carry FXfireWithEmbersLight
+    at scale 0.49, its centre 87 and 95 units from the throne's spot (read
+    out of Skyrim.esm and every plugin of the load order on 29 Nov), so
+    walking up to the throne, sitting on it or getting up counted as standing
+    in the coals of a flame half that size, and set people alight. So the
+    catch divides the distance by the reference's scale: 44 units from a
+    half size flame is its coals, as 90 is a whole one's. Warmth (best) stays
+    the plain distance.
+  */
   /** The nearest spot in reach, or `best`; fireFlame gets the nearest that is no station. */
   function fireNearest(px, py, pz, spots, best) {
     for (let i = 0; i < spots.length; i++) {
@@ -5092,7 +5112,8 @@
       const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (dist > FIRE_REACH) { continue; }
       if (best < 0 || dist < best) { best = dist; }
-      if (!fireCraft[spots[i][3]] && (fireFlame < 0 || dist < fireFlame)) { fireFlame = dist; }
+      const flame = dist / spots[i][4];
+      if (!fireCraft[spots[i][3]] && (fireFlame < 0 || flame < fireFlame)) { fireFlame = flame; }
     }
     return best;
   }
