@@ -18,6 +18,10 @@
     L5  CellRefs (#7483) runs List-CellRefs.py --near with the spot -Near
         gives; -Near goes with CellRefs only, CellRefs needs it, and the
         gate's rule for -Near is the script's own pattern
+    L6  no lister opens a file of game/data that git does not hold: the gate
+        runs a lister from a commit, where built content is not (#5191), and
+        List-CellRefs.py stopped on a missing last-plugin.json on its first
+        run there (#7483)
 
   Runs anywhere in PowerShell 7. Nothing connects to anything; the stand-in
   writes into a temp folder of its own.
@@ -86,6 +90,17 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L5 -Near with another lister is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
     $r = Run @('-Lister', 'CellRefs', '-Near', '1a26f:Skyrim.esm,29255,-1992')
     Yes 'L5 a -Near that is not world,x,y,reach is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+
+    $tracked = @(& git -C $repo ls-files -- game/data | ForEach-Object { "$_" })
+    foreach ($name in @((Get-Command $script).Parameters['Lister'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | ForEach-Object { $_.ValidValues })) {
+        $text = Get-Content -LiteralPath (Join-Path $repo "scripts/dev/List-$name.py") -Raw
+        $opens = @([regex]::Matches($text, "'game',\s*'data',\s*'([^']+)'") | ForEach-Object { 'game/data/' + $_.Groups[1].Value })
+        $loose = @($opens | Where-Object { $tracked -notcontains $_ })
+        Yes "L6 List-$name.py opens no file of game/data that git does not hold$(if ($loose.Count) { ' (' + ($loose -join ', ') + ')' })" ($loose.Count -eq 0)
+    }
+    $cellRefs = Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw
+    Yes 'L6 List-CellRefs.py reads the load order the commit records' ($cellRefs.Contains("os.path.join(ROOT, 'records', 'load-order.json')") -and
+        (& git -C $repo ls-files -- records/load-order.json) -ceq 'records/load-order.json')
 
     $verbs = Get-Content -LiteralPath (Join-Path $repo 'scripts/vps/gate/verbs.json') -Raw | ConvertFrom-Json
     $rule = $verbs.verbs.'List-GameData'.params.Lister
