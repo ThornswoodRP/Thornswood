@@ -121,6 +121,9 @@ function world(opts) {
     'function plog() { E.logs.push(Array.prototype.slice.call(arguments).join(" ")); }',
     'function holderOf(building) { return Object.prototype.hasOwnProperty.call(claims, building) ? claims[building] : null; }',
     'function kindIsContainer(baseDesc) { return baseDesc === ' + JSON.stringify(CHEST_BASE) + ' || baseDesc === ' + JSON.stringify(BARREL_BASE) + '; }',
+    // Storage somebody claimed (#7471): none here; tests/test-7471-storage-claims.js holds the skip.
+    'function containerDesc(id) { return String(id); }',
+    'function storageHolder(desc) { return null; }',
     naming.touched, naming.stockFor, naming.name, naming.benchStock,
     'return { touchedBench: touchedBench, benchStock: benchStock };'
   ].join('\n');

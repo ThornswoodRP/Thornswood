@@ -123,6 +123,56 @@ namespace Thornswood
             return driveRoot == null ? "" : driveRoot.TrimEnd('\\');
         }
 
+        /// <summary>
+        /// The drive a folder's path names by its letter, as "D:\", or "" when
+        /// it names none: a network share (\\server\share) or a path that is
+        /// not whole. Read from the text alone, so it says the same on any PC.
+        /// </summary>
+        public static string LetterDrive(string path)
+        {
+            if (string.IsNullOrEmpty(path) || path.Length < 3) return "";
+            char c = char.ToUpperInvariant(path[0]);
+            if (c < 'A' || c > 'Z' || path[1] != ':' || (path[2] != '\\' && path[2] != '/')) return "";
+            return c + ":\\";
+        }
+
+        /// <summary>
+        /// Null when Thornswood can be installed in <paramref name="root"/>,
+        /// else the sentence that turns it away, said before anything is
+        /// written (#4750). It has to be a drive of this PC with a letter:
+        /// its own game folder is hard links to the Steam copy, which a share
+        /// or a network drive cannot hold, and the install's own steps read
+        /// the folder by its drive letter. <paramref name="kindOf"/> says what
+        /// Windows reports for a drive (DriveInfo.DriveType), or null when it
+        /// cannot read it, which is not a reason to refuse.
+        /// </summary>
+        public static string FolderProblem(string root, Func<string, DriveType?> kindOf)
+        {
+            string drive = LetterDrive(root);
+            if (drive.Length == 0)
+                return "Thornswood cannot go in " + (root ?? "") + ", because that folder is not on a drive of this PC with a letter, " +
+                       "like C: or D:. A network folder cannot hold the game folder Thornswood builds out of your Steam copy. " +
+                       "Pick a drive with one of the buttons, or a folder on one.";
+            if (kindOf(drive) == DriveType.Network)
+                return "Thornswood cannot go on " + Letter(drive) + ", because it is a network drive. A network drive cannot hold " +
+                       "the game folder Thornswood builds out of your Steam copy. Pick a drive of this PC with one of the buttons.";
+            return null;
+        }
+
+        /// <summary>
+        /// Whether a drive gets a button in the install window: every ready
+        /// fixed drive, and the drive Skyrim is on when it is removable, the
+        /// window starting on it (StartRoot) and it being the one drive this
+        /// install can play from (#4750). Other removable drives, network
+        /// drives and drives with no disk in them get none.
+        /// </summary>
+        public static bool Offered(string driveName, DriveType kind, bool ready, string skyrimDrive)
+        {
+            if (!ready) return false;
+            if (kind == DriveType.Fixed) return true;
+            return kind == DriveType.Removable && SameDrive(driveName, skyrimDrive);
+        }
+
         public static string Gb(long bytes)
         {
             return (bytes / 1073741824.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GB";

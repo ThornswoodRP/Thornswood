@@ -8991,6 +8991,28 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
   /*
+    STORAGE SOMEBODY CLAIMED (#7471) opens for its holder alone, and the
+    holder opening it is what keeps it. Before the spoils, the quests and
+    the dull clock below, because a refused press opens nothing and none of
+    them has anything to do for it. A press the property block cannot read
+    is refused too: a chest that might be somebody's is not opened on a
+    guess.
+  */
+  if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
+    let storageNo = '';
+    try {
+      storageNo = prop.storageOpened(casterRefrId, refrId);
+    } catch (e) {
+      log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
+      storageNo = 'The server could not tell whose this is, so it stays shut. Say so in the dev channel.';
+    }
+    if (storageNo) {
+      notify(casterRefrId, storageNo);
+      say(casterRefrId, storageNo);
+      return false;
+    }
+  }
+  /*
     THE DOOR THEY CAME IN BY (#1909), written on the character after the lock
     above, so a door that refused them is not one they came in by. Only for a
     person: a profileId is what tells one from the rest of Skyrim. It answers
@@ -12254,6 +12276,15 @@ log('gamemode loaded:',
     } catch (e) { return ''; }
   }
 
+  /* Whose names somebody knows, by profile (#7476): the social block's
+     knownOf, read at tick time for the same reason as partyFor. */
+  function knowsFor(profileId) {
+    try {
+      var soc = globalThis.__thornswoodSocial;
+      return (soc && soc.knownOf) ? soc.knownOf(profileId) : [];
+    } catch (e) { return []; }
+  }
+
   // Stored and cleared like the chargen timers, so a hot reload replaces
   // this feed rather than adding a second one that never stops.
   if (globalThis.__thornswoodVoiceFeed) {
@@ -12301,7 +12332,11 @@ log('gamemode loaded:',
             // should stop at.
             cell: String(mp.get(id, 'worldOrCellDesc') || ''),
             name: known.name,
-            party: partyFor(pid)
+            party: partyFor(pid),
+            // The profiles whose names this person knows (#7476): their
+            // friends in the world. The voice service tells them those names
+            // in the chat, and Stranger for everybody else.
+            knows: knowsFor(pid)
           });
         } catch (e) { }
       }
@@ -12989,6 +13024,8 @@ log('gamemode loaded:',
     if (dirty) { dirty = !write(); }
   }
   globalThis.__thornswoodRefreshRoster = refresh;
+  // A place's name and its hold, for the words a claimed storage goes by (#7471).
+  globalThis.__thornswoodPlaceName = placeName;
   globalThis.__thornswoodRoster = setInterval(refresh, EVERY_MS);
 
   console.log('[thornswood] character roster published at ' + FILE);
@@ -22376,6 +22413,27 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   }
 
   /*
+    A FARM GIVEN UP (#7471): Give it up on the farm's card on the property
+    page of K, or staff's /unclaim, both through the property block. The
+    ground is anybody's to claim again, as a lapsed claim's is, and a crop
+    sown on it stays on its plot, as it does at a lapse. Answers whether
+    there was one and whether the write took; one that did not take is put
+    back, so the farm is still theirs after a restart as it is now.
+  */
+  function giveUp(profileId) {
+    var key = String(Number(profileId) || '');
+    if (!key || key === '0' || !P.has(claims, key) || lapsed(key)) { return { had: false, saved: true }; }
+    var was = claims[key];
+    delete claims[key];
+    if (!saveClaims()) {
+      claims[key] = was;
+      return { had: true, saved: false };
+    }
+    flog('the farm', was.name, 'held in', was.cell, 'was given up');
+    return { had: true, saved: true };
+  }
+
+  /*
     A DELETED CHARACTER'S FARM, LET GO (#2351). Asked once, as this block
     loads, through __thornswoodRelease (the release of deleted characters,
     above), with the list Delete-Person.ps1 wrote: the farm
@@ -22400,7 +22458,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('farms', release); }
 
   g.__thornswoodFarming = {
-    PROPERTY: PLOT_PROPERTY, release: release,
+    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp,
     // For answerFlora (#7472): this block sets what a crop looks like, so a
     // crop is never shown picked to the presser alone.
     ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },
@@ -23128,6 +23186,14 @@ module.exports = {
   */
   var DOOR_LINE_PROPERTY = 'thornswoodDoorLine';
 
+  /*
+    THE LINE AT A CHEST (#7471), the same way: the server writes what the
+    lock key will do at the container somebody is looking at, Claim this
+    chest or nothing, and their client draws it while that container is
+    under the crosshair. Visible to its owner only. See STORAGE below.
+  */
+  var STORAGE_LINE_PROPERTY = 'thornswoodStorageLine';
+
   function ready() {
     try {
       mp.makeProperty(DOOR_PROPERTY, {
@@ -23160,6 +23226,12 @@ module.exports = {
         updateOwner: doorLineScript(), updateNeighbor: ''
       });
     } catch (e) { }
+    try {
+      mp.makeProperty(STORAGE_LINE_PROPERTY, {
+        isVisibleByOwner: true, isVisibleByNeighbors: false,
+        updateOwner: storageLineScript(), updateNeighbor: ''
+      });
+    } catch (e) { /* already made by a previous load. harmless. */ }
   }
 
   /*
@@ -23365,7 +23437,7 @@ module.exports = {
       var text = JSON.stringify({ claims: claims, arrears: arrears,
         funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
-        owing: owing }, null, 1);
+        owing: owing, storage: storage }, null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
         var file = registerPath();
@@ -23391,6 +23463,8 @@ module.exports = {
   var debits = loadDebits();
   // And what is owed into a pack (#4258), for the same reason.
   var owing = loadOwing();
+  // And the storage people claimed (#7471), for the same reason.
+  var storage = loadStorage();
 
   function loadDeedCut() {
     var saved = registerRead.doc && registerRead.doc.deedCut;
@@ -26365,6 +26439,9 @@ module.exports = {
         at = mp.get(id, 'pos');
       } catch (e) { continue; }
       if (its !== cell || !at || !kindIsContainer(base)) { continue; }
+      // Storage somebody else claimed in this building is theirs, not the bench's (#7471).
+      var claimedBy = storageHolder(containerDesc(id));
+      if (claimedBy && claimedBy.by !== pid) { continue; }
       var dx = at[0] - pos[0], dy = at[1] - pos[1], dz = at[2] - pos[2];
       found.push({ id: id, d: dx * dx + dy * dy + dz * dz });
     }
@@ -32142,6 +32219,17 @@ module.exports = {
     if (word === '/sleephere') { return sleepHere(parts, actorId, profileId, toProfile); }
     // Keep it up and Mend on the property page of K (#4564). See upkeep.
     if (word === '/upkeep') { return upkeepCmd(parts, actorId, profileId, toProfile); }
+    // Storage (#7471): the line at a container, and the lock key claiming it. See STORAGE.
+    if (word === '/storagelook') { return storageLine(actorId, profileId, parts && parts[1]); }
+    if (word === '/storage') {
+      if (String((parts && parts[1]) || '').toLowerCase() === 'claim') {
+        storageClaim(actorId, profileId, toProfile, parts[2]);
+        return storageLine(actorId, profileId, parts[2]);
+      }
+      return giveUpCmd(['/giveup', 'storage'].concat((parts || []).slice(2)), actorId, profileId, toProfile);
+    }
+    // Give it up on the property page of K (#7471): a building, a farm or storage. See GIVING A CLAIM UP.
+    if (word === '/giveup') { return giveUpCmd(parts, actorId, profileId, toProfile); }
     if (word === '/notice') { return post(parts, actorId, profileId, toProfile, false); }
     if (word === '/job') {
       // Pay the reward sends /job done <n> (#2554); a reward is a number, so the two never meet.
@@ -32367,6 +32455,440 @@ module.exports = {
     redrawPanel(actorId);
     var them = pid ? onlineActorOf(pid) : 0;
     if (them && them !== actorId) { redrawPanel(them); }
+  }
+
+  /*
+    ------------------------------------------------------------- STORAGE
+
+    A CHEST OF YOUR OWN, CLAIMED AT THE CHEST (#7471). Patrick, 28 Nov,
+    in #test-findings: "We need to add a feature to claim storages, for
+    people to unclaim storage, properties, and farms, staff to be able to
+    unclaim people's storages properties and farms".
+
+    Storage is a container the world already has: a chest, a barrel, a
+    sack, a wardrobe. Look at one and the lock key's line says Claim this
+    as your storage when it may be claimed, and the key claims it, with
+    nothing typed. From then on only its holder opens it: the server
+    refuses the press for anybody else (storageOpened, from onActivate),
+    and a bench in the building that holds it does not draw from it for
+    anybody but its holder (stockFor). Nothing in it moves when it is
+    claimed or given up.
+
+    What may be claimed, and why each of the others may not:
+      - a container placed by the plugins. One the server set down (a
+        piece of furniture, a board's drop box) has no plugin record to
+        keep a claim on, and furniture is the building's;
+      - outside a dungeon, a cave or a sewer, whose chests fill again from
+        the place's tier for whoever comes next (the dungeon loot block);
+      - not a trade ship's or a cart stop's crate, which opens its panel;
+      - not in a building somebody holds: what is inside a held building
+        is its holder's already (#6883), and the holder's own chests need
+        no claim of their own.
+
+    A character claims one storage of their own, the way they claim one
+    property (#6894), and it lapses on the same clock: 14 real days after
+    the holder last opened it. The register is the property register's
+    storage, keyed by the container's form by plugin (#6245), and each row
+    is whose it is, the name they claimed it under, when, when they last
+    opened it, its cell and the words it is called by.
+
+    GIVING ONE UP is Give it up on its card on the property page of K, for
+    storage, a building and a farm alike, and it asks twice. Staff end any
+    of them with /unclaim (the staff block), and every one is a line in the
+    staff log.
+  */
+  var STORAGE_PER_CHARACTER = 1;
+  var STORAGE_REACH = 400;   // the same reach as a door for the mold key: standing at it
+
+  function loadStorage() {
+    var out = {};
+    var raw = registerRead.doc && registerRead.doc.storage;
+    if (!raw || typeof raw !== 'object') { return out; }
+    var kept = 0, dropped = 0;
+    for (var k in raw) {
+      if (!Object.prototype.hasOwnProperty.call(raw, k) || k === '__proto__') { continue; }
+      var c = raw[k];
+      var by = c && typeof c === 'object' ? (Number(c.by) || 0) : 0;
+      var at = by ? (Number(c.at) || 0) : 0;
+      // Only a container by its plugin: a server's own id has no colon (#6245).
+      if (!by || !at || !/^[0-9a-f]{1,8}:.+$/i.test(k)) { dropped++; continue; }
+      out[k] = { by: by, name: String(c.name || 'somebody'), at: at, touched: Number(c.touched) || at,
+                 cell: String(c.cell || ''), label: String(c.label || 'Storage') };
+      kept++;
+    }
+    if (dropped) { plog('dropped', dropped, 'storage row(s) that were not claims'); }
+    if (kept) { plog('read', kept, 'storage claim(s)'); }
+    return out;
+  }
+
+  /*
+    Who holds this storage, or null. The lapse is answered here, the way
+    holderOf answers a building's: reading it is what drops it.
+  */
+  function storageHolder(desc) {
+    desc = String(desc || '');
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return null; }
+    var c = storage[desc];
+    var days = lapseDays();
+    if (days > 0 && (Date.now() - c.touched) > days * 86400000) {
+      delete storage[desc];
+      save();
+      plog('the storage', c.label, 'held by', c.name, 'lapsed after', days, 'days with nobody opening it');
+      return null;
+    }
+    return c;
+  }
+
+  /* The storage this person holds, by its form by plugin. */
+  function storageHeldBy(profileId) {
+    var out = [];
+    if (!profileId) { return out; }
+    for (var d in storage) {
+      if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
+      var c = storageHolder(d);
+      if (c && c.by === profileId) { out.push(d); }
+    }
+    return out;
+  }
+
+  /* Its rows for the property page of K: the words, the days it has left, and the form to give it up by. */
+  function storageOf(profileId) {
+    var days = lapseDays();
+    return storageHeldBy(profileId).map(function (d) {
+      var c = storage[d];
+      var left = days > 0 ? days * 86400000 - (Date.now() - c.touched) : 0;
+      return { s: d, name: c.label, days: Math.max(0, Math.ceil(left / 86400000)) };
+    });
+  }
+
+  /* A container by its plugin (#6245), or '' when the engine has no descriptor for it. */
+  function containerDesc(id) {
+    var n = Number(id) >>> 0;
+    if (!n) { return ''; }
+    try { return String(mp.getDescFromId(n) || ''); } catch (e) { return ''; }
+  }
+
+  /* What a container's place is called, for its storage's words. */
+  function storagePlace(cell) {
+    if (cell && Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return placeOf(cell); }
+    var named = '';
+    var f = g.__thornswoodPlaceName;
+    try { named = typeof f === 'function' ? String(f(cell) || '') : ''; } catch (e) { named = ''; }
+    return named || 'the open';
+  }
+
+  /*
+    The container this press or look is about, and whether it may be
+    claimed: { desc, cell, why }, why '' when it may, or null when it is
+    not a container at all.
+  */
+  function storageAt(refrId, profileId) {
+    var id = Number(refrId) >>> 0;
+    if (!id) { return null; }
+    var base = '';
+    try { base = String(mp.get(id, 'baseDesc') || ''); } catch (e) { return null; }
+    if (!base || typeof kindIsContainer !== 'function' || !kindIsContainer(base)) { return null; }
+    var desc = '', cell = '';
+    try {
+      desc = String(mp.getDescFromId(id) || '');
+      cell = String(mp.get(id, 'worldOrCellDesc') || '');
+    } catch (e) { return null; }
+    var out = { desc: desc, cell: cell, why: '' };
+    if (id >= 0xff000000 || desc.indexOf(':') < 0) {
+      out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
+      return out;
+    }
+    var loot = g.__thornswoodDungeonLoot;
+    var tier = 0;
+    try { tier = (loot && typeof loot.tierOf === 'function') ? (Number(loot.tierOf(cell)) || 0) : 0; } catch (e) { tier = 0; }
+    if (tier > 0) {
+      out.why = 'A chest in a dungeon fills again for whoever comes next, so it is nobody\'s storage.';
+      return out;
+    }
+    var crates = [g.__thornswoodTradeShips, g.__thornswoodTradeCarts];
+    for (var i = 0; i < crates.length; i++) {
+      var isCrate = false;
+      try { isCrate = !!(crates[i] && typeof crates[i].isCrate === 'function' && crates[i].isCrate(desc)); } catch (e) { isCrate = false; }
+      if (isCrate) {
+        out.why = 'This crate is where goods are loaded, so it is nobody\'s storage.';
+        return out;
+      }
+    }
+    var house = cell && Object.prototype.hasOwnProperty.call(claims, cell) ? holderOf(cell) : null;
+    if (house) {
+      out.why = house.by === profileId
+        ? 'This is in ' + nameOf(cell) + ', which you hold, so what is in it is yours already.'
+        : 'This is in ' + nameOf(cell) + ', which somebody holds, so it is theirs.';
+    }
+    return out;
+  }
+
+  /*
+    THE LINE AT A CHEST. The front plugin sends /storagelook and the id of
+    the container under the crosshair on the second look at it, the way it
+    asks about a crop and a door, and this writes the answer for that
+    person alone:
+
+      ref  the container, by its plugin (#6245), so a line never shows at another
+      t    what it is: your storage, somebody's, or why it is nobody's
+      x    'Claim this as your storage' when the lock key would claim it,
+           with 'and give up <yours>' never: one is given up on K first
+
+    A container out of reach, or not a container, writes a line with no
+    words, which takes it down. The rules stay in storageClaim, which the
+    key reaches; this only says whether it would go through.
+  */
+  var storageLineStamp = 0;
+
+  function storageLine(actorId, profileId, raw) {
+    raw = String(raw || '').toLowerCase();
+    var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
+    storageLineStamp = Math.max(storageLineStamp + 1, Date.now());
+    var line = { at: storageLineStamp, ref: refrId ? containerDesc(refrId) : '', t: '', x: '' };
+    var at = refrId ? storageAt(refrId, profileId) : null;
+    var far = at ? distanceTo(actorId, refrId) : -1;
+    if (at && far >= 0 && far <= STORAGE_REACH) {
+      var held = at.why ? null : storageHolder(at.desc);
+      if (at.why) {
+        // Only a reason worth reading: an ordinary chest in somebody's house says nothing.
+        line.t = '';
+      } else if (held && held.by === profileId) {
+        line.t = 'Your storage. Only you open it, and it stays yours while you keep opening it.';
+      } else if (held) {
+        line.t = 'Claimed storage. Only whoever claimed it opens it.';
+      } else if (profileId) {
+        var mine = storageHeldBy(profileId);
+        if (mine.length >= STORAGE_PER_CHARACTER) {
+          line.t = 'You hold ' + storage[mine[0]].label + ' already. Give it up on the property page of K to claim this one.';
+        } else {
+          line.x = 'Claim this as your storage';
+        }
+      }
+    }
+    try {
+      mp.set(actorId, STORAGE_LINE_PROPERTY, line);
+    } catch (e) {
+      plog('could not write the storage line for', actorId.toString(16) + ':', e);
+    }
+    return true;
+  }
+
+  /* The client half: the line where the front plugin reads it, on its own clock from a new stamp. */
+  function storageLineScript() {
+    return [
+      '(function(){',
+      '  try {',
+      '    var v = ctx.value;',
+      '    if (!v || typeof v !== "object") { return; }',
+      '    var was = globalThis.thornswoodStorageLine;',
+      '    if (was && was.stamp === v.at) { return; }',
+      // The container comes by plugin (#6245); the front plugin compares hex.
+      '    var hexOf = ' + clientHexOfDesc() + ';',
+      '    globalThis.thornswoodStorageLine = { stamp: v.at, seen: Date.now(),',
+      '      hex: hexOf(ctx.sp, v.ref), t: String(v.t || ""), x: String(v.x || "") };',
+      '  } catch (e) { /* a value the client cannot read leaves no line, and the server line still holds */ }',
+      '})();'
+    ].join('\n');
+  }
+
+  /*
+    The lock key at a container: /storage claim <id>. Everything is checked
+    again: a container, standing at it, one that may be claimed, nobody's,
+    and this character holding none.
+  */
+  function storageClaim(actorId, profileId, toProfile, raw) {
+    raw = String(raw || '').toLowerCase();
+    var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
+    var at = refrId ? storageAt(refrId, profileId) : null;
+    if (!at) { toProfile(profileId, 'Look at the chest you mean to claim and press the key again.'); return true; }
+    var far = distanceTo(actorId, refrId);
+    if (far < 0 || far > STORAGE_REACH) {
+      toProfile(profileId, 'Stand at the chest you mean to claim.');
+      return true;
+    }
+    if (at.why) { toProfile(profileId, at.why); return true; }
+    if (!profileId) {
+      toProfile(profileId, 'The server cannot tell who you are right now. Give it a moment and try again.');
+      return true;
+    }
+    var held = storageHolder(at.desc);
+    if (held) {
+      toProfile(profileId, held.by === profileId ? 'This is your storage already.'
+                                                 : 'Somebody has claimed this already, and only they open it.');
+      return true;
+    }
+    var mine = storageHeldBy(profileId);
+    if (mine.length >= STORAGE_PER_CHARACTER) {
+      toProfile(profileId, 'You hold ' + storage[mine[0]].label + ' already, and a character claims one storage ' +
+                'of their own. Give it up on the property page of K first.');
+      return true;
+    }
+    var now = Date.now();
+    var who = personName(actorId);
+    storage[at.desc] = { by: profileId, name: who, at: now, touched: now, cell: at.cell,
+                         label: 'Storage in ' + storagePlace(at.cell) };
+    if (!save()) {
+      delete storage[at.desc];
+      toProfile(profileId, 'The register could not save your claim, so nothing changed. Ask staff to check it.');
+      return true;
+    }
+    plog(who, 'claimed', storage[at.desc].label, '(' + at.desc + ')');
+    toProfile(profileId, 'You claim this as your storage. Only you open it now, and what is in it stays as it is. ' +
+              'It stays yours while you keep opening it, and goes back after ' + lapseDays() +
+              ' days with nobody opening it.');
+    redrawPanel(actorId);
+    return true;
+  }
+
+  /*
+    A press on a container, from onActivate: '' to let it open, or the
+    line that says why it does not. The holder opening it is what keeps it,
+    the way opening a front door keeps a house.
+  */
+  function storageOpened(actorId, refrId) {
+    var desc = containerDesc(refrId);
+    var c = desc ? storageHolder(desc) : null;
+    if (!c) { return ''; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+    if (pid && c.by === pid) {
+      c.touched = Date.now();
+      save();
+      return '';
+    }
+    return 'Somebody has claimed this as their storage, and only they open it.';
+  }
+
+  /*
+    GIVING A CLAIM UP (#7471): Give it up on the property page of K, which
+    asks twice and sends /giveup property <building>, /giveup farm or
+    /giveup storage <container>. Only what this character holds is theirs
+    to give up, wherever they stand.
+
+    A building given up ends the way an eviction ends it: its deed, master
+    key and mold stop working for it, its doors unlock, what is inside
+    stays, and rent owed on it stays owed (#3950). A farm is the farming
+    block's own claim. Storage given up opens for anybody again, with what
+    is in it left in it.
+  */
+  function giveUpCmd(parts, actorId, profileId, toProfile) {
+    var what = String((parts && parts[1]) || '').toLowerCase();
+    var rest = (parts && parts.length > 2) ? parts.slice(2).join(' ') : '';
+    if (!profileId) {
+      toProfile(profileId, 'The server cannot tell who you are right now. Give it a moment and try again.');
+      return true;
+    }
+    var said = '';
+    if (what === 'property') { said = endBuilding(rest, profileId).line; }
+    else if (what === 'storage') { said = endStorage(rest, profileId).line; }
+    else if (what === 'farm') { said = endFarm(profileId).line; }
+    else { said = 'Give it up on the card of what you hold, on the property page of K.'; }
+    toProfile(profileId, said);
+    redrawPanel(actorId);
+    return true;
+  }
+
+  /*
+    The three endings, each for one profile's own claim: { ended, line }.
+    The staff command reaches the same ones (unclaimFor), so a claim ended
+    by staff ends the same way as one given up.
+  */
+  function endBuilding(building, profileId, byStaff) {
+    building = String(building || '');
+    var held = building ? holderOf(building) : null;
+    if (!held || held.by !== profileId) {
+      return { ended: false, line: 'You do not hold ' + (building ? nameOf(building) : 'that') + ', so there is nothing to give up.' };
+    }
+    var debts = Object.prototype.hasOwnProperty.call(arrears, building) ? JSON.stringify(arrears[building]) : null;
+    keepOwed(building, held, Date.now());
+    delete claims[building];
+    if (!save()) {
+      claims[building] = held;
+      if (debts === null) { delete arrears[building]; } else { arrears[building] = JSON.parse(debts); }
+      return { ended: false, line: 'The register could not be written, so ' + nameOf(building) + ' is still held. Ask staff to check it.' };
+    }
+    pushAll();
+    plog(held.name, byStaff ? 'had their claim on' : 'gave up', nameOf(building), byStaff ? 'ended by staff' : '');
+    return { ended: true, name: placeOf(building),
+             line: (byStaff ? 'Staff ended your claim on ' : 'You give up ') + placeOf(building) +
+                   '. Nobody holds it now, so its doors are unlocked and its deed, master key and mold no longer work for it. ' +
+                   'What is inside stays inside' + (held.rent ? ', and rent you owed on it stays owed.' : '.') };
+  }
+
+  function endStorage(desc, profileId, byStaff) {
+    desc = String(desc || '');
+    var c = desc ? storageHolder(desc) : null;
+    if (!c || c.by !== profileId) {
+      return { ended: false, line: 'That is not your storage, so there is nothing to give up.' };
+    }
+    delete storage[desc];
+    if (!save()) {
+      storage[desc] = c;
+      return { ended: false, line: 'The register could not be written, so ' + c.label + ' is still yours. Ask staff to check it.' };
+    }
+    plog(c.name, byStaff ? 'had their storage ended by staff:' : 'gave up', c.label, '(' + desc + ')');
+    return { ended: true, name: c.label,
+             line: (byStaff ? 'Staff ended your claim on ' : 'You give up ') + c.label +
+                   '. Anybody can open it now, and what is in it stays in it.' };
+  }
+
+  function endFarm(profileId, byStaff) {
+    var F = g.__thornswoodFarming;
+    if (!F || typeof F.giveUp !== 'function') {
+      return { ended: false, line: 'Farming is not running on this server right now. Say so in the dev channel.' };
+    }
+    var r = F.giveUp(profileId);
+    if (!r.had) { return { ended: false, line: 'You hold no farm, so there is nothing to give up.' }; }
+    if (!r.saved) { return { ended: false, line: 'The farm claims could not be written, so your farm is still yours. Ask staff to check it.' }; }
+    return { ended: true, name: 'a farm',
+             line: (byStaff ? 'Staff ended your claim on your farm.' : 'You give up your farm.') +
+                   ' The ground is anybody\'s to claim now, and what is growing on it stays in the ground.' };
+  }
+
+  /*
+    What a profile holds, and staff ending it (#7471): the staff block's
+    /unclaim. kind '' lists it; property, farm, storage or all ends that
+    part, each the way giving it up ends it, and says so to them when they
+    are in the world. The staff block checks the staff roles, the proof
+    and the pass, and writes the staff log.
+  */
+  function unclaimFor(profileId, kind) {
+    var pid = Number(profileId) || 0;
+    var held = [];
+    var buildings = [];
+    for (var b in claims) {
+      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      var h = holderOf(b);
+      if (h && h.by === pid) { buildings.push(b); held.push(placeOf(b)); }
+    }
+    var F = g.__thornswoodFarming;
+    var farm = (F && typeof F.farmOf === 'function') ? F.farmOf(pid) : null;
+    if (farm) { held.push('a farm'); }
+    var stores = storageHeldBy(pid);
+    for (var s = 0; s < stores.length; s++) { held.push(storage[stores[s]].label); }
+    kind = String(kind || '').toLowerCase();
+    var out = { held: held, ended: [], failed: [] };
+    if (!kind) { return out; }
+    var tell = function (r) {
+      if (r.ended) {
+        out.ended.push(r.name);
+        var them = onlineActorOf(pid);
+        var t = g.__thornswoodToProfile;
+        if (them && typeof t === 'function') {
+          try { t(pid, r.line); } catch (e) { plog('could not tell profile ' + pid + ' that staff ended ' + r.name + ': ' + e); }
+        }
+      } else { out.failed.push(r.line); }
+    };
+    if (kind === 'property' || kind === 'all') {
+      for (var i = 0; i < buildings.length; i++) { tell(endBuilding(buildings[i], pid, true)); }
+    }
+    if ((kind === 'farm' || kind === 'all') && farm) { tell(endFarm(pid, true)); }
+    if (kind === 'storage' || kind === 'all') {
+      for (var j = 0; j < stores.length; j++) { tell(endStorage(stores[j], pid, true)); }
+    }
+    var them2 = onlineActorOf(pid);
+    if (them2) { redrawPanel(them2); }
+    return out;
   }
 
   /*
@@ -32681,7 +33203,7 @@ module.exports = {
     var mine = function (pid) { var n = Number(pid) || 0; return n > 0 && who.profile(n); };
     var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
-              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0 };
+              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0 };
     var reg = false, lawChanged = false, beds = false;
     var b;
     for (b in claims) {
@@ -32774,6 +33296,10 @@ module.exports = {
     for (var op in owing) {
       if (has(owing, op) && mine(op)) { c.owing += owing[op].length; delete owing[op]; reg = true; }
     }
+    // Storage they claimed (#7471) opens for anybody, with what is in it left in it.
+    for (var sd in storage) {
+      if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; c.storage++; reg = true; }
+    }
     var words = [];
     for (var wi = 0; wi < wordBook.list.length; wi++) {
       var wd = wordBook.list[wi];
@@ -32845,6 +33371,10 @@ module.exports = {
     rentDue: rentDue, funds: function () { return funds; },
     // Weekly upkeep (#4564): what the property page of K shows of it.
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
+    // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
+    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
+    storageLine: storageLine, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
+    storage: function () { return storage; },
     // Rent still owed on a place by somebody who no longer holds it (#3893).
     arrears: function () { return arrears; },
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,
@@ -37332,7 +37862,9 @@ return module.exports;
       },
       open: act('open'), load: act('load'), depart: act('depart'), amend: act('amend'), arrive: act('arrive'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),
-      activated: activated, command: command
+      activated: activated, command: command,
+      // Whether a container is one of these crates, so nobody claims it as storage (#7471).
+      isCrate: function (desc) { return !!TRADE_DOCK.portOfCrate(reg.routes, String(desc || '')); }
     };
     // Anything that came due while the server was down happens now, and the clock runs.
     tick();
@@ -39423,7 +39955,9 @@ return module.exports;
       },
       open: act('open'), load: act('load'), depart: act('depart'), pullIn: act('pullIn'),
       begin: act('begin'), finish: act('finish'), undo: act('undo'),
-      activated: activated, command: command
+      activated: activated, command: command,
+      // Whether a container is one of these crates, so nobody claims it as storage (#7471).
+      isCrate: function (desc) { return !!TRADE_DOCK.portOfCrate(reg.routes, String(desc || '')); }
     };
   }
 })();
@@ -39940,6 +40474,12 @@ return module.exports;
       if (farm) {
         rows.push({ name: 'Your farm', mine: true, farm: true,
                     days: farm.days, reach: farm.reach });
+      }
+      // And the storage you claimed (#7471): a chest of your own somewhere, with the
+      // days it has left and its form for Give it up. See STORAGE in the property block.
+      var stores = W.storageOf ? W.storageOf(profileId) : [];
+      for (var si = 0; si < stores.length; si++) {
+        rows.push({ name: stores[si].name, mine: true, storage: true, s: stores[si].s, days: stores[si].days });
       }
       // A master key somebody handed you, while it still works (#2254): it
       // opens the door and turns the lock, so its row says both.
@@ -41140,7 +41680,8 @@ return module.exports;
     if (them === actorId) { return 'That is you.'; }
     var ms = stateOf(actorId);
     var ls = stateOf(them);
-    var name = personName(them);
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var name = soc.nameSeenBy(actorId, them);
     var mine = mastered(ms);
     if (!mine.length) { return 'Only a Master takes anybody on, and you are not a Master of any half or school yet.'; }
     if (!half) {
@@ -41165,7 +41706,7 @@ return module.exports;
     var pid = soc.profileOf ? soc.profileOf(them) : 0;
     var o = (soc.offers && pid) ? soc.offers[pid] : null;
     if (o) { o.master = actorId; o.half = half; }
-    var me = personName(actorId);
+    var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
       ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
         'It costs nothing and it is not one of your two outside trades.'
@@ -41403,6 +41944,7 @@ return module.exports;
         word === '/rent' || word === '/sleephere' || word === '/upkeep' || word === '/notice' || word === '/job' ||
         word === '/board' || word === '/take' ||
         word === '/haul' || word === '/world' ||
+        word === '/storage' || word === '/storagelook' || word === '/giveup' ||
         word === '/letter-post-v1' || word === '/letter' || word === '/deliver' ||
         word === '/dropjob' || word === '/unpin') {
       if (!actorId) {
@@ -47710,6 +48252,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A wound, a disease or an agreed loss written onto somebody
                // by staff (#1383). See the injury and disease block.
                '/hurt',
+               // Staff ending somebody's property, farm or storage claim,
+               // from anywhere (#7471). See /unclaim in the staff block.
+               '/unclaim',
                // A creature a spawn command made, taken out for good by
                // staff, kept or not (#2623). See the staff block.
                '/despawn',
@@ -47787,6 +48332,12 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // Keep it up and Mend on the property page of K (#4564). Sent
                // by the K panel, never typed; see upkeepCmd.
                '/upkeep',
+               // Storage (#7471): the container under the crosshair asked
+               // about, and the lock key claiming it; and Give it up on the
+               // property page of K, for storage, a building or a farm. Sent
+               // by the plugin and the K panel, never typed; see STORAGE and
+               // GIVING A CLAIM UP in the property block.
+               '/storagelook', '/storage', '/giveup',
                // The client's load order, every two minutes. Sent by the front
                // plugin, never typed; see the load order refusal block.
                // Its light plugins too, as /loadorderlight (#1715).
@@ -49264,7 +49815,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
             if (booksNo) { booksNo.decline(mine); }
           }
           toProfile(profileId, 'You turned ' + o.fromName + ' down.');
-          if (themActor) { say(themActor, soc.nameOfPerson(actorId) + ' said no.'); }
+          // A book's owner asked by name, so the book's answers say it (#7476).
+          if (themActor) {
+            say(themActor, (o.kind === 'book' ? soc.nameOfPerson(actorId) : soc.nameInLine(themActor, actorId, true)) + ' said no.');
+          }
           return true;
         }
         /* A book invite stands for 45 seconds even if the person who asked
@@ -49303,7 +49857,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           var joined = soc.joinParty(o.from, mine);
           if (joined) { toProfile(profileId, joined); return true; }
           toProfile(profileId, 'You joined ' + o.fromName + "'s party.");
-          say(themActor, soc.nameOfPerson(actorId) + ' joined your party.');
+          say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined your party.');
         } else if (o.kind === 'trade') {
           var tr = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodTrade;
           if (!tr || !tr.begin) { toProfile(profileId, 'Trading is not running on this server.'); return true; }
@@ -49355,7 +49909,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         var names = [];
         for (var pi = 0; pi < pp.members.length; pi++) {
           var pa = soc.actorForProfile(pp.members[pi]);
-          names.push(pa ? soc.nameOfPerson(pa) : 'somebody offline');
+          names.push(pa ? soc.nameSeenBy(actorId, pa) : 'somebody offline');
         }
         toProfile(profileId, 'Your party: ' + names.join(', ') +
                   '. ' + soc.partyNear(actorId) + ' of them here with you.');
@@ -49566,7 +50120,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       var them = found.actorId;
       if (them === actorId) { toProfile(profileId, 'That is you.'); return true; }
       var theirPid = soc.profileOf(them);
-      var theirName = soc.nameOfPerson(them);
+      // As you know them: Stranger until they are your friend (#7476).
+      var theirName = soc.nameSeenBy(actorId, them);
 
       if (word === '/friend' && soc.isFriend(actorId, theirPid)) {
         soc.dropFriend(actorId, theirPid);
@@ -49580,7 +50135,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
          check of the same thing, for an ask that left as they joined. */
       var askerParty = word === '/party' ? soc.partyOf(mine) : null;
       if (askerParty && askerParty.members.indexOf(theirPid) !== -1) {
-        toProfile(profileId, theirName + ' is already in your party.');
+        toProfile(profileId, soc.nameInLine(actorId, them, true) + ' is already in your party.');
         return true;
       }
 
@@ -49590,9 +50145,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       var asked = kind === 'friend' ? 'wants to be friends'
                 : (kind === 'party' ? 'is asking you to join their party'
                                     : 'is offering to trade');
-      say(them, soc.nameOfPerson(actorId) + ' ' + asked + '. Accept or refuse on the prompt.');
-      notify(them, soc.nameOfPerson(actorId) + ' ' + asked);
-      toProfile(profileId, 'Asked ' + theirName + '. They have ' +
+      /* A friend request is them introducing themselves, so it says their
+         name; a party invite or a trade offer from somebody you do not know
+         says a stranger (#7476, Patrick 29 Nov). */
+      var asker = kind === 'friend' ? soc.nameOfPerson(actorId) : soc.nameInLine(them, actorId, true);
+      say(them, asker + ' ' + asked + '. Accept or refuse on the prompt.');
+      notify(them, asker + ' ' + asked);
+      toProfile(profileId, 'Asked ' + soc.nameInLine(actorId, them, false) + '. They have ' +
                 Math.round(soc.SOCIAL.offerFor / 1000) + ' seconds.');
       soc.push(actorId);
       soc.push(them);
@@ -60250,14 +60809,15 @@ module.exports = {
       if (!found.actorId) { return found.why; }
       var them = found.actorId;
       if (them === actorId) { return 'That is you. Dye my hair on the Hair dye page of K is for your own.'; }
-      var name = soc.nameOfPerson(them);
+      // Each as the other knows them: Stranger until they are friends (#7476).
+      var name = soc.nameSeenBy(actorId, them);
       if (!within(actorId, them)) { return 'Stand closer to ' + name + ' to dye their hair.'; }
       var refused = soc.offer('dye', actorId, them, dye.name);
       if (refused) { return refused; }
       var pid = soc.profileOf(them);
       var o = soc.offers[pid];
       if (o) { o.dye = dye.id; o.dyer = actorId; }
-      var me = soc.nameOfPerson(actorId);
+      var me = soc.nameInLine(them, actorId, true);
       try { say(them, me + ' offers to dye your hair with ' + dye.name + '. Accept or refuse on the prompt.'); } catch (e) { }
       try { notify(them, me + ' offers to dye your hair'); } catch (e2) { }
       try { soc.push(them); soc.push(actorId); } catch (e3) { }
@@ -60276,8 +60836,9 @@ module.exports = {
     if (!o || o.dyer !== dyerId) { return { them: 'That offer came from another of their characters, and it has gone.', dyer: '' }; }
     var dye = byId(o.dye);
     var soc = g.__thornswoodSocial;
-    var me = soc ? soc.nameOfPerson(actorId) : 'They';
-    var them = soc ? soc.nameOfPerson(dyerId) : 'They';
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var me = soc ? soc.nameSeenBy(dyerId, actorId) : 'They';
+    var them = soc ? soc.nameSeenBy(actorId, dyerId) : 'They';
     if (!dye) { return { them: 'That dye is not on the list any more.', dyer: '' }; }
     if (!within(actorId, dyerId)) {
       return { them: them + ' has to stand closer to dye your hair.', dyer: 'Stand closer to ' + me + ' to dye their hair.' };
@@ -62808,6 +63369,50 @@ module.exports = {
     });
   }
 
+  /*
+    ------------------------------------- WHOSE NAME YOU KNOW (#7476)
+
+    Patrick, 29 Nov 2026, in #test-findings: "have it show as stranger until
+    than, let's just use the friend system for that if you get accepted you
+    both learn each others name. If a request is sent to you it says what
+    there name is so you can tell the difference and not all requests say
+    stranger, it's like if they were to introduce themselves to you."
+
+    So a name is known when they are on your friends list, which is this
+    character's list of profiles, the same list the P panel shows: a friend
+    on another character is still the friend the list names. You always know
+    your own. Everybody else is Stranger, in every place this gamemode tells
+    one person another's name: the look prompt, the P panel, the party list
+    and its map markers, an offer, a trade, and the chat (knownOf, below,
+    goes to the voice service). A friend request is the one offer that says the
+    asker's real name (offer, below), because it is them introducing
+    themselves. The name over a head is the engine's: knownTick hands it
+    each character's set (mp.setKnownNames), and the engine tells each game
+    the name or Stranger.
+
+    Records anybody in the world could read keep the real name: a deed, an
+    office, a letter's address, a notice board, an apprenticeship on K, and
+    the staff tools.
+  */
+  var STRANGER = 'Stranger';
+
+  function knowsName(viewerActor, otherActor) {
+    if (viewerActor === otherActor) { return true; }
+    var pid = profileOf(otherActor);
+    var s = read(viewerActor);
+    return !!(pid && s && s.friends[pid]);
+  }
+
+  function nameSeenBy(viewerActor, otherActor) {
+    return knowsName(viewerActor, otherActor) ? nameOfPerson(otherActor) : STRANGER;
+  }
+
+  /* The same, inside a sentence: "a stranger" where the name would go. */
+  function nameInLine(viewerActor, otherActor, first) {
+    if (knowsName(viewerActor, otherActor)) { return nameOfPerson(otherActor); }
+    return first ? 'A stranger' : 'a stranger';
+  }
+
   function online() {
     return memo('online', function () {
       var all = [];
@@ -62973,8 +63578,9 @@ module.exports = {
         var dy = them.pos[1] - me.pos[1];
         var dz = them.pos[2] - me.pos[2];
         if ((dx * dx + dy * dy + dz * dz) > reach) { continue; }
+        // n: their name if they are your friend, Stranger if not (#7476).
         w[them.id.toString(16)] = {
-          n: them.name,
+          n: s.friends[them.pid] ? them.name : STRANGER,
           p: them.pid,
           f: s.friends[them.pid] ? 1 : 0,
           m: s.muted[them.pid] ? 1 : 0,
@@ -63094,14 +63700,15 @@ module.exports = {
           if (pid === mine) { continue; }     // your own arrow is not a marker
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
-          list.push({ a: row.a, n: row.n, p: row.p, c: row.c,
+          list.push({ a: row.a, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (row.invisible || viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
       }
 
       var sig = list.map(function (r) {
-        return r.a + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
+        // The name too: a member who becomes a friend is named from then (#7476).
+        return r.a + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);
@@ -63136,8 +63743,12 @@ module.exports = {
     var toPid = profileOf(toActor);
     if (!fromPid || !toPid) { return 'That person is not here.'; }
     if (fromPid === toPid) { return 'That is you.'; }
-    offers[toPid] = { kind: kind, from: fromPid, fromName: nameOfPerson(fromActor), at: Date.now(),
-                      about: about ? String(about) : '' };
+    // fromName is what the one asked is told: a friend request introduces
+    // the asker, and every other offer names them only if they already know
+    // them (#7476).
+    offers[toPid] = { kind: kind, from: fromPid,
+                      fromName: kind === 'friend' ? nameOfPerson(fromActor) : nameSeenBy(toActor, fromActor),
+                      at: Date.now(), about: about ? String(about) : '' };
     return '';
   }
 
@@ -63182,6 +63793,8 @@ module.exports = {
     }
     addFriend(actorId, otherActor);
     addFriend(otherActor, actorId);
+    // Both learn the other's name now, over their heads too (#7476).
+    knownPass();
     return null;
   }
 
@@ -63205,6 +63818,7 @@ module.exports = {
       }
     }
     write(actorId, s);
+    knownPass();
     return true;
   }
 
@@ -63268,6 +63882,8 @@ module.exports = {
     whose character ended comes back as the same profile on a new one.
   */
   function knownName(s, pid) {
+    // Somebody who is no friend is a stranger, here or not (#7476).
+    if (!s.friends[pid]) { return STRANGER; }
     var a = actorForProfile(pid);
     if (a) { return nameOfPerson(a); }
     var f = s.friends[pid];
@@ -63310,7 +63926,7 @@ module.exports = {
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
-    return { pid: profileOf(target.actorId), name: nameOfPerson(target.actorId), why: '' };
+    return { pid: profileOf(target.actorId), name: nameSeenBy(actorId, target.actorId), why: '' };
   }
 
   /*
@@ -63359,6 +63975,62 @@ module.exports = {
       req.end(body);
     } catch (e3) { }
   }
+
+  /*
+    WHOSE NAMES EACH GAME IS TOLD (#7476), see WHOSE NAME YOU KNOW above.
+
+    For each character in the world, the actors of the friends on their list
+    who are in the world too. The engine keeps one set per character and
+    tells their game those names and Stranger for everybody else, over the
+    head, on the crosshair and in the console. A set is written only when it
+    changed, and again after somebody goes and comes back, so a game that
+    reconnects is told its set afresh. The voice service is told the same by
+    profile, for the chat (knownOf).
+
+    Run every tick and at once when a list changes (befriend, dropFriend), so
+    an accepted request shows the names over both heads where they stand.
+  */
+  var knownWas = {};
+
+  function knownPass() {
+    var all = online();
+    var by = {};
+    var here = {};
+    for (var i = 0; i < all.length; i++) {
+      var listener = all[i];
+      here[listener] = true;
+      var s = read(listener) || fresh();
+      var ids = [];
+      var pids = [];
+      for (var j = 0; j < all.length; j++) {
+        if (all[j] === listener) { continue; }
+        var pid = profileOf(all[j]);
+        if (pid && s.friends[pid]) { ids.push(all[j]); pids.push(pid); }
+      }
+      ids.sort(function (a, b) { return a - b; });
+      pids.sort(function (a, b) { return a - b; });
+      var mine = profileOf(listener);
+      if (mine) { by[mine] = pids; }
+      var sig = ids.join(',');
+      if (knownWas[listener] === sig || !engineTellsNames) { continue; }
+      try { mp.setKnownNames(listener, ids); knownWas[listener] = sig; }
+      catch (e) { slog('could not tell the engine whose names', listener.toString(16), 'knows:', e); }
+    }
+    for (var had in knownWas) {
+      if (!Object.prototype.hasOwnProperty.call(knownWas, had)) { continue; }
+      if (!here[had]) { delete knownWas[had]; }
+    }
+    knownBy = by;
+  }
+
+  /*
+    The voice service's copy, by profile, for the chat: the voice feed sends
+    each person's row with the profiles whose names they know (knownOf), five
+    times a second with where they stand, so a voice service that restarts
+    has it again on its first feed.
+  */
+  var knownBy = {};
+  function knownOf(pid) { return knownBy[pid] || []; }
 
   // ------------------------------------------------------------ parties --
   /*
@@ -63825,7 +64497,7 @@ module.exports = {
       for (var k = 0; k < p.members.length; k++) {
         var mp2 = p.members[k];
         party.push({
-          p: mp2, name: here[mp2] || 'somebody',
+          p: mp2, name: here[mp2] ? (mp2 === mine || s.friends[mp2] ? here[mp2] : STRANGER) : 'somebody',
           leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
         });
       }
@@ -64005,6 +64677,7 @@ module.exports = {
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
     try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
+    try { knownPass(); } catch (e) { slog('known names:', e); }
     var all = online();
     // The public list can fail or omit a face still loading. Only a successful
     // raw online read retires outcomes; an unknown read is not a disconnect.
@@ -64060,6 +64733,18 @@ module.exports = {
     });
   } catch (e) { }
 
+  /*
+    Every name a stranger's game is told is Stranger, from before anybody
+    joins (#7476). The engine holds it across a reload of this file.
+  */
+  var engineTellsNames = typeof mp.setNamesKnownOnly === 'function' &&
+    typeof mp.setKnownNames === 'function';
+  if (engineTellsNames) { mp.setNamesKnownOnly(true); }
+  else {
+    slog('this engine build has no setNamesKnownOnly (#7476), so every game is still told every name',
+         'over a head; the prompt, the P panel, offers, trades and the chat say Stranger');
+  }
+
   if (g.__thornswoodSocialTimer) { try { clearInterval(g.__thornswoodSocialTimer); } catch (e) { } }
   g.__thornswoodSocialTimer = setInterval(guard('socialTick', tick), SOCIAL.nearEvery);
 
@@ -64067,6 +64752,8 @@ module.exports = {
     SOCIAL: SOCIAL,
     stateOf: stateOf, read: read, write: write, fresh: fresh,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
+    STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
+    knownPass: knownPass, knownOf: knownOf,
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, offers: offers,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
@@ -64476,6 +65163,20 @@ module.exports = {
     return 'somebody';
   }
 
+  /*
+    The name one of the two is told for the other (#7476): theirs once they
+    are friends, Stranger until then. nameOf is the real name, for the
+    server log alone.
+  */
+  function seenBy(viewer, actorId) {
+    var soc = g.__thornswoodSocial;
+    if (soc && soc.nameSeenBy) { return soc.nameSeenBy(viewer, actorId); }
+    return 'somebody';
+  }
+
+  /* A line that names somebody, written for each person it is said to. */
+  function lineFor(line, viewer) { return typeof line === 'function' ? line(viewer) : line; }
+
   function tradeOf(actorId) { return open[actorId] || null; }
 
   function other(t, actorId) { return t.a === actorId ? t.b : t.a; }
@@ -64531,8 +65232,8 @@ module.exports = {
     trades.push(t);
     push(t);
     try {
-      say(aActor, 'Trading with ' + nameOf(bActor) + '.');
-      say(bActor, 'Trading with ' + nameOf(aActor) + '.');
+      say(aActor, 'Trading with ' + seenBy(aActor, bActor) + '.');
+      say(bActor, 'Trading with ' + seenBy(bActor, aActor) + '.');
     } catch (e) { }
     return '';
   }
@@ -64556,7 +65257,7 @@ module.exports = {
     sendView(t.a, { open: false });
     sendView(t.b, { open: false });
     if (why) {
-      try { say(t.a, why); say(t.b, why); } catch (e) { }
+      try { say(t.a, lineFor(why, t.a)); say(t.b, lineFor(why, t.b)); } catch (e) { }
     }
   }
 
@@ -64870,18 +65571,18 @@ module.exports = {
     if (t.sale === actorId) {
       t.sale = 0;
       t.at = Date.now(); unconfirm(t); push(t);
-      try { say(other(t, actorId), nameOf(actorId) + ' is not buying for the company now. It is an ordinary trade.'); }
+      try { say(other(t, actorId), seenBy(other(t, actorId), actorId) + ' is not buying for the company now. It is an ordinary trade.'); }
       catch (e) { }
       return '';
     }
-    if (t.sale) { return nameOf(t.sale) + ' is already buying for the company.'; }
+    if (t.sale) { return seenBy(actorId, t.sale) + ' is already buying for the company.'; }
     if (!companyOf(actorId)) {
       return 'Only somebody the Free Skyrim Trading Company has taken on buys for it. It is an application, in Discord.';
     }
     t.sale = actorId;
     t.at = Date.now(); unconfirm(t); push(t);
     try {
-      say(other(t, actorId), nameOf(actorId) + ' is buying for the Free Skyrim Trading Company. ' +
+      say(other(t, actorId), seenBy(other(t, actorId), actorId) + ' is buying for the Free Skyrim Trading Company. ' +
           'What you put up leaves Skyrim and does not come back.');
     } catch (e2) { }
     return '';
@@ -64908,7 +65609,7 @@ module.exports = {
   /* The captured split this version shows, never a live unapproved split. */
   function saleView(t, actorId) {
     var cuts = t.saleCuts;
-    return { mine: t.sale === actorId, worker: nameOf(t.sale), available: !!cuts,
+    return { mine: t.sale === actorId, worker: t.sale ? seenBy(actorId, t.sale) : nameOf(0), available: !!cuts,
              price: t.sale === t.a ? t.goldA : t.goldB,
              cut: cuts ? cuts.worker : null, gone: cuts ? cuts.gone : null, seller: cuts ? cuts.seller : null };
   }
@@ -64928,7 +65629,7 @@ module.exports = {
       var cuts = currentSaleCuts(t);
       if (!cuts || !sameSaleCuts(cuts, t.saleCuts)) {
         unconfirm(t, cuts); push(t);
-        if (!((t.sale === t.a ? t.goldA : t.goldB) > 0)) { return nameOf(t.sale) + ' has put up no gold for it.'; }
+        if (!((t.sale === t.a ? t.goldA : t.goldB) > 0)) { return seenBy(actorId, t.sale) + ' has put up no gold for it.'; }
         return cuts ? 'The company payout changed. Read the trade and press Agree again.'
           : 'The company payout is unavailable. Put up a valid price and read the trade again before agreeing.';
       }
@@ -64941,10 +65642,10 @@ module.exports = {
     push(t);
     var them = other(t, actorId);
     if (!(t.okA && t.okB)) {
-      try { say(them, nameOf(actorId) + ' has agreed. Agree on the trade when you are ready.'); } catch (e) { }
+      try { say(them, seenBy(them, actorId) + ' has agreed. Agree on the trade when you are ready.'); } catch (e) { }
       return '';
     }
-    return swap(t);
+    return swap(t, actorId);
   }
 
   /*
@@ -64956,7 +65657,8 @@ module.exports = {
     moment and a trade that no longer works is refused whole. Never half: a
     half done trade is somebody's sword gone with nothing back for it.
   */
-  function swap(t) {
+  // viewer: who pressed Agree last, and is told what swap answers.
+  function swap(t, viewer) {
     if(t.offerA.concat(t.offerB).some(function(row){return questItemBlocked(row.id);})) {
       unconfirm(t);push(t);return 'Quest items stay with their assigned work.';
     }
@@ -64964,7 +65666,7 @@ module.exports = {
       unconfirm(t); push(t);
       return 'You have moved too far apart.';
     }
-    if (t.sale) { return saleSwap(t); }
+    if (t.sale) { return saleSwap(t, viewer); }
     var GOLD = (g.__thornswoodSpoils && g.__thornswoodSpoils.GOLD) || 0x0000000F;
 
     var sides = [
@@ -64976,12 +65678,12 @@ module.exports = {
       var s = sides[i];
       if (s.gold > holding(s.from, GOLD)) {
         unconfirm(t); push(t);
-        return nameOf(s.from) + ' does not have that gold any more.';
+        return seenBy(viewer, s.from) + ' does not have that gold any more.';
       }
       for (j = 0; j < s.items.length; j++) {
         if (s.items[j].c > holdingPiece(s.from, s.items[j].x)) {
           unconfirm(t); push(t);
-          return nameOf(s.from) + ' does not have the ' + s.items[j].n + ' any more.';
+          return seenBy(viewer, s.from) + ' does not have the ' + s.items[j].n + ' any more.';
         }
       }
     }
@@ -65019,13 +65721,15 @@ module.exports = {
       // Only one pack took its write (moveById, below): said as it is, and
       // the trade is over, so nothing is moved a second time.
       var got = moved === t.a ? t.a : t.b, not = other(t, got);
-      var line = 'The trade went only half through: ' + nameOf(got) + '\'s pack was written and ' +
-                 nameOf(not) + '\'s was not. Tell staff, it is in the server log.';
+      var line = function (to) {
+        return 'The trade went only half through: ' + seenBy(to, got) + '\'s pack was written and ' +
+               seenBy(to, not) + '\'s was not. Tell staff, it is in the server log.';
+      };
       tellEach([t.a, t.b], line);
       tlog('HALF A TRADE:', nameOf(got), 'was written and', nameOf(not), 'was not, trading', whatA, 'for', whatB);
       ledger('halftrade', t.a, t.b, { gold: t.goldA, items: t.offerA }, { gold: t.goldB, items: t.offerB });
       close(t, '');
-      return line;
+      return line(viewer);
     }
     try {
       say(t.a, 'Traded. You gave ' + whatA + ' and got ' + whatB + '.');
@@ -65046,7 +65750,7 @@ module.exports = {
     in, and the price less the worker's own cut out of the worker's pack.
     The 10% that leaves is in neither pack. Never half.
   */
-  function saleSwap(t) {
+  function saleSwap(t, viewer) {
     var GOLD = (g.__thornswoodSpoils && g.__thornswoodSpoils.GOLD) || 0x0000000F;
     var pr = g.__thornswoodProperty;
     var worker = t.sale;
@@ -65056,17 +65760,17 @@ module.exports = {
     var things = sideOf(t, seller);
     function refuse(why) { unconfirm(t); push(t); return why; }
     if (!pr || !pr.saleCuts) { return refuse('That is not running on this server.'); }
-    if (!companyOf(worker)) { return refuse(nameOf(worker) + ' cannot buy for the company now.'); }
+    if (!companyOf(worker)) { return refuse(seenBy(viewer, worker) + ' cannot buy for the company now.'); }
     if (sideOf(t, worker).length) {
-      return refuse('The company pays in gold. ' + nameOf(worker) + ' takes their things off the table.');
+      return refuse('The company pays in gold. ' + seenBy(viewer, worker) + ' takes their things off the table.');
     }
-    if (asked > 0) { return refuse('Only the company pays in a sale. ' + nameOf(seller) + ' takes their gold off the table.'); }
-    if (!things.length) { return refuse(nameOf(seller) + ' has put up nothing to sell.'); }
-    if (!(price > 0)) { return refuse(nameOf(worker) + ' has put up no gold for it.'); }
-    if (price > holding(worker, GOLD)) { return refuse(nameOf(worker) + ' does not have that gold any more.'); }
+    if (asked > 0) { return refuse('Only the company pays in a sale. ' + seenBy(viewer, seller) + ' takes their gold off the table.'); }
+    if (!things.length) { return refuse(seenBy(viewer, seller) + ' has put up nothing to sell.'); }
+    if (!(price > 0)) { return refuse(seenBy(viewer, worker) + ' has put up no gold for it.'); }
+    if (price > holding(worker, GOLD)) { return refuse(seenBy(viewer, worker) + ' does not have that gold any more.'); }
     for (var i = 0; i < things.length; i++) {
       if (things[i].c > holdingPiece(seller, things[i].x)) {
-        return refuse(nameOf(seller) + ' does not have the ' + things[i].n + ' any more.');
+        return refuse(seenBy(viewer, seller) + ' does not have the ' + things[i].n + ' any more.');
       }
     }
     var cuts = currentSaleCuts(t);
@@ -65081,16 +65785,19 @@ module.exports = {
     }
     if (sold !== true) {
       // One pack took its write and the other did not (saleById, below).
-      var half = 'The sale went only half through: ' + nameOf(sold) + '\'s pack was written and ' +
-                 nameOf(other(t, sold)) + '\'s was not. Tell staff, it is in the server log.';
+      var half = function (to) {
+        return 'The sale went only half through: ' + seenBy(to, sold) + '\'s pack was written and ' +
+               seenBy(to, other(t, sold)) + '\'s was not. Tell staff, it is in the server log.';
+      };
       tellEach([seller, worker], half);
       tlog('HALF A SALE:', nameOf(sold), 'was written and', nameOf(other(t, sold)), 'was not');
       ledger('halftrade', seller, worker, { gold: 0, items: things }, { gold: cuts.seller, items: [] });
       close(t, '');
-      return half;
+      return half(viewer);
     }
     var what = describe(things, 0);
-    var me = nameOf(worker), them = nameOf(seller);
+    // Each told the other's name as they know it; the log has both real names.
+    var me = seenBy(seller, worker), them = seenBy(worker, seller);
     try {
       say(seller, 'Sold to the Free Skyrim Trading Company for ' + cuts.price + ' gold. ' + what +
           ' left Skyrim. ' + (cuts.worker || cuts.gone
@@ -65103,7 +65810,7 @@ module.exports = {
             : (cuts.price < 10 ? 'Under 10 gold nothing is cut: ' : 'Nothing is cut: ') + them + ' received the whole ' + cuts.price + '.'));
     } catch (e) { }
     ledger('sale', seller, worker, { gold: 0, items: things }, { gold: cuts.seller, items: [] });
-    tlog(me, 'bought', them + '\'s', what, 'for the company at', cuts.price, 'gold:', cuts.seller, 'to the seller,',
+    tlog(nameOf(worker), 'bought', nameOf(seller) + '\'s', what, 'for the company at', cuts.price, 'gold:', cuts.seller, 'to the seller,',
          cuts.worker, 'to the worker,', cuts.gone, 'destroyed, and the things left the world');
     close(t, '');
     return '';
@@ -65233,9 +65940,9 @@ module.exports = {
   */
   function tellEach(ids, line) {
     for (var i = 0; i < ids.length; i++) {
-      try { say(ids[i], line); }
+      try { say(ids[i], lineFor(line, ids[i])); }
       catch (e) {
-        tlog('NOT TOLD:', nameOf(ids[i]), 'was not told "' + line + '":', String((e && e.message) || e));
+        tlog('NOT TOLD:', nameOf(ids[i]), 'was not told "' + lineFor(line, ids[i]) + '":', String((e && e.message) || e));
       }
     }
   }
@@ -65360,7 +66067,7 @@ module.exports = {
   function cancel(actorId) {
     var t = tradeOf(actorId);
     if (!t) { return 'You are not trading.'; }
-    close(t, nameOf(actorId) + ' called the trade off.');
+    close(t, function (to) { return seenBy(to, actorId) + ' called the trade off.'; });
     return '';
   }
 
@@ -65382,7 +66089,7 @@ module.exports = {
       open: true,
       sessionId: t.sessionId,
       offerVersion: t.offerVersion,
-      them: nameOf(other(t, actorId)),
+      them: seenBy(actorId, other(t, actorId)),
       mine: shown(t, meA ? t.offerA : t.offerB),
       theirs: shown(t, meA ? t.offerB : t.offerA),
       myGold: meA ? t.goldA : t.goldB,
@@ -67120,7 +67827,7 @@ module.exports = {
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
-                     '/hurt', '/despawn', '/craftstaff'];
+                     '/hurt', '/despawn', '/craftstaff', '/unclaim'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -68294,6 +69001,45 @@ module.exports = {
       return doAimed(aimed(word, words), pid, actorId, me, look);
     }
     if (word === '/unpk') { return unpk(words, pid, me); }
+    /*
+      /UNCLAIM: END SOMEBODY'S CLAIM FROM ANYWHERE (#7471). Patrick, 28 Nov:
+      "staff to be able to unclaim people's storages properties and farms".
+      /unclaim <who> says what they hold; /unclaim <who> property, farm,
+      storage or all ends that part, the way they would give it up on K: a
+      building's doors unlock and what is inside stays, a farm's ground is
+      free, storage opens for anybody with what is in it left in it. A
+      profile number reaches somebody who is not in the world. One line in
+      the staff log for each, which the bot says in the staff channel.
+    */
+    if (word === '/unclaim') {
+      var propU = g.__thornswoodProperty;
+      if (!propU || typeof propU.unclaimFor !== 'function') {
+        tell(pid, 'Property is not running on this server right now. Say so in the dev channel.');
+        return true;
+      }
+      var whoU = takePerson(words);
+      if (!whoU.pid) { tell(pid, whoU.why); return true; }
+      var kindU = String((whoU.rest && whoU.rest[0]) || '').toLowerCase();
+      if (kindU && ['property', 'farm', 'storage', 'all'].indexOf(kindU) === -1) {
+        tell(pid, '/unclaim ' + whoU.name + ' property, farm, storage or all.');
+        return true;
+      }
+      var gotU = propU.unclaimFor(whoU.pid, kindU);
+      if (!kindU) {
+        tell(pid, gotU.held.length
+          ? whoU.name + ' holds ' + gotU.held.join('; ') + '. /unclaim ' + whoU.name + ' property, farm, storage or all ends it.'
+          : whoU.name + ' holds nothing.');
+        return true;
+      }
+      for (var ui = 0; ui < gotU.ended.length; ui++) {
+        record('unclaim', pid, me, whoU.pid, whoU.name, gotU.ended[ui], 0);
+      }
+      var saidU = gotU.ended.length ? 'Ended ' + whoU.name + '\'s claim on ' + gotU.ended.join('; ') + '. It is in the staff log.'
+                                    : (gotU.failed.length ? '' : whoU.name + ' holds no ' + (kindU === 'all' ? 'claim' : kindU) + '.');
+      if (gotU.failed.length) { saidU += (saidU ? ' ' : '') + gotU.failed.join(' '); }
+      tell(pid, saidU);
+      return true;
+    }
     if (word === '/ban' || word === '/unban' || word === '/note' ||
         word === '/banaccount' || word === '/unbanaccount' || word === '/pk') {
       return banOrNote(word, words, pid, me, takePerson(words));
