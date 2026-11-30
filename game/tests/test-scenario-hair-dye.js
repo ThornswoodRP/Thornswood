@@ -159,12 +159,12 @@ w.say(DAGNY, '/place indoors - 0 1 0 40');
 w.run(1000);
 yes('E0 she steeps another', dyesIn(DAGNY, COPPER) === 1);
 answer = say(DAGNY, '/hairdye offer ' + hex(BRENNA) + ' copper');
-yes('E1 from across the street she is told to stand closer (' + answer + ')', answer === 'Stand closer to Brenna to dye their hair.');
+yes('E1 from across the street she is told to stand closer (' + answer + ')', answer === 'Stand closer to Stranger to dye their hair.');
 w.moveTo(BRENNA, CITY, [2100, 0, 0]);
 heardAt = w.heard(BRENNA).length;
 answer = say(DAGNY, '/hairdye offer ' + hex(BRENNA) + ' copper');
 yes('E2 beside her, Brenna is asked, and nothing is used or changed yet (' + answer + ', ' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
-  /^Asked Brenna\./.test(answer) && w.heardSince(BRENNA, heardAt).indexOf('Dagny offers to dye your hair with Copper Hair Dye. Accept or refuse on the prompt.') >= 0 &&
+  /^Asked Stranger\./.test(answer) && w.heardSince(BRENNA, heardAt).indexOf('A stranger offers to dye your hair with Copper Hair Dye. Accept or refuse on the prompt.') >= 0 &&
   colour(BRENNA) === BROWN && dyesIn(DAGNY, COPPER) === 1);
 say(BRENNA, '/no');
 yes('E3 she refuses: nothing changes and nothing is used', colour(BRENNA) === BROWN && dyesIn(DAGNY, COPPER) === 1);
@@ -175,8 +175,8 @@ answer = say(BRENNA, '/yes');
 w.dice(null);
 const brennaWant = mixed(BROWN, COPPER_RGB, COPPER.strength);
 yes('E4 asked again, she accepts: her hair changes and the dye leaves Dagny\'s pack (' + answer + ', ' + c6(colour(BRENNA)) + ')',
-  answer === 'Dagny dyes your hair with Copper Hair Dye.' && colour(BRENNA) === brennaWant && dyesIn(DAGNY, COPPER) === 0);
-yes('E4 and Dagny is told (' + w.heardSince(DAGNY, heardAt).join(' | ') + ')', w.heardSince(DAGNY, heardAt).indexOf('You dye Brenna\'s hair with Copper Hair Dye.') >= 0);
+  answer === 'Stranger dyes your hair with Copper Hair Dye.' && colour(BRENNA) === brennaWant && dyesIn(DAGNY, COPPER) === 0);
+yes('E4 and Dagny is told (' + w.heardSince(DAGNY, heardAt).join(' | ') + ')', w.heardSince(DAGNY, heardAt).indexOf('You dye Stranger\'s hair with Copper Hair Dye.') >= 0);
 
 // --------------------------------------------------------------- F. wash --
 w.say(DAGNY, '/place indoors - 0 1 0 50');

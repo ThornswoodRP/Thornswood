@@ -1411,7 +1411,10 @@
             if (booksNo) { booksNo.decline(mine); }
           }
           toProfile(profileId, 'You turned ' + o.fromName + ' down.');
-          if (themActor) { say(themActor, soc.nameInLine(themActor, actorId, true) + ' said no.'); }
+          // A book's owner asked by name, so the book's answers say it (#7476).
+          if (themActor) {
+            say(themActor, (o.kind === 'book' ? soc.nameOfPerson(actorId) : soc.nameInLine(themActor, actorId, true)) + ' said no.');
+          }
           return true;
         }
         /* A book invite stands for 45 seconds even if the person who asked
@@ -1422,7 +1425,7 @@
           var joinedBook = booksYes.accept(mine, soc.nameOfPerson(actorId));
           toProfile(profileId, (joinedBook && joinedBook.text) || 'That offer has gone.');
           if (joinedBook && joinedBook.ok && themActor) {
-            say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined your book.');
+            say(themActor, soc.nameOfPerson(actorId) + ' joined your book.');
           }
           soc.push(actorId);
           return true;
