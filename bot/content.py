@@ -710,6 +710,8 @@ CHANGES = {
         ('2026-11-26', 'Downgrade is now a step of its own, step 3, between taking the installer and installing the collection, as the launcher and the setup window give it: if your Steam copy is on a build other than 1.6.1170, press Downgrade on the launcher\'s front page before the collection. The collection, Connect Discord and Play are now steps 4, 5 and 6.', '246c3a07e9b2'),
         ('2026-11-26', 'MCM Recorder leaves the collection, since it could not run here, bringing it to 120 files from 111 mods.', '177b227c18cd'),
         ('2026-11-27', 'Step 2: the line about the installer fetching Thornswood\'s own content no longer gives a download size, since the size it gave was not what the fetch takes.', '356bf49d24b0'),
+        ('2026-11-29', 'Engine Fixes\' preloader leaves the collection, since Thornswood\'s client now loads the plugins it loaded, and only when the game starts through SKSE, bringing it to 119 files from 111 mods.', '9d68832d5668'),
+        ('2026-11-29', 'Step 4 now says, for anyone without Vortex yet, where to download it, to log it in to the same Nexus Mods account, and to press Add to Vortex on the collection\'s page.', 'a7522651c84d'),
     ],
     'NEWS': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '90be4dab837f'),
@@ -727,6 +729,7 @@ CHANGES = {
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '037bba896ff5'),
         ('2026-10-22', 'Titles: a Jarl seat is asked for on the Jarl application, which lists only the holds with no Jarl, and a Jarl names their hold\'s steward, court and guards.', '859039c7cdd4'),
         ('2026-10-26', 'The chat log is read only by the Owner, the Co-Owner and the Dev rank, and is kept for 365 days, then dropped.', '755ede28b88f'),
+        ('2026-11-30', 'A character staff end for good is bound to the Soul Cairn: it can be played there and nowhere else, and it still frees its slot.', '7f443e7b5f85'),
     ],
     'LORE': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '6719c4f60917'),

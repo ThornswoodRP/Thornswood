@@ -146,6 +146,19 @@ function Get-ThornswoodToolReason([string[]]$Lines) {
 #     of their own (no link, no reparse point), and Run-OnBox.ps1 takes from
 #     the zip only what the run listed under the paths it watches.
 #
+# THE SAME PRIORITY AS THE ADMINISTRATOR'S RUN (#7643). The limited build is
+# compared with the administrator's build of the same key, so only the
+# account may differ. The task is Priority 4: Windows starts a task's program
+# at Normal, I/O priority 2 and memory priority 5 there, and at BelowNormal,
+# I/O priority 1 (very low) and memory priority 2 at 7, a task's default
+# (measured, scripts\tests\test-service-task-priority.ps1). The tool itself
+# goes to BelowNormal in the part both runs share, as the administrator's
+# run has always had it, so the two differ in nothing but the account. At 7,
+# the limited Build-NpcPopulation.py ran past 40 minutes where the
+# administrator's whole build takes about six (Ops box run 46302832871).
+# Each tool's time is said after it in both runs ("took"), and a run stopped
+# at its limit says what it and its tool had said so far.
+#
 # The administrator's part (the rest of Get-ThornswoodOnBoxScript) lays the
 # folder out and finds the programs as before; the part from the hashes on
 # (-PartB) runs in the wrapper, and its lines come back in said.txt.
@@ -284,6 +297,27 @@ if (Test-Path -LiteralPath $store) {
   }
 }
 $limitedPs = (Get-Process -Id $PID).Path
+# ONE LIMITED RUN AT A TIME. The task's name, and so its SID, which the rules
+# above name, is the box's one limited account, so every limited run makes
+# the same task. Nothing made two runs take turns: on 27 Nov 2026 a run from
+# another Administrator session went on through both of Bramble's limited
+# runs (Ops box runs 45980860458 and 45982471857), each took away the task
+# of a run that was still going, each one's last step removed the other's,
+# and the wait read a task that had just been removed (run.ps1 line 213,
+# "The argument is null or empty"). A run holds this lock from before it
+# looks for a task a run left until it has removed its own. So a task found
+# below was left by a run that has ended, and no run removes another's.
+# Windows hands the lock on when its holder ends however it ends (an
+# abandoned mutex, which the next run takes). A run waits for the one
+# before it, which ends within its own limit, and says so.
+$limitedLock = New-Object Threading.Mutex($false, 'Global\Thornswood Limited Build')
+$limitedHeld = $false
+try { $limitedHeld = $limitedLock.WaitOne(0) } catch [Threading.AbandonedMutexException] { $limitedHeld = $true }
+if (-not $limitedHeld) {
+  'limited   another limited run is going on the box; this one waits for it to end, __MINUTES__ minutes at most'
+  try { $limitedHeld = $limitedLock.WaitOne([TimeSpan]::FromMinutes(__MINUTES__ + 3)) } catch [Threading.AbandonedMutexException] { $limitedHeld = $true }
+  if (-not $limitedHeld) { 'STOP. another limited run on the box had not ended after __MINUTES__ minutes, so this one did not start.'; exit 2 }
+}
 $old = @(Get-ScheduledTask -TaskName $limitedTask -ErrorAction SilentlyContinue)
 foreach ($o in $old) { try { Stop-ScheduledTask -InputObject $o } catch { <# one not running cannot be stopped; it is taken away next #> }; Unregister-ScheduledTask -InputObject $o -Confirm:$false; 'limited   took away the task a run before this one left' }
 $limitedEnded = $false
@@ -292,7 +326,7 @@ $limitedWhy = ''
 try {
   $action = New-ScheduledTaskAction -Execute $limitedPs -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $limitedWrapper + '"') -WorkingDirectory $repo
   $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited -RequiredPrivilege 'SeChangeNotifyPrivilege' -ProcessTokenSidType Unrestricted
-  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes __MINUTES__) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 7
+  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes __MINUTES__) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 4
   $null = Register-ScheduledTask -TaskName $limitedTask -Action $action -Principal $principal -Settings $settings -Description 'One run of a content tool of a commit not on main yet, as the limited account (scripts/mods/OnBox.ps1, #6879). Made and taken away by the run.' -Force
   $mapped = ''
   try { $mapped = (New-Object Security.Principal.NTAccount('NT TASK', $limitedTask)).Translate([Security.Principal.SecurityIdentifier]).Value } catch { <# not mapped: the line below says so and nothing runs #> }
@@ -314,9 +348,25 @@ try {
 } finally {
   try { Stop-ScheduledTask -TaskName $limitedTask -ErrorAction SilentlyContinue } catch { <# it has ended already #> }
   try { Unregister-ScheduledTask -TaskName $limitedTask -Confirm:$false -ErrorAction SilentlyContinue } catch { <# never registered: the run stopped before it #> }
+  $limitedLock.ReleaseMutex()
 }
 if ($limitedWhy) { 'STOP. ' + $limitedWhy; exit 2 }
-if (-not $limitedEnded) { 'STOP. the limited run had not ended after __MINUTES__ minutes and was stopped, so nothing came back.'; exit 2 }
+if (-not $limitedEnded) {
+  # What the run and its tool had said by then, so a run stopped at its
+  # limit says how far it got and in which step (#7643). Only files of
+  # their own, as below.
+  foreach ($n in 'said.txt', 'out.txt', 'err.txt') {
+    $soFar = Get-Item -LiteralPath (Join-Path $run $n) -Force -ErrorAction SilentlyContinue
+    if (-not ($soFar -is [IO.FileInfo]) -or ($soFar.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $soFar.LinkType) { continue }
+    # Shared for writing too: the task was stopped just now, and its last
+    # process may not have let go of the file yet.
+    try {
+      $r = New-Object IO.StreamReader([IO.File]::Open($soFar.FullName, 'Open', 'Read', 'ReadWrite, Delete'), [Text.Encoding]::UTF8)
+      try { while ($null -ne ($l = $r.ReadLine())) { 'so far    ' + $n + ' ' + $l } } finally { $r.Dispose() }
+    } catch { 'so far    ' + $n + ' could not be read: ' + $_.Exception.GetBaseException().Message }
+  }
+  'STOP. the limited run had not ended after __MINUTES__ minutes and was stopped, so none of its files came back.'; exit 2
+}
 foreach ($n in 'said.txt', 'back.zip') {
   $p = Join-Path $run $n
   if (-not (Test-Path -LiteralPath $p)) { continue }
@@ -560,8 +610,10 @@ if (Test-Path -LiteralPath `$lastRecipe) {
 # Start-Process started reports none once it has ended.
 `$null = `$p.Handle
 try { `$p.PriorityClass = 'BelowNormal' } catch { 'priority left as it was: ' + `$_.Exception.Message }
+`$toolStarted = [DateTime]::UtcNow
 `$p.WaitForExit()
 `$code = `$p.ExitCode
+'took      $tool ' + [int]([DateTime]::UtcNow - `$toolStarted).TotalSeconds + ' s'
 '-------- $tool --------'
 Get-Content -LiteralPath `$out -Encoding UTF8
 Get-Content -LiteralPath `$err -Encoding UTF8

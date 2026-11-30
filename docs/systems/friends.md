@@ -34,8 +34,10 @@ a social rule somebody asked for. The 121st accept is refused.
 
 ## What a friend is for
 
-You can share a journal page with a friend, and with nobody else. See
-[Journals](journal.md).
+You can share a journal page, or a whole journal, with a friend, and
+with nobody else. A whole journal covers the pages you add to it later
+too. See [Journals](journal.md) for how to share and how to take it
+back.
 
 A friend is not let into your house. A key does that. See
 [Property](property.md).

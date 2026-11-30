@@ -208,6 +208,11 @@ $skipped = 0
 # of its own, so a folder that never got its read rule is said, by name, and
 # the run ends non-zero, rather than a smaller backup that looks whole.
 $denied = 0
+# Uploads a -Complete Grab could not take whole (#4849): a file held or
+# unreadable, or a folder that would not list. Each is said by name as NOT
+# TAKEN, left out of the archive, and fails the run at the end like NO
+# ACCESS; the rest of the night, the characters first, is still written.
+$notTaken = 0
 
 try {
   [void](New-Item -ItemType Directory -Path $ownedStage)
@@ -264,9 +269,10 @@ function Grab($from, $to, [switch]$Complete) {
   # path (issue #1156).
   $listedFrom = $item.FullName
   $listErr = $null
-  $files = @(Get-ChildItem -LiteralPath $listedFrom -Recurse -File -EA $(if ($Complete) { "Stop" } else { "SilentlyContinue" }) -ErrorVariable listErr)
+  $files = @(Get-ChildItem -LiteralPath $listedFrom -Recurse -File -EA SilentlyContinue -ErrorVariable listErr)
   foreach ($e in @($listErr)) {
     if ($e.Exception -is [UnauthorizedAccessException]) { Note "  NO ACCESS $($e.TargetObject)"; $script:denied++ }
+    elseif ($Complete) { Note "  NOT TAKEN $($e.TargetObject): $($e.Exception.Message)"; $script:notTaken++ }
   }
   foreach ($f in $files) {
     if ($f.FullName -match '\\node_modules\\') { continue }
@@ -281,7 +287,8 @@ function Grab($from, $to, [switch]$Complete) {
     try {
       if ($Complete) {
         # Hold the source against concurrent writing for this copy. A busy or
-        # unreadable upload fails the run instead of making a partial archive.
+        # unreadable upload is left out whole, never half copied, and fails
+        # the run at the end; it no longer ends the run here (#4849).
         $inputFile = $null; $outputFile = $null
         try {
           $inputFile = [IO.File]::Open($f.FullName, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
@@ -296,8 +303,11 @@ function Grab($from, $to, [switch]$Complete) {
       $n++
     }
     catch {
-      if ($Complete) { throw }
-      if ($_.Exception -is [UnauthorizedAccessException]) { Note "  NO ACCESS $($f.FullName)"; $script:denied++ } else { $script:skipped++ }
+      if ($_.Exception -is [UnauthorizedAccessException]) { Note "  NO ACCESS $($f.FullName)"; $script:denied++ }
+      elseif ($Complete) { Note "  NOT TAKEN $($f.FullName): $($_.Exception.Message)"; $script:notTaken++ }
+      else { $script:skipped++ }
+      # A copy that stopped part way is not put in the archive as if whole.
+      if ($Complete -and (Test-Path -LiteralPath $d)) { Remove-Item -LiteralPath $d -Force }
     }
   }
   $script:took += $n
@@ -433,7 +443,9 @@ Grab (Join-Path $SiteRoot 'config.json')          'site\config.json'
 $up = Join-Path $SiteRoot 'uploads'
 $upBytes = 0
 if (Test-Path -LiteralPath $up) {
-  $upBytes = (Get-ChildItem -LiteralPath $up -Recurse -File -EA Stop | Measure-Object Length -Sum).Sum
+  # Only for the advisory size line. A folder that will not list is said
+  # by Grab below, by name, so it does not end the run here (#4849).
+  $upBytes = [long](Get-ChildItem -LiteralPath $up -Recurse -File -EA SilentlyContinue | Measure-Object Length -Sum).Sum
 }
 if ($upBytes -gt ([long]$MaxUploadsMB * 1MB)) {
   Note ('  uploads exceed the advisory threshold of ' + $MaxUploadsMB + ' MB; every file will be taken')
@@ -657,6 +669,9 @@ if ($serversNotTaken) {
 }
 if ($worldsNotTaken.Count) {
   throw ("The world of " + ($worldsNotTaken -join ' and ') + " was not taken (WORLD NOT TAKEN above). Tonight's backup was made without it (#6237).")
+}
+if ($notTaken) {
+  throw ("{0} upload(s) could not be taken (NOT TAKEN above). Tonight's backup was made without them, and with everything else (#4849)." -f $notTaken)
 }
 if ($denied) {
   throw ("{0} place(s) could not be read by the backup task (NO ACCESS above). Tonight's backup was made without them. Run Install-Backup.ps1 again, which gives the task read there (#2612)." -f $denied)

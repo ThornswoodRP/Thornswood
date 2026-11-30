@@ -9,9 +9,11 @@
 // to esc to quit".
 //
 // WHAT HAPPENED, read out of the code rather than guessed. Our fork of
-// skymp5-client waits at the menu for the page's pick and after three minutes
-// (menuChoiceFallbackMs, 180000, in authService.ts) logs in as the last
-// character. The world loads under a choice nobody made: the page was never
+// skymp5-client waited at the menu for the page's pick and after three minutes
+// logged in as the last character. It no longer does (#7687: that login had
+// no join pass and was dropped), so S0 holds the client to waiting, and S1
+// brings the world up with nothing picked the one way left, a save something
+// else loaded. The world loads under a choice nobody made: the page was never
 // acked, the list the launcher wrote was still on disk, and the plugin's world
 // path dropped focus and reloaded the page, which drew the choice again. A
 // full screen choice over the world, no cursor, a click nobody listens for.
@@ -31,7 +33,8 @@
 // tick runs when the world arrives, and the two minute cap loop. Around them:
 //   - the client, from the fork's browserService.ts and authService.ts: F6 is
 //     refused while the Main Menu or a load screen is up, Escape drops focus,
-//     a pick logs in, and three minutes without one logs in as the fallback;
+//     a pick logs in, and nothing else does (#7687), unless opts.loadAt
+//     loads the world with nothing picked, a save something else loaded;
 //   - the page: index.html draws the choice from the list on disk, beats every
 //     two seconds, hides on its ack or its close, and a loadUrl only lands on
 //     the next mouse move (Tilted applies it in its mouse move handler);
@@ -106,7 +109,7 @@ yes('the plugin hands the page\'s messages over the way this rig does',
 }
 
 const FRAME = 16;
-const FALLBACK_MS = 180000;          // menuChoiceFallbackMs in the fork's authService.ts
+const LOAD_MS = 180000;              // S1: when the save something else loaded comes
 const PAGE = 'file:///C:/Thornswood/Game/Data/Platform/UI/index.html';
 const LAST = 1247972239;             // the settings' profileId, the last character played
 const PICK = 700151273;
@@ -114,7 +117,9 @@ const PANELS = { skills: 'thornswoodSkills', party: 'thornswoodParty',
                  journal: 'thornswoodJournal', trade: 'thornswoodTrade' };
 
 /*
-  opts.fallback       the settings' profileId the client falls back to; 0 for none
+  opts.last           the settings' profileId, the last character played; 0 for none
+  opts.loadAt         ms after the start at which something else loads a save
+                      with nothing picked; 0 for never
   opts.updateAtMenu   the worst case: update fires at the menu too, and runs
                       applyFocus and the cap there every frame
   opts.world          start in the world, with no choice on disk
@@ -139,7 +144,7 @@ function rig(opts) {
     beatAt: start, panels: {}
   };
   const client = {
-    waiting: !opts.world, since: start, fallback: opts.fallback || 0, loginAt: 0
+    waiting: !opts.world, since: start, loadAt: opts.loadAt || 0, loginAt: 0
   };
   const world = { uncaused: 0 };
 
@@ -236,7 +241,7 @@ function rig(opts) {
     // Back at the choice after being idle (#1142); never, here.
     'let menuAgain = null;\n' +
     "const UI_URL = '" + PAGE + "';\n" +
-    'let PROFILE = ' + (opts.fallback || 0) + ';\n' +
+    'let PROFILE = ' + (opts.last || 0) + ';\n' +
     'let menuChosenId = 0, menuChosenAt = 0, menuSaidAt = 0, menuSaidTimes = 0;\n' +
     'let skillsCreating = ' + (opts.skillsCreating ? 'true' : 'false') + ';\n' +
     // Saying the choice again is test-menu-choice.js's business.
@@ -311,9 +316,12 @@ function rig(opts) {
 
   function clientStep() {
     const now = clock.t;
-    if (client.waiting && now - client.since >= FALLBACK_MS) {
+    // The client logs in only on a pick (authService.ts, #7687). A load
+    // something else made is the one way the world comes without one.
+    if (client.waiting && client.loadAt && now - client.since >= client.loadAt) {
       client.waiting = false;
-      if (client.fallback > 0) { client.loginAt = now; }
+      client.loginAt = now;
+      world.uncaused++;
     }
     if (client.loginAt && game.stage === 'menu' && now - client.loginAt >= 2000) {
       game.stage = 'loading';
@@ -347,7 +355,7 @@ function rig(opts) {
 
   const h = {
     api: api, game: game, browser: browser, page: page, logs: logs, threw: threw,
-    closes: closes, js: jsSaid, clock: clock,
+    closes: closes, js: jsSaid, clock: clock, client: client,
     run: function (ms, each) {
       const end = clock.t + ms;
       while (clock.t < end) { frame(false); if (each) { each(); } }
@@ -446,18 +454,29 @@ if (ARBITER !== null && MENU !== null && CAP !== null && WORLD !== null) {
     yes('all three loadUrl recovery paths restore visibility and focus',
         MENU.split('sp.browser.loadUrl(UI_URL); sp.browser.setVisible(true); sp.browser.setFocused(true);').length === 4);
   }
+  // ------------------- S0: #7687, nobody is logged in for sitting at the choice
+  {
+    const h = rig({ last: LAST });
+    h.run(10 * 60 * 1000);
+    yes('S0 ten minutes at the choice with a last character in the settings logs nobody in',
+        h.client.loginAt === 0 && h.game.stage === 'menu');
+    yes('S0 and the choice is still up, held by name',
+        h.page.choice && h.api.phase() === 2 && h.api.claims.select === true);
+    yes('S0 nothing threw', h.threw.length === 0);
+  }
+
   // ---------------------------------------------------- S1: THE BUG, Djinn's
   {
-    const h = rig({ fallback: LAST });
+    const h = rig({ last: LAST, loadAt: LOAD_MS });
     let upAtMenu = true;
-    h.run(FALLBACK_MS - 5000, function () {
+    h.run(LOAD_MS - 5000, function () {
       if (h.api.phase() === 2 && !h.browser.focused) { upAtMenu = false; }
     });
-    yes('S1 the choice is up and holds the keyboard until the client gives up waiting',
+    yes('S1 the choice is up and holds the keyboard until a save something else loaded comes',
         h.page.choice && upAtMenu && h.api.phase() === 2);
     yes('S1 held by name, as the select claim', h.api.claims.select === true);
     h.run(5000 + 2000 + 3000 + 3000);
-    yes('S1 the client logged in as the last character and the world is up',
+    yes('S1 that load brought the world up with nothing picked',
         h.game.stage === 'world');
     yes('S1 THE BUG: the choice is not left drawn over the world', !h.page.choice);
     h.mouseMove();
@@ -469,7 +488,7 @@ if (ARBITER !== null && MENU !== null && CAP !== null && WORLD !== null) {
     h.press('Escape');
     yes('S1 so Escape reaches the game\'s System page, as it did', h.game.systemPage);
     yes('S1 the log says the world came with nothing picked, and the uncaused load count',
-        h.said('nothing picked here') && h.said('uncausedLoads=0'));
+        h.said('nothing picked here') && h.said('uncausedLoads=1'));
     yes('S1 and says when the select claim went up and when it was let go',
         h.said('focus claimed by select') && h.said('focus released by select'));
     yes('S1 nothing threw', h.threw.length === 0);
@@ -479,9 +498,9 @@ if (ARBITER !== null && MENU !== null && CAP !== null && WORLD !== null) {
   // ------------------------------------ S2: ten minutes at the choice, untouched
   {
     const TEN = 10 * 60 * 1000;
-    // No profile to fall back to, so the client never logs in on its own.
+    // A last character in the settings, and the client still logs nobody in.
     [false, true].forEach(function (worst) {
-      const h = rig({ fallback: 0, updateAtMenu: worst });
+      const h = rig({ last: LAST, updateAtMenu: worst });
       h.run(2000);
       const drops = h.browser.drops;
       let down = 0, unclaimed = 0;
@@ -499,7 +518,7 @@ if (ARBITER !== null && MENU !== null && CAP !== null && WORLD !== null) {
     });
 
     // The client's Escape drops focus at the menu. The block puts it back.
-    const e = rig({ fallback: 0 });
+    const e = rig({ last: LAST });
     e.run(5 * 60 * 1000);
     e.press('Escape');
     const at = e.clock.t;
@@ -515,7 +534,7 @@ if (ARBITER !== null && MENU !== null && CAP !== null && WORLD !== null) {
 
   // ------------------------------------------ S3: a pick lets the claim go
   {
-    const h = rig({ fallback: LAST });
+    const h = rig({ last: LAST });
     h.run(30000);
     yes('S3 before the pick the choice is held by name', h.api.claims.select === true);
     h.pick(PICK);

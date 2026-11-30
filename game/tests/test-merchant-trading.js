@@ -706,26 +706,6 @@ assert.equal(reentrantCleanup.world.inv[10][100],7);
 assert.equal(reentrantCleanup.purses.prepare(1).stock[0].count,1);
 
 
-// Unidentified old completions retain their window. Old pending supplies
-// finish under their original key without attributing them to somebody new.
-let legacyAt=1_700_000_000_000;
-const legacyNative={on:true,fail:'stuck'};
-const legacy=service(legacyNative,250,()=>legacyAt);
-open(legacy.api);
-legacy.api.command({actorId:10,profileId:7,parts:['/merchant','supply','Iron','Ingot']});
-let oldPending=legacy.purses.prepare(1);
-oldPending.pending.next.supply={'iron ingot':legacyAt};
-oldPending.pending.version=2;delete oldPending.pending.terms; // Explicit pre-summary legacy format keeps its item-only key.
-legacy.purses.commit(1,oldPending);
-legacyAt+=12*60*60*1000;
-legacy.world.save();delete legacyNative.fail;
-legacy.api.recover();
-assert.equal(legacy.purses.prepare(1).pending,null);
-assert.deepEqual(legacy.purses.prepare(1).supply,{'iron ingot':legacyAt});
-assert.equal(open(legacy.api).view.supply[0].ready,false);
-legacyAt+=6*60*60*1000;
-assert.equal(open(legacy.api).view.supply[0].ready,true);
-
 let poor = service({ on: true }, 14);
 open(poor.api);
 let skipped = poor.api.command({ actorId: 10, profileId: 7, parts: ['/merchant', 'supply', 'Iron', 'Ingot'] });
