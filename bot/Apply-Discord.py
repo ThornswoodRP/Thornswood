@@ -368,7 +368,7 @@ def space_of(name):
 # staff role above every other role ("Staff roles are higher than any roles
 # from Patreon, in game positions, holds, server booster etc."), then the
 # seats of the world, Jarls and then faction leaders, then Server Booster and
-# Patreon, then Playtester. Each of those shows in its own group in the
+# Patreon, then the Patreon tiers, then Playtester. Each of those shows in its own group in the
 # member list; everything under Playtester keeps its colour and shows under
 # the highest group a person holds. This list is what puts the roles in
 # order on every run: a role in the wrong place here drags the real one
@@ -464,16 +464,19 @@ SEATS = (HIGH_KING,) + JARLS + FACTION_LEADERS
 ROLES.append(('Server Booster', 0xD98FB0, True,  NONE))   # boosted the server
 ROLES.append(('Patreon',        0xF96854, True,  NONE))
 
-ROLES.append(('Playtester',     0xC07A4E, True,  NONE))
-
 # The four Patreon tiers, the top tier first. Patreon hands these out
 # itself once the Discord is connected in its settings, so nothing here
 # ever assigns them. Sweetroll Thief is the $15 tier, named by Patrick on
-# 29 Nov (#7593).
-ROLES.append(('Sweetroll Thief',     0xE3A857, False, NONE))
-ROLES.append(('Thalmor Boot-Licker', 0x9FBE6B, False, NONE))
-ROLES.append(('Talos Worshiper',     0xD8B24C, False, NONE))
-ROLES.append(('Milk Drinker',        0xBFD3DE, False, NONE))
+# 29 Nov (#7593). Each shows in its own group in the member list, above
+# Playtester (Patrick, 30 Nov: "the patron tiers should show and they
+# should be above playtester"), and under Patreon's own role, which is
+# the Patreon bot's: a bot can only hand out the roles below its own.
+ROLES.append(('Sweetroll Thief',     0xE3A857, True,  NONE))
+ROLES.append(('Thalmor Boot-Licker', 0x9FBE6B, True,  NONE))
+ROLES.append(('Talos Worshiper',     0xD8B24C, True,  NONE))
+ROLES.append(('Milk Drinker',        0xBFD3DE, True,  NONE))
+
+ROLES.append(('Playtester',     0xC07A4E, True,  NONE))
 
 for _h in HOLDS:
     ROLES.append(('Citizen of ' + _h, 0x8FA9B8, False, NONE))
