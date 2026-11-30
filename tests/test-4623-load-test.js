@@ -63,7 +63,6 @@ const { makeProxy, addressFor } = require(path.join(BOT, 'load-proxy.js'));
 const { LoadBot, MOVE_MS, REPEAT_MS, STAND_CYCLE_MS, PAY_SAID, PAY_STEP_MS, pairUp, QUEST_REACH, QUEST_SAID, QUEST_ROW_WHY, MERCHANT_VIEW } = require(path.join(BOT, 'load-bots.js'));
 const { windowOf, perPerson, markdown, startVoice, siteThatSaysYes, someoneOn, playCounts, PLAYS } = require(path.join(BOT, 'Load-Test.js'));
 const http = require('http');
-const net = require('net');
 const server = require(path.join(BOT, 'New-LoadServer.js'));
 
 let pass = 0, fail = 0;
@@ -657,9 +656,6 @@ function mathChecks() {
   yes('  or that they sent on every look', /on every look, as the game did before/.test(markdown({ shape: 'crowd', started: 'now', engine: 'abc', blob: '0123456789abcdef', cores: 4, moves: 'beat', stand: 0, steps: [], problem: '' })));
 }
 
-function freePort() {
-  return new Promise((ok, bad) => { const s = net.createServer(); s.on('error', bad); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
-}
 function get(port, p) {
   return new Promise((ok, bad) => { http.get({ host: '127.0.0.1', port, path: p }, (res) => { let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => ok(b)); }).on('error', bad); });
 }
@@ -669,9 +665,9 @@ async function voiceChecks() {
   let voice = null; let site = null; const said = [];
   try {
     site = await siteThatSaysYes();
-    const port = await freePort();
-    voice = await startVoice(tmp, port, site.url, path.join(BOT, 'load-sampler.js'), path.join(tmp, 'voice-samples.jsonl'), (l) => said.push(l));
-    yes('the voice service from this checkout starts and listens', !!voice);
+    voice = await startVoice(tmp, 0, site.url, path.join(BOT, 'load-sampler.js'), path.join(tmp, 'voice-samples.jsonl'), (l) => said.push(l));
+    yes('the voice service from this checkout starts on port 0 and says the port it took (#7364)', !!voice && voice.port > 0);
+    const port = voice.port;
     const addon = fakeAddon();
     const b = new LoadBot(addon, { host: '127.0.0.1', port: 5000, name: 'v' });
     b.profileId = 1900000777; b.passKey = 'p'.repeat(64); b.server = 'dev'; b.voicePort = port;
