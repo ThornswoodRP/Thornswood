@@ -119,6 +119,10 @@ static class StoppedSetupDriver
         long got = InstallPlace.Leftover(root);
         Yes("2a. no Profile\\Payload is no leftover", got == 0, got.ToString());
         Yes("2a. nor is no folder at all", InstallPlace.Leftover(Path.Combine(a[0], "nowhere")) == 0 && InstallPlace.Leftover("") == 0, null);
+        // The window's folder box can hold any text while a person types
+        // (window-starts/SetupReader.cs sets one with a null character in it).
+        Yes("2a. and text that cannot name a whole folder counts nothing and throws nothing",
+            InstallPlace.Leftover(a[0] + "\0planted") == 0 && InstallPlace.Leftover("Thornswood") == 0, null);
 
         string payload = Path.Combine(root, "Profile", "Payload");
         Write(Path.Combine(payload, "Data", "Thornswood-Content.bsa"), 3000);

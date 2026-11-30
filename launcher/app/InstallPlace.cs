@@ -200,11 +200,13 @@ namespace Thornswood
         /// is none. A link inside it is not followed: RemoveTree takes a link
         /// away as a link, which frees nothing it points at. A folder that
         /// cannot be read is passed over, so only bytes sure to be freed are
-        /// counted.
+        /// counted. Text that cannot name a whole folder, which the window's
+        /// folder box can hold while a person types, has no earlier install in
+        /// it and counts 0, as StartRoot and Earlier read it.
         /// </summary>
         public static long Leftover(string root)
         {
-            if (string.IsNullOrEmpty(root)) return 0;
+            if (string.IsNullOrEmpty(root) || root.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathFullyQualified(root)) return 0;
             var dir = new DirectoryInfo(Path.Combine(root, "Profile", "Payload"));
             if (!dir.Exists || (dir.Attributes & FileAttributes.ReparsePoint) != 0) return 0;
             var opts = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
