@@ -61,6 +61,8 @@ function Wait-Until([scriptblock]$test, [int]$seconds = 60) {
     while ((Get-Date) -lt $until) { if (& $test) { return $true }; Start-Sleep -Milliseconds 100 }
     return [bool](& $test)
 }
+# A step the rest stands on: when it fails, the run stops and says why.
+function Must([string]$what, [bool]$cond) { Yes $what $cond; if (-not $cond) { throw ('stopped at: ' + $what) } }
 function Read-Text([string]$path) { if (Test-Path -LiteralPath $path) { return [IO.File]::ReadAllText($path) } else { return '' } }
 
 # One caller through Gate.ps1, as sshd's forced command starts it, in the
@@ -136,23 +138,23 @@ try {
     $bsi.UseShellExecute = $false
     $bsi.CreateNoWindow = $true
     $broker = [Diagnostics.Process]::Start($bsi)
-    $up = Wait-Until { (Read-Text $log) -match 'BROKER takes callers in turn' -and (Read-Text $log) -match 'BROKER read lane started' } 60
-    Yes 'the broker starts, with its read lane and the lane that takes callers in turn' $up
-    if (-not $up) { throw ('the broker did not start: ' + (Read-Text $log)) }
+    $up = Wait-Until { (Read-Text $log) -match 'BROKER takes callers in turn' -and (Read-Text $log) -match 'BROKER read lane started' } 40
+    Must 'the broker starts, with its read lane and the lane that takes callers in turn' $up
 
     # ---- 1. a verb holds the lane --------------------------------------------
     [void](Start-Caller 'a' 'Hold -Name a')
-    $aRuns = Wait-Until { (Order) -contains 'a started' } 120
-    Yes 'a verb that holds the lane runs' $aRuns
+    $aRuns = Wait-Until { (Order) -contains 'a started' } 60
+    Must 'a verb that holds the lane runs' $aRuns
     $p = Ping
     $pinged = $p.Out -join "`n"
     Yes '  and a ping beside it, through the read lane, says what it runs' ($p.Code -eq 0 -and $pinged -match '\| GATE RUNS Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)')
 
     # ---- 2. two verbs asked while it runs ------------------------------------
     [void](Start-Caller 'b' 'Note -Name b')
-    $bWaits = Wait-Until { (Out-Of 'b') -match 'waits its turn' } 60
+    $bWaits = Wait-Until { (Out-Of 'b') -match 'waits its turn' } 40
+    Must 'the next caller is in line' $bWaits
     [void](Start-Caller 'c' 'Note -Name c')
-    $cWaits = Wait-Until { (Out-Of 'c') -match 'waits its turn' } 60
+    $cWaits = Wait-Until { (Out-Of 'c') -match 'waits its turn' } 40
     Yes 'a verb asked while it runs says it waits its turn, and for what' ($bWaits -and (Out-Of 'b') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
     Yes '  and the next says one more waits before it' ($cWaits -and (Out-Of 'c') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [^)]+\), and 1 more wait before this one$')
     Yes '  and neither runs while it does' ((@(Order) -join ',') -eq 'a started')
@@ -161,15 +163,15 @@ try {
 
     # ---- 3. a caller that goes away while it waits ---------------------------
     [void](Start-Caller 'd' 'Note -Name d')
-    $dWaits = Wait-Until { (Out-Of 'd') -match 'and 2 more wait before this one' } 60
-    Yes 'a third waits behind two' $dWaits
+    $dWaits = Wait-Until { (Out-Of 'd') -match 'and 2 more wait before this one' } 40
+    Must 'a third waits behind two' $dWaits
     $dPid = [int](Read-Text (Join-Path $scratch 'd.pid'))
     Stop-Process -Id $dPid -Force
     [void](Wait-Until { $null -ne (Code-Of 'd') } 30)
 
     # ---- the hold ends: the line runs in turn --------------------------------
     [IO.File]::WriteAllText((Join-Path $seen 'a.go'), 'go')
-    $through = Wait-Until { $null -ne (Code-Of 'a') -and $null -ne (Code-Of 'b') -and $null -ne (Code-Of 'c') -and (Read-Text $log) -match 'GONE ' } 180
+    $through = Wait-Until { $null -ne (Code-Of 'a') -and $null -ne (Code-Of 'b') -and $null -ne (Code-Of 'c') -and (Read-Text $log) -match 'GONE ' } 60
     Yes 'once it ends, the line runs through' $through
     Yes '  in the order it was asked, with nothing run for the caller that went away' ((@(Order) -join ',') -eq 'a started,b started,c started')
     foreach ($n in 'a', 'b', 'c') { Yes "  $n ends 0 and printed its run" ((Code-Of $n) -eq 0 -and (Out-Of $n) -match "(?m)^\| ran $n$" -and (Out-Of $n) -match '(?m)^@END 0$') }
@@ -184,6 +186,7 @@ catch { Yes ('the run itself: ' + $_.Exception.Message) $false }
 finally {
     if ($broker -and -not $broker.HasExited) { & "$env:SystemRoot\System32\taskkill.exe" /T /F /PID $broker.Id 2>&1 | Out-Null }
     Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
+    if ($script:fail) { foreach ($r in Get-ChildItem -LiteralPath (Join-Path $root 'runs') -Directory -ErrorAction SilentlyContinue) { Write-Host ('--- run ' + $r.Name); Get-Content -LiteralPath (Join-Path $r.FullName 'output.txt') -ErrorAction SilentlyContinue | Write-Host } }
     if ($script:fail -and (Test-Path -LiteralPath (Join-Path $root 'log\gate.log'))) { Write-Host '--- gate.log'; Get-Content -LiteralPath (Join-Path $root 'log\gate.log') | Write-Host }
     if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd') { Write-Host "--- $n"; Write-Host (Out-Of $n) } }
     Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
