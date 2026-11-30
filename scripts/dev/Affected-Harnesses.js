@@ -108,16 +108,20 @@ function lower(p) { return p.toLowerCase(); }
 // On 26 and 27 Oct 2026 three of five changes to build.yml (2dd37857,
 // 49f4dae9, ebdb9d0c) were all outside it, and each one sent every pull
 // request to the whole gate (611 harnesses) until a main build traced again.
-// A workflow that cannot be read this way (no gate step found) has no shape,
-// and a change to it runs the whole gate as before.
+// A workflow that cannot be read this way (no gate step found, or a gate job
+// without its gate step) has no shape, and a change to it runs the whole
+// gate as before.
 // The box's fallback job, launcher-vps, went with #4983. The gate step left
 // the launcher job for a job of its own, "gate", run in shares, on 31 Oct 2026.
-const GATE_JOBS = ['gate'];
+// "gate-linux" runs the gate's Linux shares through its own gate step the
+// same way, so it is part of the shape too (#5674): until it was, a change to
+// how the Linux shares run ran only the harnesses that read build.yml.
+const GATE_JOBS = ['gate', 'gate-linux'];
 const WORKFLOWS = ['.github/workflows/build.yml', '.github/workflows/build-pr.yml'];
 function gatePart(text) {
   const lines = String(text).split('\r\n').join('\n').split('\n').map(l => l.replace(/\s+$/, '')).filter(l => l && !/^\s*#/.test(l));
   const out = [];
-  let inJobs = false, sawGate = false;
+  let inJobs = false, sawGate = false, lost = false;
   for (let i = 0; i < lines.length;) {
     const l = lines[i];
     if (/^\S/.test(l)) {
@@ -140,12 +144,14 @@ function gatePart(text) {
         let k = g + 1;
         while (k < body.length && !/^      - /.test(body[k])) { k++; }
         body = body.slice(0, k);
+      } else {
+        lost = true;
       }
       out.push(...body);
     }
     i = j;
   }
-  return sawGate ? out.join('\n') + '\n' : null;
+  return sawGate && !lost ? out.join('\n') + '\n' : null;
 }
 // texts: the two workflows' text, in WORKFLOWS order. null when either has
 // no gate part.
