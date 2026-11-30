@@ -216,7 +216,9 @@ for (const c of CASES) {
   yes('the session of 28 Sep replayed (a new actor, no record, empty pack, in the hall) is new, ' +
       'as the dev log says: the character was not on the server, not misread',
       S.stage(ME) === 'appearance' &&
-      S.logs.some(function (l) { return /profile 902356861 is new, in the hall with nothing/.test(l); }));
+      // Since #7769 no record is all that makes a character new, so the line
+      // no longer says where they stood or what they carried.
+      S.logs.some(function (l) { return /profile 902356861 is new$/.test(l); }));
 }
 
 // =================================================== B. the held report
