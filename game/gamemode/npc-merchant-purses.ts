@@ -89,10 +89,9 @@ function npcMerchantManifest(data) {
 function createNpcMerchantPurses(api,data,storage) {
   const invoke=Reflect.apply;
   if(!storage) throw new Error('A durable merchant ledger is required');
-  const retirement=data.merchantRoster!==undefined;
-  if(retirement && (!data.merchantRoster || typeof data.merchantRoster!=='object' ||
+  if(data.merchantRoster!==undefined && (!data.merchantRoster || typeof data.merchantRoster!=='object' ||
       Object.keys(data.merchantRoster).length!==2 || data.merchantRoster.version!==1 ||
-      !['existing','alpha'].includes(data.merchantRoster.worldMode))) throw new Error('Invalid existing-world merchant roster');
+      data.merchantRoster.worldMode!=='alpha')) throw new Error('Invalid merchant roster');
   const owners=globalThis.__thornswoodMerchantLedgerOwners || (globalThis.__thornswoodMerchantLedgerOwners=new Map());
   const key=storage.namespace || storage;
   const prior=owners.get(key);
@@ -173,9 +172,6 @@ function createNpcMerchantPurses(api,data,storage) {
         'Saved merchant ledger entry '+reference+' cannot be verified: its commission books do not read' :
         'Saved merchant ledger entry cannot be verified');
   }
-  if(retirement && data.merchantRoster.worldMode==='existing' &&
-      Array.from(references.values()).some(identity=>identity.active && ledger.entries[identity.reference]===null))
-    throw new Error('Existing-world roster activation requires every retained saved purse');
   function prepare(id,owner) {
     return mutate(()=>prepareState(id,owner));
   }

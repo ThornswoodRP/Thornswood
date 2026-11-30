@@ -81,16 +81,10 @@ trader's location. A transfer waiting for its saved inventory receipt keeps
 its snapshots unchanged; the shelf catches up after that transfer finishes.
 Food that expires becomes Spoiled Food kept privately, never a fresh offer.
 
-Older trader food may have no recorded clock. Its age cannot be reconstructed
-from a name such as "2 days left". Such entries are kept exactly, marked
-`ageUnknown` in the private ledger, and excluded from sale. Ordinary goods
-and newly supplied food still trade; new food never merges with an entry of
-unknown age. A new clock records verified intake from then on. Staff must
-reconcile older entries from evidence, rather than guessing an age or making
-them fresh. A damaged or future clock refuses the aging operation without
-changing goods, the purse or the clock.
-Evidence-based staff reconciliation is tracked in
-[the follow-up](https://github.com/ThornswoodRP/Thornswood/issues/6837).
+A trader's food clock starts the first time the shop opens, before anything
+can be on its shelf, so every piece on a shelf has a known age. A shelf with
+goods and no clock, a damaged clock or a future clock refuses the aging
+operation without changing goods, the purse or the clock.
 
 A day comes off when its place's day turns. A steak put in a chest an
 hour before that chest's day turns loses that day. A day is always a
