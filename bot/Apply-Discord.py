@@ -466,9 +466,11 @@ ROLES.append(('Patreon',        0xF96854, True,  NONE))
 
 ROLES.append(('Playtester',     0xC07A4E, True,  NONE))
 
-# The three Patreon tiers, worst name at the top. Patreon hands these out
+# The four Patreon tiers, the top tier first. Patreon hands these out
 # itself once the Discord is connected in its settings, so nothing here
-# ever assigns them.
+# ever assigns them. Sweetroll Thief is the $15 tier, named by Patrick on
+# 29 Nov (#7593).
+ROLES.append(('Sweetroll Thief',     0xE3A857, False, NONE))
 ROLES.append(('Thalmor Boot-Licker', 0x9FBE6B, False, NONE))
 ROLES.append(('Talos Worshiper',     0xD8B24C, False, NONE))
 ROLES.append(('Milk Drinker',        0xBFD3DE, False, NONE))
@@ -3494,6 +3496,7 @@ ROLE_DOES = {
               'rules accepted. Applies, opens tickets and asks in '
               '#travelers-questions.',
     'Banned': 'Takes the site and the game away (site/server.js, access.banned).',
+    'Sweetroll Thief': 'A Patreon tier; Patreon gives and takes it.',
     'Thalmor Boot-Licker': 'A Patreon tier; Patreon gives and takes it.',
     'Talos Worshiper': 'A Patreon tier; Patreon gives and takes it.',
     'Milk Drinker': 'A Patreon tier; Patreon gives and takes it.',

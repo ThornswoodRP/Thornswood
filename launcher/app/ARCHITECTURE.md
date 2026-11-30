@@ -132,10 +132,10 @@ unless it says a pool thread.
 | 1 | `Shell.cs:203 Main()` | First `Shell.cs:207 Velo.Start`: when Velopack runs the exe to tell it about an install, an update or an uninstall, Velopack answers and the process ends there (`Velo.cs:52 Start()`). Then a mutex named for this install folder (`Shell.cs:307 MutexName()`), so the main and dev builds can both be open. A second copy of the same build says so and exits. Anything thrown out of Run is appended to the install's own `Profile\launcher.log` as COULD NOT START (Paths as Run made it; made from the recorded install only when Run did not get that far). Unless the window's own check already staged one, `Updater.AfterFailedStart` then asks this install's channel for a newer launcher with no window, fetches and checks it like any other and stages it, so a launcher whose window cannot open still reaches the one that fixes it (2 Nov 2026). With a newer launcher staged no box is shown, since a box held open keeps the process up and the newer one waits behind it; it goes in as the process ends and starts by itself. Only a start nothing newer can mend gets the box. After Run returns, `Shell.cs:296 Velo.ExitApply` is the last line: an update downloaded and checked while the launcher ran goes in now (Velo, section 2). |
 | 2 | `Shell.cs:334 Run()` | Reads `-root` and `-uninstall` off the command line, then `Shell.cs:346 AppBuilder.Configure` sets Avalonia up without starting it, since no window can be made before that; Run keeps the message loop to itself (row 27). |
 | 2a | `Shell.cs:361 Velo.InstallRoot` | The folder the install recorded beside Velopack's own (InstallPlace.cs), else `-root`, else the folder above the exe's. On the first start after Velopack's Setup.exe there is none, so `Shell.cs:367 installing.Show` opens the install window (InstallWindow.cs, #4824) and `Shell.cs:368 Pump` keeps it answering until it has installed or been closed. Closed without installing, Run returns and the launcher ends. Installed, it stays up until the launcher's own window is on screen (row 27). Not on a start to uninstall. |
-| 3 | `Shell.cs:373 Paths.Init` | `Paths.cs:71 Init()` works out Root, Game and every Profile path. Making the game folder runs it again for the new folder (`ShellOwnGame.cs FolderWork`), so the first setup's Fix runs in that folder in the same run, and the setup restarts the launcher once at its end, into a newer launcher when there is one (`ShellScanFix.cs FirstSetupRestart`, #5937). Then `Shell.cs:377 LocalKeep.Tidy` cuts `Profile\launcher.log` to its last 30 days and deletes support zips in `Profile\Reports` older than that (`LocalKeep.cs:44 Tidy()`, #3679), before anything else writes the log. Then `Shell.cs:383 Acceptance.Ensure` asks for the terms when there is no record of them (below the table). |
+| 3 | `Shell.cs:373 Paths.Init` | `Paths.cs:71 Init()` works out Root, Game and every Profile path, and `Discord.Folder` is set to Profile at once, since `YourSettings.TakeLauncher`, before the window is made, already asks whether this copy is linked (before 29 Nov 2026 it was set in Bind, so an install outside C:\Thornswood read no ticket and said Not linked every start). Making the game folder runs it again for the new folder (`ShellOwnGame.cs FolderWork`), so the first setup's Fix runs in that folder in the same run, and the setup restarts the launcher once at its end, into a newer launcher when there is one (`ShellScanFix.cs FirstSetupRestart`, #5937). Then `Shell.cs:377 LocalKeep.Tidy` cuts `Profile\launcher.log` to its last 30 days and deletes support zips in `Profile\Reports` older than that (`LocalKeep.cs:44 Tidy()`, #3679), before anything else writes the log. Then `Shell.cs:383 Acceptance.Ensure` asks for the terms when there is no record of them (below the table). |
 | 4 | `Shell.cs:384 Config.Load` | Reads `<Root>\config.json` (`Config.cs:356 Load()`). Then `Stats.Load` reads `Profile\stats.txt`. |
 | 5 | `Shell.cs:391 MainWindow` | Makes the compiled window. |
-| 6 | `Shell.cs:393 Bind` | Takes the controls, and sets `Discord.Folder` to Profile. |
+| 6 | `Shell.cs:393 Bind` | Takes the controls. |
 | 7 | `Shell.cs:394 Themes.Apply` | Colours from config.json's theme. |
 | 8 | `Shell.cs:395 Wire` | Attaches every handler, including the Play button, calls `WirePages` and `WireOwnGame`, and starts the two second timer (`Shell.cs:2513 DispatcherTimer`). |
 | 9 | `Shell.cs:396 BuildThemeRow` | Then `Shell.cs:397 BuildThemeEditor`, `Shell.cs:398 BuildDisplay`, `Shell.cs:399 BuildStatRow`, `Shell.cs:400 BuildPathRows`: the theme buttons and the colour editor, the display rows on Settings, the strip of figures from `Profile\stats.txt` (time played, sessions, last played, last update), and the install and game folder rows. They draw controls and write nothing. |
@@ -637,11 +637,14 @@ is installed), client, mods, mod list, other servers, auto load, Steam. A
 failed row shuts Play unless it is advisory, which is drawn amber and leaves
 Play alone. Address Library (`Checks.cs:58 AddressLibraryRow()`) is advisory,
 because a new row that blocks and is wrong on somebody's machine locks them out
-with nothing they can press. When Vortex holds `state.v2` open exclusively so
-the collection revision cannot be read, `CollectionStateLocked` tells Shell and
-ShellCollection to ask the person to close Vortex instead of saying the
-collection is missing, and ShellVortexWatch watches `VortexRunning()` to
-recheck as soon as Vortex exits. Finding and closing the game's processes
+with nothing they can press. While Vortex runs it holds the MANIFEST and the
+current log of `state.v2` with no sharing, so `VortexProfileState` reads the
+tables, which hold everything Vortex had when it opened, and
+`CollectionStateLocked` says the revision is that one. It confirms the server's
+revision; any other is a note, never a hold, and its button opens Vortex rather
+than a download, because the change may have been made in Vortex since it
+opened. ShellVortexWatch watches `VortexRunning()` to read it again as soon as
+Vortex exits. Finding and closing the game's processes
 (`Checks.cs:1258 GameRunning()`, `Checks.cs:1456 CloseGame()`). Writes nothing
 except when Fix moves a file aside.
 

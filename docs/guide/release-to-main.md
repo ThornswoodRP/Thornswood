@@ -47,7 +47,7 @@ A new server build, or a change to the live settings, from a machine with the fo
 
 The gamemode command, then the server command, is the live pair. `-GamemodeOnly` refuses, with nothing sent, when the live server runs another server build than the one your commit records; then the live pair is the way. What each one sends is in [What any developer may do](release-to-dev.md#what-any-developer-may-do). The full list, including the site, the bot, and voice, is [After a pull request is merged](after-a-merge.md).
 
-Once the box deploy agent looks after main (`Install-DeployAgent -Main`, docs/DEPLOY-AGENT.md "Main"), the gamemode and the server build reach the live server another way: the Release dev ran is promoted, and goes out when Patrick approves it on GitHub, which is his word for that exact build (#5181):
+Once the box deploy agent looks after main (`Install-DeployAgent -Main`, docs/DEPLOY-AGENT.md "Main"), the gamemode and the server build reach the live server another way: the Release dev ran is promoted, and goes out when Patrick approves it on GitHub, which is his word for that exact build (#5181). Each build Dev runs starts its own promotion (promote-on-dev.yml), so nobody needs to; by hand, to go back to an older build:
 
 ```powershell
 gh workflow run promote-main.yml --ref main -f tag=build-1.3.<n>

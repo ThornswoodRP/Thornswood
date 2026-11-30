@@ -973,7 +973,8 @@
   function shown(t, lines) {
     var out = [];
     for (var i = 0; i < lines.length; i++) {
-      out.push({ id: lines[i].id, p: keyOf(t, lines[i].x), n: lines[i].n, c: lines[i].c, k: lines[i].k });
+      // The item by its plugin in what the view keeps, never the raw id (#6245).
+      out.push({ id: descOfForm(lines[i].id), p: keyOf(t, lines[i].x), n: lines[i].n, c: lines[i].c, k: lines[i].k });
     }
     return out;
   }

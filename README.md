@@ -56,9 +56,6 @@ Scrolls and Skyrim are their trademarks.
 - `lore/`: the world.
 - `out/` and `local/`: build output and machine-local files that never go to
   GitHub (both gitignored).
-- `config.example.json`: launcher `config.json` example matching
-  `launcher/app/Config.cs` defaults. Site example:
-  `site/config.example.json`.
 
 `bot`, `game`, `installer`, `records`, `scripts`, `site`, `tests`, `launcher`,
 `installer/setup`, `records/signing`, `game/plugins`, `game/ui` and `voice`
