@@ -14,6 +14,9 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+// The one way to take XML and HTML comments out (#5641): strip until
+// nothing changes, then cut at an opener left with no end.
+const { noComments } = require('./html-comments');
 
 const REPO = path.resolve(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(REPO, rel), 'utf8').replace(/\r\n/g, '\n');
@@ -25,7 +28,7 @@ function yes(what, ok) {
 
 // Every PackageReference the project names, comments left out.
 function packages(xml) {
-  const live = xml.replace(/<!--[\s\S]*?-->/g, '');
+  const live = noComments(xml);
   const out = [];
   for (const m of live.matchAll(/<PackageReference\b[^>]*\bInclude="([^"]+)"/g)) {
     if (out.indexOf(m[1]) < 0) out.push(m[1]);
@@ -80,4 +83,4 @@ yes('planted: the paragraph stops at the bare # line',
 
 console.log('');
 console.log(passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
