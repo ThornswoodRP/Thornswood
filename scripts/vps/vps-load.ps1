@@ -27,7 +27,8 @@
     net_in_bytes    bytes in and out since the counters last reset, through
     net_out_bytes   the card the internet comes in on (the default route)
     online          people on the live game server and on the dev one, read
-    devonline       from the online.json each gamemode writes, and only while
+    devonline       from the online.json each gamemode writes, in the data
+                    folder its server-settings.json names, and only while
                     that server is up, because the file outlives the process
 
     and for each service, <name>_pid, <name>_cpu_s (processor seconds since
@@ -259,16 +260,29 @@ try {
   # Only while that server is up. The gamemode rewrites online.json when the
   # number moves and nothing clears it when the process stops, so a server
   # that went down with six on would otherwise report six all night.
+  # Found where the gamemode writes it: the dataDir its server-settings.json
+  # names, under the server's folder, and data when it names none. And read
+  # the way vps-time-wait.ps1 and Deploy-Server.ps1 read it (#2740), sharing
+  # write and delete: the gamemode replaces the file whole with a rename, and
+  # a write it makes while a reader holds the file without sharing delete is
+  # refused (#4865).
   foreach ($o in @(@{ Col = 'online';    Root = $GameRoot;    Pid = 'game_pid' },
                    @{ Col = 'devonline'; Root = $DevGameRoot; Pid = 'devgame_pid' })) {
     if ($v[$o.Pid] -eq '') { continue }
     try {
-      $f = Join-Path $o.Root 'data\online.json'
+      $d = 'data'
+      $settings = Join-Path $o.Root 'server-settings.json'
+      if (Test-Path -LiteralPath $settings) {
+        $cfg = Get-Content -LiteralPath $settings -Raw -EA Stop | ConvertFrom-Json
+        if ($cfg.dataDir) { $d = [string]$cfg.dataDir }
+      }
+      $f = [IO.Path]::Combine($o.Root, $d, 'online.json')
       if (Test-Path -LiteralPath $f) {
-        $j = Get-Content -LiteralPath $f -Raw -EA Stop | ConvertFrom-Json
+        $h = New-Object IO.FileStream($f, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try { $j = (New-Object IO.StreamReader($h, (New-Object Text.UTF8Encoding($false)), $true)).ReadToEnd() | ConvertFrom-Json } finally { $h.Dispose() }
         if ($null -ne $j.now) { $v[$o.Col] = ([int]$j.now).ToString($inv) }
       }
-    } catch { }
+    } catch { Note ('could not read who is on for ' + $o.Col + ': ' + $_.Exception.Message) }
   }
 } catch { Note ('the reading stopped part way: ' + $_.Exception.Message) }
 
