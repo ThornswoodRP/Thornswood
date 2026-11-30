@@ -178,7 +178,9 @@ foreach ($want in 'build.yml', 'nightly.yml', 'merge-release.yml', 'drop-claims.
 # tests\test-5185-board-sync.js. board-read.yml runs one action since #5185,
 # the board App's token. promote-main.yml (#5181) runs one since #4825, the
 # checkout, for MergeRelease.ps1, which finds main's launcher package.
-$noActions = @('drop-claims.yml', 'expire-claims.yml', 'done-on-merge.yml', 'area-label.yml', 'clone-report.yml', 'pr-events.yml', 'engine-pin-aside.yml')
+# promote-on-dev.yml (#7548) starts promote-main.yml with its own token and
+# checks nothing out, held by tests\test-7548-promote-on-dev.ps1.
+$noActions = @('drop-claims.yml', 'expire-claims.yml', 'done-on-merge.yml', 'area-label.yml', 'clone-report.yml', 'pr-events.yml', 'engine-pin-aside.yml', 'promote-on-dev.yml')
 
 $all = @()
 foreach ($f in $files) {
