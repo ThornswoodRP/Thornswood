@@ -15963,8 +15963,8 @@ log('gamemode loaded:',
   account already in the world, on both servers. 25 seats are 25 people.
 
   WHO MAY TAKE A STAFF SEAT. Only a profile whose Discord account holds one of
-  the site's staff roles (access.dev, which folds access.admin in: Owner, Dev,
-  Gamemaster, Moderator, Loremaster), from staffRoleProfiles in allowed.json,
+  the site's staff roles (access.dev in site/config.example.json, which folds
+  access.admin in), from staffRoleProfiles in allowed.json,
   and only with a valid join pass on hand, because a profile id on its own is
   a claim (#937). The written thornswoodAdmins and thornswoodDevs lists and the
   site's hand written admins list are not Discord roles and do not count here.
@@ -24101,7 +24101,7 @@ module.exports = {
 
     WHO IS STAFF is the test every staff command uses, asked of the chat
     block (__thornswoodIsStaff, which is isStaff there): the site's staff
-    roles (Owner, Dev, Gamemaster, Moderator, Loremaster, by devProfiles in
+    roles (the access.dev list in site/config.example.json, by devProfiles in
     allowed.json), the admins and the written thornswoodDevs list. And for a
     press, the staff block's own proof (unproven): a chat connection the
     voice service proved, and the launcher's pass on hand, whatever
@@ -50215,7 +50215,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   /*
     Staff, for the moderator commands (#412): the dev tier. The site's
     devProfiles are its access.dev roles, which are the Discord staff roles
-    (Owner, Dev, Gamemaster, Moderator, Loremaster; #605), and isDev already
+    (listed in site/config.example.json; #605), and isDev already
     folds in the admins and the written thornswoodDevs list.
   */
   function isStaff(profileId) {
@@ -66781,8 +66781,8 @@ module.exports = {
   so there is a record outside the game that a hot reload cannot lose.
 
   WHO MAY. The staff roles: handle() passes isStaff, which is isDev, which is
-  the site's access.dev roles (Owner, Dev, Gamemaster, Moderator, Loremaster)
-  by way of devProfiles in allowed.json, plus the admins and the written
+  the site's access.dev roles (listed in site/config.example.json) by way of
+  devProfiles in allowed.json, plus the admins and the written
   thornswoodDevs list. Anybody else is told "That one is not yours to run."
 
   WHO IS ASKING, which is the part that makes this safe to ship. The profile id
