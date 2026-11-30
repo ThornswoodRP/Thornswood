@@ -7959,8 +7959,7 @@
   let downSaid = {};
 
   sp.on('update', guard('held down', () => {
-    let d = false;
-    try { d = !!sp.storage.thornswoodDown; } catch (e) { d = false; }
+    const d = !!sp.storage.thornswoodDown;
     if (d !== heldDown) {
       heldDown = d;
       downSaid = {};
@@ -7972,16 +7971,14 @@
     sp.hooks.sendAnimationEvent.add({
       enter: function (ctx) {
         if (!heldDown) { return; }
-        try {
-          const name = String(ctx.animEventName || '');
-          if (!name || /^Bleedout/i.test(name)) { return; }
-          if (DOWN_REFUSED.test(name)) {
-            ctx.animEventName = '';
-            if (!downSaid[name]) { downSaid[name] = true; say('held down: refused ' + name); }
-            return;
-          }
-          if (!downSaid['+' + name]) { downSaid['+' + name] = true; say('held down: let ' + name + ' through'); }
-        } catch (e) { }
+        const name = String(ctx.animEventName || '');
+        if (!name || /^Bleedout/i.test(name)) { return; }
+        if (DOWN_REFUSED.test(name)) {
+          ctx.animEventName = '';
+          if (!downSaid[name]) { downSaid[name] = true; say('held down: refused ' + name); }
+          return;
+        }
+        if (!downSaid['+' + name]) { downSaid['+' + name] = true; say('held down: let ' + name + ' through'); }
       },
       leave: function () { }
     }, 0x14, 0x14);
