@@ -51,8 +51,8 @@ if (at >= 0) {
   // #7483: the fire a forge's model draws is marked 1 and burns like a flame.
   r = near(0, 0, 0, [[171, 0, 0, 777, 1], [30, 0, 0, 777, 1, 1]], -1);
   yes('in the fire a forge draws, 30 away: alight, though its base is a station', r[0] === 30 && r[1] === 30);
-  r = near(0, 0, 0, [[0, 0, 0, 777, 1], [171, 0, 0, 777, 1, 1]], -1);
-  yes('at the smith\'s spot, 171 from that fire: warm, not alight', r[0] === 0 && r[1] === 171);
+  r = near(0, 0, 0, [[0, 0, 0, 777, 1], [177, 0, 0, 777, 0.63, 1]], -1);
+  yes('at the smith\'s spot, 177 from that fire: warm, not alight', r[0] === 0 && r[1] > 90);
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

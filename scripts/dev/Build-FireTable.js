@@ -177,28 +177,44 @@ const CRAFT_HEAT = [
   forge's marker is furniture, and its origin is where the smith stands, so
   a craft row warms there and never burns (#2259). But the forge itself, the
   stonework and the fire in it, is drawn by the same model, and its fire is
-  nowhere near that spot. Read out of Skyrim's own meshes on the box on 30
-  Nov (List-GameData ModelNodes): BlacksmithForgeMarker.nif,
-  BlacksmithForgeMarkerWR.nif and BlackSmithingSkyforgeMarker.nif each hold
-  a whole BlacksmithForge01 whose Fire node stands at (-12.1, 170.6, 7.7)
-  from the marker's origin, and the standalone forge,
-  BlacksmithForge01.nif, has its Fire node at its own origin. So stepping
-  into a forge's flames was standing in no fire at all.
+  nowhere near that spot. So stepping into a forge's flames was standing in
+  no fire at all.
 
   So a station whose model is one of these has a second spot, the fire it
   draws, placed and turned with the reference, which burns like any other
-  flame. The smith's spot stays warmth only. Each row is the fire's place in
-  the model, x, y and z, and how large it burns beside a campfire flame of
-  scale 1 (the catch is FIRE_INSIDE times that). The cooking spit stands
-  over a campfire of its own (#6722), the smelter's and the kiln's coals
-  are not a flame, and DLC2BlacksmithForge01RR.nif is not in the archives
-  the box holds, so it is unmeasured and not listed.
+  flame. The smith's spot stays warmth only. Each row is that fire's place
+  in the model, x, y and z, and how large it burns beside a campfire flame
+  of scale 1 (the catch is FIRE_INSIDE times that). Read out of Skyrim's own
+  meshes on the box on 30 Nov (List-GameData ModelNodes), each the way a
+  campfire's catch is placed: at the base of the fire, under the middle of
+  its flames.
+
+  - BlacksmithForgeMarker.nif and BlacksmithForgeMarkerWR.nif each hold a
+    whole BlacksmithForge01, its Fire node at (-12.1, 170.6, 7.7) from the
+    marker, and its Flames shape's bounding sphere centred at (-2.5, 177.2,
+    26.4), radius 48.9. So x and y are the flames' middle, z the Fire node.
+  - BlackSmithingSkyforgeMarker.nif holds the same BlacksmithForge01, its
+    Fire node at the same place; its Flames shape's bounding sphere is
+    (5.1, 59.4, 21.3), radius 163.8, which takes in the whole forge and the
+    smith's spot too and so places nothing. Its forge is the same one, so
+    its row is the same.
+  - BlacksmithForge01.nif, the forge on its own, has its Fire node at its
+    origin and its Flames shape's sphere centred at (0, -10.1, 28.6),
+    radius 36.3.
+  - The size: Campfire01LandBurning.nif's burning wood, the shape its
+    flames rise from, has a bounding sphere of radius 77.1, and a campfire
+    is the flame FIRE_INSIDE was set by. 48.9 / 77.1 is 0.63, 36.3 / 77.1
+    is 0.47.
+
+  The cooking spit stands over a campfire of its own (#6722), the smelter's
+  and the kiln's coals are not a flame, and DLC2BlacksmithForge01RR.nif is
+  not in the archives the box holds, so it is unmeasured and not listed.
 */
 const STATION_FIRES = {
-  'furniture\\blacksmithforgemarker.nif': [-12.1, 170.6, 7.7, 1],
-  'furniture\\blacksmithforgemarkerwr.nif': [-12.1, 170.6, 7.7, 1],
-  'furniture\\blacksmithingskyforgemarker.nif': [-12.1, 170.6, 7.7, 1],
-  'clutter\\blacksmith\\blacksmithforge01\\blacksmithforge01.nif': [0, 0, 0, 1]
+  'furniture\\blacksmithforgemarker.nif': [-2.5, 177.2, 7.7, 0.63],
+  'furniture\\blacksmithforgemarkerwr.nif': [-2.5, 177.2, 7.7, 0.63],
+  'furniture\\blacksmithingskyforgemarker.nif': [-2.5, 177.2, 7.7, 0.63],
+  'clutter\\blacksmith\\blacksmithforge01\\blacksmithforge01.nif': [0, -10.1, 0, 0.47]
 };
 
 /*

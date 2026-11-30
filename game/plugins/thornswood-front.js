@@ -4551,13 +4551,14 @@
     table's kinds drift apart, so a rebuild cannot quietly undo it.
 
     A FORGE'S OWN FIRE BURNS (#7483). The forge markers' models draw the
-    whole forge, and its fire is not at the smith's spot: the Fire node of
-    BlacksmithForgeMarker.nif, BlacksmithForgeMarkerWR.nif and
-    BlackSmithingSkyforgeMarker.nif stands at (-12.1, 170.6, 7.7) from the
+    whole forge, and its fire is not at the smith's spot: the forge's fire
+    in BlacksmithForgeMarker.nif, BlacksmithForgeMarkerWR.nif and
+    BlackSmithingSkyforgeMarker.nif burns about 177 units in front of the
     marker, and the standalone BlacksmithForge01.nif's at its own origin
     (read out of Skyrim's meshes on the box, 30 Nov). A row's fourth element
     is that fire, x, y, z in the model and its size beside a campfire flame,
-    fires.json's "fire" (STATION_FIRES in scripts/dev/Build-FireTable.js).
+    fires.json's "fire" (STATION_FIRES in scripts/dev/Build-FireTable.js
+    says how each was measured).
     The walk places it with the reference's turn and scale, and it burns
     like any flame; the smith's spot stays warmth only.
   */
@@ -4571,7 +4572,7 @@
     ['Skyrim.esm', 0x35f4a],   // FireplaceWood01Burning
     ['Skyrim.esm', 0x42521],   // bwcStatuePuzzleFlame
     ['Skyrim.esm', 0x4318b],   // FXfireWithEmbersLogs01
-    ['Skyrim.esm', 0x48748, 'craft', [0, 0, 0, 1]],   // CraftingBlacksmithForgeSTATIC
+    ['Skyrim.esm', 0x48748, 'craft', [0, -10.1, 0, 0.47]],   // CraftingBlacksmithForgeSTATIC
     ['Skyrim.esm', 0x4c5ce],   // GiantCampfire01BurningSnow01
     ['Skyrim.esm', 0x4c5cf],   // GiantCampfire01BurningSnow01B
     ['Skyrim.esm', 0x51577],   // GiantCampfire01Burning
@@ -4582,11 +4583,11 @@
     ['Skyrim.esm', 0xa9230],   // Campfire01LandBurning_Heavy_SN
     ['Skyrim.esm', 0xaa71c],   // FXfireWithEmbers02Toggle
     ['Skyrim.esm', 0xb6c08],   // Campfire01LandBurningPineForest01
-    ['Skyrim.esm', 0xbbcf1, 'craft', [-12.1, 170.6, 7.7, 1]],   // CraftingBlackSmithForgeSkyforge
-    ['Skyrim.esm', 0xbf9e1, 'craft', [-12.1, 170.6, 7.7, 1]],   // CraftingBlackSmithForgeWR
+    ['Skyrim.esm', 0xbbcf1, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingBlackSmithForgeSkyforge
+    ['Skyrim.esm', 0xbf9e1, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingBlackSmithForgeWR
     ['Skyrim.esm', 0xc2bf1],   // Campfire01LandBurningCoastalBeach01
     ['Skyrim.esm', 0xc6918],   // Campfire01LandBurningFallForestDirt01
-    ['Skyrim.esm', 0xcae0b, 'craft', [-12.1, 170.6, 7.7, 1]],   // CraftingBlackSmithForge
+    ['Skyrim.esm', 0xcae0b, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingBlackSmithForge
     ['Skyrim.esm', 0xcbb23],   // Campfire01LandBurningFrozenMarshDirtSlope01
     ['Skyrim.esm', 0xcbb2f],   // Campfire01LandBurningRocks01
     ['Skyrim.esm', 0xcd823],   // FXfireWithEmbers01_lite
@@ -4625,10 +4626,10 @@
     ['Embers XD.esp', 0x19f73f],   // FXfireWithEmbersLight02
     ['Embers XD.esp', 0x19f741],   // FXfireWithEmbers01_brazier
     // #608 near a forge: these editor ids do not begin with the old craft prefixes.
-    ['North Keep.esp', 0x21152, 'craft', [-12.1, 170.6, 7.7, 1]],   // CraftingNKPBlackSmithForge
-    ['Dawnguard.esm', 0xf812, 'craft', [-12.1, 170.6, 7.7, 1]],   // DLC1DawnguardCraftingBlackSmithForge
+    ['North Keep.esp', 0x21152, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingNKPBlackSmithForge
+    ['Dawnguard.esm', 0xf812, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // DLC1DawnguardCraftingBlackSmithForge
     ['Dragonborn.esm', 0x3cf6e, 'craft'],   // DLC2CraftingBlackSmithForge
-    ['Dragonborn.esm', 0x2b074, 'craft', [-12.1, 170.6, 7.7, 1]],   // DLC2CraftingBlackSmithSkaalForge
+    ['Dragonborn.esm', 0x2b074, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // DLC2CraftingBlackSmithSkaalForge
     ['Thornswood-Content.esp', 0x1547e, 'craft'],   // ThornswoodCraftingCharcoalKilnMarker
   ];
   // The plugins the list spans, for the log line when they are resolved.
@@ -5152,7 +5153,7 @@
       USING A FORGE (OR SMELTER, OR COOKING SPIT) IS STANDING IN THE HEAT.
 
       The craft markers in FIRE_BASES are furniture. Activating one seats you
-      on that reference; a forge's flames are drawn 171 units in front of
+      on that reference; a forge's flames are drawn 177 units in front of
       the marker (#7483), and Embers may have swapped the FX for a base we do
       not list. Either way the person at the anvil is in the forge's heat. #608: chilly in a burning forge,
       and it never set anybody on fire. getFurnitureReference is the engine's

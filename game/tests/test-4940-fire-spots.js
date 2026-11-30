@@ -99,7 +99,7 @@ const CRAFT = ['CraftingBlackSmithForge', 'CraftingSmelterMarker', 'CraftingBlac
   'CraftingCookingFireSpit', 'DLC1DawnguardCraftingBlackSmithForge', 'DLC2CraftingBlackSmithForge',
   'DLC2CraftingBlackSmithSkaalForge', 'CraftingNKPBlackSmithForge', 'ThornswoodCraftingCharcoalKilnMarker'];
 const FORGE = 0x20000;
-// A skyforge, whose model draws its fire 171 units in front of the smith.
+// A skyforge, whose model draws its fire 177 units in front of the smith.
 const SKYFORGE = 0x20100;
 const ROOM = 0x100, WORLD = 0x3c, OUTSIDE = 0x300;
 
@@ -180,16 +180,16 @@ try {
   // 5
   const row = (doc.fires || []).filter(function (f) { return f.edid === 'CraftingBlackSmithForgeSkyforge'; })[0] || {};
   yes('5a fires.json gives the skyforge the fire its model draws (' + JSON.stringify(row.fire) + ')',
-    Array.isArray(row.fire) && row.fire.length === 4 && row.fire[0] === -12.1 && row.fire[1] === 170.6 && row.fire[2] === 7.7);
+    JSON.stringify(row.fire) === JSON.stringify([-2.5, 177.2, 7.7, 0.63]));
   yes('5b a forge whose model draws no fire of its own gets none',
     (doc.fires || []).filter(function (f) { return f.kind === 'craft' && f.edid !== 'CraftingBlackSmithForgeSkyforge'; })
       .every(function (f) { return f.fire === undefined; }));
   yes('5c the smith\'s spot at the skyforge stays a working heat, at its scale',
     world.some(function (s) { return JSON.stringify(s) === JSON.stringify([6000, 6000, 10, 2, 1]); }));
   // Turned a quarter about z, +x goes to -y and +y to +x: the model's
-  // (-12.1, 170.6, 7.7) at scale 2 is (341.2, 24.2, 15.4) from the marker.
-  const fire = Array.isArray(row.fire) ? row.fire : [0, 0, 0, 0];
-  const want = [6341.2, 6024.2, 25.4, Math.round(2 * fire[3] * 100) / 100, 0];
+  // (-2.5, 177.2, 7.7) at scale 2 is (354.4, 5, 15.4) from the marker, and
+  // the fire's size, 0.63, is drawn twice as large too.
+  const want = [6354.4, 6005, 25.4, 1.26, 0];
   yes('5d its fire is a flame of the worldspace where the model draws it, turned and scaled (' + JSON.stringify(want) + ')',
     world.some(function (s) { return JSON.stringify(s) === JSON.stringify(want); }));
   yes('5e and the worldspace holds those three spots and no more', world.length === 3);
