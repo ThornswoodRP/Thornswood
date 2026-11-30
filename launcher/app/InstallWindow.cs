@@ -297,7 +297,7 @@ namespace Thornswood
                 Text = "This puts Thornswood's own content on your PC. With the box for Thornswood's own Skyrim folder below left ticked, as it starts, it does not install into the Skyrim you already have on Steam, and that copy is left as it is, for you to play and mod however you like. Unticked, Thornswood's own content goes into that copy until the launcher makes the folder, and then the launcher takes it back out.\n\n" +
                        "Thornswood only plays from its own game folder. The launcher builds it out of your Steam copy and what Vortex has deployed there, most of it as hard links that take no extra space, and copies of the few files other programs rewrite. Hard links only work inside one drive, so Thornswood goes on the same drive as Skyrim.\n\n" +
                        "The mods themselves come from a collection on Nexus. Vortex installs them into a profile of their own, so switching back to your usual profile and running Purge Mods leaves your Skyrim where you started. The launcher has the link and walks you through it.\n\n" +
-                       "Nothing of Bethesda's is renamed or deleted. You need Steam running and Skyrim on build 1.6.1170.",
+                       "Nothing of Bethesda's is renamed or deleted. You need Steam running. Your Steam copy of Skyrim can be on any build: if it is not 1.6.1170, the build the server runs, the launcher's Downgrade button gets that build's files for Thornswood's own folder and leaves your Steam copy as it is.",
             };
             body.Children.Add(txtBody);
 
