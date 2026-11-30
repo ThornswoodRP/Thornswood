@@ -295,9 +295,19 @@ Get-ChildItem '$($Remote.Replace('/','\'))' -File -EA SilentlyContinue |
   Where-Object { `$_.Name -match '^thornswood-\d{8}-\d{6}\.zip(\.enc)?`$' } |
   ForEach-Object { `$_.Name + '|' + `$_.Length }
 "@))
-$listing = Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $e" } 2>&1
+$listing = @(Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $e" } 2>&1)
+$listCode = $LASTEXITCODE
 
 Head 'On the VPS'
+# The listing failed (#4845): ssh could not connect, the host key did not
+# match, or pwsh on the box did not run. What it said is shown, and the run
+# stops naming ssh and its exit code. "No encrypted backups" below is said
+# only when the listing worked and found none, because that is the one case
+# it is true of.
+if ($listCode -ne 0) {
+  foreach ($line in $listing) { $s = "$line".Trim(); if ($s) { Say "  $s" 'DarkGray' } }
+  Die ("The listing of the backups on the VPS failed: ssh to {0} ended with exit {1}, so nothing on the VPS was looked at. What ssh said is above." -f $target, $listCode)
+}
 $onBox = @()
 foreach ($line in $listing) {
   $s = "$line".Trim()
