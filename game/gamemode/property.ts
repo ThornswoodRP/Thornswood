@@ -1939,6 +1939,48 @@
   */
   var LOCK_EVERY_MS = 4000;
 
+  /*
+    ONE LOCK FOR BOTH HALVES OF A LOAD DOOR (#7029).
+
+    Skyrim keeps a single lock for the two halves of a door that teleports:
+    locking either half locks the pair, unlocking either half unlocks it, and
+    the game's lockChanged event names the half that carries the lock,
+    whichever half was called. Measured 30 Nov from a tester's main session
+    of 27 Nov (launcher 1.3.136, the #7142 line): on every heartbeat twelve
+    property doors came back "opened" twice, all closed (open state 3), every
+    one a way in that property shuts, and two of the twelve ids were the
+    inside halves of their pairs, which are on no shut list at all and can
+    only have been reported by their outside halves' lock.
+
+    So the heartbeat used to undo itself. The shut list locked the way in,
+    the open list then found the way out reading locked (it is the same
+    lock) and unlocked it, which unlocked the way in too. Every four seconds,
+    for every locked building in the world, whether anybody was near it or
+    not: two lock calls and two lockChanged events a door, the front plugin
+    answering each with a line, a blockActivation and, every ten seconds, a
+    pick report the server rightly refused. And the door was never locked:
+    the lockpicking game a locked house is meant to give never appeared,
+    and only the server's refusal kept anybody out.
+
+    THE PAIR FOLLOWS THE SIDE THIS PERSON IS ON. A lock keeps people out and
+    never shuts them in, and with one lock to the pair that can only mean:
+    locked while they are outside, open while they are inside. The server
+    sends each building shut to this person as a side group: its doors in
+    (shut), its ways out (out) and the building itself (in, the interior cell
+    the doors in open into, or a town gate's name, which is no cell). This
+    person is inside it while they stand in that cell, or on the side a way
+    out of it stands on: in its cell for a door indoors, in its worldspace
+    and out of doors for a town gate's inner leaf. Then:
+      - a door in is locked only while they are outside, and while they are
+        inside it is off the published shut list and unlocked if it is ours
+        (the claim's), so they can always walk out;
+      - a way out is unlocked only from the side it leads out of, so from
+        outside nothing is asked of a way out at all, and the lock its pair
+        carries holds.
+    And because which side they are on is part of what the script decides,
+    a change of cell runs it at once, like a changed list: walking out locks
+    the door behind them on that frame, not up to four seconds later.
+  */
   function lockScript() {
     return [
       '(function(){',
@@ -1946,26 +1988,74 @@
       '    var v = ctx.value;',
       '    if (!v || !v.shut) { return; }',
       '    var st = ctx.state;',
+      '    var sp = ctx.sp;',
+      // Where this person stands, read only while a building is shut to
+      // them (the side groups), because it decides which of its doors lock.
+      '    var sided = Array.isArray(v.sides) && v.sides.length > 0;',
+      '    var here = 0, indoors = false, world = 0;',
+      '    if (sided) {',
+      '      try {',
+      '        var me = sp.Game.getPlayer();',
+      '        var pc = me ? me.getParentCell() : null;',
+      '        if (pc) { here = pc.getFormID(); indoors = !!pc.isInterior(); }',
+      '        var ws = me ? me.getWorldSpace() : null;',
+      '        world = ws ? ws.getFormID() : 0;',
+      // Not knowing where they are is outside: every door in stays locked.
+      '      } catch (e0) { here = 0; indoors = false; world = 0; }',
+      '    }',
+      '    var place = here + "/" + world;',
       '    if (st) {',
       '      var now = Date.now();',
-      // The list changed: do it now. Otherwise only on the heartbeat.
-      '      if (st.thornswoodLockStamp === v.at &&',
+      // The list changed or they changed side: do it now. Otherwise only on
+      // the heartbeat.
+      '      if (st.thornswoodLockStamp === v.at && st.thornswoodLockPlace === place &&',
       '          (now - (st.thornswoodLockAt || 0)) < ' + LOCK_EVERY_MS + ') { return; }',
       '      st.thornswoodLockStamp = v.at;',
+      '      st.thornswoodLockPlace = place;',
       '      st.thornswoodLockAt = now;',
       '    }',
       // No state at all is the old behaviour, every frame, which is correct
       // and expensive. Failing that way round is the right one: a door that
       // is not locked is a house anybody can walk into.
-      '    var sp = ctx.sp;',
       // The lists come by plugin (#6245), as this game's form ids once per
       // stamp, so the heartbeat works no harder than it did on raw ids.
       '    var idOfDesc = ' + clientIdOfDesc() + ';',
       '    var asIds = function (list) { return Array.isArray(list) ? list.map(function (d) { return idOfDesc(sp, d); }).filter(Boolean) : []; };',
       '    var lists = (st && st.thornswoodLockLists && st.thornswoodLockLists.at === v.at) ? st.thornswoodLockLists : null;',
       '    if (!lists) {',
-      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own) };',
+      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own),',
+      '        sides: (sided ? v.sides : []).map(function (g) { return { shut: asIds(g && g.shut), out: asIds(g && g.out), cell: idOfDesc(sp, g && g.in) }; }),',
+      '        sideOf: {} };',
       '      if (st) { st.thornswoodLockLists = lists; }',
+      '    }',
+      // The side a way out stands on: its cell indoors, its worldspace out
+      // of doors. A door does not move, so it is read once a stamp, and not
+      // kept until its reference resolves.
+      '    var sideOf = function (w) {',
+      '      if (lists.sideOf[w]) { return lists.sideOf[w]; }',
+      '      try {',
+      '        var r0 = sp.ObjectReference.from(sp.Game.getFormEx(w));',
+      '        var c0 = r0 ? r0.getParentCell() : null;',
+      '        if (!c0) { return null; }',
+      '        var w0 = r0.getWorldSpace();',
+      '        lists.sideOf[w] = { cell: c0.getFormID(), indoors: !!c0.isInterior(), world: w0 ? w0.getFormID() : 0 };',
+      '        return lists.sideOf[w];',
+      '      } catch (e4) { return null; }',
+      '    };',
+      '    var onSide = function (w) {',
+      '      var s = sideOf(w);',
+      '      if (!s) { return false; }',
+      '      return s.indoors ? (indoors && here === s.cell) : (!indoors && !!world && world === s.world);',
+      '    };',
+      // The doors in of each building they are inside of, and the ways out
+      // they are not standing on the side of.
+      '    var inside = new Set(), away = new Set();',
+      '    for (var g = 0; g < lists.sides.length; g++) {',
+      '      var grp = lists.sides[g], inIt = !!grp.cell && indoors && here === grp.cell;',
+      '      for (var k = 0; k < grp.out.length; k++) {',
+      '        if (onSide(grp.out[k])) { inIt = true; } else { away.add(grp.out[k]); }',
+      '      }',
+      '      if (inIt) { for (var q = 0; q < grp.shut.length; q++) { inside.add(grp.shut[q]); } }',
       '    }',
       // Only undo locks this script put on an unlocked ordinary claim door.
       // The jail list and a lock already present in the game are not ours.
@@ -1975,18 +2065,30 @@
       // anything on the client that asks whether a door is property's to hold.
       '    var shutMap = {};',
       '    for (var i = 0; i < lists.shut.length; i++) {',
+      // A door in of a building they are inside of is a way out for now
+      // (#7029): not shut to them, and the claim's lock comes off it so the
+      // pair it shares a lock with lets them out. Off the published list
+      // first, so the unlock is not read as a pick.
+      '      if (inside.has(lists.shut[i])) {',
+      '        try {',
+      '          var ri = claimShut && claimShut.has(lists.shut[i]) ? sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i])) : null;',
+      '          if (ri && ri.isLocked() === true) {',
+      '            try { var pubi = globalThis.__thornswoodPropertyShut; if (pubi) { delete pubi[lists.shut[i]]; } } catch (e5) { /* no list yet: nothing to read as a pick */ }',
+      '            ri.lock(false, false);',
+      '          }',
+      '        } catch (e) { /* not resolved yet: the next beat comes back to it */ }',
+      '        continue;',
+      '      }',
       '      shutMap[lists.shut[i]] = true;',
       '      try {',
       '        var r = sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i]));',
       // A door in a cell nobody has loaded does not resolve, and there is
-      // nothing to lock until it does. The tick below comes back to it.
+      // nothing to lock until it does. The heartbeat comes back to it.
       // ONLY A DOOR IN THE WRONG STATE IS TOUCHED (#963). lock() fires the
       // game's lockChanged event even when nothing changes, and the front
-      // plugin answers every one with a log line and a blockActivation: the
-      // dev log of 28 September has the same open door "opened" twice every
-      // four seconds, 16 events costing 408 ms in 30 s, worst 229 ms, which
-      // is a stutter on each heartbeat. If isLocked cannot be read the door
-      // is locked anyway, so this fails shut.
+      // plugin answers every one with a log line and a blockActivation. If
+      // isLocked cannot be read the door is locked anyway, so this fails
+      // shut.
       '        if (r) { var was = null; try { was = r.isLocked(); } catch (e2) { }',
       '          if (was !== true) {',
       '            r.lock(true, false);',
@@ -2001,6 +2103,8 @@
       '    if (applied) {',
       '      Object.keys(applied).forEach(function (key) {',
       '        var id = Number(key);',
+      // Still the claim's while they are inside: it locks again behind them.
+      '        if (inside.has(id)) { return; }',
       '        if (shutMap[id]) {',
       '          if (!claimShut.has(id)) { delete applied[id]; }',
       '        } else if (!explicitOpen.has(id)) { open.push(id); }',
@@ -2014,6 +2118,10 @@
       // reads a door on __thornswoodPropertyShut that opens as a pick, so
       // a door this script opens is taken off the list first.
       '        try { var pub = globalThis.__thornswoodPropertyShut; if (pub) { delete pub[door]; } } catch (e3) { }',
+      // A way out is opened only from the side it leads out of (#7029).
+      // From the other side its lock is its pair's, a door in that is
+      // meant to hold.
+      '        if (away.has(door)) { delete shutMap[door]; continue; }',
       '        if (o) { var shut = true; try { shut = o.isLocked(); } catch (e2) {',
       '            if (explicitOpen && !explicitOpen.has(door)) { continue; }',
       '          }',
@@ -2377,20 +2485,39 @@
     through the building. So a way out
     is on the open list for everybody, which is what the holder already had,
     and only the doors that let somebody in are shut.
+
+    For a door that teleports, the game keeps one lock for both its halves
+    (measured 30 Nov, #7029), so its way out cannot stand unlocked beside a
+    locked way in. There "open" means open from the inside: the client opens
+    the pair while this person is inside the building and locks it while
+    they are outside, from the side groups below.
   */
   function shutFor(actorId, profileId) {
-    var shut = [], open = [];
+    var shut = [], open = [], sides = [];
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var doors = doorsOf(b);
       var pass = mayPass(actorId, profileId, b);
+      /*
+        AND WHICH SIDE OF IT IS INSIDE (#7029). The two halves of a load door
+        are one lock in the game, so the way in cannot be locked while its
+        way out stays open. The client locks the pair while this person is
+        outside and opens it while they are inside, and inside is the
+        building's own cell or the side one of its ways out stands on. So
+        each building shut to them goes with its doors in, its ways out and
+        itself (lockScript, ONE LOCK FOR BOTH HALVES).
+      */
+      var side = pass ? null : { shut: [], out: [], in: String(b) };
       for (var i = 0; i < doors.length; i++) {
         // A cell door stands in the jail building and is a way out of it, so
         // a claim on the jail would open it for everybody. It is the cell
         // lock's, below (#502). Each door by its plugin (#6245).
         if (!idOf(doors[i]) || jailHoldOf(doors[i])) { continue; }
-        (pass || wayOut(doors[i]) ? open : shut).push(String(doors[i]));
+        var out = !pass && wayOut(doors[i]);
+        (pass || out ? open : shut).push(String(doors[i]));
+        if (side) { side[out ? 'out' : 'shut'].push(String(doors[i])); }
       }
+      if (side && side.shut.length) { sides.push(side); }
     }
     var claimShut = shut.slice();
     cellLists(profileId, shut, open);
@@ -2407,7 +2534,7 @@
         if (idOf(h)) { own.push(String(h)); }
       }
     }
-    return { shut: shut, open: open, own: own, claimShut: claimShut };
+    return { shut: shut, open: open, own: own, claimShut: claimShut, sides: sides };
   }
 
   /*

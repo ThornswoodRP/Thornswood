@@ -3418,12 +3418,12 @@
     try { id = ref.getFormID(); } catch (err) { }
 
     /*
-      WHAT THE DOOR WAS DOING (#7029, #6475). The same property doors come
-      back here as opened every few seconds with nobody near them, and a
-      doorway was seen standing half open. The door's open state (1 open,
+      WHAT THE DOOR WAS DOING (#7029, #6475): its open state (1 open,
       2 opening, 3 closed, 4 closing), its lock level and whether property
-      holds it shut here say which: a lock that does not take, or a door the
-      lock script locks while it stands open.
+      holds it shut here. This line is what found the hand-back loop: twelve
+      doors, all closed, reported twice a heartbeat because the lock script
+      locked each way in and then unlocked its way out, which in the game is
+      the same lock (property.ts, ONE LOCK FOR BOTH HALVES).
     */
     let doing = '';
     if (type === 29) {
