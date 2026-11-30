@@ -24,6 +24,9 @@ namespace Thornswood
     /// </summary>
     static class Diag
     {
+        // How long a zip stays here is LocalKeep's one rule (LocalKeep.Days,
+        // deleted at start by LocalKeep.Tidy), which the privacy page and the
+        // words below both say. Diag kept its own, the three newest, until #4817.
         public static string ReportDir { get { return Path.Combine(Paths.ProfileDir, "Reports"); } }
 
         /*
@@ -79,9 +82,6 @@ namespace Thornswood
             new Part("disk free", "the free disk space"),
         };
 
-        /// <summary>How many reports Report() keeps in ReportDir; it deletes older ones (#3565).</summary>
-        public const int KeptReports = 3;
-
         static Part Held(Part[] list, string key)
         {
             foreach (Part p in list) if (p.Key == key) return p;
@@ -108,7 +108,7 @@ namespace Thornswood
                    "File paths in these carry your Windows user name, and the launcher log names the Discord account you linked " +
                    "and the microphone the game used. Beyond those, nothing in it names you or this PC. " +
                    "The zip's copy of the launcher log leaves out the server's address and your profile number. " +
-                   "The " + KeptReports + " newest reports stay in Profile, Reports on this PC, and building another deletes the oldest. " +
+                   "Each report stays in Profile, Reports on this PC for " + LocalKeep.Days + " days, then the launcher deletes it the next time it starts. " +
                    "Nothing sends them anywhere; you choose who gets one.";
         }
 
@@ -274,28 +274,11 @@ namespace Thornswood
                 string zip = Path.Combine(ReportDir, "thornswood-" + stamp + ".zip");
                 if (File.Exists(zip)) File.Delete(zip);
                 ZipFile.CreateFromDirectory(work, zip, CompressionLevel.Optimal, false);
-                KeepNewest();
                 return zip;
             }
             finally
             {
                 try { Directory.Delete(work, true); } catch (Exception ex) { Swallow.Note("Diag.Report, clearing work folder", ex); }
-            }
-        }
-
-        /// <summary>
-        /// Every press used to leave its zip in ReportDir for good (#3565).
-        /// The page says KeptReports are kept, so the older ones go. The names
-        /// carry yyyyMMdd-HHmm, so their order is the order they were built.
-        /// </summary>
-        static void KeepNewest()
-        {
-            string[] made = Directory.GetFiles(ReportDir, "thornswood-*.zip");
-            Array.Sort(made, StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < made.Length - KeptReports; i++)
-            {
-                try { File.Delete(made[i]); }
-                catch (Exception ex) { Swallow.Note("Diag.KeepNewest, deleting " + Path.GetFileName(made[i]), ex); }
             }
         }
 
