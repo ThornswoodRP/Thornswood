@@ -159,6 +159,7 @@ namespace Thornswood
         static Button btnDowngrade;
         static ProgressBar prgDowngrade;
         static Button buttonDiscord;
+        static Button buttonDiscordOut;
         static TextBlock labelDiscord;
         static Ellipse discordAvatar;
         static Button btnPlay, btnCopy, btnUpdate, btnMin, btnMax, btnClose,
@@ -868,6 +869,7 @@ namespace Thornswood
               where Scan and Fix are since #607.
             */
             buttonDiscord  = win.ButtonDiscord;
+            buttonDiscordOut = win.ButtonDiscordOut;
             labelDiscord   = win.LabelDiscord;
             discordAvatar  = win.DiscordAvatar;
 
@@ -959,6 +961,34 @@ namespace Thornswood
         static void SetLinkButtons(bool on)
         {
             if (buttonDiscord != null) buttonDiscord.IsEnabled = on;
+            if (buttonDiscordOut != null) buttonDiscordOut.IsEnabled = on;
+        }
+
+        /// <summary>
+        /// Sign out (#4794): what Connect Discord kept on this PC goes, the
+        /// sign-in, the name, the picture and the site's last answers for that
+        /// account (Discord.Forget, which deletes Discord.AccountFiles), and the
+        /// card says Not linked. Until this nothing called Forget, so the only
+        /// way to take a Discord name and picture off a shared PC was to
+        /// uninstall.
+        ///
+        /// Not while a game is running: the game's join pass is renewed from
+        /// this sign-in every minute (JoinPass), so signing out then would take
+        /// the character off the server part way through.
+        /// </summary>
+        static void SignOutDiscord()
+        {
+            if (linkingDiscord || !Discord.Linked) return;
+            if (playing)
+            {
+                Log("Close the game first, then sign out of Discord.");
+                return;
+            }
+            Discord.Forget();
+            Door.Forget();          // the site's last answer was for that account
+            RefreshDiscord();
+            DrawStatus();
+            Log("Signed out of Discord on this PC. Press Connect Discord to sign in again.");
         }
 
         /// <summary>The Discord account block above Settings. Called whenever it changes.</summary>
@@ -968,6 +998,11 @@ namespace Thornswood
             // This function is what says the card is now correct, so it is also
             // what puts the button back. Nothing else gets to leave it grey.
             if (buttonDiscord != null) buttonDiscord.IsEnabled = !linkingDiscord;
+            if (buttonDiscordOut != null)
+            {
+                buttonDiscordOut.IsEnabled = !linkingDiscord;
+                buttonDiscordOut.IsVisible = Discord.Linked;
+            }
             if (Discord.Linked)
             {
                 string who = Discord.Name;
@@ -2377,6 +2412,7 @@ namespace Thornswood
                 StartPlay();
             };
             if (buttonDiscord != null) buttonDiscord.Click += delegate { ConnectDiscord(); };
+            if (buttonDiscordOut != null) buttonDiscordOut.Click += delegate { SignOutDiscord(); };
 
             // The card above Play and Settings' button are one button in two
             // places (#3201). The card's used to run the update whatever the
