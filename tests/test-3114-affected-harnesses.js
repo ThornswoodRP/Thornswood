@@ -252,7 +252,11 @@ try {
     '    runs-on: windows-latest', '    timeout-minutes: 60', '    steps:',
     '      - uses: actions/checkout@x # v7', '      # why the checks run', '      - name: Scan', '        run: |', '          .\\scripts\\dev\\Check-Secrets.ps1',
     '      - name: Run the gate harnesses', '        id: gate', '        run: |', '          .\\scripts\\dev\\Run-Gate.ps1 -Throttle 6',
-    '      - name: Lint', '        run: echo lint', '      - name: Write down the tree', '        run: echo note', ''].join('\n');
+    '      - name: Lint', '        run: echo lint', '      - name: Write down the tree', '        run: echo note',
+    '  gate-linux:', '    name: Gate harnesses on Linux', '    needs: tested', '    runs-on: ubuntu-latest', '    steps:',
+    '      - uses: actions/checkout@x # v7', '      - name: Set up Node', '        run: echo node 22',
+    '      - name: Run the gate harnesses', '        id: gate', '        run: |', '          pwsh ./scripts/dev/Run-Gate.ps1 -Throttle 4 -Linux',
+    '      - name: Keep the report', '        run: echo keep', ''].join('\n');
   const PR = WF.replace('name: Build check', 'name: Build check (pull requests)');
   const sh = (a, b) => A.gateShape([a, b === undefined ? PR : b]);
   const base = sh(WF);
@@ -266,6 +270,7 @@ try {
     ['the gate job\'s condition and needs', WF.replace("    if: ${{ !cancelled() }}", "    if: ${{ !cancelled() && 1 }}").replace('    needs: tested\n', '    needs: [tested, other]\n')],
     ['a step after the gate', WF.replace('        run: echo note', '        if: runner.environment == \'github-hosted\'\n        run: echo note')],
     ['a new job beside the gate job', WF.replace('  gate:\n', '  launcher:\n    runs-on: windows-latest\n  gate:\n')],
+    ['a step after the Linux shares\' gate step (#5674)', WF.replace('        run: echo keep', '        run: echo keep it all')],
   ]) { yes('  a change to ' + what + ' keeps it', sh(text) === base); }
   for (const [what, text] of [
     ['the gate step', WF.replace('-Throttle 6', '-Throttle 4')],
@@ -274,9 +279,13 @@ try {
     ['the gate job\'s runner', WF.replace('runs-on: windows-latest', 'runs-on: windows-2025')],
     ['the permissions', WF.replace('  contents: read', '  contents: read\n  actions: read')],
     ['an env for every job', WF.replace('concurrency:', 'env:\n  X: 1\nconcurrency:')],
+    ['the Linux shares\' gate step (#5674)', WF.replace('-Throttle 4 -Linux', '-Throttle 2 -Linux')],
+    ['a step before the Linux shares\' gate step', WF.replace('echo node 22', 'echo node 24')],
+    ['the Linux shares\' runner', WF.replace('    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@x # v7\n      - name: Set up Node', '    runs-on: ubuntu-24.04-arm\n    steps:\n      - uses: actions/checkout@x # v7\n      - name: Set up Node')],
   ]) { yes('  a change to ' + what + ' changes it', sh(text) !== base); }
   yes('  so does one to the pull request workflow alone', sh(WF, PR.replace('-Throttle 6', '-Throttle 5')) !== base);
-  yes('  a workflow with no gate step has none', sh(WF.replace('        id: gate\n', '')) === null && sh(WF, null) === null);
+  yes('  a workflow with no gate step has none', sh(WF.split('        id: gate\n').join('')) === null && sh(WF, null) === null);
+  yes('  nor one whose Windows or Linux gate job has lost its gate step (#5674)', sh(WF.replace('        id: gate\n', '')) === null && sh(WF.replace(/(  gate-linux:[\s\S]*?)        id: gate\n/, '$1')) === null);
 
   const files = baseFiles.concat(['tests/test-1306-pr-workflow.js']);
   const m2 = JSON.parse(JSON.stringify(map));
