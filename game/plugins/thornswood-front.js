@@ -8150,8 +8150,20 @@
     werewolf. A faction on Use Defaults takes the amounts from the game's
     settings and the rest carry their own (CrimeFactionReach, the Companions,
     the Skaal), so zeroing the settings would have left some, and the answer
-    is on each faction instead: its six ignore flags, which tell the game a
-    crime of that kind against a member is not a crime against it at all.
+    is on each faction instead, in two parts of its record. The six ignore
+    flags are the Creation Kit's "ignore crimes against non-members": a
+    member of the faction who sees a crime of that kind against somebody of
+    another crime faction does not report it. A crime against the faction's
+    own members is the seventh flag, "do not report crimes against members",
+    and without it every crime against a hold's own people was still
+    reported to the hold (#6718: your own clothes, dropped and picked up in
+    Belethor's, were taken from one of Whiterun's own people in front of
+    him and charged as theft, while the log said 83 of 83 took the six).
+    Skyrim's own records pair them the same way where a faction is meant to
+    report nothing: the Thieves Guild's crime faction, Serana's and most of
+    the Dark Brotherhood's contracts carry all seven, and the Companions,
+    who settle their own fights, carry the seventh alone.
+
     Every faction that tracks crime is listed, 83 of them, read out of the
     load order by scripts\dev\Build-CrimeTable.py; game\data\crime-factions.json
     says what each one charged. Escape has no flag, and the game adds it only
@@ -8162,12 +8174,13 @@
     WHEN. A faction's flags are the game's own record, so they are set once
     a game is loaded, which is when the world this session plays in starts,
     and before that no crime can be committed. Each one is read back and the
-    log says how many took all six, so the line is a measurement and not a
+    log says how many took all seven, so the line is a measurement and not a
     hope.
   */
-  // Murder, assault, stealing, trespass, pickpocket and werewolf, as the FACT
-  // record and SKSE's SetFactionFlag number them.
-  const IGNORE_CRIMES = [0x80, 0x100, 0x200, 0x400, 0x2000, 0x10000];
+  // Murder, assault, stealing, trespass, pickpocket and werewolf against
+  // somebody of another crime faction, then any crime against a member, as
+  // the FACT record and SKSE's SetFactionFlag number them.
+  const IGNORE_CRIMES = [0x80, 0x100, 0x200, 0x400, 0x2000, 0x10000, 0x800];
 
   function noBounty() {
     const NO_BOUNTY_FACTIONS = clientTable('NO_BOUNTY_FACTIONS');
@@ -8190,7 +8203,8 @@
       }
     }
     say('no bounty for any crime: ' + took.length + ' of ' + NO_BOUNTY_FACTIONS.length +
-        ' crime factions now ignore murder, assault, theft, trespass, pickpocketing and werewolves' +
+        ' crime factions now ignore murder, assault, theft, trespass, pickpocketing and werewolves,' +
+        ' against their own members and everybody else' +
         (absent.length ? '; not in this load order: ' + absent.join(', ') : '') +
         (refused.length ? '; REFUSED: ' + refused.join(', ') : ''));
   }
