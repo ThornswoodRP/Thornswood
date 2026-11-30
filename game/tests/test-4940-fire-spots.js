@@ -19,6 +19,10 @@
 //      no spot.
 //   4. The table carries the client's reach and catch (300 and 90), and
 //      nothing is written outside the folders named.
+//   5. #7483: a forge whose model draws its fire away from the smith's spot
+//      adds that fire as a flame, turned and scaled with the reference; the
+//      smith's spot stays a working heat, and fires.json says where the
+//      model's fire is.
 // Nothing outside a temporary folder is read or written.
 'use strict';
 const fs = require('fs');
@@ -66,10 +70,10 @@ function plugin(masters, groups) {
   return Buffer.concat([record('TES4', 0, 0, head)].concat(groups));
 }
 function base(type, id, edid, modl) { return record(type, id, 0, [sub('EDID', z(edid)), sub('MODL', z(modl))]); }
-function refr(id, flags, baseId, pos, scale) {
+function refr(id, flags, baseId, pos, scale, rot) {
   const s = [sub('NAME', u32(baseId))];
   if (scale !== undefined) { s.push(sub('XSCL', floats([scale]))); }
-  s.push(sub('DATA', floats(pos.concat([0, 0, 0]))));
+  s.push(sub('DATA', floats(pos.concat(rot || [0, 0, 0]))));
   return record('REFR', id, flags, s);
 }
 // An interior cell and its temporary references.
@@ -95,6 +99,8 @@ const CRAFT = ['CraftingBlackSmithForge', 'CraftingSmelterMarker', 'CraftingBlac
   'CraftingCookingFireSpit', 'DLC1DawnguardCraftingBlackSmithForge', 'DLC2CraftingBlackSmithForge',
   'DLC2CraftingBlackSmithSkaalForge', 'CraftingNKPBlackSmithForge', 'ThornswoodCraftingCharcoalKilnMarker'];
 const FORGE = 0x20000;
+// A skyforge, whose model draws its fire 171 units in front of the smith.
+const SKYFORGE = 0x20100;
 const ROOM = 0x100, WORLD = 0x3c, OUTSIDE = 0x300;
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tw-4940-'));
@@ -107,7 +113,8 @@ try {
     group('MSTT', 0, [base('MSTT', FLAME, 'FXFire01', 'Effects\\FXFire01.nif')]),
     group('STAT', 0, [base('STAT', OUT, 'Campfire01Off', 'Clutter\\WoodFires\\Campfire01Off.nif'),
                       base('STAT', ROCK, 'RockPile01', 'Landscape\\Rocks\\RockPile01.nif')]),
-    group('FURN', 0, CRAFT.map(function (e, i) { return base('FURN', FORGE + i, e, 'Furniture\\' + e + '.nif'); })),
+    group('FURN', 0, CRAFT.map(function (e, i) { return base('FURN', FORGE + i, e, 'Furniture\\' + e + '.nif'); })
+      .concat([base('FURN', SKYFORGE, 'CraftingBlackSmithForgeSkyforge', 'Furniture\\BlackSmithingSkyforgeMarker.nif')])),
     interior(ROOM, [
       refr(0x200, 0, FLAME, [10, 20, 30], 0.5),       // moved by Update.esm
       refr(0x201, 0, ROCK, [0, 0, 0]),                 // no fire
@@ -117,7 +124,8 @@ try {
     exterior(WORLD, OUTSIDE, [
       refr(0x202, 0, FLAME, [1000, 2000, -50]),        // deleted by Update.esm
       refr(0x203, 0x800, FLAME, [1100, 2000, -50]),    // starts disabled
-      refr(0x204, 0, FORGE, [5000.04, 5000, 0])        // a forge in the open
+      refr(0x204, 0, FORGE, [5000.04, 5000, 0]),       // a forge in the open
+      refr(0x207, 0, SKYFORGE, [6000, 6000, 10], 2, [0, 0, Math.PI / 2])   // turned a quarter, drawn twice as large
     ], true)
   ]));
   fs.writeFileSync(path.join(data, 'Update.esm'), plugin(['Skyrim.esm'], [
@@ -148,8 +156,9 @@ try {
   const room = items['100:Skyrim.esm'] || [];
   yes('1a the flame in the room is a spot of the room, where Update.esm moved it, at its scale, a flame',
     room.some(function (s) { return JSON.stringify(s) === JSON.stringify([11, 21, 31, 0.5, 0]); }));
+  const world = items['3c:Skyrim.esm'] || [];
   yes('1b the forge in the open is a spot of the worldspace, kind 1 (a working heat)',
-    JSON.stringify(items['3c:Skyrim.esm']) === JSON.stringify([[5000, 5000, 0, 1, 1]]));
+    world.some(function (s) { return JSON.stringify(s) === JSON.stringify([5000, 5000, 0, 1, 1]); }));
   // 2
   yes('2a the moved flame is not also where it was', !room.some(function (s) { return s[0] === 10; }));
   yes('2b Dawnguard\'s own flame stands in Skyrim\'s room, at scale 2',
@@ -166,7 +175,24 @@ try {
     JSON.stringify(Object.keys(items)) === JSON.stringify(['100:Skyrim.esm', '3c:Skyrim.esm']));
   yes('4c it wrote only fires.json and the one table', fs.existsSync(out) &&
     JSON.stringify(fs.readdirSync(tables)) === JSON.stringify(['FIRE_SPOTS.json']));
-  yes('4d fires.json counts the spots', fs.existsSync(out) && JSON.parse(fs.readFileSync(out, 'utf8')).placed === 3);
+  const doc = fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'utf8')) : {};
+  yes('4d fires.json counts the spots, the skyforge\'s fire among them', doc.placed === 5 && doc.stationFires === 1);
+  // 5
+  const row = (doc.fires || []).filter(function (f) { return f.edid === 'CraftingBlackSmithForgeSkyforge'; })[0] || {};
+  yes('5a fires.json gives the skyforge the fire its model draws (' + JSON.stringify(row.fire) + ')',
+    Array.isArray(row.fire) && row.fire.length === 4 && row.fire[0] === -12.1 && row.fire[1] === 170.6 && row.fire[2] === 7.7);
+  yes('5b a forge whose model draws no fire of its own gets none',
+    (doc.fires || []).filter(function (f) { return f.kind === 'craft' && f.edid !== 'CraftingBlackSmithForgeSkyforge'; })
+      .every(function (f) { return f.fire === undefined; }));
+  yes('5c the smith\'s spot at the skyforge stays a working heat, at its scale',
+    world.some(function (s) { return JSON.stringify(s) === JSON.stringify([6000, 6000, 10, 2, 1]); }));
+  // Turned a quarter about z, +x goes to -y and +y to +x: the model's
+  // (-12.1, 170.6, 7.7) at scale 2 is (341.2, 24.2, 15.4) from the marker.
+  const fire = Array.isArray(row.fire) ? row.fire : [0, 0, 0, 0];
+  const want = [6341.2, 6024.2, 25.4, Math.round(2 * fire[3] * 100) / 100, 0];
+  yes('5d its fire is a flame of the worldspace where the model draws it, turned and scaled (' + JSON.stringify(want) + ')',
+    world.some(function (s) { return JSON.stringify(s) === JSON.stringify(want); }));
+  yes('5e and the worldspace holds those three spots and no more', world.length === 3);
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }

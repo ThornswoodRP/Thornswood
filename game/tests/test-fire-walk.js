@@ -96,7 +96,7 @@ function standingClock() {
   return c;
 }
 
-function harness(clock) {
+function harness(clock, bases) {
   const logs = [];
   const log = function () { logs.push(Array.prototype.join.call(arguments, ' ')); };
   const time = clock || standingClock();
@@ -126,7 +126,7 @@ function harness(clock) {
     '  sliceMs: FIRE_SLICE_MS' +
     '};');
   const api = fn(sp, log,
-    [['Skyrim.esm', FXFIRE01], ['Skyrim.esm', EMBERS_HEAVY]], ['Skyrim.esm'],
+    bases || [['Skyrim.esm', FXFIRE01], ['Skyrim.esm', EMBERS_HEAVY]], ['Skyrim.esm'],
     Number(reach[1]), Number(inside[1]), time.performance, time.Date, function () { return []; }, 70);
   api.logs = logs;
   api.clock = time;
@@ -134,8 +134,12 @@ function harness(clock) {
   return api;
 }
 
-function ref(base, x, y, z, off, scale) {
+function ref(base, x, y, z, off, scale, turn) {
+  const t = turn || [0, 0, 0];
   return {
+    getAngleX: function () { return t[0]; },
+    getAngleY: function () { return t[1]; },
+    getAngleZ: function () { return t[2]; },
     getBaseObject: function () { return { getFormID: function () { return base; } }; },
     getPositionX: function () { return x; },
     getPositionY: function () { return y; },
@@ -427,6 +431,34 @@ if (walk !== null && fires !== null && reach && inside) {
     yes('S12 standing against the brazier\'s stand is not in the flame', h.flame() > Number(inside[1]));
     h.distance(-2428.4, -1314.7, 140, me);
     yes('S12 standing in the brazier\'s bowl is', h.flame() >= 0 && h.flame() <= Number(inside[1]));
+  }
+
+  // S13 (#7483): a forge's model draws its fire away from the smith's spot.
+  // The skyforge marker's Fire node is (-12.1, 170.6, 7.7) in its model
+  // (read on the box, 30 Nov); a marker at (6000, 6000, 10), drawn at scale
+  // 2 and turned 90 degrees about z, which takes +x to -y and +y to +x,
+  // draws it at (6341.2, 6024.2, 25.4). That fire burns; the smith's spot
+  // only warms.
+  {
+    const SKYFORGE = 0xbbcf1;
+    const h = harness(null, [['Skyrim.esm', FXFIRE01], ['Skyrim.esm', SKYFORGE, 'craft', [-12.1, 170.6, 7.7, 1]]]);
+    const calls = { n: 0 };
+    const yard = cell(0x3c, { 24: [ref(SKYFORGE, 6000, 6000, 10, false, 2, [0, 0, 90])] }, calls);
+    const me = standingIn(yard);
+    const atFire = tryIt(function () { return h.distance(6341.2, 6024.2, 25.4, me); });
+    yes('S13 the walk finds the forge and the fire it draws' + (atFire.err ? ' (it threw: ' + atFire.err + ')' : ''),
+        atFire.err === null && h.spots(me).length === 2);
+    const fire = (h.spots(me)[1] || []).map(function (v) { return Math.round(v * 10) / 10; });
+    yes('S13 the fire stands where the turned model draws it, at the reference\'s scale, marked a flame (' +
+        JSON.stringify(fire) + ')', JSON.stringify(fire) === JSON.stringify([6341.2, 6024.2, 25.4, SKYFORGE, 2, 1]));
+    yes('S13 standing in that fire is in the flame', h.flame() >= 0 && h.flame() < 1);
+    h.distance(6341.2 + 150, 6024.2, 25.4, me);
+    yes('S13 150 from it is in the flame too, as the forge is drawn twice as large', h.flame() > 0 && h.flame() <= Number(inside[1]));
+    const atSmith = h.distance(6000, 6000, 10, me);
+    yes('S13 at the smith\'s spot: warm, and not in the flame', atSmith === 0 && (h.flame() < 0 || h.flame() > Number(inside[1])));
+    const seated = Object.assign({ getFurnitureReference: function () { return { getBaseObject: function () { return { getFormID: function () { return SKYFORGE; } }; } }; } }, me);
+    h.distance(6341.2, 6024.2, 25.4, seated);
+    yes('S13 nobody seated at the forge is in its fire', h.flame() === -1);
   }
 }
 

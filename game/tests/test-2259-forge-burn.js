@@ -13,7 +13,7 @@ function yes(what, ok) { if (ok) { pass++; console.log('  ok   ' + what); } else
 const table = JSON.parse(fs.readFileSync(path.join(REPO, 'game', 'data', 'fires.json'), 'utf8')).fires;
 const want = table.filter(f => f.kind === 'craft').map(f => f.file.toLowerCase() + ':' + parseInt(f.local, 16)).sort();
 const listed = /const FIRE_BASES = \[([\s\S]*?)\n  \];/.exec(FRONT);
-const marked = listed ? (listed[1].match(/\['[^']+',\s*0x[0-9a-f]+,\s*'craft'\]/g) || []).map(t => {
+const marked = listed ? (listed[1].match(/\['[^']+',\s*0x[0-9a-f]+,\s*'craft'(?:,\s*\[[^\]]*\])?\]/g) || []).map(t => {
   const m = /\['([^']+)',\s*(0x[0-9a-f]+)/.exec(t); return m[1].toLowerCase() + ':' + parseInt(m[2], 16);
 }).sort() : [];
 yes('every craft row in fires.json is marked craft in FIRE_BASES (' + want.length + ')',
@@ -48,6 +48,11 @@ if (at >= 0) {
       r[0] === 87 && r[1] > 90);
   r = near(0, 0, 0, [[40, 0, 0, 555, 0.49]], -1);
   yes('in the same flame 40 away: alight', r[0] === 40 && r[1] <= 90);
+  // #7483: the fire a forge's model draws is marked 1 and burns like a flame.
+  r = near(0, 0, 0, [[171, 0, 0, 777, 1], [30, 0, 0, 777, 1, 1]], -1);
+  yes('in the fire a forge draws, 30 away: alight, though its base is a station', r[0] === 30 && r[1] === 30);
+  r = near(0, 0, 0, [[0, 0, 0, 777, 1], [171, 0, 0, 777, 1, 1]], -1);
+  yes('at the smith\'s spot, 171 from that fire: warm, not alight', r[0] === 0 && r[1] === 171);
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
