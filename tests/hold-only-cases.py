@@ -330,6 +330,22 @@ yes('6 an id outside a light plugin\'s own, or one used twice, stops the build',
     stops(bl.new_seam_places, {'seams': [row, dict(row)]}, [nsky], nwin, canon6, set()))
 yes('6 a cell a never-copied plugin wins stops the build',
     stops(bl.new_seam_places, {'seams': [row]}, [nsky], nwin, canon6, {'skyrim.esm'}))
+# A host at exactly a half (408.125, which a float32 holds exactly) is written
+# by Measure-NewSeams.js's toFixed with the half away from zero, 408.13, and
+# must be read the same way here, not as Python's round() gives it, 408.12
+# (#7477: new seam 2523 stopped every content build on 30 Nov 2026).
+nrecords_half = dict(nrecords)
+nrecords_half[0x501] = [(b'NAME', fid4(0x600)), (b'XSCL', struct.pack('<f', 1.5)),
+                        (b'DATA', struct.pack('<6f', 10, 408.125, -0.625, 0, 0, 1.25))]
+half_row = dict(row, hostAt=[10, 408.13, -0.63, 0, 0, row['hostAt'][5], 1.5])
+yes('6 a host at a half stands where Measure-NewSeams.js wrote it (408.125 is 408.13, -0.625 is -0.63)',
+    not stops(bl.new_seam_places, {'seams': [half_row]}, [FakePlugin('Skyrim.esm', 0, nrecords_half)], nwin,
+              canon6, set()))
+yes('6 and the same host read as Python rounds it (408.12) still stops the build as moved',
+    stops(bl.new_seam_places, {'seams': [dict(half_row, hostAt=[10, 408.12, -0.62, 0, 0, row['hostAt'][5], 1.5])]},
+          [FakePlugin('Skyrim.esm', 0, nrecords_half)], nwin, canon6, set()))
+yes('6 the rounding is toFixed\'s, a half away from zero and an inexact one by its exact value',
+    [bl.js_fixed(v, 2) for v in (408.125, -0.625, -7659.875, 2.675, 0.125)] == [408.13, -0.63, -7659.88, 2.67, 0.13])
 rn6 = bl.Renumber()
 yes('6 a record of this plugin\'s own takes the index after its masters',
     rn6.own(0x800) == 0x800 and (setattr(rn6, 'masters', ['skyrim.esm', 'update.esm']) or rn6.own(0x800) == 0x02000800))
