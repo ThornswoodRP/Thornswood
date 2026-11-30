@@ -146,6 +146,19 @@ function Get-ThornswoodToolReason([string[]]$Lines) {
 #     of their own (no link, no reparse point), and Run-OnBox.ps1 takes from
 #     the zip only what the run listed under the paths it watches.
 #
+# THE SAME PRIORITY AS THE ADMINISTRATOR'S RUN (#7643). The limited build is
+# compared with the administrator's build of the same key, so only the
+# account may differ. The task is Priority 4: Windows starts a task's program
+# at Normal, I/O priority 2 and memory priority 5 there, and at BelowNormal,
+# I/O priority 1 (very low) and memory priority 2 at 7, a task's default
+# (measured, scripts\tests\test-service-task-priority.ps1). The tool itself
+# goes to BelowNormal in the part both runs share, as the administrator's
+# run has always had it, so the two differ in nothing but the account. At 7,
+# the limited Build-NpcPopulation.py ran past 40 minutes where the
+# administrator's whole build takes about six (Ops box run 46302832871).
+# Each tool's time is said after it in both runs ("took"), and a run stopped
+# at its limit says what it and its tool had said so far.
+#
 # The administrator's part (the rest of Get-ThornswoodOnBoxScript) lays the
 # folder out and finds the programs as before; the part from the hashes on
 # (-PartB) runs in the wrapper, and its lines come back in said.txt.
@@ -313,7 +326,7 @@ $limitedWhy = ''
 try {
   $action = New-ScheduledTaskAction -Execute $limitedPs -Argument ('-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $limitedWrapper + '"') -WorkingDirectory $repo
   $principal = New-ScheduledTaskPrincipal -UserId 'NT AUTHORITY\LOCAL SERVICE' -LogonType ServiceAccount -RunLevel Limited -RequiredPrivilege 'SeChangeNotifyPrivilege' -ProcessTokenSidType Unrestricted
-  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes __MINUTES__) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 7
+  $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes __MINUTES__) -MultipleInstances IgnoreNew -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Priority 4
   $null = Register-ScheduledTask -TaskName $limitedTask -Action $action -Principal $principal -Settings $settings -Description 'One run of a content tool of a commit not on main yet, as the limited account (scripts/mods/OnBox.ps1, #6879). Made and taken away by the run.' -Force
   $mapped = ''
   try { $mapped = (New-Object Security.Principal.NTAccount('NT TASK', $limitedTask)).Translate([Security.Principal.SecurityIdentifier]).Value } catch { <# not mapped: the line below says so and nothing runs #> }
@@ -338,7 +351,22 @@ try {
   $limitedLock.ReleaseMutex()
 }
 if ($limitedWhy) { 'STOP. ' + $limitedWhy; exit 2 }
-if (-not $limitedEnded) { 'STOP. the limited run had not ended after __MINUTES__ minutes and was stopped, so nothing came back.'; exit 2 }
+if (-not $limitedEnded) {
+  # What the run and its tool had said by then, so a run stopped at its
+  # limit says how far it got and in which step (#7643). Only files of
+  # their own, as below.
+  foreach ($n in 'said.txt', 'out.txt', 'err.txt') {
+    $soFar = Get-Item -LiteralPath (Join-Path $run $n) -Force -ErrorAction SilentlyContinue
+    if (-not ($soFar -is [IO.FileInfo]) -or ($soFar.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $soFar.LinkType) { continue }
+    # Shared for writing too: the task was stopped just now, and its last
+    # process may not have let go of the file yet.
+    try {
+      $r = New-Object IO.StreamReader([IO.File]::Open($soFar.FullName, 'Open', 'Read', 'ReadWrite, Delete'), [Text.Encoding]::UTF8)
+      try { while ($null -ne ($l = $r.ReadLine())) { 'so far    ' + $n + ' ' + $l } } finally { $r.Dispose() }
+    } catch { 'so far    ' + $n + ' could not be read: ' + $_.Exception.GetBaseException().Message }
+  }
+  'STOP. the limited run had not ended after __MINUTES__ minutes and was stopped, so none of its files came back.'; exit 2
+}
 foreach ($n in 'said.txt', 'back.zip') {
   $p = Join-Path $run $n
   if (-not (Test-Path -LiteralPath $p)) { continue }
@@ -582,8 +610,10 @@ if (Test-Path -LiteralPath `$lastRecipe) {
 # Start-Process started reports none once it has ended.
 `$null = `$p.Handle
 try { `$p.PriorityClass = 'BelowNormal' } catch { 'priority left as it was: ' + `$_.Exception.Message }
+`$toolStarted = [DateTime]::UtcNow
 `$p.WaitForExit()
 `$code = `$p.ExitCode
+'took      $tool ' + [int]([DateTime]::UtcNow - `$toolStarted).TotalSeconds + ' s'
 '-------- $tool --------'
 Get-Content -LiteralPath `$out -Encoding UTF8
 Get-Content -LiteralPath `$err -Encoding UTF8
