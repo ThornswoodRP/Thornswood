@@ -23218,7 +23218,7 @@ module.exports = {
         isVisibleByOwner: true, isVisibleByNeighbors: false,
         updateOwner: storageLineScript(), updateNeighbor: ''
       });
-    } catch (e) { }
+    } catch (e) { /* already made by a previous load. harmless. */ }
   }
 
   /*
@@ -32673,7 +32673,7 @@ module.exports = {
       '    var hexOf = ' + clientHexOfDesc() + ';',
       '    globalThis.thornswoodStorageLine = { stamp: v.at, seen: Date.now(),',
       '      hex: hexOf(ctx.sp, v.ref), t: String(v.t || ""), x: String(v.x || "") };',
-      '  } catch (e) { }',
+      '  } catch (e) { /* a value the client cannot read leaves no line, and the server line still holds */ }',
       '})();'
     ].join('\n');
   }
@@ -32861,7 +32861,9 @@ module.exports = {
         out.ended.push(r.name);
         var them = onlineActorOf(pid);
         var t = g.__thornswoodToProfile;
-        if (them && typeof t === 'function') { try { t(pid, r.line); } catch (e) { } }
+        if (them && typeof t === 'function') {
+          try { t(pid, r.line); } catch (e) { plog('could not tell profile ' + pid + ' that staff ended ' + r.name + ': ' + e); }
+        }
       } else { out.failed.push(r.line); }
     };
     if (kind === 'property' || kind === 'all') {
