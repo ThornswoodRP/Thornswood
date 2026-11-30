@@ -532,7 +532,12 @@ try {
         } finally { if (-not $a.HasExited) { $a.Kill() }; $a.Dispose() }
 
         # A Steam started while the one asked to exit closed: a copy of a
-        # small system program named steam, which runs about five seconds.
+        # small system program named steam, which runs a minute unless it is
+        # stopped, far past the asked one. A wait that took the new Steam in
+        # would still be waiting when the asked one has long gone, so the
+        # check reads how long the wait went on after the asked one's own
+        # exit, which no process start is part of (#7900): timing from
+        # before the wait counted the stand-in's cold start on a busy runner.
         $fakeDir = Join-Path ([IO.Path]::GetTempPath()) ('tw-5050-' + [Guid]::NewGuid().ToString('N'))
         New-Item -ItemType Directory -Path $fakeDir | Out-Null
         $b = $null
@@ -540,21 +545,21 @@ try {
             if ($OnWindows) {
                 $fake = Join-Path $fakeDir 'steam.exe'
                 Copy-Item -LiteralPath (Get-WindowsPath 'System32\PING.EXE') -Destination $fake
-                $fakeArgs = @('-n', '6', '127.0.0.1')
+                $fakeArgs = @('-n', '61', '127.0.0.1')
             } else {
                 $fake = Join-Path $fakeDir 'steam'
                 Copy-Item -LiteralPath (Get-Command sleep -CommandType Application | Select-Object -First 1).Source -Destination $fake
                 & chmod +x $fake
-                $fakeArgs = @('5')
+                $fakeArgs = @('60')
             }
             $a = Child 1
             $hidden = @{}; if ($OnWindows) { $hidden['WindowStyle'] = 'Hidden' }
             $b = Start-Process -FilePath $fake -ArgumentList $fakeArgs -PassThru @hidden
             try {
-                $t0 = [DateTime]::UtcNow
                 $r = [string]$mWait.Invoke($null, [object[]]@((Asked @($a)), $noLimit))
-                $took = ([DateTime]::UtcNow - $t0).TotalSeconds
-                Yes ('a Steam started while the one asked to exit closed is not waited on: the wait ends when the asked one goes, Reopened (' + $r + ', ' + [Math]::Round($took, 1) + ' s)') (($r -eq 'Reopened') -and (-not $b.HasExited) -and ($took -lt 4))
+                $ended = [DateTime]::Now
+                $after = if ($a.HasExited) { ($ended - $a.ExitTime).TotalSeconds } else { [double]::PositiveInfinity }
+                Yes ('a Steam started while the one asked to exit closed is not waited on: the wait ends when the asked one goes, Reopened (' + $r + ', ' + [Math]::Round($after, 1) + ' s after it went)') (($r -eq 'Reopened') -and (-not $b.HasExited) -and ($after -lt 3))
             } finally { if (-not $a.HasExited) { $a.Kill() }; $a.Dispose() }
         } finally {
             if ($b) { if (-not $b.HasExited) { $b.Kill() }; [void]$b.WaitForExit(5000); $b.Dispose() }
