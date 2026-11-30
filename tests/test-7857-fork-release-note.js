@@ -41,5 +41,5 @@ yes('the ruleset says why the Release note check is required (#7857)', why.inclu
 const readme = fs.readFileSync(path.join(root, 'engine', 'README.md'), 'utf8').replace(/\r\n/g, '\n').replace(/\s+/g, ' ');
 yes('engine/README.md says the fork\'s ruleset requires that check', readme.includes("The fork's ruleset requires that check (#7857)"));
 
-if (failed) { console.log(failed + ' failed'); process.exit(1); }
-console.log('all passed');
+console.log(failed ? failed + ' failed' : 'all passed');
+process.exitCode = failed ? 1 : 0;
