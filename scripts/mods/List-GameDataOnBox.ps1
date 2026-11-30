@@ -30,7 +30,8 @@
   gate's rule for -Lister is the same list. Each is run by Run-OnBox.ps1
   with --data '{data}', so it reads a copy of the chosen server's plugins in
   a run folder of its own under C:\Windows\Temp, which its keeper removes
-  (OnBox.ps1). A lister writes nothing, so nothing comes back into this
+  (OnBox.ps1). It is run -AsTheServerRuns: the copy keeps the server's own
+  Thornswood-Content.esp, which a content build would make instead (#7483). A lister writes nothing, so nothing comes back into this
   checkout and nothing of the box is changed but that run folder.
 
   WHAT COMES BACK. Every line the lister printed, then "the tool exited N".
@@ -77,5 +78,8 @@ if (($Lister -ceq 'CellRefs') -ne [bool]$Near) {
 }
 $run = $Listers[$Lister]
 Write-Host ("listing with $($run[0]) against the $Server server's plugins")
-& $Runner -Script $run[0] -Arguments ([string[]]$run[1..($run.Count - 1)]) -Server $Server
+# A lister measures the plugins the server runs and makes none, so the
+# server's own copy of Thornswood-Content.esp stays in its Data folder
+# (Run-OnBox.ps1 -AsTheServerRuns, #7483).
+& $Runner -Script $run[0] -Arguments ([string[]]$run[1..($run.Count - 1)]) -Server $Server -AsTheServerRuns
 exit $LASTEXITCODE
