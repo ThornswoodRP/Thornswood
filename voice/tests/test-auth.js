@@ -20,7 +20,6 @@
 */
 const { spawn } = require('child_process');
 const fs = require('fs');
-const net = require('net');
 const http = require('http');
 const path = require('path');
 const os = require('os');
@@ -164,42 +163,30 @@ function join(token, msg, keep) {
   });
 }
 
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
+    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
                                                 ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
+    function end(err, got) {
       clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -216,12 +203,11 @@ let bareLog = '';
 let bareDir = null;
 async function ready() {
   await new Promise((ok) => site.listen(0, '127.0.0.1', ok));
-  PORT = await freePort('0.0.0.0');
   startedBefore = Date.now() - 50;
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT),
+      THORNSWOOD_VOICE_PORT: '0',
       // Not read since #1303. Off was the old behaviour, every join let in.
       THORNSWOOD_VOICE_AUTH: 'off',
       THORNSWOOD_SITE: 'http://127.0.0.1:' + site.address().port,
@@ -229,18 +215,17 @@ async function ready() {
   });
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
   // A second copy in its own folder, with no site to ask (#1315).
   bareDir = fs.mkdtempSync(path.join(os.tmpdir(), 'voiceauth-bare-'));
   for (const n of ['voice-server.js', 'headlines.js']) fs.copyFileSync(path.join(__dirname, '..', n), path.join(bareDir, n));
-  BARE = await freePort('0.0.0.0');
   bare = spawn(process.execPath, ['voice-server.js'], {
     cwd: bareDir,
-    env: Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: String(BARE), THORNSWOOD_VOICE_AUTH: 'log', THORNSWOOD_SITE: '' }),
+    env: Object.assign({}, process.env, { THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_AUTH: 'log', THORNSWOOD_SITE: '' }),
   });
   bare.stdout.on('data', (d) => { bareLog += d; });
   bare.stderr.on('data', (d) => { bareLog += d; });
-  await listening(bare, BARE);
+  BARE = await listening(bare, 0);
   const r = await ask('http://127.0.0.1:' + PORT + '/health');
   if (!r.ok) throw new Error('the service answered /health with ' + r.status + '. log:\n' + log);
   return await r.json();

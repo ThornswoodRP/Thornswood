@@ -20,8 +20,9 @@
   is built from, written year.monthday.hourminute: 2026.1101.1745 for 5:45
   PM UTC on 1 Nov 2026. What the launcher is built from is the list
   Ship.ps1's Get-LauncherInputHash fingerprints (every file under launcher\
-  but the Markdown, records\client-build.json, records\ui-gone.json,
-  records\generated.json and scripts\release\Build-Launcher.ps1), the same
+  but the Markdown, its harnesses and the example config.json,
+  records\client-build.json, records\ui-gone.json, records\generated.json
+  and scripts\release\Build-Launcher.ps1), the same
   list here as $script:LauncherInputPathspec, so the number moves exactly
   when the fingerprint does on a committed tree.
     - The same sources always give the same number, from any commit after
@@ -43,9 +44,11 @@
 # The launcher's sources as git pathspecs, from the top of the repository.
 # Ship.ps1's Get-LauncherInputHash reads the same files off the working tree.
 # Not its harnesses in launcher\tests (plan line 42): a change to a check is no
-# new launcher, and would otherwise give every launcher a new number.
+# new launcher, and would otherwise give every launcher a new number. Nor
+# launcher\config.example.json (#6300): the launcher writes its own config.json,
+# and the example is a page for a developer, built into nothing.
 $script:LauncherInputFiles = @('records/client-build.json', 'records/ui-gone.json', 'records/generated.json', 'scripts/release/Build-Launcher.ps1')
-$script:LauncherInputPathspec = @(':(top)launcher', ':(top,exclude,glob)launcher/**/*.md', ':(top,exclude)launcher/tests') + @($script:LauncherInputFiles | ForEach-Object { ':(top)' + $_ })
+$script:LauncherInputPathspec = @(':(top)launcher', ':(top,exclude,glob)launcher/**/*.md', ':(top,exclude)launcher/tests', ':(top,exclude)launcher/config.example.json') + @($script:LauncherInputFiles | ForEach-Object { ':(top)' + $_ })
 
 # year.monthday.hourminute of a UTC time, each part a plain number.
 function Format-LauncherVersion([DateTime]$utc) {

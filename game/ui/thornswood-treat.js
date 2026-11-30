@@ -10,9 +10,15 @@
 
     window.thornswoodTreat = { open, close, isOpen, setData }
     page -> plugin  'treat:ready' | 'treat:opened' | 'treat:closed'
-    page -> server  '/treat <me or their form id> <cloth|bandage|splint|
-                    poultice|remedy|set>', through window.thornswoodNet.say,
-                    the one line a button sends
+    page -> server  '/treat <me or their form id> <up|giveup|cloth|bandage|
+                    splint|poultice|remedy|set>', through
+                    window.thornswoodNet.say, the one line a button sends
+
+  SOMEBODY DOWN (#7705). The server opens your own panel when you go down,
+  with Give up on it and down.left, the time until the wake, which this
+  page counts down. Help them up is on somebody else's panel while they are
+  down. A view with close set shuts the panel: the down it was opened for is
+  over.
 
   The server owns the wounds, the pack and every rule (docs/systems/injury.md,
   plan() in the injury and disease block of game/gamemode.js). This page only
@@ -27,6 +33,9 @@
   var data = null;
   var shown = false;
   var root = null;
+  // When the wake comes, by this page's clock, while the panel shows somebody down.
+  var downUntil = 0;
+  var downTimer = 0;
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'treat:' + what); }
@@ -70,6 +79,7 @@
     '#' + ID + ' .foot{padding:12px 24px;border-top:1px solid rgba(198,170,109,.22);',
     '  display:flex;gap:10px;align-items:center;justify-content:flex-end}',
     '#' + ID + ' .wounds{margin-bottom:12px;line-height:1.5;color:#e0a98f}',
+    '#' + ID + ' .down{margin-bottom:12px;line-height:1.45;color:#f6e9c8;font-size:18px}',
     '#' + ID + ' .said{margin-bottom:12px;line-height:1.45;color:#f6e9c8}',
     '#' + ID + ' .row{display:flex;align-items:center;gap:10px;padding:10px 12px;flex-wrap:wrap;',
     '  border:1px solid rgba(198,170,109,.30);background:rgba(0,0,0,.20);margin-bottom:8px}',
@@ -106,8 +116,31 @@
   }
 
   // What a row's button says: what doing it is called.
-  var VERB = { cloth: 'Tear cloth', bandage: 'Bandage', splint: 'Splint', poultice: 'Apply',
-               remedy: 'Give', set: 'Set' };
+  var VERB = { up: 'Help up', giveup: 'Give up', cloth: 'Tear cloth', bandage: 'Bandage', splint: 'Splint',
+               poultice: 'Apply', remedy: 'Give', set: 'Set' };
+
+  function clockOf(ms) {
+    var secs = Math.max(0, Math.ceil(ms / 1000));
+    var m = Math.floor(secs / 60), r = secs % 60;
+    return m + ':' + (r < 10 ? '0' : '') + r;
+  }
+
+  /* The down line, drawn again every second while it counts. */
+  function drawDown() {
+    if (!root) { return; }
+    var el = root.querySelector('.down');
+    if (!el) { return; }
+    var who = data && data.who ? String(data.who) : '';
+    var left = clockOf(downUntil - Date.now());
+    el.textContent = who ? (who + ' is down. ' + left + ' until they wake at the temple.')
+                         : ('You are down. ' + left + ' until you wake at the temple.');
+  }
+
+  function countDown(down) {
+    if (downTimer) { clearInterval(downTimer); downTimer = 0; }
+    downUntil = (down && Number(down.left) >= 0) ? Date.now() + Number(down.left) : 0;
+    if (downUntil) { downTimer = setInterval(drawDown, 1000); }
+  }
 
   function draw() {
     if (!root) { return; }
@@ -118,6 +151,7 @@
     title.innerHTML = (who ? esc(who) + '\'s wounds' : 'Your wounds') +
       ' <span class="sub">' + esc(who ? 'within reach' : 'from your pack') + '</span>';
     var out = '';
+    if (downUntil) { out += '<div class="down"></div>'; }
     if (data && data.note) { out += '<div class="said">' + esc(data.note) + '</div>'; }
     var lines = (data && data.lines) || [];
     out += lines.length ? '<div class="wounds">' + lines.map(esc).join('<br>') + '</div>'
@@ -136,6 +170,7 @@
     body.innerHTML = out;
     var buttons = body.querySelectorAll('button[data-n]');
     for (var b = 0; b < buttons.length; b++) { buttons[b].onclick = onDo; }
+    drawDown();
   }
 
   function onDo() {
@@ -156,6 +191,7 @@
   }
 
   function close() {
+    countDown(null);
     if (!shown) { return; }
     shown = false;
     if (root) { root.className = ''; }
@@ -172,9 +208,10 @@
     close: close,
     isOpen: function () { return shown; },
     setData: function (d) {
+      if (d && d.close) { close(); return; }
       data = d || null;
-      if (data && data.open) { open(); return; }
-      if (shown) { draw(); }
+      if (data && data.open) { countDown(data.down); open(); return; }
+      if (shown) { countDown(data && data.down); draw(); }
     }
   };
 

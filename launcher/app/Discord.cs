@@ -50,9 +50,8 @@ namespace Thornswood
         public string Message = "";
         public string Invite = "";
         public bool Admin;
-        // Allowed on the dev build. The site decides: the staff roles
-        // (Owner, Dev, Gamemaster, Moderator, Loremaster) unless its config
-        // widens it. Patrick's call on 27 September for the install gate (#605).
+        // Allowed on the dev build. The site decides: the staff roles in its
+        // access.dev list (site/config.example.json holds the default). Patrick's call on 27 September for the install gate (#605).
         public bool Dev;
         // Character slots at the game's main menu. Two, or three for a
         // Patreon tier or a Gamemaster; the site decides from the roles.
@@ -467,6 +466,25 @@ namespace Thornswood
                 return;
             }
 
+            // Two minutes is long enough to sign in to Discord and short enough
+            // that a forgotten browser tab does not leave a port open all night.
+            Listen(listener, nonce, TimeSpan.FromMinutes(2), onDone);
+        }
+
+        /// <summary>
+        /// The listening half of Connect: answers every request that reaches
+        /// listener, takes the first that is from this machine, carries nonce
+        /// and carries a ticket, saves it and calls onDone. Anything else is
+        /// answered and ignored, and the wait goes on until wait runs out. It
+        /// stops listener before it returns.
+        ///
+        /// Apart from Connect so a test can drive the real listener without a
+        /// browser (launcher/tests/test-4743-connect-listener.ps1): until then
+        /// nothing ran this loop, and a change that dropped the nonce check
+        /// passed every build.
+        /// </summary>
+        internal static void Listen(HttpListener listener, string nonce, TimeSpan wait, Action<bool, string> onDone)
+        {
             var done = new ManualResetEvent(false);
             string gotTicket = null, gotName = null, gotAvatar = null, error = null;
 
@@ -518,9 +536,7 @@ namespace Thornswood
             worker.IsBackground = true;
             worker.Start();
 
-            // Two minutes is long enough to sign in to Discord and short enough
-            // that a forgotten browser tab does not leave a port open all night.
-            bool answered = done.WaitOne(TimeSpan.FromMinutes(2));
+            bool answered = done.WaitOne(wait);
             try { listener.Stop(); } catch (Exception ex) { Swallow.Note("Discord.Connect, stopping listener", ex); }
 
             if (!answered)

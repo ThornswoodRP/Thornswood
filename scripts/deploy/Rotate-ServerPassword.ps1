@@ -70,6 +70,8 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 . (Join-Path $Here '..\vps\Send-Script.ps1')
 . (Join-Path $Here '..\vps\Send-Secret.ps1')
 . (Join-Path $Here 'SiteConfigSet.ps1')
+. (Join-Path $Here '..\vps\ServerHold.ps1')
+. (Join-Path $Here 'SiteRestart.ps1')
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
 
@@ -133,14 +135,10 @@ if (-not `$pw) { 'NOTHING ARRIVED on standard input. Nothing written, the passwo
 $(Get-ThornswoodSiteConfigSet -ConfigPath "$docsWin\config.json" -Key 'serverPassword' -What 'server password')
 `$pw = `$null
 
-Get-CimInstance Win32_Process |
-  Where-Object { `$_.Name -eq 'node.exe' -and `$_.CommandLine -like '*Thornswood-Docs*' } |
-  ForEach-Object { Stop-Process -Id `$_.ProcessId -Force -EA SilentlyContinue }
-Start-Sleep -Seconds 1
-Start-ScheduledTask -TaskName 'Thornswood Docs' -EA SilentlyContinue
-Start-Sleep -Seconds 3
-if (Get-NetTCPConnection -LocalPort 3001 -State Listen -EA SilentlyContinue) { 'site restarted' }
-else { 'SITE DID NOT COME BACK' }
+# Started again on it, the old site waited for until it has exited and the
+# new one until it answers (SiteRestart.ps1, #4147).
+$(Get-ThornswoodSiteRestartScript -Script 'Rotate-ServerPassword.ps1')
+Restart-ThornswoodSite -Root '$docsWin' -Why 'a new server password in its config.json'
 "@
 $newPassword = $null
 

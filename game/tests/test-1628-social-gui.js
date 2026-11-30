@@ -211,16 +211,18 @@ if (social && trade && commands) {
     yes('N1 not somebody across the hold, and not yourself',
         ids.indexOf(D.toString(16)) === -1 && ids.indexOf(hexA) === -1);
     const sera = (v.near || []).filter(function (r) { return r.id === hexB; })[0] || {};
-    yes('N1 each row carries the form id the keys send, the profile id and the name',
-        sera.p === 102 && sera.name === 'Sera' && Object.keys(w.store[A].thornswoodNear.w).indexOf(sera.id) !== -1);
+    // #7476: a name shows as Stranger until you are friends.
+    yes('N1 each row carries the form id the keys send, the profile id and the name, Stranger to a stranger',
+        sera.p === 102 && sera.name === 'Stranger' && Object.keys(w.store[A].thornswoodNear.w).indexOf(sera.id) !== -1);
     yes('N1 and starts with nothing switched off and no friend',
         !sera.friend && !sera.muted && !sera.textOff && !sera.nameOff);
-    yes('N1 sorted by name', (v.near || []).length > 0 && v.near[0].name === 'Aela');
+    yes('N1 nobody near is named before they are a friend',
+        (v.near || []).length === 2 && v.near.every(function (r) { return r.name === 'Stranger'; }));
 
     // Add friend sends what Y sends, and Accept on the prompt answers it.
     w.send(A, '/friend ' + hexB);
     yes('N2 Add friend asks them, the way Y does',
-        !!w.soc.standingOffer(102) && w.soc.standingOffer(102).kind === 'friend' && /Asked Sera/.test(w.last(A)));
+        !!w.soc.standingOffer(102) && w.soc.standingOffer(102).kind === 'friend' && /Asked a stranger/.test(w.last(A)));
     yes('N2 and they are told to use the prompt, not to type',
         /Accept or refuse on the prompt\./.test(w.last(B)) && namesAny(w.last(B)).length === 0);
     w.send(B, '/yes');
@@ -229,6 +231,7 @@ if (social && trade && commands) {
     w.soc.nearTick();
     const after = w.soc.view(A).near.filter(function (r) { return r.id === hexB; })[0] || {};
     yes('N2 and the row says friend, so the panel drops Add friend', after.friend === true);
+    yes('N2 and says their name now', after.name === 'Sera');
 
     // Refuse.
     w.send(A, '/friend ' + hexC);
@@ -242,9 +245,9 @@ if (social && trade && commands) {
     w.send(A, '/mute 103');
     const st = w.soc.stateOf(A);
     yes('N4 Text, Name and Mute work on somebody near who is not a friend',
-        st.textOff[103] === 'Aela' && st.namesOff[103] === 'Aela' && st.muted[103] === 'Aela');
-    yes('N4 each kept under their name, not a number',
-        /Aela/.test(w.lines(A).slice(-3).join(' ')) && !/103/.test(w.lines(A).slice(-3).join(' ')));
+        st.textOff[103] === 'Stranger' && st.namesOff[103] === 'Stranger' && st.muted[103] === 'Stranger');
+    yes('N4 each kept under the name you know them by, Stranger, not a number or the name you were never told',
+        /Stranger/.test(w.lines(A).slice(-3).join(' ')) && !/103|Aela/.test(w.lines(A).slice(-3).join(' ')));
     const aela = w.soc.view(A).near.filter(function (r) { return r.id === hexC; })[0] || {};
     yes('N4 and the Near you row shows all three on, for the panel\'s labels',
         aela.muted && aela.textOff && aela.nameOff);
@@ -292,7 +295,7 @@ if (social && trade && commands) {
         sera.muted && !sera.textOff && !sera.nameOff && serana.textOff && !serana.muted);
     const legacy = v.hidden.filter(function (r) { return r.p === 150; })[0] || {};
     yes('H2 a switch kept with no name still has a row, so it can be turned back on',
-        legacy.name === 'somebody' && legacy.nameOff === true && legacy.on === false);
+        legacy.name === 'Stranger' && legacy.nameOff === true && legacy.on === false);
 
     // They log off. The switches have to come back on from the panel.
     w.gone(B);

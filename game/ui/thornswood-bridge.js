@@ -579,8 +579,9 @@
         // nothing to send through. Throwing the line away and saying so was the
         // wrong answer to that: whoever typed it has to type it again, and the
         // reason given, not connected, is not even true. Held instead, and sent
-        // the moment the socket file is in.
-        held.push(String(text));
+        // the moment the socket file is in, with when it was typed, so the
+        // chat's limit on how long a line may wait counts from then (#4884).
+        held.push({ text: String(text), at: Date.now() });
         while (held.length > 20) held.shift();
         drain();
       } catch (e) {
@@ -603,7 +604,7 @@
       return;
     }
     if (window.thornswoodNet && window.thornswoodNet.typed) {
-      while (held.length) { window.thornswoodNet.typed(held.shift()); }
+      while (held.length) { var h = held.shift(); window.thornswoodNet.typed(h.text, { since: h.at }); }
       if (draining) { clearInterval(draining); draining = null; }
       return;
     }

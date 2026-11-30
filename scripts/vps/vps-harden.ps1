@@ -210,7 +210,10 @@ $UpdateServices = @(
 )
 $BoxTimeZone = 'Mountain Standard Time'
 # Windows' own restart for an update, which it sets when an install needs one.
-$RestartTask = @{ Path = '\Microsoft\Windows\UpdateOrchestrator\'; Name = 'Reboot_AC' }
+# A name of its own: $RestartTask is the sshd restart's task, which
+# Start-SshdRestart registers, and this one held that name until #4871, so the
+# sshd restart was registered under this table's text.
+$UpdateRestartTask = @{ Path = '\Microsoft\Windows\UpdateOrchestrator\'; Name = 'Reboot_AC' }
 $RollbackTask = 'Thornswood harden rollback'
 
 # Microsoft Edge (#3896). Measured on 26 Oct 2026: the in-box Edge (EdgeUpdate
@@ -548,7 +551,7 @@ function Invoke-Harden {
 
     # A restart Windows set before the values above were, read only: they
     # pin the restart of the next install, not one already set.
-    $next = Get-TaskNextRun $RestartTask.Path $RestartTask.Name
+    $next = Get-TaskNextRun $UpdateRestartTask.Path $UpdateRestartTask.Name
     $when = $(if ($next) { $next.ToString('yyyy-MM-dd h:mm tt', [Globalization.CultureInfo]::InvariantCulture) } else { '' })
     if (-not $next) { Say 'ALREADY' 'Windows has no restart for an update set' }
     elseif ($next.Hour -ge 4 -and $next.Hour -lt 6) { Say 'ALREADY' ('Windows has its restart for an update set for ' + $when + ', inside 4 AM to 6 AM') }

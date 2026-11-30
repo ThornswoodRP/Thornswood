@@ -18,12 +18,15 @@
   HOW. The Invoke-ThornswoodSecretRemote call is lifted out of the shipped
   Rotate-ServerPassword.ps1 by the parser, not copied, and run here with the
   real Send-Secret.ps1, so the value goes on standard input exactly as it
-  would. ssh is a function here that runs the command line it was handed in
-  PowerShell 7, the box's PowerShell since #5356, against a scratch folder, with
-  the site restart's commands (Get-CimInstance, Stop-Process,
-  Start-ScheduledTask, Get-NetTCPConnection, Start-Sleep) replaced by ones that
-  only say they were called. Nothing on this machine is stopped or started,
-  and nothing connects anywhere. node then reads the result the way server.js
+  would. The far script is over Send-Script.ps1's length limit since the site
+  restart waits on the site (#4147), so scp is a function here that copies it
+  to a scratch folder, and ssh is one that runs the runner it was handed in
+  PowerShell 7, the box's PowerShell since #5356, against that folder, with
+  the site restart's commands (Get-CimInstance, Get-NetTCPConnection,
+  Stop-ScheduledTask, Start-ScheduledTask, Invoke-WebRequest, Start-Sleep)
+  replaced by ones that find no old site, start nothing and answer 200. The
+  hold goes to a scratch watchdog folder. Nothing on this machine is stopped
+  or started, and nothing connects anywhere. node then reads the result the way server.js
   does. The script itself is never run.
 
     pwsh -File scripts\tests\test-2317-rotate-config.ps1
@@ -71,6 +74,8 @@ Yes 'its far side sets serverPassword through that block' (
 Yes 'its far side does not read config.json with Get-Content' (-not ($call -match 'Get-Content'))
 . (Join-Path $Here 'scripts\deploy\SiteConfigSet.ps1')
 . (Join-Path $Here 'scripts\vps\Send-Secret.ps1')
+. (Join-Path $Here 'scripts\vps\ServerHold.ps1')
+. (Join-Path $Here 'scripts\deploy\SiteRestart.ps1')
 
 # ---- what runs it -------------------------------------------------------------
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
@@ -82,35 +87,53 @@ if (-not $node) {
 }
 
 # The restart's commands, replaced. Functions win over cmdlets of the same
-# name, so the far side calls these and says so, instead of stopping a node
-# on this machine or starting a task.
+# name, so the far side finds no old site, says it started the task instead
+# of starting one, and its front page answers at once.
 $stubs = @'
-function Get-CimInstance { 'STUB looked for the site' }
-function Stop-Process { 'STUB Stop-Process' }
+function Get-CimInstance { }
+function Stop-ScheduledTask { }
 function Start-ScheduledTask { 'STUB Start-ScheduledTask' }
 function Start-Sleep { }
-function Get-NetTCPConnection { $true }
+function Get-NetTCPConnection { }
+function Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } }
 
 '@
 
 $script:lines = New-Object System.Collections.ArrayList
+$script:copies = 0
 function ssh {
     $a = @($args | ForEach-Object { [string]$_ })
     [void]$script:lines.Add(($a -join ' '))
-    $m = [regex]::Match($a[-1], '-EncodedCommand (\S+)$')
+    $m = [regex]::Match($a[-1], '-EncodedCommand (\S+)')
     if (-not $m.Success) { throw 'the fake ssh was handed no encoded command' }
     $text = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($m.Groups[1].Value))
     [void]$script:lines.Add($text)
-    # Off Windows a backslash is no folder separator to .NET, so the scratch
-    # folder's path is turned round here, as test-3216-set-turnstile.ps1 does;
-    # on Windows the script runs as sent.
-    if (-not $OnWindows) { $text = $text.Replace('\config.json', '/config.json') }
+    # A script over the length limit came by scp, and this is the runner that
+    # takes the copy off the box and runs it (Send-Script.ps1, #3059). The
+    # copy is in the scratch folder here; the runner sweeps that folder, not
+    # this machine's own C:\Windows\Temp.
+    $copy = Get-ThornswoodRemoteRunnerPath $text
+    if ($copy) {
+        $text = $text.Replace($copy, (Join-Path $script:far ($copy -split '\\')[-1])).Replace("'C:\Windows\Temp'", ("'" + $script:far + "'"))
+    }
     $run = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($stubs + $text))
     @($input) | & $boxPs -NoProfile -NonInteractive -EncodedCommand $run
 }
-# Over the length limit the script would go by file with scp; that is not this
-# path, and nothing here may copy anything anywhere.
-function scp { throw 'the far side went by file (scp), which this harness does not run' }
+# scp copies the script into the scratch folder that stands for the box's
+# C:\Windows\Temp. Off Windows a backslash is no folder separator to .NET,
+# so the site folder's path in it is turned round, as
+# test-3216-set-turnstile.ps1 does; on Windows the script runs as sent.
+function scp {
+    $a = @($args | ForEach-Object { [string]$_ })
+    $src = $a[-2]; $dst = $a[-1]
+    $name = $dst.Substring($dst.LastIndexOf('/') + 1)
+    $text = [IO.File]::ReadAllText($src)
+    [void]$script:lines.Add($text)
+    if (-not $OnWindows) { $text = $text.Replace('\config.json', '/config.json') }
+    [IO.File]::WriteAllText((Join-Path $script:far $name), $text)
+    $script:copies++
+    $global:LASTEXITCODE = 0
+}
 Yes 'ssh and scp here are the harness''s own, so nothing connects' (
     (Get-Command ssh).CommandType -eq 'Function' -and (Get-Command scp).CommandType -eq 'Function')
 
@@ -155,6 +178,11 @@ function Restarted($said) { return (($said -join ' ') -match 'STUB Start-Schedul
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-2317-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
+$script:far = Join-Path $work 'far'
+# The watchdog's folder, so the hold the restart writes and takes away lands
+# here, where the case below looks for it.
+$ThornswoodHoldRoot = Join-Path $work 'watch'
+New-Item -ItemType Directory -Path $script:far, $ThornswoodHoldRoot -Force | Out-Null
 try {
     $script:readerJs = Join-Path $work 'read.js'
     $noMark = New-Object Text.UTF8Encoding($false)
@@ -218,7 +246,10 @@ try {
     Yes 'a whole config: no byte order mark on it' ((First3 $f) -ne '239 187 191')
     Yes 'a whole config: it says it kept the rest' (($said -join ' ') -match 'set serverPassword, 13 other setting')
     Yes 'a whole config: the site is restarted after the write' (Restarted $said)
-    Yes 'the far side went on the command line, not by file' ($script:lines.Count -ge 2)
+    Yes 'a whole config: it waited for the front page and says the site is back' (@($said | Where-Object { $_ -eq 'site restarted' }).Count -eq 1)
+    Yes 'a whole config: the watchdog was held for the restart, and the hold is gone after it' (
+        ($said -join ' ') -match 'held +Thornswood Docs until' -and -not (Test-Path -LiteralPath (Join-Path $ThornswoodHoldRoot 'holds\Thornswood-Docs.json')))
+    Yes 'the far side went by scp, once, and its runner ran it' ($script:copies -eq 1 -and (Restarted $said))
     $wire = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($newPw))
     $sent = $script:lines -join "`n"
     Yes 'the password is on no command line handed to ssh, nor in the script, plain or base64 (#451)' (

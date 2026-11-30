@@ -1130,6 +1130,17 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function push(actorId, view) {
     viewAt = Math.max(Date.now(), viewAt + 1);
     view.at = viewAt;
+    // Every item by plugin in what the property keeps (#6245).
+    if (Array.isArray(view.pack)) { view.pack = rowsByWord(view.pack); }
+    if (Array.isArray(view.found)) { view.found = rowsByWord(view.found); }
+    if (Array.isArray(view.lines)) {
+      view.lines = view.lines.map(function (l) {
+        if (!l || !l.price || !l.price.goods) { return l; }
+        var o = JSON.parse(JSON.stringify(l));
+        o.price.goods.base = descWord(l.price.goods.base);
+        return o;
+      });
+    }
     try { mp.set(actorId, VIEW, view); } catch (e) { }
   }
 
@@ -1265,6 +1276,16 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
 
   /* The panel's words. Answers a line for the chat, or ''. */
   function command(parts, actorId, profileId, cmd) {
+    // The items come back as the words the view gave them (#6245).
+    if (Array.isArray(parts)) {
+      var verb = String(parts[1] || '').toLowerCase();
+      var goodsAt = verb === 'lay' ? 5 : verb === 'price' ? 3 : -1;
+      if (goodsAt > 0) {
+        parts = parts.slice();
+        if (verb === 'lay') { parts[2] = hexOfWord(parts[2]); }
+        if (String(parts[goodsAt] || '').toLowerCase() === 'goods') { parts[goodsAt + 1] = hexOfWord(parts[goodsAt + 1]); }
+      }
+    }
     var w = BOOK.parse(parts);
     if (w.why) { return w.why; }
     if (w.verb === 'close') { sessions[actorId] = null; push(actorId, { open: false }); return ''; }
