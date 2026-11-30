@@ -64,12 +64,27 @@ foreach ($n in 'world', 'private\characters.json', 'private\property.json', 'pri
                'private\law.json', 'private\beds.json', 'private\embassy.json', 'private\books.json',
                'private\last-left.json', 'private\take-limit.json', 'private\trade-cargo.json', 'private\market-stalls.json', 'private\trade-carts.json',
                'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized', 'private\deleted-characters.json',
-               'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json') {
+               'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
+               'private\contracts.json', 'private\hold-economy.json', 'private\orchard-plots.json',
+               'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json') {
     Yes "  it moves $n" ($Moves -contains $n)
 }
 Yes '  and leaves the mod menu choices and the merchant ledger' (-not ($Moves -contains 'private\mod-settings.json') -and -not ($Moves -contains 'private\merchant-ledger.json'))
 Yes 'the survey and the move both read that list, and no second copy of it is written out' (
     ([regex]::Matches($text, '@\(\$movesLit\)')).Count -eq 2 -and ([regex]::Matches($text, "'world', 'private")).Count -eq 1)
+
+# ---- the stamp, as server-log.js reads it (#5169) ---------------------------------
+# server-log.js deletes a set-aside copy 30 days after the stamp in its name,
+# and only a stamp its rule reads, so a wipe stamped any other way is kept
+# for good, against the privacy page (#3620).
+$fmt = [regex]::Match($text, "\`$stamp = \(Get-Date\)\.ToString\('([^']+)'\)")
+$logText = [IO.File]::ReadAllText((Join-Path $Repo 'scripts/vps/Server-Log.js'))
+$rule = [regex]::Match($logText, '\[dir, /(\^world-before-[^/]+)/, true\]')
+Yes 'the wipe stamps what it sets aside in one format, and server-log.js has a rule for a wipe''s world' ($fmt.Success -and $rule.Success)
+if ($fmt.Success -and $rule.Success) {
+    $name = 'world-before-' + (Get-Date '2026-11-29T14:00:07').ToString($fmt.Groups[1].Value)
+    Yes "  and the name it writes ($name) is one server-log.js expires" ([regex]::IsMatch($name, $rule.Groups[1].Value))
+}
 
 # ---- the three steps it sends, as it fills them in --------------------------------
 function Body([string]$after) {
@@ -108,10 +123,16 @@ $ThornswoodHoldRoot = Join-Path $T 'no-watchdog-here'
 $wd = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$WipeDone' }, $true))
 $WipeDone = @()
 if ($wd.Count -eq 1) { $WipeDone = @(& ([scriptblock]::Create($wd[0].Right.Extent.Text))) }
+# The fresh merchant ledger's two functions, sent with the survey and the move.
+$fl = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$FreshLedger' }, $true))
+Yes 'there is one text of the fresh merchant ledger''s functions, $FreshLedger' ($fl.Count -eq 1)
+$FreshLedgerText = ''
+if ($fl.Count -eq 1) { $FreshLedgerText = [string](& ([scriptblock]::Create($fl[0].Right.Extent.Text))) }
 function Fill([string]$body, [string]$stamp) {
     $rootsLit = Lit @($Root)
     $movesLit = Lit $Moves
     $wipeDoneLit = Lit $WipeDone
+    $FreshLedger = $FreshLedgerText
     $tasksLit = ''
     $stamp = $stamp
     return $ExecutionContext.InvokeCommand.ExpandString($body)
@@ -131,19 +152,38 @@ try {
     Put (Join-Path $Root 'world\changeForms\0.json') '{"formDesc":"a01","profileId":5001}'
     Put (Join-Path $Root 'private\characters.json') '{"who":{"5001":{"name":"A"},"6001":{"name":"B"},"7001":{"name":"C"}}}'
     foreach ($f in 'property.json', 'farm-claims.json', 'law.json', 'beds.json', 'embassy.json', 'books.json', 'last-left.json',
-                   'take-limit.json', 'trade-cargo.json', 'market-stalls.json', 'trade-carts.json', 'dungeon-rewards-ledger.json', 'deleted-characters.json', 'mod-settings.json', 'merchant-ledger.json',
+                   'take-limit.json', 'trade-cargo.json', 'market-stalls.json', 'trade-carts.json', 'dungeon-rewards-ledger.json', 'deleted-characters.json', 'mod-settings.json',
                    'season.json', 'benches.json', 'door.json', 'war.json', 'company-terms.json') {
         Put (Join-Path $Root "private\$f") ('{"file":"' + $f + '"}')
     }
     Put (Join-Path $Root 'private\dungeon-rewards-ledger.initialized') '1'
     Put (Join-Path $Root 'private\merchant-ledger.initialized') '1'
+    # A real version 2 ledger: two traders with a purse and goods, one not
+    # traded with yet, its sha256 as the gamemode writes it. And the NPC table
+    # as a deploy lays it, its roster in the alpha world mode.
+    $ledgerBytes = & node -e @'
+const c=require('crypto');const entries={"1a66d:Skyrim.esm":{version:1,reference:"1a66d:Skyrim.esm",base:"1a66f:Skyrim.esm",revision:4,purse:610,stock:[{baseId:4096,count:2}]},
+"e24:JKs Skyrim.esp":null,"31efc3:Riften Expansion.esp":{version:1,reference:"31efc3:Riften Expansion.esp",base:"31efc4:Riften Expansion.esp",purse:12,stock:[]}};
+const d={version:2,entries};d.sha256=c.createHash('sha256').update(JSON.stringify([d.version,d.entries])).digest('hex');process.stdout.write(JSON.stringify(d));
+'@
+    Put (Join-Path $Root 'private\merchant-ledger.json') $ledgerBytes
+    Put (Join-Path $Root 'gamemode-tables\NPC_POPULATION_DATA.json') '{"merchantRoster":{"version":1,"worldMode":"alpha"}}'
     $controlBytes = '{"version":1,"revision":7,"frozen":{"5001":{"desc":"3c:Skyrim.esm","pos":[1,2,3],"rot":[0,0,0],"by":1001}},"silenced":{"5001":{"until":1893456000000,"by":1001}},"clearedWipes":[]}'
     Put (Join-Path $Root 'private\staff-restraints.json') $controlBytes
 
     # ---- the survey
     # The survey finds server folders under C:\ on the box; here, under the scratch folder.
-    $out = RunBox ((Fill $survey '').Replace("Get-ChildItem 'C:\'", "Get-ChildItem '" + $T + "'"))
-    Yes 'the survey names the server folder' (@($out | Where-Object { $_ -eq ('ROOT|' + $Root) }).Count -eq 1)
+    # The server's scheduled task, as a stand-in: one task whose action runs
+    # out of the server folder. A deploy's set-aside copy beside it, with its
+    # own server-settings.json, has no task.
+    $copy = Join-Path $T 'Thornswood-Server.prev-20261102-121226'
+    Put (Join-Path $copy 'server-settings.json') '{"thornswoodServer":"main"}'
+    Put (Join-Path $copy 'private\characters.json') '{"who":{"1":{"name":"Z"}}}'
+    $task = "function Get-ScheduledTask { [pscustomobject]@{ TaskName = 'Thornswood Server'; Actions = @([pscustomobject]@{ Execute = 'node'; Arguments = 'dist_back/skymp5-server.js'; WorkingDirectory = '" + $Root + "' }) } }`n"
+    $out = RunBox ($task + (Fill $survey '').Replace("Get-ChildItem 'C:\'", "Get-ChildItem '" + $T + "'"))
+    Yes 'the survey names the server folder its task runs' (@($out | Where-Object { $_ -eq ('ROOT|' + $Root) }).Count -eq 1 -and @($out | Where-Object { $_ -eq ('TASK|' + $Root + '|Thornswood Server') }).Count -eq 1)
+    Yes '  and leaves a deploy''s set-aside copy no task runs, saying so, and counting nothing in it (29 Nov 2026)' (
+        @($out | Where-Object { $_ -eq ('COPY|' + $copy) }).Count -eq 1 -and @($out | Where-Object { $_ -eq ('ROOT|' + $copy) }).Count -eq 0)
     $chars = @($out | Where-Object { $_ -like 'CHARS|*' })
     Yes ('the survey counts the 3 characters in characters.json, and only there (' + ($chars -join ' ') + ')') ($chars.Count -eq 1 -and $chars[0] -eq 'CHARS|3')
     $items = @($out | Where-Object { $_ -like 'ITEM|*' })
@@ -173,9 +213,9 @@ try {
     Yes 'and no longer sleeps and looks for the server by the program''s path' ($text -notmatch "Start-Sleep -Seconds 3" -and $text -notmatch "Path\)`" -like '\*Thornswood-Server\*'")
 
     # ---- the move
-    $stamp = '20261017-0100'
+    $stamp = '20261017-010000'
     $out = RunBox (Fill $move $stamp)
-    Yes 'the move says nothing failed' (@($out | Where-Object { $_ -like 'FAILED*' }).Count -eq 0 -and @($out | Where-Object { $_ -like 'moved*' }).Count -eq 16)
+    Yes 'the move says nothing failed, and moves the 16 there and the merchant ledger' (@($out | Where-Object { $_ -like 'FAILED*' }).Count -eq 0 -and @($out | Where-Object { $_ -like 'moved*' }).Count -eq 17)
     $P = Join-Path $Root 'private'
     Yes 'the world goes aside as world-before-<date>' ((Test-Path (Join-Path $Root "world-before-$stamp\changeForms\ff000a01.json")) -and -not (Test-Path (Join-Path $Root 'world')))
     $ok = $true
@@ -204,6 +244,35 @@ try {
         if (-not (Test-Path (Join-Path $P $f))) { $kept = $false; Write-Host "      gone: $f" }
     }
     Yes 'the mod menu choices, the merchant ledger and its mark, the season, the benches, the door, the world stage and the company''s terms stay' $kept
+
+    # ---- the merchant ledger starts over (29 Nov 2026)
+    $aside = Join-Path $P "merchant-ledger-before-$stamp.json"
+    Yes 'the old merchant ledger goes aside as it was' ((Test-Path $aside) -and [IO.File]::ReadAllText($aside) -ceq $ledgerBytes)
+    # The gamemode's own loader reads the fresh one: its checksum, its version,
+    # and the evidence the merchant code needs (createPrivateMerchantLedger).
+    $env:TW_LEDGER_DIR = $P
+    $env:TW_LEDGER_DATA = (Join-Path $T 'served')
+    [void](New-Item -ItemType Directory -Force -Path $env:TW_LEDGER_DATA)
+    $read = & node -e @'
+const vm=require('vm'),fs=require('fs'),path=require('path');
+const src=fs.readFileSync(process.argv[1],'utf8');const ctx={require,console,globalThis:{}};vm.createContext(ctx);
+vm.runInContext(src+';this.__f=createPrivateMerchantLedger;',ctx);
+const refs=["1a66d:Skyrim.esm","e24:JKs Skyrim.esp","31efc3:Riften Expansion.esp"];
+try{const doc=ctx.__f(fs,path,{privDir:process.env.TW_LEDGER_DIR,dataDir:process.env.TW_LEDGER_DATA},refs,null).load();
+process.stdout.write('READ|'+doc.version+'|'+Object.keys(doc.entries).join(',')+'|'+Object.values(doc.entries).filter(v=>v!==null).length);}
+catch(e){process.stdout.write('REFUSED|'+e.message);}
+'@ (Join-Path $Repo 'game/gamemode/npc-merchant-purses.ts')
+    Yes "the gamemode's own loader reads the fresh ledger: version 2, the same traders in order, none holding a purse or goods ($read)" (
+        "$read" -ceq 'READ|2|1a66d:Skyrim.esm,e24:JKs Skyrim.esp,31efc3:Riften Expansion.esp|0')
+    Yes '  and its mark stays, which the merchant code needs to start' (Test-Path (Join-Path $P 'merchant-ledger.initialized'))
+    # The survey names the ledger, and an existing-world roster stops the wipe,
+    # since a null purse for an active trader would stop that server starting.
+    $alt = Join-Path $T 'existing'
+    Put (Join-Path $alt 'gamemode-tables\NPC_POPULATION_DATA.json') '{"merchantRoster":{"version":1,"worldMode":"existing"}}'
+    Put (Join-Path $alt 'private\merchant-ledger.json') $ledgerBytes
+    $chk = RunBox ($FreshLedgerText + "`nRead-ThornswoodMerchantStart '" + $Root + "'`nRead-ThornswoodMerchantStart '" + $alt + "'")
+    Yes "the survey's merchant line reads the fresh ledger ($($chk[0]))" ("$($chk[0])" -ceq ('LEDGER|' + $Root + '|3|0'))
+    Yes "  and refuses a roster in the existing world mode ($($chk[1]))" ("$($chk[1])" -like ('LEDGERERR|' + $alt + '|*worldMode*existing*'))
 }
 catch {
     Yes ('the harness ran to the end: ' + $_.Exception.Message) $false

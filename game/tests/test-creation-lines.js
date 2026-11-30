@@ -131,6 +131,7 @@ function server(opts) {
       S.props[id][key] = JSON.parse(JSON.stringify(v));
     },
     setRaceMenuOpen: function () { S.raceOpens.push(S.clock.now); },
+    getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
   };
   const FakeDate = { now: function () { return S.clock.now; } };
   const g = {
@@ -155,7 +156,7 @@ function server(opts) {
   };
   const PARAMS = ['mp', 'Date', 'globalThis', 'HALL', 'SHIFT', 'PASSAGES', 'TOWN_BY_KEY',
     'CHARGEN_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
-  const BODY = 'const firstSeen = new Map();\n' +
+  const BODY = require('../../tests/fixtures/form-desc-helpers') + 'const firstSeen = new Map();\n' +
     Object.keys(FNS).map(function (k) { return FNS[k]; }).join('\n') +
     '\nreturn { chargenTick: chargenTick, arriveAt: arriveAt, chargenOf: chargenOf, firstSeen: firstSeen };';
   const make = Function.apply(null, PARAMS.concat([BODY]));

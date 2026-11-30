@@ -705,8 +705,8 @@ try:
         not before_bot[news])
     yes('  and out of #choose-your-hold, where it posts the hold panel',
         not before_bot[by_name['choose-your-hold']])
-    yes('  and out of #news, where the release webhook and -Posts write',
-        not before_bot[by_name['news']])
+    yes('  and out of #updates (#news until 28 Nov 2026), where the release webhook '
+        'and -Posts write', not before_bot[by_name['updates']])
     yes('  but not out of the Start Here category, which is open to everybody',
         before_bot[by_name['Start Here']])
     # Every ticket desk (#3317, q-3317-ticket-split, A), by its key in PLAN.

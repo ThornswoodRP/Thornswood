@@ -132,7 +132,7 @@ yes('F7 is_staff still leaves Trial Gamemaster out, and the seat rule counts eve
     /Lead Gamemaster and Trial Gamemaster carry Manage Threads/.test(bot) &&
     /SEAT_RULE_STAFF = \('Owner', 'Co-Owner',/.test(bot) && /'Trial Gamemaster'/.test(bot) &&
     /def seat_refusal\(kind, who, guild\):/.test(bot) &&
-    /LEADERSHIP_KINDS = \('jarl', 'faction'\)/.test(bot) &&
+    /LEADERSHIP_KINDS = \('highking', 'jarl', 'faction'\)/.test(bot) &&
     /def is_staff\(who\):/.test(bot) &&
     /The one gate on \/close, the Close ticket button/.test(bot));
 

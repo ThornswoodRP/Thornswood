@@ -165,10 +165,13 @@ for catname, specs in B.PLAN:
 
 # Patrick, 16 Nov 2026: "keep those avaialble but than lock the #apply
 # channels untill they accept the rules and get the #member role".
+# #announcements is read by everybody too since Patrick opened it on 28 Nov
+# 2026, when he renamed #updates to it, and #updates, the release channel,
+# since his q-layout-updates-open, A, on 29 Nov.
 GATE = ['Start Here', '#rules', '#welcome-travelers', '#general-chat',
-        '#travelers-questions']
+        '#travelers-questions', '#announcements', '#updates']
 MEMBERS_READ = ['Information', 'Roleplay Guide', '#welcome', '#start-here', '#disboard',
-                '#news', '#updates', '#faq', '#game-rules', '#lore', '#factions',
+                '#faq', '#game-rules', '#lore', '#factions',
                 'Tickets', 'Applications', '#get-help', '#report-someone',
                 '#apply-to-playtest', '#apply-for-a-seat', '#apply-for-staff']
 BEHIND = ['#media', '#choose-your-hold', '#suggestions']
@@ -251,7 +254,7 @@ for p in DESKS:
             got.send_messages_in_threads and not got.send_messages
             and not got.create_private_threads and not got.create_public_threads)
 yes('a channel that is not a desk still takes thread writing away from its readers',
-    not resolve(everyone, member, places['#news']).send_messages_in_threads)
+    not resolve(everyone, member, places['#updates']).send_messages_in_threads)
 for p in BEHIND:
     yes('a Member still does not see %s, which is Playtester\'s' % p,
         not resolve(everyone, member, places[p]).view_channel)
