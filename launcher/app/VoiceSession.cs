@@ -828,13 +828,13 @@ namespace Thornswood
                 }
                 if (t == "peers")
                 {
-                    JsonElement ice, peers;
-                    if (m.TryGetProperty("iceServers", out ice)) TakeIce(ice);
                     // forward is read once when the service starts and is on
                     // every roster it sends, so it holds for this connection
                     // (#4665): a change is a restart, and a new connection.
                     forward = Truthy(m, "forward");
                     audioTo = forward ? ws : null;
+                    JsonElement ice, peers;
+                    if (m.TryGetProperty("iceServers", out ice)) TakeIce(ice);
                     OnPeers(m.TryGetProperty("peers", out peers) && peers.ValueKind == JsonValueKind.Array ? peers : default(JsonElement));
                     return;
                 }

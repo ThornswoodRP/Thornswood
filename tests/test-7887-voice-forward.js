@@ -133,6 +133,7 @@ main().then(() => {
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 }, (e) => {
-  console.log('FAIL  ' + (e && e.stack || e));
+  // Indented under its FAIL line, so the stack reads as part of it (test-5660).
+  console.log('FAIL  the run threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   process.exitCode = 1;
 });
