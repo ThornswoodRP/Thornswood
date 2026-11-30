@@ -29151,6 +29151,8 @@ module.exports = {
       dests: dests,
       arrivals: arrivals,
       pack: pack,
+      // Who a letter or a parcel may be for (#4834): the profile id the pick sends, and the name it shows.
+      letterTo: here ? letterAddressees(actorId) : [],
       parcelPayMin: PARCEL_PAY_MIN
     };
   }
@@ -30027,14 +30029,49 @@ module.exports = {
   }
 
   /*
-    The letter's name against a character's. The whole name, or its first
-    words, so 'Lydia' reaches Lydia Stormblade and 'Ly' reaches nobody.
+    A LETTER IS FOR ONE CHARACTER (#4834). Patrick, 30 Nov: a sealed letter
+    goes to one chosen character, delivery to anybody else is refused, and
+    the courier is paid only for the right delivery. A name could not do
+    that: two characters can carry the same name, and a letter for Lydia
+    went to any Lydia, who read the sealed words while the courier was paid.
+    So the sender picks the character the way a Jarl picks an office
+    holder, by its profile id, and the letter keeps that id (toPid) beside
+    the name it had then (to), which is what the wall says.
+
+    The pick is from the sender's friends (#7476): the characters whose
+    names they know. A list of everybody in the world would tell a
+    stranger's name, and a name nobody knows is not one to write on a
+    letter. A friend who is not in the world can be written to; the courier
+    finds them when they are.
   */
-  function nameIs(to, name) {
-    var a = String(to || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    var b = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    if (!a || !b) { return false; }
-    return b === a || b.indexOf(a + ' ') === 0;
+  function letterAddressee(actorId, pid) {
+    var soc = g.__thornswoodSocial;
+    if (!soc || !soc.read || !Number.isSafeInteger(pid) || pid < 1) { return null; }
+    var s = null;
+    try { s = soc.read(actorId); } catch (e) { s = null; }
+    var row = s && s.friends && Object.prototype.hasOwnProperty.call(s.friends, String(pid)) ? s.friends[String(pid)] : null;
+    if (!row) { return null; }
+    // Their name now when they are in the world (#1695): a friend on a new character keeps the profile.
+    var a = soc.actorForProfile ? soc.actorForProfile(pid) : 0;
+    var name = a ? soc.nameOfPerson(a) : String((row && row.name) || '');
+    name = name.trim().slice(0, 60);
+    return name ? { pid: pid, name: name } : null;
+  }
+
+  /* Who a letter on this board may be for, for the panel's pick: the sender's friends, by name. */
+  function letterAddressees(actorId) {
+    var soc = g.__thornswoodSocial;
+    var s = null;
+    try { s = soc && soc.read ? soc.read(actorId) : null; } catch (e) { s = null; }
+    var out = [];
+    if (!s || !s.friends) { return out; }
+    for (var k in s.friends) {
+      if (!Object.prototype.hasOwnProperty.call(s.friends, k)) { continue; }
+      var who = letterAddressee(actorId, Number(k));
+      if (who) { out.push(who); }
+    }
+    out.sort(function (x, y) { return x.name < y.name ? -1 : x.name > y.name ? 1 : x.pid - y.pid; });
+    return out;
   }
 
   /*
@@ -30791,49 +30828,32 @@ module.exports = {
   /*
     ------------------------------------------------------------- a letter
 
-        /letter Lydia Meet me at the Drunken Huntsman at dusk.
-        /letter "Lydia Stormblade" Meet me at the Drunken Huntsman at dusk.
-
-    NOBODY TYPES THESE (#1595). Patrick, 4 Oct: nothing people do is a chat
-    command. The current board panel sends /letter-post-v1 with separate encoded
-    strings. These older forms remain compatible; no public help names them.
+    NOBODY TYPES THIS (#1595). Patrick, 4 Oct: nothing people do is a chat
+    command. Write a letter on the board panel sends the private submission
+    (submitBoard) with the profile id of the character it is for, picked
+    from the sender's friends (letterAddressee, #4834), and the words.
 
     #1374, as docs/systems/noticeboards.md has it. A letter is a job with a
     named person at the other end, written standing at the board. The words
     are up to 300 characters, the same cap as /ooc; a longer one is refused
     before any gold is taken rather than cut, because the sender paid for the
-    whole letter. The name is one word, or several in double quotes.
+    whole letter.
 
     THE WORDS ARE SEALED. Only deliver hands them to anybody. The wall, the
     panels, Your jobs and the taking line say who it is for and from whom, and
     the log does not record them either.
   */
-  // Two encoded strings keep quotes and spaces out of the legacy word parser.
-  // This verb is intentionally unknown to a server that still strips names.
-  function postLetterV1(parts, actorId, profileId, toProfile) {
-    var to, words;
-    if (!Array.isArray(parts) || parts.length !== 3 || typeof parts[1] !== 'string' ||
-        typeof parts[2] !== 'string' || parts[1].length > 540 || parts[2].length > 2700) {
-      toProfile(profileId, 'That letter request is invalid. Nothing was posted or taken.'); return true;
-    }
-    try { to = decodeURIComponent(parts[1]); words = decodeURIComponent(parts[2]); }
-    catch (eLetter) {
-      toProfile(profileId, 'That letter request has invalid text. Nothing was posted or taken.'); return true;
-    }
-    // Same unsafe characters as character names; quotes and valid spaces stay.
-    // Do not run a rename normalizer or change the existing name-match policy.
-    if (!validLetterText(to, words)) {
-      toProfile(profileId, 'That letter request is invalid or too long. Nothing was posted or taken.'); return true;
-    }
-    return postLetter(parts, actorId, profileId, toProfile, {to:to,words:words});
+  // The character a letter or a parcel is for: a profile id, as the panel's pick sends it (#4834).
+  function letterToPid(to) {
+    if (typeof to !== 'string' || !/^[1-9][0-9]{0,15}$/.test(to)) { return 0; }
+    var pid = Number(to);
+    return Number.isSafeInteger(pid) ? pid : 0;
   }
 
-  function validLetterText(to, words) {
-    if (typeof to !== 'string' || typeof words !== 'string' || !to.trim() || to.length > 60 ||
-        /[\p{C}\p{Zl}\p{Zp}<>]/u.test(to) || !words.trim() || words.length > LETTER_CHARS) return false;
-    // JSON can carry an escaped lone surrogate that the older URI decoder
-    // rejected. Keep both private entry points on that same text boundary.
-    try { encodeURIComponent(to); encodeURIComponent(words); return true; }
+  function validLetterWords(words) {
+    if (typeof words !== 'string' || !words.trim() || words.length > LETTER_CHARS) return false;
+    // JSON can carry an escaped lone surrogate. Keep the words on that text boundary.
+    try { encodeURIComponent(words); return true; }
     catch (e) { return false; }
   }
 
@@ -30865,7 +30885,7 @@ module.exports = {
         typeof payload[1] !== 'string' || !/^[0-9a-f]{32}$/.test(payload[1]) ||
         typeof payload[2] !== 'string' || LEDGER_HOLDS.indexOf(payload[2]) < 0 ||
         payload.slice(4).some(function (field) { return typeof field !== 'string'; }) ||
-        ((kind === 'letter' || kind === 'parcel') && !validLetterText(payload[4], payload[5]))) {
+        ((kind === 'letter' || kind === 'parcel') && (!letterToPid(payload[4]) || !validLetterWords(payload[5])))) {
       toProfile(profileId, 'That board submission is invalid. Nothing was posted or taken.'); return true;
     }
     if (!boardOwnerMatches(actorId, profileId, payload[3])) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
@@ -30879,44 +30899,34 @@ module.exports = {
     }
     var meta = { version: 1, id: payload[1], kind: kind, actorDesc: desc };
     var expectedOwner = payload[3].slice();
-    if (kind === 'letter') return postLetter([], actorId, profileId, toProfile,
-      { to: payload[4], words: payload[5], hold: payload[2], submission: meta, expectedOwner: expectedOwner });
+    if (kind === 'letter') return postLetter(actorId, profileId, toProfile,
+      { to: letterToPid(payload[4]), words: payload[5], hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     if (kind === 'parcel') return postParcel(actorId, profileId, toProfile,
-      { to: payload[4], words: payload[5], pay: payload[6], slot: payload[7], baseId: payload[8], count: payload[9],
+      { to: letterToPid(payload[4]), words: payload[5], pay: payload[6], slot: payload[7], baseId: payload[8], count: payload[9],
         hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     // Match the old /haul word boundary, including its whitespace joining.
     var parts = ['/haul', payload[4], payload[5]].concat(payload[6].trim().split(/\s+/));
     return postHaul(parts, actorId, profileId, toProfile, { hold: payload[2], submission: meta, expectedOwner: expectedOwner });
   }
 
-  function postLetter(parts, actorId, profileId, toProfile, written) {
-    var submission = written && written.submission ? written : null;
-    if (submission && !boardOwnerMatches(actorId, profileId, submission.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
+  function postLetter(actorId, profileId, toProfile, written) {
+    if (!boardOwnerMatches(actorId, profileId, written.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
     var hold = boardHere(actorId);
-    if (submission && !boardOwnerMatches(actorId, profileId, submission.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
+    if (!boardOwnerMatches(actorId, profileId, written.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
     if (!hold) {
       toProfile(profileId, 'Stand at a hold\'s notice board to write a letter there.');
       return true;
     }
-    if (written && written.hold !== undefined && written.hold !== hold) {
+    if (written.hold !== hold) {
       toProfile(profileId, 'You are at a different notice board. Nothing was posted or taken.'); return true;
     }
-    var rest = (parts && parts.length > 1) ? parts.slice(1).join(' ').trim() : '';
-    var to = '', words = '';
-    if (written) { to = written.to; words = written.words; }
-    else if (rest.charAt(0) === '"') {
-      var shut = rest.indexOf('"', 1);
-      if (shut > 1) { to = rest.slice(1, shut).trim(); words = rest.slice(shut + 1).trim(); }
-    } else {
-      var gap = rest.indexOf(' ');
-      to = gap < 0 ? rest : rest.slice(0, gap);
-      words = gap < 0 ? '' : rest.slice(gap + 1).trim();
-    }
-    if (!to) {
-      toProfile(profileId, 'Say who the letter is for.');
+    var addressee = letterAddressee(actorId, written.to);
+    if (!addressee) {
+      toProfile(profileId, 'Pick who the letter is for from your friends. Nothing was posted or taken.');
       return true;
     }
-    if (!words) {
+    var to = addressee.name, words = written.words;
+    if (!words || !words.trim()) {
       toProfile(profileId, 'Say what the letter says.');
       return true;
     }
@@ -30932,11 +30942,11 @@ module.exports = {
       if (ap && ap.name) { who = String(ap.name); }
     } catch (e) { }
     var made = { by: profileId, name: who, text: words, at: Date.now(),
-                 job: true, letter: true, to: to, pay: LETTER_PAY, taken: 0 };
-    if (written && written.submission) made.boardSubmission = written.submission;
+                 job: true, letter: true, to: to, toPid: addressee.pid, pay: LETTER_PAY, taken: 0 };
+    if (written.submission) made.boardSubmission = written.submission;
     // On the board only once the pack's take is saved (#4901): landLetter.
-    var postingCut = goldCut(cost, 'A letter costs ' + cost + ' gold and you do not have it.');
-    if (submission) postingCut = boardSubmissionCut(actorId, profileId, submission, postingCut);
+    var postingCut = boardSubmissionCut(actorId, profileId, written,
+                                        goldCut(cost, 'A letter costs ' + cost + ' gold and you do not have it.'));
     var r = packs.begin(actorId, postingCut,
                         'letter', { hold: hold, made: made, cost: cost });
     toProfile(profileId, r.why || r.line ||
@@ -30997,6 +31007,11 @@ module.exports = {
     if (written.hold !== hold) {
       toProfile(profileId, 'You are at a different notice board. Nothing was posted or taken.'); return true;
     }
+    var addressee = letterAddressee(actorId, written.to);
+    if (!addressee) {
+      toProfile(profileId, 'Pick who the parcel is for from your friends. Nothing was posted or taken.');
+      return true;
+    }
     var pay = /^\d+$/.test(written.pay) ? Number(written.pay) : 0;
     if (!Number.isSafeInteger(pay) || pay < PARCEL_PAY_MIN) {
       toProfile(profileId, 'A parcel\'s courier pay is a whole number of gold, ' + PARCEL_PAY_MIN +
@@ -31020,7 +31035,7 @@ module.exports = {
       return true;
     }
     var made = { by: profileId, name: characterName(actorId), text: written.words, at: Date.now(),
-                 job: true, letter: true, parcel: true, to: written.to, pay: pay, taken: 0 };
+                 job: true, letter: true, parcel: true, to: addressee.name, toPid: addressee.pid, pay: pay, taken: 0 };
     if (written.submission) made.boardSubmission = written.submission;
     var payFor = goldCut(cost, short);
     // On the board only once the pack's take is saved (#4901): landParcel.
@@ -31039,7 +31054,7 @@ module.exports = {
       return { entries: paid.entries, taken: [paid.taken[0], kept] };
     }), 'parcel', { hold: hold, made: made, cost: cost, pay: pay });
     toProfile(profileId, r.why || r.line ||
-      ('Your parcel for ' + written.to + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
+      ('Your parcel for ' + addressee.name + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
     if (r.line) { refreshPanel(actorId); }
     return true;
   }
@@ -31180,12 +31195,14 @@ module.exports = {
     but nothing a person reads names /deliver.
 
     Every letter the courier carries for that person goes over at once,
-    within the trade reach. The name is what is checked and nothing else: the
-    server does not judge what a letter says, and a wrong person is refused
-    with the letter still in the courier's hands. The person it is for is told
-    the words, who wrote them and who brought them. The courier is paid each
-    letter's held 15 out of the ledger it was counted on, and the letter comes
-    off the wall the way a take down does, keeping its number.
+    within the trade reach. Who they are is what is checked and nothing
+    else: the character the sender picked (toPid, #4834), by profile id, so
+    somebody else with the same name is refused like anybody else, with the
+    letter still in the courier's hands, and the courier is paid nothing for
+    it. The server does not judge what a letter says. The person it is for
+    is told the words, who wrote them and who brought them. The courier is
+    paid each letter's held 15 out of the ledger it was counted on, and the
+    letter comes off the wall the way a take down does, keeping its number.
   */
   function deliver(parts, actorId, profileId, toProfile) {
     var carried = [];
@@ -31234,11 +31251,15 @@ module.exports = {
     var mine = [];
     var fors = [];
     for (var k = 0; k < carried.length; k++) {
-      if (nameIs(carried[k].n.to, theirName)) { mine.push(carried[k]); }
-      else if (fors.indexOf(carried[k].n.to) === -1) { fors.push(carried[k].n.to); }
+      var forPid = Number(carried[k].n.toPid) || 0;
+      if (forPid && forPid === theirPid) { mine.push(carried[k]); }
+      else if (fors.indexOf(carried[k].n.to || 'somebody') === -1) { fors.push(carried[k].n.to || 'somebody'); }
     }
     if (!mine.length) {
-      toProfile(profileId, 'That is ' + theirName + '. What you carry is for ' + fors.join(', ') + '.');
+      // Their name only if the courier knows it (#7476): a refusal is not a way to learn a stranger's.
+      var seen = soc.nameInLine ? soc.nameInLine(actorId, them, true) : 'They';
+      toProfile(profileId, seen + (seen === 'They' ? ' are' : ' is') + ' not who it is for. What you carry is for ' +
+                fors.join(', ') + '. Nothing was handed over.');
       return true;
     }
     var courier = soc.nameOfPerson(actorId);
@@ -31304,8 +31325,9 @@ module.exports = {
     what is paid.
 
     One pass over every board, so the near list asks once a tick rather than
-    once for every two people standing together. carries matches the names
-    the way deliver does, with nameIs.
+    once for every two people standing together. carries matches the
+    character the way deliver does, by the profile id the sender picked
+    (#4834).
   */
   function lettersCarried() {
     var byCourier = {};
@@ -31314,18 +31336,16 @@ module.exports = {
       var list = notices[h] || [];
       for (var i = 0; i < list.length; i++) {
         var n = list[i];
-        if (!n || !n.letter || n.down || !n.taken) { continue; }
+        if (!n || !n.letter || n.down || !n.taken || !(Number(n.toPid) > 0)) { continue; }
         var who = String(Number(n.taken));
-        (byCourier[who] = byCourier[who] || []).push(n.to);
+        (byCourier[who] = byCourier[who] || []).push(Number(n.toPid));
       }
     }
     return {
-      carries: function (courierPid, name) {
+      carries: function (courierPid, theirPid) {
         var key = String(Number(courierPid));
         var tos = Object.prototype.hasOwnProperty.call(byCourier, key) ? byCourier[key] : null;
-        if (!tos) { return false; }
-        for (var k = 0; k < tos.length; k++) { if (nameIs(tos[k], name)) { return true; } }
-        return false;
+        return !!tos && Number(theirPid) > 0 && tos.indexOf(Number(theirPid)) !== -1;
       }
     };
   }
@@ -32275,8 +32295,6 @@ module.exports = {
     if (word === '/take') { return take(parts, actorId, profileId, toProfile); }
     if (word === '/dropjob') { return dropJob(parts, actorId, profileId, toProfile); }
     if (word === '/unpin') { return unpin(parts, actorId, profileId, toProfile); }
-    if (word === '/letter-post-v1') { return postLetterV1(parts, actorId, profileId, toProfile); }
-    if (word === '/letter') { return postLetter(parts, actorId, profileId, toProfile); }
     if (word === '/deliver') { return deliver(parts, actorId, profileId, toProfile); }
     if (word === '/haul') { return haulCmd(parts, actorId, profileId, toProfile); }
     return false;
@@ -33295,6 +33313,8 @@ module.exports = {
           touched = true;
         }
         if (mine(n.deliveredTo)) { n.deliveredTo = 0; touched = true; }
+        // A letter for this character is for nobody now: the profile comes back as a new character (#4834).
+        if (mine(n.toPid)) { n.toPid = 0; touched = true; }
         if (mine(n.downBy)) { n.downBy = 0; touched = true; }
         if (mine(n.doneBy)) { n.doneBy = 0; touched = true; }
         if (touched) { c.lines++; reg = true; }
@@ -41978,7 +41998,7 @@ return module.exports;
         word === '/board' || word === '/take' ||
         word === '/haul' || word === '/world' ||
         word === '/storage' || word === '/storagelook' || word === '/giveup' ||
-        word === '/letter-post-v1' || word === '/letter' || word === '/deliver' ||
+        word === '/deliver' ||
         word === '/dropjob' || word === '/unpin') {
       if (!actorId) {
         toProfile(profileId, 'The server cannot find your character right now. Give it a moment and try again.');
@@ -48249,10 +48269,10 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // post sends /notice and /job with a title and a body, and Pay
                // the reward sends /job done (#2554).
                '/notice', '/job', '/board', '/take', '/dropjob', '/unpin',
-               // A letter (#1595): Write a letter on the board panel sends
-               // /letter, and the look prompt's Hand over the letter sends
-               // /deliver. Never typed, and not in PLAYER_WORDS either.
-               '/letter-post-v1', '/letter', '/deliver',
+               // A letter (#1595): the look prompt's Hand over the letter
+               // sends /deliver. Never typed, and not in PLAYER_WORDS either.
+               // Write a letter goes through /board-submit-v1 (#4834).
+               '/deliver',
                // The company's terms card on the Office page of K, for staff
                // (#512, #2695): propose, confirm and drop. Sent by the page,
                // never typed, and so NOT in PLAYER_WORDS.
@@ -63805,7 +63825,8 @@ module.exports = {
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }
         // d: you carry a letter for them, and the prompt offers to hand it over (#1595).
-        if (letters && letters.carries(me.pid, them.name)) { w[them.id.toString(16)].d = 1; }
+        // The character the letter is for, by profile, not by name (#4834).
+        if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
         // a: the halves this Master could take them on in (#1634).
         var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }
