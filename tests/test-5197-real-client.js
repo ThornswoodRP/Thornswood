@@ -1344,6 +1344,80 @@ foreach ($scan in @(1,23,36)) {
   yes('a face step that fails says where the reference is, how far off, and where the character stood for each side',
       /' units off, was under the crosshair from none of its sides: '/.test(PLUGIN) && /', stood at ' \+ Math\.round\(p\.getPositionX\(\)\)/.test(PLUGIN));
 }
+// A crop plot (#7472): the nearest reference of any base the step names,
+// within 4000 units, then a press on it watched: whether the game sent the
+// activation for that plot, whether it holds the plot picked, what is under
+// the crosshair and the pack's count of the produce.
+{
+  const steps = [
+    { do: 'face', what: 'crop', forms: ['bcf48:Skyrim.esm', '2493e:JKs Skyrim.esp'] },
+    { do: 'key', code: 18 },
+    { do: 'watch', what: 'activate', ms: 1000, form: '64b3f:Skyrim.esm', label: 'bring-in' },
+    { do: 'key', code: 18 },
+    { do: 'watch', what: 'activate', ms: 1000, form: '64b3f:Skyrim.esm', label: 'sow' },
+    { do: 'end' }];
+  const g = game({ steps: steps });
+  function crop(id, y, name) {
+    let picked = false;
+    return { getFormID: function () { return id; }, getBaseObject: function () { return { getName: function () { return name; } }; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return y; }, getPositionZ: function () { return 0; },
+      getAngleZ: function () { return 0; }, getWidth: function () { return 60; }, getLength: function () { return 60; }, getHeight: function () { return 40; },
+      isHarvested: function () { return picked; }, pick: function () { picked = true; } };
+  }
+  const near = crop(0xbcf48 + 0x100, 300, 'Cabbage'), far = crop(0x2493e + 0x100, 2000, 'Leek');
+  const asked = [];
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return id; } }; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) {
+    asked.push(['near', base.getFormID(), r]);
+    return base.getFormID() === 0xbcf48 ? near : base.getFormID() === 0x2493e ? far : null;
+  };
+  g.box.skyrimPlatform.Game.getFormEx = function (id) { return id === near.getFormID() ? near : null; };
+  g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  const at = { x: 0, y: 0 };
+  let held = 0, lookAway = false;
+  g.world.cell = cell;
+  Object.defineProperty(g.world, 'crosshair', { get: function () { return !lookAway && Math.hypot(at.x, at.y - 300) < 200 ? near : null; } });
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return 0; },
+    setPosition: function (x, y) { at.x = x; at.y = y; }, setAngle: function () {}, isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+    getItemCount: function (f) { return f && f.getFormID() === 0x64b3f ? held : -1; } };
+  function steps_() { return g.lines().filter(function (l) { return l.t === 'step'; }); }
+  for (let i = 0; i < 40 && steps_().length < 1; i++) { g.frame(100); }
+  const st = steps_();
+  yes('face crop takes the nearest of the named bases within 4000 units and stands before it',
+      st.length === 1 && st[0].ok === true && /before crop .*Cabbage/.test(st[0].note) &&
+      asked.some(function (a) { return a[0] === 'near' && a[1] === 0x2493e && a[2] === 4000; }));
+  // The first E: the game sends the press, the server hands the cabbage over
+  // and the plot is shown picked.
+  for (let i = 0; i < 5 && steps_().length < 2; i++) { g.frame(50); g.ack({ ok: true }); }
+  g.fire('activate', { target: near, caster: { getFormID: function () { return 0x14; } } });
+  held = 1; near.pick();
+  for (let i = 0; i < 40 && steps_().length < 3; i++) { g.frame(100); }
+  // The second E: nothing is sent and nothing is under the crosshair.
+  lookAway = true;
+  for (let i = 0; i < 5 && steps_().length < 4; i++) { g.frame(50); g.ack({ ok: true }); }
+  for (let i = 0; i < 40 && steps_().length < 5; i++) { g.frame(100); }
+  const w = g.lines().filter(function (l) { return l.t === 'watch'; });
+  yes('a press watch on a crop says the game sent the press, the plot is now held picked, and the produce reached the pack',
+      w.length >= 1 && w[0].what === 'activate' && w[0].did === true && w[0].value === 1 && w[0].harvested === true &&
+      w[0].onCrop === true && w[0].count === 1 && w[0].label === 'bring-in' && w[0].crop === near.getFormID().toString(16));
+  yes('  and the second watch counts only its own press: none sent, nothing under the crosshair',
+      w.length >= 2 && w[1].did === false && w[1].value === 0 && w[1].crosshair === '' && w[1].onCrop === false && w[1].harvested === true);
+  yes('  both watches pass, so the run goes on to the next crop',
+      steps_().length >= 5 && steps_().every(function (s) { return s.ok === true; }));
+}
+{
+  const g = game({ steps: [{ do: 'watch', what: 'activate', ms: 100 }, { do: 'end' }] });
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  g.world.cell = cell;
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; }, getItemCount: function () { return 0; } };
+  g.box.skyrimPlatform.ObjectReference = { from: function () { return null; } };
+  g.box.skyrimPlatform.Game.getFormEx = function () { return null; };
+  for (let i = 0; i < 10; i++) { g.frame(50); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('  a press watch with no crop faced fails, saying so', st.length && st[0].ok === false && /no face step stood before a crop/.test(st[0].note));
+}
 // A notice board is the server's reference, looked for around the
 // character (it may stand in the cell beside), not among the cell's own.
 {

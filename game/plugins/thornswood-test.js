@@ -38,6 +38,8 @@
 //   {"do":"wait","for":"crosshair","what":"bed"}
 //   {"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}  stand before that driver
 //   {"do":"wait","for":"crosshair","what":"driver"}
+//   {"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}  the nearest crop plot of those bases
+//   {"do":"watch","what":"activate","form":"64b3f:Skyrim.esm"}  was a press on it sent, is it picked
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
 // Any step may carry "task": <issue>; a failing one ends that test task and
@@ -149,6 +151,11 @@ let gearDone = null;       // { ok, note } once update has done it
 let stacksAsk = null;      // a stacks step's forms, for update to read
 let stacksDone = null;     // { ok, note } once update has read them
 const moves = [];          // { t, z, sprint, drawn } a frame, for watch steps
+let faceForms = [];        // a crop face step's bases, "<id>:<plugin>" (#7472)
+let facedCrop = 0;         // the crop plot a face step stood before, by form id
+const presses = [];        // { at, ref } activations this game sent, the character's own
+let cropAsk = null;        // a watch of a press on the crop: the form it counts in the pack
+let cropRead = null;       // { at, harvested, crosshair, onCrop, count } read on update
 function isBed(ref) {
   const T = globalThis.Thornswood;
   return !!(T && typeof T.isBedRef === 'function' && T.isBedRef(ref));
@@ -205,11 +212,31 @@ const FACE_KINDS = {
   // board (BOARD_BASE_DESC in the gamemode), stood in the open where it may
   // be in the cell beside the character's, so it is looked for around the
   // character rather than in its cell.
+  // A crop plot (#7472): the nearest placed reference, within 4000 units, of
+  // any of the bases the step names ("forms"), since a farm runs across the
+  // cell lines around the character.
+  crop: { find: function (pc) {
+    let best = null, bestD = Infinity;
+    faceForms.forEach(function (desc) {
+      const base = formOfDesc(desc);
+      const ref = base ? sp.Game.findClosestReferenceOfTypeFromRef(base, pc, 4000) : null;
+      if (!ref || (faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0)) { return; }
+      const d = Math.hypot(ref.getPositionX() - pc.getPositionX(), ref.getPositionY() - pc.getPositionY());
+      if (d < bestD) { bestD = d; best = ref; }
+    });
+    return best;
+  }, standOnRef: false, aim: function (h) { return h * 0.5; } },
   board: { find: function (pc) {
     const base = sp.Game.getFormFromFile(0x593b, 'Thornswood-Content.esp');
     return base ? sp.Game.findClosestReferenceOfTypeFromRef(base, pc, 4000) : null;
   }, standOnRef: false, aim: function (h) { return h * 0.5; } }
 };
+// A record by plugin, "<id>:<plugin>", or null when this load order has none.
+function formOfDesc(desc) {
+  const m = /^([0-9a-f]{1,8}):(.+\.es[mpl])$/i.exec(String(desc || ''));
+  if (!m) { return null; }
+  try { return sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]) || null; } catch (e) { return null; }
+}
 function faceStart(what) {
   const kind = FACE_KINDS[what];
   if (!kind) { return { ok: false, note: 'cannot face a ' + what }; }
@@ -282,6 +309,7 @@ function faceStep() {
     try { const r = sp.Game.getCurrentCrosshairRef(); on = r ? refName(r) : ''; } catch (e) { log('could not read the crosshair:', e); }
     if (on === f.name) {
       if (f.what === 'seat') { facedSeat = f.bed.getFormID() >>> 0; }
+      if (f.what === 'crop') { facedCrop = f.bed.getFormID() >>> 0; }
       faceTry = null;
       return { ok: true, note: 'before ' + f.what + ' ' + f.name + ' from its ' + f.spots[f.k].side + ', ' + f.beds + ' ' + f.what + '(s) in the cell, it was ' + f.off + ' units off' + (f.missed.length ? '; not from ' + f.missed.join(', ') : '') };
     }
@@ -490,9 +518,37 @@ sp.on('update', function () {
       if (moves.length > 2000) { moves.splice(0, moves.length - 2000); }
       if (gearAsk && !gearDone) { gearDone = gearStep(pc, gearAsk, lastUpdateAt); }
       if (stacksAsk && !stacksDone) { stacksDone = readStacks(pc, stacksAsk, lastUpdateAt); }
+      if (cropAsk) {
+        try { cropRead = readCrop(pc, cropAsk, lastUpdateAt); }
+        catch (e) { cropRead = { at: lastUpdateAt, error: String(e) }; }
+      }
     }
   } catch (e) { if (gearAsk && !gearDone) { gearDone = { ok: false, note: 'threw: ' + e }; } else { log('could not read how the character moves:', e); } }
 });
+
+// Presses on a crop plot (#7472). Farming answers a press on a plot it has
+// emptied: that press sows it. After a bring-in the server shows the plot
+// picked on this machine (showPicked), so a watch of a press says whether
+// this game still sent the activation for a picked crop, with what was under
+// the crosshair, whether the game holds the plot picked, and the pack's
+// count of the produce. Only a run that watches a press hooks it.
+if (steps.some(function (s) { return s && s.do === 'watch' && s.what === 'activate'; })) {
+  sp.on('activate', function (e) {
+    try {
+      if (!e || !e.target || !e.caster || e.caster.getFormID() !== 0x14) { return; }
+      presses.push({ at: Date.now(), ref: e.target.getFormID() >>> 0 });
+      if (presses.length > 64) { presses.shift(); }
+    } catch (err) { log('could not note a press:', err); }
+  });
+}
+function readCrop(pc, ask, now) {
+  const ref = facedCrop ? sp.ObjectReference.from(sp.Game.getFormEx(facedCrop)) : null;
+  const r = sp.Game.getCurrentCrosshairRef();
+  const form = ask.form ? formOfDesc(ask.form) : null;
+  return { at: now, harvested: ref ? !!ref.isHarvested() : null, crosshair: r ? refName(r) : '',
+    onCrop: !!(r && facedCrop && (r.getFormID() >>> 0) === facedCrop),
+    count: form ? pc.getItemCount(form) : null };
+}
 
 // Sitting down and getting up, the character's own only, as results lines:
 // whether somebody lay down in a bed is what #6712 asks.
@@ -784,6 +840,8 @@ function failTask() {
   gearDone = null;
   stacksAsk = null;
   stacksDone = null;
+  cropAsk = null;
+  cropRead = null;
 }
 function tasksNote() {
   return failedTasks.length ? 'test task(s) failed: ' + failedTasks.map(function (t) { return '#' + t; }).join(', ') : '';
@@ -989,6 +1047,30 @@ sp.on('tick', function () {
       // A measurement, not a check: what the character did from the start of
       // the step before (the key) for ms, written as a results line and
       // passed either way, so the steps after it still run.
+      if (s.what === 'activate') {
+        // A press on the crop the last face step stood before (#7472): read
+        // on update once the time is up, so the count and the crosshair are
+        // what the game holds then.
+        if (!cropAsk) { cropAsk = { form: String(s.form || '') }; cropRead = null; }
+        if (now - stepAt < (Number(s.ms) || 1500)) { return; }
+        if (!cropRead || cropRead.at < stepAt + (Number(s.ms) || 1500)) {
+          if (late) { cropAsk = null; fail('no update came in ' + limit + ' ms to read the crop'); }
+          return;
+        }
+        const read = cropRead;
+        cropAsk = null; cropRead = null;
+        if (!facedCrop) { fail('no face step stood before a crop'); return; }
+        const sent = presses.filter(function (p) { return p.at >= prevAt && p.ref === facedCrop; }).length;
+        write({ t: 'watch', what: 'activate', did: sent > 0, value: sent, crop: facedCrop.toString(16),
+          harvested: read.harvested, crosshair: read.crosshair || '', onCrop: !!read.onCrop,
+          count: read.count, form: String(s.form || ''), error: read.error || '', label: String(s.label || '') });
+        pass((s.label ? s.label + ': ' : '') + (sent ? 'the game sent ' + sent + ' press(es) on ' : 'the game sent no press on ') +
+          facedCrop.toString(16) + ', ' + (read.harvested ? 'held picked' : read.harvested === false ? 'held unpicked' : 'not readable') +
+          ', ' + (read.crosshair ? read.crosshair + (read.onCrop ? ' (the crop)' : '') : 'nothing') + ' under the crosshair' +
+          (read.count !== null && read.count !== undefined ? ', ' + read.count + ' of ' + s.form + ' in the pack' : '') +
+          (read.error ? ', read threw: ' + read.error : ''));
+        return;
+      }
       if (now - stepAt < (Number(s.ms) || 1500)) { return; }
       const seen = moves.filter(function (m) { return m.t >= prevAt; });
       let value, did;
@@ -1007,7 +1089,12 @@ sp.on('tick', function () {
       return;
     }
     case 'face': {
-      if (!faceAsked) { faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceOther = s.other === true; faceDone = null; return; }
+      if (!faceAsked) {
+        faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceOther = s.other === true; faceDone = null;
+        faceForms = Array.isArray(s.forms) ? s.forms.map(String) : [];
+        if (faceAsked === 'crop') { facedCrop = 0; }
+        return;
+      }
       if (faceDone) {
         const done = faceDone;
         faceAsked = ''; faceDone = null;
