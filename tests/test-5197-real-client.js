@@ -958,7 +958,7 @@ foreach ($scan in @(1,23,36)) {
   const faced = steps()[0];
   yes('face bed passes and names the nearest bed', !!faced && faced.ok && /before bed 103 "Bed" from its foot, 2 bed\(s\) in the cell, it was 300 units off/.test(faced.note));
   yes('  trying its sides nearest first, 45 units clear of its bounds', JSON.stringify(at.tried.slice(0, 2)) === JSON.stringify([[205, 0], [300, -145]]));
-  yes('  and says the side the crosshair did not find it from', /not from left \(nothing under the crosshair\)/.test(faced.note));
+  yes('  and says the side the crosshair did not find it from', /not from left \(nothing under the crosshair, stood at -?\d+,-?\d+,-?\d+ for -?\d+,-?\d+,-?\d+\)/.test(faced.note));
   yes('  turned to the bed (heading north from its foot), looking down at it, in first person', !!at.angle && Math.round(at.angle[2]) === 0 && at.angle[0] > 30 && at.angle[0] < 50 && firstPerson === 1);
   yes('  and the crosshair wait after it passes', steps().length >= 2 && steps()[1].ok && /bed 103/.test(steps()[1].note));
   const t0 = steps().length;
@@ -1335,6 +1335,91 @@ foreach ($scan in @(1,23,36)) {
       calls.length === 2 && calls[0][0] === pc && calls[0][1] === deed && calls[0][2] === 1 && calls[0][8] === 'Deed to Test A' && calls[1][8] === 'Deed to Test B');
   yes('  and reads the pack after the adds, writing both names',
       readAt === 2 && !!line && line.forms[0].entries[0].lists.length === 2 && line.forms[0].entries[0].lists[1].name === 'Deed to Test B' && line.added.length === 2);
+}
+// The world wait ends only once the Fader Menu has closed as well: the
+// shots between the loading screen closing and the fade ending were black.
+{
+  yes('the world is the world only once the Fader Menu has closed too',
+      /inWorld = !!cell && !openMenus\['Loading Menu'\] && !openMenus\['Main Menu'\] && !openMenus\['Fader Menu'\];/.test(PLUGIN));
+  yes('a face step that fails says where the reference is, how far off, and where the character stood for each side',
+      /' units off, was under the crosshair from none of its sides: '/.test(PLUGIN) && /', stood at ' \+ Math\.round\(p\.getPositionX\(\)\)/.test(PLUGIN));
+}
+// A notice board is the server's reference, looked for around the
+// character (it may stand in the cell beside), not among the cell's own.
+{
+  const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
+  const board = { getFormID: function () { return 0xff000123; }, getBaseObject: function () { return { getName: function () { return 'Notice Board'; } }; },
+    getPositionX: function () { return 0; }, getPositionY: function () { return 400; }, getPositionZ: function () { return 0; },
+    getAngleZ: function () { return 180; }, getWidth: function () { return 120; }, getLength: function () { return 20; }, getHeight: function () { return 150; } };
+  const asked = [];
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return 0x0600593b; } }; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) { asked.push([base.getFormID(), r]); return board; };
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  const at = { x: 0, y: 0 };
+  g.world.cell = cell;
+  Object.defineProperty(g.world, 'crosshair', { get: function () { return at.y > 400 ? board : null; } });
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return 0; },
+    setPosition: function (x, y) { at.x = x; at.y = y; }, setAngle: function () {} };
+  for (let i = 0; i < 40; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('face board looks for the content plugin\'s board within 4000 units of the character and stands before it',
+      asked.length === 2 && asked[0][0] === 0x593b && asked[0][1] === 'Thornswood-Content.esp' && asked[1][1] === 4000 &&
+      st.length && st[0].ok === true && /before board .*Notice Board/.test(st[0].note));
+}
+{
+  const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
+  g.box.skyrimPlatform.Game.getFormFromFile = function () { return { getFormID: function () { return 0x0600593b; } }; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function () { return null; };
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  g.world.cell = cell;
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; } };
+  for (let i = 0; i < 4; i++) { g.frame(16); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('  and fails, saying so, with no board within 4000 units', st.length && st[0].ok === false && /no board .*within 4000 units/.test(st[0].note));
+}
+{
+  yes('face forge takes furniture named for a forge', /forge: \{ types: \[40\], is: function \(r\) \{ const b = r\.getBaseObject\(\); return !!b && \/forge\/i\.test/.test(PLUGIN));
+}
+// The wipe news pictures: the Scan picture before Play, then a door, a
+// forge's recipes and a notice board's panel.
+{
+  const RUNNER = read(path.join('scripts', 'dev', 'Run-RealClient.ps1'));
+  yes('a steps file with scanShot has the runner press Diagnostics and Scan before Play, and shoot after the launcher\'s "Scan finished." line',
+      /\$scanShot = \(\$stepsJson\.PSObject\.Properties\.Name -contains 'scanShot'\)/.test(RUNNER) &&
+      /Invoke-LauncherButton \$win 'NavDiag'/.test(RUNNER) && /Invoke-LauncherButton \$win 'BtnScan'/.test(RUNNER) &&
+      /Scan finished\\\./.test(RUNNER) && /'launcher-scan\.png'/.test(RUNNER) && /Invoke-LauncherButton \$win 'NavPlay'/.test(RUNNER) &&
+      /if \(\$why\) \{ Say "No Scan picture: \$why" \}/.test(RUNNER));
+  const news = JSON.parse(read(path.join('tests', 'real-client', 'news-pictures.json')));
+  const faced = news.steps.filter(function (x) { return x.do === 'face'; }).map(function (x) { return x.what; });
+  const shots = news.steps.filter(function (x) { return x.do === 'shot'; }).map(function (x) { return x.name; });
+  yes('news-pictures.json asks for the Scan picture and faces a door, a forge and a board, shooting each',
+      news.scanShot === true && faced.indexOf('forge') >= 0 && faced.indexOf('board') >= 0 &&
+      ['news-door-prompt', 'news-forge-menu', 'news-forge-recipe-1', 'news-board-panel'].every(function (n) { return shots.indexOf(n) >= 0; }));
+}
+// A door is stood before within reach of its own spot, not 45 units clear
+// of its bounds: a mine's door with its rock frame put all four spots in the
+// cliff (#4549, 29 Nov).
+{
+  yes('a door is faced from 90 units off its own spot, not off its bounds',
+      /door: \{[^\n]*reach: 45 \}/.test(PLUGIN) && /const halfW = kind\.reach \|\| /.test(PLUGIN) && /halfL = kind\.reach \|\| /.test(PLUGIN));
+  yes('  and where the character stands is tried too when it is within reach',
+      /\.concat\(kind\.reach && Math\.hypot\(bx - px, by - py\) <= 2 \* \(kind\.reach \+ 45\) \? \[\{ side: 'where it stood', x: px, y: py \}\] : \[\]\)\.sort\(/.test(PLUGIN));
+}
+// The second spell of mining needs a seam the first did not empty: a face
+// step with "other" passes over every reference a face step stood before.
+{
+  yes('face with other passes over the references earlier face steps stood before, and records each it stands before',
+      /if \(faceOther && facedIds\.indexOf\(ref\.getFormID\(\) >>> 0\) >= 0\) \{ continue; \}/.test(PLUGIN) &&
+      /facedIds\.push\(best\.getFormID\(\) >>> 0\);/.test(PLUGIN) && /faceOther = s\.other === true;/.test(PLUGIN));
+  const mining = JSON.parse(read(path.join('tests', 'real-client', 'mining.json'))).steps;
+  const faces = mining.filter(function (x) { return x.do === 'face' && x.what === 'vein'; });
+  const firstVein = mining.findIndex(function (x) { return x.do === 'face' && x.what === 'vein'; });
+  const presses = mining.map(function (x, i) { return i > firstVein && x.do === 'key' && x.code === 18 && x.task === 4549 ? i : -1; }).filter(function (i) { return i >= 0; });
+  yes('mining.json: two seams, the second asked for as another, each spell left 90 s to end by itself',
+      faces.length === 2 && !faces[0].other && faces[1].other === true && presses.length === 2 &&
+      presses.every(function (i) { const n = mining[i + 1]; return n && n.do === 'wait' && n.for === 'time' && n.ms >= 90000; }));
+  const ups = mining.filter(function (x) { return x.do === 'unequip' || (x.do === 'equip' && !x.draw && !x.give); });
+  yes('  and after each, unequip, equip, unequip', ups.map(function (x) { return x.do; }).join(',') === 'unequip,equip,unequip,equip,unequip,equip,unequip');
 }
 {
   const g = game({ steps: [{ do: 'equip', form: '0E3C16', draw: true, timeout: 500, task: 1 }, { do: 'end' }] });

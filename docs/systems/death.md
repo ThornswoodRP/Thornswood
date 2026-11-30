@@ -35,8 +35,9 @@ break, a crooked heal and a disease you already had come with you: the
 temple did not set a bone or cure a fever. See [Injury](injury.md) and
 [Disease](disease.md).
 
-The same towns you can choose at creation are the towns a wake can
-land in. See [Creation](creation.md).
+A wake lands at a door, not in a town you chose: the nine towns you
+can choose at [Creation](creation.md) are on the mainland, and a death
+on Solstheim wakes in Raven Rock, which is not one of them.
 
 ## While you are down
 

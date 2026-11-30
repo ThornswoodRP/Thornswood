@@ -254,7 +254,7 @@ scripts\vps\Lock-VpsFolders.ps1 3
 scripts\vps\Prove-SecretOffCommandLines.ps1 2
 scripts\vps\Send-Secret.ps1 1
 scripts\vps\vps-freeze.ps1 1
-scripts\vps\vps-load.ps1 2
+scripts\vps\vps-load.ps1 1
 scripts\vps\vps-nightly-backup.ps1 2
 scripts\vps\vps-restore-services.ps1 1
 scripts\vps\Vps.ps1 1

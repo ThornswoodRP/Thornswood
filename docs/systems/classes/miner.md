@@ -20,20 +20,22 @@ Every name, and how many names and veins the current build holds:
 | Gold | Expert | 76 | 1, and a chance of one more |
 | Malachite | Expert | 7 | 1, and a chance of one more |
 | Moonstone | Expert | 76 | 1, and a chance of one more |
-| Amethyst | Master | One place | 1, and a chance of one more |
-| Ebony | Master | One place | 1, and a chance of one more |
-| Emerald | Master | One place | 1, and a chance of one more |
-| Ruby | Master | One place | 1, and a chance of one more |
-| Sapphire | Master | One place | 1, and a chance of one more |
-| Stalhrim | Master | One place | 1, and a chance of one more |
-| Heart stone | Master | One place | 1, and a chance of one more |
+| Amethyst | Master | One place | 1, with no extra |
+| Ebony | Master | One place | 1, with no extra |
+| Emerald | Master | One place | 1, with no extra |
+| Ruby | Master | One place | 1, with no extra |
+| Sapphire | Master | One place | 1, with no extra |
+| Stalhrim | Master | One place | 1, with no extra |
+| Heart stone | Master | One place | 1, with no extra |
 
 A rank below the row cannot work that seam. The swing, when it is
 allowed, takes 1 ore of that seam. It is one piece of work, not one
 per piece of ore.
 
-Each rank above novice spends less rest on the swing, and has a
-higher chance that the same swing also drops one extra ore. The extra
+Each rank above novice spends less rest on the swing, and, at a
+common seam, has a higher chance that the same swing also drops one
+extra ore. A swing at a rare seam's one place gives 1 and never an
+extra. The extra
 can be a different metal. The rest costs are the ones on
 [Professions](../professions.md): 1.5, 1.2, 0.9, 0.6. A further cut
 was not named.
@@ -83,8 +85,10 @@ The seam comes back for everybody at once, not per person.
 Clicking again while the pick is still in the air is not a second
 swing. Nothing is said. The ore is not given twice.
 
-Smelting the ore into an ingot is anybody's work, at a forge, and the
-forge burns a charcoal. See [Smith](../professions/smith.md).
+Smelting the ore into an ingot is smith work, not the miner's. Each
+ingot is a novice Platewright row, which an Edgewright also works as
+the sister half, at a forge, and the forge burns a charcoal. See
+[Smith](../professions/smith.md).
 
 ## The one place
 
@@ -102,8 +106,10 @@ ground, stays shut.
 | Emerald | Kolbjorn Barrow |
 | Amethyst | Highpoint Tower |
 
-A guild trader gives the scarce quest that opens it. Nothing else
-opens it. The place holds the count on [Custom quests](../quests.md),
+The scarce quest opens it, from one specialist each
+([appointed specialists](../merchant-legacy-offers.md)): the Solstheim
+Smith offers the ebony, stalhrim and heart stone quests, and the
+Solstheim Enchanter offers the gem quest. Nothing else opens it. The place holds the count on [Custom quests](../quests.md),
 across all of its veins of that seam. Once you turn the quest in, the
 place is shut to you until that quest's cooldown ends. The cooldown
 is kept by the server and it is yours: another person holding the
@@ -157,7 +163,8 @@ building in the table under The one place, by that building's cell in
 shut. A scarce quest is the only way in, and its cooldown starts at
 the turn-in. A swing at a scarce place gives 1, without the chance of
 one more. The open quest, what it has drawn, and the cooldown are
-kept on the character, so a restart of the server keeps them. No
-trader offers the quest in the game yet, so every rare vein still
-answers shut in play. The table in [lists/miner.md](../lists/miner.md)
+kept on the character, so a restart of the server keeps them. The
+trader panel offers all four miner quests, ebony, a chosen gem,
+stalhrim and heart stone, each at its appointed specialist, as
+[Custom quests](../quests.md) says. The table in [lists/miner.md](../lists/miner.md)
 is that server book. The numbers on this page are the plan.

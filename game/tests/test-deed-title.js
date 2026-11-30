@@ -113,6 +113,8 @@ if (block !== null) {
     yes('S1 carrying the deed to the door takes the property',
         r.claim && r.claim.by === BOB);
     yes('S1 and the new holder is named on the claim', r.claim.name === 'Bob');
+    yes('S1 and the building keeps its upkeep time, so a deed does not mend it (#4564)',
+        r.claim.upkeep && r.claim.upkeep.until === 1 + 7 * 86400000);
     yes('S1 and they are told it is theirs',
         r.said.length > 0 && r.said[0].indexOf('It is yours now') !== -1);
     yes('S1 and told whose it was, because that is the story',

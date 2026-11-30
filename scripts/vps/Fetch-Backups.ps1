@@ -22,6 +22,12 @@
   it would otherwise. The passphrase is the thing to keep carefully, and it is
   not in here.
 
+  ONLY THE ENCRYPTED ONES (#4841). A thornswood-<stamp>.zip with no .enc on
+  the VPS, such as the nightly's -Plain copy, has no signature, so nothing
+  could say it had not been changed. It is named on the VPS list as not
+  encrypted and is not brought down, kept, counted among the newest seven, or
+  told to the box as the newest copy.
+
   WHERE THEY LAND: local\backups in the repository (Where.ps1 Backups), or
   the folder -To names. Until 5 October it was Downloads\Thornswood-Backups;
   Patrick's rule that day is that Thornswood work on One lives only in the
@@ -127,7 +133,7 @@ function Set-Aside($path) {
 function Prune {
   if ($KeepDays -le 0) { return }
   $mine = @(Get-ChildItem -LiteralPath $To -File -EA SilentlyContinue |
-            Where-Object { $_.Name -match '^thornswood-(\d{8})-(\d{6})\.zip(\.enc)?$' } |
+            Where-Object { $_.Name -match '^thornswood-(\d{8})-(\d{6})\.zip\.enc$' } |
             Sort-Object Name -Descending)
   $cut = (Get-Date).Date.AddDays(-$KeepDays)
   $dropped = 0
@@ -183,7 +189,7 @@ $script:pruneFailed = 0
 # written, so nothing else ever reaches the command line.
 function Send-OffBoxMark {
   $newest = @(Get-ChildItem -LiteralPath $To -File -EA SilentlyContinue |
-              Where-Object { $_.Name -match '^thornswood-\d{8}-\d{6}\.zip(\.enc)?$' } |
+              Where-Object { $_.Name -match '^thornswood-\d{8}-\d{6}\.zip\.enc$' } |
               Sort-Object Name -Descending | Select-Object -First 1)
   if (-not $newest.Count) { Say '  the box was not told of a copy: there is none here' 'Yellow'; return }
   $name = $newest[0].Name
@@ -295,11 +301,14 @@ Head 'On the VPS'
 $onBox = @()
 foreach ($line in $listing) {
   $s = "$line".Trim()
-  if ($s -match '^(thornswood-\d{8}-\d{6}\.zip(?:\.enc)?)\|(\d+)$') {
+  if ($s -match '^(thornswood-\d{8}-\d{6}\.zip\.enc)\|(\d+)$') {
     $onBox += [pscustomobject]@{ Name = $Matches[1]; Length = [long]$Matches[2] }
+  } elseif ($s -match '^(thornswood-\d{8}-\d{6}\.zip)\|\d+$') {
+    # No .enc, so no signature: not a backup this can vouch for (#4841).
+    Say ("  NOT ENCRYPTED  {0}  has no signature, so it is not brought down or counted" -f $Matches[1]) 'Yellow'
   } elseif ($s) { Say "  $s" 'DarkGray' }
 }
-if (-not $onBox.Count) { Die "No backups on the VPS at $Remote. Has Install-Backup.ps1 been run, and has the task fired yet?" }
+if (-not $onBox.Count) { Die "No encrypted backups on the VPS at $Remote. Has Install-Backup.ps1 been run, and has the task fired yet?" }
 Say ("  {0} backup(s)" -f $onBox.Count)
 
 $want = @()
