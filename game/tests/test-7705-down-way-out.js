@@ -279,18 +279,6 @@ if (HURT_SRC && DYING_SRC) {
     yes('S3 nothing left to heal: nothing written, nothing said', again.ok === true && again.did.length === 0);
   }
 
-  // ------------------------------------------------- the crawl's pace --
-  {
-    const r = rig();
-    r.actor(ME, { pid: 7, health: 0.3 });
-    r.hitToNothing(ME, 0);
-    const down = r.H.forNeeds(ME).add;
-    yes('R1 down is a crawl: SpeedMult down by DOWN.crawl', !!r.H.DOWN.crawl && down.speedMult === r.H.DOWN.crawl.speedMult &&
-      down.speedMult <= -50);
-    r.H.standUp(ME, 'a test');
-    yes('R1 ...and up, the pace comes back', !r.H.forNeeds(ME).add.speedMult);
-  }
-
   // ---------------------------------------------- their own machine --
   const script = (r0 => (r0.made.thornswoodDown && r0.made.thornswoodDown.updateOwner) || '')(rig());
   function client(storage) {
@@ -308,13 +296,12 @@ if (HURT_SRC && DYING_SRC) {
       },
       Debug: { sendAnimationEvent: function (who, e) { log.push('anim ' + e); if (e === 'SneakStop') { pc.sneaking = false; } if (e === 'SprintStop') { pc.sprinting = false; } } }
     };
-    const pc = { cell: 1, sneaking: false, sprinting: false,
-                 getParentCell: function () { return { getFormID: function () { return pc.cell; } }; },
+    const pc = { cell: 1, interior: false, ws: 60,
+                 getParentCell: function () { return { getFormID: function () { return pc.cell; }, isInterior: function () { return pc.interior; } }; },
+                 getWorldSpace: function () { return { getFormID: function () { return pc.ws; } }; },
                  isWeaponDrawn: function () { return false; }, sheatheWeapon: function () { },
-                 isSneaking: function () { return pc.sneaking; }, startSneaking: function () { pc.sneaking = true; log.push('crouch'); },
                  getAnimationVariableBool: function (k) { return !!anim[k]; },
-                 setAnimationVariableBool: function (k, x) { anim[k] = x; log.push(k + ' ' + x); },
-                 isSprinting: function () { return pc.sprinting; } };
+                 setAnimationVariableBool: function (k, x) { anim[k] = x; log.push(k + ' ' + x); } };
     const st = {};
     return { sp: sp, pc: pc, anim: anim, log: log,
              frame: function (value) { new Function('ctx', script)({ sp: sp, state: st, value: value }); } };
@@ -324,21 +311,25 @@ if (HURT_SRC && DYING_SRC) {
     // looking, sneaking, menus, activate, journal.
     const c = client();
     c.frame({ down: true, at: 1 });
-    yes('M1 down: crouched, then fighting, sneaking and pressing things off; walking, camera, looking, menus and journal left',
-      c.log.indexOf('crouch') !== -1 && c.log.indexOf('off 01001010') !== -1 && c.log.indexOf('crouch') < c.log.indexOf('off 01001010'));
-    yes('M1 ...the jump held at nothing', c.log.indexOf('fJumpHeightMin 0') !== -1);
+    yes('M1 down: fighting, sneaking and pressing things off; walking (the crawl), camera, looking, menus and journal left',
+      c.log.indexOf('off 01001010') !== -1);
+    yes('M1 ...the bleedout pose, not a crouch, and the jump left alone', c.log.indexOf('anim BleedoutStart') !== -1 &&
+      !c.log.some(function (l) { return /crouch|fJumpHeightMin|Sneak/.test(l); }));
     const held = c.sp.storage.thornswoodControlsHeld || {};
     yes('M1 ...each named held for being down, and walking not', held.fighting === 'down' &&
       held.sneaking === 'down' && held.activate === 'down' && !held.movement);
-    c.pc.sprinting = true;
+    yes('M1 ...and the front plugin is told, so it refuses what would stand them up', c.sp.storage.thornswoodDown === true);
+    const n = c.log.length;
+    c.pc.cell = 2;
     c.frame({ down: true, at: 1 });
-    yes('M2 a sprint while down: the gate is shut and the sprint stopped', c.anim.bSprintOK === false &&
-      c.log.indexOf('anim SprintStop') !== -1 && !c.pc.sprinting);
+    yes('M2 crawling across outdoor cells does not throw the pose again (the "go down again")', c.log.length === n);
+    c.pc.ws = 61; c.pc.cell = 9;
+    c.frame({ down: true, at: 1 });
+    yes('M2 ...a load into another worldspace plays it again', c.log.length === n + 1 && c.log[n] === 'anim BleedoutStart');
     c.frame({ down: false, at: 2 });
-    yes('M3 up: all three back, nothing named held', c.log.indexOf('on 01001010') !== -1 &&
-      Object.keys(c.sp.storage.thornswoodControlsHeld).length === 0);
-    yes('M3 ...the game\'s own jump put back, and they stand', c.log.indexOf('fJumpHeightMin 76') !== -1 &&
-      c.log.indexOf('anim SneakStop') !== -1 && !c.pc.sneaking && c.sp.storage.thornswoodJumpHeight === undefined);
+    yes('M3 up: all three back, nothing named held, the pose ended', c.log.indexOf('on 01001010') !== -1 &&
+      Object.keys(c.sp.storage.thornswoodControlsHeld).length === 0 && c.log[c.log.length - 1] === 'anim BleedoutStop');
+    yes('M3 ...and the front plugin is told they are up', c.sp.storage.thornswoodDown === false);
     const cuffed = client({ thornswoodControlsHeld: { fighting: 'cuffed' } });
     cuffed.frame({ down: true, at: 3 });
     cuffed.frame({ down: false, at: 4 });
@@ -346,6 +337,47 @@ if (HURT_SRC && DYING_SRC) {
       cuffed.log.indexOf('on 00001010') !== -1 && cuffed.sp.storage.thornswoodControlsHeld.fighting === 'cuffed');
   } else {
     yes('M0 the down property has an owner script', false);
+  }
+}
+
+// ------------------------------------- the front plugin holds them down --
+// The real block between its markers, over a fake skyrimPlatform: what the
+// down script says in sp.storage, a frame, and the hook on their own
+// character. FRONT=<path> runs it on another copy of the plugin.
+{
+  const FR = fs.readFileSync(process.env.FRONT || path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(CR).join('');
+  const a = FR.indexOf('  // >>> held down: begin >>>');
+  const b = FR.indexOf('  // <<< held down: end <<<');
+  yes('F0 the front plugin has the held down block', a >= 0 && b > a);
+  if (a >= 0 && b > a) {
+    const hooks = [], updates = [], said = [];
+    const sp = {
+      storage: {},
+      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
+    };
+    new Function('sp', 'guard', 'say', 'log', FR.slice(a, b))(
+      sp, function (n, fn) { return fn; }, function (t) { said.push(String(t)); },
+      function () { said.push(Array.prototype.slice.call(arguments).join(' ')); });
+    const frame = function () { updates.forEach(function (f) { f(); }); };
+    const send = function (name) { const ctx = { animEventName: name, selfId: 0x14 }; hooks[0].h.enter(ctx); return ctx.animEventName; };
+    const UP = ['staggerStart', 'recoilStart', 'recoilLargeStart', 'JumpStandingStart', 'JumpDirectionalStart',
+                'SprintStart', 'SneakStart', 'SneakStop', 'IdleForceDefaultState', 'IdleStop'];
+    yes('F1 one hook, on their own character and nobody else\'s', hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14);
+    frame();
+    yes('F2 up, nothing is refused', UP.every(function (n) { return send(n) === n; }));
+    sp.storage.thornswoodDown = true;
+    frame();
+    yes('F3 down: a stagger, a recoil, a jump, a sprint, a change of stance and a reset are all refused',
+      UP.every(function (n) { return send(n) === ''; }));
+    yes('F3 ...the pose itself and walking in it pass', send('BleedoutStart') === 'BleedoutStart' &&
+      send('BleedoutStop') === 'BleedoutStop' && send('FootLeft') === 'FootLeft');
+    send('staggerStart');
+    yes('F4 each refused name is said once', said.filter(function (l) { return l === 'held down: refused staggerStart'; }).length === 1 &&
+      said.some(function (l) { return l === 'held down: let FootLeft through'; }));
+    sp.storage.thornswoodDown = false;
+    frame();
+    yes('F5 up again: everything plays', UP.every(function (n) { return send(n) === n; }));
   }
 }
 

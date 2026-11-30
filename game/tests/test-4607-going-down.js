@@ -309,11 +309,11 @@ if (HURT_SRC && DYING_SRC) {
       },
       Debug: { sendAnimationEvent: function (who, e) { log.push('anim ' + e); if (e === 'SneakStop') { pc.sneaking = false; } } }
     };
-    const pc = { cell: 1, sneaking: false, getParentCell: function () { return { getFormID: function () { return pc.cell; } }; },
-                 isWeaponDrawn: function () { return true; }, sheatheWeapon: function () { log.push('sheathe'); },
-                 isSneaking: function () { return pc.sneaking; }, startSneaking: function () { pc.sneaking = true; log.push('crouch'); },
-                 getAnimationVariableBool: function () { return false; }, setAnimationVariableBool: function () { },
-                 isSprinting: function () { return false; } };
+    // Outdoors (interior false) the load key is the worldspace, so moving from
+    // one outdoor cell to the next is no load; indoors it is the cell.
+    const pc = { cell: 1, interior: false, ws: 60, getParentCell: function () { return { getFormID: function () { return pc.cell; }, isInterior: function () { return pc.interior; } }; },
+                 getWorldSpace: function () { return { getFormID: function () { return pc.ws; } }; },
+                 isWeaponDrawn: function () { return true; }, sheatheWeapon: function () { log.push('sheathe'); } };
     const st = {};
     return {
       sp: sp, pc: pc, log: log,
@@ -326,19 +326,22 @@ if (HURT_SRC && DYING_SRC) {
     c.frame({ down: false, at: 1 });
     yes('C1 coming into the world up does nothing', c.log.length === 0);
     c.frame({ down: true, at: 2 });
-    yes('C2 down: the weapon away, a crouch, fighting and casting off but not walking, no jump, the bleedout pose',
-      c.log.join('|') === 'sheathe|crouch|controls off fight=true|jump 0|anim BleedoutStart');
+    yes('C2 down: fighting and casting off but not walking, the weapon away, the bleedout pose',
+      c.log.join('|') === 'controls off fight=true|sheathe|anim BleedoutStart');
     yes('C2 ...and fighting is named held for being down', c.sp.storage.thornswoodControlsHeld.fighting === 'down');
+    yes('C2 ...and the front plugin is told they are down', c.sp.storage.thornswoodDown === true);
     c.frame({ down: true, at: 2 });
-    yes('C3 the next frame does nothing again', c.log.length === 5);
+    yes('C3 the next frame does nothing again', c.log.length === 3);
     c.pc.cell = 2;
-    c.pc.sneaking = false;
     c.frame({ down: true, at: 2 });
-    yes('C3 after a load into a new cell the crouch is taken again, and the pose is not played over a crawl',
-      c.log[5] === 'crouch' && c.log.length === 6);
+    yes('C3 crawling into the next outdoor cell is no load: the pose is not thrown again', c.log.length === 3);
+    c.pc.cell = 3; c.pc.interior = true;
+    c.frame({ down: true, at: 2 });
+    yes('C3 after a load into an interior the pose is played again', c.log[3] === 'anim BleedoutStart' && c.log.length === 4);
     c.frame({ down: false, at: 3 });
-    yes('C4 up: fighting back, the jump back, the pose ended, stood up, nothing named held',
-      c.log.slice(6).join('|') === 'controls on fight=true|jump 76|anim BleedoutStop|anim SneakStop' && !c.sp.storage.thornswoodControlsHeld.fighting);
+    yes('C4 up: fighting back, the pose ended, nothing named held',
+      c.log.slice(4).join('|') === 'controls on fight=true|anim BleedoutStop' && !c.sp.storage.thornswoodControlsHeld.fighting);
+    yes('C4 ...and the front plugin is told they are up', c.sp.storage.thornswoodDown === false);
 
     const both = client({ thornswoodControlsHeld: { fighting: 'cuffed' } });
     both.frame({ down: true, at: 5 });
