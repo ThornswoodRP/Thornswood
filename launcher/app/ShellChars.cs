@@ -87,10 +87,18 @@ namespace Thornswood
             // A Skyrim somebody started by hand after the launcher opened is
             // not 'playing' to this window, and Prepare below rewrites the
             // client settings, which SkyrimPlatform answers with a reload of
-            // every plugin in the running game. So a running game goes the
-            // way a running game always went, through Play() and its own
-            // checks, and nothing under Data is touched first.
-            if (Checks.GameRunning()) { await PlayAsync(); return; }
+            // every plugin in the running game. Close any leftover or confirmed
+            // open Skyrim BEFORE Prepare touches Data\Platform, then fall into
+            // Prepare so the new session gets a fresh character list, browser
+            // backend and cleared choice file (jumping straight to PlayAsync
+            // skipped Prepare after ClearStuckGame closed a stuck process,
+            // leaving thornswood-choice.txt on disk and thornswood-characters.js
+            // gone so the menu never showed).
+            if (Checks.GameRunning())
+            {
+                if (updatePending || collectionBarUp || ownGameBusy) { await PlayAsync(); return; }
+                if (!await ClearStuckGame(true)) return;
+            }
 
             // The save folder, the client settings, the menu's character list
             // and voice. Off the window's thread under the wait cursor, because

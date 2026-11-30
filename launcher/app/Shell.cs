@@ -374,6 +374,13 @@ namespace Thornswood
             }
 
             Paths.Init(root);
+            // Discord.cs keeps the ticket beside launcher.log rather than in
+            // config.json, so a config that gets copied between machines does
+            // not carry somebody else's account with it. Set here, the moment
+            // Profile is known, because the settings fetch below already asks
+            // whether this copy is linked (Discord.Folder says what asking
+            // before this did).
+            Discord.Folder = Paths.ProfileDir;
             // The log and the support zips are kept for LocalKeep.Days days on
             // this PC, and the privacy page says so (#3679). Here, inside this
             // install's mutex and before anything else in it writes the log.
@@ -863,11 +870,6 @@ namespace Thornswood
             buttonDiscord  = win.ButtonDiscord;
             labelDiscord   = win.LabelDiscord;
             discordAvatar  = win.DiscordAvatar;
-
-            // Discord.cs keeps the ticket beside launcher.log rather than in
-            // config.json, so a config that gets copied between machines does
-            // not carry somebody else's account with it.
-            Discord.Folder = Paths.ProfileDir;
 
             BindPages();
         }
@@ -2892,10 +2894,11 @@ namespace Thornswood
                 if (unsure && (collectionNoteUp || !updateBar.IsVisible))
                 {
                     txtUpdateTitle.Text = "Your mods could not be confirmed";
-                    txtUpdateNote.Text =
-                        "The launcher could not read which revision of the Thornswood collection " +
-                        "Vortex has installed. If you have not installed it, or are not sure, open " +
-                        "the collection and let Vortex install or update it. Play is not held for this.";
+                    txtUpdateNote.Text = Checks.CollectionStateLocked
+                        ? VortexOpenNote(collectionRevision)
+                        : "The launcher could not read which revision of the Thornswood collection " +
+                          "Vortex has installed. If you have not installed it, or are not sure, open " +
+                          "the collection and let Vortex install or update it. Play is not held for this.";
                     InstallLabel(CollectionButtonText(collectionRevision));
                     btnInstallNow.IsEnabled = true;
                     updateBar.IsVisible = true;
@@ -4682,6 +4685,11 @@ namespace Thornswood
         /// True when CollectionProblem found nothing wrong only because it could
         /// not read which collection revision Vortex installed (Djinn, 2 Oct).
         /// </summary>
+        ///
+        /// Read while Vortex is open, a revision is the one Vortex had when it
+        /// opened (Checks.CollectionStateLocked): the server's own revision
+        /// confirms the mods, and any other stays unconfirmed until Vortex
+        /// closes, because the change may have been made in Vortex since.
         static bool CollectionUnconfirmed(int revision = -1)
         {
             if (string.IsNullOrEmpty(cfg.CollectionUrl)) return false;
@@ -4689,7 +4697,8 @@ namespace Thornswood
             {
                 if (revision < 0) revision = Checks.CollectionRevision(cfg);
                 if (CollectionProblem(revision).Length > 0) return false;
-                return revision <= 0;
+                int wants = Updater.ServerCollectionRevision;
+                return revision <= 0 || (Checks.CollectionStateLocked && wants > 0 && revision != wants);
             }
             catch (Exception ex) { Swallow.Note("Shell.CollectionUnconfirmed", ex); return false; }
         }
@@ -4811,9 +4820,11 @@ namespace Thornswood
             string command = Checks.NxmCommand();
             try
             {
-                if (mine > 0)
+                if (mine > 0 || Checks.CollectionStateLocked)
                 {
-                    Log(UpdateInVortexLine(mine));
+                    Log(Checks.CollectionStateLocked
+                        ? "Vortex is open, so finish the Thornswood collection there. The launcher reads it again by itself once Vortex closes."
+                        : UpdateInVortexLine(mine));
                     string exe = Checks.VortexExe(command);
                     if (exe.Length > 0) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
                     else LogOnly("Vortex does not answer Nexus links on this machine, so the launcher does not know where it is; open it yourself.");
@@ -4833,6 +4844,25 @@ namespace Thornswood
                 Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
             }
             catch (Exception ex) { Log("Could not open the collection: " + Failure.Say("Shell, opening the collection", ex, "Vortex")); }
+        }
+
+        /// <summary>
+        /// The note above Play while Vortex is open (Checks.CollectionStateLocked):
+        /// what Vortex had when it opened, and that anything done in Vortex
+        /// since is read once it closes. Before this, the note said only that
+        /// Vortex held its database and offered the revision's download, so
+        /// somebody who had the collection installed was sent to download it
+        /// again (29 Nov, #get-help).
+        /// </summary>
+        static string VortexOpenNote(int mine)
+        {
+            int wants = Updater.ServerCollectionRevision;
+            string had = mine > 0
+                ? "revision " + mine + " of the Thornswood collection" + (wants > 0 ? ", and the server's is revision " + wants : "")
+                : "no Thornswood collection";
+            return "Vortex is open, and until it closes the launcher can read only what Vortex had when it opened: " + had + ". " +
+                   "If you installed or updated the collection in Vortex since, there is nothing more to do; the launcher reads it again the moment Vortex closes. " +
+                   "If not, do it in Vortex. Play is not held for this.";
         }
 
         /// <summary>
@@ -4861,6 +4891,10 @@ namespace Thornswood
             int mine = revision < 0 ? Checks.CollectionRevision(cfg) : revision;
             int wants = Updater.ServerCollectionRevision;
             if (OwnGame.FromMods) return ModlistButtonText(mine);
+            // Vortex is open, and what it did since it opened is not readable
+            // yet: the collection may be installed or updated there already,
+            // so the button goes to Vortex, never to a download.
+            if (Checks.CollectionStateLocked) return "Open Vortex";
             if (mine > 0) return wants > mine ? "Update in Vortex" : "Open Vortex";
             return wants > 0 ? "Open revision " + wants : "Open the collection";
         }

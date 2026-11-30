@@ -113,7 +113,7 @@ function tradeWorld(company) {
   const said = [];
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',
-    require('../../tests/fixtures/ordinary-quest-items') + TRADE)(
+    require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + TRADE)(
     require, g, mp, { log: function () { } }, function () { return 1; }, function () { },
     function (n, f) { return f; }, function (id, line) { said.push([id, line]); }, function () { });
   const tr = g.__thornswoodTrade;

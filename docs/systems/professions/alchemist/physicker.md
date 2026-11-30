@@ -7,8 +7,8 @@ Clarity, so a Physicker starts at 2: +20% magicka recovery.
 ## What you can do
 
 Use the alchemy lab from novice. Cure disease potions you make are
-still the thirst sip of 5, and they clear one ordinary disease when
-the disease list is in. See [Disease](../../disease.md).
+still the thirst sip of 5, and they clear one ordinary disease. See
+[Disease](../../disease.md).
 
 A remedy you make is what [Injury](../../injury.md) means by a
 physicker's remedy: it closes a cut the way a bandage does, and it
@@ -36,8 +36,9 @@ Every recipe, by rank and with its id: [alchemist-physicker](../../lists/alchemi
 ## Where this is
 
 The lab gate, the double batch and the disease list are in the
-server. A cure disease potion you brew is still only the sip, because
-the server cannot read what a brewed potion does. The poultice and the
+server. A cure disease potion you brew cures: the lab tells the server
+which bottle a Cure Disease brew made, and drinking it clears one
+ordinary disease (see [Disease](../../disease.md)). The poultice and the
 remedy are in Thornswood-Content.esp, and the recipe table names them
 yours (#1622). The lab Thornswood places, where they are made, is in
 the bench table since #1713: it opens for anyone who can work this

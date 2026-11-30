@@ -17,6 +17,7 @@ court's, and the server does not pick a side.
 - [Stewards and rent](#stewards-and-rent)
 - [The hold's box](#the-holds-box)
 - [What a home is for](#what-a-home-is-for)
+- [Upkeep](#upkeep)
 - [Furniture](#furniture)
 - [A shop](#a-shop)
 - [What is not a house](#what-is-not-a-house)
@@ -86,9 +87,11 @@ The name on that copy is the building and its hold: Deed to Breezehome,
 Whiterun is not Deed to Honeyside, Riften. Some names are carried by more
 than one building (six Halls of the Dead), so the hold is what tells them
 apart, and where two in one hold share a name a number follows it, as on
-a master key: Warehouse, Windhelm, no. 2. Keys and key molds are named the
-same way, and a key, mold or deed opens and hands over only the one
-building its name says.
+a master key: Warehouse, Windhelm, no. 2. Newly mapped doors and rooms
+carry a short site code so two nearby gates can keep distinct deeds even
+when they have the same name. Keys and key molds identify the same site.
+Keys and master keys sit under Keys in the inventory, beside Skyrim's
+own; a mold is under Misc and a deed under Books.
 
 What you hold is on the property page of the K panel: each building,
 whether it is locked, the rent owed on it, and your farm with the days
@@ -140,6 +143,14 @@ Cut a key. It costs one iron ingot, the same as the Key in the forge's
 own list, and the key goes into the smith's pack, named for the
 building. The mold is kept for the next one. The key opens that
 building.
+
+A mold cuts keys only for the claim it was pressed for. Each mold
+carries a number on its name, "Key mold for Honeyside, Windhelm (mold
+3)", and the claim names that number and whose claim it was. When the
+claim lapses, is evicted or passes to someone with the deed, its mold
+cuts nothing more, and the next holder presses a new one. Pressing a new
+mold replaces the old one, so a lost mold stops working once a new one
+is pressed. Keys already cut still open the door.
 
 A key can be lifted, the same as any other thing in a pack. The server
 does not change which key a door wants.
@@ -284,7 +295,7 @@ See [Notice boards](noticeboards.md), [Gold](gold.md),
 ## What a home is for
 
 Your own bed is the best rest on [Exhaustion](exhaustion.md), 80 an
-hour. A bed you are allowed in is 50. Log out lying in either and
+hour, while the place is kept up ([Upkeep](#upkeep)). A bed you are allowed in is 50. Log out lying in either and
 nothing runs down while you are away, and after a night you come back
 with rest full and 25 back on hunger and on thirst. A bed in an inn
 or a temple nobody holds is 40 an hour, 45 with a fire in reach, and
@@ -334,6 +345,33 @@ An outhouse or a pot would be relief for the optional meter on
 [The body](body.md). That meter is not built unless a vote after the
 server is fully live says to add it. Until then the server does not
 treat an outhouse or a pot as furniture.
+
+## Upkeep
+
+A place you hold is kept up every week (#4564). Patrick, 22 Oct:
+upkeep is weekly, and missing it never takes the claim away but brings a
+penalty, the way an unkept home falls into disrepair. His answers of
+13 Nov say what it is: the same for every building, 2 Firewood or one
+minute of mending inside it.
+
+A claim, or a steward's grant, starts a week of it. In the last 3 days
+before the week runs out, the place asks for the next one: its card on
+the property page of K says when it falls due and shows Keep it up and
+Mend, and opening one of its doors tells you, once an hour at most.
+Inside the building, Keep it up takes 2 Firewood from your pack, and
+Mend is a minute of work there. Leaving the building, or leaving the
+world, before the minute is up ends the mending with nothing counted;
+Mend again starts the minute over. Either one keeps the place up for a
+week from when the last one ran out, so meeting it early keeps the same
+day of the week.
+
+A week not met leaves the place in disrepair until it is. Its beds rest
+everybody at 50 an hour, the holder too, instead of the holder's 80
+(Patrick, 13 Nov). The claim, the locks, the chests, the 14 day lapse
+and the rent are as they were. Weeks missed are not owed: one Keep it
+up or Mend ends the disrepair and keeps the place up for a week from
+then. A deed that changes hands keeps the time, so a place in disrepair
+is still in disrepair for whoever presents the deed.
 
 ## Furniture
 
@@ -426,7 +464,9 @@ transfer. All of these numbers are staff data.
 ## Where this is
 
 Claims, deeds, the 14 day lapse, locks, molds, keys, master keys,
-stewards, eviction, rent, the hold's drop box and furniture are in the server. The register
+stewards, eviction, rent, upkeep, the hold's drop box and furniture are in the server.
+Upkeep is `upkeep.until` on each claim in the register, and `upkeepCmd`,
+`landUpkeep` and `upkeepTick` in the property block (#4564). The register
 is `private/property.json`, with the rent still owed by somebody who no longer holds the place
 under `arrears` (#3893), and the furniture's is `private/furniture.json`, which
 names no person (the furniture block in `game/gamemode.js`). Eviction and the rent are

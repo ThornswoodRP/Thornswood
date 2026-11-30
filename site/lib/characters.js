@@ -223,6 +223,24 @@ function doorIds(row, srv) {
 }
 
 /*
+  The ids one server's list has forgotten (#4670). Never let in and never
+  minted again, but each is a character that still stands in that server's
+  world with what it was handed, so the game reads them to pay the starting
+  purse once per account: forgetting a character and making the next one
+  does not pay it again.
+*/
+function retiredIds(row, srv) {
+  const r = (row && typeof row === 'object') ? row : {};
+  const l = serverKey(srv) === 'dev' ? ((r.dev && typeof r.dev === 'object' && !Array.isArray(r.dev)) ? r.dev : {}) : r;
+  const out = [];
+  for (const n of (Array.isArray(l.retired) ? l.retired : [])) {
+    const id = num(n);
+    if (id && out.indexOf(id) < 0) out.push(id);
+  }
+  return out;
+}
+
+/*
   One server's list for the account made right before it is answered or
   written: the dead out of their slots, any an admin brought back into a free
   one, the slots tidied to the allowance when the site knows it, a spare
@@ -350,4 +368,4 @@ function answer(linked, d, srv, slots) {
            chars: live.concat(dead).map((c) => ({ id: c.id, slot: c.slot, played: c.played, seconds: c.seconds })) };
 }
 
-module.exports = { accountKey, answer, choose, DEAD, doorIds, forget, keepProfiles, mintId, played, rowOf, serverKey, settle, takeOver, tidySlots };
+module.exports = { accountKey, answer, choose, DEAD, doorIds, forget, keepProfiles, mintId, played, retiredIds, rowOf, serverKey, settle, takeOver, tidySlots };

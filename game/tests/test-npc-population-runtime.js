@@ -7,7 +7,9 @@ const context={Map,Set,Math,Number,JSON};vm.createContext(context);vm.runInConte
 const descriptors=new Map([['1:Skyrim.esm',1],['2:Skyrim.esm',2],['3:Skyrim.esm',3],['a:Skyrim.esm',10],['3c:Skyrim.esm',60]]);
 function fixture(){
   const writes=[],props=new Map(),excluded=[];
-  const api={makeProperty(){},getIdFromDesc:d=>descriptors.get(d),
+  // A descriptor this fake was not given is the Skyrim.esm form it names, as
+  // getDescFromId below writes it (a home's cell, #6245).
+  const api={makeProperty(){},getIdFromDesc:d=>descriptors.has(d)?descriptors.get(d):parseInt(String(d).split(':')[0],16),
     getDescFromId:id=>id.toString(16)+':Skyrim.esm',
     setNpcPlacementExclusions:ids=>excluded.push(...ids),
     get:(id,p)=>p==='baseDesc' ? 'a:Skyrim.esm' : props.get(id+':'+p),

@@ -153,20 +153,48 @@
     evening and not enough to live on, so the job Patrick means to add later is
     still the thing that pays.
 
-    ONCE PER CHARACTER, EVER, and the mark is on the character rather than in a
-    file. Somebody who logs in twice is not somebody who starts twice, and the
-    purse would otherwise be an income of forty gold a session, which is exactly
-    the tap this whole block exists to close.
+    ONCE PER ACCOUNT ON EACH SERVER, and the mark is on the character rather
+    than in a file. Somebody who logs in twice is not somebody who starts twice,
+    and the purse would otherwise be an income of forty gold a session, which is
+    exactly the tap this whole block exists to close.
 
-    IT REACHES CHARACTERS THAT ALREADY EXIST, deliberately. Every character on
-    this server picked their class before any of this was written, and the
-    world they are standing in no longer has a coin in it. A starting purse that
-    only new characters got would leave everybody already here with no money and
-    no way to get any. The tool handout had the same reasoning until tools
-    became a smith's (#1038).
+    THE ACCOUNT, NOT THE CHARACTER (#4670). Forget takes a character off the
+    list and frees its slot, but the character still stands in the world with
+    its forty gold, and the one made in the slot next is new. With the mark
+    read on the one character, forgetting and remaking paid forty each time
+    and the gold piled up for whoever kept it. So before paying, this reads
+    the mark on every character the account has on this server, the forgotten
+    ones too, as the site's door list names them (__thornswoodAccountProfiles
+    in the door block): one marked character anywhere on the account means it
+    was paid. A profile the list names no account for is not paid at all,
+    since there is no telling who else is theirs. A character the site leaves
+    off the list (deleted, or dead for good) is not read, so the one after it
+    starts with forty.
   */
   var PURSE = 40;
   var PURSE_PROPERTY = 'thornswoodPurse';
+
+  // Whether another character on the account was handed the purse, or null
+  // when that cannot be told, which is treated as yes.
+  function accountPaid(actorId) {
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return null; }
+    var kinOf = g.__thornswoodAccountProfiles;
+    if (pid <= 0 || typeof kinOf !== 'function' || typeof mp.getActorsByProfileId !== 'function') { return null; }
+    var kin = null;
+    try { kin = kinOf(pid); } catch (e) { return null; }
+    if (!Array.isArray(kin)) { return null; }
+    for (var k = 0; k < kin.length; k++) {
+      var actors = null;
+      try { actors = mp.getActorsByProfileId(Number(kin[k]) || 0); } catch (e) { return null; }
+      if (!Array.isArray(actors)) { return null; }
+      for (var a = 0; a < actors.length; a++) {
+        if (actors[a] === actorId) { continue; }
+        try { if (mp.get(actors[a], PURSE_PROPERTY)) { return true; } } catch (e) { return null; }
+      }
+    }
+    return false;
+  }
 
   function purse(actorId) {
     try {
@@ -176,6 +204,8 @@
       // costs somebody forty gold once; saying yes hands it out every tick.
       return false;
     }
+    // The same reasoning for the account: paid, or no telling, hands nothing.
+    if (accountPaid(actorId) !== false) { return false; }
     var goldId = GOLD;
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
