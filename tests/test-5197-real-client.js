@@ -1395,6 +1395,14 @@ foreach ($scan in @(1,23,36)) {
   yes('news-pictures.json asks for the Scan picture and faces a door, a forge and a board, shooting each',
       news.scanShot === true && faced.indexOf('forge') >= 0 && faced.indexOf('board') >= 0 &&
       ['news-door-prompt', 'news-forge-menu', 'news-forge-recipe-1', 'news-board-panel'].every(function (n) { return shots.indexOf(n) >= 0; }));
+  // The way out of Warmaiden's is taken only when /tp put the character
+  // inside: a wait for being in the shop, whose running out passes the way
+  // out over. On 29 Nov an "in": false there took the character in from the
+  // street, where no forge stands.
+  const wm = news.steps.findIndex(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Warmaiden'; });
+  yes('the way out of Warmaiden\'s is taken only when the character is inside the shop',
+      wm > 0 && news.steps[wm].in !== false && news.steps[wm].skip === 4 &&
+      news.steps[wm + 1].do === 'face' && news.steps[wm + 1].what === 'door' && news.steps[wm + 5].do === 'face' && news.steps[wm + 5].what === 'forge');
 }
 // The second spell of mining needs a seam the first did not empty: a face
 // step with "other" passes over every reference a face step stood before.
