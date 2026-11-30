@@ -69,8 +69,18 @@ function Fit([string]$t, [string]$sealDir) {
     }
     return $t
 }
+# The script goes in a file of its own, and the command line only loads it,
+# as the box's runner does with a script Invoke-ThornswoodRemote sends by scp
+# (scripts\vps\Send-Script.ps1). On the command line itself a long one is
+# over the 32767 characters Windows lets a process start with: since #7697
+# sends SiteRestart.ps1 in front of the third step, that step's script is
+# 36,360 characters once encoded, and the start failed with "The filename or
+# extension is too long" (#7771).
 function Run-Box([string]$t, [string]$stdin = '') {
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($t))
+    $file = Join-Path $work ('box-' + [Guid]::NewGuid().ToString('N') + '.ps1')
+    [IO.File]::WriteAllText($file, $t, (New-Object Text.UTF8Encoding($false)))
+    $load = ". ([scriptblock]::Create([IO.File]::ReadAllText('" + $file.Replace("'", "''") + "', [Text.Encoding]::UTF8)))"
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($load))
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $boxShell
     $psi.Arguments = '-NoProfile -NonInteractive -EncodedCommand ' + $enc
@@ -83,6 +93,7 @@ function Run-Box([string]$t, [string]$stdin = '') {
     $p.StandardInput.Close()
     $out = $p.StandardOutput.ReadToEnd() + $p.StandardError.ReadToEnd()
     $p.WaitForExit()
+    Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
     return @($out -split "`r?`n" | Where-Object { $_ -ne '' })
 }
 
