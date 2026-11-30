@@ -107,9 +107,9 @@ The front build, skymp5-front from the pinned fork commit, is built into
 `local\thornswood-front.zip` by `scripts\release\Build-Front.ps1` and checked
 against `records\front-build.json` (#2754). It is not in git. A missing front
 zip, a zip that does not match the recorded build, a missing menu banner file
-or a missing `index.html` fails the run and stops Ship. `-SkipServer` matters:
-without it Go.ps1 also copies the voice service over the live one on the VPS
-and restarts it.
+or a missing `index.html` fails the run and stops Ship. Without `-SkipServer`
+Go.ps1 also asks the live server and voice whether they answer; it changes
+nothing there.
 
 The plugins' two rules apply here too: the launcher holds these files read
 only while the game runs, and Keep puts its copy back at Play, so Go.ps1 makes
