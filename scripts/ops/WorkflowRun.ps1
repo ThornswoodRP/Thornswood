@@ -37,9 +37,18 @@ function Get-ThornswoodGitHub([string]$Path) {
     $ask = @('api', '-i', $Path)
     if ($seen) { $ask += @('-H', ('If-None-Match: ' + $seen.Etag)) }
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $o = @(& gh @ask 2>&1 | ForEach-Object { "$_".TrimEnd("`r") })
+    $all = @(& gh @ask 2>&1)
     $c = $LASTEXITCODE
     $ErrorActionPreference = $old
+    # gh's own lines (gh: HTTP 304, gh: Not Found (HTTP 404)) are its
+    # standard error, the answer is its standard output, and 2>&1 does not
+    # keep them in order: measured 30 Nov, the second of three 304 reads in a
+    # row came back with "gh: HTTP 304" ahead of the status line, so the
+    # status was never seen and an unchanged run was taken for a failed read
+    # (Box-Run.ps1 stopped with "has no answer yet ... HTTP 304"). So the two
+    # are told apart by what they are, an ErrorRecord being standard error.
+    $said = @($all | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_".TrimEnd("`r") })
+    $o = @($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] } | ForEach-Object { "$_".TrimEnd("`r") })
     # -i puts the status line and the headers before the body, ended by an
     # empty line.
     $status = 0; $etag = ''; $body = $o
@@ -55,9 +64,9 @@ function Get-ThornswoodGitHub([string]$Path) {
     if ($status -eq 304 -and $seen) { return @{ Body = $seen.Body; NotFound = $false; Why = '' } }
     if ($c -ne 0) {
         # gh's own line (gh: Not Found (HTTP 404)) says it; the headers do not.
-        $said = @($o | Where-Object { $_ -match '^gh: ' })
+        $said = @($said | Where-Object { $_ -match '^gh: ' })
         if (-not $said.Count) { $said = @($body | Where-Object { $_ } | Select-Object -Last 2) }
-        return @{ Body = $null; NotFound = (($o -join ' ') -match '\(HTTP 404\)'); Why = ("GitHub answered GET $Path with: " + ($said -join ' ')) }
+        return @{ Body = $null; NotFound = ((($o + $said) -join ' ') -match '\(HTTP 404\)'); Why = ("GitHub answered GET $Path with: " + ($said -join ' ')) }
     }
     $got = ($body -join "`n") | ConvertFrom-Json
     if ($etag) { $script:ThornswoodSeen[$Path] = @{ Etag = $etag; Body = $got } }
