@@ -31,7 +31,9 @@
     3. Register.Installs on stand-in entries in a scratch key under this
        account's registry (Windows only): the folder of every Thornswood
        entry, "Thornswood" and "Thornswood-<hash>", and nothing else's or
-       an entry with no folder.
+       an entry with no folder; and off Windows, Register.Installs() finds
+       none and throws nothing (.NET's Registry there has a null
+       CurrentUser, which threw as the window was made headless on Linux).
 
   On main as it was, 1 fails (the window starts on StartRoot alone and Install
   asks nothing) and 2 and 3 do not build (no Earlier, no Installs).
@@ -194,6 +196,10 @@ namespace Thornswood4751
             l.Sort(System.StringComparer.Ordinal);
             return string.Join("|", l);
         }
+        public static string Here()
+        {
+            return string.Join("|", Register.Installs());
+        }
     }
 }
 '@
@@ -204,6 +210,13 @@ catch { Yes '3. Register.cs builds with stand-ins' $false $_.Exception.Message }
 if ($api) {
     Yes '3. Register.cs builds with stand-ins' $true
     if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+        # Off Windows there are no Installed apps, and .NET's Registry there
+        # is a stand-in whose CurrentUser is null: the window starts as for a
+        # first install rather than throwing as it is made (#4751, the
+        # headless window tests on Linux).
+        $here = $null
+        try { $here = $api::Here() } catch { $here = 'threw: ' + $_.Exception.GetBaseException().GetType().Name }
+        Yes "3. off Windows, Register.Installs() finds no install and throws nothing ($here)" ($here -ceq '')
         Write-Host 'SKIP  3. Register.Installs reads this account''s registry, which only Windows has'
     } else {
         $top = 'Software\Thornswood-test-4751-' + [Guid]::NewGuid().ToString('N').Substring(0, 8)

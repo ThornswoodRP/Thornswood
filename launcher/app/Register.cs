@@ -241,9 +241,15 @@ namespace Thornswood
             return found;
         }
 
-        /// <summary>Installs, in this account's Installed apps.</summary>
+        /// <summary>
+        /// Installs, in this account's Installed apps. Only Windows has them:
+        /// elsewhere .NET's Registry is a stand-in whose CurrentUser is null,
+        /// so there is none to read (the install window made headless on
+        /// Linux, #4751).
+        /// </summary>
         public static List<string> Installs()
         {
+            if (!OperatingSystem.IsWindows()) return new List<string>();
             return Installs(Registry.CurrentUser, Root);
         }
     }
