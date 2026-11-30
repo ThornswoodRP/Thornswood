@@ -4,7 +4,7 @@
   Send-Script.ps1, the one helper every script here runs PowerShell on the VPS
   with (issue #1070), against a fake ssh and scp.
 
-      pwsh -NoProfile -File .\tests\test-send-script.ps1
+      pwsh -NoProfile -File .\scripts\tests\test-send-script.ps1
 
   WHY THIS EXISTS. Seventeen scripts carried their own copy of Remote(), and
   four more a copy under another name. Over 6,000 characters each sent the
@@ -53,7 +53,7 @@ $env:THORNSWOOD_HARNESS = '1'
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
-$repo = Split-Path -Parent $Here
+$repo = Split-Path -Parent (Split-Path -Parent $Here)
 $sendScript = Join-Path $repo 'scripts\vps\Send-Script.ps1'
 
 $script:pass = 0
@@ -78,7 +78,7 @@ $errs = $null
 Yes 'Send-Script.ps1 parses' (@($errs).Count -eq 0)
 . $sendScript
 
-. (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 # The far side runs in PowerShell 7, as on the box since #5356.
 $farShell = Get-BoxPowerShell
 

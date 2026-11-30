@@ -328,7 +328,7 @@ game\gamemode\asking-staff.ts 6
 game\gamemode\carriages.ts 3
 game\gamemode\character-creation.ts 2
 game\gamemode\character-roster.ts 6
-game\gamemode\character.ts 10
+game\gamemode\character.ts 9
 game\gamemode\college.ts 4
 game\gamemode\company-terms.ts 5
 game\gamemode\contracts.ts 2

@@ -305,7 +305,11 @@ published definition whose goods nothing makes any more is retired: it
 comes off the activation manifest and the published list, and an accepted
 job of it is not finished. The four woodworker parcels that asked for
 Thornswood's Charcoal were retired that way when the kiln began making
-Skyrim's own Charcoal (#6726), and are offered again under new IDs.
+Skyrim's own Charcoal (#6726), and are offered again under new IDs. The
+Solitude Enchanter's and the Riften Smith's Advanced parcels asked for
+burial armour, which #4676 took out of crafting; at the wipe of 29 November
+2026 they came off both lists and the same specialists offer steel in their
+place under new IDs (#7488).
 
 ## Commission persistence and admission
 
