@@ -2584,7 +2584,10 @@ const SWING_PROPERTY = 'thornswoodSwing';
   went up while it was answered (answerFlora, under mp.onActivate). Every
   branch that hands produce over, the quests' orchard and scarce water
   included, goes through one place that way, and a press that took something
-  without giving (sowing a plot) leaves the plot as it is.
+  without giving (sowing a plot) leaves the plot as it is. A crop is never
+  shown picked here: the farming block sets its look for everybody
+  (showLook, #7472), because a crop picked on one game takes no E there and
+  could not be sown again.
 
   The order is cleared at every login (the per-session hook in the chargen
   tick), so a pick from an earlier session never empties a plant again.
@@ -9228,11 +9231,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
 
   A churn is left as it is. It is worked, not emptied: the server holds it
   full, and its wait is the farmer's own (churn, cooldownLeft).
+
+  A crop is left to the farming block, which sets its look for everybody
+  (showLook there, #7472). Shown picked here it was picked on the presser's
+  game alone, and Skyrim takes no E on a picked plant, so the press that
+  sows the plot they had just emptied never reached the server.
 */
 function showsPick(refrId) {
   let baseDesc = '';
   try { baseDesc = mp.get(refrId, 'baseDesc'); } catch (e) { return false; }
   if (!baseDesc || isChurn(baseDesc)) { return false; }
+  const farming = globalThis.__thornswoodFarming;
+  if (farming && farming.ownsLook && farming.ownsLook(baseDesc)) { return false; }
   const spoils = globalThis.__thornswoodSpoils;
   if (!spoils || !spoils.kindOf) { return false; }
   let kind = '';
@@ -20531,42 +20541,36 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     for FLOR and for TREE. That hour is the free infinite farming: walk a row of
     cabbages, come back in an hour, walk it again, for ever.
 
-  THE ONE HONEST LIMIT, AND THE NEXT PERSON WILL HIT IT, so it is written down
-  in full rather than discovered.
+  THE SERVER OWNS THE LOOK AS WELL AS THE RULE (#7472). The fork's isHarvested
+  binding (skymp5-server property_bindings, IsHarvestedBinding) writes the
+  picked flag on the plot's change form, which the world save keeps, and says
+  it to everybody near it. So every plot looks the same to everybody, through a
+  reload and a restart, and the look follows the plot: a sown plot shows
+  picked while it grows and comes back full when it is ripe. An emptied plot
+  stays full until somebody sows it, and its line says so ('nothing sown in
+  it', and 'Sow a Cabbage' for whoever E would sow it for). Patrick's answer on
+  q-7472-emptied-plot, 29 November 2026: C, "a mix of B and C".
 
-  The server owns the RULE and does not own the LOOK. There is no property
-  binding for isHarvested and none for a per-reference reloot time: the complete
-  list is in skymp5-server\cpp\addon\property_bindings\PropertyBindingFactory.cpp
-  and neither is among them. So this block can decide what a press gives and it
-  cannot touch what the plot looks like or when the engine decides to put the
-  model back. In practice that means two things, both of them visible:
+  WHY AN EMPTIED PLOT IS NOT SHOWN PICKED. Skyrim gives no E on a plant it
+  holds picked, so the press that sows it never leaves the game. Until #7472 a
+  bring-in showed the plot picked on the presser's game alone (showPicked,
+  #3080): nobody else saw it, a reload put it back, and the presser could not
+  sow what they had just emptied. Main's log for 27 November, 6:00 to 6:09 PM,
+  had 19 plots brought in and none sown after; the two sowings were on plots
+  that still looked ripe. So a crop is never shown picked per person
+  (answerFlora leaves crops to this block), and the look is set here, in
+  showLook, only for a plot that is growing.
 
-    A plot that is empty by the rule may still look ripe. Nothing was sown, the
-    cabbage model is standing there, and pressing it says the plot is empty.
+  A PICKED PLOT TAKES NO PRESS, so nothing that has to happen while a crop
+  grows can be a press on it. Spoiled food is worked in at the sowing press
+  instead (sowAt, and 'Sow a Cabbage and work in spoiled food' on the line).
 
-    A plot that was just brought in looks picked for an hour and then the engine
-    grows the model back on its own, with nothing sown in it. It looks ready and
-    it gives nothing.
-
-  The RULE still holds through all of that, which is the part that matters:
-  every press goes through activate() below, an unsown plot gives nothing, and
-  the engine never gets to run its own hand-out because the hook returns false
-  first. Nobody farms infinitely. They just see a plot that is lying to them
-  about which state it is in.
-
-  Two property bindings in the fork would close the gap entirely, isHarvested
-  and relootTime, and then the model would say what the record says. That is a
-  fork change, which is a few lines in the dev channel first: the problem, the
-  approach, what it touches, agreed between Patrick and Djinn before any code.
-  Until then every grow time is kept under the engine's own hour so the look and
-  the rule never drift further apart than that, and it is kept there by
-  arithmetic rather than by care: mergeCrops near the top of the file caps every
-  wait at CROP_GROW_MINUTES_MAX, which is the measured hour less five minutes.
-  That cap is not decoration. The generated half of the crop table carries
-  harvests.json's own grow times, which are 75 minutes for ten of the eleven and
-  135 for Wheat, computed by a rule that is documented never to go under the
-  hour. Without the cap, one run of the crops pass would have put every crop past
-  the reloot and left plots standing ripe and answering 'still growing'.
+  The engine's own reloot never touches a crop: the hook below answers every
+  crop press, so ProcessActivateNormal never sets a crop picked and never asks
+  for a reloot. Every grow time is still kept under that hour (mergeCrops caps
+  every wait at CROP_GROW_MINUTES_MAX), from when the engine's reloot was what
+  the look followed. Lifting it changes how long every crop takes, which is
+  Patrick's to say.
 
   THE ALSO-HARVESTABLE REST OF SKYRIM IS NOT THIS BLOCK'S. tools\harvests.json
   counted 181 FLOR and TREE bases in this load order and CROPS holds fifteen of
@@ -20654,9 +20658,9 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     three where the question and the answer are in the same place.
 
     Invisible to everybody. A plot's state is not something a client needs to
-    draw, because the client cannot draw it anyway (see the note above about the
-    look), and there is no update script for the same reason: a property with no
-    reader does not need a channel to reach it.
+    draw: what it looks like goes out on isHarvested (showLook), and there is
+    no update script for the same reason: a property with no reader does not
+    need a channel to reach it.
   */
   try {
     mp.makeProperty(PLOT_PROPERTY, {
@@ -20959,6 +20963,11 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (!plot || plot.fed || orchardRef(refrId)) { return null; }
     var mine = profileOf(actorId);
     if (!mine || plot.by !== mine) { return null; }
+    return spoiledCarried(actorId);
+  }
+
+  /* The spoiled food in this pack, as compostFor answers it, or null. */
+  function spoiledCarried(actorId) {
     var id = compostId();
     if (!id) { return null; }
     var inv = null;
@@ -21270,15 +21279,101 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   var claims = g.__thornswoodFarmClaims;
   if (!g.__thornswoodFarmSeeded) { g.__thornswoodFarmSeeded = loadSeeded(); }
   var seeded = g.__thornswoodFarmSeeded;
+  if (!g.__thornswoodFarmShowing) { g.__thornswoodFarmShowing = loadShowing(); }
+  var showing = g.__thornswoodFarmShowing;
 
   function saveClaims() {
     try {
-      storeWrite(claimsPath(), JSON.stringify({ at: Date.now(), claims: claims, seeded: seeded }), claimsRead);
+      storeWrite(claimsPath(), JSON.stringify({ at: Date.now(), claims: claims, seeded: seeded,
+                                                showing: showing }), claimsRead);
       return true;
     } catch (e) {
       flog('could not write the claims file, so these claims last until the next restart:', e);
       return false;
     }
+  }
+
+  /*
+    THE PLOTS SHOWN PICKED, by the plot's form by plugin (#6245), so the look
+    can come back full when the crop is ripe (#7472). No call lists references
+    by property (see release below), so the plots this block has shown picked
+    are written down here, in the same file as the claims because it is the
+    same kind of fact: a thing this block remembers across a restart. The
+    plot is the record of what is sown; this is only which plots to look at
+    again, and an entry for a plot that is no longer growing goes the next
+    time it is looked at.
+  */
+  function loadShowing() {
+    var out = {};
+    var raw = claimsRead.doc;
+    var was = (raw && typeof raw === 'object' && raw.showing && typeof raw.showing === 'object')
+      ? raw.showing : {};
+    for (var k in was) {
+      if (!Object.prototype.hasOwnProperty.call(was, k) || k === '__proto__') { continue; }
+      if (typeof k === 'string' && k.indexOf(':') > 0) { out[k] = 1; }
+    }
+    return out;
+  }
+
+  /*
+    WHAT A PLOT LOOKS LIKE, set from what is in it (#7472): picked while a
+    crop grows, full otherwise. Full is an emptied plot too, which Skyrim
+    still lets somebody press, and E on it sows it (see the note at the top).
+
+    Called after every sowing, and by the look below for every plot shown
+    picked, so a plot comes back full within LOOK_EVERY_MS of being ripe,
+    whatever the season did to its clock and whether or not the server
+    restarted in between. The engine keeps the flag in the world save and
+    says it to everybody near the plot, so nothing is sent to anybody here.
+  */
+  var LOOK_EVERY_MS = 20000;
+  // Said once per plot: a plot that will not take the look keeps its entry,
+  // because dropping it would leave the plot picked for good.
+  var lookRefused = {};
+
+  function showLook(refrId) {
+    var desc = '';
+    try { desc = String(mp.getDescFromId(refrId) || ''); } catch (e) { desc = ''; }
+    var plot = readPlot(refrId);
+    var growing = !!plot && minutesLeft(plot) > 0;
+    try {
+      mp.set(refrId, 'isHarvested', growing);
+    } catch (e) {
+      if (!lookRefused[refrId]) {
+        lookRefused[refrId] = 1;
+        flog('could not show', refrId.toString(16), growing ? 'growing' : 'full', e);
+      }
+      return;
+    }
+    delete lookRefused[refrId];
+    if (!desc) { return; }
+    if (growing === P.has(showing, desc)) { return; }
+    if (growing) { showing[desc] = 1; } else { delete showing[desc]; }
+    saveClaims();
+  }
+
+  function lookAgain() {
+    var descs = Object.keys(showing);
+    for (var i = 0; i < descs.length; i++) {
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(descs[i])) || 0; } catch (e) { id = 0; }
+      if (!id) {
+        flog('no plot', descs[i], 'in this load order, so it is no longer looked at');
+        delete showing[descs[i]];
+        saveClaims();
+        continue;
+      }
+      showLook(id);
+    }
+  }
+  if (g.__thornswoodFarmLook) { clearInterval(g.__thornswoodFarmLook); }
+  g.__thornswoodFarmLook = setInterval(function () {
+    try { lookAgain(); } catch (e) { flog('the look of the sown plots failed:', e); }
+  }, LOOK_EVERY_MS);
+  // The server runs for its own reasons; this never keeps a process up, so
+  // a harness that loads the block ends when its checks do.
+  if (g.__thornswoodFarmLook && typeof g.__thornswoodFarmLook.unref === 'function') {
+    g.__thornswoodFarmLook.unref();
   }
 
   /*
@@ -21568,6 +21663,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         return 'Sowing did not complete. Check your pack and this plot.';
       }
       if(grant.current())touchClaim(ground,mine);
+      showLook(refrId);
       return 'You sow the '+crop.name+'. It will be ready in '+minutes(Math.ceil(ms/60000))+'.';
     }
     if (!takeItem(actorId, crop.produce, 1)) {
@@ -21587,7 +21683,21 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     var mins = Math.ceil(ms / 60000);
     flog(actorId.toString(16), 'sowed', crop.name, 'at', refrId.toString(16),
          'for', mins, 'minutes');
-    return 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.';
+    /*
+      Spoiled food goes in with the seed (#7472): once sown the plot shows
+      picked, and Skyrim takes no press on a picked plant, so this press is
+      the last one the plot gets until it is ripe. The crop is sown either
+      way, and a pack or a plot that would not take the compost leaves the
+      food in the pack, which the sentence says.
+    */
+    var sown = readPlot(refrId);
+    var carried = compostFor(actorId, refrId, sown);
+    var fed = carried ? compost(actorId, refrId, sown, carried) : '';
+    showLook(refrId);
+    var after = fed ? readPlot(refrId) : null;
+    if (after && after.fed) { return 'You sow the ' + crop.name + '. ' + fed; }
+    return 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.' +
+           (fed ? ' The spoiled food would not go in, and it is still in your pack.' : '');
   }
 
   function activate(actorId, refrId, baseDesc, grant) {
@@ -22034,7 +22144,9 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       t    what is in the ground and whose farm it is, plotWords
       e    'Sow a Cabbage' when pressing it would sow it: empty, worked
            before, and this person a farmer with the shovel, the rank and
-           the crop in the pack, on ground nobody else holds; 'Work in
+           the crop in the pack, on ground nobody else holds, with 'and
+           work in spoiled food' when they carry some and it is not an
+           orchard tree (#7472, sowAt); 'Work in
            spoiled food' when it would compost it (#3526): their own
            sowing, still growing, not fed yet, spoiled food in the pack;
            else ''
@@ -22065,7 +22177,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       if (farmer && mine && ground && !toolGate(actorId, 'farmer') && !readPlot(found.refrId) &&
           !neverWorked(found.refrId) && (!held || held.by === mine) &&
           rankOk(rankStep(actorId, 'farmer'), found.base) && carriesSeed(actorId, found.base)) {
-        line.e = 'Sow ' + aOrAn(CROPS[found.base].name);
+        line.e = 'Sow ' + aOrAn(CROPS[found.base].name) +
+                 (!orchardRef(found.refrId) && spoiledCarried(actorId) ? ' and work in spoiled food' : '');
       }
       var sown = readPlot(found.refrId);
       if (farmer && sown && !toolGate(actorId, 'farmer') && minutesLeft(sown) > 0 &&
@@ -22288,6 +22401,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 
   g.__thornswoodFarming = {
     PROPERTY: PLOT_PROPERTY, release: release,
+    // For answerFlora (#7472): this block sets what a crop looks like, so a
+    // crop is never shown picked to the presser alone.
+    ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },
+    // The look of the sown plots, looked at again (#7472): the timer's work,
+    // for a harness to run without waiting on it.
+    lookAgain: lookAgain,
     activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds,
     readPlot: readPlot, claimCovering: claimCovering, groundOf: groundOf,
     farmOf: farmOf,
