@@ -242,6 +242,80 @@ namespace Thornswood
             return Path.Combine(skyrimDrive, "Thornswood").TrimEnd('\\');
         }
 
+        // ------------------------------------------------ an install made before
+        //
+        // Issue #4751. The record of where Thornswood is (RecordFile) lives in
+        // Velopack's folder, and Velopack's Setup.exe run again over an install
+        // renames that whole folder away and installs into an empty one
+        // (Velopack's commands/install.rs). So setup run a second time finds no
+        // record and opens this window, which started on StartRoot and never
+        // looked for the install already there. Picking another folder then
+        // made a second install, and the first kept its settings, its sign-in,
+        // its own entry in Installed apps and, in the Steam copy, its list of
+        // files, so uninstalling it later offered to delete files the new one
+        // uses. What survives Velopack's folder going is Register's entry in
+        // Installed apps, one per install folder: the window reads those.
+
+        /// <summary>A folder is an install of Thornswood when its config.json is there, the test TakeHandover uses.</summary>
+        public static bool IsInstall(string root)
+        {
+            return File.Exists(Path.Combine(root, "config.json"));
+        }
+
+        /// <summary>
+        /// The install already on this PC: the first folder Installed apps
+        /// lists for Thornswood (Register.Installs) that is still an install
+        /// (isInstall), or null when there is none. An entry whose folder has
+        /// gone, or that names no full path, is not one.
+        /// </summary>
+        public static string Earlier(IEnumerable<string> registered, Func<string, bool> isInstall)
+        {
+            if (registered == null) return null;
+            foreach (string r in registered)
+            {
+                if (string.IsNullOrEmpty(r) || !Path.IsPathFullyQualified(r)) continue;
+                string root = r.TrimEnd('\\');
+                if (isInstall(root)) return root;
+            }
+            return null;
+        }
+
+        /// <summary>True when the two are the same folder, whatever the case or a closing backslash.</summary>
+        public static bool SameFolder(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return false;
+            return string.Equals(a.TrimEnd('\\'), b.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The line under the folder about the install already there, or ""
+        /// when there is none. Installing into it again keeps its settings
+        /// (InstallSteps.Merge); anywhere else is a second install.
+        /// </summary>
+        public static string SayEarlier(string earlier, string root, out string colour)
+        {
+            if (string.IsNullOrEmpty(earlier))
+            {
+                colour = "Faint";
+                return "";
+            }
+            if (SameFolder(earlier, root))
+            {
+                colour = "Faint";
+                return "Thornswood is already installed in this folder. Installing again here keeps its settings.";
+            }
+            colour = "Warn";
+            return "Thornswood is already installed in " + earlier + ". Installing in another folder makes a second install beside it.";
+        }
+
+        /// <summary>What Install asks before it makes a second install beside the earlier one.</summary>
+        public static string OtherFolderQuestion(string earlier, string root)
+        {
+            return "Thornswood is already installed in " + earlier + ".\n\n" +
+                   "Installing in " + root + " makes a second install. The first stays as it is, with its own settings and its own entry in Installed apps, and uninstalling it later can remove files this one uses.\n\n" +
+                   "Install a second copy in " + root + "? No goes back, with the folder set to " + earlier + ".";
+        }
+
         /// <summary>
         /// The folder a picked folder becomes: a folder called Thornswood
         /// inside it, unless that is the one picked. Picking the folder it is

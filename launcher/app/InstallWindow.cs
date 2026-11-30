@@ -62,7 +62,7 @@ namespace Thornswood
         /// <summary>The install folder once it is installed; null when closed without one.</summary>
         public Task<string> Done { get { return done.Task; } }
 
-        TextBlock txtBody, txtRoot, txtRoom, txtSkyrim, txtOwn, txtStat;
+        TextBlock txtBody, txtRoot, txtEarlier, txtRoom, txtSkyrim, txtOwn, txtStat;
         WrapPanel driveRow;
         Border rootBox, ownBox;
         TextBox txtLog;
@@ -73,6 +73,8 @@ namespace Thornswood
         readonly List<DriveButton> driveButtons = new List<DriveButton>();
 
         string installRoot;
+        // The install already on this PC, or null (#4751, InstallPlace.Earlier).
+        readonly string earlier;
         string vortexGame = "";
         readonly string steamRoot, skyrimPath, skyrimDrive;
 
@@ -154,6 +156,10 @@ namespace Thornswood
             // (InstallPlace.SkyrimForInstall).
             skyrimPath = InstallPlace.SkyrimForInstall(Steam.SkyrimPath(), OwnGame.VortexFolderAtInstall(), Steam.IsSkyrimCopy, out skyrimDrive);
             installRoot = InstallPlace.StartRoot(skyrimDrive);
+            // An install already on this PC (#4751): the window starts on its
+            // folder and says so, rather than on a new one beside it.
+            earlier = Earlier();
+            if (earlier != null) installRoot = earlier;
 
             Content = Build();
             Background = B("Bg");
@@ -311,6 +317,9 @@ namespace Thornswood
             // Windows text size the whole of it is still there to read (#4409).
             txtRoot = new TextBlock { Foreground = B("Ink"), FontSize = S(14), FontFamily = new FontFamily("Cascadia Mono, Consolas"), TextWrapping = TextWrapping.Wrap };
             rootNames.Children.Add(txtRoot);
+            txtEarlier = Small(new Thickness(0, 6, 0, 0));
+            txtEarlier.IsVisible = false;
+            rootNames.Children.Add(txtEarlier);
             rootHead.Children.Add(rootNames);
             btnPick = SmallButton("Another folder");
             btnPick.VerticalAlignment = VerticalAlignment.Bottom;
@@ -648,8 +657,26 @@ namespace Thornswood
             string colour;
             txtSkyrim.Text = InstallPlace.SaySkyrim(skyrimDrive, root, out colour);
             txtSkyrim.Foreground = B(colour);
+            txtEarlier.Text = InstallPlace.SayEarlier(earlier, installRoot, out colour);
+            txtEarlier.Foreground = B(colour);
+            txtEarlier.IsVisible = txtEarlier.Text.Length > 0;
             SayRoom();
             SayOwnGame();
+        }
+
+        /// <summary>
+        /// The install already on this PC, from Thornswood's entries in
+        /// Installed apps (#4751), or null. Entries that cannot be read are
+        /// written to the log and the window starts as for a first install.
+        /// </summary>
+        static string Earlier()
+        {
+            try { return InstallPlace.Earlier(Register.Installs(), InstallPlace.IsInstall); }
+            catch (Exception e) when (e is System.Security.SecurityException || e is IOException || e is UnauthorizedAccessException)
+            {
+                Swallow.Note("InstallWindow.Earlier, reading Thornswood's entries in Installed apps", e);
+                return null;
+            }
         }
 
         /// <summary>
@@ -812,6 +839,16 @@ namespace Thornswood
 
         void Start()
         {
+            // A second install beside the one already here is asked first
+            // (#4751); No goes back to that one's folder.
+            if (earlier != null && !InstallPlace.SameFolder(earlier, installRoot))
+            {
+                if (!Ask.YesNo(InstallPlace.OtherFolderQuestion(earlier, installRoot), Title_, Ask.Icon.Warning, true))
+                {
+                    SetRoot(earlier);
+                    return;
+                }
+            }
             string root = InstallPlace.DriveOf(installRoot);
             if (skyrimDrive.Length > 0 && !InstallPlace.SameDrive(skyrimDrive, root))
             {
