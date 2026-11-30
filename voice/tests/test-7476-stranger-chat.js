@@ -18,7 +18,9 @@
     N5  the voice roster does the same;
     N6  knowing is one sided: a reader who knows the speaker sees the name
         even when the speaker does not know them;
-    N7  the chat log keeps the real name, for staff.
+    N7  the chat log keeps the real name, for staff;
+    N8  a row with no knows at all, from a game server that does not sort
+        names, tells its reader every name, as before.
 
   Runs voice-server.js from a scratch folder on a free loopback port, with its
   chat log in that folder. Never connects to anything else.
@@ -57,7 +59,8 @@ function listening(srv, port) {
       if (m && Number(m[1]) === port) { end(null); }
     };
     const more = (d) => { out += d; };
-    const gone = (code) => end(new Error('the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
+    const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
+                                         'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
     const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
                                                 ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err) {
@@ -245,6 +248,13 @@ function rows() {
     const logged = day ? fs.readFileSync(path.join(svc.dir, 'chat', day), 'utf8') : '';
     yes('N7 the chat log keeps the real name, for staff',
         /"name":"Aela"[^\n]*"text":"Hand over the purse\."/.test(logged) && !/"name":"Stranger"/.test(logged));
+
+    // A game server that does not sort names sends no knows at all.
+    await place(svc, rows().map((r) => { const o = Object.assign({}, r); delete o.knows; return o; }));
+    await sleep(600);
+    await say(svc, c, 'Who goes there?');
+    yes('N8 a row with no knows tells its reader every name, as before (' + JSON.stringify(lineOf(a) && lineOf(a).name) + ')',
+        !!lineOf(a) && lineOf(a).name === 'Cass');
   } catch (e) {
     fail++;
     console.log('FAIL  the run itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));

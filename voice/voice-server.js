@@ -112,6 +112,12 @@ function peerName(p) {
   speaker is one of those, or is themselves, and Stranger otherwise: on a
   line in the box, on the roster and on the position rows. The chat log
   keeps the real name, for staff.
+
+  A row with no knows at all is from a game server that does not sort names
+  (one from before #7476, or a harness that only places people): its reader
+  is told every name, as before, the way the engine tells every name until
+  the gamemode turns known-only names on. The gamemode always sends knows,
+  an empty list for somebody who knows nobody.
 */
 const STRANGER = 'Stranger';
 function knowsName(readerPid, speakerPid) {
@@ -119,7 +125,8 @@ function knowsName(readerPid, speakerPid) {
   const s = Number(speakerPid) || 0;
   if (!s || r === s) return true;
   const at = positions.get(r);
-  return !!(at && at.knows && at.knows.has(s));
+  if (!at) return false;
+  return at.knows === null || at.knows.has(s);
 }
 function nameFor(reader, speaker) {
   const name = peerName(speaker);
@@ -2593,7 +2600,7 @@ const server = http.createServer((req, res) => {
           party: String(row.party || ''),
           // The profiles whose names this person is told (#7476). Kept here
           // and never sent on. See WHOSE NAME A READER IS TOLD.
-          knows: new Set((Array.isArray(row.knows) ? row.knows : []).map(Number).filter(Boolean)),
+          knows: Array.isArray(row.knows) ? new Set(row.knows.map(Number).filter(Boolean)) : null,
           at: now
         });
       }
