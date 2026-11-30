@@ -56,4 +56,4 @@ yes('the join guide also says the Steam copy can stay on another build and Downg
 
 console.log('');
 console.log((failed ? 'FAIL' : 'PASS') + '  ' + (failed ? failed + ' check(s) failed' : 'every check passed'));
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
