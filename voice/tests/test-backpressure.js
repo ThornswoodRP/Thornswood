@@ -229,6 +229,11 @@ async function start() {
       THORNSWOOD_CHAT_BURST: String(CHAT_BURST),
       THORNSWOOD_CHAT_REFILL_MS: String(CHAT_REFILL_MS),
       THORNSWOOD_CHAT_RANGE: '',
+      // The ceiling is what this measures, reached here by one sender's
+      // signalling. Each sender's allowance (#4532) keeps one sender under
+      // it, and test-4532-signal-flood.js holds that, so it is set out of
+      // the way here.
+      THORNSWOOD_SIGNAL_BURST: '1000000',
     }),
   });
   srv.stdout.on('data', (d) => {
@@ -657,10 +662,11 @@ yes('only the roster is sent newest-only',
 
   const markB = probes.length;
   // As a description, the shape every page sends: the service passes on
-  // signalling of no other shape (#1350).
-  const offer = 'x'.repeat(60000);
+  // signalling of no other shape (#1350), and none longer than
+  // SIGNAL_SDP_CHARS (#4532).
+  const offer = 'x'.repeat(30000);
   let sent = 0, closed = false;
-  for (let round = 0; round < 40 && !closed; round++) {
+  for (let round = 0; round < 80 && !closed; round++) {
     for (let i = 0; i < 10; i++) { send(R, { t: 'sdp', to: target, sdp: { type: 'offer', sdp: offer } }); sent++; }
     await sleep(80);
     closed = (await health()).peers === 2;
@@ -672,7 +678,7 @@ yes('only the roster is sent newest-only',
   await probed(1);
   const hB = await health();
   const peakB = Math.max.apply(null, probes.slice(markB).map((p) => p.queue));
-  console.log('      ' + sent + ' offers of 60 KB relayed to it, peak queue ' + MB(peakB));
+  console.log('      ' + sent + ' offers of 30 KB relayed to it, peak queue ' + MB(peakB));
 
   // The probe samples four times a second and can miss the moment, so the
   // service's own line, written as it closes, says how much was waiting.
