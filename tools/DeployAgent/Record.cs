@@ -126,10 +126,14 @@ public static class Records
     public static string PublishQuotes(Server s, string id, IReadOnlyList<string> lines)
     {
         if (lines.Count == 0) return "";
+        // The name is a plain file name, never a path, so it stays in the
+        // private folder whatever the Deployment id says.
+        var name = QuotesName(id);
+        if (!QuotesShape.IsMatch(name)) return "the Deployment id " + id + " does not make a file name, so nothing was kept";
         var dir = Path.Combine(s.Env.Root, PrivateDir);
         try
         {
-            Files.WriteWhole(Path.Combine(dir, QuotesName(id)), Encoding.UTF8.GetBytes(string.Join("\r\n", lines) + "\r\n"));
+            Files.WriteWhole(Path.Combine(dir, name), Encoding.UTF8.GetBytes(string.Join("\r\n", lines) + "\r\n"));
             var old = new DirectoryInfo(dir).EnumerateFiles("deploy-*.server.log").Where(f => QuotesShape.IsMatch(f.Name))
                 .OrderByDescending(f => f.LastWriteTimeUtc).Skip(10);
             foreach (var f in old) f.Delete();

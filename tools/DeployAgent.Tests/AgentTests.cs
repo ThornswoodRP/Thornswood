@@ -1529,6 +1529,11 @@ public sealed partial class AgentTests : IDisposable
         // Nothing quoted writes nothing.
         Assert.Equal("", Records.PublishQuotes(srv, "800", []));
         Assert.False(File.Exists(Path.Combine(at, "deploy-800.server.log")));
+        // An id that would make a path, not a file name, keeps nothing and says so.
+        var outside = Path.Combine(root, "outside");
+        Assert.NotEqual("", Records.PublishQuotes(srv, "1/../../outside", ["line"]));
+        Assert.NotEqual("", Records.PublishQuotes(srv, outside, ["line"]));
+        Assert.DoesNotContain(Directory.GetFiles(root, "*.server.log", SearchOption.AllDirectories), f => Path.GetDirectoryName(f) != at);
         Directory.Delete(root, true);
     }
 
