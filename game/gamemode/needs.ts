@@ -1317,7 +1317,7 @@
       warmthTarget: function (n, onFire) { return warmthTarget(actorId, n, savedOnly, onFire ? NEEDS.fire.at : 0); },
       burningFrom: fireEnd ? burnStarts[actorId] : 0,
       burningUntil: fireEnd,
-      outdoorCooling: outdoorCooling
+      outdoorCooling: function (n) { return outdoorCooling(actorId, n); }
     };
   }
 
@@ -1367,14 +1367,21 @@
     blizzard is the worst thing to wear at a smelter and there is no outfit
     that wins everywhere. That is NEEDS.wear.heat.
   */
-  function underSeason(n) {
+  /*
+    Out under the province's sky. A worldspace with coordinates of its own
+    (Blackreach, the Soul Cairn, Sovngarde and the rest) has no season
+    (#4319): the season block's seasonHere says which.
+  */
+  function underSeason(actorId, n) {
     if (!n || n.place === 'indoors' || n.roof) { return false; }
-    return n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
-           n.place === 'water' || n.place === 'shallow';
+    if (!(n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
+          n.place === 'water' || n.place === 'shallow')) { return false; }
+    var S = g.__thornswoodSeason;
+    return !(S && S.seasonHere) || S.seasonHere(actorId);
   }
 
-  function outdoorSeason(n) {
-    if (!underSeason(n)) { return 0; }
+  function outdoorSeason(actorId, n) {
+    if (!underSeason(actorId, n)) { return 0; }
     var S = g.__thornswoodSeason;
     if (!S || !S.outdoorShift) { return 0; }
     return Number(S.outdoorShift(Date.now())) || 0;
@@ -1385,8 +1392,8 @@
     places the season shifts the target (#3144): 1.25 in winter out under the
     sky, 1 everywhere and every season else.
   */
-  function outdoorCooling(n) {
-    if (!underSeason(n)) { return 1; }
+  function outdoorCooling(actorId, n) {
+    if (!underSeason(actorId, n)) { return 1; }
     var S = g.__thornswoodSeason;
     if (!S || !S.coolingShare) { return 1; }
     var share = Number(S.coolingShare(Date.now()));
@@ -1423,7 +1430,7 @@
     var raw = NEEDS.place[n.place];
     if (typeof raw !== 'number') { raw = NEEDS.comfort; }
     raw = wetPlaceWorth(n, raw);
-    raw = raw + outdoorSeason(n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
+    raw = raw + outdoorSeason(actorId, n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
     if (raw < 0) { raw = 0; }
     if (raw > 100) { raw = 100; }
     if (raw === NEEDS.comfort) { return mealWarmed(n, raw); }

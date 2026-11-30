@@ -19009,6 +19009,19 @@ log('gamemode loaded:',
   Nothing here follows the game's months, and nothing here bans rain
   in winter.
 
+  The season and the roll are the province's: Tamriel's map and
+  Solstheim (#4319). A worldspace with coordinates of its own, which
+  the wake code already knows (ownWorldOf, #1909), is not on that map:
+  Blackreach, the Soul Cairn and the Boneyard, Sovngarde, Apocrypha,
+  the Forgotten Vale, the arena's floors and the caves the game lays out
+  as worldspaces. There the server forces no sky, so the game's own
+  weather for that worldspace stays, the season does not shift the
+  outdoor target, winter does not cool faster, and a chest there is not
+  cold storage by its climate or its height (winter's every chest
+  anywhere, Patrick's B of 26 Oct on the spoilage page, still holds).
+  Until #4319 those got the roll of whichever hold capital their own
+  numbers fell nearest on the mainland's map.
+
   Crops: spring and summer, every rank. Autumn, novice and advanced.
   An expert crop waits. Winter, no rank. The plot stays sown. The crop
   clock does not run, even on a warm day. A plot that waited finishes
@@ -19050,6 +19063,10 @@ log('gamemode loaded:',
     FalkreathHoldLocation: true
   };
   var HIGH = 6000;
+  var SOLSTHEIM = '800:dragonborn.esm';
+  // The climate of a worldspace with coordinates of its own (#4319): no
+  // roll, no season. Never a key of SNOWY or MILD.
+  var OWN_SKY = 'own sky';
   var SKY_PROPERTY = 'thornswoodSky';
   var pushed = {};
 
@@ -19345,15 +19362,30 @@ log('gamemode loaded:',
     return next;
   }
 
+  /*
+    A WORLDSPACE WITH COORDINATES OF ITS OWN KEEPS ITS OWN SKY (#4319).
+    The wake code's table (ownWorldOf, DATA.ownWorlds, #1909) says which
+    worldspaces are not laid out in Tamriel's coordinates. Solstheim is
+    one of them, and it keeps its own climate and the province's season,
+    as it did. Every other one is OWN_SKY.
+  */
+  function ownSky(cell) {
+    cell = String(cell || '');
+    if (!cell || cell.toLowerCase() === SOLSTHEIM) { return false; }
+    return typeof ownWorldOf === 'function' && ownWorldOf(cell) !== undefined;
+  }
+
   function climateOf(actorId, n) {
-    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
     var cell = '';
     var pos = null;
     try {
       cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
       pos = mp.get(actorId, 'pos');
     } catch (e) { cell = ''; }
-    if (cell.toLowerCase() === '800:dragonborn.esm') { return 'DLC2SolstheimLocation'; }
+    // Its own numbers mean nothing on the mainland's map, height included.
+    if (ownSky(cell)) { return OWN_SKY; }
+    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
+    if (cell.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
     var outdoors = false;
     try {
       outdoors = (typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has)
@@ -19437,6 +19469,12 @@ log('gamemode loaded:',
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
     var climate = climateOf(actorId, n);
+    if (climate === OWN_SKY) {
+      // No forced sky: the game's own weather for that worldspace, which
+      // the client reports and the meter reads like any other (#4319).
+      pushSky(actorId, '');
+      return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
+    }
     var roll = ensureRoll(climate, Date.now());
     var place = n.place || '';
     var sky = n.sky || '';
@@ -19477,6 +19515,9 @@ log('gamemode loaded:',
     odds: adjusted,
     ensureRoll: ensureRoll,
     climateOf: climateOf,
+    // Whether the season reaches where this actor or container stands:
+    // false in a worldspace with coordinates of its own (#4319).
+    seasonHere: function (id) { return climateOf(id, null) !== OWN_SKY; },
     // A snowy climate, and the height of the high mountains: cold storage
     // for food is a chest in one (#3163, the spoilage block).
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },
@@ -54258,7 +54299,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   day. Every day is a whole day of the place, never a share of one.
 
   COLD STORAGE. A chest in a snowy climate (Winterhold, the Pale, and the
-  high mountains, out of the season block) is cold: its days still turn,
+  high mountains, out of the season block; never in a worldspace with
+  coordinates of its own, #4319) is cold: its days still turn,
   so nothing is owed when the food leaves it, but none of them come off
   the food. And every chest anywhere is cold in the winter week of the
   season block's year: a day that turned in winter comes off nothing in a
@@ -54945,6 +54987,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     try { outdoors = !!(typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has && WORLDSPACES.has(cell)); }
     catch (e) { outdoors = false; }
     var z = pos ? Number(typeof pos.length === 'number' ? pos[2] : pos.z) : 0;
+    // A worldspace with coordinates of its own has no mountains on the
+    // mainland's map, and its height is its own (#4319).
+    if (S.seasonHere && !S.seasonHere(containerId)) { return false; }
     return outdoors && S.high && z > S.high;
   }
 
@@ -57400,7 +57445,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       warmthTarget: function (n, onFire) { return warmthTarget(actorId, n, savedOnly, onFire ? NEEDS.fire.at : 0); },
       burningFrom: fireEnd ? burnStarts[actorId] : 0,
       burningUntil: fireEnd,
-      outdoorCooling: outdoorCooling
+      outdoorCooling: function (n) { return outdoorCooling(actorId, n); }
     };
   }
 
@@ -57450,14 +57495,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     blizzard is the worst thing to wear at a smelter and there is no outfit
     that wins everywhere. That is NEEDS.wear.heat.
   */
-  function underSeason(n) {
+  /*
+    Out under the province's sky. A worldspace with coordinates of its own
+    (Blackreach, the Soul Cairn, Sovngarde and the rest) has no season
+    (#4319): the season block's seasonHere says which.
+  */
+  function underSeason(actorId, n) {
     if (!n || n.place === 'indoors' || n.roof) { return false; }
-    return n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
-           n.place === 'water' || n.place === 'shallow';
+    if (!(n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
+          n.place === 'water' || n.place === 'shallow')) { return false; }
+    var S = g.__thornswoodSeason;
+    return !(S && S.seasonHere) || S.seasonHere(actorId);
   }
 
-  function outdoorSeason(n) {
-    if (!underSeason(n)) { return 0; }
+  function outdoorSeason(actorId, n) {
+    if (!underSeason(actorId, n)) { return 0; }
     var S = g.__thornswoodSeason;
     if (!S || !S.outdoorShift) { return 0; }
     return Number(S.outdoorShift(Date.now())) || 0;
@@ -57468,8 +57520,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     places the season shifts the target (#3144): 1.25 in winter out under the
     sky, 1 everywhere and every season else.
   */
-  function outdoorCooling(n) {
-    if (!underSeason(n)) { return 1; }
+  function outdoorCooling(actorId, n) {
+    if (!underSeason(actorId, n)) { return 1; }
     var S = g.__thornswoodSeason;
     if (!S || !S.coolingShare) { return 1; }
     var share = Number(S.coolingShare(Date.now()));
@@ -57506,7 +57558,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var raw = NEEDS.place[n.place];
     if (typeof raw !== 'number') { raw = NEEDS.comfort; }
     raw = wetPlaceWorth(n, raw);
-    raw = raw + outdoorSeason(n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
+    raw = raw + outdoorSeason(actorId, n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
     if (raw < 0) { raw = 0; }
     if (raw > 100) { raw = 100; }
     if (raw === NEEDS.comfort) { return mealWarmed(n, raw); }

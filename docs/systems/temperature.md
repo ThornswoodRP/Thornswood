@@ -195,6 +195,30 @@ the meter reads. A season mod that follows the game's months, or that
 turns winter into snow and summer into sun, is not this roll. The 7
 days are real days, and a week of one sky is not the point.
 
+### Worldspaces with their own sky
+
+The season and the roll are the province's: Tamriel and Solstheim.
+Solstheim is one climate of its own and has the season like the rest.
+
+Some places are worldspaces with coordinates of their own, off the
+province's map: Blackreach, the Soul Cairn and the Boneyard, Sovngarde,
+Apocrypha, the Forgotten Vale, the arena's floors, and the caves the
+game lays out as worldspaces of their own. They are the same list a
+death there wakes by (#1909). In them:
+
+- The server forces no sky. The game's own weather for that place
+  stays.
+- That weather counts on the meter like any other.
+- The season does not shift the outdoor target, and winter does not
+  cool faster.
+- A chest there is not cold storage by its climate or its height.
+  Winter still keeps food in every chest, there too (see
+  [Spoilage](spoilage.md)).
+
+Until #4319 each of these got the roll of whichever hold capital its
+own numbers fell nearest on the mainland's map, Whiterun's for the
+Soul Cairn, and the season with it.
+
 Falling snow is still the snow line in the table above, 6 colder, on
 top of the season. A clear winter day does not take that 6. The snow
 place, target 16, is standing in snow on the ground. A clear sky over
