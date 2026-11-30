@@ -43324,8 +43324,19 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   function personOf(id) {
     try { return Number(mp.get(id, 'profileId')) > 0; } catch (e) { return false; }
   }
+  /*
+    Out of the fight: dead, or down (#7705). A person whose health would
+    reach nothing goes down instead of dying (injury-and-disease.ts, goDown),
+    so isDead alone never named them, and Break and Wreck staggered a downed
+    person: a stagger takes the body out of the bleedout pose, and it stood
+    up and ran. The down is the thornswoodDown property that module keeps.
+  */
   function deadOf(id) {
-    try { return !!mp.get(id, 'isDead'); } catch (e) { return true; }
+    try { if (mp.get(id, 'isDead')) { return true; } } catch (e) { return true; }
+    // Nobody has the property until their first down.
+    var d = null;
+    try { d = mp.get(id, 'thornswoodDown'); } catch (e) { d = null; }
+    return !!(d && d.down);
   }
   function onlineOf(id) {
     try { return !!mp.get(id, 'isOnline'); } catch (e) { return false; }
@@ -60175,8 +60186,8 @@ module.exports = {
   at that share of their most: no death, no ragdoll, nothing undone. So a
   person whose health would reach zero goes down here instead (goDown): kept
   at DOWN.keep, held from fighting and casting on their own machine (the
-  thornswoodDown property's script), crawling and never standing, and
-  able to talk (#7705). Somebody near helping them up with nothing in
+  thornswoodDown property's script), crawling in the bleedout pose and
+  never standing, and able to talk (#7705). Somebody near helping them up with nothing in
   hand, a bandage from somebody else, a healing spell landing on them, or a
   healing potion stands them up at a quarter of their health (standUp).
   Their own panel opens when they go down, with Give up on it, which lets
@@ -60351,13 +60362,7 @@ module.exports = {
     engine takes any share above nothing (DyingHealthBinding), and 1% is the
     least a health bar still shows.
   */
-  /*
-    crawl is what going down takes off SpeedMult while it lasts (#7705):
-    Patrick, 30 Nov, "you should be able to crawl". SpeedMult is 100 on
-    everybody and the down script crouches them, so 75 off is a quarter of a
-    crouched walk, a crawl's pace.
-  */
-  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25, crawl: { speedMult: -75 } };
+  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25 };
   function downFor() { return DOWN.minutes + (DOWN.minutes === 1 ? ' minute' : ' minutes'); }
   // The down person's own machine reads this (downScript, below), and so does
   // anybody near them, for the look prompt.
@@ -60587,8 +60592,6 @@ module.exports = {
     if (rec.crooked.arm) { plus(HURT.crooked.arm); }
     if (rec.crooked.leg) { plus(HURT.crooked.leg); }
     if (rec.agreed.eye) { plus(HURT.eye); }
-    // Down is a crawl (#7705): the down script crouches them, this slows it.
-    if (rec.down) { plus(DOWN.crawl); }
     return { floors: floors, add: add };
   }
 
@@ -61464,8 +61467,6 @@ module.exports = {
     var shown = null;
     try { shown = mp.get(actorId, DOWN_PROPERTY); } catch (e) { shown = null; }
     if (wasDown || (shown && shown.down)) { showDown(actorId, false); closeTreat(actorId); }
-    // The crawl's pace comes off with the down (forNeeds).
-    if (wasDown) { redraw(actorId); }
   }
 
   // -------------------------------------------------------- going down --
@@ -62219,31 +62220,33 @@ module.exports = {
   /*
     DOWN, ON THEIR OWN MACHINE (#4607). Once a change of the record: down
     names each control it holds for this reason, turns them off, puts the
-    weapon away, drops them into a crouch and plays the bleedout pose; up
-    takes the reason off, gives each control back only when no other reason
-    still holds it (the cuffs name fighting the same way), lets the crouch
-    and the jump go, and ends the pose. Only the server's record stands them
-    up: the script never ends the down on its own.
+    weapon away, says so in sp.storage.thornswoodDown and plays the bleedout
+    pose; up takes the reason off, gives each control back only when no
+    other reason still holds it (the cuffs name fighting the same way), says
+    so, and ends the pose. Only the server's record stands them up: the
+    script never ends the down on its own.
 
-    CRAWL, NOT STAND (#7705). Patrick, 30 Nov: "you should be able to crawl
-    just not get up, run, jump, use a weapon, magic, etc". The pose is only
-    an animation event, not Skyrim's own bleedout, and only fighting was
-    held, so a movement key stood the body up out of it and it ran: down,
-    up and running, unable to attack, and the pose played again at the next
-    cell. Now walking stays theirs, and everything that would stand them up
-    or let them run is held:
+    THE CRAWL STAYS, GETTING UP DOES NOT (#7705). Patrick, 30 Nov: "you
+    should be able to crawl just not get up, run, jump, use a weapon, magic",
+    and "the crawling animation thing we had before was great it's just
+    people could glitch it and get up". Walking in the bleedout pose is that
+    crawl, so walking stays theirs. What stood people up was everything else
+    left to them: only fighting was held. So these are held too:
 
-      fighting   attacking and casting both, in Skyrim;
-      sneaking   the sneak key, so the crouch they are put in cannot be left;
-      activate   pressing doors, chests and the rest;
-      sprint     the gate bSprintOK held shut, the way a broken leg shuts it;
-      jump       the jump's height held at nothing (fJumpHeightMin), and the
-                 game's own value put back when they are up.
+      sneaking   the sneak key, a change of stance;
+      activate   doors, chairs, beds and horses, each of which stands the
+                 body up into its own animation;
 
-    The crawl's pace is the server's: forNeeds adds DOWN.crawl to SpeedMult
-    while the record says down. Skyrim has no crawling animation, so the
-    body moves as a slow crouch; the animation of a crawl is #7712. The
-    flags are disablePlayerControls' own order: movement, fighting, camera,
+    and the front plugin refuses, while sp.storage.thornswoodDown is set,
+    the animation events that take the body out of the pose: a jump, a
+    sprint, a change of stance, a stagger and a forced return to the default
+    state (thornswood-front.js, "held down"). It logs each one it refuses
+    once, so the session logs say which one people were using.
+
+    The pose is played again only after a load: a new interior cell or a
+    new worldspace. Crossing from one outdoor cell to the next is no load,
+    and playing the pose there threw a crawling body flat again. The flags
+    are disablePlayerControls' own order: movement, fighting, camera,
     looking, sneaking, menus, activate, journal.
   */
   function downScript() {
@@ -62272,24 +62275,27 @@ module.exports = {
       '  function flags(free) {',
       '    return [false, !!free.fighting, false, false, !!free.sneaking, false, !!free.activate, false, 0];',
       '  }',
-      '  function crouch() { if (!pc.isSneaking()) { pc.startSneaking(); } }',
       '  var down = !!(v && v.down);',
       '  var pc = sp.Game.getPlayer();',
       '  if (!pc) { return; }',
       '  var cell = pc.getParentCell();',
-      '  var where = cell ? cell.getFormID() : 0;',
+      '  var where = 0;',
+      '  if (cell) {',
+      '    var ws = null;',
+      '    try { ws = cell.isInterior() ? null : pc.getWorldSpace(); } catch (e) { ws = null; }',
+      '    where = ws ? ("w" + ws.getFormID()) : ("c" + cell.getFormID());',
+      '  }',
       '  var at = v ? v.at : 0;',
       '  if (st.thornswoodDownAt !== at) {',
       '    var was = !!st.thornswoodDown;',
       '    st.thornswoodDownAt = at;',
       '    st.thornswoodDown = down;',
       '    st.thornswoodDownWhere = where;',
+      '    sp.storage.thornswoodDown = down;',
       '    if (down) {',
       '      step("name the controls held", function () { HELD.forEach(function (c) { var r = reasons(c); if (r.indexOf("down") < 0) { r.push("down"); } name(c, r); }); });',
-      '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
-      '      step("crouch", crouch);',
       '      step("turn the controls off", function () { var all = {}; HELD.forEach(function (c) { all[c] = true; }); var f = flags(all); sp.Game.disablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); });',
-      '      step("hold the jump", function () { if (typeof sp.storage.thornswoodJumpHeight !== "number") { sp.storage.thornswoodJumpHeight = sp.Game.getGameSettingFloat("fJumpHeightMin"); } sp.Game.setGameSettingFloat("fJumpHeightMin", 0); });',
+      '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
       '      step("go down", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStart"); });',
       '      return;',
       '    }',
@@ -62297,16 +62303,12 @@ module.exports = {
       '    var free = {};',
       '    step("stop naming the controls held", function () { HELD.forEach(function (c) { var left = reasons(c).filter(function (r) { return r !== "down"; }); name(c, left); free[c] = !left.length; }); });',
       '    step("give the controls back", function () { if (free.fighting || free.sneaking || free.activate) { var f = flags(free); sp.Game.enablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); } });',
-      '    step("give the jump back", function () { if (typeof sp.storage.thornswoodJumpHeight === "number") { sp.Game.setGameSettingFloat("fJumpHeightMin", sp.storage.thornswoodJumpHeight); delete sp.storage.thornswoodJumpHeight; } });',
       '    step("get up", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStop"); });',
-      '    step("stand", function () { if (pc.isSneaking()) { sp.Debug.sendAnimationEvent(pc, "SneakStop"); } });',
       '    return;',
       '  }',
-      '  if (!down) { return; }',
-      '  step("hold the sprint", function () { if (pc.getAnimationVariableBool("bSprintOK")) { pc.setAnimationVariableBool("bSprintOK", false); } if (pc.isSprinting()) { sp.Debug.sendAnimationEvent(pc, "SprintStop"); } });',
-      '  if (!where || st.thornswoodDownWhere === where) { return; }',
+      '  if (!down || !where || st.thornswoodDownWhere === where) { return; }',
       '  st.thornswoodDownWhere = where;',
-      '  step("crouch after a load", crouch);',
+      '  step("go down after a load", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStart"); });',
       '})();'
     ].join('\n');
   }

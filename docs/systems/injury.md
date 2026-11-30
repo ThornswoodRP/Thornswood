@@ -163,15 +163,19 @@ a bite or a break with it for a scene.
 Going down is the server's. Health that would reach nothing leaves a
 person down instead (#4607): the engine asks before the death, and the
 server keeps them at a sliver of health with nothing of a death sent.
-While down they crawl: they lie in the bleedout pose, and moving is a
-crouch at a quarter of a crouched walk's pace (Patrick, 30 November:
-"you should be able to crawl just not get up, run, jump, use a weapon,
-magic"). Fighting, casting, leaving the crouch, pressing things, sprint
-and jump are held on their own machine; talking, looking round and the
-menus are theirs. The pose is only an animation, so before this a
-movement key stood them up out of it and they ran off, unable to attack,
-until the next cell played the pose again (#7705). Skyrim has no crawling
-animation, so the crawl moves as a crouch until one is added (#7712). Help them up, on Tend their wounds, needs nothing in hand;
+While down they crawl: they lie in the bleedout pose and move in it
+(Patrick, 30 November: "you should be able to crawl just not get up,
+run, jump, use a weapon, magic", and "the crawling animation thing we
+had before was great it's just people could glitch it and get up").
+Fighting, casting, sneaking and pressing things are held on their own
+machine; walking, talking, looking round and the menus are theirs. The
+pose is only an animation, so anything that took the body out of it
+stood them up, able to run but not to attack: a stagger (Break and
+Wreck staggered people who were down), a hit's recoil, a jump, a
+sprint, a change of stance. Their own game now refuses those while they
+are down, Break and Wreck pass people who are down by, and the pose is
+played again only after a load, not at every outdoor cell, which threw
+a crawling body flat again (#7705). Help them up, on Tend their wounds, needs nothing in hand;
 somebody else's bandage from the same panel, a healing spell landing on
 them, or a healing potion they drink stands them up as well, at 25%, or
 what they have if that is more. Their own panel opens when they go down,

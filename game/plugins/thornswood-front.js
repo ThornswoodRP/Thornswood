@@ -7935,6 +7935,61 @@
   })(sp);
   // ==== end broken limbs ====
 
+  // >>> held down: begin >>>
+  /*
+    HELD DOWN (#7705). Going down plays the bleedout pose on your own
+    character (the thornswoodDown property's script in gamemode.js), and
+    walking in that pose is the crawl. The pose is only an animation, not
+    Skyrim's own bleedout, so any event that takes the animation graph out
+    of it stood the body up, able to run but not to fight: a stagger (the
+    server's own Break and Wreck sent one to downed people until #7705, and
+    the fork's #57 plays one that comes over the network), a hit's recoil, a
+    jump, a sprint, a change of stance, or a forced return to the default
+    state. While the script's sp.storage.thornswoodDown is set, those are
+    blanked on 0x14, your own character, so the game never starts them.
+    BleedoutStart and BleedoutStop are the script's own and always pass.
+
+    Script functions cannot be called inside a hook, so the flag is copied
+    out of sp.storage once a frame in update. Each name refused is said once
+    a down, and so is each other event the graph took while down, so the
+    session logs say what a downed body did.
+  */
+  const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
+  let heldDown = false;
+  let downSaid = {};
+
+  sp.on('update', guard('held down', () => {
+    let d = false;
+    try { d = !!sp.storage.thornswoodDown; } catch (e) { d = false; }
+    if (d !== heldDown) {
+      heldDown = d;
+      downSaid = {};
+      say('held down: ' + (d ? 'down, refusing what would stand you up' : 'up, nothing refused'));
+    }
+  }));
+
+  try {
+    sp.hooks.sendAnimationEvent.add({
+      enter: function (ctx) {
+        if (!heldDown) { return; }
+        try {
+          const name = String(ctx.animEventName || '');
+          if (!name || /^Bleedout/i.test(name)) { return; }
+          if (DOWN_REFUSED.test(name)) {
+            ctx.animEventName = '';
+            if (!downSaid[name]) { downSaid[name] = true; say('held down: refused ' + name); }
+            return;
+          }
+          if (!downSaid['+' + name]) { downSaid['+' + name] = true; say('held down: let ' + name + ' through'); }
+        } catch (e) { }
+      },
+      leave: function () { }
+    }, 0x14, 0x14);
+  } catch (e) {
+    log('held down: could not hook animation events, so a stagger can still stand a downed body up:', e);
+  }
+  // <<< held down: end <<<
+
   /**
    * A broken leg holds the sprint gate shut while the sprint key is down
    * (#1383). bSprintOK is the only condition on the sprint transition, in
