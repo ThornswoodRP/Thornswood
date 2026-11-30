@@ -189,7 +189,7 @@ function blockDelete(name) {
     }
 
     const submit = async (name) => {
-      const r = await ask('POST', '/api/gallery/submit?name=' + encodeURIComponent(name) + '&by=Someone',
+      const r = await ask('POST', '/api/gallery/submit?name=' + encodeURIComponent(name) + '&by=Someone&alt=A%20test%20picture',
                           { 'content-type': 'image/png', cookie: memberCookie() }, PNG);
       return r.json && r.json.name;
     };

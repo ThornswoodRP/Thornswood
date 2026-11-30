@@ -97,7 +97,7 @@ function ask(method, where, headers, body) {
     req.end();
   });
 }
-const submit = (file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(MEMBER_ID) + '&name=' + encodeURIComponent(file) + '&by=Djinn',
+const submit = (file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(MEMBER_ID) + '&name=' + encodeURIComponent(file) + '&by=Djinn&alt=A%20test%20picture',
   { 'content-type': type }, bytes);
 const approve = (name) => ask('POST', '/api/gallery/approve?' + T(ADMIN_ID), { 'content-type': 'application/json' }, JSON.stringify({ name: name }));
 

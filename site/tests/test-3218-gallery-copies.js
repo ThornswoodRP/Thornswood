@@ -148,7 +148,7 @@ function ask(method, where, headers, body) {
 }
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'data', f), 'utf8')); } catch (e) { return null; } };
 const small = (name, w, ext) => path.join(dir, 'uploads', 'small', name + '.w' + w + ext);
-const submit = (id, file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(id) + '&name=' + encodeURIComponent(file) + '&by=Djinn',
+const submit = (id, file, bytes, type) => ask('POST', '/api/gallery/submit?' + T(id) + '&name=' + encodeURIComponent(file) + '&by=Djinn&alt=A%20test%20picture',
   { 'content-type': type }, bytes);
 const copy = (id, name, w, bytes, type) => ask('POST', '/api/gallery/copy?' + (id ? T(id) + '&' : '') + 'name=' + encodeURIComponent(name) + '&w=' + w,
   { 'content-type': type }, bytes);

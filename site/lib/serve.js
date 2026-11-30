@@ -33,7 +33,7 @@ const { galleryPage, loginBackoff, loginBackoffBump, loginKey, loginNote,
   reportTaken, requestAddr, trimInbox, turnstileOn, turnstilePasses } = require('./limits');
 const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
   listFiles } = require('./downloads');
-const { deleteUpload, GALLERY, GALLERY_ALLOW, GALLERY_CAP, GALLERY_HOLD_DAYS,
+const { deleteUpload, GALLERY, GALLERY_ALLOW, galleryAlt, GALLERY_CAP, GALLERY_HOLD_DAYS,
   GALLERY_WAITING_EACH, GPENDING, GREPORTS, KIND, listUploads, pendingCopies, pictureSize,
   receiveUpload, shotSrcset, SMALL_CAP, SMALL_KINDS, SMALL_WIDTHS, smallCopy,
   smallFile, srcsetWidths, submissionName, UP_SMALL, UPLOAD_CAP, uploadRemoved, UPMETA,
@@ -1640,6 +1640,17 @@ async function handle(req, res) {
     if (!who.ok) return sendJson(res, who.code, who.body);
     const from = who.from, discordId = who.discordId;
 
+    /* Its description (#4575, galleryAlt says the rule): what a screen
+       reader is told in its place once it is up, and what staff check at
+       Accept. Refused before anything is read, from the site's form and the
+       launcher alike. */
+    const described = galleryAlt(url.searchParams.get('alt'));
+    if (described.why) {
+      req.resume();
+      return sendJson(res, 400, { ok: false, why: 'alt', error: described.why });
+    }
+    const alt = described.alt;
+
     /* One account's waiting pictures (#4404), counted before anything is
        read: the queue had no length, and the hourly budget is per address,
        so one account could fill it from a few addresses. */
@@ -1662,7 +1673,7 @@ async function handle(req, res) {
       // this note is how a deletion request finds an approved picture. It is
       // never in the listing (listUploads names its own fields).
       const meta = jsonFile(UPMETA, {});
-      meta[name] = { orig: asked, by: by, note: note, at: Date.now() };
+      meta[name] = { orig: asked, by: by, note: note, alt: alt, at: Date.now() };
       if (discordId) meta[name].discordId = discordId;
       // Neither write was looked at (#2736): a queue that could not be
       // written answered ok, and the shot never reached staff. The note that
@@ -1672,7 +1683,7 @@ async function handle(req, res) {
 
       withGalleryPending(() => {
         const pending = jsonFile(GPENDING, []);
-        const entry = { name: name, by: by, note: note, at: Date.now(), from: from };
+        const entry = { name: name, by: by, note: note, alt: alt, at: Date.now(), from: from };
         if (discordId) entry.discordId = discordId;
         pending.push(entry);
         if (!putJson(GPENDING, pending)) {
@@ -1825,6 +1836,19 @@ async function handle(req, res) {
     // built here so gallery.json holds exactly the shape /api/public hands out.
     const by = (o.by !== undefined && o.by !== null) ? String(o.by).slice(0, 40)
              : (hit ? String(hit.by || '') : '');
+    /* Its description (#4575): staff check it at Accept, and what they send
+       (the card's box) is held to the submit's rule and wins over what it was
+       sent with. A new picture goes up only with one, so one sent before the
+       description was asked for gets it from staff here. */
+    let alt = '';
+    if (o.alt !== undefined && o.alt !== null) {
+      const described = galleryAlt(o.alt);
+      if (described.why) return sendJson(res, 400, { ok: false, why: 'alt', error: described.why });
+      alt = described.alt;
+    } else if (hit && hit.alt) alt = String(hit.alt);
+    if (!alt && !already) {
+      return sendJson(res, 400, { ok: false, why: 'alt', error: 'That picture has no description yet. Write what it shows in its box, then Accept.' });
+    }
 
     // The smaller copies the card showed (#3218): those go out with it and
     // no others, so what is public is what staff saw. A caller that names
@@ -1834,13 +1858,14 @@ async function handle(req, res) {
     const srcset = copies.length ? shotSrcset(name, copies) : '';
 
     const changed = !already || already.url !== '/shot/' + name ||
-      (by && already.by !== by) || (srcset && already.srcset !== srcset);
+      (by && already.by !== by) || (srcset && already.srcset !== srcset) || (alt && already.alt !== alt);
     if (already) {
       already.url = '/shot/' + name;
       if (by) already.by = by;
       if (srcset) already.srcset = srcset;
+      if (alt) already.alt = alt;
     } else {
-      const item = { name: name, url: '/shot/' + name, by: by };
+      const item = { name: name, url: '/shot/' + name, by: by, alt: alt };
       if (srcset) item.srcset = srcset;
       gallery.push(item);
     }
