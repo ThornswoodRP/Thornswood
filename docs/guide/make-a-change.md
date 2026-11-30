@@ -157,7 +157,7 @@ git pull
 git push --force
 ```
 
-Force push replaces the remote branch. Use it on your own branch after you rewrote that branch. Never force push main: GitHub refuses it from write access, but not from the admin account while `enforce_admins` is off, so for the admin it is a team rule kept by hand. If `main` moved while you were working:
+Force push replaces the remote branch. Use it on your own branch after you rewrote that branch. Never force push main: GitHub refuses it from everybody, the admin account included, since main's ruleset lets nobody past it. If `main` moved while you were working:
 
 ```powershell
 git fetch origin

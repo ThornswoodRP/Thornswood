@@ -206,6 +206,78 @@ yes('4 the policy\'s place holds are read in place of the records\' own',
     planned(ref[0x305]) == 'WhiterunHoldLocation' and planned(ref[0x306]) == 'RiftHoldLocation' and
     planned(ref[0x301]) == 'WhiterunHoldLocation')
 
+
+# 5: a seam a rule keeps out of a place becomes the same vein of an ordinary
+# ore (#7477): the vein with the other ore's name, of the seam's own rank
+# (master as expert), the hold's most common, never an ore a rule closes.
+detail = {
+    'a:Skyrim.esm': {'editorId': 'MineOreQuicksilver02_CaveGWall'},
+    'b:Skyrim.esm': {'editorId': 'MineOreSilver02_CaveGWall'},
+    'c:Skyrim.esm': {'editorId': 'MineOreCorundum02_CaveGWall'},
+    'd:Skyrim.esm': {'editorId': 'MineOreIron02_CaveGWall'},
+    'e:Skyrim.esm': {'editorId': 'MineOreEbony01'},
+    'f:Skyrim.esm': {'editorId': 'MineOreGold01'},
+    '10:Skyrim.esm': {'editorId': 'MineOreMalachite01'},
+    '11:Dragonborn.esm': {'editorId': 'DLC2MineOreHeartStone01'},
+    '12:Skyrim.esm': {'editorId': 'MineOreSilver03'},
+}
+ores = {
+    'a:Skyrim.esm': {'name': 'Quicksilver Ore', 'rank': 'advanced'},
+    'b:Skyrim.esm': {'name': 'Silver Ore', 'rank': 'advanced'},
+    'c:Skyrim.esm': {'name': 'Corundum Ore', 'rank': 'advanced'},
+    'd:Skyrim.esm': {'name': 'Iron Ore', 'rank': 'novice'},
+    'e:Skyrim.esm': {'name': 'Ebony Ore', 'rank': 'master'},
+    'f:Skyrim.esm': {'name': 'Gold Ore', 'rank': 'expert'},
+    '10:Skyrim.esm': {'name': 'Malachite Ore', 'rank': 'expert'},
+    '11:Dragonborn.esm': {'name': 'Heart Stone', 'rank': 'master'},
+    '12:Skyrim.esm': {'name': 'Silver Ore', 'rank': 'advanced'},
+}
+others = bl.seam_counterparts(ores, detail)
+qs = others.get(('skyrim.esm', 0xa)) or {}
+yes('5 a vein\'s other ores are the veins named the same with that ore',
+    qs == {'Silver Ore': ('skyrim.esm', 0xb), 'Corundum Ore': ('skyrim.esm', 0xc), 'Iron Ore': ('skyrim.esm', 0xd)})
+yes('5 a vein no other ore has the shape of has none',
+    ('dragonborn.esm', 0x11) not in others and ('skyrim.esm', 0x12) not in others and
+    others.get(('skyrim.esm', 0xe)) == {'Gold Ore': ('skyrim.esm', 0xf), 'Malachite Ore': ('skyrim.esm', 0x10)})
+ranks = {r['name']: r['rank'] for r in ores.values()}
+closed = {'Quicksilver Ore', 'Malachite Ore', 'Ebony Ore', 'Heart Stone'}
+standing = {('EastmarchHoldLocation', 'Corundum Ore'): 4, ('EastmarchHoldLocation', 'Silver Ore'): 1,
+            ('PaleHoldLocation', 'Silver Ore'): 9}
+row = ores['a:Skyrim.esm']
+yes('5 a seam becomes the ore of its own rank its hold has most of',
+    bl.seam_target(row, qs, ranks, standing, 'EastmarchHoldLocation', closed) == ('Corundum Ore', ('skyrim.esm', 0xc)))
+yes('5 and in a hold with none of them, the one most common anywhere',
+    bl.seam_target(row, qs, ranks, standing, None, closed) == ('Silver Ore', ('skyrim.esm', 0xb)))
+yes('5 never an ore of another rank, nor one a rule closes',
+    bl.seam_target(row, {'Iron Ore': ('skyrim.esm', 0xd)}, ranks, standing, None, closed) is None and
+    bl.seam_target(ores['f:Skyrim.esm'], {'Malachite Ore': ('skyrim.esm', 0x10)}, ranks, standing,
+                   None, closed) is None)
+yes('5 a master seam becomes an expert one, every master ore being rare',
+    bl.seam_target(ores['e:Skyrim.esm'], others[('skyrim.esm', 0xe)], ranks, {}, None, closed) ==
+    ('Gold Ore', ('skyrim.esm', 0xf)))
+quests = '''
+  var RARE = {
+    'Ebony Ore': 'ebony',
+    'Ruby': 'gem'
+  };
+  var RARE_PLACES = {
+    ebony: { cell: '142fc:Dragonborn.esm' },
+    gem: {
+      cells: {
+        Ruby: '3c7f5:Dragonborn.esm'
+      }
+    }
+  };
+'''
+yes('5 the one places are read from the gamemode\'s own RARE and RARE_PLACES',
+    bl.one_place_seams(quests) == {'Ebony Ore': {('dragonborn.esm', 0x142fc)},
+                                   'Ruby': {('dragonborn.esm', 0x3c7f5)}})
+yes('5 a rare seam with no place stops the build',
+    stops(bl.one_place_seams, quests.replace("Ruby: '3c7f5:Dragonborn.esm'", "Emerald: '1:Dragonborn.esm'")))
+real = bl.one_place_seams()
+yes('5 the committed gamemode gives every rare seam its place (%d)' % len(real),
+    set(real) == {'Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'})
+
 print('')
 print('%d passed, %d failed' % (passed, failed))
 sys.exit(1 if failed else 0)
