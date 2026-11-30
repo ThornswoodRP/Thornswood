@@ -9,8 +9,8 @@
   WHY THIS EXISTS. The website, the game server, the voice service and the bot
   all run on one five core box (MOVING-THE-SERVER.md in the ops repo), and until this nothing
   kept a number for any of them. Check-Load.ps1 takes a reading while somebody
-  sits and watches it, and Watch-Services.ps1 knocks on seven ports and
-  restarts whatever does not answer. Neither writes anything down. So the
+  sits and watches it, and Watch-Services.ps1 knocks on each service's port
+  and restarts whatever does not answer. Neither writes anything down. So the
   choice between a bigger box and splitting the services apart rested on one
   reading taken on 15 September, and in the To Do List's words "nothing today
   would tell you which one is the problem".
@@ -27,7 +27,8 @@
     net_in_bytes    bytes in and out since the counters last reset, through
     net_out_bytes   the card the internet comes in on (the default route)
     online          people on the live game server and on the dev one, read
-    devonline       from the online.json each gamemode writes, and only while
+    devonline       from the online.json each gamemode writes, in the data
+                    folder its server-settings.json names, and only while
                     that server is up, because the file outlives the process
 
     and for each service, <name>_pid, <name>_cpu_s (processor seconds since
@@ -101,15 +102,24 @@ function Num($x, [int]$digits) {
   return ([math]::Round([double]$x, $digits)).ToString($inv)
 }
 
-# The same seven the watchdog looks after, in the same order.
+# Every service the watchdog looks after (Watch-Services.ps1's checks), in
+# its order: MongoDB first, though the watchdog looks at it only once
+# Install-Mongo.ps1 has put it on, since a service that is not there leaves
+# its columns empty as one that is down does. Until #4864 this list was kept
+# by hand and fell behind, and the ssh bridge, the tunnel and MongoDB were
+# never recorded. tests\test-4864-load-every-watched-service.ps1 holds the
+# two lists together.
 $services = @(
+  @{ Name = 'mongo';    Port = 27017 },
   @{ Name = 'caddy';    Exe  = 'caddy.exe' },
   @{ Name = 'website';  Port = 3001 },
   @{ Name = 'game';     Port = 3000 },
   @{ Name = 'voice';    Port = 7778 },
   @{ Name = 'bot';      Exe  = 'python.exe'; Service = 'ThornswoodBot' },
   @{ Name = 'devgame';  Port = 7788 },
-  @{ Name = 'devvoice'; Port = 7789 }
+  @{ Name = 'devvoice'; Port = 7789 },
+  @{ Name = 'bridge';   Port = 7790 },
+  @{ Name = 'tunnel';   Port = 20241 }
 )
 foreach ($pair in ($Ports -split ',')) {
   $bits = $pair -split '='
@@ -259,16 +269,29 @@ try {
   # Only while that server is up. The gamemode rewrites online.json when the
   # number moves and nothing clears it when the process stops, so a server
   # that went down with six on would otherwise report six all night.
+  # Found where the gamemode writes it: the dataDir its server-settings.json
+  # names, under the server's folder, and data when it names none. And read
+  # the way vps-time-wait.ps1 and Deploy-Server.ps1 read it (#2740), sharing
+  # write and delete: the gamemode replaces the file whole with a rename, and
+  # a write it makes while a reader holds the file without sharing delete is
+  # refused (#4865).
   foreach ($o in @(@{ Col = 'online';    Root = $GameRoot;    Pid = 'game_pid' },
                    @{ Col = 'devonline'; Root = $DevGameRoot; Pid = 'devgame_pid' })) {
     if ($v[$o.Pid] -eq '') { continue }
     try {
-      $f = Join-Path $o.Root 'data\online.json'
+      $d = 'data'
+      $settings = Join-Path $o.Root 'server-settings.json'
+      if (Test-Path -LiteralPath $settings) {
+        $cfg = Get-Content -LiteralPath $settings -Raw -EA Stop | ConvertFrom-Json
+        if ($cfg.dataDir) { $d = [string]$cfg.dataDir }
+      }
+      $f = [IO.Path]::Combine($o.Root, $d, 'online.json')
       if (Test-Path -LiteralPath $f) {
-        $j = Get-Content -LiteralPath $f -Raw -EA Stop | ConvertFrom-Json
+        $h = New-Object IO.FileStream($f, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try { $j = (New-Object IO.StreamReader($h, (New-Object Text.UTF8Encoding($false)), $true)).ReadToEnd() | ConvertFrom-Json } finally { $h.Dispose() }
         if ($null -ne $j.now) { $v[$o.Col] = ([int]$j.now).ToString($inv) }
       }
-    } catch { }
+    } catch { Note ('could not read who is on for ' + $o.Col + ': ' + $_.Exception.Message) }
   }
 } catch { Note ('the reading stopped part way: ' + $_.Exception.Message) }
 

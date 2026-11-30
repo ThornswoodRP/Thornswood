@@ -28,8 +28,7 @@ namespace Thornswood
     /// The six staff doors took the cookie and nothing else until the site's
     /// #744 put one gate in front of all of them, galleryStaff, which takes
     /// either that cookie or a ticket whose Discord account holds a staff role
-    /// (st.dev, the access.dev set: Owner, Dev, Gamemaster, Moderator,
-    /// Loremaster). So the queue, approve, reject and the delete of an approved
+    /// (st.dev, the access.dev set in site/config.example.json). So the queue, approve, reject and the delete of an approved
     /// picture are reachable from here over the same ticket Report uses.
     ///
     /// Nothing at this end decides who staff are. The site asks Discord about

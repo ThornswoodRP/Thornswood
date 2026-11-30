@@ -24,7 +24,9 @@ function rig() {
     return message ? Number(message[1].split(' ').at(-1)) : 0;
   };
   p.opened = () => /opening/.test(p.node('.intro').className);
-  p.continued = () => p.messages.some(m => m[0] === 'thornswood' && m[1] === 'choosing');
+  // Continue as a click takes it (introEnd). The client is told nothing: it
+  // waits for the pick with no clock (#7687), so 'choosing' is gone.
+  p.continued = () => p.messages.some(m => m[0] === 'thornswood-front' && m[1] === 'select:intro: continue clicked, the choice starts now');
   p.pickCount = () => p.messages.filter(m => (m[0] === 'thornswood' && m[1] === 'select') ||
     (m[0] === 'thornswood-front' && /^select:want /.test(m[1]))).length;
   return p;
@@ -46,7 +48,7 @@ function rig() {
   p.key('Tab', { shiftKey: true });
   yes('Shift Tab returns to the checkbox', p.doc.activeElement === p.node('.skipnext'));
   p.key('Tab'); p.key('Enter');
-  yes('Enter on Continue uses the normal choosing message', p.continued());
+  yes('Enter on Continue goes the way a click on it does', p.continued());
   yes('continuing preserves the existing skip-scroll setting', p.messages.some(m => m[1] === 'select:intro off'));
   p.key('ArrowDown'); p.key('Enter');
   yes('the keyboard pick still asks the front for a seat before joining',

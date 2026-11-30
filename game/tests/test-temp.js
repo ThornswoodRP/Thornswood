@@ -801,7 +801,13 @@ if (block) {
         }
         const stormRain = byName.xStormRain, calmRain = byName.xOvercastRain;
         const blizzard = byName.xStormSnow, calmSnow = byName.xOvercastSnow;
-        if (stormRain && calmRain && blizzard && calmSnow) {
+        // The four checks below compare these four weathers. One gone from
+        // the table fails here, by name, rather than taking the four with it
+        // unseen (#4931).
+        const missing = ['xStormRain', 'xOvercastRain', 'xStormSnow', 'xOvercastSnow'].filter(function (e) { return !byName[e]; });
+        yes('the weathers the storm speed checks compare are all in the table' +
+            (missing.length ? ' (not ' + missing.join(', ') + ', so those checks did not run)' : ''), missing.length === 0);
+        if (!missing.length) {
           yes('a heavy storm is 15 slower than rain in the same place',
               speedIn({ place: 'rain', sky: stormRain }).speed - speedIn({ place: 'rain', sky: calmRain }).speed === -15);
           yes('and a blizzard is 15 slower than falling snow',

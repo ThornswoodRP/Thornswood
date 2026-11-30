@@ -323,13 +323,21 @@ function downloadsBody(d) {
            'reinstall. Vortex keeps them in a profile of their own, so switching ' +
            'back to your usual profile and running Purge Mods leaves you where you ' +
            'started.</p>' +
+           // Where to get Vortex, signing it in, and the collection page's
+           // button (#4172): the step started from a Vortex already installed
+           // and signed in.
+           '<p>No Vortex yet? Download it from <a href="https://www.nexusmods.com/site/mods/1" ' +
+           'target="_blank" rel="noopener">its page on Nexus Mods</a> and install it. Open ' +
+           'Vortex, log in to Nexus Mods in it with the same account, and let it handle ' +
+           'Nexus download links when it offers to. Then press Add to Vortex on the ' +
+           'collection&rsquo;s page, and Nexus hands the collection to Vortex.</p>' +
            // The two stops a new free Nexus account meets before Vortex can
            // start (#4764). The counts are records\collection.json's, held
            // there by tests\test-4764-adult-collection-steps.js.
            '<p>Some of the collection&rsquo;s mods are marked adult, so first turn on ' +
            'adult content in your Nexus Mods settings, or Nexus shows the collection ' +
            'as hidden. On a free account Vortex opens each file&rsquo;s page on Nexus ' +
-           'and you press Slow download there, once for each file: 120 files, from ' +
+           'and you press Slow download there, once for each file: 119 files, from ' +
            '111 mods. A Premium account downloads them without pressing anything.</p>' +
            // The step said install the collection and never said where. The
            // address comes from version.json by way of the news feed, so there
@@ -353,7 +361,7 @@ function downloadsBody(d) {
                  ? 'Opens revision ' + esc(String(d.collectionRevision)) + ' on Nexus, the one the ' +
                    'server was built against. Install that one in Vortex, not a newer one ' +
                    'Nexus may show first.'
-                 : 'Opens on Nexus. Vortex takes it from there.') +
+                 : 'Opens on Nexus. Press Add to Vortex there.') +
                ' Already have the collection? Do not use this link: open Collections in ' +
                'Vortex and press Update on the Thornswood collection. Installing it again ' +
                'from Nexus adds a second copy beside the first.' +

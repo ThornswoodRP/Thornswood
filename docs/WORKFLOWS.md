@@ -49,7 +49,7 @@ whose only result is its own status and log.
 | Workflow | What starts it | What it does | What it writes |
 | --- | --- | --- | --- |
 | [board.yml](../.github/workflows/board.yml) | `issues` (opened, reopened, closed, labeled, unlabeled), `workflow_run` (Pull request changed), `workflow_dispatch` | Board from what GitHub knows: puts each card's Status, Order and the issue's type where the issue and its pull requests say (`scripts/ops/Sync-Board.js`). | The organization's board; issue types. |
-| [area-label.yml](../.github/workflows/area-label.yml) | `issues` (opened), `workflow_dispatch` | Area label on new issues: one `area:` label from the title, or `area: triage`. | Labels (and makes `area: triage` once). |
+| [area-label.yml](../.github/workflows/area-label.yml) | `issues` (opened, unlabeled), `workflow_dispatch` | Area label on new issues: one `area:` label from the title, or `area: triage`, and again on an open issue whose last `area:` label is taken off (#5607). | Labels (and makes `area: triage` once). |
 | [duplicate-check.yml](../.github/workflows/duplicate-check.yml) | `issues` (opened) | Closes a new issue that exactly repeats an open one, and says on any other which open issues it may repeat (`scripts/ops/Find-Duplicate.js`). | An issue comment, and the close of an exact repeat. |
 | [box-step.yml](../.github/workflows/box-step.yml) | `issues` (opened, edited, closed), `schedule` (13:17 UTC), `workflow_dispatch` | Box step: an issue whose Done when is a step on the box closes only on that step's output (`scripts/ops/Box-Step.js`). | The `box step` label; reopens an issue with a comment. |
 | [drop-claims.yml](../.github/workflows/drop-claims.yml) | `issues` (closed) | Takes every `claimed:` label off a closed issue. | Labels. |

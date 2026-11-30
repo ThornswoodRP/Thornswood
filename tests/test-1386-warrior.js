@@ -394,6 +394,7 @@ const mpFake = {
     if (prop === 'pos') { return a.pos.slice(); }
     if (prop === 'worldOrCellDesc') { return a.cell; }
     if (prop === 'isDead') { return a.dead; }
+    if (prop === 'thornswoodDown') { return a.down; }
     if (prop === 'profileId') { return a.pid; }
     if (prop === 'lastAnimEvent') { return a.anim; }
     if (prop === 'baseDesc') { return a.base; }
@@ -647,6 +648,18 @@ M.use(BER, 'break');
 strike(BER, STRANGER, 0.1, {});
 settle();
 yes('Break: the next hit on a person staggers them', world.staggers.length === 2 && world.staggers[1] === STRANGER);
+heal(STRANGER);
+
+// Down is out of the fight (#7705): a stagger took a downed body out of the
+// bleedout pose and stood it up, and a downed person cannot start one.
+later(60000);
+world.actors.get(BER).p.stamina = 1;
+world.actors.get(STRANGER).down = { down: true, at: 1 };
+M.use(BER, 'break');
+strike(BER, STRANGER, 0.1, {});
+settle();
+yes('a Break on somebody who is down sends no stagger', world.staggers.length === 2);
+world.actors.get(STRANGER).down = { down: false, at: 2 };
 heal(STRANGER);
 
 // Plant refuses the stagger the server sends.

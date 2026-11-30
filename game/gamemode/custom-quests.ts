@@ -90,8 +90,8 @@
   SCARCE.concat(SCENE).forEach(function (row) { byId[row.id] = row; });
   var LEGACY_TRADE = {longfin:'Alchemist',pearl:'Enchanter',ebony:'Smith',gem:'Enchanter',stalhrim:'Smith',heartstone:'Smith',
     wolf:'Tailor',sabre:'Tailor',camp:'Smith',bear:'Tailor',barrow:'Smith',giant:'Smith',crimson:'Alchemist',geode:'Enchanter',mammoth:'Cook',orchard:'Cook'};
-  // New legacy work has one appointed specialist. Already accepted work
-  // keeps its former compatible trade and destination rules after the cut.
+  // Each of these jobs has one appointed specialist, who offers it, takes it
+  // back and pays for it.
   var LEGACY_OFFER_REF = {longfin:'198d2:Skyrim.esm',pearl:'177da:Dragonborn.esm',ebony:'1828f:Dragonborn.esm',gem:'177da:Dragonborn.esm',
     stalhrim:'1828f:Dragonborn.esm',heartstone:'1828f:Dragonborn.esm',
     wolf:'1a684:Skyrim.esm',sabre:'1b124:Skyrim.esm',camp:'1a67c:Skyrim.esm',
@@ -130,7 +130,7 @@
       if(row.expanded)return active && typeof row.role==='string' && row.role.length>0 &&
         role===row.role && descOf(ref)===row.merchantRef;
       return active && (role==='' || typeof role==='string' && role===(row.role || LEGACY_TRADE[row.id]) &&
-        (recovery===true || descOf(ref)===LEGACY_OFFER_REF[row.id]));
+        descOf(ref)===LEGACY_OFFER_REF[row.id]);
     }
     function captureAdmission(actor,ref) {
       if(typeof deps.traderRole!=='function')return undefined;
