@@ -18,9 +18,7 @@
   scratch folder.
 #>
 $ErrorActionPreference = 'Stop'
-$Here = $PSScriptRoot
-if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
-$Test = Join-Path $Here 'test-mustcopy-distribution.ps1'
+$Test = Join-Path $PSScriptRoot 'test-mustcopy-distribution.ps1'
 
 $script:pass = 0
 $script:fail = 0
