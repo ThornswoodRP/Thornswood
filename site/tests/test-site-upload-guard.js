@@ -17,9 +17,12 @@ let key='one';
 let compressDeadlineMs=null;
 // receiveUpload counts each sender through budgets.js (#4316); the box gives
 // it a real budget and one sender's keys, whichever key the test is on.
+/* The disk's free floor (#4404) is left at nothing here: what this checks is
+   the guard's other refusals, and site/tests/test-4404-upload-room.js checks
+   the floor with the free space stood in for. */
 const {uploadBudget,UPLOAD_BYTES}=require('../lib/budgets');
 const box={fs,path,crypto,Buffer,Map,Date,UP:work,senderKeys:()=>[key],
-  takeUploadBudget:uploadBudget(),UPLOAD_BYTES,
+  takeUploadBudget:uploadBudget(),UPLOAD_BYTES,UPLOAD_FREE_FLOOR:0,
   setTimeout:(fn,ms)=>setTimeout(fn, compressDeadlineMs==null ? ms : Math.min(ms,compressDeadlineMs)),clearTimeout,
   send:(res,status,payload,type,headers)=>res.finish({status,payload,headers}),
   sendJson:(res,status,payload)=>res.finish({status,payload})};
