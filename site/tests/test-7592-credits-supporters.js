@@ -74,7 +74,7 @@ function grab(name) {
   }
   throw new Error('unbalanced braces reading ' + name);
 }
-const ROLE_IDS = { r1: 'Thalmor Boot-Licker', r2: 'Talos Worshiper', r3: 'Milk Drinker', r4: 'Member' };
+const ROLE_IDS = { r0: 'Sweetroll Thief', r1: 'Thalmor Boot-Licker', r2: 'Talos Worshiper', r3: 'Milk Drinker', r4: 'Member' };
 function run(list) {
   // eslint-disable-next-line no-new-func
   const make = new Function('list', 'ROLE_IDS',
@@ -89,6 +89,7 @@ const member = (id, roles, extra) => Object.assign({ user: { id: id, username: '
 (async function () {
   const by = await run([
     member('1', ['r4', 'r3', 'r1'], { nick: 'Lucrexiana' }),
+    member('6', ['r1', 'r0'], { nick: 'Sweet' }),
     member('2', ['r2'], { user: { id: '2', username: 'u2', global_name: 'Ada' } }),
     member('3', ['r3']),
     member('4', ['r4'], { nick: 'NoTier' }),
@@ -96,6 +97,8 @@ const member = (id, roles, extra) => Object.assign({ user: { id: id, username: '
   ]);
   yes('B1 two tiers is under the higher', by && by['Thalmor Boot-Licker'].join() === 'Lucrexiana' &&
       by['Milk Drinker'].indexOf('Lucrexiana') < 0);
+  yes('B1b Sweetroll Thief is above Thalmor Boot-Licker', by && by['Sweetroll Thief'].join() === 'Sweet' &&
+      by['Thalmor Boot-Licker'].indexOf('Sweet') < 0);
   yes('B2 the display name, else the username', by && by['Talos Worshiper'].join() === 'Ada' && by['Milk Drinker'].join() === 'user3');
   yes('B3 nobody with no tier, and no bots', by && JSON.stringify(by).indexOf('NoTier') < 0 && JSON.stringify(by).indexOf('patreonbot') < 0);
   yes('B4 null when the member list cannot be read', (await run(null)) === null);
@@ -117,6 +120,8 @@ const member = (id, roles, extra) => Object.assign({ user: { id: id, username: '
   }
   yes('C6 the tier the Patreon page puts under its own heading has one',
       pages.SUPPORTER_TIERS.some((t) => t.heading === 'Thalmor Boot-Licker' && t.roles.length === 1));
+  yes('C7 and so does Sweetroll Thief, first',
+      pages.SUPPORTER_TIERS[0].heading === 'Sweetroll Thief' && pages.SUPPORTER_TIERS[0].roles.join() === 'Sweetroll Thief');
 
   console.log('D. the credits route:');
   const serve = fs.readFileSync(path.join(ROOT, 'site', 'lib', 'serve.js'), 'utf8');

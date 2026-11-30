@@ -5,13 +5,14 @@
   version.json (it pulled the releases clone until #907), and never writes a
   pack into the feed that a launcher cannot download.
 
-  WHY THIS EXISTS. Publish-Pack uploads the optional packs as release assets
-  first and edits version.json afterwards, then commits and pushes it. It read
-  the clone as it stood, so a publish from a second machine edited a copy from
-  before whatever the first machine had published, git push refused it, and the
-  script ended on its own line: "the zips are up but nobody will be offered
-  them". Publish-Update.ps1 has pulled before editing for exactly this reason;
-  this is the same pull, in the same place, one step before the file is read.
+  WHY THIS EXISTS. Publish-Pack sends the optional packs to the site first and
+  edits version.json afterwards, then sends it to the VPS store. Until #907 it
+  edited a git clone as it stood, so a publish from a second machine edited a
+  copy from before whatever the first machine had published, git push refused
+  it, and the script ended on its own line: "the zips are up but nobody will be
+  offered them". It now receives the live feed from the store before it reads
+  it, the same receive Publish-Update.ps1 makes, one step before the file is
+  read.
 
   And the Add-ons tab fetches an optional pack through the same Updater code
   as a required one, so the rule in Feed-Rules.ps1 is the rule here too: an

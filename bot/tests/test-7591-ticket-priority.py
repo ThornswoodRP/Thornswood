@@ -180,6 +180,7 @@ print('A. who is a priority ticket:')
 P = bot.ticket_priority
 yes('A1 Talos Worshiper asking for help', P('help', Member(1, 'a', ['Talos Worshiper'])))
 yes('A2 Thalmor Boot-Licker reporting somebody', P('report', Member(1, 'a', ['Playtester', 'Thalmor Boot-Licker'])))
+yes('A3 Sweetroll Thief asking for help', P('help', Member(1, 'a', ['Sweetroll Thief'])))
 yes('A4 not Milk Drinker', not P('help', Member(1, 'a', ['Milk Drinker'])))
 yes('A5 not somebody with no tier', not P('help', Member(1, 'a', ['Playtester'])))
 yes('A6 not an application, tier or not', not P('playtest', Member(1, 'a', ['Thalmor Boot-Licker'])) and

@@ -134,12 +134,13 @@ function harness(clock) {
   return api;
 }
 
-function ref(base, x, y, z, off) {
+function ref(base, x, y, z, off, scale) {
   return {
     getBaseObject: function () { return { getFormID: function () { return base; } }; },
     getPositionX: function () { return x; },
     getPositionY: function () { return y; },
     getPositionZ: function () { return z; },
+    getScale: function () { return scale === undefined ? 1 : scale; },
     isDisabled: function () { return !!off; }
   };
 }
@@ -397,6 +398,35 @@ if (walk !== null && fires !== null && reach && inside) {
     yes('S11 and does not catch', h.flame() === -1);
     h.distance(0, 0, 0, standing);
     yes('S11 standing up again in the coals catches again', h.flame() === 40);
+  }
+
+  // S12: THE WINDHELM THRONE (#7467). The two braziers either side of it in
+  // the Palace of the Kings (Skyrim.esm cell 1677c) carry
+  // FXfireWithEmbersLight (0x33da9) at scale 0.49, at -2428.4,-1314.7,161.9
+  // and -2569.8,-1321.7,161.7; the throne (0x94124) stands at
+  // -2495.6,-1282.9,117.1, and the server had the tester at
+  // -2498,-1278.1,117.1 seated on it. Read out of the plugins of the load
+  // order on 29 Nov. Walking up to it, sitting on it and getting up are
+  // beside a half size flame, never in it; the bowl itself still burns.
+  {
+    const h = harness();
+    const calls = { n: 0 };
+    const EMBERS_LIGHT = EMBERS_HEAVY; // the harness's table has two bases; the fire's kind is what counts
+    const palace = cell(0x1677c, { 36: [
+      ref(EMBERS_LIGHT, -2428.4, -1314.7, 161.9, false, 0.49),
+      ref(EMBERS_LIGHT, -2569.8, -1321.7, 161.7, false, 0.49)
+    ] }, calls);
+    const me = standingIn(palace);
+    const seatedAt = tryIt(function () { return h.distance(-2498, -1278.1, 117.1, me); });
+    yes('S12 on the throne: warmed by the brazier about 90 away',
+        seatedAt.err === null && Math.round(seatedAt.value) === 91);
+    yes('S12 and not in its flame', h.flame() > Number(inside[1]));
+    h.distance(-2496, -1340, 117, me);
+    yes('S12 standing in front of the throne to sit is not in the flame', h.flame() > Number(inside[1]));
+    h.distance(-2440, -1314, 117, me);
+    yes('S12 standing against the brazier\'s stand is not in the flame', h.flame() > Number(inside[1]));
+    h.distance(-2428.4, -1314.7, 140, me);
+    yes('S12 standing in the brazier\'s bowl is', h.flame() >= 0 && h.flame() <= Number(inside[1]));
   }
 }
 

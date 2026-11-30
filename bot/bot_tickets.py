@@ -52,7 +52,7 @@ KINDS = [
 # read first, so they take it before the rest. Applications are not support
 # and are not marked. The tier names are Apply-Discord.py's, and the site's
 # access.priority names the same tiers for the line at the menu.
-TICKET_PRIORITY_ROLES = ('Talos Worshiper', 'Thalmor Boot-Licker')
+TICKET_PRIORITY_ROLES = ('Talos Worshiper', 'Thalmor Boot-Licker', 'Sweetroll Thief')
 TICKET_PRIORITY_KINDS = ('help', 'report')
 TICKET_PRIORITY_MARK = 'Priority'
 

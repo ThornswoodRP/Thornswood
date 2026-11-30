@@ -174,10 +174,13 @@ function makeMp() {
       refs[id][key] = JSON.parse(JSON.stringify(v));
     },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
+    getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
   };
 }
+// What the page sends back for an item: the view's word for it (#6245).
+function w(id) { return encodeURIComponent(id.toString(16) + ':Skyrim.esm'); }
 let released = null;
 let ticks = [];
 const PACK_FIRST = require('./fixtures/pack-first');
@@ -214,7 +217,7 @@ function makeWorld(releaseWho) {
   box.globalThis = box;
   ticks = [];
   inDir(function () {
-    vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' });
+    vm.runInNewContext(require('./fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' });
     vm.runInNewContext(stallBlock, box, { filename: 'gamemode.js market stalls' });
   });
   return box;
@@ -253,18 +256,18 @@ r = stall(ALICE, ['open', 'whiterun-1']);
 const swordStack = r.view.pack.filter(function (x) { return x.what === 'Iron Sword'; });
 yes('S4 her panel lists what she carries to lay out: not gold, not the sword she wears',
     swordStack.length === 1 && swordStack[0].count === 3 && r.view.pack.every(function (x) { return x.what !== 'Gold'; }));
-r = stall(ALICE, ['lay', SWORD.toString(16), '0', '2', 'gold', '30']);
+r = stall(ALICE, ['lay', w(SWORD), '0', '2', 'gold', '30']);
 yes('S5 she lays out 2 swords at 30 gold: they leave her pack and are on the stall',
     count(ALICE, SWORD) === 1 && r.view.lines.length === 1 && r.view.lines[0].count === 2 && r.view.lines[0].words === '30 gold');
-r = stall(ALICE, ['lay', GOLD.toString(16), '0', '10', 'gold', '1']);
+r = stall(ALICE, ['lay', w(GOLD), '0', '10', 'gold', '1']);
 yes('  gold is refused as goods, and nothing moves', /price, not goods/.test(r.view.said) && count(ALICE, GOLD) === 100);
-r = stall(ALICE, ['lay', SWORD.toString(16), '0', '9', 'gold', '30']);
+r = stall(ALICE, ['lay', w(SWORD), '0', '9', 'gold', '30']);
 yes('  more than she carries is refused', /do not carry that many/.test(r.view.said) && count(ALICE, SWORD) === 1);
 r = stall(ALICE, ['find', 'iron', 'ingot']);
-yes('S6 Find turns up what a goods price can name', r.view.found.some(function (f) { return f.name === 'Iron Ingot' && f.base === INGOT.toString(16); }));
+yes('S6 Find turns up what a goods price can name, by plugin', r.view.found.some(function (f) { return f.name === 'Iron Ingot' && f.base === w(INGOT); }));
 r = stall(ALICE, ['find', 'gold']);
 yes('  never gold', /Nothing goes by that name/.test(r.view.said) && r.view.found.length === 0);
-r = stall(ALICE, ['lay', SALT.toString(16), '0', '3', 'goods', INGOT.toString(16), '2']);
+r = stall(ALICE, ['lay', w(SALT), '0', '3', 'goods', w(INGOT), '2']);
 const saltLine = r.view.lines.filter(function (l) { return l.what === 'Salt Pile'; })[0];
 yes('S7 she lays out 3 salt at 2 Iron Ingot a piece: a price in goods', !!saltLine && saltLine.count === 3 &&
     saltLine.words === '2 Iron Ingot' && count(ALICE, SALT) === 2);
@@ -311,7 +314,7 @@ r = stall(ALICE, ['buy', String(swordLine.n), '1']);
 yes('  and she cannot buy from her own stall', /your own stall/.test(r.view.said));
 
 // ------------------------------------------------------- her prices, her goods
-r = stall(ALICE, ['price', String(swordLine.n), 'goods', INGOT.toString(16), '3']);
+r = stall(ALICE, ['price', String(swordLine.n), 'goods', w(INGOT), '3']);
 yes('S13 she changes a price to goods', r.view.lines.filter(function (l) { return l.n === swordLine.n; })[0].words === '3 Iron Ingot');
 r = stall(BOB, ['price', String(swordLine.n), 'gold', '1']);
 yes('  and Bob cannot', /not yours/.test(r.view.said));
@@ -383,7 +386,7 @@ yes('  and the box keeps the receipt, so the same piece never goes in twice',
 // ------------------------------------------------ a steward, staff, and letting go
 stall(ALICE, ['open', 'whiterun-1']);
 stall(ALICE, ['claim']);
-stall(ALICE, ['lay', SWORD.toString(16), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
 r = stall(BOB, ['end']);
 yes('S18 Bob cannot end her keeping', /Only this hold's steward, or staff/.test(r.view.said) && !r.view.free);
 stall(STEWARD, ['open', 'whiterun-1']);
@@ -405,7 +408,7 @@ yes('S21 she lets it go, and it is free', r.view.free === true && /You let the s
 
 // ------------------------------------------------ a pack that will not take it
 stall(ALICE, ['claim']);
-stall(ALICE, ['lay', SALT.toString(16), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SALT), '0', '1', 'gold', '5']);
 const line5 = bookFile().stalls['whiterun-1'].lines[0].n;
 const g0 = { bob: count(BOB, GOLD), alice: count(ALICE, GOLD), salt: count(BOB, SALT) };
 failPack = { id: BOB.a, skip: 0 };
@@ -430,7 +433,7 @@ stall(ALICE, ['letgo']);
 
 // --------------------------------------------------------------- the release
 stall(ALICE, ['claim']);
-stall(ALICE, ['lay', SWORD.toString(16), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
 const boxBefore = W.__thornswoodProperty.dropbox().whiterun.items.length;
 W = makeWorld({ actor: function (x) { return x === ALICE.a; }, profile: function (x) { return x === ALICE.pid; } });
 yes('S22 when she is deleted her stall ends at the next start, and the sword is in the box with no name on it',

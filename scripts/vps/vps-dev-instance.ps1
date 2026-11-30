@@ -23,9 +23,9 @@
 #   Publish-Server.ps1 -Channel dev writes dev's own door.json, asking the dev
 #   list, on its first run (#964).
 #   Voice is copied by name, the program (voice-server.js and headlines.js,
-#   which it requires) and the log roller, and nothing else: never live's
-#   chat logs, token-key.txt (dev voice makes its own), turn-key.txt or the
-#   old secret.txt.
+#   which it requires) and the log writer it runs under (server-log.js), and
+#   nothing else: never live's chat logs, token-key.txt (dev voice makes its
+#   own), turn-key.txt or the old secret.txt.
 #   Dev voice starts with auth on and bound to 127.0.0.1, the way live runs,
 #   never with the service's own fallback of letting unproven joins in on
 #   every address, and its port is not opened in the firewall: Caddy carries
