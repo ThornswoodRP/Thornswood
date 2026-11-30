@@ -247,6 +247,14 @@ if ($Report) { $Report = [IO.Path]::GetFullPath($Report) }
 if ($Summary) { $Summary = [IO.Path]::GetFullPath($Summary) }
 if (-not $Title) { $Title = $(if ($Only.Trim()) { 'Harnesses' } else { 'Harnesses, share {0} of {1}' -f $Shard, $Of }) }
 
+# MEASURE #5882 (never merged): every harness's temp folder on the
+# runner's D: drive, where the checkout is, not C:.
+if ($env:RUNNER_TEMP) {
+    $ht = Join-Path $env:RUNNER_TEMP 'harness-temp'
+    $null = New-Item -ItemType Directory -Force -Path $ht
+    $env:TEMP = $ht; $env:TMP = $ht
+    Write-Host ('harness temp folder: ' + $ht)
+}
 $PER_HARNESS = 300
 $MAX_CLOCK = 600
 # The heavy harnesses and their clock on a runner off the box (#4981), at
