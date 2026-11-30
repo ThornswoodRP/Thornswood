@@ -137,6 +137,16 @@ Animals are limited by suitable habitat and a shared cap; they are not
 removed as a whole. Bandits and other enemies outside the city surface
 stay in their proper encounters.
 
+No NPC lives where nobody can go (#7474). A place keeps its NPCs only when
+a door people can use leads into it, from Tamriel or from a world a ride
+stops in (Solstheim's ferry), or onward from one of those. A door the game
+starts hidden, by its own flag or by the switch it follows, leads nowhere,
+since no quest here opens it. So the realms quests take you to (Apocrypha,
+Skuldafn) and rooms only a quest reaches stand empty. The Soul Cairn and
+its Boneyard hold no NPC whatever door leads in: Patrick said on 28 Nov 2026
+that no NPC should ever be in a place people will not be, such as the Soul
+Cairn, and it is where the dead go (#7475).
+
 The embassy's 20 are people on a roll, not actors. See
 [The Imperial Embassy](embassy.md).
 
