@@ -273,6 +273,20 @@ in that room, presses E once, observes sitting for a full minute and then
 uses one movement key to get up. Launch remains an explicitly coordinated
 real-game operation; preparing this file does not run it.
 
+## A throne's camera
+
+`throne-camera.json` is the one #7468 reading Patrick asked for (29 Nov,
+6:57 PM MT). It is not added to any automatic run. It goes to the Palace of
+the Kings in Windhelm, sits on the throne the tester sat on, reads the camera
+state and whether looking and the camera switch are enabled while seated,
+presses the view key once and stands up, then does the same on an ordinary
+chair. Its camera trace stays local, so it runs without `-Publish`.
+
+`face` with `what: seat` and `ref: "<id>:<plugin>"` stands before that placed
+reference, whatever its name: a jarl's throne is no chair, bench or stool.
+It must be loaded in the character's cell and free; no other seat is looked
+at.
+
 `face` with `what: seat` reuses the bed tooling's bounds and side checks.
 It requires a named FURN seat, excludes beds and occupied furniture, and
 uses the pinned native `getWorkbenchType` value of zero to exclude crafting
