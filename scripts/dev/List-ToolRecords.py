@@ -25,6 +25,13 @@ List-GameData verb (#5736):
 
 --models also lists every .nif path in the mesh archives that matches the same
 words, so a model that no MISC or STAT uses yet is seen too.
+
+The fisher's gear is listed too (#7680): the three fishing poles and the fish
+trap were made on Skyrim's charcoal stick, so a pole looked like a lump of
+charcoal. Each has to wear a model Skyrim's own archives hold (the fishing
+mod's pole asks for its author's permission, which nobody has), and a pole
+may be a mesh no record wears, so the archives' meshes that name fishing gear
+are listed on every run, --models or not.
 """
 
 import argparse
@@ -42,17 +49,22 @@ _spec = importlib.util.spec_from_file_location('doortable', os.path.join(HERE, '
 dt = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(dt)
 
+# The fisher's gear (#7680): a pole, its line and its catch, and a trap.
+FISHING = r'fish|pole|rod\b|rod0|rods\b|trap\b|traps\b|basket|wicker|creel|net\b|net0|nets\b|lure|bait'
+FISHING_WORDS = re.compile(FISHING, re.I)
 WORDS = re.compile(r'hammer|tongs|anvil|bellows|needle|shear|scissor|thread|spool|spindle|'
                    r'yarn|loom|sew|tailor|awl|mortar|pestle|alembic|retort|alchem|ladle|'
                    r'spoon|knife|cleaver|chisel|saw|drawknife|draw knife|quill|ink|'
                    r'enchant|soulgem|tool|kit|'
-                   r'horn\b|flute|lute\b|drum\b', re.I)
+                   r'horn\b|flute|lute\b|drum\b|' + FISHING, re.I)
 NOT = re.compile(r'warhammer|war ?axe|battleaxe|dagger|key|note|book|letter|journal|'
                  r'potion|poison|ingredient|ingot|ore\b', re.I)
 # ANIO, the objects an animation puts in a hand: the emote wheel's Horn
 # (IdleBlowHornStormcloak) draws its horn from one, and the horn a person
 # must carry for it (#7167) wears that model, so it is listed with them.
 TOPS = (b'MISC', b'STAT', b'ANIO')
+# Meshes no item could wear: faces, bodies and the distant copies of buildings.
+FACES = re.compile(r'facegen|[\\/]actors[\\/]|[\\/]lod[\\/]|_lod|_far\.nif', re.I)
 
 
 def walk(pl, out):
@@ -122,19 +134,22 @@ def main():
                                             r.get('model', ''), extra))
     print('%d records' % len(out))
 
-    if args.models:
-        for archive in sorted(os.listdir(args.data)):
-            if not (archive.lower().startswith('skyrim - meshes') or
-                    archive.lower() in ('dawnguard.bsa', 'hearthfires.bsa', 'dragonborn.bsa')):
+    for archive in sorted(os.listdir(args.data)):
+        if not (archive.lower().startswith('skyrim - meshes') or
+                archive.lower() in ('dawnguard.bsa', 'hearthfires.bsa', 'dragonborn.bsa')):
+            continue
+        try:
+            names = bsa.names(os.path.join(args.data, archive))
+        except Exception as e:  # a read that fails is said, not hidden
+            print('could not read %s: %s' % (archive, e))
+            continue
+        for n in sorted(names):
+            if not n.endswith('.nif') or NOT.search(n):
                 continue
-            try:
-                names = bsa.names(os.path.join(args.data, archive))
-            except Exception as e:  # a read that fails is said, not hidden
-                print('could not read %s: %s' % (archive, e))
-                continue
-            for n in sorted(names):
-                if n.endswith('.nif') and WORDS.search(n) and not NOT.search(n):
-                    print('NIF %s %s' % (archive, n))
+            if FISHING_WORDS.search(n) and not FACES.search(n):
+                print('FISHING NIF %s %s' % (archive, n))
+            elif args.models and WORDS.search(n):
+                print('NIF %s %s' % (archive, n))
     return 0
 
 
