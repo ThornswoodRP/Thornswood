@@ -151,14 +151,19 @@ function kept(r) { return INSIDE.filter((n) => r.left[n]); }
 
   console.log('\nTHORNSWOOD_CHAT_DAYS unset:');
   let r = await run(undefined);
+  /* The service prunes before it listens, so the day files alone cannot say
+     it started: a copy that lost its port pruned and then stopped, and only
+     /health failed, with nothing to say why (#7284). */
+  yes('the voice service started', r.up, r.log.trim());
   yes('nothing inside the window goes, the 400-day day does', kept(r).length === INSIDE.length && !r.left[OUTSIDE]);
-  yes('/health says 365', days(r) === 365);
+  yes('/health says 365', days(r) === 365, 'chatRetention ' + JSON.stringify(r.health && r.health.chatRetention));
   yes('and the log says nothing about the setting', !/THORNSWOOD_CHAT_DAYS/.test(r.log));
 
   console.log('\nTHORNSWOOD_CHAT_DAYS="500":');
   r = await run('500');
+  yes('the voice service started', r.up, r.log.trim());
   yes('a whole number above 365 is used: the day 400 days old stays', kept(r).length === INSIDE.length && r.left[OUTSIDE]);
-  yes('/health says 500', days(r) === 500);
+  yes('/health says 500', days(r) === 500, 'chatRetention ' + JSON.stringify(r.health && r.health.chatRetention));
   yes('and the log says nothing about the setting', !/THORNSWOOD_CHAT_DAYS/.test(r.log));
 
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
