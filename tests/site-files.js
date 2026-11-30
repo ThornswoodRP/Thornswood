@@ -22,7 +22,9 @@
                                         text through patch(text, rel)
     siteFiles.listening(child)          a copy started on port 0: resolves
                                         with { port, out } once it has said
-                                        the port the system gave it
+                                        the port the system gave it, and
+                                        rejects, with what it printed, if
+                                        it stops first
     siteFiles.saidPort(text)            that port from what a copy printed,
                                         0 while it has not said it
 
@@ -31,6 +33,22 @@
   the system and lets go can be taken by somebody else before the copy
   listens on it: on the Linux gate a copy exited with EADDRINUSE on the port
   freePort() had just closed, with four to six harnesses running at once.
+
+  listening() keeps no clock of its own (#5882). It gave a copy 15 s, and on
+  a Windows gate share copies that were not broken missed it: on 27 Nov
+  test-3155-report-problem.js and test-4402-file-streams.js each failed
+  "did not say it was listening within 15 seconds" with nothing printed,
+  while test-4449-comments-now.js, which starts no site, took 13.9 s for
+  work it does in 0.3 s. Measured on GitHub's Windows runners, the system
+  disk C: (where node.exe, Windows and the runner's own servicing live)
+  sits at a queue of 30 to 99 with no idle time for seconds at a stretch
+  while the launcher's builds run beside the site harnesses, and a copy's
+  node.exe then takes up to 2.3 s before its first line of JavaScript runs,
+  though Defender is off there and the same copy starts in 0.07 s on a
+  quiet disk. A copy that is slow to start is the machine, not the site,
+  so the harness's own clock (scripts\dev\Nightly-Harnesses.ps1, 300 s
+  unless it names another) is what stops a copy that never speaks, and it
+  says what was still running when it did.
 
   Where a harness takes another copy of the site to run against, other is
   that copy's server.js; one from before the split is the whole program.
@@ -96,13 +114,11 @@ function saidPort(text) {
 }
 
 // Waits for a copy started on port 0 to say the port it got. Rejects when
-// the copy stops first, or says nothing in ms (15 s), with what it printed.
-function listening(child, ms) {
+// the copy stops first, with what it printed. It has no clock: see the top.
+function listening(child) {
   return new Promise((ok, bad) => {
     let out = '';
-    let late = null;
     const end = (e) => {
-      clearTimeout(late);
       child.stdout.removeListener('data', said);
       child.stderr.removeListener('data', said);
       child.removeListener('exit', gone);
@@ -113,8 +129,6 @@ function listening(child, ms) {
     child.stdout.on('data', said);
     child.stderr.on('data', said);
     child.on('exit', gone);
-    late = setTimeout(() => end(new Error('the site did not say it was listening within ' + Math.round((ms || 15000) / 1000) +
-                                         ' seconds. It printed:\n' + out)), ms || 15000);
     if (child.exitCode !== null) { gone(child.exitCode); }
   });
 }
