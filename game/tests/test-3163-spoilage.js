@@ -83,7 +83,11 @@ const box = { console: { log: function () {} } };
 box.globalThis = box;
 if (block) {
   // Without mp the block stops after handing over the factory.
-  vm.runInNewContext(block, box);
+  vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + block, box);
+  // The form ids by plugin block reads mp by name when a view is written,
+  // after the block has looked for it.
+  box.mp = { getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } };
 }
 const create = box.__thornswoodSpoilageCreate;
 yes('B the block hands over its factory', typeof create === 'function');
@@ -394,7 +398,7 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   const v = w.rot.view(COOK);
   yes('H2 the panel lists only raw food not yet preserved, the nearest to spoiling first',
       v.may && v.rows.length === 2 && v.rows[0].left === 2 && v.rows[1].left === 5 && v.rows[1].count === 3 &&
-      v.rows[0].base === VENISON.toString(16) && v.rows[0].name === 'Venison');
+      v.rows[0].base === encodeURIComponent(VENISON.toString(16) + ':Skyrim.esm') && v.rows[0].name === 'Venison');
   yes('H2 and what the cook carries for it', v.salt === 2 && v.wood === 1 && v.fire === false && v.perWood === 5);
 
   const s = w.rot.preserve(COOK, 'salt', { baseId: VENISON, left: 5, name: 'Venison' });
@@ -426,7 +430,7 @@ function names(entries) { return (entries || []).map(function (x) { return x.bas
   yes('H8 a pack that cannot be written uses nothing', !f.ok && w.inv[COOK].filter(function (x) { return x.baseId === SALT; })[0].count === 5);
 
   w.shown = [];
-  const said = w.rot.panel(COOK, ['salt', VENISON.toString(16), '2', 'Venison']);
+  const said = w.rot.panel(COOK, ['salt', encodeURIComponent(VENISON.toString(16) + ':Skyrim.esm'), '2', 'Venison']);
   yes('H9 a row\'s button is the words after /preserve, and the panel is drawn again',
       /^Your Venison is salted/.test(said) && w.shown.length === 1 && w.shown[0].v.open === true);
   w.rot.panel(COOK, []);

@@ -46,7 +46,7 @@ yes("the warning still comes at 15 left", !!warnM && warnM[1] === "15");
 
 const toolsSrc = slice(gm, "\nconst TOOLS = {", "\n};\n");
 const fns = ["function idOf(", "function aWord(", "function toolFor(", "function toolStamps(", "function handTool(",
-  "function giveTool(", "function heldToolId(", "function wearTool("].map(cut);
+  "function toolUse(", "function giveTool(", "function heldToolId(", "function wearTool("].map(cut);
 yes("TOOLS and the tool functions are in the gamemode", !!toolsSrc && fns.every(function (f) { return !!f; }));
 
 const ids = {};

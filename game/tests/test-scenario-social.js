@@ -94,7 +94,7 @@ let answer = '';
 
 // ------------------------------------------------------------- A. friends --
 answer = say(BRENNA, '/friend ' + hex(CORVIN));
-yes('A1 Brenna asks Corvin by the form id the look prompt gives (' + answer + ')', answer === 'Asked Corvin. They have 45 seconds.');
+yes('A1 Brenna asks Corvin by the form id the look prompt gives (' + answer + ')', answer === 'Asked a stranger. They have 45 seconds.');
 yes('A2 Corvin gets the prompt (' + last(CORVIN) + ', ' + JSON.stringify(view(CORVIN).offer) + ')',
   last(CORVIN) === 'Brenna wants to be friends. Accept or refuse on the prompt.' &&
   view(CORVIN).offer && view(CORVIN).offer.kind === 'friend' && view(CORVIN).offer.from === 1000);
@@ -109,7 +109,7 @@ yes('A4 an ask Dagny leaves for 45 seconds runs out (' + answer + ')', answer ==
 say(BRENNA, '/friend ' + hex(DAGNY));
 answer = say(DAGNY, '/no');
 yes('A5 she turns the next one down, and Brenna is told (' + answer + ', ' + last(BRENNA) + ')',
-  answer === 'You turned Brenna down.' && last(BRENNA) === 'Dagny said no.' && friendPids(BRENNA).join() === '1002');
+  answer === 'You turned Brenna down.' && last(BRENNA) === 'A stranger said no.' && friendPids(BRENNA).join() === '1002');
 w.leave(CORVIN);
 w.run(3000);
 refresh(BRENNA);

@@ -128,6 +128,8 @@ on:
       # Not its harnesses (plan line 42): a change to a check is no new
       # launcher, as LauncherVersion.ps1 says.
       - '!launcher/tests/**'
+      # Nor the example config.json beside it (#6300), built into nothing.
+      - '!launcher/config.example.json'
       - 'records/**'
       - 'deploy/after/*.json'
       - 'scripts/bot/Bot-Pass.js'

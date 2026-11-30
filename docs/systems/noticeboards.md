@@ -56,7 +56,8 @@ The nine mainland towns have a spot each: Solitude, Whiterun, Riften,
 Windhelm, Markarth, Falkreath, Morthal, Dawnstar, Winterhold. Raven
 Rock's board starts at that town's inn, The Retching Netch, where
 Geldis Sadri stands, until a steward walks it somewhere better. Ten
-boards, one per town in [Creation](creation.md).
+boards: one in each of the nine towns of [Creation](creation.md), and
+Raven Rock's, which is not a starting town.
 
 ## The drop box
 

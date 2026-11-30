@@ -46,6 +46,25 @@ KINDS = [
     ('help',        'I need help',          'It will not install, will not start, or will not connect.'),
 ]
 
+# Priority on support tickets, a Patreon perk (#7591, Patrick 29 Nov): an
+# I need help or Report ticket from somebody on Talos Worshiper or a higher
+# tier says so in its thread name and on its first line, the two places staff
+# read first, so they take it before the rest. Applications are not support
+# and are not marked. The tier names are Apply-Discord.py's, and the site's
+# access.priority names the same tiers for the line at the menu.
+TICKET_PRIORITY_ROLES = ('Talos Worshiper', 'Thalmor Boot-Licker', 'Sweetroll Thief')
+TICKET_PRIORITY_KINDS = ('help', 'report')
+TICKET_PRIORITY_MARK = 'Priority'
+
+
+def ticket_priority(kind, who):
+    """Whether this ticket is a support ticket from a priority tier."""
+    if kind not in TICKET_PRIORITY_KINDS:
+        return False
+    names = set(getattr(r, 'name', '') for r in (getattr(who, 'roles', None) or ()))
+    return any(n in names for n in TICKET_PRIORITY_ROLES)
+
+
 # The role each application is asking for, so the thread and the site inbox say
 # what it is without anybody reading three answers first. None of these grant
 # anything: giving out the role is still a person deciding.
@@ -637,6 +656,9 @@ class TicketModal(discord.ui.Modal):
         shown = written(as_typed)
 
         title =('%s, %s' % (self.label_text, who.display_name))[:96]
+        priority = ticket_priority(self.kind, who)
+        if priority:
+            title = ('%s: %s' % (TICKET_PRIORITY_MARK, title))[:96]
 
         # Mentioning a role does not put anybody in a private thread. Only
         # people who have been added to one can see it, so a ticket opened
@@ -655,6 +677,9 @@ class TicketModal(discord.ui.Modal):
                 % (sorted(ids), sorted(names)))
         head = '%s opened this. %s' % (who.mention,
                                        ' '.join(r.mention for r in staff_roles))
+        if priority:
+            head = ('**%s ticket:** a Patreon supporter, so it goes first. '
+                    % TICKET_PRIORITY_MARK) + head
 
         ch = ticket_channel(guild, self.kind)
         why = None

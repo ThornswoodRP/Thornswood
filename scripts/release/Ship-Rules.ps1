@@ -1573,26 +1573,9 @@ function Get-ShipCollectionRevision([string]$Root) {
     return [int](Get-CollectionRevision (Get-CollectionSlug (Get-ShipCollectionUrl $Root)))
 }
 
-# The collection config.json under $Root names, or the launcher's own when it
-# names none. Throws when config.json is there and does not read.
-function Get-ShipCollectionUrl([string]$Root) {
-    # No config.json, or one naming no collection, is the launcher's own
-    # collection. One that is there and does not read stops whatever asked,
-    # before anything is packed (Patrick, 19 Oct, #2711 decision 2 B): the
-    # revision decides which held files ship, and the launcher's own
-    # collection's may not be the one it meant to name. Until then it fell
-    # back to it, with an empty catch.
-    $url = ''
-    $cfg = Join-Path $Root 'config.json'
-    if (Test-Path -LiteralPath $cfg) {
-        $cfgDoc = $null
-        try { $cfgDoc = Get-Content -LiteralPath $cfg -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop }
-        catch { throw ("$cfg does not read (" + ($_.Exception.Message -replace '\s+', ' ') + "), so the collection revision it names is not known, and nothing held for a later revision may ship. Fix config.json and run it again.") }
-        if ($cfgDoc -and $cfgDoc.PSObject.Properties['CollectionUrl']) { $url = [string]$cfgDoc.CollectionUrl }
-    }
-    if (-not $url) { $url = 'https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf' }
-    return $url
-}
+# Which collection config.json under $Root names, or the launcher's own when
+# it names none, is Get-ShipCollectionUrl in CollectionRevision.ps1, loaded
+# below, so Check-ShipReady.ps1 asks the same rule Ship does (#4761).
 
 # The revision a release names is the recorded one, and the source it is built
 # from has to be on it (#3597). Vortex's number above says what this machine

@@ -130,10 +130,16 @@ function Get-ThornswoodVpsUser {
 # else in a script is softened. scripts\tests\test-ssh-stderr.ps1 runs a stand-in ssh
 # that prints the warning, under both PowerShells.
 #
+# Before the call it brings this machine's copy of the bridge client up to the
+# checkout's (Update-ThornswoodBridgeClient, #4136).
+#
 # A plain function on purpose: an advanced one (with [Parameter]) refuses
 # pipeline input it has no parameter for, and the secret goes in by pipe.
 function Invoke-ThornswoodNative($ThornswoodNativeCall) {
     if (-not ($ThornswoodNativeCall -is [scriptblock])) { throw 'Invoke-ThornswoodNative takes a script block: { & ssh ... }' }
+    # ssh and scp go through .ssh\config's ProxyCommand, so the bridge client
+    # it names is this checkout's before anything goes (#4136).
+    Update-ThornswoodBridgeClient
     $ErrorActionPreference = 'Continue'
     if ($MyInvocation.ExpectingInput) { $input | & $ThornswoodNativeCall }
     else { & $ThornswoodNativeCall }
@@ -412,17 +418,117 @@ function Write-ThornswoodPrivateFile([string]$Path, [string]$Text) {
 
 # The bridge client, copied out of the checkout into .ssh\thornswood-bridge,
 # so ssh keeps working when the checkout it came from moves or goes (a
-# worktree is removed after its merge). Run again to take a newer one.
-# Returns the folder.
+# worktree is removed after its merge).
+#
+# The copy is kept as one folder per version, named for the hash of its
+# three files and only given that name once all three are in it, and
+# connect.js and listen.js at the top are two lines that load that
+# version's file. .ssh\config's ProxyCommand names the top connect.js, so
+# a new version is one rename of that file: a connection starting at any
+# moment runs one whole version, never a new connect.js with the old ws.js.
+# Older version folders stay, since a listen.js already running loads its
+# own folder's connect.js for each connection.
+#
+# WHY, issue #4136. Until 30 Nov 2026 only the four setup scripts (Setup-
+# SshKey, Setup-CloudSsh, Grant-BoxAccess, Say-Staff) copied the client,
+# so a fix to the bridge reached a machine only when one of them was run
+# there again (PRs 2961 and 3297 both missed One that way). Now every ssh
+# and scp a script runs (Invoke-ThornswoodNative) first brings a copy this
+# machine has up to the checkout's, by Update-ThornswoodBridgeClient.
+# tests\test-4136-bridge-copy-updated.ps1 holds it.
+#
+# THORNSWOOD_BRIDGE_CLIENT names another folder for the copy, so a test can
+# keep its copy in a scratch folder.
+$ThornswoodBridgeClientFiles = @('connect.js', 'listen.js', 'ws.js')
+
+function Get-ThornswoodBridgeClientPath {
+    if ($env:THORNSWOOD_BRIDGE_CLIENT) { return [string]$env:THORNSWOOD_BRIDGE_CLIENT }
+    return (Join-Path (Join-Path $HOME '.ssh') 'thornswood-bridge')
+}
+
+# The checkout's client: the bridge folder beside this file.
+function Get-ThornswoodBridgeClientSource {
+    $here = $PSScriptRoot
+    if (-not $here) { $here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
+    return (Join-Path $here 'bridge')
+}
+
+# The version of the client in a folder: the first 16 hex digits of the
+# SHA-256 over each file's name and bytes.
+function Get-ThornswoodBridgeClientVersion([string]$From) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $all = New-Object IO.MemoryStream
+        foreach ($f in $ThornswoodBridgeClientFiles) {
+            $src = Join-Path $From $f
+            if (-not (Test-Path -LiteralPath $src)) { throw "not found: $src" }
+            $name = [Text.Encoding]::UTF8.GetBytes($f + "`n")
+            $all.Write($name, 0, $name.Length)
+            $b = [IO.File]::ReadAllBytes($src)
+            $all.Write($b, 0, $b.Length)
+        }
+        return ([BitConverter]::ToString($sha.ComputeHash($all.ToArray())).Replace('-', '').Substring(0, 16).ToLowerInvariant())
+    } finally { $sha.Dispose() }
+}
+
+# The two lines at the top that load a version's file.
+function Get-ThornswoodBridgeClientEntry([string]$Version, [string]$File) {
+    return ("// Written by Install-ThornswoodBridgeClient (scripts/vps/Vps.ps1): the client is the copy in $Version.`n" +
+        "require('./$Version/$File');`n")
+}
+
+# Which version the top connect.js loads, or '' when it loads none.
+function Get-ThornswoodBridgeClientCurrent([string]$To) {
+    $entry = Join-Path $To 'connect.js'
+    if (-not (Test-Path -LiteralPath $entry)) { return '' }
+    $m = [regex]::Match([IO.File]::ReadAllText($entry), "require\('\./([0-9a-f]{16})/connect\.js'\)")
+    if ($m.Success -and (Test-Path -LiteralPath (Join-Path $To $m.Groups[1].Value))) { return $m.Groups[1].Value }
+    return ''
+}
+
+# Copies the client in $From into its version's folder, then points the top
+# connect.js and listen.js at it. Returns the folder that holds them.
 function Install-ThornswoodBridgeClient([string]$From) {
-    $to = Join-Path (Join-Path $HOME '.ssh') 'thornswood-bridge'
+    $to = Get-ThornswoodBridgeClientPath
     if (-not (Test-Path -LiteralPath $to)) { New-Item -ItemType Directory -Path $to -Force | Out-Null }
-    foreach ($f in 'connect.js', 'listen.js', 'ws.js') {
-        $src = Join-Path $From $f
-        if (-not (Test-Path -LiteralPath $src)) { throw "not found: $src" }
-        Copy-Item -LiteralPath $src -Destination (Join-Path $to $f) -Force
+    $version = Get-ThornswoodBridgeClientVersion $From
+    $dir = Join-Path $to $version
+    if (-not (Test-Path -LiteralPath $dir)) {
+        $making = Join-Path $to ('.' + $version + '.' + [Guid]::NewGuid().ToString('N'))
+        New-Item -ItemType Directory -Path $making -Force | Out-Null
+        try {
+            foreach ($f in $ThornswoodBridgeClientFiles) { Copy-Item -LiteralPath (Join-Path $From $f) -Destination (Join-Path $making $f) }
+            # Another run may have named the same version first: its folder
+            # holds the same three files, so this one is not needed.
+            try { [IO.Directory]::Move($making, $dir) } catch { if (-not (Test-Path -LiteralPath $dir)) { throw } }
+        } finally {
+            if (Test-Path -LiteralPath $making) { Remove-Item -LiteralPath $making -Recurse -Force }
+        }
+    }
+    foreach ($f in 'listen.js', 'connect.js') {
+        $entry = Join-Path $to $f
+        $text = Get-ThornswoodBridgeClientEntry $version $f
+        if ((Test-Path -LiteralPath $entry) -and [IO.File]::ReadAllText($entry) -eq $text) { continue }
+        $next = $entry + '.' + [Guid]::NewGuid().ToString('N')
+        [IO.File]::WriteAllText($next, $text, (New-Object Text.UTF8Encoding($false)))
+        try { [IO.File]::Move($next, $entry, $true) }
+        finally { if (Test-Path -LiteralPath $next) { Remove-Item -LiteralPath $next -Force } }
     }
     return $to
+}
+
+# Brings this machine's copy of the client up to the checkout's, when this
+# machine has one and it is another version. A machine with no copy (a
+# build runner, the box) is left with none. Invoke-ThornswoodNative calls it
+# before every ssh and scp.
+function Update-ThornswoodBridgeClient {
+    $to = Get-ThornswoodBridgeClientPath
+    if (-not (Test-Path -LiteralPath (Join-Path $to 'connect.js'))) { return }
+    $from = Get-ThornswoodBridgeClientSource
+    if (-not (Test-Path -LiteralPath (Join-Path $from 'connect.js'))) { return }
+    if ((Get-ThornswoodBridgeClientCurrent $to) -eq (Get-ThornswoodBridgeClientVersion $from)) { return }
+    try { $null = Install-ThornswoodBridgeClient $from }
+    catch { throw ('The bridge client in ' + $to + ' could not be brought up to this checkout''s, so nothing was sent: ' + $_.Exception.Message) }
 }
 
 # Writes the Host block that sends ssh to the address through the bridge,

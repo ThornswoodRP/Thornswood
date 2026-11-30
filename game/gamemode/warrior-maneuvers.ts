@@ -202,8 +202,19 @@
   function personOf(id) {
     try { return Number(mp.get(id, 'profileId')) > 0; } catch (e) { return false; }
   }
+  /*
+    Out of the fight: dead, or down (#7705). A person whose health would
+    reach nothing goes down instead of dying (injury-and-disease.ts, goDown),
+    so isDead alone never named them, and Break and Wreck staggered a downed
+    person: a stagger takes the body out of the bleedout pose, and it stood
+    up and ran. The down is the thornswoodDown property that module keeps.
+  */
   function deadOf(id) {
-    try { return !!mp.get(id, 'isDead'); } catch (e) { return true; }
+    try { if (mp.get(id, 'isDead')) { return true; } } catch (e) { return true; }
+    // Nobody has the property until their first down.
+    var d = null;
+    try { d = mp.get(id, 'thornswoodDown'); } catch (e) { d = null; }
+    return !!(d && d.down);
   }
   function onlineOf(id) {
     try { return !!mp.get(id, 'isOnline'); } catch (e) { return false; }
