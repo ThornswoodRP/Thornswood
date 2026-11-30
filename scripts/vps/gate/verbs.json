@@ -29,6 +29,7 @@
     "Get-Logs": {
       "script": "scripts/vps/Get-Logs.ps1",
       "reads": [
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 15,
@@ -519,6 +520,7 @@
       "script": "scripts/vps/Check-LiveGamemode.ps1",
       "reads": [
         "scripts/deploy/GamemodeId.ps1",
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 10,
@@ -1532,6 +1534,7 @@
     "Check-Roster": {
       "script": "scripts/ops/Check-Roster.ps1",
       "reads": [
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 5,
@@ -1542,6 +1545,7 @@
     "Chargen-Log": {
       "script": "scripts/ops/Chargen-Log.ps1",
       "reads": [
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 5,

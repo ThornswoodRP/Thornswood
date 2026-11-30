@@ -24,6 +24,10 @@
       missing; a file nobody listed; a name that climbs out of its folder; a
       setup list that names a program; and a package with no program. Each
       is refused, with the reason in words.
+    - VeloRecord.Vouches, Velopack's checksum step, on a signed record held
+      as Get keeps one for the run: the package the record lists by name and
+      sha256 passes; the same name with another sha256, a file the record
+      does not list, and no package at all are each refused (#4825).
     - On Windows, an unsigned launcher and an unsigned Update.exe in a
       package whose every other file matches are refused by
       Signature.Refusal, and the copy taken out to check leaves nothing in
@@ -135,6 +139,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using Velopack;
 
 namespace Thornswood
 {
@@ -273,6 +278,35 @@ namespace Thornswood
                     why = Ask(Pack(nupkgBits, gameEntry, cfgEntry, noteEntry, ver, E("lib/app/Thornswood.exe", bent)), game, setup, out said);
                     Yes("  the same launcher with one byte changed is refused: " + why, why.StartsWith("carries the program lib/app/Thornswood.exe, which ", StringComparison.Ordinal));
                 }
+            }
+
+            Console.WriteLine("");
+            Console.WriteLine("VeloRecord.Vouches: Velopack's checksum step holds each package to the signed record");
+            {
+                // A record already read and passed, as VeloRecord.Get keeps it
+                // for the run, so nothing here goes to GitHub. The tag is one
+                // no Release has.
+                var v = SemanticVersion.Parse("1.3.65531");
+                string tag = VeloRecord.TagOf(v);
+                string full = "Thornswood-1.3.65531-dev-full.nupkg";
+                string sha = Sha(Encoding.ASCII.GetBytes("the package the record was signed over"));
+                string other = Sha(Encoding.ASCII.GetBytes("a package nobody signed for"));
+                var m = new VeloRecord.Manifest { Schema = 1, Repo = Velo.Repo, Tag = tag, Version = v.ToString(),
+                    Parts = new Dictionary<string, VeloRecord.PartFile[]> {
+                        { VeloRecord.PartOf("dev"), new[] { new VeloRecord.PartFile { Name = full, Sha256 = sha, Size = 38 } } } } };
+                var held = (Dictionary<string, VeloRecord.Manifest>)typeof(VeloRecord).GetField("held", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static).GetValue(null);
+                held[tag] = m;
+                string vouch = VeloRecord.Vouches(new Velopack.VelopackAsset { Version = v, FileName = full, SHA256 = sha.ToUpperInvariant() });
+                Yes("the package the signed record lists, by its name and sha256, passes" + (vouch.Length > 0 ? ": " + vouch : ""), vouch.Length == 0);
+                vouch = VeloRecord.Vouches(new Velopack.VelopackAsset { Version = v, FileName = full, SHA256 = other });
+                Yes("the same name with another sha256 is refused, naming both: " + vouch,
+                    vouch == "is not the " + full + " the signed release record of " + tag + " lists (" + sha + ", and the feed says " + other + ").");
+                vouch = VeloRecord.Vouches(new Velopack.VelopackAsset { Version = v, FileName = "Thornswood-1.3.65531-dev-delta.nupkg", SHA256 = sha });
+                Yes("a file the signed record does not list is refused, whatever its sha256: " + vouch,
+                    vouch == "is not among the Velopack files the signed release record of " + tag + " lists.");
+                vouch = VeloRecord.Vouches(null);
+                Yes("no package at all is refused: " + vouch, vouch == "is not named.");
+                held.Remove(tag);
             }
 
             Console.WriteLine("");
