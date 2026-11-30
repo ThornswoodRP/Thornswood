@@ -28,8 +28,10 @@ function yes(what, cond, why) {
   else { fail++; console.log('FAIL  ' + what + (why ? '\n      ' + String(why).slice(0, 400) : '')); }
 }
 
-// The text of function name(...) { ... } in src, '' when there is none.
+// The text of function name(...) { ... } in src, '' when there is none. A
+// Windows checkout ends its lines \r\n, so they are read as \n first.
 function body(src, name) {
+  src = String(src).replace(/\r\n/g, '\n');
   const at = src.indexOf('function ' + name + '(');
   if (at < 0) return '';
   const end = src.indexOf('\n}\n', at);
