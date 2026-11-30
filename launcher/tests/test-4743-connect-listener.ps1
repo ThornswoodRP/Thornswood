@@ -231,5 +231,11 @@ foreach ($cut in @(
     Yes ('with ' + $cut.What + ' taken out, this test fails') (($r.Exit -ne 0) -and ($r.Said -contains $cut.Want))
 }
 
-try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction Stop } catch { }
+# Every exe this ran is its own process and has exited, so nothing should
+# hold the folder: one that cannot be removed is something still running or
+# still open, and is a failure, said with what was left and why.
+$left = $null
+try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction Stop }
+catch { $left = $_.Exception.Message }
+Yes ('its scratch folder is removed' + $(if ($left) { ', but ' + $tmp + ' is left: ' + $left } else { '' })) ($null -eq $left)
 Done
