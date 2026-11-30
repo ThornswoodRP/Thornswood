@@ -31,6 +31,16 @@ Sow a Cabbage. The crop is its own seed: a cabbage plants a cabbage.
 Bringing it in is the press when it is ripe. The plot is empty again.
 It does not grow back. Sow another. Nothing is typed.
 
+What a plot looks like is the server's, the same for everybody and
+through a reload. A plot you brought in stays standing until somebody
+sows it, so E still reaches it, and its line says "nothing sown in it".
+Once sown it shows picked while the crop grows, and it stands full
+again when it is ripe. Patrick chose this on his report page on 29
+November 2026 ([#7472](https://github.com/ThornswoodRP/Thornswood/issues/7472)).
+Skyrim gives no E on a plant it shows picked, which is why an emptied
+plot is not shown picked: until then it was, on the game of whoever
+brought it in, and that plot could not be sown again.
+
 One sow or one bring-in is one piece of work. 100, then 250, then 600.
 
 The garden planters of a HearthFires homestead are plots too. The
@@ -42,9 +52,9 @@ sack only a game script opens, so nobody is ever handed the sack.
 
 The base wait is on the crop, for a novice multiplier of 1. Cabbage,
 leek, potato and carrot are 20 minutes. Gourd, ash yam and tomato are
-25. Both apples are 40, and wheat is 45. Every wait is under the hour
-the game regrows a plant in on its own, so a plot never stands looking
-ripe while it is still growing. The rank shortens it, once, at sowing,
+25. Both apples are 40, and wheat is 45. Every wait is under an hour,
+from when the game's own regrowing was what a plot looked like. The
+rank shortens it, once, at sowing,
 and the answer is kept on the plot. The times are in minutes, and "no"
 is a crop that rank cannot sow:
 
@@ -77,10 +87,11 @@ comes on top, whatever the season.
 
 ## Compost
 
-Spoiled food is compost ([Spoilage](../spoilage.md)). Press a plot you
-sowed while it is still growing, with spoiled food in your pack, and
-one piece goes into the ground. The line names that press:
-E, Work in spoiled food.
+Spoiled food is compost ([Spoilage](../spoilage.md)). Sow a plot with
+spoiled food in your pack, and one piece goes into the ground with the
+seed. The line names that press: E, Sow a Cabbage and work in spoiled
+food. It goes in at the sowing because a sown plot shows picked, and
+Skyrim gives no E on a picked plant (#7472).
 The wait from sowing to ripe is a quarter shorter, and the plot gives
 one more when you bring it in. A plot takes compost once a sowing, and
 the line says "composted" after.

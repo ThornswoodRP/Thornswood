@@ -32,7 +32,8 @@ function setup(options={}) {
   ctx.__thornswoodFarming={harvestQuest:(...args)=>farm.F.harvestQuest(...args),sowQuest:(...args)=>farm.F.sowQuest(...args)};
  };
  const w=h.boot(into),file=path.join(__dirname,'test-farming.js'),source=fs.readFileSync(file,'utf8');
- const realm={require:createRequire(file),__dirname,process:farmProcess,console:{log(){}},Date:{now:()=>h.clock.now}};
+ const realm={require:createRequire(file),__dirname,process:farmProcess,console:{log(){}},Date:{now:()=>h.clock.now},
+  setInterval:()=>0,clearInterval(){}};
  vm.runInNewContext(source.slice(0,source.indexOf('// 1. The table:'))+
   ';this.farm={F,actors,objects,idOf,addActor,addPlot};',realm);
  farm=realm.farm;realm.__thornswoodQuestOrchardRefs=w.ctx.__thornswoodQuestOrchardRefs;
