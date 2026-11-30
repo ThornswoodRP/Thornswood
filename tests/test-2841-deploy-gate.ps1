@@ -112,6 +112,9 @@ Yes 'List-GameData takes a named lister and a server, and nothing else' ((Words 
     (Words 'List-GameData -Lister scripts/dev/List-CellRefs.py') -eq 'REFUSED' -and (Words 'List-GameData -Lister NoSuchLister') -eq 'REFUSED' -and
     (Words 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500') -eq '-Lister|CellRefs|-Near|1a26f:Skyrim.esm,29255,-1992,2500' -and
     (Words 'List-GameData -Lister CellRefs -Near C:/x,1,2,3') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif') -eq '-Lister|ModelNodes|-Models|Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif' -and
+    (Words 'List-GameData -Lister ModelNodes -Models Architecture/../../Thornswood-Last.nif') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister ModelNodes -Models C:/x.nif') -eq 'REFUSED' -and
     (Words 'List-GameData -Lister KillMoveIdles -Runner x') -eq 'REFUSED')
 # The box's read only checks, which only One could run before (the cloud
 # reaches neither game port nor the box's shell): each takes nothing a caller
