@@ -244,6 +244,17 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   yes('  nor a fork\'s', r.run === '' && /not this repository/.test(r.why));
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares(g => Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
   yes('  nor one whose gate ran only what a change reaches', r.run === '' && /only what its change can reach/.test(r.why));
+  // 29 Nov 2026: main built all 15 jobs again after 21 of 24 merges, because
+  // the queue's run left out the content checks the newest content build
+  // cannot check, and main's own build left out the same ones. A queue run
+  // that left out only those is main's build early; a pull request's is not.
+  const contentLeft = g => Object.assign(g, { name: g.name.replace(')', T.CONTENT_LEFT + ')') });
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares(contentLeft)) } }));
+  yes('  one whose gate left out only the content checks a release runs counts: ' + r.why, r.run.endsWith('/31') && /merge queue/.test(r.why));
+  r = await ask(world(21, null, { jobs: { 21: jobs(21, 'Launcher builds', 'success', 'success', shares(contentLeft)) } }));
+  yes('  but a pull request\'s own run like that does not: ' + r.why, r.run === '' && /not the merge queue/.test(r.why));
+  r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', 'success', shares((g, i) => i % 2 ? contentLeft(g) : Object.assign(g, { name: g.name.replace(')', ', what the change reaches)') }))) } }));
+  yes('  nor a queue run with any share of what a change reaches', r.run === '' && /only what its change can reach/.test(r.why));
   r = await ask(queueWorld(31, { jobs: { 31: jobs(31, 'Launcher builds', 'success', null) } }));
   yes('  nor one whose launcher job never reached the note', r.run === '' && /no Launcher builds job passed/.test(r.why));
   r = await ask(Object.assign(world(11), { groups: [group(31, { head_commit: { id: COMMIT, tree_id: OTHER }, head_sha: 'f'.repeat(40) })] }));
@@ -325,7 +336,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   const linuxJob = glj < 0 ? '' : build.slice(glj, cj > glj ? cj : undefined);
   const gateStep = (gateJob.split(/\n(?=      - )/).find(x => /^      - name: Run the gate harnesses\n/.test(x)) || '');
   const rg = read(path.join(REPO, 'scripts', 'dev', 'Run-Gate.ps1'));
-  const part = "${{ needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }}";
+  const part = "${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }}";
   yes('the gate is a job of its own before the launcher job, in shares the script reads by name, a part saying so',
       gj > 0 && gj < lj && gateJob.indexOf('\n    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}' + part + ')\n') >= 0 &&
       T.GATE.test('Gate harnesses (1 of 5)') && T.GATE.exec('Gate harnesses (1 of 5, what the change reaches)')[3] && /\n      fail-fast: false\n/.test(gateJob));
@@ -354,10 +365,16 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
       /\n          SHARD: \$\{\{ matrix\.shard \}\}\n          OF: \$\{\{ strategy\.job-total \}\}\n          GATE_PLAN: \$\{\{ needs\.pick\.outputs\.plan \}\}\n/.test(linuxStep) &&
       !/GATE_MAP_TOKEN|github\.token/.test(linuxJob));
 
+  yes('  the pick says what a run that is not the whole gate left out, and the shares name it',
+      /\n      left: \$\{\{ steps\.pick\.outputs\.left \}\}\n/.test(pickJob) &&
+      /\n\$left = ''\n/.test(rg) && /\n                \$whole = \$false\n                if \(-not \$left\) \{ \$left = 'content' \}\n/.test(rg) &&
+      rg.indexOf("Set-StepOutput 'left' $(if ($whole) { '' } elseif ($left) { $left } else { 'change' })") >= 0 &&
+      T.GATE.exec('Gate harnesses (1 of 5' + T.CONTENT_LEFT + ')')[3] === T.CONTENT_LEFT &&
+      T.GATE_LINUX.exec('Gate harnesses on Linux (1 of 5' + T.CONTENT_LEFT + ')')[3] === T.CONTENT_LEFT);
   yes('  and the plan says whole only when it holds every gate harness',
       (rg.match(/Set-StepOutput 'whole'/g) || []).length === 2 && /\nif \(\$whole\) \{ Set-StepOutput 'whole' 'true' \}\n/.test(rg) &&
       /Set-StepOutput 'whole' \$\(if \(\$whole\) \{ 'true' \} else \{ 'false' \}\)/.test(rg) &&
-      /\n\$run = \$gate\n\$whole = \$true\n/.test(rg) && /\{ \$list = \$picked; \$whole = \$false \}/.test(rg) &&
+      /\n\$run = \$gate\n\$whole = \$true\n/.test(rg) && /\{ \$list = \$picked; \$whole = \$false; \$left = 'change' \}/.test(rg) &&
       /if \(\$picked\.Count -ge \$gate\.Count\) \{ return \$null \}/.test(rg) &&
       /if \(\$whole -and \$all\.Count -ne \$gate\.Count\)/.test(rg));
   yes('  writing the tree git gives for HEAD, in the line the script reads', /git rev-parse 'HEAD\^\{tree\}'/.test(note) &&

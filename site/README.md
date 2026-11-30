@@ -308,8 +308,8 @@ Cloudflare answers its own 413 page and the site never sees the file, so a
 bigger log is sent zipped or in parts. Video as
 well as images is taken (mp4 and webm alongside png, jpg, jpeg, webp and gif):
 `/shot` answers byte ranges through `rangeReply`, so browsers can stream and
-play video. Staff means the `access.dev` roles (Owner, Dev, Gamemaster,
-Moderator, Loremaster), not Owner/Dev-only `w.admin`. The public `/gallery`
+play video. Staff means the `access.dev` roles (listed in
+`config.example.json`), not the narrower `w.admin`. The public `/gallery`
 page has the member submit form; the hub Gallery page, `/uploads`, shows the
 queue and the live list. That page is `LEVEL.uploads: 'staff'` (#742), so the
 roles that may call the doors are the roles that may open the page it is called

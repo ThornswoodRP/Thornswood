@@ -690,11 +690,18 @@ def write_merchants(payload):
     lines = ['# Merchant trader counts', '',
         '60 authored guild traders: one Smith, Woodworker, Tailor, Enchanter, Cook and Alchemist in each hold.',
         'People cannot join. Exact guild relocation remains separate. These are source counts, not release proof.', '',
-        '| Hold | Role | Place | Reference | Book hold |', '| --- | --- | --- | --- | --- |']
+        '| Hold | Role | Place | Reference | Book hold | Home radius |', '| --- | --- | --- | --- | --- | ---: |']
+    # The radius and the return are each row's own (#4468): a trader inside a
+    # building keeps the wider radius the population gives any interior.
+    leash = {row['ref']: int(row['leash']) for row in merchants}
+    minutes = sorted({int(row['returnMinutes']) for row in merchants})
     for ref, row in sorted(by_ref.items(), key=lambda item: (item[1]['hold'], item[1]['role'])):
-        lines.append('| ' + ' | '.join([row['hold'], row['role'], row['locationName'], ref, row['bookHold']]) + ' |')
-    lines += ['', 'Total: 60', '',
-        'Each authored identity returns after 360 minutes and keeps its existing 512-unit home radius.',
+        lines.append('| ' + ' | '.join([row['hold'], row['role'], row['locationName'], ref, row['bookHold'], str(leash[ref])]) + ' |')
+    radii = sorted(collections.Counter(leash.values()).items())
+    said = ' and '.join(f'{n} keep {radius}' for radius, n in radii)
+    lines += ['', f'Total: {len(by_ref)}', '',
+        f'Each authored identity returns after {" or ".join(map(str, minutes))} minutes.',
+        f'The Home radius column is how far, in units, each one strays from its place: {said}.',
         'Exact coordinates and the shared population rules are in [NPC spawns](../../game/data/NPC-SPAWNS.csv).']
     with (root / 'docs/systems/merchant-traders.md').open('w', encoding='utf-8', newline='\n') as output:
         output.write('\n'.join(lines) + '\n')

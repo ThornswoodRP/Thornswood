@@ -87,6 +87,7 @@ on:
       - scripts/dev/Gate-Map.ps1
       - scripts/dev/Nightly-Harnesses.ps1
       - scripts/dev/Gate-Harnesses.ps1
+      - scripts/dev/Harness-Files.ps1
       - scripts/dev/Affected-Harnesses.js
       - scripts/dev/Trace-HarnessReads.js
       - tests/gate-excluded.txt
@@ -98,7 +99,15 @@ on:
       - 'tests/*.py'
       - 'tests/*.c'
       - '!tests/test-*'
-      - records/build-runners.json
+      - '*/tests/*.ps1'
+      - '*/tests/*.psm1'
+      - '*/tests/*.js'
+      - '*/tests/*.cjs'
+      - '*/tests/*.mjs'
+      - '*/tests/*.py'
+      - '*/tests/*.c'
+      - '!*/tests/test-*'
+      - 'records/*-runners.json'
       - .gitattributes
       - .gitmodules
   pull_request:

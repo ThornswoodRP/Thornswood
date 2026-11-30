@@ -21,7 +21,15 @@
 # clear (#4261). docs/guide/the-board.md, "Sorting a report", says how one is
 # sorted. Started by hand, it does the same
 # for every open issue with no area: label. "area: triage" is made the first
-# time it is needed. It checks out nothing and runs no action, and the title,
+# time it is needed.
+#
+# A LABEL TAKEN OFF (#5607). An open issue whose last area: label is taken
+# off gets one again, the same way, so the board never holds open work with
+# no area. On 31 Oct #5179's "area: triage" came off when it was claimed,
+# with nothing put on in its place, and it sat with no labels at all until a
+# person noticed on 8 Nov. The run reads the issue as it is when it starts,
+# not as the event saw it, so a person who takes one area off and puts
+# another on is left with theirs. It checks out nothing and runs no action, and the title,
 # body and labels reach the script through the environment, never pasted
 # into it.
 #
@@ -32,7 +40,7 @@
 name: Area label on new issues
 on:
   issues:
-    types: [opened]
+    types: [opened, unlabeled]
   workflow_dispatch:
 permissions:
   issues: write
@@ -41,7 +49,9 @@ jobs:
     name: Put on an area label
     # Main only (#3550): a dispatch on a branch skips it, so only main's code
     # runs with this job's token.
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || !contains(join(github.event.issue.labels.*.name, '|'), 'area:')) }}
+    # An unlabeled event counts only on an open issue, and only when the
+    # label taken off was an area: label (#5607).
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || (!contains(join(github.event.issue.labels.*.name, '|'), 'area:') && (github.event.action != 'unlabeled' || (github.event.issue.state == 'open' && startsWith(github.event.label.name, 'area:'))))) }}
     runs-on: windows-latest
     # One call per issue, or a page of issues when started by hand.
     timeout-minutes: 5
@@ -51,6 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
           ISSUE: ${{ github.event.issue.number }}
           TITLE: ${{ github.event.issue.title }}
           BODY: ${{ github.event.issue.body }}
@@ -148,6 +159,15 @@ jobs:
               $todo += @($got | Where-Object { -not (Has $_ 'pull_request') -and @($_.labels | Where-Object { $_.name -like 'area:*' }).Count -eq 0 } | ForEach-Object { [pscustomobject]@{ n = [int]$_.number; t = [string]$_.title; b = [string]$_.body; l = @($_.labels | ForEach-Object { [string]$_.name }) } })
               $page++
             } while ($got.Count -eq 100)
+          } elseif ($env:ACTION -eq 'unlabeled') {
+            # The issue as it is now (#5607): the event's labels are the ones
+            # it had a moment ago, and a person changing an area takes one off
+            # before putting the other on.
+            $now = Invoke-RestMethod -Method Get -Uri ("$api/issues/" + [int]$env:ISSUE) -Headers $h
+            $l = @($now.labels | ForEach-Object { [string]$_.name })
+            if ([string]$now.state -ne 'open') { Write-Host ("#{0} is {1} now, so it is left as it is" -f $env:ISSUE, $now.state) }
+            elseif (@($l | Where-Object { $_ -like 'area:*' }).Count) { Write-Host ("#{0} has an area label again ({1}), so it is left as it is" -f $env:ISSUE, (@($l | Where-Object { $_ -like 'area:*' }) -join ', ')) }
+            else { $todo = @([pscustomobject]@{ n = [int]$env:ISSUE; t = [string]$now.title; b = [string]$now.body; l = $l }) }
           } else {
             $todo = @([pscustomobject]@{ n = [int]$env:ISSUE; t = [string]$env:TITLE; b = [string]$env:BODY; l = @("$env:LABELS" -split '\|' | Where-Object { $_ }) })
           }

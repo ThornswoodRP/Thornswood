@@ -6,9 +6,10 @@
   gave ore. Skyrim refuses an idle like IdlePickaxeEnter while a weapon is
   out, and unequipping the drawn pick leaves fists raised, which is still
   drawn. The swing script (built by swingScript in game/gamemode.js and run on
-  the player's own machine) now sheathes a drawn weapon, waits
-  SWING_SHEATHE_MS, and only then unequips the pick and plays the idle, and
-  not at all if a newer message (an end) came in meanwhile.
+  the player's own machine) now sheathes a drawn weapon, waits for it to be
+  down, frame by frame and at most SWING_SHEATHE_MOST_MS (#4549), and only
+  then unequips the pick and plays the idle, and not at all if a newer
+  message (an end) came in meanwhile.
 
   THE FAKE GAME. The real script string is built and run as the client runs
   it, against a pretend Skyrim Platform that records every call, with
@@ -26,13 +27,13 @@ function done() { console.log(''); console.log(pass + ' passed, ' + fail + ' fai
 const a = src.indexOf('function swingScript() {');
 const b = a < 0 ? -1 : src.indexOf('\n}\n', a);
 const consts = {};
-['SWING_SHEATHE_MS'].forEach(function (k) {
+['SWING_SHEATHE_MOST_MS'].forEach(function (k) {
   const m = new RegExp('const ' + k + ' = (\\d+);').exec(src);
   consts[k] = m ? Number(m[1]) : undefined;
 });
-yes('S0 swingScript and SWING_SHEATHE_MS are in the gamemode', a >= 0 && b > a && consts.SWING_SHEATHE_MS > 0);
+yes('S0 swingScript and SWING_SHEATHE_MOST_MS are in the gamemode', a >= 0 && b > a && consts.SWING_SHEATHE_MOST_MS > 0);
 if (!(a >= 0 && b > a)) { done(); } else {
-const script = new Function('SWING_SHEATHE_MS', require('../../tests/fixtures/form-desc-helpers') + src.slice(a, b + 2) + '\nreturn swingScript();')(consts.SWING_SHEATHE_MS || 1000);
+const script = new Function('SWING_SHEATHE_MOST_MS', require('../../tests/fixtures/form-desc-helpers') + src.slice(a, b + 2) + '\nreturn swingScript();')(consts.SWING_SHEATHE_MOST_MS || 3000);
 const run = new Function('ctx', script);
 
 const PICK = 0xe3c16;
@@ -46,7 +47,7 @@ function game(opts) {
   };
   const actor = {
     isWeaponDrawn: function () { return player.drawn; },
-    sheatheWeapon: function () { calls.push('sheathe'); player.drawn = false; },
+    sheatheWeapon: function () { calls.push('sheathe'); if (!opts.slow) { player.drawn = false; } },
     isEquipped: function () { return player.worn; }
   };
   const sp = {
@@ -71,19 +72,45 @@ const START = function (at) { return { at: at, anim: 'IdlePickaxeEnter', stop: '
 const END = function (at) { return { at: at, end: true, stop: 'IdleChairExitStart', free: 'IdleForceDefaultState', tool: 'e3c16:Skyrim.esm' }; };
 
 (async function () {
-  // D: the done-when. Pick drawn: sheathe, wait, then unequip and the idle.
+  // D: the done-when. Pick drawn: sheathe, then on a later frame with the
+  // weapon down, unequip and the idle (#4549: no fixed wait).
   {
     const g = game({ drawn: true, worn: true });
     g.frame(START(1));
     yes('D1 a drawn weapon is sheathed first, and the idle waits: ' + g.calls.join(', '),
-        g.calls[0] === 'sheathe' && g.calls[1] === 'wait ' + (consts.SWING_SHEATHE_MS / 1000) && g.calls.indexOf('anim IdlePickaxeEnter') < 0);
+        g.calls.join(',') === 'sheathe');
     g.frame(START(1));
-    yes('D2 the next frame with the same message does nothing', g.calls.length === 2);
-    await g.flush();
-    yes('D3 after the sheathe the pick comes off and the idle plays: ' + g.calls.join(', '),
-        g.calls.slice(2).join(',') === 'unequip e3c16,anim IdlePickaxeEnter');
+    yes('D2 the first frame with the weapon down takes the pick off and plays the idle: ' + g.calls.join(', '),
+        g.calls.slice(1).join(',') === 'unequip e3c16,anim IdlePickaxeEnter');
+    g.frame(START(1));
+    yes('D3 and the frames after it do nothing', g.calls.length === 3);
     g.frame(END(2));
     yes('D4 the end puts the pick back, as #611 does', g.calls.indexOf('equip e3c16') > 0 && g.calls.indexOf('anim IdleChairExitStart') > 0);
+    yes('D5 no fixed wait is asked for', !g.calls.some(function (c) { return /^wait /.test(c); }));
+  }
+  // W: a sheathe still going: the idle waits frame by frame, and goes after
+  // SWING_SHEATHE_MOST_MS at the most.
+  {
+    const realNow = Date.now;
+    let now = 1000000;
+    Date.now = function () { return now; };
+    try {
+      const g = game({ drawn: true, worn: true, slow: true });
+      g.frame(START(1));
+      now += 900; g.frame(START(1));
+      now += 900; g.frame(START(1));
+      yes('W1 while the weapon is still out the idle is not asked for: ' + g.calls.join(', '),
+          g.calls.join(',') === 'sheathe');
+      g.player.drawn = false;
+      now += 100; g.frame(START(1));
+      yes('W2 it goes the frame the weapon is down, after 1.9 s: ' + g.calls.join(', '),
+          g.calls.slice(1).join(',') === 'unequip e3c16,anim IdlePickaxeEnter');
+      const h = game({ drawn: true, worn: true, slow: true });
+      h.frame(START(5));
+      now += consts.SWING_SHEATHE_MOST_MS; h.frame(START(5));
+      yes('W3 a weapon that never goes down is waited on SWING_SHEATHE_MOST_MS and no longer: ' + h.calls.join(', '),
+          h.calls.slice(1).join(',') === 'unequip e3c16,anim IdlePickaxeEnter' && h.calls.filter(function (c) { return c === 'sheathe'; }).length === 1);
+    } finally { Date.now = realNow; }
   }
   // U: not drawn: exactly the old order, no sheathe, no wait.
   {
@@ -99,10 +126,11 @@ const END = function (at) { return { at: at, end: true, stop: 'IdleChairExitStar
   }
   // E: the spell ends while the sheathe is still going: the idle never starts.
   {
-    const g = game({ drawn: true, worn: true });
+    const g = game({ drawn: true, worn: true, slow: true });
     g.frame(START(1));
     g.frame(END(2));
-    await g.flush();
+    g.player.drawn = false;
+    g.frame(END(2));
     yes('E1 an end inside the sheathe means no idle at all: ' + g.calls.join(', '), g.calls.indexOf('anim IdlePickaxeEnter') < 0);
     yes('E2 and the end still sends its exit', g.calls.indexOf('anim IdleChairExitStart') > 0);
   }

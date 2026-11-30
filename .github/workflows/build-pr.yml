@@ -76,6 +76,7 @@ jobs:
       shares: ${{ steps.pick.outputs.shares }}
       linux_shares: ${{ steps.pick.outputs.linux_shares }}
       whole: ${{ steps.pick.outputs.whole }}
+      left: ${{ steps.pick.outputs.left }}
       launcher: ${{ steps.reach.outputs.launcher }}
     steps:
       - name: Check out the code
@@ -116,10 +117,14 @@ jobs:
         env:
           CONTENT_SAME: ${{ steps.content.outputs.same }}
           CONTENT_COMMIT: ${{ steps.content.outputs.commit }}
-          SHARES: '5'
+          # Four and five, not five and four (29 Nov 2026): over the day's
+          # 69 green merge queue runs the Linux shares ran a median 286 s and
+          # the Windows ones 168 s, and a Linux share ended last in 66 of
+          # them, so a share moves to Linux, for the same nine jobs.
+          SHARES: '4'
           # #5293: the harnesses the nightly map says run as fully on Linux
           # as on Windows go to this many shares on ubuntu-latest instead.
-          LINUX_SHARES: '4'
+          LINUX_SHARES: '5'
           GATE_MAP_TOKEN: ${{ github.token }}
         run: |
           ./scripts/dev/Run-Gate.ps1 -Pick ([int]$env:SHARES) -LinuxShares ([int]$env:LINUX_SHARES)
@@ -173,9 +178,14 @@ jobs:
   # reach says so in its name, and scripts\dev\Tested-Tree.js counts a pull
   # request's tree as tested only when every share of its run passed and was
   # a share of the whole gate, so main runs the whole gate after a pull
-  # request that ran less.
+  # request that ran less. A share of the whole gate but the content checks
+  # the newest content build cannot check (Run-Gate.ps1, CONTENT_SAME no)
+  # says ", content checks at release": main's own build leaves out the same
+  # ones, and the merge release runs them over the merge's own build, so a
+  # merge queue run like that is main's build early (#7101 thread, 29 Nov
+  # 2026: 21 of 24 main builds built all 15 jobs again for that alone).
   gate:
-    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
+    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
     needs: pick
     if: ${{ needs.pick.outputs.shares != '[]' }}
     runs-on: windows-latest
@@ -335,7 +345,7 @@ jobs:
   # commit, runs in the job above. Tested-Tree.js counts these shares with
   # the Windows ones.
   gate-linux:
-    name: Gate harnesses on Linux (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
+    name: Gate harnesses on Linux (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
     needs: pick
     if: ${{ needs.pick.outputs.linux_shares != '[]' }}
     runs-on: ubuntu-latest
@@ -683,6 +693,14 @@ jobs:
           # Issue #4650: scripts/dev/List-ArmourMaterials.py read against the
           # small masters it builds.
           & python tests/test-4650-armour-materials.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the model node reader
+        shell: pwsh
+        run: |
+          # Issue #7483: scripts/dev/List-ModelNodes.py read against a small
+          # model in made-up archives, and List-CellRefs.py's bare deletes.
+          & python tests/test-7483-model-nodes.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the voice service's /health harness
@@ -1068,7 +1086,25 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Queue-Hold.js reads the pull request and its timeline (#7111).
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
     steps:
+      - name: Check out the queue hold
+        if: ${{ github.event_name == 'merge_group' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/dev/Queue-Hold.js
+          sparse-checkout-cone-mode: false
+      - name: Nobody held the pull request after it entered the queue
+        if: ${{ github.event_name == 'merge_group' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: node scripts/dev/Queue-Hold.js
       - name: The tree checks, bot harnesses, launcher build and gate passed
         env:
           PICK: ${{ needs.pick.result }}

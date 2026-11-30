@@ -80,7 +80,6 @@ try {
     if(!carried && priorControllers[1][2])
       log('Shared NPC runtime starts over: '+(!runtimeCarry || !populationCarry ? 'the previous gamemode load handed nothing over' :
         !key ? 'this load cannot name its NPC code' : 'the previous gamemode load had other NPC code or another catalogue'));
-    const retirement=populationData.merchantRoster!==undefined;
     merchants=createNpcMerchantPurses(mp,populationData,
       createPrivateMerchantLedger(require('fs'),require('path'),cfgNpc,
         npcMerchantManifest(populationData).map(identity=>identity.reference),
@@ -101,13 +100,12 @@ try {
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
         suspended: true,
-        retirementRequired: retirement,
         log: function (line) { log(line); }
       });
     function ready() {
       current();
-      if(!trading.nativeReady() || retirement && !trading.retirementReady())
-        throw new Error('Merchant roster admission is unavailable or legacy work remains');
+      if(!trading.nativeReady())
+        throw new Error('Merchant roster admission is unavailable');
       current();
     }
     ready();
