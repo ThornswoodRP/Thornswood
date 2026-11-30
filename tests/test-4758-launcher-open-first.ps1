@@ -159,7 +159,10 @@ catch {
 }
 finally {
     foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
-    Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
+    # A scratch folder left behind is a failure of this run, not something to
+    # pass over: the error is written and the check below counts it.
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction Continue }
+    Yes 'the scratch folder is removed' (-not (Test-Path -LiteralPath $work)) "$work is still there"
 }
 Write-Host ''
 Write-Host ("{0} passed, {1} failed" -f $script:pass, $script:fail)
