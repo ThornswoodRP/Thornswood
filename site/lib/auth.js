@@ -11,7 +11,7 @@
 // file).
 module.exports = { cookies, discordUnasked, endSignIn, gallerySender, galleryStaff,
   personReportRefusal, sameSecret, sign, standingCached, standingLate,
-  standingsForDoor, sweepSignOuts, who, within };
+  standingsForDoor, sweepSignOuts, ticketFrom, ticketOffered, who, within };
 
 const crypto = require('crypto');
 const fs = require('fs');
@@ -414,6 +414,29 @@ const allowed = (key, w) =>
   neither cookie nor ticket the refusal is the 403 'staff only' these doors
   have always sent, so nothing about the hub page changes.
 */
+/*
+  The launcher's ticket at a gallery door (#7023). It goes in a header,
+  Authorization: Ticket <ticket>, so it is in no address: an address lands in
+  logs, proxies and history. The ?ticket= query is still read, only when no
+  such header came, until every launcher on Main sends the header; then the
+  query goes. A header that is not a good ticket is not topped up from the
+  query.
+*/
+function ticketHeader(req) {
+  const m = /^Ticket[ \t]+(\S+)$/i.exec(String((req && req.headers && req.headers.authorization) || '').trim());
+  return m ? m[1] : null;
+}
+
+function ticketFrom(req, url) {
+  const h = ticketHeader(req);
+  return readTicket(h !== null ? h : url.searchParams.get('ticket'));
+}
+
+/* Whether the asker offered a ticket at all, good or not. */
+function ticketOffered(req, url) {
+  return ticketHeader(req) !== null || !!url.searchParams.get('ticket');
+}
+
 /* Who is sending something to the gallery: a picture, a report, or a
    picture's smaller copies (#3218). A signed-in Discord account that may
    play, or the hub member cookie (password bootstrap / staff). Hub "member"
@@ -423,9 +446,9 @@ const allowed = (key, w) =>
    hold it to the same answers /api/play/join gives, so a banned or departed
    account cannot put a picture in the queue. signIn is what a caller with
    neither is told. dev is whether the account holds a staff role. */
-async function gallerySender(url, w, signIn) {
+async function gallerySender(req, url, w, signIn) {
   if (w.play || w.member) return { ok: true, from: 'web', discordId: w.id || '', dev: !!w.dev };
-  const t = readTicket(url.searchParams.get('ticket'));
+  const t = ticketFrom(req, url);
   // Signed in, and Discord did not answer in time (#467): say that.
   if (!t && w.id && w.lookupFailed) return { ok: false, code: 503, body: { ok: false, why: 'could not ask Discord', error:
     'Thornswood could not ask Discord about your account just now. Try again in a minute.' } };
@@ -444,12 +467,12 @@ async function gallerySender(url, w, signIn) {
   return { ok: true, from: 'launcher', discordId: String(t.d), dev: !!st.dev };
 }
 
-async function galleryStaff(url, w) {
+async function galleryStaff(req, url, w) {
   if (w.dev) return { ok: true, from: 'web', discordId: w.id || '', name: w.name || '' };
   // Signed in, and Discord did not answer in time (#1164): say that, rather
   // than 'staff only', which would tell a Gamemaster they are not staff.
   if (w.id && w.lookupFailed && !w.admin) return { ok: false, code: 503, body: discordUnasked() };
-  const t = readTicket(url.searchParams.get('ticket'));
+  const t = ticketFrom(req, url);
   if (!t) return { ok: false, code: 403, body: { error: 'staff only' } };
   const st = await within(standing(t.d), PLAY_ANSWER_MS, () => standingLate(t.d));
   standCache.delete(String(t.d));
