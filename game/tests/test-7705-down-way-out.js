@@ -51,7 +51,7 @@ const HURT_SRC = slice('// ==== thornswood injury and disease ====', '// ==== en
 const DYING_SRC = slice("mp.onDying = guard('onDying',", '\n});');
 yes('the injury block and mp.onDying are in the gamemode', !!HURT_SRC && !!DYING_SRC);
 
-const ME = 0xff000010, HELPER = 0xff000011, WOLF = 0xff000012, BANDIT = 0xff000013;
+const ME = 0xff000010, HELPER = 0xff000011, WOLF = 0xff000012;
 const BANDAGE = '154c0:Thornswood-Content.esp';
 const POTION = 0x3eadd, STEW = 0x3eade, RESTORE = 0x3eb15, BOW = 0x3eb20;
 
