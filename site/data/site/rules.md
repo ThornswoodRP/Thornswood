@@ -3,7 +3,7 @@
 Two lists, because they are two different jobs. The first is about being decent
 to each other. The second is about playing here.
 
-Last changed: 26 October 2026.
+Last changed: 30 November 2026.
 
 <!-- alpha -->
 Thornswood is in alpha, and the world is open by application. The application

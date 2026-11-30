@@ -78,8 +78,10 @@
 
   function slog(text) { log('soul cairn: ' + text); }
 
-  /* Who has been placed this session, by actor, kept across a hot reload. */
-  var state = g.__thornswoodSoulCairnState || (g.__thornswoodSoulCairnState = { placed: {}, saidOutside: {} });
+  /* By actor, kept across a hot reload: whose it is, who has been placed
+     this session, who was said to stand outside, whose record was looked at. */
+  var state = g.__thornswoodSoulCairnState || (g.__thornswoodSoulCairnState = {});
+  ['who', 'placed', 'saidOutside', 'checked'].forEach(function (m) { if (!state[m]) { state[m] = {}; } });
 
   function lower(s) { return String(s || '').toLowerCase(); }
   /* Whether a worldOrCellDesc is the Soul Cairn. */
@@ -136,14 +138,13 @@
     if (stuck && stuck.resetTrail) { stuck.resetTrail(actorId); }
   }
 
-  /* The first time this session a dead one is seen: to the arrival, once. */
+  /* The first time this session a dead one is seen in the world: to the
+     arrival, once. An actor with no place yet is not in the world yet, so
+     the first tick it has one is its arrival. */
   function arrive(pid, actorId) {
-    state.placed[actorId] = pid;
     var here = placeOf(actorId);
-    if (!here) {
-      slog('profile ' + pid + ' is dead for good, but the server cannot tell where they are, so nothing moved');
-      return;
-    }
+    if (!here) { return; }
+    state.placed[actorId] = pid;
     if (inIt(here.desc)) {
       tell(pid, HERE);
       slog('profile ' + pid + ' is dead for good and already in the Soul Cairn (' + here.desc + ')');
@@ -178,37 +179,57 @@
     slog('profile ' + pid + ' is no longer dead for good: back to ' + from.desc + ' ' + from.pos.map(Math.round).join(','));
   }
 
+  /*
+    Once a second, and cheap: it reads who everybody online is once, the
+    first tick it sees them, and after that only the dead cost a read (where
+    they stand). A living character's record is looked at once a session, or
+    again the moment it stops being dead.
+  */
   function tick() {
     var all;
     try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
     var here = {};
+    var cc = g.__thornswoodChargen;
+    function creating(a) {
+      // Somebody still making a character is not in the world yet.
+      try { return !!(cc && typeof cc.inCreation === 'function' && cc.inCreation(a)); } catch (e) { return false; }
+    }
     for (var i = 0; i < all.length; i++) {
       var a = all[i];
       here[a] = true;
-      var pid = 0;
-      try { pid = Number(mp.get(a, 'profileId')) || 0; } catch (e) { pid = 0; }
-      if (!(pid > 0)) { continue; }
-      // Somebody still making a character is not in the world yet.
-      var cc = g.__thornswoodChargen;
-      if (cc && typeof cc.inCreation === 'function' && cc.inCreation(a)) { continue; }
+      var pid = state.who[a];
+      if (!pid) {
+        try { pid = Number(mp.get(a, 'profileId')) || 0; } catch (e) { pid = 0; }
+        if (!(pid > 0)) { continue; }
+        state.who[a] = pid;
+      }
       if (holds(pid)) {
-        if (state.placed[a] !== pid) { arrive(pid, a); continue; }
-        var now = placeOf(a);
-        if (now && !inIt(now.desc) && !state.saidOutside[a]) {
+        if (state.placed[a] !== pid) {
+          if (!creating(a)) { arrive(pid, a); }
+          continue;
+        }
+        if (state.saidOutside[a]) { continue; }
+        var desc = '';
+        try { desc = String(mp.get(a, 'worldOrCellDesc') || ''); } catch (e) { desc = ''; }
+        if (desc && !inIt(desc)) {
           state.saidOutside[a] = true;
-          slog('profile ' + pid + ' is dead for good and stands outside the Soul Cairn at ' + now.desc + ' ' +
-               now.pos.map(Math.round).join(',') + ', moved there by something that does not ask refuseMove');
+          var now = placeOf(a);
+          slog('profile ' + pid + ' is dead for good and stands outside the Soul Cairn at ' + desc + ' ' +
+               (now ? now.pos.map(Math.round).join(',') : '?') + ', moved there by something that does not ask refuseMove');
         }
       } else {
-        if (state.placed[a]) { delete state.placed[a]; delete state.saidOutside[a]; }
+        if (state.placed[a]) { delete state.placed[a]; delete state.saidOutside[a]; delete state.checked[a]; }
+        if (state.checked[a] || creating(a)) { continue; }
+        state.checked[a] = true;
         if (fromOf(a)) { leave(pid, a); }
       }
     }
-    for (var k in state.placed) { if (!here[k]) { delete state.placed[k]; } }
-    for (var k2 in state.saidOutside) { if (!here[k2]) { delete state.saidOutside[k2]; } }
+    ['who', 'placed', 'saidOutside', 'checked'].forEach(function (m) {
+      for (var k in state[m]) { if (!here[k]) { delete state[m][k]; } }
+    });
   }
 
-  if (g.__thornswoodSoulCairnTimer) { try { clearInterval(g.__thornswoodSoulCairnTimer); } catch (e) { } }
+  if (g.__thornswoodSoulCairnTimer) { clearInterval(g.__thornswoodSoulCairnTimer); }
   g.__thornswoodSoulCairnTimer = setInterval(guard('soulCairnTick', tick), TICK_MS);
 
   g.__thornswoodSoulCairn = {

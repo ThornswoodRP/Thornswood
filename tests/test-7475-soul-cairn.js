@@ -259,6 +259,15 @@ w.cairn.tick();
 w.world[BJORN] = { pid: 2002, name: 'Bjorn', desc: TAMRIEL, pos: [11, 12, 13], rot: [0, 0, 0] };
 w.cairn.tick();
 yes('and one killed for good while away is taken there when it joins', w.moves(BJORN).length === 3 && w.world[BJORN].desc === CAIRN_WORLD);
+// Not in the world yet: no place to read, so its arrival is the first tick it has one.
+w.said.length = 0;
+w.world[CARA] = { pid: 2002, name: 'Bjorn again', desc: '', pos: [0, 0, 0], rot: [0, 0, 0] };
+w.cairn.tick();
+yes('one with no place yet is not moved or told', w.moves(CARA).length === 0 && w.to(2002).length === 0);
+w.world[CARA].desc = TAMRIEL;
+w.cairn.tick();
+yes('and is taken there the first tick it is in the world', w.moves(CARA).length === 1 && w.world[CARA].desc === CAIRN_WORLD &&
+    w.to(2002).length === 1);
 
 // ---- 7. who asks the block, read in the source -------------------------------
 console.log('\nwho asks:');

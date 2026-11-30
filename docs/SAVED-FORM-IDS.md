@@ -79,6 +79,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodBoardOpen` | property.ts | no form id | order |
 | `thornswoodPropertyDebit` | property.ts | no form id (a marker) | state |
 | `thornswoodCameIn` | respawn-resolution.ts | descriptors (the door, the world) | state |
+| `thornswoodSoulCairnFrom` | soul-cairn.ts | descriptor (the world or room the dead were taken from, #7475) | state |
 | `thornswoodTools` | respawn-resolution.ts | no form id | state |
 | `thornswoodSwing` | respawn-resolution.ts | descriptor (the tool), since #6245 | order |
 | `thornswoodPicked` | respawn-resolution.ts | descriptor (the plant), since #6245 | order |
