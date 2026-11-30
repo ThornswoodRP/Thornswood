@@ -136,7 +136,6 @@ scripts/tests/test-2061-watch-load-install.ps1  not sorted yet, runs in the nigh
 scripts/tests/test-2180-box-reads.ps1  not sorted yet, runs in the nightly (#2513)
 scripts/tests/test-2180-feed-records.ps1  not sorted yet, runs in the nightly (#2513)
 scripts/tests/test-2180-release-records.ps1  not sorted yet, runs in the nightly (#2513)
-scripts/tests/test-2932-ssh-proxy-speed.ps1  a measurement for #2932, not a check: it starts a throwaway sshd and times eight copies by scp; run it by name with harnesses.yml
 scripts/tests/test-baseline-commit.ps1  not sorted yet, runs in the nightly (#2513)
 scripts/tests/test-bot-lib-rollback.ps1  not sorted yet, runs in the nightly (#2513)
 scripts/tests/test-clear-world-copies.ps1  not sorted yet, runs in the nightly (#2513)
