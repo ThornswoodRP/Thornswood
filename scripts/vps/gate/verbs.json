@@ -623,6 +623,8 @@
       "reads": [
         "scripts/deploy/CloudflareRanges.ps1",
         "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SiteRestart.ps1",
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/vps/BoxFirewall.ps1",
         "scripts/vps/Lock-Folder.ps1",
         "scripts/vps/Send-Script.ps1",
@@ -1602,8 +1604,11 @@
       "script": "scripts/deploy/Rotate-ServerPassword.ps1",
       "reads": [
         "scripts/deploy/SiteConfigSet.ps1",
+        "scripts/deploy/SiteRestart.ps1",
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/vps/Send-Script.ps1",
         "scripts/vps/Send-Secret.ps1",
+        "scripts/vps/ServerHold.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 10,
