@@ -113,16 +113,21 @@ log('run', runId, 'with', steps.length, 'steps');
 const openMenus = {};
 const menuOpenedAt = {};
 const menuClosedAt = {};
+// The menus that hide the world, and when one of them last opened or closed.
+const WORLD_MENUS = ['Loading Menu', 'Main Menu', 'Fader Menu'];
+let worldMenuAt = 0;
 sp.on('menuOpen', function (e) {
   const name = String((e && e.name) || '');
   openMenus[name] = true;
   menuOpenedAt[name] = Date.now();
+  if (WORLD_MENUS.indexOf(name) >= 0) { worldMenuAt = menuOpenedAt[name]; }
   write({ t: 'menu', name: name, open: true });
 });
 sp.on('menuClose', function (e) {
   const name = String((e && e.name) || '');
   delete openMenus[name];
   menuClosedAt[name] = Date.now();
+  if (WORLD_MENUS.indexOf(name) >= 0) { worldMenuAt = menuClosedAt[name]; }
   write({ t: 'menu', name: name, open: false });
 });
 
@@ -131,6 +136,16 @@ sp.on('menuClose', function (e) {
 // called in this context"), so what a step needs from the game is read or
 // done here and left for the step to pick up.
 let inWorld = false;
+// When update last set inWorld. Update does not run while a loading screen
+// is up, so inWorld still says what the last update before a door saw: on
+// 29 Nov (Dev, build-1.3.152) a world wait 6 ms after Warmaiden's door
+// passed with the Fader Menu open, and the forge was looked for in a cell
+// still loading. A step takes the world only from an update that came after
+// the last of those menus opened or closed, and only while none is open.
+let inWorldAt = 0;
+function worldNow() {
+  return inWorld && inWorldAt > worldMenuAt && !WORLD_MENUS.some(function (m) { return !!openMenus[m]; });
+}
 let crosshairSeat = '';
 let facedSeat = 0, furnitureEpoch = 0, furnitureState = null;
 let seatObservation = null, seatPress = null, seatExitPress = null, seatHold = null, confirmedSeatEntry = null;
@@ -457,6 +472,7 @@ sp.on('update', function () {
   // shots taken between were black, the crosshair found no door, and E on
   // a door did nothing).
   inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'] && !openMenus['Fader Menu'];
+  inWorldAt = lastUpdateAt;
   try { cellName = cell ? String(cell.getName() || '') : ''; } catch (e) { cellName = ''; log('could not read the cell name:', e); }
   crosshairBed = '';
   crosshairSeat = '';
@@ -853,7 +869,7 @@ sp.on('tick', function () {
         if (!!openMenus[name] === want) { pass(); return; }
         if (since !== undefined && since >= prevAt) { pass(want ? 'it opened and closed again before this tick' : 'it closed and opened again before this tick'); return; }
       } else if (s.for === 'world') {
-        if (inWorld) { pass(); return; }
+        if (worldNow()) { pass(); return; }
       } else if (s.for === 'shut') {
         // None of "menus" is open.
         const up = (Array.isArray(s.menus) ? s.menus : []).filter(function (m) { return !!openMenus[String(m)]; });
@@ -864,7 +880,7 @@ sp.on('tick', function () {
         // In (or, with "in": false, not in) a cell whose name holds "name".
         const want = s.in !== false;
         const here = cellName.toLowerCase().indexOf(String(s.name || '').toLowerCase()) >= 0 && cellName !== '';
-        if (inWorld && here === want) { pass(cellName ? 'in ' + cellName : 'in an unnamed cell'); return; }
+        if (worldNow() && here === want) { pass(cellName ? 'in ' + cellName : 'in an unnamed cell'); return; }
       } else if (s.for === 'crosshair') {
         if (s.what === 'bed' && crosshairBed) { pass('bed ' + crosshairBed); return; }
         if (s.what === 'seat' && crosshairSeat) { pass('seat ' + crosshairSeat); return; }

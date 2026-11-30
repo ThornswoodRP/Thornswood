@@ -1341,6 +1341,12 @@ foreach ($scan in @(1,23,36)) {
 {
   yes('the world is the world only once the Fader Menu has closed too',
       /inWorld = !!cell && !openMenus\['Loading Menu'\] && !openMenus\['Main Menu'\] && !openMenus\['Fader Menu'\];/.test(PLUGIN));
+  yes('the world and cell waits take the world only from an update after the last loading, main or Fader menu event, with none of them open',
+      /if \(WORLD_MENUS\.indexOf\(name\) >= 0\) \{ worldMenuAt = menuOpenedAt\[name\]; \}/.test(PLUGIN) &&
+      /if \(WORLD_MENUS\.indexOf\(name\) >= 0\) \{ worldMenuAt = menuClosedAt\[name\]; \}/.test(PLUGIN) &&
+      /inWorldAt = lastUpdateAt;/.test(PLUGIN) &&
+      /return inWorld && inWorldAt > worldMenuAt && !WORLD_MENUS\.some/.test(PLUGIN) &&
+      /if \(worldNow\(\)\) \{ pass\(\); return; \}/.test(PLUGIN) && /if \(worldNow\(\) && here === want\)/.test(PLUGIN));
   yes('a face step that fails says where the reference is, how far off, and where the character stood for each side',
       /' units off, was under the crosshair from none of its sides: '/.test(PLUGIN) && /', stood at ' \+ Math\.round\(p\.getPositionX\(\)\)/.test(PLUGIN));
 }
