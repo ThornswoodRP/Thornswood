@@ -1330,7 +1330,8 @@ public sealed partial class AgentTests : IDisposable
         Assert.NotEqual(oldTree, newTree);
         Assert.Contains($"with tables tree {newTree[..12]}", (string)gh.Last(id)!["description"]!);
         var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
-        Assert.Contains($"gamemode tables are git tree {newTree}", log);
+        Assert.DoesNotContain($"gamemode tables are git tree {newTree}", log);
+        Assert.Contains($"gamemode tables are git tree {newTree}", s.Read(Path.Combine("private", $"deploy-{id}.server.log")));
         var prevs = Directory.GetDirectories(s.Root, ".prev-*");
         Assert.Single(prevs);
         Assert.Equal("{\n\"a\":1\n}\n", File.ReadAllText(Path.Combine(prevs[0], Tables.Dir, "DATA.json")));
@@ -1484,10 +1485,51 @@ public sealed partial class AgentTests : IDisposable
         HasStates(gh, s, id, "failure", last: true);
         Assert.Contains("previous gamemode is back", (string)last["description"]!);
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
+        // The served log holds the agent's own lines and says where the
+        // server's are; the server's lines, address and all, are kept in the
+        // private folder, which nothing serves (#5268).
         var log = s.Read(Path.Combine("data", $"deploy-{id}.log"));
         Assert.DoesNotContain("10.1.2.3", log);
-        Assert.Contains("<address>", log);
+        Assert.DoesNotContain("SyntaxError", log);
+        Assert.DoesNotContain(FakeServer.EngineSays, log);
+        Assert.Contains($"server.log while the new gamemode loaded: 1 line, kept on the box in the server's private folder as deploy-{id}.server.log, not here (Get-Logs brings it)", log);
+        Assert.Contains("server.log since the new gamemode went in, last lines: 2 lines, kept on the box", log);
+        Assert.Contains("server.log while the old gamemode loaded again: 2 lines, kept on the box", log);
+        var kept = s.Read(Path.Combine("private", $"deploy-{id}.server.log"));
+        Assert.Contains("--- server.log while the new gamemode loaded ---\r\n  " + FakeServer.EngineSays + "\r\n", kept);
+        Assert.Contains("--- server.log since the new gamemode went in, last lines ---\r\n  SyntaxError: Unexpected token at 10.1.2.3:7787\r\n", kept);
+        Assert.Contains("--- server.log while the old gamemode loaded again ---", kept);
+        Assert.False(File.Exists(Path.Combine(s.Root, "data", $"deploy-{id}.server.log")), "the server's lines went into the served folder");
         Assert.False(File.Exists(Path.Combine(s.Root, "data", "thornswood-deploy.json")), "a record was written for a deploy that did not take");
+    }
+
+    /// <summary>The private folder keeps the newest ten deploys' quotes, as
+    /// the data folder keeps the newest ten logs, and leaves every other file
+    /// in it alone (#5268).</summary>
+    [Fact]
+    public void TheServersLinesAreKeptForTheNewestTenDeploys()
+    {
+        var root = Directory.CreateTempSubdirectory("tw-quotes-").FullName;
+        using var http = new HttpClient();
+        var srv = new Server(new EnvConfig { Root = root }, http);
+        var at = Path.Combine(root, "private");
+        Directory.CreateDirectory(at);
+        File.WriteAllText(Path.Combine(at, "door.log"), "the door\r\n");
+        File.WriteAllText(Path.Combine(at, "deploy-x.log"), "not a quote\r\n");
+        for (var i = 0; i < 12; i++)
+        {
+            Assert.Equal("", Records.PublishQuotes(srv, $"7{i:00}", [$"line {i}"]));
+            File.SetLastWriteTimeUtc(Path.Combine(at, $"deploy-7{i:00}.server.log"), DateTime.UtcNow.AddMinutes(i - 20));
+        }
+        var left = Directory.GetFiles(at).Select(Path.GetFileName).Order(StringComparer.Ordinal).ToList();
+        Assert.Equal(["deploy-702.server.log", "deploy-703.server.log", "deploy-704.server.log", "deploy-705.server.log", "deploy-706.server.log",
+            "deploy-707.server.log", "deploy-708.server.log", "deploy-709.server.log", "deploy-710.server.log", "deploy-711.server.log",
+            "deploy-x.log", "door.log"], left);
+        Assert.Equal("line 11\r\n", File.ReadAllText(Path.Combine(at, "deploy-711.server.log")));
+        // Nothing quoted writes nothing.
+        Assert.Equal("", Records.PublishQuotes(srv, "800", []));
+        Assert.False(File.Exists(Path.Combine(at, "deploy-800.server.log")));
+        Directory.Delete(root, true);
     }
 
     // The cause of AFailedHealthCheckPutsTheOldOneBack failing now and then on
@@ -2206,9 +2248,10 @@ public sealed partial class AgentTests : IDisposable
     }
 
     /// <summary>A pass that runs out says where it got to: what Task
-    /// Scheduler says of it, the pass's own last lines (bot-pass.log, which
-    /// Bot-Pass.js writes as each step starts) and the copy's server's, all
-    /// redacted. Deployment 7480554210 said only that it ran out.</summary>
+    /// Scheduler says of it and the pass's own last lines (bot-pass.log, which
+    /// Bot-Pass.js writes as each step starts), redacted, and where the copy's
+    /// server's last lines are kept, which only the gate reads (#5268).
+    /// Deployment 7480554210 said only that it ran out.</summary>
     [Fact]
     public async Task APassThatRunsOutSaysWhereItGot()
     {
@@ -2226,10 +2269,12 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("Task Scheduler at the limit: Running", log);
         Assert.Contains(", this run", log);
         Assert.Contains("  2026-11-01T23:11:41.000Z  the server started; it has 600 s to say gamemode.js loaded", log);
-        Assert.Contains("  [thornswood] loading plugins", log);
-        Assert.Contains("listening on <address>", log);
+        Assert.DoesNotContain("[thornswood] loading plugins", log);
+        Assert.DoesNotContain("listening on", log);
         Assert.DoesNotContain("10.0.0.5", log);
+        Assert.Contains($"the copy's server said, last 40 lines (bot-pass-server.log): 2 lines, kept on the box in the server's private folder as deploy-{id}.server.log", log);
         Assert.True(log.IndexOf("bot-pass.log") < log.IndexOf("bot-pass-server.log"), "the pass's own lines come first");
+        Assert.Contains("  [thornswood] loading plugins\r\n  listening on 10.0.0.5:7901", s.Read(Path.Combine("private", $"deploy-{id}.server.log")));
         Assert.Equal("// old gamemode\r\n", s.Read("gamemode.js"));
     }
 
