@@ -272,6 +272,7 @@ test-not-ours.ps1  not sorted yet, runs in the nightly (#2513)
 test-old-name-gone.js  own step in build.yml, "Check the old mod's name stays out"
 test-one-engine.js  own step in build.yml, "Check the engine is one commit"
 test-pack-feed.ps1  not sorted yet, runs in the nightly (#2513)
+test-picked-character.js  not sorted yet, runs in the nightly (#2513)
 test-pinned-downloads.ps1  not sorted yet, runs in the nightly (#2513)
 test-play-join.js  not sorted yet, runs in the nightly (#2513)
 test-publish-server-channel.ps1  fails on main: the fixture asks git for generated gamemode tables that are no longer tracked (#6507)

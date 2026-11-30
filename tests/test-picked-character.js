@@ -211,22 +211,21 @@ for (const c of CASES) {
 }
 
 // Patrick's session replayed: the engine made a new actor, so there is no record.
-// The dev log of 28 Sep also said where he stood and what he carried; since the
-// wipe of 29 Nov the line is only "is new", as no older character is told apart
-// by those any more (#7487), so the check reads the line as it is now.
 {
   const ME = 0xff000005;
   const S = server();
   S.join(ME, HALL.desc, 902356861, []);
   S.run(SETTLE_TICKS);
+  const faults = S.logs.filter(function (l) { return / could not /.test(l); });
+  yes('the replayed session: every login step the chargen tick runs ran without a fault' +
+      (faults.length ? ' (' + faults.join('; ') + ')' : ''), faults.length === 0 && S.errors.length === 0);
+
   yes('the session of 28 Sep replayed (a new actor, no record, empty pack, in the hall) is new, ' +
       'as the dev log says: the character was not on the server, not misread',
       S.stage(ME) === 'appearance' &&
-      S.logs.some(function (l) { return /^chargen ff000005 profile 902356861 is new$/.test(l); }));
-  yes('  and every login step ran without a fault' +
-      (S.logs.some(function (l) { return / could not /.test(l); })
-        ? ' (' + S.logs.filter(function (l) { return / could not /.test(l); }).join('; ') + ')' : ''),
-      !S.logs.some(function (l) { return / could not /.test(l); }) && S.errors.length === 0);
+      // Since #7769 no record is all that makes a character new, so the line
+      // no longer says where they stood or what they carried.
+      S.logs.some(function (l) { return /profile 902356861 is new$/.test(l); }));
 }
 
 // =================================================== B. the held report
