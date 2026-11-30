@@ -645,7 +645,7 @@
     var told = 0;
     for (var i = 0; i < items.length; i++) { if (items[i].told) told++; }
     if (!items.length) return;
-    try { console.log('[chat] ' + items.length + ' waiting lines not sent, ' + told + ' of them told as queued: ' + why(items.length)); } catch (e) { }
+    console.log('[chat] ' + items.length + ' waiting lines not sent, ' + told + ' of them told as queued: ' + why(items.length));
     if (told) note(why(told), C_WARN);
   }
   function waiting(n) { return n + (n === 1 ? ' waiting line was' : ' waiting lines were'); }
