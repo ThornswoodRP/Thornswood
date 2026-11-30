@@ -247,7 +247,13 @@ namespace Thornswood
 
             protected override Size ArrangeOverride(Size finalSize)
             {
-                given = finalSize.Height;
+                // A hidden child is given no room, and that is no height to
+                // measure it with once it shows. The install log, hidden until
+                // Install, was measured with the 0 its row had while hidden,
+                // asked for no more than its border, and kept that wherever the
+                // window scrolls as a whole, since that gives each row what it
+                // asks for (#4754).
+                given = Child != null && Child.IsVisible ? finalSize.Height : double.NaN;
                 Child?.Measure(finalSize);
                 return base.ArrangeOverride(finalSize);
             }

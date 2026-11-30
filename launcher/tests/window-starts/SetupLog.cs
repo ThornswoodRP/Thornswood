@@ -36,7 +36,7 @@ namespace Thornswood.Tests
         static void Check(string what, Action run)
         {
             try { run(); Console.WriteLine("PASS  " + what); }
-            catch (Exception e)
+            catch (Exception e) when (!Fatal(e))
             {
                 if (e is TargetInvocationException t && t.InnerException != null) e = t.InnerException;
                 fails++;
@@ -44,6 +44,16 @@ namespace Thornswood.Tests
                 if (why.Length > 1500) why = why.Substring(0, 1500) + "...";
                 Console.WriteLine("FAIL  " + what + " | " + why);
             }
+        }
+
+        /// <summary>
+        /// What no check reports as its own failure: the process cannot go on
+        /// after it, so it ends the run rather than becoming one FAIL line.
+        /// </summary>
+        static bool Fatal(Exception e)
+        {
+            if (e is TargetInvocationException t && t.InnerException != null) e = t.InnerException;
+            return e is OutOfMemoryException || e is StackOverflowException || e is AccessViolationException || e is AppDomainUnloadedException;
         }
 
         public static int Run()
