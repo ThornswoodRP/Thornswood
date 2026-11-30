@@ -138,6 +138,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `cut-kept.json` | `scripts\dev\Write-CutItems.js` |
 | `merchant-traders.json` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `mine-buildings.json` | `scripts\dev\Measure-MineBuildings.py --out game\data\mine-buildings.json` |
+| `new-seams.json` | `scripts\dev\Measure-NewSeams.js --data <Data> --out game\data\new-seams.json` |
 | `NPC-SPAWNS.csv` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `station-sites.json` | `scripts\dev\Build-StationSites.py` |
 

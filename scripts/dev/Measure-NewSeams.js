@@ -555,7 +555,7 @@ function measure(plugins, input) {
 
 function main() {
   const a = args(process.argv.slice(2));
-  if (!a.data) { console.error('usage: node scripts/dev/Measure-NewSeams.js --data <Data folder> [--out <file>] [--pack]'); process.exit(2); }
+  if (!a.data) { console.error('usage: node scripts/dev/Measure-NewSeams.js --data <Data folder> [--order <file>] [--table <file>] [--out <file>] [--pack]'); process.exitCode = 2; return; }
   const input = inputs(a.order, a.table);
   const plugins = readPlugins(a.data, input.loadOrder);
   const m = measure(plugins, input);
@@ -580,6 +580,6 @@ function main() {
 }
 
 if (require.main === module) {
-  try { main(); } catch (e) { console.error('STOP. ' + e.message + '. Nothing was written.'); process.exit(1); }
+  try { main(); } catch (e) { console.error('STOP. ' + e.message + '. Nothing was written.'); process.exitCode = 1; }
 }
 module.exports = { rot3, angles, measure };

@@ -33,8 +33,9 @@ const ROOT = path.resolve(__dirname, '..');
 const SCRIPT = path.join(ROOT, 'scripts', 'dev', 'Measure-NewSeams.js');
 const m = require(SCRIPT);
 
-let failed = 0;
+let failed = 0, passed = 0;
 function check(ok, what, more) {
+  if (ok) { passed++; }
   console.log((ok ? 'PASS  ' : 'FAIL  ') + what + (ok || !more ? '' : '\n      ' + more));
   if (!ok) { failed++; }
 }
@@ -217,5 +218,5 @@ if (!fs.existsSync(committed)) {
     'T  every row has its cell, host, host base, template, shape, place, turn and scale');
 }
 
-console.log(failed ? failed + ' failed' : 'all passed');
-process.exit(failed ? 1 : 0);
+console.log(passed + ' passed, ' + failed + ' failed');
+process.exitCode = failed ? 1 : 0;
