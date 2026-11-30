@@ -7,8 +7,11 @@
 // printed: the runner's system disk was saturated by the harnesses beside
 // them, and node.exe was slow to start. listening() in tests\site-files.js
 // now keeps no clock of its own; the harness's own clock stops a copy that
-// never speaks. This checks:
-//   1. listening() sets no timer, and no harness hands it a time to give up;
+// never speaks, and every site harness waits on it, or on saying(), the same
+// way (#5831 was the same failure in test-3147-lines). This checks:
+//   1. listening() and saying() set no timer, no harness hands listening() a
+//      time to give up, and no harness counts its own way to a copy's port
+//      or ready line;
 //   2. it resolves with the port a copy said, and what it printed;
 //   3. it rejects, with what the copy printed, when the copy stops first,
 //      and when the copy had already stopped.
@@ -51,6 +54,19 @@ function child(exitCode) {
     }
   }
   yes('no harness hands listening() a time to give up (' + handed.join(', ') + ')', handed.length === 0);
+  const at2 = src.indexOf('function saying(');
+  const body2 = at2 < 0 ? '' : src.slice(at2, src.indexOf('\n}\n', at2));
+  yes('tests/site-files.js has saying(), and it sets no timer of its own', body2.length > 0 && !/\bset(Timeout|Interval)\s*\(/.test(body2));
+  // A harness that counts its own way to a copy's port or ready line gives
+  // the copy a clock all the same (#5831, #5882).
+  const counted = [];
+  const clock = /(for \(let \w+ = 0; \w+ < \d+[^)]*\)\s*\{?[^}]{0,240}?|until\([^;]{0,160}?)(saidPort\(|\(ready\|NOT READY\))/;
+  for (const dir of ['tests', path.join('site', 'tests')]) {
+    for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((n) => /\.js$/.test(n))) {
+      if (clock.test(fs.readFileSync(path.join(ROOT, dir, f), 'utf8'))) counted.push(path.join(dir, f));
+    }
+  }
+  yes('no harness waits for a copy to start on a clock of its own (' + counted.join(', ') + ')', counted.length === 0);
 
   // ---- 2 --------------------------------------------------------------
   let c = child();

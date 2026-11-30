@@ -242,11 +242,13 @@ function copyTree(from, to) {
     child.stdout.on('data', function (d) { out += d; });
     child.stderr.on('data', function (d) { out += d; });
     child.on('exit', function () { exited = true; });
-    const end = Date.now() + 10000;
-    while (Date.now() < end && !siteFiles.saidPort(out) && !exited) await new Promise((ok) => setTimeout(ok, 20));
-    yes('a copy of the site comes up', siteFiles.saidPort(out) > 0 && !exited);
-    if (exited || !siteFiles.saidPort(out)) { console.log(out.split('\n').slice(-12).join('\n')); return; }
-    port = siteFiles.saidPort(out);
+    // Until it says its port or stops, with no clock of this harness's own:
+    // a copy slow to start on a busy Windows share is the machine, not the
+    // site, and the harness clock stops one that never speaks (#5831, #5882).
+    let came = '';
+    try { port = (await siteFiles.listening(child)).port; } catch (e) { came = e.message; }
+    yes('a copy of the site comes up', port > 0 && !exited);
+    if (!port) { console.log('      ' + came.split('\n').slice(-12).join('\n      ')); return; }
 
     const front = await ask(port, '/');
     const q = /<blockquote class="chron" id="loreLine">([\s\S]*?)<cite>([\s\S]*?)<\/cite><\/blockquote>/.exec(front.body);
@@ -264,12 +266,15 @@ function copyTree(from, to) {
     // The site logs this line before it answers, but the answer comes on a
     // socket and the line on the stderr pipe, and nothing orders the two here,
     // so on a busy machine the answer is read first (#4154, #5254). Wait for the line
-    // itself, to the same deadline as "listening on" above.
+    // itself, or the site stopping, with no clock of its own, as above.
     const why = /could not read data\/site\/lines\.md/;
-    const until = Date.now() + 10000;
-    while (Date.now() < until && !why.test(out) && !exited) await new Promise((ok) => setTimeout(ok, 20));
+    await new Promise(function (ok) {
+      const look = function () { if (why.test(out) || exited) { child.stdout.off('data', look); child.stderr.off('data', look); child.off('exit', look); ok(); } };
+      child.stdout.on('data', look); child.stderr.on('data', look); child.on('exit', look);
+      look();
+    });
     yes('and the site says why in its log', why.test(out));
-    if (!why.test(out)) console.log('      in ten seconds the site logged:\n' + out.split('\n').slice(-12).join('\n'));
+    if (!why.test(out)) console.log('      the site stopped, and logged:\n' + out.split('\n').slice(-12).join('\n'));
   } finally {
     if (child && !exited) {
       await new Promise(function (ok) { child.once('exit', ok); try { child.kill(); } catch (e) { ok(); } setTimeout(ok, 3000).unref(); });

@@ -310,7 +310,6 @@ function ask(method, where, headers, bodyText) {
   });
 }
 const asJson = { 'content-type': 'application/json' };
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' : '') + n; return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
 
 (async () => {
@@ -326,12 +325,9 @@ const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' :
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
   try {
+    // Until it says its port or stops, with no clock of its own (#5882).
     let up = false;
-    for (let i = 0; i < 200; i++) {
-      if (siteFiles.saidPort(out)) { PORT = siteFiles.saidPort(out); up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+    try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
     const now = Date.now();

@@ -25,6 +25,9 @@
                                         the port the system gave it, and
                                         rejects, with what it printed, if
                                         it stops first
+    siteFiles.saying(child, test, what) a copy started: resolves with what it
+                                        printed once test(that) is true, and
+                                        rejects if it stops first
     siteFiles.saidPort(text)            that port from what a copy printed,
                                         0 while it has not said it
 
@@ -34,7 +37,7 @@
   listens on it: on the Linux gate a copy exited with EADDRINUSE on the port
   freePort() had just closed, with four to six harnesses running at once.
 
-  listening() keeps no clock of its own (#5882). It gave a copy 15 s, and on
+  listening() and saying() keep no clock of their own (#5882). It gave a copy 15 s, and on
   a Windows gate share copies that were not broken missed it: on 27 Nov
   test-3155-report-problem.js and test-4402-file-streams.js each failed
   "did not say it was listening within 15 seconds" with nothing printed,
@@ -113,19 +116,20 @@ function saidPort(text) {
   return m ? Number(m[1]) : 0;
 }
 
-// Waits for a copy started on port 0 to say the port it got. Rejects when
-// the copy stops first, with what it printed. It has no clock: see the top.
-function listening(child) {
+// Waits for a copy to print what test(out) looks for, and resolves with all
+// it printed. Rejects when the copy stops first, saying it stopped before it
+// was what, with what it printed. It has no clock: see the top.
+function saying(child, test, what) {
   return new Promise((ok, bad) => {
     let out = '';
     const end = (e) => {
       child.stdout.removeListener('data', said);
       child.stderr.removeListener('data', said);
       child.removeListener('exit', gone);
-      if (e) { bad(e); } else { ok({ port: saidPort(out), out: out }); }
+      if (e) { bad(e); } else { ok(out); }
     };
-    const said = (d) => { out += d; if (saidPort(out)) { end(null); } };
-    const gone = (code) => end(new Error('the site stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
+    const said = (d) => { out += d; if (test(out)) { end(null); } };
+    const gone = (code) => end(new Error('the site stopped (exit ' + code + ') before it was ' + what + '. It printed:\n' + out));
     child.stdout.on('data', said);
     child.stderr.on('data', said);
     child.on('exit', gone);
@@ -133,4 +137,9 @@ function listening(child) {
   });
 }
 
-module.exports = { APP, files, source, copy, listening, saidPort };
+// Waits for a copy started on port 0 to say the port it got: { port, out }.
+function listening(child) {
+  return saying(child, (out) => saidPort(out) > 0, 'listening').then((out) => ({ port: saidPort(out), out: out }));
+}
+
+module.exports = { APP, files, source, copy, listening, saying, saidPort };

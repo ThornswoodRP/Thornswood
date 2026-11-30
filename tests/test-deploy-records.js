@@ -44,7 +44,6 @@ function lift(src, from, to) {
   const b = src.indexOf(to, a);
   return (a >= 0 && b > a) ? src.slice(a, b) : '';
 }
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /* Waits for srv's own "listening on ...:port" line and gives the port it
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
@@ -210,12 +209,9 @@ async function main() {
     srv.stdout.on('data', (d) => { out += d; });
     srv.stderr.on('data', (d) => { out += d; });
     try {
+      // Until it says its port or stops, with no clock of its own (#5882).
       let up = false;
-      for (let i = 0; i < 120 && !up; i++) {
-        if (siteFiles.saidPort(out)) { port = siteFiles.saidPort(out); up = true; break; }
-        if (srv.exitCode !== null) break;
-        await wait(50);
-      }
+      try { port = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
       yes('a scratch copy of the site came up', up);
       if (!up) throw new Error('the scratch site never came up:\n' + out);
 
