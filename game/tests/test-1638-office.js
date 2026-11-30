@@ -106,7 +106,9 @@ const NAMES = ['officeView', 'officeHolders', 'officeRedraw', 'officeCmd', 'offi
                // Who owes rent at the door, and Rent paid (#3893, #3895).
                'rentOwing', 'rentPaid', 'arrearsRow', 'arrearsAdd', 'arrearsPay', 'boxLog', 'dropboxOf',
                // A claim ending keeps what was owed (#3950).
-               'countRent', 'keepOwed'];
+               'countRent', 'keepOwed',
+               // Never your own rent (#4866).
+               'ownRent'];
 const lifted = {};
 const missing = [];
 NAMES.forEach(function (n) { lifted[n] = fn(n); if (!lifted[n]) { missing.push(n); } });
@@ -863,6 +865,22 @@ if (missing.length === 0 && VARS.every(function (v) { return !!v; })) {
     if (paidButtons.length === 2 && paidInputs[1]) { paidInputs[1].value = 'some'; paidButtons[1].onclick({}); }
     yes('H10e gold that is not a whole number is not sent, and the page says why (' + status.textContent + ')',
         lines.length === 0 && /whole number above 0/.test(status.textContent));
+    // Never your own rent (#4866): the Steward holds the house and owes on it.
+    srv.claims[HOUSE].by = P_STEW;
+    srv.claims[HOUSE].name = 'Proventus';
+    show(srv.view(STEW));
+    goOffice();
+    const ownRows = rowWith(/gold owed/, /Proventus/);
+    yes('H10f the Steward\'s own row says somebody else marks it paid, with no Rent paid beside it; Alice\'s still has one (' +
+        rowWith(/gold owed/, /gold owed/).map(function (n) { return n.textContent; }).join(' | ') + ')',
+        ownRows.length === 1 && /It is yours, so the hold's Steward or Jarl, or staff, marks it paid/.test(ownRows[0].textContent) &&
+        ownRows[0].children.every(function (c) { return c.className !== 'stop' && c.tag !== 'input'; }) &&
+        buttons('Rent paid').length === 1);
+    yes('H10g and at a house the Steward holds there is no Set rent and no No rent, saying who sets it',
+        buttons('Set rent').length === 0 && buttons('No rent').length === 0 &&
+        /You hold it, so its rent is set by the hold's Steward or Jarl, or by staff\./.test(body.textContent));
+    srv.claims[HOUSE].by = P_ALICE;
+    srv.claims[HOUSE].name = 'Alice';
     delete srv.arrears[HOUSE];
     srv.claims[HOUSE].rent.owed = 0;
     show(srv.view(STEW));

@@ -24274,6 +24274,19 @@ module.exports = {
     return { as: 'staff' };
   }
 
+  /*
+    NEVER YOUR OWN RENT (#4866). A rent press changes what somebody pays, so
+    the one pressing is never the one who pays: not the same character, and
+    not another character of the same Discord account. Rent paid on your own
+    row would clear a debt with no gold handed to anybody, and No rent or Set
+    rent on a place you hold would let you decide your own. The hold's other
+    officer (its Steward or its Jarl) or staff does it, so two people are
+    named, as the staff crafting card refuses a change on yourself.
+  */
+  function ownRent(profileId, payer) {
+    return !!payer && officeAccountOf(profileId) === officeAccountOf(payer);
+  }
+
   /* The building and its hold, as the staff log and the staff member read them. */
   function settleWhere(building) {
     var hold = holdOfBuilding(building);
@@ -27479,6 +27492,11 @@ module.exports = {
       toProfile(profileId, 'Nobody by that name owes rent on ' + nameOf(building) + '.');
       return true;
     }
+    if (ownRent(profileId, pid)) {
+      toProfile(profileId, 'That rent is yours to pay, so somebody else marks it paid: the hold\'s Steward or Jarl, ' +
+                'or staff. Nothing changed.');
+      return true;
+    }
     if (n > row.owed) {
       toProfile(profileId, row.name + ' owes ' + row.owed + ' gold on ' + nameOf(building) + ', not ' + n + '.');
       return true;
@@ -27564,6 +27582,11 @@ module.exports = {
     }
     if (!held) {
       toProfile(profileId, 'Nobody holds ' + nameOf(building) + ', so there is nobody to pay.');
+      return true;
+    }
+    if (ownRent(profileId, held.by)) {
+      toProfile(profileId, 'You hold ' + nameOf(building) + ', so somebody else sets its rent: the hold\'s Steward ' +
+                'or Jarl, or staff. Nothing changed.');
       return true;
     }
     if (arg === '-') {
@@ -33160,8 +33183,14 @@ module.exports = {
                                                   every: Number(held.rent.everyDays) || 7,
                                                   owed: Number(held.rent.owed) || 0 } : null,
                     // Who owes rent here, the holder and anybody before them (#3893),
-                    // each with Rent paid beside them (#3895).
-                    owing: rentOwing(building) };
+                    // each with Rent paid beside them (#3895), but for the one
+                    // looking's own, which somebody else marks (#4866, ownRent).
+                    owing: rentOwing(building).map(function (x) {
+                      x.mine = ownRent(pid, x.pid);
+                      return x;
+                    }),
+                    // The one looking holds it, so somebody else sets its rent (#4866).
+                    mine: !!held && ownRent(pid, held.by) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
       if (!held && (ours || staff)) {

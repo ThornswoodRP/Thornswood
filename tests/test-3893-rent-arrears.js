@@ -22,10 +22,15 @@
   #3950, Patrick, 27 Oct, A: whatever was owed when a claim ends, by an
   eviction or a lapse, stays owed by that person, the same way.
 
+  #4866: nobody settles their own rent. Rent paid beside your own row, or
+  beside another character of your Discord account, and Set rent or No rent
+  at a building you hold are refused and not offered; the hold's other
+  officer or staff does it, so two people are named.
+
   The real property block runs over a pretend engine: Breezehome in
   Whiterun with 50 gold of rent every 7 days, Whiterun's board and box,
-  its Steward, and Alice, who holds the house, and Bob, who is handed its
-  deed. Each step is driven through the lines the door, the box's panel
+  its Steward (and Lars, another character of the Steward's account), its
+  Jarl, and Alice, who holds the house, and Bob, who is handed its deed. Each step is driven through the lines the door, the box's panel
   and the Office page send.
 */
 const REPO_DIR = require('path').join(__dirname, '..');
@@ -69,8 +74,12 @@ const ALICE = { a: 0xff000303, pid: 303, name: 'Alice' };        // holds Breeze
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob' };            // is handed the deed
 const STEWARD = { a: 0xff000606, pid: 606, name: 'Proventus' };  // Steward of Whiterun
 const STAFF = { a: 0xff000707, pid: 707, name: 'Hadvar' };       // staff, no office
-const PEOPLE = [ALICE, BOB, STEWARD, STAFF];
-const ROLES = { 606: { steward: ['whiterun'] } };
+const JARL = { a: 0xff000808, pid: 808, name: 'Balgruuf' };      // Jarl of Whiterun
+const ALT = { pid: 616, name: 'Lars' };                          // the Steward's account's other character
+const PEOPLE = [ALICE, BOB, STEWARD, STAFF, JARL];
+const ROLES = { 606: { steward: ['whiterun'] }, 616: { steward: ['whiterun'] }, 808: { jarl: ['whiterun'] } };
+// The Discord account each profile is on, as the door's list names it; the rest are accounts of their own.
+const ACCOUNTS = { 606: 'acct-proventus', 616: 'acct-proventus' };
 function officesOf(pid) {
   const o = ROLES[pid] || {};
   return { jarl: o.jarl || [], court: o.court || [], steward: o.steward || [], guard: o.guard || [] };
@@ -80,7 +89,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-3893-rent-'));
 fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
 fs.mkdirSync(path.join(dir, 'private'));
 fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: {
-  'steward:whiterun': { 'p:606': { pid: 606, name: 'Proventus' } } } }));
+  'steward:whiterun': { 'acct-proventus': { pid: 606, name: 'Proventus' } },
+  'jarl:whiterun': { 'p:808': { pid: 808, name: 'Balgruuf' } } } }));
 fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({
   claims: {
     [HOUSE]: { by: ALICE.pid, name: 'Alice', at: T0, touched: T0, locked: false,
@@ -148,6 +158,7 @@ function makeBlock() {
     log: function () { },
     __thornswoodOffices: officesOf,
     __thornswoodIsStaff: function (pid) { return pid === STAFF.pid; },
+    __thornswoodAccountOf: function (pid) { return ACCOUNTS[pid] || ''; },
     __thornswoodStaff: {
       unproven: function (cmd) { return cmd && cmd.proven === true ? '' : 'Staff commands need the chat to have proved who you are.'; },
       record: function () { staffLog.push(Array.prototype.slice.call(arguments)); }
@@ -364,6 +375,61 @@ let rel = null;
 inDir(function () { rel = W.release({ profile: function (pid) { return pid === ALICE.pid; } }); });
 yes('H1 what a deleted character still owed goes with them, counted; somebody else\'s stays',
     !!rel && rel.saved === true && rel.counts.arrears === 1 && owedBefore(ALICE.pid) === 0 && owedBefore(BOB.pid) === 5);
+
+// ------------------------------------------------- R. never your own rent (#4866)
+// The Steward holds Breezehome and owes a week on it; Lars, another character of
+// the Steward's account, owes from before; so do Hadvar (staff) and Bob.
+const TR = clock.t;
+W.claims()[HOUSE] = { by: STEWARD.pid, name: 'Proventus', at: TR, touched: TR, locked: false,
+                      rent: { amount: 40, everyDays: 7, owed: 0, since: TR } };
+W.arrears()[HOUSE] = [{ by: ALT.pid, name: 'Lars', owed: 25, at: TR }, { by: STAFF.pid, name: 'Hadvar', owed: 7, at: TR },
+                      { by: BOB.pid, name: 'Bob', owed: 5, at: TR }];
+clock.t = TR + 7.5 * DAY;
+door(STEWARD);
+yes('R0 a week in, the Steward owes 40 on the house they hold', /40 owed\./.test(say(STEWARD, '/rent')) && claim().rent.owed === 40);
+function doorView(p) { let x = null; inDir(function () { x = W.officeView(p.a, p.pid); }); return (x && x.door) || {}; }
+function rowOf(rows, pid) { return (rows || []).filter(function (x) { return x.pid === pid; })[0] || {}; }
+let dv = doorView(STEWARD);
+yes('R1 the Steward\'s page marks their own row and their other character\'s as theirs, the rest not, and the house as theirs (' +
+    JSON.stringify(dv.owing) + ')',
+    dv.mine === true && rowOf(dv.owing, STEWARD.pid).mine === true && rowOf(dv.owing, STEWARD.pid).owed === 40 &&
+    rowOf(dv.owing, ALT.pid).mine === true && rowOf(dv.owing, STAFF.pid).mine === false && rowOf(dv.owing, BOB.pid).mine === false);
+const recsR = ((box(STEWARD, ['records']) || {}).records || []).length;
+door(STEWARD);
+said = say(STEWARD, '/rent paid ' + STEWARD.pid + ' 40');
+const OWN_PAID = 'That rent is yours to pay, so somebody else marks it paid: the hold\'s Steward or Jarl, or staff. Nothing changed.';
+yes('R2 Rent paid on the Steward\'s own row is refused, nothing is paid and nothing is recorded (' + said + ')',
+    said === OWN_PAID && claim().rent.owed === 40 && ((box(STEWARD, ['records']) || {}).records || []).length === recsR);
+door(STEWARD);
+said = say(STEWARD, '/rent paid ' + ALT.pid + ' 25');
+yes('R3 so is Rent paid on another character of the Steward\'s account (' + said + ')',
+    said === OWN_PAID && owedBefore(ALT.pid) === 25);
+const OWN_SET = 'You hold Breezehome, so somebody else sets its rent: the hold\'s Steward or Jarl, or staff. Nothing changed.';
+said = say(STEWARD, '/rent -');
+yes('R4 No rent on the house the Steward holds is refused, and what they owe stays (' + said + ')',
+    said === OWN_SET && !!claim().rent && claim().rent.owed === 40 && claim().rent.amount === 40);
+said = say(STEWARD, '/rent 1');
+yes('R5 and so is Set rent (' + said + ')', said === OWN_SET && claim().rent.amount === 40);
+said = say(STEWARD, '/rent paid ' + BOB.pid + ' 5');
+yes('R6 the Steward still marks somebody else\'s rent paid (' + said + ')',
+    said === 'Bob paid 5 gold of rent on Breezehome. Nothing is owed now.' && owedBefore(BOB.pid) === 0);
+door(JARL);
+dv = doorView(JARL);
+yes('R7 the Jarl\'s page offers the Steward\'s rows, as nobody\'s own', dv.mine === false &&
+    rowOf(dv.owing, STEWARD.pid).mine === false && rowOf(dv.owing, ALT.pid).mine === false);
+said = say(JARL, '/rent paid ' + STEWARD.pid + ' 40');
+yes('R8 so the Jarl marks the Steward\'s rent paid (' + said + ')',
+    said === 'Proventus paid 40 gold of rent on Breezehome. Nothing is owed now.' && claim().rent.owed === 0);
+said = say(JARL, '/rent 30');
+yes('R9 and sets the rent on the house the Steward holds', claim().rent.amount === 30);
+door(STAFF);
+const staffRows = staffLog.length;
+said = say(STAFF, '/rent paid ' + STAFF.pid + ' 7');
+yes('R10 staff are refused their own row too (' + said + ')',
+    said === OWN_PAID && owedBefore(STAFF.pid) === 7 && staffLog.length === staffRows);
+said = say(STAFF, '/rent paid ' + ALT.pid + ' 25');
+yes('R11 and mark the Steward\'s other character\'s paid, in the staff log (' + said + ')',
+    owedBefore(ALT.pid) === 0 && staffLog.length === staffRows + 1 && staffLog[staffRows][3] === ALT.pid);
 
 // ------------------------------------------------- S. the source
 const strip = function (t) { return String(t || '').replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' '); };

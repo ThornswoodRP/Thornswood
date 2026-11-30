@@ -200,7 +200,9 @@ yes('B3 and ours are the repository\'s, Thornswood-Last.esp the one its manifest
   block's proof and log as a stand-in that keeps every row it is handed.
 */
 const LIFT = ['holdOfBuilding', 'notStewardHere', 'nameOf', 'evict', 'rentCmd',
-              'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord'];
+              'isStaffHere', 'settleAs', 'settleWhere', 'staffRecord',
+              // Never your own rent (#4866): the account a profile is on.
+              'ownRent', 'officeAccountOf'];
 const lifted = LIFT.map((n) => fnSrc(prop, n));
 const holdTown = slice(gm, '  var HOLD_TOWN = {', '};');
 const officeAtDoor = /\n  var OFFICE_AT_DOOR = '[^\n]*';/.exec(gm);
