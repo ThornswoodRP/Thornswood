@@ -193,6 +193,26 @@ namespace Thornswood
         /// </summary>
         public const long NeededOnSteam = 3L * 1024 * 1024 * 1024;
 
+        /// <summary>
+        /// The bytes an earlier install of <paramref name="root"/> left in its
+        /// Profile\Payload, which InstallSteps removes before it copies
+        /// (DropOldPayload), so they count as room (Rooms, #4757). 0 when there
+        /// is none. A link inside it is not followed: RemoveTree takes a link
+        /// away as a link, which frees nothing it points at. A folder that
+        /// cannot be read is passed over, so only bytes sure to be freed are
+        /// counted.
+        /// </summary>
+        public static long Leftover(string root)
+        {
+            if (string.IsNullOrEmpty(root)) return 0;
+            var dir = new DirectoryInfo(Path.Combine(root, "Profile", "Payload"));
+            if (!dir.Exists || (dir.Attributes & FileAttributes.ReparsePoint) != 0) return 0;
+            var opts = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
+            long n = 0;
+            foreach (FileInfo f in dir.EnumerateFiles("*", opts)) n += f.Length;
+            return n;
+        }
+
         /// <summary>One drive the install writes to, and the room it needs there.</summary>
         public sealed class Room
         {
@@ -211,10 +231,17 @@ namespace Thornswood
         /// name="intoSteam"/>: its own folder neither chosen nor made) and
         /// Steam keeps Skyrim on another drive, that drive needs
         /// NeededOnSteam too.
+        ///
+        /// <paramref name="leftover"/> is what an earlier install of this
+        /// folder left in Profile\Payload (Leftover), which InstallSteps takes
+        /// away before it copies anything (DropOldPayload, #4180). Those bytes
+        /// are free by the time the copy starts, so the install folder's drive
+        /// needs that much less. Until #4757 they were counted as used, and an
+        /// install stopped part way could be refused the room to run again.
         /// </summary>
-        public static List<Room> Rooms(string rootDrive, string steamDrive, bool intoSteam)
+        public static List<Room> Rooms(string rootDrive, string steamDrive, bool intoSteam, long leftover)
         {
-            var rooms = new List<Room> { new Room { Drive = rootDrive ?? "", Need = Needed } };
+            var rooms = new List<Room> { new Room { Drive = rootDrive ?? "", Need = Math.Max(0, Needed - Math.Max(0, leftover)) } };
             if (intoSteam && !string.IsNullOrEmpty(steamDrive) && !SameDrive(steamDrive, rootDrive))
                 rooms.Add(new Room { Drive = steamDrive, Need = NeededOnSteam, Steam = true });
             return rooms;
