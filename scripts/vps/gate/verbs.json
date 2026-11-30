@@ -1106,6 +1106,7 @@
         "scripts/dev/Build-DoorTable.py",
         "scripts/dev/Build-WoodworkingBenches.py",
         "scripts/dev/List-ArmourMaterials.py",
+        "scripts/dev/List-CellFlags.py",
         "scripts/dev/List-CellRefs.py",
         "scripts/dev/List-KillMoveIdles.py",
         "scripts/dev/List-ToolRecords.py",
@@ -1137,7 +1138,7 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(ArmourMaterials|CellRefs|KillMoveIdles|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|CellFlags|CellRefs|KillMoveIdles|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
         "Server": "^(dev|main)$"
       }
