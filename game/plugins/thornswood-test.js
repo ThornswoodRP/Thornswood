@@ -155,7 +155,7 @@ const furnitureEvents = [];
 let crosshairBed = '';     // the bed under the crosshair now, or ''
 let crosshairDriver = '';  // the carriage or ferry driver under it, or ''
 let faceAsked = '';        // what a face step wants stood before
-let faceRef = '';          // the reference it names, "<id>:<plugin>", for a driver
+let faceRef = '';          // the reference it names, "<id>:<plugin>", for a driver or a seat
 let faceOther = false;     // "other": pass over what an earlier face step stood before
 const facedIds = [];       // every reference a face step has stood before, by form id
 let faceDone = null;       // { ok, note } once the update has done it
@@ -277,7 +277,21 @@ function faceStart(what) {
   }
   const px = pc.getPositionX(), py = pc.getPositionY(), pz = pc.getPositionZ();
   let best = null, bestD = Infinity, beds = 0, n = 0;
-  if (kind.find) {
+  // A seat named by its placed reference is that one, whatever its name: a
+  // jarl's throne is no chair, bench or stool to isSeat (#7468, the Windhelm
+  // throne 94124:Skyrim.esm). It must be loaded in the character's cell and
+  // free.
+  if (what === 'seat' && faceRef) {
+    const m = /^([0-9a-f]{1,6}):(\S+\.es[mpl])$/i.exec(faceRef);
+    if (!m) { return { ok: false, note: 'a seat step names its reference as <id>:<plugin>, not ' + JSON.stringify(faceRef) }; }
+    const form = sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]);
+    const ref = form ? sp.ObjectReference.from(form) : null;
+    const refCell = ref ? ref.getParentCell() : null;
+    if (!ref || !refCell || (refCell.getFormID() >>> 0) !== (cell.getFormID() >>> 0)) { return { ok: false, note: 'seat ' + faceRef + ' is not loaded in the character\'s cell' }; }
+    if (typeof ref.isFurnitureInUse !== 'function' || ref.isFurnitureInUse(false) !== false) { return { ok: false, note: 'seat ' + faceRef + ' is in use' }; }
+    n = 1; beds = 1; best = ref;
+    bestD = Math.hypot(ref.getPositionX() - px, ref.getPositionY() - py, (ref.getPositionZ() - pz) * 2);
+  } else if (kind.find) {
     const ref = kind.find(pc);
     n = ref ? 1 : 0;
     if (ref && !(faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0)) {
@@ -285,7 +299,7 @@ function faceStart(what) {
       bestD = Math.hypot(ref.getPositionX() - px, ref.getPositionY() - py, (ref.getPositionZ() - pz) * 2);
     }
   }
-  (kind.types || []).forEach(function (type) {
+  (what === 'seat' && faceRef ? [] : kind.types || []).forEach(function (type) {
     const count = cell.getNumRefs(type);
     n += count;
     for (let i = 0; i < count; i++) {
