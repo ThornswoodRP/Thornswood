@@ -289,8 +289,10 @@ g, named = build()
 named['Playtester'].position, named['Patreon'].position = \
     named['Patreon'].position, named['Playtester'].position
 n, out = run(g)
+# The Patreon tiers sit between Patreon and Playtester since 30 Nov, so the
+# role the plan has straight under Patreon is the top tier.
 yes('a role below one the plan puts under it is said',
-    'role Patreon sits below Playtester; the plan has it above' in out)
+    'role Patreon sits below Sweetroll Thief; the plan has it above' in out)
 yes('every staff role is above every seat and every other role',
     max(i for i, r in enumerate(B.ROLES) if r[0] in B.STAFF) <
     min(i for i, r in enumerate(B.ROLES) if r[0] not in B.STAFF))

@@ -94,8 +94,8 @@ namespace Thornswood
         // The site's last answer for this account, and the spare in it.
         static List<Row> held = new List<Row>();
         static int spareId;
-        // How many slots the menu draws: two, or three for a Patreon tier or
-        // a Gamemaster (the site's slotsFor). 0 until the site has answered.
+        // How many slots the menu draws: two, three for a Gamemaster, or what
+        // a Patreon tier gives (the site's slotsFor). 0 until the site has answered.
         static int slotCount;
         static readonly object heldGate = new object();
 

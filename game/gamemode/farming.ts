@@ -1547,7 +1547,9 @@
   function plotLine(actorId, profileId, parts, current) {
     var found = plotAt(parts, actorId);
     plotLineStamp = Math.max(plotLineStamp + 1, Date.now());
-    var line = { at: plotLineStamp, hex: String((parts && parts[1]) || '').toLowerCase(),
+    // The crop by its plugin, never the raw id the front sent (#6245).
+    var asked = String((parts && parts[1]) || '').toLowerCase();
+    var line = { at: plotLineStamp, ref: /^[0-9a-f]{1,8}$/.test(asked) ? descOfForm(parseInt(asked, 16)) : '',
                  t: '', e: '', x: '' };
     if (found) {
       line.t = plotWords(actorId, found);
@@ -1590,8 +1592,10 @@
       '    if (!v || typeof v !== "object") { return; }',
       '    var was = globalThis.thornswoodPlotLine;',
       '    if (was && was.stamp === v.at) { return; }',
+      // The crop comes by plugin (#6245); the front plugin compares hex.
+      '    var hexOf = ' + clientHexOfDesc() + ';',
       '    globalThis.thornswoodPlotLine = { stamp: v.at, seen: Date.now(),',
-      '      hex: String(v.hex || ""), t: String(v.t || ""), e: String(v.e || ""),',
+      '      hex: hexOf(ctx.sp, v.ref), t: String(v.t || ""), e: String(v.e || ""),',
       '      x: String(v.x || "") };',
       '  } catch (e) { }',
       '})();'
@@ -1726,7 +1730,8 @@
     var v = null;
     try { v = mp.get(actorId, PLOT_LINE_PROPERTY); } catch (e) { v = null; }
     var hex = (refrId >>> 0).toString(16);
-    if (v && typeof v === 'object' && v.hex === hex && (!grant || grant.current())) {
+    // The line keeps its crop by plugin (#6245), so it is that it is matched by.
+    if (v && typeof v === 'object' && v.ref && v.ref === descOfForm(refrId) && (!grant || grant.current())) {
       plotLine(actorId, profileOf(actorId), ['/plot', hex],grant && grant.current);
     }
     return said;

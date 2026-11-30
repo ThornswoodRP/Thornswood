@@ -139,6 +139,8 @@ let crosshairBed = '';     // the bed under the crosshair now, or ''
 let crosshairDriver = '';  // the carriage or ferry driver under it, or ''
 let faceAsked = '';        // what a face step wants stood before
 let faceRef = '';          // the reference it names, "<id>:<plugin>", for a driver
+let faceOther = false;     // "other": pass over what an earlier face step stood before
+const facedIds = [];       // every reference a face step has stood before, by form id
 let faceDone = null;       // { ok, note } once the update has done it
 let faceTry = null;        // the bed and the spots beside it still to try
 let cellName = '';         // the name of the cell the character is in
@@ -195,7 +197,18 @@ const FACE_KINDS = {
   seat: { types: [40], is: isSeat, standOnRef: true, aim: function (h) { return Math.min(60, h * 0.6); } },
   bed: { types: [40], is: function (r) { return isBed(r); }, standOnRef: true, aim: function (h) { return Math.min(60, h * 0.6); } },
   door: { types: [29], is: function () { return true; }, standOnRef: false, aim: function () { return 100; } },
-  vein: { types: [40, 24], is: function (r) { const b = r.getBaseObject(); return !!b && /vein/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } }
+  vein: { types: [40, 24], is: function (r) { const b = r.getBaseObject(); return !!b && /vein/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } },
+  // A smith's forge is furniture named for it; the run turns to one to open
+  // its recipes for the news pictures.
+  forge: { types: [40], is: function (r) { const b = r.getBaseObject(); return !!b && /forge/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } },
+  // A notice board is the server's own reference of the content plugin's
+  // board (BOARD_BASE_DESC in the gamemode), stood in the open where it may
+  // be in the cell beside the character's, so it is looked for around the
+  // character rather than in its cell.
+  board: { find: function (pc) {
+    const base = sp.Game.getFormFromFile(0x593b, 'Thornswood-Content.esp');
+    return base ? sp.Game.findClosestReferenceOfTypeFromRef(base, pc, 4000) : null;
+  }, standOnRef: false, aim: function (h) { return h * 0.5; } }
 };
 function faceStart(what) {
   const kind = FACE_KINDS[what];
@@ -217,18 +230,30 @@ function faceStart(what) {
   }
   const px = pc.getPositionX(), py = pc.getPositionY(), pz = pc.getPositionZ();
   let best = null, bestD = Infinity, beds = 0, n = 0;
-  kind.types.forEach(function (type) {
+  if (kind.find) {
+    const ref = kind.find(pc);
+    n = ref ? 1 : 0;
+    if (ref && !(faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0)) {
+      beds = 1; best = ref;
+      bestD = Math.hypot(ref.getPositionX() - px, ref.getPositionY() - py, (ref.getPositionZ() - pz) * 2);
+    }
+  }
+  (kind.types || []).forEach(function (type) {
     const count = cell.getNumRefs(type);
     n += count;
     for (let i = 0; i < count; i++) {
       const ref = cell.getNthRef(i, type);
       if (!ref || !kind.is(ref)) { continue; }
+      // A seam the first spell of mining emptied is still a seam, so the
+      // second spell asks for another one (#4549).
+      if (faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0) { continue; }
       beds++;
       const d = Math.hypot(ref.getPositionX() - px, ref.getPositionY() - py, (ref.getPositionZ() - pz) * 2);
       if (d < bestD) { bestD = d; best = ref; }
     }
   });
-  if (!best) { return { ok: false, note: 'no ' + what + ' among the ' + n + (what === 'bed' ? ' furniture' : ' references looked at') + ' in this cell' }; }
+  if (!best) { return { ok: false, note: 'no ' + what + (faceOther ? ' not stood before already' : '') + ' among the ' + n + (what === 'bed' ? ' furniture' : ' references looked at') + (kind.find ? ' within 4000 units' : ' in this cell') }; }
+  facedIds.push(best.getFormID() >>> 0);
   const bx = best.getPositionX(), by = best.getPositionY(), bz = best.getPositionZ();
   const h = best.getAngleZ() * Math.PI / 180;
   // The bed's own axes on the ground: y is where its heading points
@@ -260,12 +285,14 @@ function faceStep() {
       faceTry = null;
       return { ok: true, note: 'before ' + f.what + ' ' + f.name + ' from its ' + f.spots[f.k].side + ', ' + f.beds + ' ' + f.what + '(s) in the cell, it was ' + f.off + ' units off' + (f.missed.length ? '; not from ' + f.missed.join(', ') : '') };
     }
-    f.missed.push(f.spots[f.k].side + ' (' + (on || 'nothing') + ' under the crosshair)');
+    let stood = '';
+    try { const p = sp.Game.getPlayer(); stood = ', stood at ' + Math.round(p.getPositionX()) + ',' + Math.round(p.getPositionY()) + ',' + Math.round(p.getPositionZ()) + ' for ' + Math.round(f.spots[f.k].x) + ',' + Math.round(f.spots[f.k].y) + ',' + Math.round(f.bz); } catch (e) { stood = ''; }
+    f.missed.push(f.spots[f.k].side + ' (' + (on || 'nothing') + ' under the crosshair' + stood + ')');
   }
   f.k++;
   if (f.k >= f.spots.length) {
     faceTry = null;
-    return { ok: false, note: f.what + ' ' + f.name + ' was under the crosshair from none of its sides: ' + f.missed.join(', ') };
+    return { ok: false, note: f.what + ' ' + f.name + ' at ' + Math.round(f.bx) + ',' + Math.round(f.by) + ', ' + f.off + ' units off, was under the crosshair from none of its sides: ' + f.missed.join(', ') };
   }
   const pc = sp.Game.getPlayer(), s = f.spots[f.k];
   pc.setPosition(s.x, s.y, f.bz);
@@ -425,7 +452,11 @@ sp.on('update', function () {
   if (updateTimes.length > 2000) { updateTimes.splice(0, updateTimes.length - 2000); }
   let cell = null;
   try { const pc = sp.Game.getPlayer(); cell = pc ? pc.getParentCell() : null; } catch (e) { cell = null; }
-  inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'];
+  // The world is drawn only once the Fader Menu has closed too: it opens
+  // with the loading screen and closes about 2 s after it (29 Nov, Dev: the
+  // shots taken between were black, the crosshair found no door, and E on
+  // a door did nothing).
+  inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'] && !openMenus['Fader Menu'];
   try { cellName = cell ? String(cell.getName() || '') : ''; } catch (e) { cellName = ''; log('could not read the cell name:', e); }
   crosshairBed = '';
   crosshairSeat = '';
@@ -976,7 +1007,7 @@ sp.on('tick', function () {
       return;
     }
     case 'face': {
-      if (!faceAsked) { faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceDone = null; return; }
+      if (!faceAsked) { faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceOther = s.other === true; faceDone = null; return; }
       if (faceDone) {
         const done = faceDone;
         faceAsked = ''; faceDone = null;
