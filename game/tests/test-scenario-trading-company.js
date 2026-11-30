@@ -176,7 +176,7 @@ yes('E1 Ralof cannot press Buy for the company (' + say(RALOF, '/trade sale') + 
 heardAt = w.heard(RALOF).length;
 say(TORSTEN, '/trade sale');
 yes('E2 Torsten does, and Ralof is told what it means (' + w.heardSince(RALOF, heardAt).join(' | ') + ')',
-    w.heardSince(RALOF, heardAt).indexOf('Torsten is buying for the Free Skyrim Trading Company. What you put up leaves Skyrim and does not come back.') >= 0);
+    w.heardSince(RALOF, heardAt).indexOf('Stranger is buying for the Free Skyrim Trading Company. What you put up leaves Skyrim and does not come back.') >= 0);
 const rubyLine = (win(RALOF).pack || []).find(row => row.id === RUBY);
 yes('E3 the seller can select the ruby by its displayed piece key', !!(rubyLine && rubyLine.p));
 if (rubyLine) { say(RALOF, '/trade add #' + rubyLine.p + ' 1'); }
@@ -187,7 +187,7 @@ say(TORSTEN, '/trade agree ' + win(TORSTEN).offerVersion);
 say(RALOF, '/trade agree ' + win(RALOF).offerVersion);
 yes('E3 the ruby leaves the world, Ralof receives 40 and Torsten keeps his 5 (' + w.heardSince(RALOF, heardAt).join(' | ') + ')',
     w.count(RALOF, w.idOf(RUBY)) === 0 && w.count(TORSTEN, w.idOf(RUBY)) === 0 && gold(RALOF) === rg + 40 && gold(TORSTEN) === tg - 45 &&
-    w.heardSince(RALOF, heardAt).some(function (l) { return /^Sold to the Free Skyrim Trading Company for 50 gold\..* You receive 40: 5 went to Torsten for handling it, and 5 left the world\./.test(l); }));
+    w.heardSince(RALOF, heardAt).some(function (l) { return /^Sold to the Free Skyrim Trading Company for 50 gold\..* You receive 40: 5 went to Stranger for handling it, and 5 left the world\./.test(l); }));
 yes('E4 and no ledger moved', JSON.stringify(P().funds()) === funds0);
 
 // ------------------------------------------------------------- F. restart --

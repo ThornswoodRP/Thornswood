@@ -105,6 +105,36 @@ function peerName(p) {
 }
 
 /*
+  WHOSE NAME A READER IS TOLD (#7476). Patrick, 29 Nov 2026: a name shows as
+  Stranger until the two people are friends. The game server sends, with
+  each person's row on /positions, the profiles of the friends of theirs who
+  are in the world (knows). A reader is told a speaker's name when the
+  speaker is one of those, or is themselves, and Stranger otherwise: on a
+  line in the box, on the roster and on the position rows. The chat log
+  keeps the real name, for staff.
+
+  A row with no knows at all is from a game server that does not sort names
+  (one from before #7476, or a harness that only places people): its reader
+  is told every name, as before, the way the engine tells every name until
+  the gamemode turns known-only names on. The gamemode always sends knows,
+  an empty list for somebody who knows nobody.
+*/
+const STRANGER = 'Stranger';
+function knowsName(readerPid, speakerPid) {
+  const r = Number(readerPid) || 0;
+  const s = Number(speakerPid) || 0;
+  if (!s || r === s) return true;
+  const at = positions.get(r);
+  if (!at) return false;
+  return at.knows === null || at.knows.has(s);
+}
+function nameFor(reader, speaker) {
+  const name = peerName(speaker);
+  if (!reader || !speaker || reader === speaker) return name;
+  return knowsName(reader.profileId, speaker.profileId) ? name : STRANGER;
+}
+
+/*
   Ask the site whether this ticket owns this profile.
 
   Answers 'yes', 'no', or 'unchecked' when there is nobody to ask or no
@@ -1629,7 +1659,7 @@ function roster(forPeer) {
     // Each must have the other in view, so nobody's roster names a newcomer
     // before the newcomer has its own first view and roster.
     if (!hears(forPeer, p) || !hears(p, forPeer)) continue;
-    const row = { peer: id, profileId: p.profileId, name: peerName(p), mode: p.mode || 'local' };
+    const row = { peer: id, profileId: p.profileId, name: nameFor(forPeer, p), mode: p.mode || 'local' };
     if (p.voice === false) row.voice = false;
     list.push(row);
   }
@@ -1901,6 +1931,15 @@ function viewsOf(snap) {
     if (!byParty.has(party)) byParty.set(party, []);
     byParty.get(party).push(pid);
   }
+  /* A row as one reader is told it: the name, or Stranger (#7476). One
+     stranger's copy of each row a tick, shared by every reader who does not
+     know them. */
+  const strangers = new Map();
+  function rowAs(readerPid, pid) {
+    if (knowsName(readerPid, pid)) return snap[pid];
+    if (!strangers.has(pid)) strangers.set(pid, Object.assign({}, snap[pid], { name: STRANGER }));
+    return strangers.get(pid);
+  }
   const made = new Map();
   return function (profileId) {
     const key = String(profileId);
@@ -1912,11 +1951,11 @@ function viewsOf(snap) {
     if (me) {
       out[key] = me;
       for (const pid of byCell.get(me.cell)) {
-        if (pid !== key && inReach(me.pos, snap[pid].pos)) out[pid] = snap[pid];
+        if (pid !== key && inReach(me.pos, snap[pid].pos)) out[pid] = rowAs(key, pid);
       }
       const v = positions.get(Number(key));
       const party = v ? v.party : '';
-      for (const pid of (party && byParty.get(party)) || []) out[pid] = snap[pid];
+      for (const pid of (party && byParty.get(party)) || []) out[pid] = rowAs(key, pid);
     }
     made.set(key, out);
     return out;
@@ -1968,12 +2007,16 @@ const movedTimer = setInterval(() => {
   const viewOf = viewsOf(snap);
   // Each row once a tick: its whole text, to see whether it changed at all,
   // and each field's text, to see which did.
-  const rows = {};
-  const rowOf = (pid) => {
-    if (rows[pid]) return rows[pid];
+  // Keyed by the row a reader is told, since a stranger's copy carries
+  // Stranger for its name (#7476, rowAs in viewsOf).
+  const rows = new Map();
+  const rowOf = (row) => {
+    if (rows.has(row)) return rows.get(row);
     const fields = {};
-    for (const k of Object.keys(snap[pid])) fields[k] = JSON.stringify(snap[pid][k]);
-    return (rows[pid] = { text: JSON.stringify(snap[pid]), fields: fields });
+    for (const k of Object.keys(row)) fields[k] = JSON.stringify(row[k]);
+    const made = { text: JSON.stringify(row), fields: fields };
+    rows.set(row, made);
+    return made;
   };
   const changed = (was, now, row) => {
     const out = {};
@@ -1986,7 +2029,7 @@ const movedTimer = setInterval(() => {
   for (const [, p] of peers) {
     const view = viewOf(p.profileId);
     const now = new Map();
-    for (const pid of Object.keys(view)) now.set(pid, rowOf(pid));
+    for (const pid of Object.keys(view)) now.set(pid, rowOf(view[pid]));
     // Who this connection's roster and signalling are held to (#5516).
     const heard = new Set(now.keys());
     if (!p.heard || p.heard.size !== heard.size || Array.from(heard).some((pid) => !p.heard.has(pid))) heardChanged = true;
@@ -2590,7 +2633,11 @@ const server = http.createServer((req, res) => {
           actor: Number(row.actor) || 0,
           // Kept here and never sent on: it only decides who is told about
           // whom. See WHO IS TOLD ABOUT WHOM.
-          party: String(row.party || ''), at: now
+          party: String(row.party || ''),
+          // The profiles whose names this person is told (#7476). Kept here
+          // and never sent on. See WHOSE NAME A READER IS TOLD.
+          knows: Array.isArray(row.knows) ? new Set(row.knows.map(Number).filter(Boolean)) : null,
+          at: now
         });
       }
       for (const pid of Array.from(positions.keys())) if (!seen.has(pid)) positions.delete(pid);
@@ -3298,7 +3345,8 @@ server.on('upgrade', (req, socket, head) => {
         for (const p of targets) {
           if (!p || !p.ws) continue;
           if (p !== me && textBlocked(p.profileId, out.profileId)) continue;
-          p.ws.send(out);
+          // The speaker's name as this reader knows it (#7476).
+          p.ws.send(Object.assign({}, out, { name: nameFor(p, me) }));
           sent++;
         }
         if (sent <= 1) {
@@ -3412,7 +3460,8 @@ server.on('upgrade', (req, socket, head) => {
       function deliver(p) {
         if (!p || !p.ws) return;
         if (p !== me && textBlocked(p.profileId, profileId)) return;
-        const copy = Object.assign({}, out);
+        // The speaker's name as this reader knows it (#7476).
+        const copy = Object.assign({}, out, { name: nameFor(p, me) });
         if (head && inSpeech(profileId, p.profileId, headlines.SPEECH)) {
           copy.head = head;
           copy.actor = actor;

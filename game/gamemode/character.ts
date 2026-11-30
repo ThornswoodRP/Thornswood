@@ -1712,7 +1712,8 @@
     if (them === actorId) { return 'That is you.'; }
     var ms = stateOf(actorId);
     var ls = stateOf(them);
-    var name = personName(them);
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var name = soc.nameSeenBy(actorId, them);
     var mine = mastered(ms);
     if (!mine.length) { return 'Only a Master takes anybody on, and you are not a Master of any half or school yet.'; }
     if (!half) {
@@ -1737,7 +1738,7 @@
     var pid = soc.profileOf ? soc.profileOf(them) : 0;
     var o = (soc.offers && pid) ? soc.offers[pid] : null;
     if (o) { o.master = actorId; o.half = half; }
-    var me = personName(actorId);
+    var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
       ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
         'It costs nothing and it is not one of your two outside trades.'
