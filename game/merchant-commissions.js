@@ -3,13 +3,9 @@ const STATE=typeof MERCHANT_COMMISSION_STATE!=='undefined'?MERCHANT_COMMISSION_S
 const INVENTORY=typeof MERCHANT_SETTLEMENT!=='undefined'?MERCHANT_SETTLEMENT:require('./merchant-settlement');
 const copy=value=>JSON.parse(JSON.stringify(value));
 const hash=value=>require('node:crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
-// Published jobs remain routable while their accepted promises exist.
-// A published job whose goods nothing makes any more is retired by taking it
-// off this list, and given a new id when it comes back with other goods: the
-// four woodworker parcels that asked for Thornswood's Charcoal went when the
-// kiln began making Skyrim's own (#6726), and came back as the four
-// *-charcoal-parcel ids. A retired job is not finished for anybody who had
-// accepted it.
+// A published job's definition is immutable: accepted jobs are bound to its
+// hash. The world began again at the wipe of 29 November 2026, so a job is
+// published or gone, and none is kept only to finish old promises (#7488).
 const publication=Object.freeze({
  'q-whiterun-smith-straps':'8f03bdc903aaf1e37727f54a3e49bfdea5a2b817bc7534ba0111c88d25502734',
  'q-rift-woodworker-hunt-arrows':'84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89',
@@ -55,7 +51,7 @@ const publication=Object.freeze({
  'q-solitude-tailor-expert-parcel':'601b656ab3906df24a575a3b11ba3e4c8dfb09fe735b3e75ae8074948989b2f9',
  'q-solitude-tailor-master-parcel':'a6874618ac393fcd1a3de174792564c72f47c6476e56b9a8b2eb5b0c14f05e27',
  'q-solitude-enchanter-novice-parcel':'b85aa9d71e3ba84bc5b330d03f072ba776dc684433d5c9eb6028619d3bcfedc1',
- 'q-solitude-enchanter-advanced-parcel':'62e017232f60eaa1d8700b6a252fdd8666a6107484468230df7fd5d48936edec',
+ 'q-solitude-enchanter-advanced-steel-parcel':'7301fa842eab2d276c767fc9e276722f41674803cd52aa7d9b973e6006d69f52',
  'q-solitude-enchanter-expert-parcel':'c1c516c4149e23ad465a01b897204fcf6891ff936d37a0c531df677bc368db93',
  'q-solitude-enchanter-master-parcel':'4236b0aca6430b17ade65b1f5b179af42239b4bff0479ebd00d9e18271f2f3a4',
  'q-solitude-cook-advanced-parcel':'1772d5bb9a497f7a3b4f4e62f17685cabb682b6145148686eee210e43a7e85b9',
@@ -66,7 +62,7 @@ const publication=Object.freeze({
  'q-solitude-alchemist-expert-parcel':'82035e27fa5993ef137a44bf22a566121e67593bbfc9ceb6e944707ae7a719fb',
  'q-solitude-alchemist-master-parcel':'d02aaac889785a16a365c3eca50b9e955bd94a9e5721451471ac8c70227d88fd',
  'q-riften-smith-novice-parcel':'147aaf8482e18415ffc9f5bbace4bae68cbde751325b5b04f230c30e68ac24d4',
- 'q-riften-smith-advanced-parcel':'f9e445a8711b9825fd5117b8f74299d58daa5b3f66eeb190a96e51bb2b892a8c',
+ 'q-riften-smith-advanced-steel-parcel':'9cf639fec59969639bf342bb0597fccd645c86ece42c2236092a16a2d992e893',
  'q-riften-smith-expert-parcel':'956c8368cb647136fed47901da4fed2c6286b4821463eeea7060e162b6beb9d1',
  'q-riften-smith-master-parcel':'e3bb684140354c61c7fc6c98dae1afa6a83fce572a9d3eea424b128940241fae',
  'q-riften-woodworker-advanced-parcel':'76b9aee0436ca6224778be010a1b7f2678550bbfdf7211c0be646c20c7098b71',
@@ -349,7 +345,8 @@ function createCommissions(deps) {
    const pending=state.pending&&state.pending.kind==='commission'&&state.pending.human&&
      STATE.owner(state.pending.human)===STATE.owner(human)&&state.pending.previous.commissions&&
      state.pending.previous.commissions.held[key];
-   const original=held||pending,quote=original?{goods:original.goods||[{item:original.item,count:original.count,unit:original.unit}],gold:original.gold}:quoted(row);
+   const original=held||pending;
+   const quote=original?{goods:original.goods||[{item:original.item,count:original.count,unit:original.unit}],gold:original.gold}:quoted(row);
    const requirement=original?{ok:true}:eligibility(actor,row),gate=requirement.ok===true,waiting=!!state.pending;
    const cooldown=last&&at-STATE.cooldownAt(last)<STATE.cooldownWait(last);
    const inventory=original?INVENTORY.inventory(transfer.inventory(actor)):null;

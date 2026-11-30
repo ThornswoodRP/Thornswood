@@ -65,6 +65,10 @@ yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
 ALL.forEach(w.arrive);
 w.run(30000);
+// Brenna knows Aldis and Corvin, so the lines she is told name them: a name
+// shows as Stranger until you are friends (#7476).
+w.box().__thornswoodSocial.addFriend(BRENNA, ALDIS);
+w.box().__thornswoodSocial.addFriend(BRENNA, CORVIN);
 
 function said(a, line) { const n = w.heard(a).length; w.say(a, line); return w.heardSince(a, n).join(' | '); }
 /* P, as the server last wrote it into the social view. */
@@ -139,7 +143,7 @@ yes('F0 /silence with nothing after it says how it is used (' + usage + ')', /^\
 const f0 = w.toVoice.length;
 const brennaHeard = said(SAM, '/silence Brenna 10 shouting over the scene');
 const silencedLine = w.heard(BRENNA).filter(function (x) { return /^Staff have silenced you/.test(x); }).pop() || '';
-yes('F1 Sam silences Brenna for 10 minutes (' + brennaHeard + ')', /^Silenced Brenna for 10 minutes\. \/unsilence Brenna ends it sooner\.$/.test(brennaHeard));
+yes('F1 Sam silences Brenna for 10 minutes (' + brennaHeard + ')', /^Silenced Brenna for 10 minutes, on all their characters\. \/unsilence Brenna ends it sooner\.$/.test(brennaHeard));
 yes('F1 she is told how long and what stops (' + silencedLine + ')',
     /for 10 minutes: shouting over the scene\. Your voice, what you type, the words above your head, and the speaking mark stop until then\. Your name stays\./.test(silencedLine));
 const sil = w.toVoice.slice(f0).filter(function (x) { return x.path === '/silenced'; }).pop();

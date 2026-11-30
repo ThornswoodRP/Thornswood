@@ -44,7 +44,7 @@ function Yes([string]$what, [bool]$cond) {
 $notInGit = @{
     '.claude/settings.json'         = 'written by Allow-Claude.ps1 on the machine it runs on'
     '.git'                          = 'the repository itself'
-    'version.json'                  = 'the releases clone''s feed; the scripts that name it are pointed at that clone'
+    'version.json'                  = 'a channel''s feed, received into this machine''s working copy of the feed store (Feed-Store.ps1, #907); the scripts that name it are pointed at that folder'
     'local'                         = 'what one machine keeps and git ignores; Audit-Mods.ps1 writes mod-audit.json there'
     'out'                           = 'the build output, which git ignores; Build-Launcher and Update-ShipRoot build under it'
     'out/dist'                      = 'the release output, under out, which git ignores (docs/guide/settled-design.md, "Settled design, not up for a quiet rewrite")'
@@ -57,7 +57,6 @@ $notInGit = @{
     'bot/news-webhook.txt'= 'a webhook, a secret kept out of git'
     'scripts/vps/runner-logs.log'      = 'what vps-runner-logs.ps1 writes beside its copy on the box, C:\Thornswood-Watch\runner-logs.log (#3184), never in this repository'
     'scripts/vps/world.ps1'            = 'World.ps1 with world.js in it, which Install-Backup.ps1 writes beside the nightly backup on the box (#6237), never in this repository'
-    'scripts/vps/watch-outside.json'   = 'what Watch-Outside.ps1 -Export writes beside its copy in the public repository it runs from (#2755), never in this one'
     'temp/content-laid.json'           = 'what Get-ContentBuild.ps1 laid over this checkout (#5191), under temp, which git ignores'
     'scripts/mods/Rebuild-OnBox.ps1'   = 'retired with the Rebuild-ContentTables verb (#5191); test-2841-deploy-gate.ps1 holds that it stays gone'
     'Thornswood-Ops'                   = 'the private ops repo, checked out beside this one (#3693): Check-RehearsalDue.ps1 reads RESTORING.md there, and the path climbs above this root, so it is named here without the ..'

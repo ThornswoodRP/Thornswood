@@ -137,34 +137,30 @@ function tokenFor(pid) {
   return body + '.' + b64(crypto.createHmac('sha256', KEY).update(body).digest());
 }
 
-/* A port of this run's own (#1703), and nothing asked of it until the
-   service has said it is listening there. */
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
+    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
                                                 ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
+    function end(err, got) {
       clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -232,18 +228,17 @@ function hold() {
 fs.writeFileSync(path.join(dir, 'hold.js'), '(' + hold.toString() + ')();');
 let PORT = 0, BASE = '', srv = null, srvLog = '';
 async function start() {
-  PORT = await freePort('127.0.0.1');
-  BASE = 'http://127.0.0.1:' + PORT;
   srv = spawn(process.execPath, ['-r', path.join(dir, 'hold.js'), 'voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT), THORNSWOOD_VOICE_BIND: '127.0.0.1',
+      THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1',
       THORNSWOOD_SITE: '', THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'), THORNSWOOD_CHAT_RANGE: '',
     }),
   });
   srv.stdout.on('data', (d) => { srvLog += d; });
   srv.stderr.on('data', (d) => { srvLog += d; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
+  BASE = 'http://127.0.0.1:' + PORT;
 }
 async function health() { return (await fetch(BASE + '/health')).json(); }
 
@@ -1184,7 +1179,7 @@ function seatPages() {
   partSeven();
 })().catch((e) => {
   fail++;
-  console.log('FAIL  the harness itself: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
 }).then(async () => {
   if (seatFeed) clearInterval(seatFeed);
   pages.forEach(closePage);

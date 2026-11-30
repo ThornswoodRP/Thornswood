@@ -20,7 +20,7 @@
         nothing in any of them reaches 90 days, and the page says so in one
         line. bot.log's rule is in BotService.cs and is driven for real by
         tests\test-bot-service.ps1; voice and the game server's task lines are
-        run through cmd by tests\test-roll-log.ps1.
+        run through cmd by tests\test-service-log-lines.ps1.
 
   Everything runs on scratch folders with made-up ids, names and lines.
   Nothing leaves the machine and the scratch folders are removed at the end.
@@ -138,7 +138,7 @@ async function keptChatOnASite() {
     yes('nothing about the copies was said as a failure', out.indexOf('kept-chat-retention') < 0, out);
   } catch (err) {
     fail++;
-    console.log('FAIL  the kept-chat harness threw: ' + (err && err.stack ? err.stack : err));
+    console.log('FAIL  the kept-chat harness threw: ' + String(err && err.stack ? err.stack : err).replace(/\n/g, '\n      '));
   }
   await new Promise((ok) => { srv.on('exit', ok); try { srv.kill(); } catch (e) { ok(); } setTimeout(ok, 3000).unref(); });
 }
@@ -155,7 +155,7 @@ function keptChatRules() {
   const sessionRows = () => rowsNow;
   const retentionSay = (what, o) => said.push(what + ' ' + JSON.stringify(o));
   const CHAT_DIRS = { main: CHAT, dev: path.join(dir, 'chat-dev') };
-  const src = ['sessionKey', 'slogFile', 'writeSlogSet', 'slogTrim', 'putSessionLogs', 'chatSlice', 'isObjectLike', 'sessionWindow',
+  const src = ['writeWhole', 'sessionKey', 'slogFile', 'writeSlogSet', 'slogTrim', 'putSessionLogs', 'chatSlice', 'isObjectLike', 'sessionWindow',
     'readSlogSet', 'keptChatCurrent', 'copyKeptChat', 'dropKeptChat', 'copyKeptChats'].map((n) => grab(site, n));
   const namesAt = site.indexOf('const SLOG_NAMES = [');
   const names = site.slice(namesAt, site.indexOf('];', namesAt) + 2);

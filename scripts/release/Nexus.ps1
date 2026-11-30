@@ -59,9 +59,11 @@
       Edit-NexusCollection id fields      a collection's own category, summary
                                           and description, which a publish needs
       Get-NexusArchiveFacts path          size and md5 of a local archive
-      Send-NexusUpload facts              the whole upload: create, send,
+      Send-NexusUpload facts said seconds onNexus carryOn
+                                          the whole upload: create, send,
                                           finalise, wait until it is available
-      Wait-NexusUpload id seconds         only the wait, for -UploadId
+      Wait-NexusUpload id seconds carryOn only the wait, for Send-NexusFile's
+                                          -UploadId
       Receive-NexusPresigned url folder   one download from a signed address
                                           Nexus handed back, into a folder
 #>
@@ -500,8 +502,11 @@ function Receive-NexusRevisionArchive([string]$Slug, [string]$Game, [int]$Revisi
 # goes created then available, and Nexus has no way to be told when, so it is
 # asked every two seconds. It stops at the first state the spec does not name,
 # or after $Seconds, saying which, so nothing is ever attached to an upload
-# that is not available.
-function Wait-NexusUpload([string]$UploadId, [int]$Seconds = 600) {
+# that is not available. $CarryOn is the calling script's own sentence for
+# going on after the time runs out, with {0} for the upload's id: only
+# Send-NexusFile.ps1 takes -UploadId, so the wait names no switch itself
+# (#4495).
+function Wait-NexusUpload([string]$UploadId, [int]$Seconds = 600, [string]$CarryOn = '') {
   $until = [DateTime]::UtcNow.AddSeconds($Seconds)
   $asked = 0
   while ($true) {
@@ -510,15 +515,18 @@ function Wait-NexusUpload([string]$UploadId, [int]$Seconds = 600) {
     $state = [string](Get-NexusField (Get-NexusField $a 'data') 'state')
     if ($state -eq 'available') { return $asked }
     if ($state -ne 'created') { throw ('Nexus says upload ' + $UploadId + ' is "' + $state + '", which is neither created nor available, so nothing was made from it.') }
-    if ([DateTime]::UtcNow -ge $until) { throw ('Upload ' + $UploadId + ' was still being processed after ' + $Seconds + ' seconds (' + $asked + ' asks). Nothing was made from it yet; run the same command again with -UploadId ' + $UploadId + ' to carry on from the wait.') }
+    if ([DateTime]::UtcNow -ge $until) { throw ('Upload ' + $UploadId + ' was still being processed after ' + $Seconds + ' seconds (' + $asked + ' asks). Nothing was made from it yet.' + $(if ($CarryOn) { ' ' + ($CarryOn -f $UploadId) } else { '' })) }
     Start-Sleep -Seconds 2
   }
 }
 
 # The whole upload flow for one local archive: create the session, send the
 # bytes, finalise, wait until it is available. Returns the upload id. $Said is
-# called with a line for each step so the script can print it.
-function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600) {
+# called with a line for each step so the script can print it. $OnNexus is
+# called with the upload's id as soon as Nexus has made it, so a stop from
+# then on can say an upload is on Nexus (#4495). $CarryOn goes to
+# Wait-NexusUpload.
+function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600, [scriptblock]$OnNexus = $null, [string]$CarryOn = '') {
   $limit = $script:NexusSinglePartMax
   # The harness lowers the line so it can drive a multipart upload with a small file.
   if ((Test-NexusStandIn) -and $env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX) { $limit = [long]$env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX }
@@ -528,6 +536,7 @@ function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600) {
     $made = Invoke-NexusApi 'POST' '/v3/uploads' $body 'Starting the upload (POST /v3/uploads)'
     $d = Get-NexusField $made 'data'
     $id = [string](Get-NexusField $d 'id'); $url = [string](Get-NexusField $d 'presigned_url')
+    if ($id -and $OnNexus) { & $OnNexus $id }
     if (-not $id -or -not $url) { throw 'Nexus started an upload but did not say its id and address, so nothing was sent.' }
     & $Said ('upload ' + $id + ' started, one part, md5 ' + $Facts.Md5Hex)
     $fs = [IO.File]::OpenRead($Facts.Path)
@@ -553,6 +562,7 @@ function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600) {
     $partSize = [long](Get-NexusField $d 'part_size_bytes')
     $parts = @(Get-NexusField $d 'part_presigned_urls')
     $complete = [string](Get-NexusField $d 'complete_presigned_url')
+    if ($id -and $OnNexus) { & $OnNexus $id }
     if (-not $id -or $partSize -le 0 -or -not $parts.Count -or -not $complete) { throw 'Nexus started a multipart upload but did not say its id, part size and addresses, so nothing was sent.' }
     $need = [long][Math]::Ceiling($Facts.Size / [double]$partSize)
     if ($need -ne $parts.Count) { throw ('Nexus gave ' + $parts.Count + ' part addresses for upload ' + $id + ', but ' + $Facts.Size + ' bytes in parts of ' + $partSize + ' is ' + $need + ' parts, so nothing was sent.') }
@@ -602,7 +612,7 @@ function Send-NexusUpload($Facts, [scriptblock]$Said, [int]$WaitSeconds = 600) {
   }
   [void](Invoke-NexusApi 'POST' ('/v3/uploads/' + $id + '/finalise') '' ('Finalising upload ' + $id))
   & $Said 'finalised; waiting for Nexus to process it'
-  $asked = Wait-NexusUpload $id $WaitSeconds
+  $asked = Wait-NexusUpload $id $WaitSeconds $CarryOn
   & $Said ('available, after ' + $asked + ' asks')
   return $id
 }

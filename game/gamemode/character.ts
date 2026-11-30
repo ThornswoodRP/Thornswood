@@ -30,16 +30,12 @@
   window.thornswoodSkills.setData through executeJavaScript, and a panel that
   mounts after the first write asks for it again with /pick refresh.
 
-  THE OLD KEYS. Characters made through the launcher carry state.class (the
-  trade), state.half and state.gathering on thornswoodChargen, in the
-  launcher's own names: tank, brawler, harm, mend, dinner, dessert, armour,
-  weapons, weapon, apparel, robes, common. The rulebook's names are the ones
-  on the public page and the ones the rules use, so the launcher's are mapped
-  on first sight and never written back. Five old trades are RP-only (see
-  RP_ONLY in the progression block): bard, merchant, priest, scholar, thief.
-  A character carrying one does not keep Class or Profession privileges;
-  migrate clears the old class key and starts them with nothing chosen, so
-  they pick again from the real tables. Gatherer and Tailor stay.
+  A CHARACTER WITH NO RECORD STARTS FRESH, with nothing chosen, and picks
+  from the real tables. Every character on both servers was made through
+  creation since the wipe of 29 November 2026, so nothing is carried from
+  the launcher's old chargen keys (#7487). mapHalf still reads the
+  launcher's half names (tank, brawler, harm, mend and the rest) where a
+  person types one.
 */
 (function () {
   'use strict';
@@ -494,6 +490,8 @@
         rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
+                    // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
+                    upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
                     keyed: W.holdsKey(actorId, b), b: b,
                     sleep: (B && B.guestsOf) ? B.guestsOf(b) : [] });
       }
@@ -504,6 +502,12 @@
       if (farm) {
         rows.push({ name: 'Your farm', mine: true, farm: true,
                     days: farm.days, reach: farm.reach });
+      }
+      // And the storage you claimed (#7471): a chest of your own somewhere, with the
+      // days it has left and its form for Give it up. See STORAGE in the property block.
+      var stores = W.storageOf ? W.storageOf(profileId) : [];
+      for (var si = 0; si < stores.length; si++) {
+        rows.push({ name: stores[si].name, mine: true, storage: true, s: stores[si].s, days: stores[si].days });
       }
       // A master key somebody handed you, while it still works (#2254): it
       // opens the door and turns the lock, so its row says both.
@@ -1105,57 +1109,18 @@
     return s;
   }
 
-  /*
-    First sight of an actor with no character state: build one from the old
-    chargen fields if they are there. Each old key is applied through the
-    rules, so an old value the rules refuse is simply not carried, and the
-    log says which.
-  */
-  function migrate(actorId, preview) {
+  // First sight of an actor with no character state: a fresh one.
+  function fresh(actorId, preview) {
     var s = P.fresh();
-    var old = null;
-    try { old = mp.get(actorId, 'thornswoodChargen'); } catch (e) { old = null; }
-    if (old && typeof old === 'object') {
-      var trade = String(old['class'] || '').toLowerCase();
-      var half = mapHalf(old.half);
-      var gathering = String(old.gathering || '').toLowerCase();
-      var r;
-      if (gathering) {
-        r = P.pickClass(s, gathering);
-        if (r.ok) { s = r.state; } else { clog('migrate', actorId.toString(16), 'old class', gathering, 'refused:', r.why); }
-      }
-      if (trade && P.has(P.TABLE.professions, trade)) {
-        if (trade === 'mage') {
-          clog('migrate', actorId.toString(16), 'was a mage under the old keys; schools were never recorded, so they will be asked for');
-        } else if (half) {
-          r = P.pickProfession(s, trade, half);
-          if (r.ok) { s = r.state; } else { clog('migrate', actorId.toString(16), 'old trade', trade, half, 'refused:', r.why); }
-        } else {
-          clog('migrate', actorId.toString(16), 'old trade', trade, 'had no half recorded, so it will be asked for');
-        }
-      } else if (trade && P.has(P.TABLE.rpOnly, trade)) {
-        /*
-          RP-only: not a Class, not a Profession. Clear the old key so no
-          leftover privilege (bard instruments, etc.) reads it, and leave
-          the progression state empty so they re-pick like somebody new.
-        */
-        if (!preview) {
-          clog('migrate', actorId.toString(16), 'old trade', trade, 'is RP-only; cleared, they must pick a class and profession');
-          try { old['class'] = ''; mp.set(actorId, 'thornswoodChargen', old); } catch (eClear) { }
-        }
-      } else if (trade) {
-        clog('migrate', actorId.toString(16), 'old trade', trade, 'has no home in the rulebook; left on the old property, nothing chosen here');
-      }
-    }
     return preview ? s : writeState(actorId, s);
   }
 
   function stateOf(actorId) {
-    return readState(actorId) || migrate(actorId);
+    return readState(actorId) || fresh(actorId);
   }
 
   function previewState(actorId) {
-    return readState(actorId) || migrate(actorId, true);
+    return readState(actorId) || fresh(actorId, true);
   }
 
   // ------------------------------------------------- gates, work, spells --
@@ -1704,7 +1669,8 @@
     if (them === actorId) { return 'That is you.'; }
     var ms = stateOf(actorId);
     var ls = stateOf(them);
-    var name = personName(them);
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var name = soc.nameSeenBy(actorId, them);
     var mine = mastered(ms);
     if (!mine.length) { return 'Only a Master takes anybody on, and you are not a Master of any half or school yet.'; }
     if (!half) {
@@ -1729,7 +1695,7 @@
     var pid = soc.profileOf ? soc.profileOf(them) : 0;
     var o = (soc.offers && pid) ? soc.offers[pid] : null;
     if (o) { o.master = actorId; o.half = half; }
-    var me = personName(actorId);
+    var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
       ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
         'It costs nothing and it is not one of your two outside trades.'
@@ -1964,9 +1930,10 @@
         word === '/unlock' || word === '/mold' || word === '/moldhere' || word === '/doorlook' || word === '/key' ||
         word === '/companyterms' ||
         word === '/office' || word === '/evict' || word === '/dropbox' ||
-        word === '/rent' || word === '/sleephere' || word === '/notice' || word === '/job' ||
+        word === '/rent' || word === '/sleephere' || word === '/upkeep' || word === '/notice' || word === '/job' ||
         word === '/board' || word === '/take' ||
         word === '/haul' || word === '/world' ||
+        word === '/storage' || word === '/storagelook' || word === '/giveup' ||
         word === '/letter-post-v1' || word === '/letter' || word === '/deliver' ||
         word === '/dropjob' || word === '/unpin') {
       if (!actorId) {
@@ -2268,14 +2235,14 @@
       IT IS NO LONGER THE ONLY DOOR, and that is the correction of 20 September.
       Being the only one meant two groups of Farmers could never farm: anybody
       who picked the class on an earlier build, because they have a character
-      property so migrate() never runs for them and their pick is long past, and
+      property and their pick is long past, and
       anybody who lost the nine crops they were handed, because nothing else in
       the server can give them one. Both of them now ask at a plot: offerSeed in
       the farming block hands seed to a Farmer whose pack holds no produce of any
       crop, at /plant, no more often than TUNING.farming.seedAgainHours. It is
-      still never handed out from a read, which is what migrate() would have
-      been: migrate runs inside stateOf, which every gate and every press calls,
-      and handing out inventory from a read is how a pack quietly fills up.
+      still never handed out from a read: stateOf, which every gate and every
+      press calls, writes at most a fresh character with nothing chosen, and
+      handing out inventory from a read is how a pack quietly fills up.
     */
     if (about === 'class' && st.cls === 'farmer') {
       var farming = g.__thornswoodFarming;
@@ -2468,7 +2435,7 @@
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, migrate: migrate, command: command,
+    forPanel: forPanel, mapHalf: mapHalf, command: command,
     beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,

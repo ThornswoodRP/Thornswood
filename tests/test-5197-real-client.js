@@ -460,6 +460,26 @@ function game(opts) {
           picks.length > 0 && picks.every(function (s) { return !/thornswoodSelect\.play\(\)/.test(s.js) && /\.name'\)/.test(s.js) && /textContent==='[^']+'/.test(s.js); }));
       yes(n + ': the slot card, its name and its click are where the page draws them',
           /el\('div', 'slot'/.test(sel) && /el\('div', 'name'/.test(sel) && /card\.onclick = function/.test(sel));
+      // When its character is gone (forgotten at the menu, 26 Nov 5:59 PM),
+      // the run makes it again in an empty slot, after looking for it by
+      // name, and with none empty it fails naming the slots; it never falls
+      // back to a taken slot.
+      yes(n + ': with its character gone it makes it in an empty slot, looked for after the name, and else fails naming the slots',
+          picks.length > 0 && picks.every(function (s) {
+            const byName = s.js.indexOf("textContent==='"), byEmpty = s.js.indexOf("classList.contains('empty')");
+            return byName >= 0 && byEmpty > byName && /none is empty.*: '\+names\.join/.test(s.js);
+          }));
+      // Patrick, 29 Nov 11:20 AM, on Dev: the run may play any existing
+      // character. It still takes only one made with the name box's default,
+      // Adventurer and a number, after the name and the empty slot, so it
+      // never joins as a character somebody named.
+      yes(n + ': with no slot empty it plays a default-named Adventurer<number>, last, and never a named character',
+          picks.length > 0 && picks.every(function (s) {
+            const byEmpty = s.js.indexOf("classList.contains('empty')"), byDefault = s.js.indexOf('/^Adventurer\\d+$/');
+            return byEmpty >= 0 && byDefault > byEmpty;
+          }));
+      yes(n + ': an empty slot is drawn with the class empty',
+          /\(e\.c \? '' : ' empty'\)/.test(sel));
     }
     // After the face the K panel's view still says not creating until the
     // server's answer comes, so the run waits for creating before the step
@@ -938,7 +958,7 @@ foreach ($scan in @(1,23,36)) {
   const faced = steps()[0];
   yes('face bed passes and names the nearest bed', !!faced && faced.ok && /before bed 103 "Bed" from its foot, 2 bed\(s\) in the cell, it was 300 units off/.test(faced.note));
   yes('  trying its sides nearest first, 45 units clear of its bounds', JSON.stringify(at.tried.slice(0, 2)) === JSON.stringify([[205, 0], [300, -145]]));
-  yes('  and says the side the crosshair did not find it from', /not from left \(nothing under the crosshair\)/.test(faced.note));
+  yes('  and says the side the crosshair did not find it from', /not from left \(nothing under the crosshair, stood at -?\d+,-?\d+,-?\d+ for -?\d+,-?\d+,-?\d+\)/.test(faced.note));
   yes('  turned to the bed (heading north from its foot), looking down at it, in first person', !!at.angle && Math.round(at.angle[2]) === 0 && at.angle[0] > 30 && at.angle[0] < 50 && firstPerson === 1);
   yes('  and the crosshair wait after it passes', steps().length >= 2 && steps()[1].ok && /bed 103/.test(steps()[1].note));
   const t0 = steps().length;
@@ -1216,6 +1236,294 @@ foreach ($scan in @(1,23,36)) {
   st = g.lines().filter(function (l) { return l.t === 'step'; });
   const sh = st.filter(function (l) { return l.do === 'sheathe'; })[0];
   yes('  and sheathe puts the weapon away', !!sh && sh.ok && pc.drawn === false);
+}
+// Unequip (#4549): the game's own unequip, so its unequip event comes, and
+// the step passes once the item is no longer equipped.
+{
+  const g = game({ steps: [{ do: 'unequip', form: '0E3C16', timeout: 5000, task: 4549 }, { do: 'end' }] });
+  const pick = { id: 0x0E3C16 };
+  const pc = { on: true, calls: [],
+    getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; }, isSprinting: function () { return false; },
+    isWeaponDrawn: function () { return false; }, isEquipped: function (f) { return f === pick && this.on; },
+    unequipItem: function (f, a, b) { this.calls.push([f === pick, a, b]); this.on = false; } };
+  g.world.cell = { getName: function () { return 'Iron-Breaker Mine'; } };
+  g.world.pc = pc;
+  g.box.skyrimPlatform.Game.getFormEx = function (id) { return id === 0x0E3C16 ? pick : null; };
+  for (let i = 0; i < 6; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('unequip calls the game\'s unequip once on the item, and passes once it is off',
+      pc.calls.length === 1 && pc.calls[0][0] === true && st.length >= 1 && st[0].do === 'unequip' && st[0].ok && /unequipped 0E3C16/.test(st[0].note));
+}
+// Stacks (#7169): each named form's container entries, with every extra
+// list's Count and display name, as a results line.
+{
+  const g = game({ steps: [{ do: 'stacks', forms: ['15493:Thornswood-Content.esp', '154e0:Thornswood-Content.esp', 'zz'], label: 'two deeds', timeout: 5000, task: 7169 }, { do: 'end' }] });
+  const deed = { getFormID: function () { return 0x0A015493; } };
+  const master = { getFormID: function () { return 0x0A0154E0; } };
+  g.world.cell = { getName: function () { return 'Whiterun'; } };
+  g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+    getItemCount: function (f) { return f === deed ? 2 : f === master ? 2 : 0; } };
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) {
+    if (file !== 'Thornswood-Content.esp') { return null; }
+    return id === 0x15493 ? deed : id === 0x154e0 ? master : null;
+  };
+  let asked = -1;
+  g.box.skyrimPlatform.getExtraContainerChanges = function (id) {
+    asked = id;
+    return [
+      { baseId: 0x0A015493, count: 2, extendDataList: [[{ type: 'TextDisplayData', name: 'Deed: Breezehome' }], [{ type: 'TextDisplayData', name: 'Deed: Drunken Huntsman' }]] },
+      { baseId: 0x0A0154E0, count: 2, extendDataList: [[{ type: 'Count', count: 2 }, { type: 'TextDisplayData', name: 'Master key: Breezehome' }]] },
+      { baseId: 0x0F, count: 100, extendDataList: [] }
+    ];
+  };
+  for (let i = 0; i < 6; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('stacks fails a form not named as <id>:<plugin>, naming it', st.length >= 1 && st[0].ok === false && /"zz"/.test(st[0].note));
+}
+{
+  const g = game({ steps: [{ do: 'stacks', forms: ['15493:Thornswood-Content.esp', '154e0:Thornswood-Content.esp'], label: 'two deeds', timeout: 5000, task: 7169 }, { do: 'end' }] });
+  const deed = { getFormID: function () { return 0x0A015493; } };
+  const master = { getFormID: function () { return 0x0A0154E0; } };
+  g.world.cell = { getName: function () { return 'Whiterun'; } };
+  g.world.pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+    getItemCount: function (f) { return f === deed ? 2 : f === master ? 2 : 0; } };
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) {
+    if (file !== 'Thornswood-Content.esp') { return null; }
+    return id === 0x15493 ? deed : id === 0x154e0 ? master : null;
+  };
+  let asked = -1;
+  g.box.skyrimPlatform.getExtraContainerChanges = function (id) {
+    asked = id;
+    return [
+      { baseId: 0x0A015493, count: 2, extendDataList: [[{ type: 'TextDisplayData', name: 'Deed: Breezehome' }], [{ type: 'TextDisplayData', name: 'Deed: Drunken Huntsman' }]] },
+      { baseId: 0x0A0154E0, count: 2, extendDataList: [[{ type: 'Count', count: 2 }, { type: 'TextDisplayData', name: 'Master key: Breezehome' }]] },
+      { baseId: 0x0F, count: 100, extendDataList: [] }
+    ];
+  };
+  for (let i = 0; i < 6; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  const line = g.lines().filter(function (l) { return l.t === 'stacks'; })[0];
+  const d = line && line.forms[0], m = line && line.forms[1];
+  yes('stacks reads the player\'s own container changes and passes', asked === 0x14 && st.length >= 1 && st[0].do === 'stacks' && st[0].ok);
+  yes('  two count-1 lists with their own names stay two, each with its name',
+      !!d && d.held === 2 && d.entries.length === 1 && d.entries[0].lists.length === 2 &&
+      d.entries[0].lists[0].name === 'Deed: Breezehome' && d.entries[0].lists[1].name === 'Deed: Drunken Huntsman' && d.entries[0].lists[0].count === null);
+  yes('  and one list of Count 2 shows its count and its one name',
+      !!m && m.entries[0].lists.length === 1 && m.entries[0].lists[0].count === 2 && m.entries[0].lists[0].name === 'Master key: Breezehome' && line.label === 'two deeds');
+}
+// Stacks with "add": the game is given the items first, with addItemEx as
+// the client gives them, and the pack is read two updates later.
+{
+  const g = game({ steps: [{ do: 'stacks', add: [{ form: '15493:Thornswood-Content.esp', count: 1, name: 'Deed to Test A' }, { form: '15493:Thornswood-Content.esp', count: 1, name: 'Deed to Test B' }],
+    forms: ['15493:Thornswood-Content.esp'], label: 'two named adds', timeout: 5000, task: 7169 }, { do: 'end' }] });
+  const deed = { getFormID: function () { return 0x0A015493; } };
+  const lists = [];
+  const pc = { getFormID: function () { return 0x14; }, getParentCell: function () { return g.world.cell; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; }, getItemCount: function () { return lists.length; } };
+  g.world.cell = { getName: function () { return 'Whiterun'; } };
+  g.world.pc = pc;
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { return id === 0x15493 && file === 'Thornswood-Content.esp' ? deed : null; };
+  const calls = [];
+  let readAt = -1;
+  g.box.skyrimPlatform.TESModPlatform = { addItemEx: function () { const a = Array.prototype.slice.call(arguments); calls.push(a); lists.push([{ type: 'TextDisplayData', name: a[8] }]); } };
+  g.box.skyrimPlatform.getExtraContainerChanges = function () { readAt = calls.length; return [{ baseId: 0x0A015493, count: lists.length, extendDataList: lists.slice() }]; };
+  for (let i = 0; i < 8; i++) { g.frame(100); }
+  const line = g.lines().filter(function (l) { return l.t === 'stacks'; })[0];
+  yes('stacks with add gives each item through addItemEx with its count and name, on the player',
+      calls.length === 2 && calls[0][0] === pc && calls[0][1] === deed && calls[0][2] === 1 && calls[0][8] === 'Deed to Test A' && calls[1][8] === 'Deed to Test B');
+  yes('  and reads the pack after the adds, writing both names',
+      readAt === 2 && !!line && line.forms[0].entries[0].lists.length === 2 && line.forms[0].entries[0].lists[1].name === 'Deed to Test B' && line.added.length === 2);
+}
+// The world wait ends only once the Fader Menu has closed as well: the
+// shots between the loading screen closing and the fade ending were black.
+{
+  yes('the world is the world only once the Fader Menu has closed too',
+      /inWorld = !!cell && !openMenus\['Loading Menu'\] && !openMenus\['Main Menu'\] && !openMenus\['Fader Menu'\];/.test(PLUGIN));
+  yes('the world and cell waits take the world only from an update after the last loading, main or Fader menu event, with none of them open',
+      /if \(WORLD_MENUS\.indexOf\(name\) >= 0\) \{ worldMenuAt = menuOpenedAt\[name\]; \}/.test(PLUGIN) &&
+      /if \(WORLD_MENUS\.indexOf\(name\) >= 0\) \{ worldMenuAt = menuClosedAt\[name\]; \}/.test(PLUGIN) &&
+      /inWorldAt = lastUpdateAt;/.test(PLUGIN) &&
+      /return inWorld && inWorldAt > worldMenuAt && !WORLD_MENUS\.some/.test(PLUGIN) &&
+      /if \(worldNow\(\)\) \{ pass\(\); return; \}/.test(PLUGIN) && /if \(worldNow\(\) && here === want\)/.test(PLUGIN));
+  yes('a face step that fails says where the reference is, how far off, and where the character stood for each side',
+      /' units off, was under the crosshair from none of its sides: '/.test(PLUGIN) && /', stood at ' \+ Math\.round\(p\.getPositionX\(\)\)/.test(PLUGIN));
+}
+// A crop plot (#7472): the nearest reference of any base the step names,
+// within 4000 units, then a press on it watched: whether the game sent the
+// activation for that plot, whether it holds the plot picked, what is under
+// the crosshair and the pack's count of the produce.
+{
+  const steps = [
+    { do: 'face', what: 'crop', forms: ['bcf48:Skyrim.esm', '2493e:JKs Skyrim.esp'] },
+    { do: 'key', code: 18 },
+    { do: 'watch', what: 'activate', ms: 1000, form: '64b3f:Skyrim.esm', label: 'bring-in' },
+    { do: 'key', code: 18 },
+    { do: 'watch', what: 'activate', ms: 1000, form: '64b3f:Skyrim.esm', label: 'sow' },
+    { do: 'end' }];
+  const g = game({ steps: steps });
+  function crop(id, y, name) {
+    let picked = false;
+    return { getFormID: function () { return id; }, getBaseObject: function () { return { getName: function () { return name; } }; },
+      getPositionX: function () { return 0; }, getPositionY: function () { return y; }, getPositionZ: function () { return 0; },
+      getAngleZ: function () { return 0; }, getWidth: function () { return 60; }, getLength: function () { return 60; }, getHeight: function () { return 40; },
+      isHarvested: function () { return picked; }, pick: function () { picked = true; } };
+  }
+  const near = crop(0xbcf48 + 0x100, 300, 'Cabbage'), far = crop(0x2493e + 0x100, 2000, 'Leek');
+  const asked = [];
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return id; } }; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) {
+    asked.push(['near', base.getFormID(), r]);
+    return base.getFormID() === 0xbcf48 ? near : base.getFormID() === 0x2493e ? far : null;
+  };
+  g.box.skyrimPlatform.Game.getFormEx = function (id) { return id === near.getFormID() ? near : null; };
+  g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  const at = { x: 0, y: 0 };
+  let held = 0, lookAway = false;
+  g.world.cell = cell;
+  Object.defineProperty(g.world, 'crosshair', { get: function () { return !lookAway && Math.hypot(at.x, at.y - 300) < 200 ? near : null; } });
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return 0; },
+    setPosition: function (x, y) { at.x = x; at.y = y; }, setAngle: function () {}, isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+    getItemCount: function (f) { return f && f.getFormID() === 0x64b3f ? held : -1; } };
+  function steps_() { return g.lines().filter(function (l) { return l.t === 'step'; }); }
+  for (let i = 0; i < 40 && steps_().length < 1; i++) { g.frame(100); }
+  const st = steps_();
+  yes('face crop takes the nearest of the named bases within 4000 units and stands before it',
+      st.length === 1 && st[0].ok === true && /before crop .*Cabbage/.test(st[0].note) &&
+      asked.some(function (a) { return a[0] === 'near' && a[1] === 0x2493e && a[2] === 4000; }));
+  // The first E: the game sends the press, the server hands the cabbage over
+  // and the plot is shown picked.
+  for (let i = 0; i < 5 && steps_().length < 2; i++) { g.frame(50); g.ack({ ok: true }); }
+  g.fire('activate', { target: near, caster: { getFormID: function () { return 0x14; } } });
+  held = 1; near.pick();
+  for (let i = 0; i < 40 && steps_().length < 3; i++) { g.frame(100); }
+  // The second E: nothing is sent and nothing is under the crosshair.
+  lookAway = true;
+  for (let i = 0; i < 5 && steps_().length < 4; i++) { g.frame(50); g.ack({ ok: true }); }
+  for (let i = 0; i < 40 && steps_().length < 5; i++) { g.frame(100); }
+  const w = g.lines().filter(function (l) { return l.t === 'watch'; });
+  yes('a press watch on a crop says the game sent the press, the plot is now held picked, and the produce reached the pack',
+      w.length >= 1 && w[0].what === 'activate' && w[0].did === true && w[0].value === 1 && w[0].harvested === true &&
+      w[0].onCrop === true && w[0].count === 1 && w[0].label === 'bring-in' && w[0].crop === near.getFormID().toString(16));
+  yes('  and the second watch counts only its own press: none sent, nothing under the crosshair',
+      w.length >= 2 && w[1].did === false && w[1].value === 0 && w[1].crosshair === '' && w[1].onCrop === false && w[1].harvested === true);
+  yes('  both watches pass, so the run goes on to the next crop',
+      steps_().length >= 5 && steps_().every(function (s) { return s.ok === true; }));
+}
+{
+  const g = game({ steps: [{ do: 'watch', what: 'activate', ms: 100 }, { do: 'end' }] });
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  g.world.cell = cell;
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; },
+    isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; }, getItemCount: function () { return 0; } };
+  g.box.skyrimPlatform.ObjectReference = { from: function () { return null; } };
+  g.box.skyrimPlatform.Game.getFormEx = function () { return null; };
+  for (let i = 0; i < 10; i++) { g.frame(50); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('  a press watch with no crop faced fails, saying so', st.length && st[0].ok === false && /no face step stood before a crop/.test(st[0].note));
+}
+// A notice board is the server's reference, looked for around the
+// character (it may stand in the cell beside), not among the cell's own.
+{
+  const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
+  const board = { getFormID: function () { return 0xff000123; }, getBaseObject: function () { return { getName: function () { return 'Notice Board'; } }; },
+    getPositionX: function () { return 0; }, getPositionY: function () { return 400; }, getPositionZ: function () { return 0; },
+    getAngleZ: function () { return 180; }, getWidth: function () { return 120; }, getLength: function () { return 20; }, getHeight: function () { return 150; } };
+  const asked = [];
+  g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push([id, file]); return { getFormID: function () { return 0x0600593b; } }; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function (base, center, r) { asked.push([base.getFormID(), r]); return board; };
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  const at = { x: 0, y: 0 };
+  g.world.cell = cell;
+  Object.defineProperty(g.world, 'crosshair', { get: function () { return at.y > 400 ? board : null; } });
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return 0; },
+    setPosition: function (x, y) { at.x = x; at.y = y; }, setAngle: function () {} };
+  for (let i = 0; i < 40; i++) { g.frame(100); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('face board looks for the content plugin\'s board within 4000 units of the character and stands before it',
+      asked.length === 2 && asked[0][0] === 0x593b && asked[0][1] === 'Thornswood-Content.esp' && asked[1][1] === 4000 &&
+      st.length && st[0].ok === true && /before board .*Notice Board/.test(st[0].note));
+}
+{
+  const g = game({ steps: [{ do: 'face', what: 'board' }, { do: 'end' }] });
+  g.box.skyrimPlatform.Game.getFormFromFile = function () { return { getFormID: function () { return 0x0600593b; } }; };
+  g.box.skyrimPlatform.Game.findClosestReferenceOfTypeFromRef = function () { return null; };
+  const cell = { getNumRefs: function () { return 0; }, getNthRef: function () { return null; } };
+  g.world.cell = cell;
+  g.world.pc = { getParentCell: function () { return cell; }, getPositionX: function () { return 0; }, getPositionY: function () { return 0; }, getPositionZ: function () { return 0; } };
+  for (let i = 0; i < 4; i++) { g.frame(16); }
+  const st = g.lines().filter(function (l) { return l.t === 'step'; });
+  yes('  and fails, saying so, with no board within 4000 units', st.length && st[0].ok === false && /no board .*within 4000 units/.test(st[0].note));
+}
+{
+  yes('face forge takes furniture named for a forge', /forge: \{ types: \[40\], is: function \(r\) \{ const b = r\.getBaseObject\(\); return !!b && \/forge\/i\.test/.test(PLUGIN));
+}
+// The wipe news pictures: the Scan picture before Play, then a door, a
+// forge's recipes and a notice board's panel.
+{
+  const RUNNER = read(path.join('scripts', 'dev', 'Run-RealClient.ps1'));
+  yes('a steps file with scanShot has the runner press Diagnostics and Scan before Play, and shoot after the launcher\'s "Scan finished." line',
+      /\$scanShot = \(\$stepsJson\.PSObject\.Properties\.Name -contains 'scanShot'\)/.test(RUNNER) &&
+      /Invoke-LauncherButton \$win 'NavDiag'/.test(RUNNER) && /Invoke-LauncherButton \$win 'BtnScan'/.test(RUNNER) &&
+      /Scan finished\\\./.test(RUNNER) && /'launcher-scan\.png'/.test(RUNNER) && /Invoke-LauncherButton \$win 'NavPlay'/.test(RUNNER) &&
+      /if \(\$why\) \{ Say "No Scan picture: \$why" \}/.test(RUNNER));
+  const news = JSON.parse(read(path.join('tests', 'real-client', 'news-pictures.json')));
+  const faced = news.steps.filter(function (x) { return x.do === 'face'; }).map(function (x) { return x.what; });
+  const shots = news.steps.filter(function (x) { return x.do === 'shot'; }).map(function (x) { return x.name; });
+  yes('news-pictures.json asks for the Scan picture and faces a door, a forge and a board, shooting each',
+      news.scanShot === true && faced.indexOf('forge') >= 0 && faced.indexOf('board') >= 0 &&
+      ['news-door-prompt', 'news-forge-menu', 'news-forge-recipe-1', 'news-board-panel'].every(function (n) { return shots.indexOf(n) >= 0; }));
+  // The way out of Warmaiden's is taken only when /tp put the character
+  // inside: a wait for being in the shop, whose running out passes the way
+  // out over. On 29 Nov an "in": false there took the character in from the
+  // street, where no forge stands.
+  const wm = news.steps.findIndex(function (x) { return x.do === 'wait' && x.for === 'cell' && x.name === 'Warmaiden'; });
+  yes('the way out of Warmaiden\'s is taken only when the character is inside the shop',
+      wm > 0 && news.steps[wm].in !== false && news.steps[wm].skip === 4 &&
+      news.steps[wm + 1].do === 'face' && news.steps[wm + 1].what === 'door' && news.steps[wm + 5].do === 'face' && news.steps[wm + 5].what === 'forge');
+}
+// A door is stood before within reach of its own spot, not 45 units clear
+// of its bounds: a mine's door with its rock frame put all four spots in the
+// cliff (#4549, 29 Nov).
+{
+  yes('a door is faced from 90 units off its own spot, not off its bounds',
+      /door: \{[^\n]*reach: 45 \}/.test(PLUGIN) && /const halfW = kind\.reach \|\| /.test(PLUGIN) && /halfL = kind\.reach \|\| /.test(PLUGIN));
+  yes('  and where the character stands is tried too when it is within reach',
+      /\.concat\(kind\.reach && Math\.hypot\(bx - px, by - py\) <= 2 \* \(kind\.reach \+ 45\) \? \[\{ side: 'where it stood', x: px, y: py \}\] : \[\]\)\.sort\(/.test(PLUGIN));
+}
+// A seat named by its placed reference is that one, whatever its name: the
+// Windhelm throne is no chair, bench or stool (#7468).
+{
+  yes('a seat face step with a ref stands before that reference and looks at no other seat',
+      /if \(what === 'seat' && faceRef\) \{/.test(PLUGIN) && /'seat ' \+ faceRef \+ ' is not loaded in the character\\'s cell'/.test(PLUGIN) &&
+      /\(what === 'seat' && faceRef \? \[\] : kind\.types \|\| \[\]\)\.forEach/.test(PLUGIN));
+  const throne = JSON.parse(read(path.join('tests', 'real-client', 'throne-camera.json')));
+  const ts = throne.steps;
+  const at = ts.findIndex(function (x) { return x.do === 'face' && x.what === 'seat' && x.ref === '94124:Skyrim.esm'; });
+  const traced = ts.filter(function (x) { return x.cameraTrace === true; });
+  yes('throne-camera.json sits on the Windhelm throne, traces the camera, presses the view key and stands, then the same on a chair',
+      at > 0 && ts[at + 2].do === 'key' && ts[at + 2].code === 18 && ts[at + 3].for === 'furniture' && ts[at + 3].enter === true &&
+      traced.length === 4 && ts.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
+      ts.filter(function (x) { return x.for === 'furniture' && x.enter === false; }).length === 2 &&
+      ts.some(function (x, i) { return i > at && x.do === 'face' && x.what === 'seat' && !x.ref; }) && ts[ts.length - 1].do === 'end');
+}
+// The second spell of mining needs a seam the first did not empty: a face
+// step with "other" passes over every reference a face step stood before.
+{
+  yes('face with other passes over the references earlier face steps stood before, and records each it stands before',
+      /if \(faceOther && facedIds\.indexOf\(ref\.getFormID\(\) >>> 0\) >= 0\) \{ continue; \}/.test(PLUGIN) &&
+      /facedIds\.push\(best\.getFormID\(\) >>> 0\);/.test(PLUGIN) && /faceOther = s\.other === true;/.test(PLUGIN));
+  const mining = JSON.parse(read(path.join('tests', 'real-client', 'mining.json'))).steps;
+  const faces = mining.filter(function (x) { return x.do === 'face' && x.what === 'vein'; });
+  const firstVein = mining.findIndex(function (x) { return x.do === 'face' && x.what === 'vein'; });
+  const presses = mining.map(function (x, i) { return i > firstVein && x.do === 'key' && x.code === 18 && x.task === 4549 ? i : -1; }).filter(function (i) { return i >= 0; });
+  yes('mining.json: two seams, the second asked for as another, each spell left 90 s to end by itself',
+      faces.length === 2 && !faces[0].other && faces[1].other === true && presses.length === 2 &&
+      presses.every(function (i) { const n = mining[i + 1]; return n && n.do === 'wait' && n.for === 'time' && n.ms >= 90000; }));
+  const ups = mining.filter(function (x) { return x.do === 'unequip' || (x.do === 'equip' && !x.draw && !x.give); });
+  yes('  and after each, unequip, equip, unequip', ups.map(function (x) { return x.do; }).join(',') === 'unequip,equip,unequip,equip,unequip,equip,unequip');
 }
 {
   const g = game({ steps: [{ do: 'equip', form: '0E3C16', draw: true, timeout: 500, task: 1 }, { do: 'end' }] });

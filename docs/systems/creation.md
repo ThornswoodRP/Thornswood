@@ -45,7 +45,11 @@ woodcutter's axe for a Woodworker, a shovel and seed for a Farmer, a
 crude fishing pole for a Fisher, and for the bench trades (#3162) a
 hammer for a Smith, a pair of shears for a Tailor, a wooden ladle for a
 Cook, an alembic for an Alchemist and a rune knife for an Enchanter. The
-tool has 50 uses.
+tool has 50 uses. It works from the pack, and using or equipping it there
+does nothing, so the line that hands it over says so and names the press:
+E on an ore vein or a salt seam, a chopping block, an empty farm plot, or a
+salmon or a clam in the water, and for a bench tool that every piece of the
+trade made at a bench asks for it (#7478).
 
 The towns are Whiterun, Riften, Solitude, Windhelm, Markarth, Falkreath,
 Morthal, Dawnstar and Winterhold (`game\data\chargen.json`). The arrival
@@ -76,7 +80,8 @@ server sees it done, in any order:
 3. Find the notice board in the town and press E on it. Its drop box is not
    the board.
 4. Do one piece of your own work: a seam, a log, a fish, a crop, a plant, a
-   hunt, or something made at a bench.
+   hunt, or something made at a bench. The step names each tool the picks
+   handed over and what to press with it, in the handover's words.
 5. Go back to the Cook.
 
 The Cook is the start town's guild Cook, from the trader list

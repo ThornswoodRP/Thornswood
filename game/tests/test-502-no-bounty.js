@@ -5,8 +5,10 @@
 // removed in its entirety". Nothing Thornswood wrote adds a bounty; Skyrim's
 // own crime system does, in each person's game, through the faction that
 // tracks the crime. The front plugin sets all six ignore flags (murder,
-// assault, stealing, trespass, pickpocket, werewolf) on every faction that
-// tracks crime, once a game is loaded. scripts\dev\Build-CrimeTable.py reads
+// assault, stealing, trespass, pickpocket, werewolf, which cover crimes
+// against somebody of another crime faction) and "do not report crimes
+// against members" (#6718: without it a theft from a hold's own people was
+// still charged) on every faction that tracks crime, once a game is loaded. scripts\dev\Build-CrimeTable.py reads
 // the factions and every script out of the load order.
 //
 // This holds together:
@@ -16,7 +18,7 @@
 //   - the client table NO_BOUNTY_FACTIONS and the json, the same factions,
 //     every one of them tracking crime, and every hold's crime faction the
 //     gamemode knows among them, with the ones that carry their own amounts;
-//   - the plugin's noBounty, run against a stand-in Skyrim Platform: all six
+//   - the plugin's noBounty, run against a stand-in Skyrim Platform: all seven
 //     flags on every faction, read back, and the log line naming any faction
 //     that is missing or did not take them; it runs on loadGame, through guard;
 //   - the scripts: none that adds gold or jails somebody can run here, and a
@@ -39,6 +41,10 @@ function yes(what, cond) {
 
 const IGNORE = { murder: 0x80, assault: 0x100, stealing: 0x200, trespass: 0x400, pickpocket: 0x2000, werewolf: 0x10000 };
 const ALL = Object.keys(IGNORE).reduce(function (a, k) { return a | IGNORE[k]; }, 0);
+// Do not report crimes against members (#6718). The six above are crimes
+// against non-members only.
+const MEMBERS = 0x800;
+const SET = ALL | MEMBERS;
 const ADDS = ['modcrimegold', 'setcrimegold', 'setcrimegoldviolent', 'sendplayertojail'];
 const REPORTS = ['sendassaultalarm', 'sendstealalarm', 'sendtrespassalarm'];
 
@@ -51,7 +57,7 @@ yes('game/data/crime-factions.json is in the repo, written by the script',
     !!table && table.builtBy === 'scripts/dev/Build-CrimeTable.py' && !!table.factions && !!table.scripts);
 yes('scripts/dev/Build-CrimeTable.py is in the repo',
     fs.existsSync(path.join(REPO_DIR, 'scripts', 'dev', 'Build-CrimeTable.py')));
-yes('the json names the six ignore flags the plugin sets',
+yes('the json names the six ignore flags against non-members the plugin sets',
     !!table && !!table.ignoreFlags && Object.keys(table.ignoreFlags).length === 6 &&
     Object.keys(IGNORE).every(function (k) { return table.ignoreFlags[k] === '0x' + IGNORE[k].toString(16); }));
 
@@ -216,7 +222,10 @@ if (r) {
   const every = descs.filter(function (d) { return ((r.flags[d] || 0) & ALL) === ALL; });
   yes('every faction on the list now ignores all six crimes (' + every.length + ' of ' + descs.length + ')',
       every.length === descs.length);
-  yes('no other flag is touched', Object.keys(r.flags).every(function (k) { return r.flags[k] === ALL; }));
+  const members = descs.filter(function (d) { return ((r.flags[d] || 0) & MEMBERS) === MEMBERS; });
+  yes('and reports no crime against its own members either, which the six do not cover (' +
+      members.length + ' of ' + descs.length + ')', members.length === descs.length);
+  yes('no other flag is touched', Object.keys(r.flags).every(function (k) { return r.flags[k] === SET; }));
   yes('the log says all of them took it', r.logged.length === 1 &&
       r.logged[0].indexOf(descs.length + ' of ' + descs.length + ' crime factions now ignore') >= 0 &&
       r.logged[0].indexOf('REFUSED') < 0);

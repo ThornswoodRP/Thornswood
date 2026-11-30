@@ -109,7 +109,12 @@ Yes 'Read-MiningLines takes -Days, a number, and nothing else' ((Words 'Read-Min
 # name and a server, never a path or a script of the caller's.
 Yes 'List-GameData takes a named lister and a server, and nothing else' ((Words 'List-GameData -Lister KillMoveIdles') -eq '-Lister|KillMoveIdles' -and
     (Words 'List-GameData -Lister ToolRecords -Server dev') -eq '-Lister|ToolRecords|-Server|dev' -and
-    (Words 'List-GameData -Lister scripts/dev/List-CellRefs.py') -eq 'REFUSED' -and (Words 'List-GameData -Lister CellRefs') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister scripts/dev/List-CellRefs.py') -eq 'REFUSED' -and (Words 'List-GameData -Lister NoSuchLister') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500') -eq '-Lister|CellRefs|-Near|1a26f:Skyrim.esm,29255,-1992,2500' -and
+    (Words 'List-GameData -Lister CellRefs -Near C:/x,1,2,3') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif') -eq '-Lister|ModelNodes|-Models|Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif' -and
+    (Words 'List-GameData -Lister ModelNodes -Models Architecture/../../Thornswood-Last.nif') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister ModelNodes -Models C:/x.nif') -eq 'REFUSED' -and
     (Words 'List-GameData -Lister KillMoveIdles -Runner x') -eq 'REFUSED')
 # The box's read only checks, which only One could run before (the cloud
 # reaches neither game port nor the box's shell): each takes nothing a caller
@@ -175,8 +180,10 @@ foreach ($check in 'Check-Roster', 'Check-Load', 'Check-ServerPriority', 'Charge
 }
 Yes 'Rotate-ServerPassword makes the site''s new password on the box after a ban, never one the caller types or names' ((Words 'Rotate-ServerPassword') -eq '-Yes' -and
     (Words 'Rotate-ServerPassword -Password') -eq 'REFUSED' -and (Words 'Rotate-ServerPassword -DocsRoot C:/x') -eq 'REFUSED' -and (Words 'Rotate-ServerPassword -Vps x') -eq 'REFUSED')
-Yes '  Check-Load never waits for Enter or watches, and Chargen-Log takes a line count only' ((Words 'Check-Load') -eq '-NoPause' -and (Words 'Check-Load -Watch 10') -eq 'REFUSED' -and
-    (Words 'Chargen-Log -Lines 200') -eq '-Lines|200' -and (Words 'Chargen-Log -Lines all') -eq 'REFUSED')
+Yes '  Check-Load never waits for Enter or watches, and Chargen-Log takes a line count, -Dev and a count of days only' ((Words 'Check-Load') -eq '-NoPause' -and (Words 'Check-Load -Watch 10') -eq 'REFUSED' -and
+    (Words 'Chargen-Log -Lines 200') -eq '-Lines|200' -and (Words 'Chargen-Log -Lines all') -eq 'REFUSED' -and
+    (Words 'Chargen-Log -Dev -Days 7') -eq '-Dev|-Days|7' -and (Words 'Chargen-Log -Days 0') -eq '-Days|0' -and
+    (Words 'Chargen-Log -Days all') -eq 'REFUSED' -and (Words 'Chargen-Log -Days 1000') -eq 'REFUSED')
 # What has a server's folder open, read on the box (#5211): live or dev, and
 # a minute of Defender's log, never a folder, a file or a process of the caller's.
 Yes 'Read-ServerHolders takes live or dev and a UTC minute of Defender''s log, never a folder, file or task' ((Words 'Read-ServerHolders') -eq '' -and
@@ -297,7 +304,24 @@ Yes '  a Ship deepens the gate''s checkout to main''s history and tags as origin
 # can add, and the wipe's own -Yes because the gate has no console.
 Yes 'Wipe-Dev wipes the dev server alone and takes nothing' ((Words 'Wipe-Dev') -eq '-Server|dev|-Yes|-NoPause' -and (Words 'Wipe-Dev -Server main') -eq 'REFUSED' -and
     (Words 'Wipe-Dev -Vps 1.2.3.4') -eq 'REFUSED' -and -not $verbs.verbs.'Wipe-Dev'.build -and $verbs.verbs.'Wipe-Dev'.script -eq 'scripts/ops/Wipe-Saves.ps1')
-Yes '  and no verb wipes main or every server' (@($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.script -eq 'scripts/ops/Wipe-Saves.ps1' -and (@($_.Value.fixed) -join ' ') -ne '-Server dev -Yes -NoPause' }).Count -eq 0)
+# The full wipe of Main and Dev (Patrick, 28 Nov 2026): Main's wipe is a live
+# verb, so only Bramble starts it on Patrick's Main card, and the counts-only
+# survey of either server moves nothing and asks nothing.
+Yes 'Wipe-Main wipes the main server alone, takes nothing, and is a live verb' ((Words "Wipe-Main -Build $sha") -eq '-Server|main|-Yes|-NoPause' -and (Words 'Wipe-Main') -eq 'REFUSED' -and (Words "Wipe-Main -Build $sha -Server dev") -eq 'REFUSED' -and
+    $verbs.verbs.'Wipe-Main'.build -eq $true -and $verbs.verbs.'Wipe-Main'.script -eq 'scripts/ops/Wipe-Saves.ps1')
+Yes 'Wipe-Survey only surveys the one server named, and never with -Yes' ((Words 'Wipe-Survey -Server main') -eq '-Survey|-NoPause|-Server|main' -and
+    (Words 'Wipe-Survey -Server all') -eq 'REFUSED' -and (Words 'Wipe-Survey -Yes') -eq 'REFUSED' -and -not $verbs.verbs.'Wipe-Survey'.build)
+Yes '  and no verb wipes every server, or main without being a live verb' (@($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.script -eq 'scripts/ops/Wipe-Saves.ps1' -and
+    @('-Server dev -Yes -NoPause', '-Survey -NoPause') -notcontains (@($_.Value.fixed) -join ' ') -and
+    -not ((@($_.Value.fixed) -join ' ') -eq '-Server main -Yes -NoPause' -and $_.Value.build -eq $true) }).Count -eq 0)
+# Updates and a restart of the box in the wipe window (Patrick, 29 Nov 2026,
+# #7496): the restart is a live verb, so only Bramble starts it on his Main
+# card, and the read of what waits changes nothing.
+Yes 'Restart-Box takes -Updates only and is a live verb' ((Words "Restart-Box -Build $sha") -eq '-NoPause' -and (Words "Restart-Box -Build $sha -Updates") -eq '-NoPause|-Updates' -and
+    (Words 'Restart-Box') -eq 'REFUSED' -and (Words "Restart-Box -Build $sha -Layer x") -eq 'REFUSED' -and (Words "Restart-Box -Build $sha -Check") -eq 'REFUSED' -and
+    $verbs.verbs.'Restart-Box'.build -eq $true -and $verbs.verbs.'Restart-Box'.script -eq 'scripts/vps/Restart-Box.ps1')
+Yes 'Read-BoxUpdates only reads, with -Check fixed, and takes nothing' ((Words 'Read-BoxUpdates') -eq '-Check|-NoPause' -and (Words 'Read-BoxUpdates -Updates') -eq 'REFUSED' -and
+    $verbs.verbs.'Read-BoxUpdates'.onlyReads -eq $true -and -not $verbs.verbs.'Read-BoxUpdates'.build)
 # The installer for the site (#5109) went with the old installer pipeline
 # (#4824): the download is Velopack's Setup.exe on the GitHub Release, which
 # merge-release.yml makes, so the gate has no verb for it and no script of it

@@ -1,9 +1,9 @@
 # Gatherer
 
-Reagents out of the world. Food plants are the farmer's. 46 names,
-105 placed plants.
+Reagents out of the world. Food plants are the farmer's.
 
-Every name: [lists/gatherer.md](../lists/gatherer.md).
+Every name, and how many names and placed plants the current build
+holds: [lists/gatherer.md](../lists/gatherer.md).
 
 ## The rank of a plant
 
@@ -56,14 +56,18 @@ the plant's rank is the same: nothing is taken.
 ## Wheat, nirnroot, and the hive
 
 Wheat (`bb953:Skyrim.esm`, TreeFloraWheat01) is in the reagent table
-at advanced, gold 5, and it is also a crop with a 135 minute grow.
+at advanced, gold 5, and it is also a crop with a 45 minute grow.
 The crop wins. A gatherer who presses it is not handed the wheat.
 See [Farmer](farmer.md).
 
 Nirnroot that the plant table ranked is expert, because the produce
 sells above 12 gold. Red nirnroot (`b6fb9:Skyrim.esm`) is an activator
-the plant pass does not read. It is answered by hand, with no rank:
-any gatherer, 1 red nirnroot, the same ten minutes. The ordinary
+the plant pass does not read. Eight of them in Blackreach are the
+[crimson work](../merchant-crimson-work.md), which the Winterhold
+Alchemist offers a Gatherer: a press on one of those eight is refused
+until that work is taken, and the [quests page](../quests.md) lists it.
+Any other red nirnroot is answered by hand, with no rank: any gatherer,
+1 red nirnroot, the same ten minutes. The ordinary
 nirnroot activator (`e1fb2:Skyrim.esm`) is the same kind of record.
 If the generated table already has that base, the table's rank is
 the one that applies. If it does not, the hand row has no rank and

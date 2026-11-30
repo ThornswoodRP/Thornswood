@@ -10,12 +10,13 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { andList, forMode, notAcceptedYet };
+module.exports = { andList, forMode, notAcceptedYet, whereJsonBreaks };
 
 const fs     = require('fs');
 const path   = require('path');
 const crypto = require('crypto');
 const { DATA, FILES, FOR_BOT, FROM_BOT, PUBLIC, ROOT, UP } = require('./base');
+const { writeWhole } = require('./whole');
 
 const CFGFILE = path.join(ROOT, 'config.json');
 const DEFAULTS = {
@@ -98,10 +99,11 @@ let onDisk = null;
    configured from the outside and holding nothing. Strip it, and remember
    whether the read actually worked. */
 let cfgBroken = null;
+let cfgText = '';
 let fileHadPassword = false;
 try {
-  const parsedCfg = JSON.parse(
-    fs.readFileSync(CFGFILE, 'utf8').replace(/^\uFEFF/, ''));
+  cfgText = fs.readFileSync(CFGFILE, 'utf8').replace(/^\uFEFF/, '');
+  const parsedCfg = JSON.parse(cfgText);
   if (parsedCfg && typeof parsedCfg === 'object' && !Array.isArray(parsedCfg) &&
       typeof parsedCfg.password === 'string' && parsedCfg.password.length > 0) {
     fileHadPassword = true;
@@ -111,18 +113,107 @@ try {
 } catch (e) {
   if (fs.existsSync(CFGFILE)) cfgBroken = e;
 }
+/* Where a JSON text stops being JSON: the offset of the first character
+   JSON.parse refuses, the text's length when it ends too soon, or -1 when it
+   is whole. The site says this, and never the parse error's message, for
+   config.json (#5891): a newer Node puts a piece of the text near the fault
+   in that message ("Unexpected token 's', "{"clientSecret": s..." is not
+   valid JSON"), and some of its messages give no place at all, while
+   config.json holds the Discord client secret, the bot token, botKey and
+   the cookie secret. It reads the grammar JSON.parse reads. */
+function whereJsonBreaks(text) {
+  const t = String(text);
+  let i = 0;
+  const ws = () => { while (i < t.length && ' \t\n\r'.indexOf(t[i]) >= 0) i++; };
+  const fail = () => { throw i; };
+  const word = (w) => { for (const c of w) { if (t[i] !== c) fail(); i++; } };
+  const digits = () => { const at = i; while (i < t.length && t[i] >= '0' && t[i] <= '9') i++; if (i === at) fail(); };
+  function str() {
+    i++;
+    for (;;) {
+      if (i >= t.length) fail();
+      const c = t[i];
+      if (c === '"') { i++; return; }
+      if (c < ' ') fail();
+      if (c === '\\') {
+        i++;
+        if (i >= t.length) fail();
+        if ('"\\/bfnrt'.indexOf(t[i]) >= 0) i++;
+        else if (t[i] === 'u') {
+          i++;
+          for (let k = 0; k < 4; k++) { if (i >= t.length || !/[0-9a-fA-F]/.test(t[i])) fail(); i++; }
+        } else fail();
+      } else i++;
+    }
+  }
+  function value() {
+    ws();
+    const c = t[i];
+    if (c === '{') {
+      i++; ws();
+      if (t[i] === '}') { i++; return; }
+      for (;;) {
+        ws();
+        if (t[i] !== '"') fail();
+        str(); ws();
+        if (t[i] !== ':') fail();
+        i++; value(); ws();
+        if (t[i] === ',') { i++; continue; }
+        if (t[i] === '}') { i++; return; }
+        fail();
+      }
+    }
+    if (c === '[') {
+      i++; ws();
+      if (t[i] === ']') { i++; return; }
+      for (;;) {
+        value(); ws();
+        if (t[i] === ',') { i++; continue; }
+        if (t[i] === ']') { i++; return; }
+        fail();
+      }
+    }
+    if (c === '"') return str();
+    if (c === 't') return word('true');
+    if (c === 'f') return word('false');
+    if (c === 'n') return word('null');
+    if (c === '-' || (c >= '0' && c <= '9')) {
+      if (t[i] === '-') i++;
+      if (t[i] === '0') i++; else digits();
+      if (t[i] === '.') { i++; digits(); }
+      if (t[i] === 'e' || t[i] === 'E') { i++; if (t[i] === '+' || t[i] === '-') i++; digits(); }
+      return;
+    }
+    fail();
+  }
+  try { value(); ws(); if (i < t.length) fail(); return -1; }
+  catch (at) { if (typeof at === 'number') return Math.min(at, t.length); throw at; }
+}
+/* The broken-config line: the error's name and where in the file it broke,
+   by line and column, and never its message. */
+function brokenAt(e, text) {
+  const name = (e && (e.code || e.name)) || 'an error';
+  const at = whereJsonBreaks(text);
+  if (at < 0) return name + ', at a place the site could not find (the text is not printed, as it holds secrets)';
+  const before = text.slice(0, at).split('\n');
+  const where = at >= text.length ? 'it ends too soon, at line ' : 'at line ';
+  return name + ', ' + where + before.length + ' column ' + (before[before.length - 1].length + 1) +
+    ' (the text is not printed, as it holds secrets)';
+}
 /* Saves the keys made into config.json as onDisk holds it, and nothing else
    of cfg. onDisk takes them only once the file has them, so a key that could
-   not be kept is not written later by the next one. Throws as writeFileSync
-   does, for the caller to say. */
+   not be kept is not written later by the next one. Written whole (#5890),
+   as it holds the Discord secret, the bot token, botKey and the cookie
+   secret: a config.json cut short is never used or written over again.
+   Throws as writeWhole does, for the caller to say. */
 function keep(made) {
   const next = Object.assign({}, onDisk, made);
-  fs.writeFileSync(CFGFILE, JSON.stringify(next, null, 2), 'utf8');
+  writeWhole(CFGFILE, JSON.stringify(next, null, 2));
   onDisk = next;
 }
 cfg.discord = Object.assign({ clientId:'', clientSecret:'', botToken:'', guildId:'', invite:'' },
                             cfg.discord || {});
-// dev, company and slots3 get their defaults below. The hold offices are not
+// dev, company and the slot lists get their defaults below. The hold offices are not
 // a list here: they are read from the roles' own names (OFFICE_ROLE, #2551).
 cfg.access  = Object.assign({ admin:[], play:[], banned:[] }, cfg.access || {});
 // The one switch (#428). Only a real true opens it: "true", 1 or a typo does not.
@@ -154,12 +245,23 @@ if (!Array.isArray(cfg.access.devBuild)) {
 if (!Array.isArray(cfg.access.company)) {
   cfg.access.company = ['Free Skyrim Trading Company'];
 }
-// Who gets a third character slot at the game's main menu. Everybody gets
-// two; a Patreon tier or a Gamemaster gets three, and so do the admin roles.
-// Decided by Patrick on 20 September. The tier names are Apply-Discord.py's.
-if (!Array.isArray(cfg.access.slots3)) {
-  cfg.access.slots3 = ['Thalmor Boot-Licker', 'Talos Worshiper', 'Milk Drinker', 'Gamemaster'];
-}
+// How many character slots a role gives at the game's main menu (#7568).
+// Everybody gets two, and a Gamemaster and the admin roles get three (Patrick,
+// 20 September). The Patreon tiers, Patrick on 29 Nov: Milk Drinker three,
+// Talos Worshiper three, Thalmor Boot-Licker four, Sweetroll Thief five
+// (#7593). slotsN names the roles that give N; a person gets the most any of
+// their roles gives (roster.js slotsFor). The tier names are Apply-Discord.py's.
+if (!Array.isArray(cfg.access.slots3)) cfg.access.slots3 = ['Milk Drinker', 'Talos Worshiper', 'Gamemaster'];
+if (!Array.isArray(cfg.access.slots4)) cfg.access.slots4 = ['Thalmor Boot-Licker'];
+if (!Array.isArray(cfg.access.slots5)) cfg.access.slots5 = ['Sweetroll Thief'];
+// Who goes ahead in the line at the menu when the world is full (#7568):
+// Talos Worshiper, Thalmor Boot-Licker and Sweetroll Thief (Patrick, 29
+// Nov). The site sends their profiles to the door as priorityProfiles, and
+// the seats block puts them in line ahead of everybody without it, in the
+// order they asked. access.front, Sweetroll Thief (#7593), goes ahead of
+// them too, as frontProfiles.
+if (!Array.isArray(cfg.access.priority)) cfg.access.priority = ['Talos Worshiper', 'Thalmor Boot-Licker', 'Sweetroll Thief'];
+if (!Array.isArray(cfg.access.front)) cfg.access.front = ['Sweetroll Thief'];
 cfg.admins  = Array.isArray(cfg.admins) ? cfg.admins.map(String) : [];
 /* With no config.json, the file a first start writes is the defaults as the
    lines above complete them: every access list filled and open false, so
@@ -200,7 +302,7 @@ if (!fileHadPassword) {
 if (cfgBroken) {
   console.error('[thornswood] config.json is on disk but will not parse, so ' +
                 'NOTHING in it is being used and it has been left untouched:');
-  console.error('[thornswood]   ' + cfgBroken.message);
+  console.error('[thornswood]   ' + brokenAt(cfgBroken, cfgText));
   // A throwaway one, so cookies still cannot be forged while it is broken.
   // Not written anywhere, so a restart invalidates every session, which is
   // the correct amount of unpleasant.
@@ -263,8 +365,9 @@ for (const n of ['trouble.json', 'inbox.json', 'moderation.log']) {
       console.log('[thornswood-docs] ' + n + ' is in data and in data\\for-bot; the one in for-bot is used, the other is left for a look');
       continue;
     }
-    fs.copyFileSync(from, to);
-    fs.unlinkSync(from);
+    // Renamed, not copied and deleted (#5890): a copy cut short would be the
+    // one in for-bot, used from then on, with the whole one left behind.
+    fs.renameSync(from, to);
     console.log('[thornswood-docs] moved ' + n + ' into data\\for-bot, where the bot reads it');
   } catch (e) { console.log('[thornswood-docs] could not move ' + n + ' into data\\for-bot: ' + e.message); }
 }

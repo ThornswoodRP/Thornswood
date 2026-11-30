@@ -868,11 +868,13 @@ function WebhookUrl() {
 }
 
 # '' when Discord took it, else a short reason that never holds the address.
-# No mentions, so nothing in a message can ping anybody.
+# No mentions, so nothing in a message can ping anybody, and flags 4
+# (SUPPRESS_EMBEDS), so a link in a message does not unfold into a preview,
+# as the bot's own post of it does not (#6589).
 function PostWebhook($url, $text) {
   try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $body = ConvertTo-Json @{ content = $text; allowed_mentions = @{ parse = @() } } -Compress
+    $body = ConvertTo-Json @{ content = $text; allowed_mentions = @{ parse = @() }; flags = 4 } -Compress
     $null = Invoke-WebRequest -Uri $url -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -UseBasicParsing -TimeoutSec 15
     return ''
   } catch {
@@ -991,9 +993,9 @@ $checks = @(
   # Ready, unlike Health, is restarted for: the header says why.
   @{ Name = 'tunnel';    Task = 'Thornswood Tunnel';     Port = 20241; Say = 'The Cloudflare tunnel, which carries the website, both update feeds and the ssh bridge'; Ready = 'http://127.0.0.1:20241/ready' }
 )
-# MongoDB, where a game server keeps its world once Move-World has moved it
-# (#6237): a server whose database does not answer cannot load or save. Put
-# first, so a run starts it before it looks at the game servers. Only once
+# MongoDB, where each game server keeps its world (#6237): a server whose
+# database does not answer cannot load or save. Put first, so a run starts
+# it before it looks at the game servers. Only once
 # Install-Mongo.ps1 has installed it (bin\installed.json), so a box without
 # it is not told about a task that is not there.
 if (Test-Path -LiteralPath 'C:\Thornswood-Mongo\bin\installed.json') {
@@ -1325,10 +1327,9 @@ if ($SetWebhook) {
   Say '  In Discord: #staff-updates, Edit Channel, Integrations, Webhooks,' 'DarkGray'
   Say '  New Webhook, then Copy Webhook URL. Paste it below. It is not shown,' 'DarkGray'
   Say '  not printed and not kept on this machine.' 'DarkGray'
-  $sec = Read-Host '  Webhook address' -AsSecureString
-  $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
-  try { $url = ('' + [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr)).Trim() }
-  finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+  # Read-ThornswoodSecret, which also takes the value piped in with no keyboard (#4346).
+  . (Join-Path $Here 'Send-Secret.ps1')
+  $url = ('' + (Read-ThornswoodSecret '  Webhook address')).Trim()
   if ($url -notmatch $hookRx) { Die 'That is not a Discord webhook address (https://discord.com/api/webhooks/...). Nothing was sent.' }
   # Before anything goes to the box: a webhook made in any other channel
   # would say the outages there while the bot says them in #staff-updates.

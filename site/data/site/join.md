@@ -73,8 +73,8 @@ for, no second password, and no form on this site.
 One file, from the [Downloads](/downloads) page. Download it and run it.
 
 It is small because the mods are not in it. It fetches Thornswood's own content
-while you watch, about half a gigabyte, and a connection that drops carries on
-where it stopped rather than starting again. It puts in the launcher, the
+while you watch, and a connection that drops carries on where it stopped rather
+than starting again. It puts in the launcher, the
 script extender and Thornswood's own content, and nothing else.
 
 ## 3. Downgrade, if your Skyrim is on another build
@@ -99,12 +99,17 @@ server was built against and names its number. Install that revision, not a
 newer one Nexus may show first: a newer one keeps Play shut until the server
 catches up.
 
+No Vortex yet? Download it from [its page on Nexus Mods](https://www.nexusmods.com/site/mods/1)
+and install it. Open Vortex, log in to Nexus Mods in it with the same account,
+and let it handle Nexus download links when it offers to. Then press **Add to
+Vortex** on the collection's page, and Nexus hands the collection to Vortex.
+
 A new Nexus account has two stops before Vortex can start. First, some of the
 collection's mods are marked adult, and Nexus hides the collection until you
 turn on adult content in your Nexus Mods settings. In some countries Nexus
 asks you to verify your age first. Second, on a free account Vortex opens
 each file's page on Nexus and you press **Slow download** there, once for
-each file: 120 files, from 111 mods. A Premium account downloads them without
+each file: 119 files, from 111 mods. A Premium account downloads them without
 pressing anything.
 
 After that, Vortex takes it from there: it makes a profile for Thornswood,

@@ -124,12 +124,13 @@ for (const server of ['dev', 'main']) {
   yes(server + ': no profession cannot create a profession rank', unchanged(tester, '/rankup profession', tester));
   C.writeState(tester, P.fresh(), true);
   yes(server + ': no class cannot create a class rank', unchanged(tester, '/rankup class', tester));
-  const legacy = seed(tester);
-  delete legacy.ranks.miner;
-  C.writeState(tester, legacy, true);
-  command(tester, '/rankup class');
-  yes(server + ': a legacy class without standing uses the canonical novice migration',
-    state(tester).ranks.miner === 'advanced' && state(tester).points === 1);
+  // pickClass writes a class's novice standing with the class (#7487), so a
+  // class without standing is a damaged record and is refused, not repaired.
+  const broken = seed(tester);
+  delete broken.ranks.miner;
+  C.writeState(tester, broken, true);
+  yes(server + ': a class without standing is refused and nothing changes',
+    unchanged(tester, '/rankup class', tester) && !Object.hasOwn(state(tester).ranks, 'miner'));
 
   seed(tester, 'smith', 'platewright');
   const set = box.mp.set;

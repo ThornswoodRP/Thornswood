@@ -91,10 +91,11 @@ function lifts(name) {
   return out;
 }
 const HOOKS = ['onPutItem', 'onTakeItem', 'onDropItem'];
-const PACKS = { packList: lifts('packList'), packTake: lifts('packTake'), packGive: lifts('packGive') };
-yes('the trade dock and the market stalls each have their pack list, take and give (' +
+// Since #5908 a take goes through packFirst: the dock's loadOut and the stalls' layCut, and only the dock gives with a plain write.
+const PACKS = { packList: lifts('packList'), packTake: lifts('loadOut').concat(lifts('layCut')), packGive: lifts('packGive') };
+yes('the trade dock and the market stalls each have their pack list and take, and the dock its give (' +
     [PACKS.packList.length, PACKS.packTake.length, PACKS.packGive.length].join(', ') + ')',
-    PACKS.packList.length === 2 && PACKS.packTake.length === 2 && PACKS.packGive.length === 2);
+    PACKS.packList.length === 2 && PACKS.packTake.length === 2 && PACKS.packGive.length === 1);
 const TRADE = ['carrying', 'moveById', 'saleById', 'swap'].map(function (n) { return lifts(n)[0]; });
 
 const QUEST = /Quest items/;
@@ -118,8 +119,7 @@ function places(id) {
     thrown(function () { r = w.ctx.mp[name].apply(null, args); });
     out[name] = { asked: mine(w), refused: r === false && w.reads === 0 };
   });
-  // The stalls' packGive puts stall goods back in a pack and asks nothing:
-  // the dock's is cargo.
+  // The dock's packGive is cargo; the stalls give only what their book hands back, through packFirst (#5908).
   [['packList', 0], ['packList', 1], ['packTake', 0], ['packTake', 1], ['packGive', 0]].forEach(function (p) {
     const name = p[0], at = p[1];
     const w = world([id]);
@@ -130,8 +130,14 @@ function places(id) {
       let rows = [];
       thrown(function () { rows = w.ctx.packList(1) || []; });
       refused = !rows.some(function (r) { return r.baseId === id; });
+    } else if (name === 'packTake' && !at) {
+      let r = null;
+      const err = thrown(function () { r = w.ctx.loadOut('ship-load', 1, 'ship-1', id, 0, 1); });
+      refused = QUEST.test(err) || !!(r && QUEST.test(String(r.why)));
     } else if (name === 'packTake') {
-      refused = QUEST.test(thrown(function () { w.ctx.packTake(1, id, 0, 1); }));
+      let r = null;
+      const err = thrown(function () { r = w.ctx.layCut(id, 0, 1)([{ baseId: id, count: 1 }]); });
+      refused = QUEST.test(err) || (typeof r === 'string' && QUEST.test(r));
     } else {
       refused = QUEST.test(thrown(function () { w.ctx.packGive(1, { baseId: id, count: 1 }); }));
     }

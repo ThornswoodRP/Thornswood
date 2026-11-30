@@ -245,6 +245,8 @@ let told = [];
 let ticks = [];
 let redraws = [];
 
+// The fires the server measures from (#4940); fireAt below sets them.
+const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const store = {};
   const g = {};
@@ -252,14 +254,15 @@ function needsRig() {
     makeProperty: function () { },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
       if (key === 'worldOrCellDesc') { return refs[id] ? refs[id].worldOrCellDesc : ''; }
+      if (key === 'pos') { return refs[id] ? refs[id].pos : null; }
       return store[id];
     },
     set: function (id, key, v) { store[id] = v; }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   return fn(g, fake, FakeDate, { log: function () { } }, function () { return 0; }, function () { },
-            function (n, f) { return f; }, function () { }, function () { });
+            function (n, f) { return f; }, function () { }, function () { }, FIRE_SPOTS);
 }
 
 function boot(needs) {
@@ -353,8 +356,13 @@ function lastTold(p) {
   for (let i = told.length - 1; i >= 0; i--) { if (told[i].id === p.a) { return heard(told[i].text); } }
   return '';
 }
-// The client's warmth report: a fire this far away, or none.
-function fireAt(p, away) { needs.place(p.a, '', '-', '0', '1', '0', away === null ? '-' : String(away)); }
+// A fire this far from where they stand, or none, and the client's /place,
+// at which the server measures it (#4940).
+function fireAt(p, away) {
+  const r = refs[p.a];
+  FIRE_SPOTS.items = away === null ? {} : { [r.worldOrCellDesc]: [[r.pos[0] + away, r.pos[1], r.pos[2], 1, 0]] };
+  needs.place(p.a, '', '-', '0', '1', '0');
+}
 function up(p) { return rest(p, 'up'); }
 
 // ----------------------------------------------------------- the book --

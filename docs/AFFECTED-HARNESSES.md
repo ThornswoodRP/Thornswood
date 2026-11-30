@@ -227,9 +227,13 @@ hosted runners. What keeps a partial build from counting is
 `scripts/dev/Tested-Tree.js`: it accepts the note only when every gate
 share of the same run passed and was a share of the whole gate (a share of
 less says ", what the change reaches" in its name), and "Tree checks" and
-"Build check result" passed too. The merge queue's run always runs the whole
-gate, so after a queued merge main finds that run and builds nothing again;
-after a pull request whose gate ran less, main builds in full.
+"Build check result" passed too. The merge queue's run runs the whole gate,
+except the content checks the newest content build cannot check, which main
+would leave out too and the merge release runs over the merge's own build;
+its shares then say ", content checks at release", and Tested-Tree counts
+that for a merge queue run only. So after a queued merge main finds that run
+and builds nothing again; after a pull request whose gate ran less, main
+builds in full.
 
 ## 4. Forcing rules: a change to any of these runs the whole gate
 
@@ -258,6 +262,8 @@ handled exactly:
 - **Files in no map** can be ignored. A harness can find a file only by its name or by listing a folder, and both are in its map.
 - **Whole-tree listings.** A harness that walks a tree has every folder it listed in `lists`, so any add or remove under that tree hits it.
 - **git.** A harness that asks git always runs (section 5).
+- **A lost trace.** node or pwsh opens a harness's own file to run it, so a trace that holds no read of that file lost the run, and its reads say nothing. The map then cannot clear the harness, whether it is built now or was built before this rule. Main's map of 30 Nov 2026 held six harnesses with no reads at all. Two of them read every gamemode table, so they were not counted as content checks, and a pull request that added a table ran them over the older build and they stopped on the missing file (#4722).
+- **Code loaded by its path.** A harness the map cannot clear is judged by its text and the code it requires. It can also reach the build through test code it names by its path and runs in a sandbox or compiles itself, or by laying the tables' folder beside the gamemode it boots (`path.join(path.dirname(SRC), 'gamemode-tables')`). Both count now. Until they did, three harnesses that boot the whole gamemode ran over the older build in the merge queue and stopped on a table the gamemode had gained (#7819). Product code a harness names by its path is not followed: reading the gamemode as text, or lifting a block out of it, reads no table.
 
 ## 5. Who always runs, and why (measured, 556 gate harnesses)
 

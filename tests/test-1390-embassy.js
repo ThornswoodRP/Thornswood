@@ -304,7 +304,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
       if (held) claims[building] = held;
       const fn = new Function('globalThis', 'here', 'holderOf', 'nameOf', 'mp', 'groundHere', 'claims', 'save', 'pushAll',
         'giveDeed', 'plog', 'lapseDays', 'issueMaster', 'masterHandedLine',
-        'var deedCut = 0;\n' + ownSrc + '\n' + claimSrc + '\nreturn claim;');
+        // A claim starts a week of upkeep (#4564): tests/test-4564-upkeep.js holds the rest.
+        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + ownSrc + '\n' + claimSrc + '\nreturn claim;');
       const claim = fn({ __thornswoodEmbassy: E }, function () { return building; }, function () { return claims[building] || null; },
         function (b) { return b; }, { get: function () { return { name: 'Bjorn' }; } }, function () { return null; },
         claims, function () { return true; }, function () { }, function () { return true; }, function () { }, function () { return 14; },
@@ -354,14 +355,17 @@ if (block && RECIPES && ADMIN_ITEMS) {
       if (held) { claims[building] = held; }
       const fn = new Function('globalThis', 'buildingOf', 'g', 'mp', 'DOOR_PROPERTY', 'plog', 'push', 'holderOf', 'holdsDeed',
         'groundHere', 'claims', 'save', 'pushAll', 'nameOf', 'notify', 'say', 'refrIdOfDoor',
-        'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', touchedSrc + '\nreturn openedDoor;');
+        'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil', 'upkeepAtDoor',
+        touchedSrc + '\nreturn openedDoor;');
       const touched = fn({ __thornswoodEmbassy: E }, function () { return building; }, {},
         { get: function (id, p) { return p === 'profileId' ? 50 : { name: 'Thief' }; }, set: function () { } },
         'thornswoodDoor', function () { }, function () { }, function () { return claims[building] || null; }, function () { return true; },
         function () { return null; }, claims, function () { return true; }, function () { }, function (b) { return b; },
         function () { }, function () { }, function () { return 0; },
         // Master keys and the runner's notice are covered by their own harnesses.
-        function () { return 0; }, function () { return ''; }, function () { return 'queued'; }, {});
+        function () { return 0; }, function () { return ''; }, function () { return 'queued'; }, {},
+        // The upkeep a deed carries over (#4564) is tests/test-4564-upkeep.js's.
+        function () { return 0; }, function () { });
       touched(0x14, 'door');
       return claims;
     }

@@ -71,6 +71,9 @@ function Facts {
             runners = @(@{ name = 'thornswood-vps'; labels = @('self-hosted', 'thornswood-vps') }); collaborators = 3 }
     }
 }
+# The repository as it is since 30 Oct 2026 and as the record says it should
+# be (#3721, #5111): public, with no self-hosted runner registered to it.
+function Now { $f = Facts; $f.github.private = $false; $f.github.runners = @(); $f }
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('runner-iso-' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 $wfOk = Join-Path $scratch 'wf'; New-Item -ItemType Directory -Path $wfOk | Out-Null
@@ -86,8 +89,8 @@ function Run($facts, [string]$wf) {
     @{ Code = $LASTEXITCODE; Out = $o; Report = $(if (Test-Path $rp) { Get-Content $rp -Raw } else { '' }) }
 }
 try {
-    $x = Run (Facts) $wfOk
-    T ($x.Code -eq 0) 'a locked runner, private repo and no pull request on the production label: nothing at risk'
+    $x = Run (Now) $wfOk
+    T ($x.Code -eq 0) 'a locked runner, a public repository with no runner of its own, and no pull request on the production label: nothing at risk'
     T ($x.Report -match 'loopback \| tcp 3001') 'loopback services every local account can reach are listed from the #2165 facts'
     T ($x.Report -match "not Windows' effective access") 'the report says rights come from reading ACLs'
 
@@ -174,6 +177,39 @@ try {
     $g.github.environments = @([ordered]@{ name = 'board'; policy = 'custom'; refs = @('branch:main') }, [ordered]@{ name = 'desk'; policy = 'any'; refs = @() })
     $x = Run $g $wfOk
     T ($x.Out -match 'RISK  github environment desk admits' -and $x.Out -notmatch 'RISK  github environment board') 'an environment the record counts as main only that GitHub says lets in other refs is a risk'
+    # One GitHub does not have says so, not that it admits any branch (#5111).
+    $g.github.environments = @([ordered]@{ name = 'board'; policy = 'custom'; refs = @('branch:main') }, [ordered]@{ name = 'notices'; policy = 'missing'; refs = @() })
+    $x = Run $g $wfOk
+    T ($x.Out -match 'RISK  github environment notices admits: expected main only [^\n]*found missing: GitHub has no environment of that name here' -and $x.Out -notmatch 'environment notices admits[^\n]*found any') '  and one GitHub does not have is a risk that says it is missing'
+
+    # How -Collect reads an environment, with a stand-in gh: the 404 GitHub
+    # gives for one it does not have is missing, any other failure stops the
+    # collection (#4286), and a custom policy lists its refs.
+    $ast = [Management.Automation.Language.Parser]::ParseFile($check, [ref]$null, [ref]$null)
+    $fdef = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Read-EnvironmentPolicy' }, $true)
+    T ([bool]$fdef) 'the check reads an environment through Read-EnvironmentPolicy'
+    if ($fdef) {
+        . ([scriptblock]::Create($fdef.Extent.Text))
+        function gh {
+            $u = [string]$args[1]
+            if ($u -match '/environments/gone$') { '{"message":"Not Found","status":"404"}'; Write-Error -ErrorAction Continue 'gh: Not Found (HTTP 404)'; $global:LASTEXITCODE = 1; return }
+            if ($u -match '/environments/down$') { '{"message":"Server Error","status":"502"}'; Write-Error -ErrorAction Continue 'gh: Server Error (HTTP 502)'; $global:LASTEXITCODE = 1; return }
+            if ($u -match '/environments/main$') { '{"name":"main","deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'; $global:LASTEXITCODE = 0; return }
+            if ($u -match '/environments/main/deployment-branch-policies$') { '{"branch_policies":[{"type":"branch","name":"main"}]}'; $global:LASTEXITCODE = 0; return }
+            if ($u -match '/environments/open$') { '{"name":"open","deployment_branch_policy":null}'; $global:LASTEXITCODE = 0; return }
+            throw "the stand-in gh was asked for $u"
+        }
+        $m = Read-EnvironmentPolicy 'o/r' 'gone'
+        T ($m.policy -eq 'missing') ('  a 404 is missing (' + $m.policy + ')')
+        $m = Read-EnvironmentPolicy 'o/r' 'open'
+        T ($m.policy -eq 'any') ('  one with no policy admits any (' + $m.policy + ')')
+        $m = Read-EnvironmentPolicy 'o/r' 'main'
+        T ($m.policy -eq 'custom' -and (@($m.refs) -join ',') -eq 'branch:main') ('  a custom one lists its refs (' + $m.policy + ': ' + (@($m.refs) -join ',') + ')')
+        $threw = $null
+        try { $null = Read-EnvironmentPolicy 'o/r' 'down' } catch { $threw = $_.Exception.Message }
+        T ($threw -match 'GitHub did not say what environment down admits') '  and any other failure stops the collection'
+        Remove-Item Function:\gh
+    }
     T (-not (Test-Path -LiteralPath (Join-Path (Join-Path $repo 'records') 'sign-runners.json'))) 'records\sign-runners.json is gone: no runner of the box signs (#4033)'
 
     $rec0 = Get-Content (Join-Path $repo 'records\runner-isolation.json') -Raw | ConvertFrom-Json
@@ -194,7 +230,17 @@ try {
     T ($x.Out -match 'RISK  cleanup thornswood-runner') 'files left in _work\_temp past the limit are a risk'
     T ($x.Out -match 'RISK  network thornswood-runner outbound') 'no outbound limit on a runner account is a risk'
     T ($x.Out -match 'RISK  env GH_TOKEN') 'a token-shaped machine variable every job inherits is a risk, by name only'
-    T ($x.Out -match 'RISK  github visibility' -and $x.Out -match 'RISK  github fork pull requests' -and $x.Out -match 'RISK  github default workflow token') 'public repo, fork workflows and a write token are risks'
+    T ($x.Out -notmatch 'RISK  github visibility') 'a public repository is what the record expects, so not a risk on its own (#5111)'
+    T ($x.Out -match 'RISK  github fork pull requests' -and $x.Out -match 'RISK  github default workflow token') 'fork workflows and a write token are risks'
+
+    # ---- the repository's visibility is the record's (#5111) ---------------
+    $recNow = Get-Content (Join-Path $repo 'records\runner-isolation.json') -Raw | ConvertFrom-Json
+    T ([string]$recNow.repository.visibility -eq 'public' -and [string]$recNow.repository.about -match '#3721') 'the record expects this repository public, as it is since 30 Oct 2026 (#3721)'
+    $x = Run (Facts) $wfOk
+    T ($x.Out -match 'RISK  github visibility: expected public \(records\\runner-isolation\.json repository\), found private') 'a private repository is the risk now, against the record'
+    $x = Run (Now) $wfOk
+    T ($x.Out -notmatch 'RISK  github visibility' -and $x.Report -match '\| github \| visibility \| public [^\n]*\| public \| ok \|') '  and a public one is ok'
+
 
     # ---- what was not collected is a risk, never fine (#4286) --------------
     $e = Facts; $e.runner.runners = @()
@@ -222,7 +268,7 @@ try {
     $r2 = Get-Content (Join-Path $repo 'records\runner-isolation.json') -Raw | ConvertFrom-Json
     $r2.intentional = @([pscustomobject]@{ area = 'network'; item = 'thornswood-runner outbound'; why = 'stand-in reason' })
     $rp2 = Join-Path $scratch 'rec.json'; $r2 | ConvertTo-Json -Depth 6 | Set-Content $rp2 -Encoding utf8
-    $c = Facts; $c.runner.runners[0].firewallRules = 0
+    $c = Now; $c.runner.runners[0].firewallRules = 0
     $fp = Join-Path $scratch 'f2.json'; $c | ConvertTo-Json -Depth 8 | Set-Content $fp -Encoding utf8
     $o = & $boxPs -NoProfile -ExecutionPolicy Bypass -File $check -Facts $fp -Record $rp2 -Workflows $wfOk -Strict 2>&1 | Out-String
     T ($LASTEXITCODE -eq 0 -and $o -match 'intentional: stand-in reason') 'a risk listed as intentional is classed so, with its reason'

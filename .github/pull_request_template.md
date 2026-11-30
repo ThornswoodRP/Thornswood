@@ -5,8 +5,10 @@ leave it as it is. CONTRIBUTING.md says how a change gets here. -->
 ## What changed
 
 <!-- What a person will notice, in plain words, and why. If it fixes a problem, say
-what caused it and how you found that out: a log line, a file, the steps. One
-change per pull request. -->
+what caused it and how you found that out: a log line, a file, the steps. If it
+fixes something that used to work, name the last build where it worked, the
+first where it did not, and the change between them that broke it. One change
+per pull request. -->
 
 ## How you checked it
 
@@ -95,4 +97,5 @@ in that table, the one copy of them. They all run in the same sitting. -->
 - [ ] It says what the cause was. No band-aids: nothing that notices the damage and undoes it, no retry that hopes a race comes out right, no layer over an earlier band-aid (docs/guide/rules.md, "Fix the cause, no band-aids").
 - [ ] If it edits Shell.cs, Checks.cs, Keep.cs, Hold.cs, Updater.cs or Publish-Update.ps1 in a way that blocks others' work, a line went in #dev-coordination about it first, as docs/guide/how-work-moves.md, "Signing, the build check, and the six shared files", says. No line anywhere for opening or merging the pull request itself.
 - [ ] If it changes anything in the settled design (docs/guide/settled-design.md), the team agreed it in #staff-updates first.
+- [ ] If it fixes something that used to work, it names the last build where it worked, the first where it did not and the change that broke it, and it carries a harness that fails on that first bad build (docs/guide/rules.md, "Fix the cause, no band-aids").
 - [ ] Anything it found or left unfinished is on the board (GitHub Issues).

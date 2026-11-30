@@ -10,6 +10,16 @@ const load=name=>require('../../game/data/'+name+'.json'),copy=value=>JSON.parse
 const doc=load('merchant-ranked-quests'),source={legacy:load('merchant-quests').quests,roster:load('merchant-roster').merchants,
  roles:load('merchant-role-tables'),gates,recipes:load('recipes').recipes,harvests:load('harvests').harvests,ores:load('ores').ores,
  published:Object.fromEntries(load('merchant-quest-activation').commissions.map(pin=>[pin.id,pin.sha256]))};
+// A published job whose recipe is cut is refused, pinned or not: nothing keeps
+// one only to finish promises accepted before the wipe (#7488).
+{
+ const row=doc.quests.find(row=>row.goods.some(good=>good.recipe));
+ const reference=row.goods.find(good=>good.recipe).recipe.reference;
+ const cut={...copy(source),gates};
+ cut.recipes[reference].book='cut';
+ assert.ok(Object.hasOwn(cut.published,row.id),'the job checked is a published one');
+ assert.throws(()=>validateRankedQuests(doc,cut),/source evidence/,'a published job with a cut recipe is refused');
+}
 assert.equal(validateRankedQuests(doc,source).length,231);
 for(const defect of ['source','quantity','price','merchant','tier','duplicate','half-source','missing-part','difficulty','held','gate','school','class-half','public-proof','other-logistics','lower-producer','lower-recipe','copied-logistics','non-tailor-batches']) {
  const broken=copy(doc),sources={...copy(source),gates};

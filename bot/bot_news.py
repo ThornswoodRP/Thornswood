@@ -21,7 +21,7 @@ from bot_base import CONTEXT, DATA_DIR, HERE
 from bot_core import SITE, _int_env, _state_read, _state_write, client, log
 from bot_task_text import strip_footer
 from bot_notices import _github_time
-from bot_pings import NEWS_PING_ROLE, ping_role
+from bot_pings import UPDATES_PING_ROLE, ping_role
 from bot_github import GITHUB_API, KNOWN_REPO, _github_get, pass_failure
 
 
@@ -32,8 +32,9 @@ from bot_github import GITHUB_API, KNOWN_REPO, _github_get, pass_failure
 # only SYSTEM, Administrators and this bot's account read. Each pass reads
 # them and posts each tag not said yet: a dev release (every merge, to Dev,
 # Site or Discord bot) in #staff-news, by the id in
-# dev-channel.txt, and a main release in #news, by the id in news-channel.txt
-# (by id and never by name: there are two channels called news). One post a
+# dev-channel.txt, and a main release in #updates, by the id in
+# news-channel.txt (by id and never by name). #updates was #news until
+# Patrick renamed it on 28 Nov 2026; the id, and the file, stayed. One post a
 # tag, however many environments it reached, written down in news-said.json.
 # Every release is posted (Patrick, 9 Nov: "still make an announcement"), so
 # the numbers in the channel never jump. One whose notes are empty, or the line
@@ -127,7 +128,7 @@ def news_plan(docs, state, now):
 # the site (and docs or tests) goes live on its merge, not to dev: its note
 # is kept out of the build Release's notes (scripts/release/
 # Collect-ReleaseNotes.ps1, by scripts/release/main-server-paths.json) and
-# posted here in #news, where main updates go, labelled Main Server (Patrick,
+# posted here in #updates, where main updates go, labelled Main Server (Patrick,
 # 12 Nov: "Those are live and not dev and should be put where main updates
 # go", "It should be labeled Main Server").
 AREAS = (
@@ -317,7 +318,7 @@ def news_post_parts(channel, doc, areas=None):
 
 
 def main_server_parts(note, areas, at=None):
-    """A Main Server change's post in #news: its headline, its lines, and
+    """A Main Server change's post in #updates: its headline, its lines, and
        the footer "Main Server · Discord"."""
     head, details = note
     image, details = _news_picture_lines(details)
@@ -390,7 +391,7 @@ async def news_once(state, docs, send, save, now=None, about=None):
 
     about(tag), when given, is release_about's answer for a tag, or None when
     GitHub could not say: the dev post's footer names the areas from it, and
-    each Main Server change it names is posted in #news once (said['live-pr']
+    each Main Server change it names is posted in #updates once (said['live-pr']
     by pull request), a tag written down in said['live'] when all of them
     are. A tag GitHub could not say is tried again next pass.
     """
@@ -468,7 +469,7 @@ async def _news_picture_ready(image):
 
 async def _news_send(channel, parts, said_once):
     cid = DEV_NEWS_ID if channel == 'dev' else MAIN_NEWS_ID
-    where = '#staff-news' if channel == 'dev' else '#news'
+    where = '#staff-news' if channel == 'dev' else '#updates'
     ch = client.get_channel(cid) if cid else None
     if ch is None:
         if channel not in said_once:
@@ -504,12 +505,12 @@ async def _news_send(channel, parts, said_once):
         e.add_field(name='Screenshot', value=caption + '\n[Open full screenshot](' + parts['image']['url'] + ')', inline=False)
     if parts.get('at'):
         e.timestamp = datetime.datetime.fromtimestamp(parts['at'], datetime.timezone.utc)
-    # A post pings News Pings, the role its button in #welcome promises
-    # (bot_pings.py); nothing pinged it before 12 Nov 2026. #staff-news, the
-    # staff side of #news, pings it too, so staff who took the role hear of
+    # A post pings Updates Pings (News Pings until 28 Nov 2026), the role its
+    # button in #welcome promises (bot_pings.py); nothing pinged it before
+    # 12 Nov 2026. #staff-news, the staff side of #updates, pings it too, so staff who took the role hear of
     # a dev release the way everybody hears of a main one (Patrick, 15 Nov
     # 2026). Only staff see #staff-news, so only staff are pinged there.
-    role = ping_role(getattr(ch, 'guild', None), NEWS_PING_ROLE)
+    role = ping_role(getattr(ch, 'guild', None), UPDATES_PING_ROLE)
     try:
         msg = await ch.send(content=role.mention if role else None, embed=e,
                             allowed_mentions=discord.AllowedMentions(
