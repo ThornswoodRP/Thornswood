@@ -160,6 +160,8 @@ function slots(order) {
     files     { 'private/property.json': object or text } written before boot
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
+    tables    { NAME: value } gamemode tables this world holds in place of the
+              build's, as FIRE_SPOTS for the fires a harness stands people at
 */
 function world(opts) {
   opts = opts || {};
@@ -193,6 +195,9 @@ function world(opts) {
     one beside the gamemode it runs.
   */
   fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  for (const t in (opts.tables || {})) {
+    require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
+  }
   process.chdir(dir);
 
   const SLOTS = slots(opts.loadOrder || readLoadOrder());

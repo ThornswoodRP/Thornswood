@@ -6,7 +6,7 @@
   where the launcher is packed (merge-release.yml).
 
   THE LAUNCHER (#4823, #4825). Avalonia on .NET 10, compiled to native code
-  and self-contained (Patrick, 27 Oct 2026, docs/studies/launcher-stack):
+  and self-contained (Patrick, 27 Oct 2026, docs/studies/launcher-stack.md):
       dotnet publish launcher\app\Thornswood.csproj -c Release -r win-x64
                      -p:PublishAot=true -p:Version=<number>
   into -OutDir. That needs the .NET 10 SDK and, for the native step, the

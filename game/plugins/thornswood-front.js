@@ -839,12 +839,6 @@
   setMenuPhase(0);
   let menuAt = 0;
   const loadedAt = Date.now();
-  // The scroll setting as it stood when this start began, read once below.
-  // Not moved by the tick box on either screen: that box is about the next
-  // start, and the wait this session was decided before anybody saw it.
-  let menuIntroOff = false;
-  let menuWent = false;     // Continue was pressed on the scroll
-  let menuStayAt = 0;
   let menuFgAt = 0;
   let menuFgWas = null;
   // Back at the choice after being moved out for being idle (#1142):
@@ -1142,10 +1136,6 @@
       // 100 ms, was 600 (Djinn, 25 September: the still before the loop was up too long).
       if (now - loadedAt < 100) { return; }
       if (!menuAgain && chosenOnDisk()) { setMenuPhase(9); log('menu: a choice is already on disk for this session'); return; }
-      // Read once, here, because menuWatch below needs it on every tick and
-      // the page is not always the one that told us (menuWhere only reads it
-      // when the page came up without the choice already drawn).
-      menuIntroOff = readText(INTRO_FILE).trim() === 'off';
       try {
         sp.browser.setVisible(true);
         sp.browser.setFocused(true);
@@ -1189,9 +1179,7 @@
           if (!menuGaveUp) {
             menuGaveUp = true;
             log('menu: the page went silent three times; leaving it.',
-                menuIntroOff
-                  ? 'The scroll is switched off for this person, so the client falls back to the last character after three minutes.'
-                  : 'The scroll is on, so menuWatch goes on telling the client to wait and nothing falls back.');
+                'The client logs in only as a character picked, so the game stays at the menu.');
           }
         } else {
           menuReloads++;
@@ -1413,9 +1401,6 @@
     LINE_EVERY_MS is only how a menu asks again after the relay restarts. The
     choice file is written at once, because that is what makes the launcher
     fetch the token and the pass for this character.
-
-    The client is told 'stay' while this waits, so its three minute fallback
-    never logs in as the last character played in the middle of the line.
   */
   const LINE_PASS_FILE = 'Data/Platform/thornswood-pass.txt';
   const LINE_ASK_MS = 5000;
@@ -1436,7 +1421,6 @@
   let lineSince = 0;
   let lineTickAt = 0;
   let lineSaidAt = 0;
-  let lineStayAt = 0;
   let linePassAt = 0;
   let linePassSent = '';
   let lineToken = '';
@@ -1491,7 +1475,7 @@
   function lineStart(id, o) {
     lineId = id;
     lineSince = Date.now();
-    lineTickAt = 0; lineSaidAt = 0; lineStayAt = 0; linePassAt = 0;
+    lineTickAt = 0; lineSaidAt = 0; linePassAt = 0;
     linePassSent = ''; lineToken = ''; lineTokenAt = 0; lineToldLauncher = false; lineAskedAt = 0;
     PROFILE = id;
     try { require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n'); }
@@ -1532,11 +1516,6 @@
     }
     if (!lineId || now - lineTickAt < 1000) { return; }
     lineTickAt = now;
-
-    if (now - lineStayAt >= 10000) {
-      lineStayAt = now;
-      T.js('try{window.skyrimPlatform.sendMessage("thornswood","stay");}catch(e){}');
-    }
 
     // The relay needs this character's own voice join token, which the
     // launcher mints when asked (#1322).
@@ -2040,8 +2019,7 @@
   function choiceUp() { return menuPhase === 1 || menuPhase === 2; }
 
   /*
-    TWO THINGS THE CHOICE PAGE CANNOT DO FOR ITSELF, every tick that it is up.
-
+    WHAT THE CHOICE PAGE CANNOT DO FOR ITSELF, every tick that it is up:
     WHICH WINDOW THE KEYS ARE GOING TO. Djinn, 25 September: the sealed scroll
     opened at 16:23:50 with nobody at the game, because four key presses typed
     into another program reached it (thornswood-input.log for that window: fg
@@ -2057,17 +2035,6 @@
     is a Windows call and the page starts out swallowing keys anyway: the only
     thing a slower answer costs is a moment before the keys of somebody really
     at the game start working.
-
-    THE WAIT THE CLIENT IS HOLDING. With the scroll on, the page tells the
-    client ('thornswood','stay') so nobody is logged in as their last
-    character for sitting at the start screen, and ('thornswood','choosing')
-    when Continue starts the choice. Both were the page's alone, and the page
-    is the part that dies: the silence watch above reloads it three times and
-    then leaves it, and from that moment nothing said either word and the
-    three minute fallback was back without anybody being told. So this says
-    them too, on the same ten seconds, exactly the way keepSayingChoice took
-    the pick's repeat over from the page after the same lesson. A client from
-    before those words ignores both.
   */
   function menuWatch(now) {
     if (now - menuFgAt > 1000) {
@@ -2090,13 +2057,6 @@
         }
       }
     }
-
-    if (menuIntroOff) { return; }
-    if (now - menuStayAt < 10000) { return; }
-    menuStayAt = now;
-    T.js('try{window.skyrimPlatform.sendMessage("thornswood","stay");' +
-         (menuWent ? 'window.skyrimPlatform.sendMessage("thornswood","choosing");' : '') +
-         '}catch(e){}');
   }
 
   /*
@@ -2126,10 +2086,14 @@
     too long causes you to lose your cursor, pressing F6 doesn't work, and you
     have to esc to quit".
 
-    Too long is three minutes. Our fork of skymp5-client waits at the menu for
-    the page's pick and, after menuChoiceFallbackMs (180000, authService.ts),
-    logs in as the settings' profileId, the last character played. The world
-    then loads under a choice nobody made. menuChose never ran, so the page
+    Too long was three minutes: the fork's skymp5-client used to log in as
+    the settings' profileId, the last character played, after three minutes
+    with no pick. It no longer does (#7687): that login never had a join pass,
+    because the launcher fetches one only for a character picked here, so the
+    server dropped it 180 s later. The client now logs in only as the
+    character picked. What still brings the world up under a choice nobody
+    made is a save something else loaded, which __thornswoodUncausedLoad
+    counts. Then menuChose never ran, so the page
     was never acked and never hid itself, and the list the launcher wrote was
     still on disk. The update tick then did what it always does when the
     world is up: stopped this block, dropped focus and reloaded the page, and
@@ -2147,20 +2111,21 @@
 
     So the page goes the way a pick takes it: the claim is let go, the page
     is told to close, and the list is removed so the reload in the world
-    cannot bring it back. The person is in the world as the character the
-    client chose for them, with their keyboard.
+    cannot bring it back, and the log says so with the uncaused load count,
+    because a world nobody picked is a fault to find.
   */
   function menuGone() {
     T.claimFocus('select', false);
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.close();}catch(e){}');
     try { require('fs').unlinkSync('Data/Platform/UI/thornswood-characters.js'); } catch (e) { }
-    // The uncaused load count tells the client's three minute fallback apart
-    // from a save something else loaded, which is a different fault.
+    // The client logs in only as a character picked here, so a world with
+    // nothing picked came from a load: the uncaused count says whether a
+    // save something else loaded is it.
     let uncaused = '?';
     try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
     log('menu: the world loaded with the choice still up and nothing picked here',
-        '(the client logs in as the last character, profile ' + PROFILE + ', after three minutes',
-        'without a pick; uncausedLoads=' + uncaused + '; the scroll was ' + (menuIntroOff ? 'off for this person, which is when that fallback is meant to happen' : 'ON, so this should not have happened: the client took no notice of stay') + ').',
+        '(profile ' + PROFILE + '; uncausedLoads=' + uncaused + '; the client logs in only as a',
+        'character picked, so something else loaded the world).',
         'Taking the choice down so it does not sit over the world with no cursor');
   }
 
@@ -3453,12 +3418,12 @@
     try { id = ref.getFormID(); } catch (err) { }
 
     /*
-      WHAT THE DOOR WAS DOING (#7029, #6475). The same property doors come
-      back here as opened every few seconds with nobody near them, and a
-      doorway was seen standing half open. The door's open state (1 open,
+      WHAT THE DOOR WAS DOING (#7029, #6475): its open state (1 open,
       2 opening, 3 closed, 4 closing), its lock level and whether property
-      holds it shut here say which: a lock that does not take, or a door the
-      lock script locks while it stands open.
+      holds it shut here. This line is what found the hand-back loop: twelve
+      doors, all closed, reported twice a heartbeat because the lock script
+      locked each way in and then unlocked its way out, which in the game is
+      the same lock (property.ts, ONE LOCK FOR BOTH HALVES).
     */
     let doing = '';
     if (type === 29) {
@@ -10347,26 +10312,6 @@
       try { require('fs').writeFileSync(INTRO_FILE, what.slice(13) + '\n'); }
       catch (e) { log('menu: could not write the scroll setting:', e); }
       log('menu: the scroll at the start is now', what.slice(13));
-      // menuIntroOff is deliberately left where it was. That flag decides
-      // whether this start waits for ever or falls back after three minutes,
-      // and this tick box is about the next start. Somebody who ticks "Show
-      // the sealed scroll next time" on the slots still has the three minutes
-      // they had a moment ago, which is what they came in under.
-      menuBeatAt = Date.now();
-      return;
-    }
-    /*
-      Continue was pressed on the scroll, so the choice starts now and the
-      client's three minutes start with it. The page says this word to the
-      client itself; it is repeated from here as well, because the page is the
-      part that dies. See menuWatch.
-    */
-    if (what === 'select:choosing') {
-      if (!menuWent) {
-        menuWent = true;
-        log('menu: Continue was pressed, so the three minutes to choose start now');
-      }
-      menuStayAt = 0;
       menuBeatAt = Date.now();
       return;
     }

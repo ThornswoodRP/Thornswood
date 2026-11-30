@@ -299,7 +299,7 @@ assert.ok(gm.indexOf('noteKill(killerId, actorId)') >= 0, 'a death can count for
 assert.equal(box.touches(), 0);
 
 // The production quest rank adapter must not invoke the character reader
-// that migrates on a missing or failed read. Compile those actual functions;
+// that writes a fresh character on a missing or failed read. Compile those actual functions;
 // only their native storage and presentation dependencies are controlled.
 const characterBlock = gm.slice(gm.indexOf('// ==== thornswood character ===='), gm.indexOf('// ==== end thornswood character ===='));
 assert.ok(characterBlock.length > 0, 'production character block envelope');
@@ -343,7 +343,7 @@ for (const sample of ['throw', undefined, null, [], {}, {v: 2, ranks: {miner: 'm
   rankContext.globalThis = rankContext;
   vm.createContext(rankContext);
   vm.runInContext(productionFunction('readState', 'actorId') + '\n' +
-    productionFunction('migrate', 'actorId, preview') + '\n' + productionFunction('stateOf', 'actorId'), rankContext);
+    productionFunction('fresh', 'actorId, preview') + '\n' + productionFunction('stateOf', 'actorId'), rankContext);
   rankContext.__thornswoodCharacter = {
     PROPERTY: 'thornswoodCharacter',
     rankOf: vm.runInContext('(' + characterRank[1] + ')', rankContext)
@@ -353,7 +353,7 @@ for (const sample of ['throw', undefined, null, [], {}, {v: 2, ranks: {miner: 'm
   const readRank = vm.runInContext('(' + rankAdapter + ')', rankContext);
   const gate = vm.runInContext('({classKey:"miner",rank:"novice"})', rankContext);
   const qualified = rules.allows(gate, readRank(91));
-  assert.equal(writes.length, 0, 'quest eligibility never migrates or writes progression on a read');
+  assert.equal(writes.length, 0, 'quest eligibility never writes progression on a read');
   const expected = !!(sample && sample.v === 1 && sample.cls==='miner' && sample.ranks && ['master', 'novice'].includes(sample.ranks.miner));
   assert.equal(qualified, expected, 'only canonical saved rank entries and chosen class qualify');
 }

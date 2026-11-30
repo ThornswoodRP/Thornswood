@@ -287,8 +287,7 @@ function noteCameIn(actorId, pressedDesc) {
 function ensureProperties() {
   try {
     // Seen by its owner, the same as the character property the K panel
-    // reads: an old trade left here by migrate() is still on their screen
-    // (issue #509). Neighbours see nothing. makeProperty cannot change a
+    // reads (issue #509). Neighbours see nothing. makeProperty cannot change a
     // property already made, so this takes a real restart, not a hot reload.
     mp.makeProperty(CHARGEN_PROPERTY, {
       isVisibleByOwner: true,

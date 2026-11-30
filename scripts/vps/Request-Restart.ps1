@@ -1,8 +1,9 @@
 <#
   Request-Restart.ps1
 
-  Tells the live server to warn everybody and then clear them out, without
-  needing to be standing in the world to type /restart.
+  Tells the live server to warn everybody of an update, a blink or a restart
+  (only a restart clears them out), without needing to be standing in the
+  world to type /restart.
 
   Drops a small json file into the server's data folder over ssh. The gamemode
   checks for it every tick and a half, acts on it, and deletes it, so a file
@@ -34,7 +35,8 @@
              everything carries on. Nobody is disconnected. This is what a
              server build push actually is.
     update   a pack has been published, so everyone has to quit to the
-             launcher to pick it up. Ends with a kick.
+             launcher to pick it up. Nobody is disconnected: it is a word in
+             chat, and the launcher closes the game itself.
     restart  the server itself is going down for longer. Ends with a kick.
 
   DISCORD (#5784). notice and restart stop the server, so they are said in
@@ -151,7 +153,8 @@ Write-Host "  server told: $what" -ForegroundColor Green
 
 # The kick is only half of it, and the missing half is not obvious from here.
 #
-# 'update' and 'restart' both end in everybody being disconnected. A kick with
+# Only 'restart' ends in everybody being disconnected; 'update' and 'notice'
+# disconnect nobody (gamemode.js returns for them before the kick). A kick with
 # no process restart behind it leaves the kicked character in a state where the
 # reconnecting client is never sent the world: they come back to an empty
 # Skyrim with no NPCs in it, and they stay that way until the process is

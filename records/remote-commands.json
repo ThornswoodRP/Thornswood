@@ -2069,7 +2069,7 @@
                       "script":  "scripts/vps/Check-Site.ps1",
                       "scope":  "Remote",
                       "via":  "Invoke-ThornswoodRemote",
-                      "anchor":  "try { return (Invoke-ThornswoodRemote -Target \"$User@$Vps\" -SshArgs $ssh -Script $script) }",
+                      "anchor":  "function Remote($script) { return (Invoke-ThornswoodRemote -Target \"$User@$Vps\" -SshArgs $ssh -Script $script) }",
                       "does":  "sends a script or file for its caller",
                       "class":  "transport",
                       "reason":  "carries what its caller hands it; each caller is mapped"
@@ -2078,7 +2078,7 @@
                       "script":  "scripts/vps/Check-Site.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "Remote @\"",
+                      "anchor":  "try { $answer = @(Remote $farText) }",
                       "does":  "runs a node probe from TEMP",
                       "class":  "read-status",
                       "reason":  "writes only its own temp file"
@@ -2928,24 +2928,6 @@
                       "does":  "uploads world.ps1, which the nightly backup reads a world in MongoDB with (#6237)",
                       "class":  "admin",
                       "reason":  "script a SYSTEM task runs"
-                  },
-                  {
-                      "script":  "scripts/ops/Move-World.ps1",
-                      "scope":  "\u003ctop\u003e",
-                      "via":  "Invoke-ThornswoodRemote",
-                      "anchor":  "Head \u0027What a move would do (nothing changes)\u0027",
-                      "does":  "says what a move of a server\u0027s world into MongoDB would do, and changes nothing (#6237)",
-                      "class":  "read-status",
-                      "reason":  "reads files, settings, logs or status only"
-                  },
-                  {
-                      "script":  "scripts/ops/Move-World.ps1",
-                      "scope":  "\u003ctop\u003e",
-                      "via":  "Invoke-ThornswoodRemote",
-                      "anchor":  "Head \u0027Moving\u0027",
-                      "does":  "stops a server, moves its world into its MongoDB database with the engine\u0027s checked move, rewrites its settings and starts it (#6237)",
-                      "class":  "admin",
-                      "reason":  "stops and starts a server and rewrites its settings, outside the deploy stages"
                   }
               ]
 }

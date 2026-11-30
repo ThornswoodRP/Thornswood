@@ -13,7 +13,7 @@
       their own restart, remove and service blocks, Install-Bot.ps1 in front
       of Bot-Service.ps1 wherever it sends that. Install-Bridge.ps1 and
       Install-AdminService.ps1 read it and put it in front of their swap and
-      stop. Reset-Character.ps1, Reset-Npcs.ps1 and Move-World.ps1 read it and
+      stop. Reset-Character.ps1 and Reset-Npcs.ps1 read it and
       join it into the script they run on the box. SiteRestart.ps1 reads it
       and sends the part that stops a process and waits for it to exit, in
       front of the site restart Set-Turnstile.ps1, Rotate-ServerPassword.ps1

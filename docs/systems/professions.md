@@ -203,7 +203,7 @@ are made by whoever the bench opens for.
 | --- | --- |
 | Oven | Hearthcook or Confectioner, from novice |
 | Cookpot | Hearthcook or Confectioner, from novice |
-| Grain mill | Hearthcook or Confectioner, from novice |
+| Grain mill | Hearthcook, at advanced |
 | Charcoal kiln | Charburner or Woodwright, from novice |
 | Alchemy lab | Blightbrewer or Physicker, from novice |
 | Arcane enchanter | Bladebinder or Wardweaver, from novice |
