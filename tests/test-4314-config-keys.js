@@ -5,14 +5,14 @@
       node tests/test-4314-config-keys.js
 
   #4314. launcher/app/ARCHITECTURE.md's Config section named only some of
-  config.json's keys, and config.example.json was not Config.cs's defaults.
+  config.json's keys, and launcher/config.example.json was not Config.cs's defaults.
   Both have since been brought to Config.cs, but the table said Settings has
   a checkbox for AutoJoin, which has none: Shell.cs sets a false back to true
   at every start. This holds the table and the example to Config.cs:
 
     A  every key Config.cs writes to config.json has a row, and no row names a
        key Config.cs does not have; the count in words is the row count;
-    B  config.example.json has the same keys, each at its Config.cs default
+    B  launcher/config.example.json has the same keys, each at its Config.cs default
        where Config.cs gives one plainly;
     C  a row that says Settings sets a key names a key the launcher writes
        outside Config.cs, and AutoJoin's row says Settings does not;
@@ -56,9 +56,9 @@ yes('A  no row names a key Config.cs lacks', extra.length === 0, extra.join(', '
 yes('A  the table says how many there are (' + inWords(names.length) + ')', doc.includes('The ' + inWords(names.length) + ' keys in `config.json`'));
 
 // ---- B ----------------------------------------------------------------------
-const ex = JSON.parse(read('config.example.json'));
+const ex = JSON.parse(read('launcher/config.example.json'));
 const exKeys = Object.keys(ex);
-yes('B  config.example.json has the same keys as Config.cs',
+yes('B  launcher/config.example.json has the same keys as Config.cs',
   exKeys.length === names.length && names.every((k) => k in ex), names.filter((k) => !(k in ex)).concat(exKeys.filter((k) => !(k in keys))).join(', '));
 const off = names.filter((k) => {
   const d = keys[k];
