@@ -915,7 +915,7 @@ update check then takes that channel's package from GitHub, the launcher and
 the game files it carries, up or down, and restarts into it. The same
 `Profile` and `Game` serve both. Until #5608 the dev build was a second copy
 in `<Root>-DevBuild`, which read the dev update feed; `IsOldCopy` tells such
-a copy, which has no update source now, and `RemoveSelf` and `Remove` take it
+a copy, which has no update source now, and `RemoveSelf`, from its own Settings, takes it
 away.
 
 **Smaller pieces.** Stats.cs (`Profile\stats.txt`), Leaks.cs (the shipped sign
