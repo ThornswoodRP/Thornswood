@@ -122,7 +122,6 @@ refs[CAVE_CHEST] = { baseDesc: CHEST_BASE, worldOrCellDesc: CAVE, pos: [100, 0, 
 refs[SET_DOWN] = { baseDesc: CHEST_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
 refs[ROCK] = { baseDesc: ROCK_BASE, worldOrCellDesc: INN, pos: [100, 0, 0] };
 const told = [];
-const staffLog = [];
 const farm = { held: { [ALICE.pid]: true }, saves: true };
 function makeMp() {
   return {
