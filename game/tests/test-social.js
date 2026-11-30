@@ -159,11 +159,16 @@ if (social && trade) {
 
     const mine = w.near(A);
     yes('somebody standing next to you is near', !!mine[B.toString(16)]);
-    yes('and is named, so the prompt can say who it is', mine[B.toString(16)].n === 'Sera');
+    // #7476: a name shows as Stranger until you are friends.
+    yes('and is called Stranger, since you are not friends', mine[B.toString(16)].n === 'Stranger');
     yes('somebody across the hold is not', !mine[C.toString(16)]);
     yes('somebody through a door is not, whatever the coordinates say',
         !mine[D.toString(16)]);
     yes('and you are not near yourself', !mine[A.toString(16)]);
+    w.soc.befriend(A, B);
+    w.soc.nearTick();
+    yes('once you are friends the prompt says their name', w.near(A)[B.toString(16)].n === 'Sera');
+    yes('and they see yours', w.near(B)[A.toString(16)].n === 'Bjorn');
 
     /*
       THE OTHER HALF OF THE LOOP, in the plugin. The server can publish a
@@ -207,6 +212,8 @@ if (social && trade) {
         !w.near(A)[NEW.toString(16)]);
 
     w.store[NEW].appearance = { name: '' };
+    // A friend, so the row says the name they have (#7476).
+    w.soc.addFriend(A, NEW);
     w.soc.nearTick();
     const row = w.near(A)[NEW.toString(16)];
     yes('once an appearance object is stored they are near, even with a blank name',
@@ -646,7 +653,7 @@ if (social && trade) {
     const A = w.person(0xff000003, 'First', 701), B = w.person(0xff000004, 'Second', 702);
     command(w, A, '/friend ff000004');
     yes('D2: the friend command reaches the target and acknowledges the sender',
-      !!w.soc.standingOffer(702) && w.lines(A).some(s => /Asked Second/.test(s)));
+      !!w.soc.standingOffer(702) && w.lines(A).some(s => /Asked a stranger/.test(s)));
     command(w, B, '/yes');
     yes('D2: accepting the request updates both friends lists',
       w.soc.isFriend(A, 702) && w.soc.isFriend(B, 701));
@@ -674,7 +681,7 @@ if (social && trade) {
     const newPage={thornswoodTrade:{setData(v){received=v;}}};
     command(w,A,'/trade refresh');
     deliver(w,'thornswoodTrade',A,newPage,state);
-    yes('D6: a fresh browser receives the current trade after ready even in the same millisecond', !!received&&received.open===true&&received.them==='Second'&&received.at>before);
+    yes('D6: a fresh browser receives the current trade after ready even in the same millisecond', !!received&&received.open===true&&received.them==='Stranger'&&received.at>before);
     yes('D6: refreshing a trade changes only the requesting owner view', w.store[B].thornswoodTrade.at===otherBefore);
     command(w,A,'/trade cancel');
     command(w,A,'/trade refresh');
@@ -694,7 +701,7 @@ if (social && trade) {
     api.dispatch({profileId:701,actorId:B,name:'Second',text:'/friend ff000004',proven:false});
     yes('D4: an unproven social request produces neither an offer nor a reply under a claimed profile', !w.soc.standingOffer(702)&&w.said.length===0);
     api.dispatch({profileId:701,actorId:B,name:'Second',text:'/friend ff000004',proven:true});
-    yes('D4: a proven request uses the connected profile rather than a supplied actor or name', w.soc.standingOffer(702).from===701&&w.lines(A).some(x=>/Asked Second/.test(x)));
+    yes('D4: a proven request uses the connected profile rather than a supplied actor or name', w.soc.standingOffer(702).from===701&&w.lines(A).some(x=>/Asked a stranger/.test(x)));
     api.dispatch({profileId:702,text:'/yes',proven:true});
     yes('D4: acceptance through dispatch updates the two authenticated characters', w.soc.isFriend(A,702)&&w.soc.isFriend(B,701));
     api.dispatch({profileId:701,text:'/party refresh',proven:true});
@@ -733,7 +740,7 @@ if (social && trade) {
     'function gamePromptSaid() { return ""; } ' + FRONT.slice(start,end+8) + '; return function(fn){ fn(); return lookingAt; };');
   const next = run(sp, (label, fn) => fn, client, () => client.thornswoodNear, row => { prompt=row; }, () => {});
   target = next(update);
-  yes('D3: a differently mapped client actor arms the prompt with its server ID', target === 'ff000004' && !!prompt && prompt.n === 'Second');
+  yes('D3: a differently mapped client actor arms the prompt with its server ID', target === 'ff000004' && !!prompt && prompt.n === 'Stranger');
   const va=FRONT.indexOf('  function lookVerb(cmd) {'), vb=FRONT.indexOf('\n  }',va);
   const scripts=[], lines=[], notices=[];
   const page={ thornswoodNet: { say(line, how) { lines.push({line,quiet:!!(how&&how.quiet)}); return true; } },

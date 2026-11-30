@@ -12244,6 +12244,15 @@ log('gamemode loaded:',
     } catch (e) { return ''; }
   }
 
+  /* Whose names somebody knows, by profile (#7476): the social block's
+     knownOf, read at tick time for the same reason as partyFor. */
+  function knowsFor(profileId) {
+    try {
+      var soc = globalThis.__thornswoodSocial;
+      return (soc && soc.knownOf) ? soc.knownOf(profileId) : [];
+    } catch (e) { return []; }
+  }
+
   // Stored and cleared like the chargen timers, so a hot reload replaces
   // this feed rather than adding a second one that never stops.
   if (globalThis.__thornswoodVoiceFeed) {
@@ -12291,7 +12300,11 @@ log('gamemode loaded:',
             // should stop at.
             cell: String(mp.get(id, 'worldOrCellDesc') || ''),
             name: known.name,
-            party: partyFor(pid)
+            party: partyFor(pid),
+            // The profiles whose names this person knows (#7476): their
+            // friends in the world. The voice service tells them those names
+            // in the chat, and Stranger for everybody else.
+            knows: knowsFor(pid)
           });
         } catch (e) { }
       }
@@ -41021,7 +41034,8 @@ return module.exports;
     if (them === actorId) { return 'That is you.'; }
     var ms = stateOf(actorId);
     var ls = stateOf(them);
-    var name = personName(them);
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var name = soc.nameSeenBy(actorId, them);
     var mine = mastered(ms);
     if (!mine.length) { return 'Only a Master takes anybody on, and you are not a Master of any half or school yet.'; }
     if (!half) {
@@ -41046,7 +41060,7 @@ return module.exports;
     var pid = soc.profileOf ? soc.profileOf(them) : 0;
     var o = (soc.offers && pid) ? soc.offers[pid] : null;
     if (o) { o.master = actorId; o.half = half; }
-    var me = personName(actorId);
+    var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
       ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
         'It costs nothing and it is not one of your two outside trades.'
@@ -49134,7 +49148,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
             if (booksNo) { booksNo.decline(mine); }
           }
           toProfile(profileId, 'You turned ' + o.fromName + ' down.');
-          if (themActor) { say(themActor, soc.nameOfPerson(actorId) + ' said no.'); }
+          if (themActor) { say(themActor, soc.nameInLine(themActor, actorId, true) + ' said no.'); }
           return true;
         }
         /* A book invite stands for 45 seconds even if the person who asked
@@ -49145,7 +49159,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           var joinedBook = booksYes.accept(mine, soc.nameOfPerson(actorId));
           toProfile(profileId, (joinedBook && joinedBook.text) || 'That offer has gone.');
           if (joinedBook && joinedBook.ok && themActor) {
-            say(themActor, soc.nameOfPerson(actorId) + ' joined your book.');
+            say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined your book.');
           }
           soc.push(actorId);
           return true;
@@ -49173,7 +49187,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           var joined = soc.joinParty(o.from, mine);
           if (joined) { toProfile(profileId, joined); return true; }
           toProfile(profileId, 'You joined ' + o.fromName + "'s party.");
-          say(themActor, soc.nameOfPerson(actorId) + ' joined your party.');
+          say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined your party.');
         } else if (o.kind === 'trade') {
           var tr = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodTrade;
           if (!tr || !tr.begin) { toProfile(profileId, 'Trading is not running on this server.'); return true; }
@@ -49225,7 +49239,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         var names = [];
         for (var pi = 0; pi < pp.members.length; pi++) {
           var pa = soc.actorForProfile(pp.members[pi]);
-          names.push(pa ? soc.nameOfPerson(pa) : 'somebody offline');
+          names.push(pa ? soc.nameSeenBy(actorId, pa) : 'somebody offline');
         }
         toProfile(profileId, 'Your party: ' + names.join(', ') +
                   '. ' + soc.partyNear(actorId) + ' of them here with you.');
@@ -49436,7 +49450,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       var them = found.actorId;
       if (them === actorId) { toProfile(profileId, 'That is you.'); return true; }
       var theirPid = soc.profileOf(them);
-      var theirName = soc.nameOfPerson(them);
+      // As you know them: Stranger until they are your friend (#7476).
+      var theirName = soc.nameSeenBy(actorId, them);
 
       if (word === '/friend' && soc.isFriend(actorId, theirPid)) {
         soc.dropFriend(actorId, theirPid);
@@ -49450,7 +49465,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
          check of the same thing, for an ask that left as they joined. */
       var askerParty = word === '/party' ? soc.partyOf(mine) : null;
       if (askerParty && askerParty.members.indexOf(theirPid) !== -1) {
-        toProfile(profileId, theirName + ' is already in your party.');
+        toProfile(profileId, soc.nameInLine(actorId, them, true) + ' is already in your party.');
         return true;
       }
 
@@ -49460,9 +49475,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       var asked = kind === 'friend' ? 'wants to be friends'
                 : (kind === 'party' ? 'is asking you to join their party'
                                     : 'is offering to trade');
-      say(them, soc.nameOfPerson(actorId) + ' ' + asked + '. Accept or refuse on the prompt.');
-      notify(them, soc.nameOfPerson(actorId) + ' ' + asked);
-      toProfile(profileId, 'Asked ' + theirName + '. They have ' +
+      /* A friend request is them introducing themselves, so it says their
+         name; a party invite or a trade offer from somebody you do not know
+         says a stranger (#7476, Patrick 29 Nov). */
+      var asker = kind === 'friend' ? soc.nameOfPerson(actorId) : soc.nameInLine(them, actorId, true);
+      say(them, asker + ' ' + asked + '. Accept or refuse on the prompt.');
+      notify(them, asker + ' ' + asked);
+      toProfile(profileId, 'Asked ' + soc.nameInLine(actorId, them, false) + '. They have ' +
                 Math.round(soc.SOCIAL.offerFor / 1000) + ' seconds.');
       soc.push(actorId);
       soc.push(them);
@@ -60120,14 +60139,15 @@ module.exports = {
       if (!found.actorId) { return found.why; }
       var them = found.actorId;
       if (them === actorId) { return 'That is you. Dye my hair on the Hair dye page of K is for your own.'; }
-      var name = soc.nameOfPerson(them);
+      // Each as the other knows them: Stranger until they are friends (#7476).
+      var name = soc.nameSeenBy(actorId, them);
       if (!within(actorId, them)) { return 'Stand closer to ' + name + ' to dye their hair.'; }
       var refused = soc.offer('dye', actorId, them, dye.name);
       if (refused) { return refused; }
       var pid = soc.profileOf(them);
       var o = soc.offers[pid];
       if (o) { o.dye = dye.id; o.dyer = actorId; }
-      var me = soc.nameOfPerson(actorId);
+      var me = soc.nameInLine(them, actorId, true);
       try { say(them, me + ' offers to dye your hair with ' + dye.name + '. Accept or refuse on the prompt.'); } catch (e) { }
       try { notify(them, me + ' offers to dye your hair'); } catch (e2) { }
       try { soc.push(them); soc.push(actorId); } catch (e3) { }
@@ -60146,8 +60166,9 @@ module.exports = {
     if (!o || o.dyer !== dyerId) { return { them: 'That offer came from another of their characters, and it has gone.', dyer: '' }; }
     var dye = byId(o.dye);
     var soc = g.__thornswoodSocial;
-    var me = soc ? soc.nameOfPerson(actorId) : 'They';
-    var them = soc ? soc.nameOfPerson(dyerId) : 'They';
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var me = soc ? soc.nameSeenBy(dyerId, actorId) : 'They';
+    var them = soc ? soc.nameSeenBy(actorId, dyerId) : 'They';
     if (!dye) { return { them: 'That dye is not on the list any more.', dyer: '' }; }
     if (!within(actorId, dyerId)) {
       return { them: them + ' has to stand closer to dye your hair.', dyer: 'Stand closer to ' + me + ' to dye their hair.' };
@@ -62543,6 +62564,50 @@ module.exports = {
     });
   }
 
+  /*
+    ------------------------------------- WHOSE NAME YOU KNOW (#7476)
+
+    Patrick, 29 Nov 2026, in #test-findings: "have it show as stranger until
+    than, let's just use the friend system for that if you get accepted you
+    both learn each others name. If a request is sent to you it says what
+    there name is so you can tell the difference and not all requests say
+    stranger, it's like if they were to introduce themselves to you."
+
+    So a name is known when they are on your friends list, which is this
+    character's list of profiles, the same list the P panel shows: a friend
+    on another character is still the friend the list names. You always know
+    your own. Everybody else is Stranger, in every place this gamemode tells
+    one person another's name: the look prompt, the P panel, the party list
+    and its map markers, an offer, a trade, and the chat (knownOf, below,
+    goes to the voice service). A friend request is the one offer that says the
+    asker's real name (offer, below), because it is them introducing
+    themselves. The name over a head is the engine's: knownTick hands it
+    each character's set (mp.setKnownNames), and the engine tells each game
+    the name or Stranger.
+
+    Records anybody in the world could read keep the real name: a deed, an
+    office, a letter's address, a notice board, an apprenticeship on K, and
+    the staff tools.
+  */
+  var STRANGER = 'Stranger';
+
+  function knowsName(viewerActor, otherActor) {
+    if (viewerActor === otherActor) { return true; }
+    var pid = profileOf(otherActor);
+    var s = read(viewerActor);
+    return !!(pid && s && s.friends[pid]);
+  }
+
+  function nameSeenBy(viewerActor, otherActor) {
+    return knowsName(viewerActor, otherActor) ? nameOfPerson(otherActor) : STRANGER;
+  }
+
+  /* The same, inside a sentence: "a stranger" where the name would go. */
+  function nameInLine(viewerActor, otherActor, first) {
+    if (knowsName(viewerActor, otherActor)) { return nameOfPerson(otherActor); }
+    return first ? 'A stranger' : 'a stranger';
+  }
+
   function online() {
     return memo('online', function () {
       var all = [];
@@ -62708,8 +62773,9 @@ module.exports = {
         var dy = them.pos[1] - me.pos[1];
         var dz = them.pos[2] - me.pos[2];
         if ((dx * dx + dy * dy + dz * dz) > reach) { continue; }
+        // n: their name if they are your friend, Stranger if not (#7476).
         w[them.id.toString(16)] = {
-          n: them.name,
+          n: s.friends[them.pid] ? them.name : STRANGER,
           p: them.pid,
           f: s.friends[them.pid] ? 1 : 0,
           m: s.muted[them.pid] ? 1 : 0,
@@ -62829,14 +62895,15 @@ module.exports = {
           if (pid === mine) { continue; }     // your own arrow is not a marker
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
-          list.push({ a: row.a, n: row.n, p: row.p, c: row.c,
+          list.push({ a: row.a, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (row.invisible || viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
       }
 
       var sig = list.map(function (r) {
-        return r.a + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
+        // The name too: a member who becomes a friend is named from then (#7476).
+        return r.a + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);
@@ -62871,8 +62938,12 @@ module.exports = {
     var toPid = profileOf(toActor);
     if (!fromPid || !toPid) { return 'That person is not here.'; }
     if (fromPid === toPid) { return 'That is you.'; }
-    offers[toPid] = { kind: kind, from: fromPid, fromName: nameOfPerson(fromActor), at: Date.now(),
-                      about: about ? String(about) : '' };
+    // fromName is what the one asked is told: a friend request introduces
+    // the asker, and every other offer names them only if they already know
+    // them (#7476).
+    offers[toPid] = { kind: kind, from: fromPid,
+                      fromName: kind === 'friend' ? nameOfPerson(fromActor) : nameSeenBy(toActor, fromActor),
+                      at: Date.now(), about: about ? String(about) : '' };
     return '';
   }
 
@@ -62917,6 +62988,8 @@ module.exports = {
     }
     addFriend(actorId, otherActor);
     addFriend(otherActor, actorId);
+    // Both learn the other's name now, over their heads too (#7476).
+    knownPass();
     return null;
   }
 
@@ -62940,6 +63013,7 @@ module.exports = {
       }
     }
     write(actorId, s);
+    knownPass();
     return true;
   }
 
@@ -63003,6 +63077,8 @@ module.exports = {
     whose character ended comes back as the same profile on a new one.
   */
   function knownName(s, pid) {
+    // Somebody who is no friend is a stranger, here or not (#7476).
+    if (!s.friends[pid]) { return STRANGER; }
     var a = actorForProfile(pid);
     if (a) { return nameOfPerson(a); }
     var f = s.friends[pid];
@@ -63045,7 +63121,7 @@ module.exports = {
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
-    return { pid: profileOf(target.actorId), name: nameOfPerson(target.actorId), why: '' };
+    return { pid: profileOf(target.actorId), name: nameSeenBy(actorId, target.actorId), why: '' };
   }
 
   /*
@@ -63094,6 +63170,62 @@ module.exports = {
       req.end(body);
     } catch (e3) { }
   }
+
+  /*
+    WHOSE NAMES EACH GAME IS TOLD (#7476), see WHOSE NAME YOU KNOW above.
+
+    For each character in the world, the actors of the friends on their list
+    who are in the world too. The engine keeps one set per character and
+    tells their game those names and Stranger for everybody else, over the
+    head, on the crosshair and in the console. A set is written only when it
+    changed, and again after somebody goes and comes back, so a game that
+    reconnects is told its set afresh. The voice service is told the same by
+    profile, for the chat (knownOf).
+
+    Run every tick and at once when a list changes (befriend, dropFriend), so
+    an accepted request shows the names over both heads where they stand.
+  */
+  var knownWas = {};
+
+  function knownPass() {
+    var all = online();
+    var by = {};
+    var here = {};
+    for (var i = 0; i < all.length; i++) {
+      var listener = all[i];
+      here[listener] = true;
+      var s = read(listener) || fresh();
+      var ids = [];
+      var pids = [];
+      for (var j = 0; j < all.length; j++) {
+        if (all[j] === listener) { continue; }
+        var pid = profileOf(all[j]);
+        if (pid && s.friends[pid]) { ids.push(all[j]); pids.push(pid); }
+      }
+      ids.sort(function (a, b) { return a - b; });
+      pids.sort(function (a, b) { return a - b; });
+      var mine = profileOf(listener);
+      if (mine) { by[mine] = pids; }
+      var sig = ids.join(',');
+      if (knownWas[listener] === sig || !engineTellsNames) { continue; }
+      try { mp.setKnownNames(listener, ids); knownWas[listener] = sig; }
+      catch (e) { slog('could not tell the engine whose names', listener.toString(16), 'knows:', e); }
+    }
+    for (var had in knownWas) {
+      if (!Object.prototype.hasOwnProperty.call(knownWas, had)) { continue; }
+      if (!here[had]) { delete knownWas[had]; }
+    }
+    knownBy = by;
+  }
+
+  /*
+    The voice service's copy, by profile, for the chat: the voice feed sends
+    each person's row with the profiles whose names they know (knownOf), five
+    times a second with where they stand, so a voice service that restarts
+    has it again on its first feed.
+  */
+  var knownBy = {};
+  function knownOf(pid) { return knownBy[pid] || []; }
 
   // ------------------------------------------------------------ parties --
   /*
@@ -63560,7 +63692,7 @@ module.exports = {
       for (var k = 0; k < p.members.length; k++) {
         var mp2 = p.members[k];
         party.push({
-          p: mp2, name: here[mp2] || 'somebody',
+          p: mp2, name: here[mp2] ? (mp2 === mine || s.friends[mp2] ? here[mp2] : STRANGER) : 'somebody',
           leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
         });
       }
@@ -63740,6 +63872,7 @@ module.exports = {
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
     try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
+    try { knownPass(); } catch (e) { slog('known names:', e); }
     var all = online();
     // The public list can fail or omit a face still loading. Only a successful
     // raw online read retires outcomes; an unknown read is not a disconnect.
@@ -63795,6 +63928,18 @@ module.exports = {
     });
   } catch (e) { }
 
+  /*
+    Every name a stranger's game is told is Stranger, from before anybody
+    joins (#7476). The engine holds it across a reload of this file.
+  */
+  var engineTellsNames = typeof mp.setNamesKnownOnly === 'function' &&
+    typeof mp.setKnownNames === 'function';
+  if (engineTellsNames) { mp.setNamesKnownOnly(true); }
+  else {
+    slog('this engine build has no setNamesKnownOnly (#7476), so every game is still told every name',
+         'over a head; the prompt, the P panel, offers, trades and the chat say Stranger');
+  }
+
   if (g.__thornswoodSocialTimer) { try { clearInterval(g.__thornswoodSocialTimer); } catch (e) { } }
   g.__thornswoodSocialTimer = setInterval(guard('socialTick', tick), SOCIAL.nearEvery);
 
@@ -63802,6 +63947,8 @@ module.exports = {
     SOCIAL: SOCIAL,
     stateOf: stateOf, read: read, write: write, fresh: fresh,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
+    STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
+    knownPass: knownPass, knownOf: knownOf,
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, offers: offers,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
@@ -64211,6 +64358,20 @@ module.exports = {
     return 'somebody';
   }
 
+  /*
+    The name one of the two is told for the other (#7476): theirs once they
+    are friends, Stranger until then. nameOf is the real name, for the
+    server log alone.
+  */
+  function seenBy(viewer, actorId) {
+    var soc = g.__thornswoodSocial;
+    if (soc && soc.nameSeenBy) { return soc.nameSeenBy(viewer, actorId); }
+    return 'somebody';
+  }
+
+  /* A line that names somebody, written for each person it is said to. */
+  function lineFor(line, viewer) { return typeof line === 'function' ? line(viewer) : line; }
+
   function tradeOf(actorId) { return open[actorId] || null; }
 
   function other(t, actorId) { return t.a === actorId ? t.b : t.a; }
@@ -64266,8 +64427,8 @@ module.exports = {
     trades.push(t);
     push(t);
     try {
-      say(aActor, 'Trading with ' + nameOf(bActor) + '.');
-      say(bActor, 'Trading with ' + nameOf(aActor) + '.');
+      say(aActor, 'Trading with ' + seenBy(aActor, bActor) + '.');
+      say(bActor, 'Trading with ' + seenBy(bActor, aActor) + '.');
     } catch (e) { }
     return '';
   }
@@ -64291,7 +64452,7 @@ module.exports = {
     sendView(t.a, { open: false });
     sendView(t.b, { open: false });
     if (why) {
-      try { say(t.a, why); say(t.b, why); } catch (e) { }
+      try { say(t.a, lineFor(why, t.a)); say(t.b, lineFor(why, t.b)); } catch (e) { }
     }
   }
 
@@ -64605,18 +64766,18 @@ module.exports = {
     if (t.sale === actorId) {
       t.sale = 0;
       t.at = Date.now(); unconfirm(t); push(t);
-      try { say(other(t, actorId), nameOf(actorId) + ' is not buying for the company now. It is an ordinary trade.'); }
+      try { say(other(t, actorId), seenBy(other(t, actorId), actorId) + ' is not buying for the company now. It is an ordinary trade.'); }
       catch (e) { }
       return '';
     }
-    if (t.sale) { return nameOf(t.sale) + ' is already buying for the company.'; }
+    if (t.sale) { return seenBy(actorId, t.sale) + ' is already buying for the company.'; }
     if (!companyOf(actorId)) {
       return 'Only somebody the Free Skyrim Trading Company has taken on buys for it. It is an application, in Discord.';
     }
     t.sale = actorId;
     t.at = Date.now(); unconfirm(t); push(t);
     try {
-      say(other(t, actorId), nameOf(actorId) + ' is buying for the Free Skyrim Trading Company. ' +
+      say(other(t, actorId), seenBy(other(t, actorId), actorId) + ' is buying for the Free Skyrim Trading Company. ' +
           'What you put up leaves Skyrim and does not come back.');
     } catch (e2) { }
     return '';
@@ -64643,7 +64804,7 @@ module.exports = {
   /* The captured split this version shows, never a live unapproved split. */
   function saleView(t, actorId) {
     var cuts = t.saleCuts;
-    return { mine: t.sale === actorId, worker: nameOf(t.sale), available: !!cuts,
+    return { mine: t.sale === actorId, worker: t.sale ? seenBy(actorId, t.sale) : nameOf(0), available: !!cuts,
              price: t.sale === t.a ? t.goldA : t.goldB,
              cut: cuts ? cuts.worker : null, gone: cuts ? cuts.gone : null, seller: cuts ? cuts.seller : null };
   }
@@ -64663,7 +64824,7 @@ module.exports = {
       var cuts = currentSaleCuts(t);
       if (!cuts || !sameSaleCuts(cuts, t.saleCuts)) {
         unconfirm(t, cuts); push(t);
-        if (!((t.sale === t.a ? t.goldA : t.goldB) > 0)) { return nameOf(t.sale) + ' has put up no gold for it.'; }
+        if (!((t.sale === t.a ? t.goldA : t.goldB) > 0)) { return seenBy(actorId, t.sale) + ' has put up no gold for it.'; }
         return cuts ? 'The company payout changed. Read the trade and press Agree again.'
           : 'The company payout is unavailable. Put up a valid price and read the trade again before agreeing.';
       }
@@ -64676,10 +64837,10 @@ module.exports = {
     push(t);
     var them = other(t, actorId);
     if (!(t.okA && t.okB)) {
-      try { say(them, nameOf(actorId) + ' has agreed. Agree on the trade when you are ready.'); } catch (e) { }
+      try { say(them, seenBy(them, actorId) + ' has agreed. Agree on the trade when you are ready.'); } catch (e) { }
       return '';
     }
-    return swap(t);
+    return swap(t, actorId);
   }
 
   /*
@@ -64691,7 +64852,8 @@ module.exports = {
     moment and a trade that no longer works is refused whole. Never half: a
     half done trade is somebody's sword gone with nothing back for it.
   */
-  function swap(t) {
+  // viewer: who pressed Agree last, and is told what swap answers.
+  function swap(t, viewer) {
     if(t.offerA.concat(t.offerB).some(function(row){return questItemBlocked(row.id);})) {
       unconfirm(t);push(t);return 'Quest items stay with their assigned work.';
     }
@@ -64699,7 +64861,7 @@ module.exports = {
       unconfirm(t); push(t);
       return 'You have moved too far apart.';
     }
-    if (t.sale) { return saleSwap(t); }
+    if (t.sale) { return saleSwap(t, viewer); }
     var GOLD = (g.__thornswoodSpoils && g.__thornswoodSpoils.GOLD) || 0x0000000F;
 
     var sides = [
@@ -64711,12 +64873,12 @@ module.exports = {
       var s = sides[i];
       if (s.gold > holding(s.from, GOLD)) {
         unconfirm(t); push(t);
-        return nameOf(s.from) + ' does not have that gold any more.';
+        return seenBy(viewer, s.from) + ' does not have that gold any more.';
       }
       for (j = 0; j < s.items.length; j++) {
         if (s.items[j].c > holdingPiece(s.from, s.items[j].x)) {
           unconfirm(t); push(t);
-          return nameOf(s.from) + ' does not have the ' + s.items[j].n + ' any more.';
+          return seenBy(viewer, s.from) + ' does not have the ' + s.items[j].n + ' any more.';
         }
       }
     }
@@ -64754,13 +64916,15 @@ module.exports = {
       // Only one pack took its write (moveById, below): said as it is, and
       // the trade is over, so nothing is moved a second time.
       var got = moved === t.a ? t.a : t.b, not = other(t, got);
-      var line = 'The trade went only half through: ' + nameOf(got) + '\'s pack was written and ' +
-                 nameOf(not) + '\'s was not. Tell staff, it is in the server log.';
+      var line = function (to) {
+        return 'The trade went only half through: ' + seenBy(to, got) + '\'s pack was written and ' +
+               seenBy(to, not) + '\'s was not. Tell staff, it is in the server log.';
+      };
       tellEach([t.a, t.b], line);
       tlog('HALF A TRADE:', nameOf(got), 'was written and', nameOf(not), 'was not, trading', whatA, 'for', whatB);
       ledger('halftrade', t.a, t.b, { gold: t.goldA, items: t.offerA }, { gold: t.goldB, items: t.offerB });
       close(t, '');
-      return line;
+      return line(viewer);
     }
     try {
       say(t.a, 'Traded. You gave ' + whatA + ' and got ' + whatB + '.');
@@ -64781,7 +64945,7 @@ module.exports = {
     in, and the price less the worker's own cut out of the worker's pack.
     The 10% that leaves is in neither pack. Never half.
   */
-  function saleSwap(t) {
+  function saleSwap(t, viewer) {
     var GOLD = (g.__thornswoodSpoils && g.__thornswoodSpoils.GOLD) || 0x0000000F;
     var pr = g.__thornswoodProperty;
     var worker = t.sale;
@@ -64791,17 +64955,17 @@ module.exports = {
     var things = sideOf(t, seller);
     function refuse(why) { unconfirm(t); push(t); return why; }
     if (!pr || !pr.saleCuts) { return refuse('That is not running on this server.'); }
-    if (!companyOf(worker)) { return refuse(nameOf(worker) + ' cannot buy for the company now.'); }
+    if (!companyOf(worker)) { return refuse(seenBy(viewer, worker) + ' cannot buy for the company now.'); }
     if (sideOf(t, worker).length) {
-      return refuse('The company pays in gold. ' + nameOf(worker) + ' takes their things off the table.');
+      return refuse('The company pays in gold. ' + seenBy(viewer, worker) + ' takes their things off the table.');
     }
-    if (asked > 0) { return refuse('Only the company pays in a sale. ' + nameOf(seller) + ' takes their gold off the table.'); }
-    if (!things.length) { return refuse(nameOf(seller) + ' has put up nothing to sell.'); }
-    if (!(price > 0)) { return refuse(nameOf(worker) + ' has put up no gold for it.'); }
-    if (price > holding(worker, GOLD)) { return refuse(nameOf(worker) + ' does not have that gold any more.'); }
+    if (asked > 0) { return refuse('Only the company pays in a sale. ' + seenBy(viewer, seller) + ' takes their gold off the table.'); }
+    if (!things.length) { return refuse(seenBy(viewer, seller) + ' has put up nothing to sell.'); }
+    if (!(price > 0)) { return refuse(seenBy(viewer, worker) + ' has put up no gold for it.'); }
+    if (price > holding(worker, GOLD)) { return refuse(seenBy(viewer, worker) + ' does not have that gold any more.'); }
     for (var i = 0; i < things.length; i++) {
       if (things[i].c > holdingPiece(seller, things[i].x)) {
-        return refuse(nameOf(seller) + ' does not have the ' + things[i].n + ' any more.');
+        return refuse(seenBy(viewer, seller) + ' does not have the ' + things[i].n + ' any more.');
       }
     }
     var cuts = currentSaleCuts(t);
@@ -64816,16 +64980,19 @@ module.exports = {
     }
     if (sold !== true) {
       // One pack took its write and the other did not (saleById, below).
-      var half = 'The sale went only half through: ' + nameOf(sold) + '\'s pack was written and ' +
-                 nameOf(other(t, sold)) + '\'s was not. Tell staff, it is in the server log.';
+      var half = function (to) {
+        return 'The sale went only half through: ' + seenBy(to, sold) + '\'s pack was written and ' +
+               seenBy(to, other(t, sold)) + '\'s was not. Tell staff, it is in the server log.';
+      };
       tellEach([seller, worker], half);
       tlog('HALF A SALE:', nameOf(sold), 'was written and', nameOf(other(t, sold)), 'was not');
       ledger('halftrade', seller, worker, { gold: 0, items: things }, { gold: cuts.seller, items: [] });
       close(t, '');
-      return half;
+      return half(viewer);
     }
     var what = describe(things, 0);
-    var me = nameOf(worker), them = nameOf(seller);
+    // Each told the other's name as they know it; the log has both real names.
+    var me = seenBy(seller, worker), them = seenBy(worker, seller);
     try {
       say(seller, 'Sold to the Free Skyrim Trading Company for ' + cuts.price + ' gold. ' + what +
           ' left Skyrim. ' + (cuts.worker || cuts.gone
@@ -64838,7 +65005,7 @@ module.exports = {
             : (cuts.price < 10 ? 'Under 10 gold nothing is cut: ' : 'Nothing is cut: ') + them + ' received the whole ' + cuts.price + '.'));
     } catch (e) { }
     ledger('sale', seller, worker, { gold: 0, items: things }, { gold: cuts.seller, items: [] });
-    tlog(me, 'bought', them + '\'s', what, 'for the company at', cuts.price, 'gold:', cuts.seller, 'to the seller,',
+    tlog(nameOf(worker), 'bought', nameOf(seller) + '\'s', what, 'for the company at', cuts.price, 'gold:', cuts.seller, 'to the seller,',
          cuts.worker, 'to the worker,', cuts.gone, 'destroyed, and the things left the world');
     close(t, '');
     return '';
@@ -64968,9 +65135,9 @@ module.exports = {
   */
   function tellEach(ids, line) {
     for (var i = 0; i < ids.length; i++) {
-      try { say(ids[i], line); }
+      try { say(ids[i], lineFor(line, ids[i])); }
       catch (e) {
-        tlog('NOT TOLD:', nameOf(ids[i]), 'was not told "' + line + '":', String((e && e.message) || e));
+        tlog('NOT TOLD:', nameOf(ids[i]), 'was not told "' + lineFor(line, ids[i]) + '":', String((e && e.message) || e));
       }
     }
   }
@@ -65095,7 +65262,7 @@ module.exports = {
   function cancel(actorId) {
     var t = tradeOf(actorId);
     if (!t) { return 'You are not trading.'; }
-    close(t, nameOf(actorId) + ' called the trade off.');
+    close(t, function (to) { return seenBy(to, actorId) + ' called the trade off.'; });
     return '';
   }
 
@@ -65117,7 +65284,7 @@ module.exports = {
       open: true,
       sessionId: t.sessionId,
       offerVersion: t.offerVersion,
-      them: nameOf(other(t, actorId)),
+      them: seenBy(actorId, other(t, actorId)),
       mine: shown(t, meA ? t.offerA : t.offerB),
       theirs: shown(t, meA ? t.offerB : t.offerA),
       myGold: meA ? t.goldA : t.goldB,

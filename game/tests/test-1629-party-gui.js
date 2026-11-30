@@ -320,7 +320,7 @@ if (social && trade && branch) {
   yes('S1 P\'s line puts a party ask in front of the person looked at',
       !!o && o.kind === 'party' && o.from === 701);
   yes('S1 they are told to answer on the prompt', /Accept or refuse on the prompt/.test(w.last(B)));
-  yes('S1 and the asker is told it went', /^Asked Second\. They have \d+ seconds\./.test(w.last(A)));
+  yes('S1 and the asker is told it went', /^Asked a stranger\. They have \d+ seconds\./.test(w.last(A)));
 
   // Accept on the prompt.
   w.send(B, '/yes');
@@ -336,7 +336,7 @@ if (social && trade && branch) {
   // whatever the near list said when the key went down.
   w.send(A, '/party ff000004');
   yes('S3 the server will not ask somebody already in your party',
-      /^Second is already in your party\.$/.test(w.last(A)) && !w.soc.standingOffer(702));
+      /^A stranger is already in your party\.$/.test(w.last(A)) && !w.soc.standingOffer(702));
 
   // Anyone in the party can ask.
   w.send(B, '/party ff000005');
