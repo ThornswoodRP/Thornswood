@@ -64,7 +64,10 @@ launcher takes 3.7 seconds and 333 MB in eight ("The comparison").
 
 One small prototype per stack, all the same window: the launcher's art across
 1220 by 800, the word THORNSWOOD, a Play button that starts a process, and the
-music playing ([prototypes/README.md](prototypes/README.md) has the contract and the code). The
+music playing. The prototypes and their contract left the tree once the
+choice was made (#5278); git keeps them, and
+`git show b7844df3:docs/studies/launcher-stack/prototypes/README.md` reads the
+contract, with the code beside it at the same commit. The
 native stacks play the music from their own process; the web view stacks play
 it through an HTML `<audio>` element, the way the launcher does today.
 
@@ -79,8 +82,9 @@ it through an HTML `<audio>` element, the way the launcher does today.
   under a virtual display in the same session (appendix). That answers "does
   it run there", not how fast: the display has no graphics card.
 - **Start time, memory and the Volume Mixer entry** need a real Windows
-  desktop. [Measure-Prototypes.ps1](Measure-Prototypes.ps1) builds all fourteen on One and measures
-  each five times; its results go on #3209 and into the table below.
+  desktop. Measure-Prototypes.ps1 (at the same commit) built all fourteen
+  on One and measured each five times; its results are on #3209 and in the
+  table below.
 
 ## The comparison
 
@@ -125,14 +129,16 @@ Two rows have no times:
 - **WinUI 3** stopped at its start on One with "Cannot locate resource from
   ms-appx:///Microsoft.UI.Xaml/Themes/themeresources.xaml" (exit code
   -1073741189). Those theme resources come from the app's resources.pri,
-  which an unpackaged project makes only with `EnableMsixTooling`; the
-  prototype now sets it. That fix is not yet run on Windows.
+  which an unpackaged project makes only with `EnableMsixTooling`. The
+  prototype was given it afterwards, and that was never run on Windows
+  before the study closed.
 - **Electron** opened and was still running 30 seconds later without its
   first frame, and said nothing on stdout or stderr. The cause is not
-  measured. The prototype now writes what happens on the way to its first
-  frame (the page loading, whether Chromium sees the window as hidden, a GPU
-  or page process ending) to a log the script keeps; on Linux that log shows
-  each step and the ready.
+  measured. The prototype was then made to write what happens on the way to
+  its first frame (the page loading, whether Chromium sees the window as
+  hidden, a GPU or page process ending) to a log the script keeps; on Linux
+  that log showed each step and the ready, and it was never run on Windows
+  before the study closed.
 
 Neither is the pick, so these two rows wait for whenever One next runs the
 script (#4073); they change nothing in the decision.
