@@ -95,6 +95,17 @@ function build(src) {
   if (body.split(launcherWaits).length !== 2) { fail('build.yml no longer has the launcher job waiting for the tested job, and on Linux when the pick\'s path rule says it has nothing to build'); }
   body = body.replace(launcherWaits, "    needs: pick\n    if: ${{ !cancelled() }}\n    runs-on: ${{ needs.pick.outputs.launcher == 'false' && 'ubuntu-24.04-arm' || 'windows-latest' }}\n");
   if (/needs\.tested|needs: \[?tested|^  tested:/m.test(code(body))) { fail('the pull request build still names the tested job'); }
+  /*
+    NO "landed" JOB ON A PULL REQUEST (#6537). build.yml's job "landed"
+    checks the privacy date against the commit that landed on main. A pull
+    request's commit, and the merge queue's, is GitHub's test merge, whose
+    date is not the landed one; the gate's site/tests/test-page-changed.js
+    checks the page there.
+  */
+  const landed = /\n  # THE LANDED PRIVACY DATE \(#6537[\s\S]*?\n  landed:\n[\s\S]*?\n\n(?=  # )/.exec(body);
+  if (!landed) { fail('build.yml no longer has its "landed" job after the tested job'); }
+  body = body.replace(landed[0], '\n');
+  if (/^  landed:/m.test(code(body)) || code(body).indexOf('Check-PrivacyDay') >= 0) { fail('the pull request build still has the landed job'); }
   // A derivation change can use the retained Dev measurements after checking
   // their original catalogue. Only the PR gates need its ancestor commit.
   const treeJob = /\n  checks:\n[\s\S]*?(?=\n  \w[\w-]*:\n|$)/.exec(body);
