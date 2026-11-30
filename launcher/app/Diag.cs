@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Thornswood
 {
@@ -106,6 +107,7 @@ namespace Thornswood
             return "It holds " + Said(InTheZip) + ". The summary says " + Said(InTheSummary) + ". " +
                    "File paths in these carry your Windows user name, and the launcher log names the Discord account you linked " +
                    "and the microphone the game used. Beyond those, nothing in it names you or this PC. " +
+                   "The zip's copy of the launcher log leaves out the server's address and your profile number. " +
                    "The " + KeptReports + " newest reports stay in Profile, Reports on this PC, and building another deletes the oldest. " +
                    "Nothing sends them anywhere; you choose who gets one.";
         }
@@ -258,6 +260,7 @@ namespace Thornswood
                 {
                     Grab(work, "launcher.log", Paths.LogFile);
                     LauncherLog.AppendRefusedToReport(Path.Combine(work, "launcher.log"));
+                    LeaveOut(Path.Combine(work, "launcher.log"), cfg.ServerAddress);
                     return 0;
                 });
                 Grab(work, "SkyrimPrefs.ini", Path.Combine(Paths.LiveMyGames, "SkyrimPrefs.ini"));
@@ -297,6 +300,37 @@ namespace Thornswood
         }
 
         static void Grab(string into, string part, string file) { Grab(into, part, file, null); }
+
+        /// <summary>
+        /// The zip's copy of launcher.log, held to the rule Summary keeps
+        /// (#3565): which server, never its address, since a zip posted to
+        /// Discord is a page too. launcher.log on this PC still writes the
+        /// server's address each time voice and the server check are set up,
+        /// and the profile number each time voice is ("as profile 123"), and
+        /// the privacy page says it does. Until #4816 Report copied it whole,
+        /// so both went to Discord with the zip. The copy, never the log, has
+        /// them left out. A copy that cannot be written stops the report
+        /// rather than going out with them in.
+        /// </summary>
+        static void LeaveOut(string copy, string address)
+        {
+            if (!File.Exists(copy)) return;
+            File.WriteAllText(copy, LeftOut(File.ReadAllText(copy, Encoding.UTF8), address), new UTF8Encoding(false));
+        }
+
+        /// <summary>
+        /// <paramref name="text"/> with the server's address and every
+        /// "profile 123" the launcher writes left out, for the support zip.
+        /// </summary>
+        public static string LeftOut(string text, string address)
+        {
+            if (string.IsNullOrEmpty(text)) return text ?? "";
+            string a = address == null ? "" : address.Trim();
+            if (a.Length > 0) text = text.Replace(a, "(the server)", StringComparison.OrdinalIgnoreCase);
+            return ProfileNumber.Replace(text, "$1 (number left out)");
+        }
+
+        static readonly Regex ProfileNumber = new Regex(@"\b(profile)\s+\d+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         static void Grab(string into, string part, string file, string rename)
         {
