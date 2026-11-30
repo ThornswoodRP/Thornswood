@@ -411,5 +411,52 @@ try {
       s9.run.indexOf(bench) >= 0 && /names game\/gamemode-tables, which the build writes/.test(s9.why[bench]));
 }
 
+// 10. code a harness loads by its path, not by require (#7819)
+{
+  const fs10 = require('fs');
+  const tree10 = (o) => new Map(Object.entries(Object.assign({ 'game/gamemode.js': '100644 1', 'scripts/dev/Build-X.js': '100644 3' }, o || {})));
+  const base10 = tree10(), head10 = tree10({ 'scripts/dev/Build-X.js': '100644 4' });
+  const writes10 = ['game/gamemode-tables/FIRE_SPOTS.json'];
+  const m10 = { format: 1, commit: BASE, harnesses: {} };
+  fs10.mkdirSync(path.join(REPO, 'temp'), { recursive: true });
+  const tmp = fs10.mkdtempSync(path.join(REPO, 'temp', '7819-'));
+  try {
+    const rel = path.relative(REPO, tmp).split(path.sep).join('/');
+    fs10.mkdirSync(path.join(tmp, 'game'));
+    fs10.mkdirSync(path.join(tmp, 'tests'));
+    // A gamemode that reads its tables as it loads, and harnesses that load it
+    // or another harness that does, each the way a real one does.
+    fs10.writeFileSync(path.join(tmp, 'game', 'gm.js'), "const tried = ['game/gamemode-tables'];\n");
+    fs10.writeFileSync(path.join(tmp, 'game', 'rows.json'), '{"where": "game/gamemode-tables"}\n');
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-segments.js'), "const SRC = path.join(__dirname, '..', 'game', 'gm.js');\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-one-path.js'), "const source = fs.readFileSync(path.join(__dirname, '../game/gm.js'), 'utf8');\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-page.js'), "const SRC = path.join(__dirname, '..', 'game', 'gm.js');\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-intent.js'), "const file = path.join(__dirname, 'test-page.js');\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-rows.js'), "const rows = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game', 'rows.json'), 'utf8'));\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-missing.js'), "const SRC = path.join(__dirname, '..', 'game', 'nowhere.js');\n");
+    const name = (n) => rel + '/tests/' + n;
+    const all = ['test-segments.js', 'test-one-path.js', 'test-intent.js', 'test-rows.js', 'test-missing.js'].map(name);
+    for (const n of all) m10.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+    const s10 = A.staleChecks(m10, all, base10, head10, writes10, ['scripts/dev']);
+    const held = (n, through) => s10.run.indexOf(name(n)) >= 0 && new RegExp('names game/gamemode-tables through ' + through.replace(/\./g, '\\.')).test(s10.why[name(n)] || '');
+    yes('a harness that loads the gamemode by path.join(__dirname, \'..\', \'game\', ...) is held back over a build of other inputs (' + (s10.why[name('test-segments.js')] || 'not held') + ')',
+        held('test-segments.js', rel + '/game/gm.js'));
+    yes('  as is one that names it in one relative path (' + (s10.why[name('test-one-path.js')] || 'not held') + ')', held('test-one-path.js', rel + '/game/gm.js'));
+    yes('  and one that loads another harness that loads it (' + (s10.why[name('test-intent.js')] || 'not held') + ')', held('test-intent.js', rel + '/game/gm.js'));
+    yes('  one that reads only a data file by path is not (' + (s10.why[name('test-rows.js')] || 'not held') + ')', s10.run.indexOf(name('test-rows.js')) < 0);
+    yes('  nor one whose named code file is not there', s10.run.indexOf(name('test-missing.js')) < 0);
+  } finally { fs10.rmSync(tmp, { recursive: true, force: true }); }
+  // The three that stopped on FIRE_SPOTS.json in the queue (run 46434847745):
+  // each boots this repository's real gamemode.
+  const real = ['game/tests/test-server-tick-cost.js', 'game/tests/test-merchant-roster-runtime.js', 'game/tests/test-6869-board-submission-intent.js'];
+  const mr = { format: 1, commit: BASE, harnesses: {} };
+  for (const n of real) mr.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
+  const sr = A.staleChecks(mr, real, base10, head10, writes10, ['scripts/dev']);
+  for (const n of real) {
+    yes('  ' + n + ' boots the whole gamemode, so it is held back over a build of other inputs (' + (sr.why[n] || 'not held') + ')',
+        sr.run.indexOf(n) >= 0 && /names game\/gamemode-tables through /.test(sr.why[n]));
+  }
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
