@@ -76,7 +76,7 @@ passed = 0
 failed = 0
 
 
-def check(what, cond):
+def check(what, cond, said=None):
     global passed, failed
     if cond:
         passed += 1
@@ -84,6 +84,10 @@ def check(what, cond):
     else:
         failed += 1
         print('FAIL  ' + what)
+        # What the install said, so a failure on a runner names what it saw.
+        if said is not None:
+            for line in (said if isinstance(said, list) else [json.dumps(said)])[-40:]:
+                print('      | ' + str(line))
 
 
 def skip(what):
@@ -457,8 +461,9 @@ else:
               and "  [next] Game 1.6.1170  the launcher's Downgrade button fixes this" in r['lines'])
         check('the script extender and the address library are the collection\'s, next',
               '  [next] Script Extender  the collection installs this' in r['lines']
-              and '  [next] Address library  the collection installs this' in r['lines'] and r['later'] == 3)
-        check('the multiplayer client and the load order are checked', '  [ok]   Multiplayer' in r['lines'] and '  [ok]   Load order' in r['lines'])
+              and '  [next] Address library  the collection installs this' in r['lines'] and r['later'] == 3,
+              r['lines'] + ['later: ' + str(r['later'])])
+        check('the multiplayer client and the load order are checked', '  [ok]   Multiplayer' in r['lines'] and '  [ok]   Load order' in r['lines'], r['lines'])
         check('it ends with the launcher\'s steps in the launcher\'s order, Downgrade first for a wrong build (#4496)',
               # What the first Play or the made folder builds is said after
               # the steps (#6339), so they are read from "Installed." on.
@@ -514,7 +519,7 @@ else:
         check('made: the files are written into Game', (root / 'Game' / 'Data' / 'Thornswood.esp').read_text() == 'this build')
         check('made: the folder is not parked', not any(p.name.startswith('Game-old-') for p in root.iterdir()))
         check('made: nothing goes into the Steam copy', tree(steam) == before)
-        check('made: it says the folder was updated in place', "Thornswood's own folder was updated in place." in r['lines'])
+        check('made: it says the folder was updated in place', "Thornswood's own folder was updated in place." in r['lines'], r['lines'])
 
         # -- an old Game folder with no record: parked, nothing deleted
         root, pkg, steam, game = fixture('leftover', leftover=True)
@@ -570,7 +575,7 @@ else:
               v['why'] is not None and v['why'].startswith('Vortex has not deployed into ')
               and 'the record Vortex leaves in every folder it deploys to, so nothing changed.' in owngame)
         v = run('vortex', '"' + str(vortex) + '"')
-        check('a deployed folder is taken, quotes off', v['why'] is None and v['full'] == str(vortex))
+        check('a deployed folder is taken, quotes off', v['why'] is None and v['full'] == str(vortex), dict(v, expected=str(vortex)))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
