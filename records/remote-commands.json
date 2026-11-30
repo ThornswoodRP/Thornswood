@@ -2114,10 +2114,10 @@
                       "script":  "scripts/vps/Forecast-Storage.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Invoke-ThornswoodRemote",
-                      "anchor":  "`$null = \u0026 schtasks /delete /tn \u0027$Task\u0027 /f 2\u003e\u00261",
+                      "anchor":  "try { Unregister-ScheduledTask -TaskName \u0027$Task\u0027 -TaskPath \u0027\\\u0027 -Confirm:`$false -ErrorAction Stop }",
                       "does":  "takes the Thornswood Disk History task off (-Remove)",
                       "class":  "admin",
-                      "reason":  "sends schtasks /delete"
+                      "reason":  "sends Unregister-ScheduledTask"
                   },
                   {
                       "script":  "scripts/vps/Forecast-Storage.ps1",
@@ -2582,10 +2582,10 @@
                       "script":  "scripts/vps/Keep-RunnerLogs.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "`$null = \u0026 schtasks /delete /tn \u0027$Task\u0027 /f 2\u003e\u00261",
+                      "anchor":  "try { Unregister-ScheduledTask -TaskName \u0027$Task\u0027 -TaskPath \u0027\\\u0027 -Confirm:`$false -ErrorAction Stop }",
                       "does":  "install-time or outside-the-gate work",
                       "class":  "admin",
-                      "reason":  "sends schtasks /delete"
+                      "reason":  "sends Unregister-ScheduledTask"
                   },
                   {
                       "script":  "scripts/vps/Keep-RunnerLogs.ps1",
@@ -2618,10 +2618,10 @@
                       "script":  "scripts/vps/Watch-Load.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "`$null = \u0026 schtasks /delete /tn \u0027$Task\u0027 /f 2\u003e\u00261",
+                      "anchor":  "try { Unregister-ScheduledTask -TaskName \u0027$Task\u0027 -TaskPath \u0027\\\u0027 -Confirm:`$false -ErrorAction Stop }",
                       "does":  "install-time or outside-the-gate work",
                       "class":  "admin",
-                      "reason":  "sends schtasks /delete"
+                      "reason":  "sends Unregister-ScheduledTask"
                   },
                   {
                       "script":  "scripts/vps/Watch-Load.ps1",
@@ -2663,10 +2663,10 @@
                       "script":  "scripts/vps/Watch-Services.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "`$null = \u0026 schtasks /delete /tn \u0027$Task\u0027 /f 2\u003e\u00261",
+                      "anchor":  "try { Unregister-ScheduledTask -TaskName \u0027$Task\u0027 -TaskPath \u0027\\\u0027 -Confirm:`$false -ErrorAction Stop }",
                       "does":  "install-time or outside-the-gate work",
                       "class":  "admin",
-                      "reason":  "sends schtasks /delete"
+                      "reason":  "sends Unregister-ScheduledTask"
                   },
                   {
                       "script":  "scripts/vps/Watch-Services.ps1",
