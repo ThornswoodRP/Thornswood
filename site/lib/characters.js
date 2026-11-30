@@ -290,7 +290,8 @@ function choose(linked, d, srv, pid, now) {
   const id = num(pid);
   if (!id) return 'no character was named';
   const have = list.chars.find((c) => c.id === id);
-  if (have && have.slot === DEAD) return 'that character has died for good';
+  // Dead for good is played on in the Soul Cairn (#7475): the pick is kept,
+  // and the character stays in no slot.
   if (have) { have.played = now; return null; }
   if (list.retired.indexOf(id) >= 0) return 'that character was deleted';
   if (onList(other, id)) return 'that character is on the other server';

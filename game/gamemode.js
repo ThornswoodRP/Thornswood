@@ -88,6 +88,9 @@ const DATA = table('DATA');
 const STATIONS = {"saltQuarry":"dde4ef:Thornswood-Content.esp","charcoalKiln":"1547e:Thornswood-Content.esp","beehive":"dbf8b3:Thornswood-Content.esp"};
 const ITEMS = {"saltPile":"34cdf:Skyrim.esm","fireSalts":"3ad5e:Skyrim.esm","frostSalts":"3ad5f:Skyrim.esm","voidSalts":"3ad60:Skyrim.esm","firewood":"6f993:Skyrim.esm","charcoal":"33760:Skyrim.esm","charcoalT1":"15481:Thornswood-Content.esp","charcoalT2":"15482:Thornswood-Content.esp","charcoalT3":"15484:Thornswood-Content.esp","charcoalT4":"15485:Thornswood-Content.esp","butter":"353c:HearthFires.esm","milk":"3534:HearthFires.esm","chickenEgg":"23d77:Skyrim.esm","honeycomb":"b08c5:Skyrim.esm"};
 const WATERS = table('WATERS');
+// Where every lit fire of the load order stands, by the cell or worldspace
+// the server names (#4722, #4940); see the fire in the needs block.
+const FIRE_SPOTS = table('FIRE_SPOTS');
 const WELLS = table('WELLS');
 const WEATHER = table('WEATHER');
 const WARMTH = table('WARMTH');
@@ -5259,7 +5262,11 @@ function chargenTick() {
             pos: mp.get(actorId, 'pos'),
             cameIn: cameInOf(actorId),
           };
-          const back = resolveArrival(where);
+          // The dead for good wake in the Soul Cairn (#7475).
+          const cairn = globalThis.__thornswoodSoulCairn;
+          let pidBack = 0;
+          try { pidBack = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pidBack = 0; }
+          const back = (cairn && cairn.holds(pidBack)) ? cairn.wake() : resolveArrival(where);
           if (back) {
             mp.set(actorId, 'spawnPoint', {
               cellOrWorldDesc: back.desc, pos: back.pos, rot: back.rot,
@@ -6379,7 +6386,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     pos: mp.get(actorId, 'pos'),
     cameIn: cameInOf(actorId),
   };
-  const arrival = resolveArrival(site);
+  // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
+  const cairn = globalThis.__thornswoodSoulCairn;
+  const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;
@@ -13615,16 +13624,12 @@ log('gamemode loaded:',
           }
         }
       }
-      // Banned (#412) or dead for good (#1010): the site leaves these off
-      // the list and sends them in the same answer, and the staff block ends
-      // the session saying which and why. Profile -> until (0: no end).
+      // Banned (#412): the site leaves these off the list and sends them in
+      // the same answer, and the staff block ends the session saying why.
+      // Profile -> until (0: no end). Dead for good (#1010) is not barred:
+      // the site keeps them on the list and the Soul Cairn block puts them
+      // in the Soul Cairn (#7475).
       var barred = {};
-      if (Array.isArray(doc.pk)) {
-        for (var bk = 0; bk < doc.pk.length; bk++) {
-          var kn = Number(doc.pk[bk]);
-          if (kn) barred[kn] = 0;
-        }
-      }
       if (Array.isArray(doc.bans)) {
         for (var bb = 0; bb < doc.bans.length; bb++) {
           var ban = doc.bans[bb] || {};
@@ -13924,10 +13929,10 @@ log('gamemode loaded:',
 
     The dev server's list is its staff only (/dev/api/allowed), so applying
     is not what somebody turned away there needs to do. And somebody off the
-    list because they are banned or their character is dead for good is left
-    to the staff block, which ends the session with that and its reason: the
-    door ticks every two seconds and the ban sweep every ten, so the door
-    would end it first and tell a banned person to apply.
+    list because they are banned is left to the staff block, which ends the
+    session with that and its reason: the door ticks every two seconds and
+    the ban sweep every ten, so the door would end it first and tell a banned
+    person to apply.
   */
   var TURN_AWAY_MS = 5000;
   var TURNED_AWAY = serverKind === 'dev'
@@ -14017,7 +14022,7 @@ log('gamemode loaded:',
 
       var bar = pid ? conf.barred[pid] : undefined;
       if (bar !== undefined && (!bar || bar > now)) {
-        note('profile ' + pid + ' is banned or dead for good, so the staff block ends the session and says why');
+        note('profile ' + pid + ' is banned, so the staff block ends the session and says why');
         continue;
       }
       turnAway(pid, actorId);
@@ -14362,8 +14367,8 @@ log('gamemode loaded:',
               // The request's start, never its response time, is the proof
               // used when handing local game bans back to the site.
               bansRequestedAt: takeBans ? new Date(requestedAt).toISOString() : previousBansRequestedAt,
-              // Characters staff have killed for good (#1010). The staff
-              // block ends one quietly if it is in the world.
+              // Characters staff have killed for good (#1010). The Soul
+              // Cairn block keeps one in the Soul Cairn (#7475).
               pk: Array.isArray(doc.pk) ? doc.pk : [],
               at: new Date().toISOString(),
               note: 'Written by the gamemode from the site. Set enforce true to turn the door on.'
@@ -19004,6 +19009,19 @@ log('gamemode loaded:',
   Nothing here follows the game's months, and nothing here bans rain
   in winter.
 
+  The season and the roll are the province's: Tamriel's map and
+  Solstheim (#4319). A worldspace with coordinates of its own, which
+  the wake code already knows (ownWorldOf, #1909), is not on that map:
+  Blackreach, the Soul Cairn and the Boneyard, Sovngarde, Apocrypha,
+  the Forgotten Vale, the arena's floors and the caves the game lays out
+  as worldspaces. There the server forces no sky, so the game's own
+  weather for that worldspace stays, the season does not shift the
+  outdoor target, winter does not cool faster, and a chest there is not
+  cold storage by its climate or its height (winter's every chest
+  anywhere, Patrick's B of 26 Oct on the spoilage page, still holds).
+  Until #4319 those got the roll of whichever hold capital their own
+  numbers fell nearest on the mainland's map.
+
   Crops: spring and summer, every rank. Autumn, novice and advanced.
   An expert crop waits. Winter, no rank. The plot stays sown. The crop
   clock does not run, even on a warm day. A plot that waited finishes
@@ -19045,6 +19063,10 @@ log('gamemode loaded:',
     FalkreathHoldLocation: true
   };
   var HIGH = 6000;
+  var SOLSTHEIM = '800:dragonborn.esm';
+  // The climate of a worldspace with coordinates of its own (#4319): no
+  // roll, no season. Never a key of SNOWY or MILD.
+  var OWN_SKY = 'own sky';
   var SKY_PROPERTY = 'thornswoodSky';
   var pushed = {};
 
@@ -19340,15 +19362,30 @@ log('gamemode loaded:',
     return next;
   }
 
+  /*
+    A WORLDSPACE WITH COORDINATES OF ITS OWN KEEPS ITS OWN SKY (#4319).
+    The wake code's table (ownWorldOf, DATA.ownWorlds, #1909) says which
+    worldspaces are not laid out in Tamriel's coordinates. Solstheim is
+    one of them, and it keeps its own climate and the province's season,
+    as it did. Every other one is OWN_SKY.
+  */
+  function ownSky(cell) {
+    cell = String(cell || '');
+    if (!cell || cell.toLowerCase() === SOLSTHEIM) { return false; }
+    return typeof ownWorldOf === 'function' && ownWorldOf(cell) !== undefined;
+  }
+
   function climateOf(actorId, n) {
-    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
     var cell = '';
     var pos = null;
     try {
       cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
       pos = mp.get(actorId, 'pos');
     } catch (e) { cell = ''; }
-    if (cell.toLowerCase() === '800:dragonborn.esm') { return 'DLC2SolstheimLocation'; }
+    // Its own numbers mean nothing on the mainland's map, height included.
+    if (ownSky(cell)) { return OWN_SKY; }
+    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
+    if (cell.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
     var outdoors = false;
     try {
       outdoors = (typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has)
@@ -19432,6 +19469,12 @@ log('gamemode loaded:',
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
     var climate = climateOf(actorId, n);
+    if (climate === OWN_SKY) {
+      // No forced sky: the game's own weather for that worldspace, which
+      // the client reports and the meter reads like any other (#4319).
+      pushSky(actorId, '');
+      return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
+    }
     var roll = ensureRoll(climate, Date.now());
     var place = n.place || '';
     var sky = n.sky || '';
@@ -19472,6 +19515,9 @@ log('gamemode loaded:',
     odds: adjusted,
     ensureRoll: ensureRoll,
     climateOf: climateOf,
+    // Whether the season reaches where this actor or container stands:
+    // false in a worldspace with coordinates of its own (#4319).
+    seasonHere: function (id) { return climateOf(id, null) !== OWN_SKY; },
     // A snowy climate, and the height of the high mountains: cold storage
     // for food is a chest in one (#3163, the spoilage block).
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },
@@ -20205,9 +20251,8 @@ log('gamemode loaded:',
   An actor is the character's runtime form id, 0xff000000 | the local hex its
   change form's formDesc holds (formDesc "a01" is 0xff000a01), the one number
   every register keeps (#2870, formIdOf below, game\form-id.js). A list with
-  an actor outside that range is the old shape, from a build before #2870,
-  and is not read: nothing is let go and the list is left as it is, for a
-  person (docs\GAMEMODE.md says what to do; nothing converts it).
+  an actor outside that range is not a list: nothing is let go and it is left
+  as it is.
 
   The part "saves" goes first, before the engine has started:
   server-log.js, which the task starts the server under, deletes their change
@@ -20432,12 +20477,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         Object.keys(list.done).every(function (k) { return Number.isSafeInteger(list.done[k]) && list.done[k] > 0; })));
   }
   // What a file that is not a list is said as, and left as it is.
-  function notList(file, v, tail) {
-    var old = !!v && typeof v === 'object' && Array.isArray(v.actors) &&
-      v.actors.some(function (n) { return Number.isSafeInteger(n) && n > 0 && n <= 0xffffff; });
-    rlog(file + (old ? ' holds form ids in the old shape, from a build before #2870, and is not read'
-      : ' is not a list of deleted characters') + ', so ' + tail + ' and it is left as it is' +
-      (old ? '; docs\\GAMEMODE.md says what to do' : ''));
+  function notList(file, tail) {
+    rlog(file + ' is not a list of deleted characters, so ' + tail + ' and it is left as it is');
   }
 
   // The list, taken once a load (thornswoodTakeReleaseList, above).
@@ -20450,10 +20491,10 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (got.left && got.left.error) {
       rlog(got.left.file + ' could not be taken (' + got.left.error + '), so the requests in it wait for the next start');
     } else if (got.left) {
-      notList(got.left.file, got.left.bad, got.list ? 'the requests in it were not taken,' : 'nothing was let go');
+      notList(got.left.file, got.list ? 'the requests in it were not taken,' : 'nothing was let go');
     }
     if (got.error) { rlog(got.file + ' could not be read or written (' + got.error + '), so nothing was let go'); return st; }
-    if (!got.list && got.bad !== undefined) { notList(got.file, got.bad, 'nothing was let go'); return st; }
+    if (!got.list && got.bad !== undefined) { notList(got.file, 'nothing was let go'); return st; }
     if (!got.list) { return st; }
     var file = got.file, list = got.list;
     var P = {}, A = {};
@@ -21250,15 +21291,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     A CLAIM IS KEYED BY THE PROFILE THAT HOLDS IT. One claim per person is the
     rule, so it is the shape of the record: writing a second claim for somebody
     replaces the first by itself, rather than a loop walking every claim in the
-    file deleting the ones that match.
-
-    CLAIMS IN THE OLD SHAPE ARE DROPPED, and the log says how many. They were
-    keyed by a grid square and carried no position, and there is no honest way to
-    turn a square into the plot somebody was standing at: the middle of the
-    square is a guess, and the guess would be wrong by up to 2896 units, which is
-    a farm and a half. So they go, and the holder says /claim again, standing in
-    the farm. This is a dev server in closed playtest and the file has a handful
-    of rows in it.
+    file deleting the ones that match. Every claim carries the cell and the spot
+    it was made at; a row without them is not one this block wrote.
   */
   function loadClaims() {
     var out = {};
@@ -21266,7 +21300,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (!raw) { return out; }
     var held = (raw && typeof raw === 'object' && raw.claims && typeof raw.claims === 'object')
       ? raw.claims : {};
-    var kept = 0, old = 0;
+    var kept = 0;
     for (var k in held) {
       if (!Object.prototype.hasOwnProperty.call(held, k)) { continue; }
       if (k === '__proto__') { continue; }
@@ -21277,13 +21311,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       if (!by || !at) { continue; }
       var cell = String(c.cell || '');
       var x = Number(c.x), y = Number(c.y);
-      if (!cell || !isFinite(x) || !isFinite(y)) { old++; continue; }
+      if (!cell || !isFinite(x) || !isFinite(y)) { continue; }
       out[String(by)] = { by: by, name: String(c.name || 'somebody'), at: at,
                           cell: cell, x: x, y: y };
       kept++;
     }
-    flog('read', kept, 'farm claims from', claimsPath(),
-         old ? '(' + old + ' in the old grid shape were dropped, and whoever held one says /claim again)' : '');
+    flog('read', kept, 'farm claims from', claimsPath());
     return out;
   }
 
@@ -48790,6 +48823,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       }
     }
     out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
+    // Where the dead for good arrive (#7475), so staff can go there and bring
+    // the living in for a scene.
+    var cairn = g.__thornswoodSoulCairn;
+    if (cairn && cairn.ARRIVAL) {
+      out['soul cairn'] = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice(),
+                            town: 'the Soul Cairn' };
+    }
     /*
       EVERY CARRIAGE AND FERRY STOP, BY ITS NAME (#7172). "/tp Mixwater Mill"
       found nothing: a village is no building, so BUILDING_NAME has no row for
@@ -49613,11 +49653,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     */
     /*
       NOT A COMMAND ANYBODY TYPES. The client reports where somebody is
-      standing, as far as temperature cares: fire, indoors, rain, snow, water.
-      The server cannot know any of it, the same way it cannot see the axe
-      fall at a chopping block, so it is told. Registered in WORDS so the
-      dispatcher answers it, and kept out of PLAYER_WORDS so /help never
-      invites anybody to type it.
+      standing, as far as temperature cares: indoors, rain, snow, water. The
+      server cannot see the weather or the water around them, the same way it
+      cannot see the axe fall at a chopping block, so it is told. Registered
+      in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
+      /help never invites anybody to type it. The fire is the server's own
+      measure (#4940): the client's fire distance, the line's last field, is
+      not passed on, so a typed one changes nothing.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
@@ -49627,7 +49669,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         // existed sends the word alone and simply has no wind.
         try {
           pl.place(actorId, String(parts[1] || ''), parts[2], parts[3],
-                   parts[4], parts[5], parts[6]);
+                   parts[4], parts[5]);
         } catch (e) { }
       }
       return true;
@@ -49636,16 +49678,22 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     /*
       The client saying it is on fire, so the server can pass it on.
 
-      Not something anybody types, the same as /place: the server cannot see a
-      fire and the client cannot see who is standing next to it, so each end
-      reports the half it can. Kept out of PLAYER_WORDS for the same reason,
-      and typing it by hand sets you alight, which is its own answer.
+      Not something anybody types, the same as /place, and kept out of
+      PLAYER_WORDS for the same reason. Anybody can type it all the same, so
+      the server takes "I am alight" only where it can show the fire: in a
+      flame's coals where it has them, or inside a catch it gave them
+      (reportBurning in the needs block, #4722). A typed /burn 1 anywhere
+      else sets nobody alight, warms nobody and times no burn. /burn 0 is
+      always taken: it only ever puts a fire out.
     */
     if (word === '/burn') {
       var bn = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
-      if (bn && bn.setBurning && actorId) {
-        try { bn.setBurning(actorId, String(parts[1] || '') === '1'); } catch (e) { }
+      var burnOn = String(parts[1] || '') === '1';
+      var burnTaken = false;
+      if (bn && bn.reportBurning && actorId) {
+        try { burnTaken = bn.reportBurning(actorId, burnOn); } catch (e) { log('/burn could not be judged:', e); }
       }
+      if (!burnTaken) { return true; }
       /*
         AND THE SAME TWO REPORTS TIME THE FIRE, so a fire that dealt 30 or
         more is a bad burn afterwards (#1383). See burning() in the injury
@@ -50396,6 +50444,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         toProfile(profileId, 'Staff have you frozen in place, so you cannot teleport yourself. Ask another staff member to move or release you.');
         return;
       }
+      // The dead for good stay in the Soul Cairn (#7475).
+      var cairnTp = globalThis.__thornswoodSoulCairn;
+      var deadTp = cairnTp && cairnTp.refuseMove ? cairnTp.refuseMove(profileId, where.desc) : '';
+      if (deadTp) { toProfile(profileId, deadTp); return; }
       try {
         mp.set(actorId, 'locationalData', {
           cellOrWorldDesc: where.desc, pos: where.pos, rot: where.rot
@@ -54247,7 +54299,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   day. Every day is a whole day of the place, never a share of one.
 
   COLD STORAGE. A chest in a snowy climate (Winterhold, the Pale, and the
-  high mountains, out of the season block) is cold: its days still turn,
+  high mountains, out of the season block; never in a worldspace with
+  coordinates of its own, #4319) is cold: its days still turn,
   so nothing is owed when the food leaves it, but none of them come off
   the food. And every chest anywhere is cold in the winter week of the
   season block's year: a day that turned in winter comes off nothing in a
@@ -54934,6 +54987,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     try { outdoors = !!(typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has && WORLDSPACES.has(cell)); }
     catch (e) { outdoors = false; }
     var z = pos ? Number(typeof pos.length === 'number' ? pos[2] : pos.z) : 0;
+    // A worldspace with coordinates of its own has no mountains on the
+    // mainland's map, and its height is its own (#4319).
+    if (S.seasonHere && !S.seasonHere(containerId)) { return false; }
     return outdoors && S.high && z > S.high;
   }
 
@@ -56300,10 +56356,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       spread to other people if they ade close enough".
 
       The client tells the server it is burning, the server looks for anybody
-      standing close enough in the same cell, and their client catches. That
-      is the only way round it works: the server cannot see a fire and the
-      client cannot see where everybody else is standing, so each one does the
-      half it can.
+      standing close enough in the same cell, and their client catches. The
+      server believes the report only where it can show the fire, in the
+      coals or inside a catch it gave (reportBurning, #4722): the client
+      draws the flames and the damage, and the server knows where everybody
+      stands and where every fire is.
 
         spread   how close, in game units. About two paces, which is close
                  enough to be a choice rather than an ambush.
@@ -57388,7 +57445,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       warmthTarget: function (n, onFire) { return warmthTarget(actorId, n, savedOnly, onFire ? NEEDS.fire.at : 0); },
       burningFrom: fireEnd ? burnStarts[actorId] : 0,
       burningUntil: fireEnd,
-      outdoorCooling: outdoorCooling
+      outdoorCooling: function (n) { return outdoorCooling(actorId, n); }
     };
   }
 
@@ -57438,14 +57495,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     blizzard is the worst thing to wear at a smelter and there is no outfit
     that wins everywhere. That is NEEDS.wear.heat.
   */
-  function underSeason(n) {
+  /*
+    Out under the province's sky. A worldspace with coordinates of its own
+    (Blackreach, the Soul Cairn, Sovngarde and the rest) has no season
+    (#4319): the season block's seasonHere says which.
+  */
+  function underSeason(actorId, n) {
     if (!n || n.place === 'indoors' || n.roof) { return false; }
-    return n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
-           n.place === 'water' || n.place === 'shallow';
+    if (!(n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
+          n.place === 'water' || n.place === 'shallow')) { return false; }
+    var S = g.__thornswoodSeason;
+    return !(S && S.seasonHere) || S.seasonHere(actorId);
   }
 
-  function outdoorSeason(n) {
-    if (!underSeason(n)) { return 0; }
+  function outdoorSeason(actorId, n) {
+    if (!underSeason(actorId, n)) { return 0; }
     var S = g.__thornswoodSeason;
     if (!S || !S.outdoorShift) { return 0; }
     return Number(S.outdoorShift(Date.now())) || 0;
@@ -57456,8 +57520,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     places the season shifts the target (#3144): 1.25 in winter out under the
     sky, 1 everywhere and every season else.
   */
-  function outdoorCooling(n) {
-    if (!underSeason(n)) { return 1; }
+  function outdoorCooling(actorId, n) {
+    if (!underSeason(actorId, n)) { return 1; }
     var S = g.__thornswoodSeason;
     if (!S || !S.coolingShare) { return 1; }
     var share = Number(S.coolingShare(Date.now()));
@@ -57494,7 +57558,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var raw = NEEDS.place[n.place];
     if (typeof raw !== 'number') { raw = NEEDS.comfort; }
     raw = wetPlaceWorth(n, raw);
-    raw = raw + outdoorSeason(n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
+    raw = raw + outdoorSeason(actorId, n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
     if (raw < 0) { raw = 0; }
     if (raw > 100) { raw = 100; }
     if (raw === NEEDS.comfort) { return mealWarmed(n, raw); }
@@ -58676,16 +58740,115 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
+    ---------------------------------------------- the fire, measured here
+
+    THE SERVER MEASURES THE FIRE ITSELF (#4722, #4940). The client used to say
+    how far the nearest fire was at the end of its /place line, and that it
+    was alight with /burn 1, and the server took both as given. Anybody could
+    type either: a typed fire distance of 0 was a fire's warmth anywhere, a
+    boil of the river water they carried, a dye steeped and a seat that rested
+    like a campfire's, and a typed /burn 1 set everybody standing near them
+    alight with nothing burning them. The server had no way to check, because
+    the flames are movable statics and the engine loads no static into its
+    world.
+
+    FIRE_SPOTS is every placed lit fire of the load order (Build-FireTable.js
+    reads them out of the plugins with the same rows the client looks for),
+    under the cell or worldspace worldOrCellDesc names. So the distance is
+    worked out here from where the server has the person, the same way the
+    client works it out from where it draws them: the nearest spot within
+    reach, flame or working heat; and the coals, a flame's own distance over
+    its scale at INSIDE or less, the same catch the client burns somebody by.
+    The fire field of /place is not read.
+
+    A cell's spots are put in squares of FIRE_SQUARE units the first time it
+    is asked about, so a measure in Tamriel looks at the spots of the nine
+    squares around the person and not at every fire in Skyrim.
+  */
+  var FIRE_SQUARE = 1024;
+  var fireSquares = {};   // place -> { 'x|y': [spots] }
+  var fireSquaresOfItems = null;   // the FIRE_SPOTS.items those squares were made from
+  var coalsAt = {};       // actorId -> when the server last measured them in the coals
+
+  function fireSquaresOf(where) {
+    var items = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.items) || null;
+    if (items !== fireSquaresOfItems) { fireSquares = {}; fireSquaresOfItems = items; }
+    if (Object.prototype.hasOwnProperty.call(fireSquares, where)) { return fireSquares[where]; }
+    var out = {};
+    var list = (items && Object.prototype.hasOwnProperty.call(items, where)) ? items[where] : [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      var k = Math.floor(s[0] / FIRE_SQUARE) + '|' + Math.floor(s[1] / FIRE_SQUARE);
+      (out[k] = out[k] || []).push(s);
+    }
+    fireSquares[where] = out;
+    return out;
+  }
+
+  /*
+    How far the nearest lit fire is from where the server has this person,
+    or -1 with none in reach; and whether they stand in a flame's coals.
+  */
+  function fireHere(actorId) {
+    var none = { away: -1, coals: false };
+    var where = '', pos = null;
+    try {
+      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return none; }
+    if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return none; }
+    var reach = NEEDS.fire.reach || 1;
+    var inside = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.inside) || 0;
+    var squares = fireSquaresOf(where);
+    var gx = Math.floor(pos[0] / FIRE_SQUARE), gy = Math.floor(pos[1] / FIRE_SQUARE);
+    var best = -1, coals = false;
+    for (var x = gx - 1; x <= gx + 1; x++) {
+      for (var y = gy - 1; y <= gy + 1; y++) {
+        var here = squares[x + '|' + y];
+        if (!here) { continue; }
+        for (var i = 0; i < here.length; i++) {
+          var s = here[i];
+          var dx = s[0] - pos[0], dy = s[1] - pos[1], dz = s[2] - pos[2];
+          var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (d > reach) { continue; }
+          if (best < 0 || d < best) { best = d; }
+          // A working heat warms and never catches (#2259).
+          if (s[4] === 0 && d / (s[3] || 1) <= inside) { coals = true; }
+        }
+      }
+    }
+    if (coals) { coalsAt[actorId] = Date.now(); }
+    return { away: best, coals: coals };
+  }
+
+  /*
+    THE FIRE MOVES WITH THE PERSON, SETTLED FIRST like a place (#3136): the
+    time spent at the old distance is banked before the new one is written.
+    Asked on every /place line, which the client sends as anything about
+    where somebody stands changes, and on every tick, so walking away from a
+    fire takes its warmth away whatever the client says. Answers the record,
+    written when the distance changed.
+  */
+  function measureFire(actorId, n) {
+    var away = fireHere(actorId).away;
+    if (n.fire === away) { return false; }
+    n.fire = away;
+    write(actorId, n);
+    return true;
+  }
+
+  /*
     Where somebody is standing, as far as temperature cares.
 
-    The SERVER CANNOT KNOW THIS. Whether it is snowing on you, whether you are
-    in the water and whether there is a fire in front of you are all facts
-    about the machine drawing the world, so the client reports them the same
-    way it reports each fall of an axe. An unknown word is comfortable rather
-    than refused: a client from before this existed says nothing at all and its
-    owner simply has no weather.
+    Whether it is snowing on you, whether you are in the water and whether
+    there is a roof over you are facts about the machine drawing the world,
+    so the client reports them the same way it reports each fall of an axe.
+    An unknown word is comfortable rather than refused: a client from before
+    this existed says nothing at all and its owner simply has no weather. The
+    fire is the server's own measure (fireHere, above); the client's last
+    field, its own fire distance, is not read.
   */
-  function place(actorId, kind, skyHex, night, roof, height, fireAway) {
+  function place(actorId, kind, skyHex, night, roof, height) {
     kind = String(kind || '').toLowerCase();
     if (kind && typeof NEEDS.place[kind] !== 'number') { return ''; }
     /*
@@ -58702,11 +58865,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var hasRoof = String(roof) === '1';
     var high = Number(height);
     if (!isFinite(high)) { high = 0; }
-    // '-' or nothing means no fire in reach, which is not the same as a fire
-    // at zero units.
-    var away = (fireAway === undefined || fireAway === null || fireAway === '-')
-      ? -1 : Number(fireAway);
-    if (!isFinite(away)) { away = -1; }
+    var away = fireHere(actorId).away;
     try {
       var Ssn = g.__thornswoodSeason;
       if (Ssn && Ssn.skyAdjust) {
@@ -58730,8 +58889,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     n.high = high;
     n.fire = away;
     write(actorId, n);
-    // A boil under way finishes, or is lost, on what the client just said
-    // about the fire (#1382).
+    // A boil under way finishes, or is lost, on the fire as measured now
+    // (#1382).
     boilSay(actorId, n);
     // Nothing said for the change itself. Walking indoors is not news; the
     // band crossing that follows it is, and the tick says that.
@@ -59459,6 +59618,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         delete here[h];
       }
     }
+    // And what the server saw of their fire goes with them (#4722).
+    [coalsAt, caughtUntil, burnRefusedSaid].forEach(function (book) {
+      for (var b in book) {
+        if (Object.prototype.hasOwnProperty.call(book, b) && online.indexOf(Number(b)) === -1) { delete book[b]; }
+      }
+    });
     bardSeen(online);
     for (var i = 0; i < online.length; i++) {
       var who = online[i];
@@ -59482,6 +59647,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
             }
           }
         } catch (eSky) { }
+        // And the fire, measured from where they stand now (#4940), so
+        // walking away from one cools them whatever their client says.
+        if (measureFire(who, n)) { boilSay(who, n); }
         // The ale help running out changes the character, not a band (#1382).
         if (n.aleHelpUntil && Date.now() >= n.aleHelpUntil) {
           n.aleHelpUntil = 0;
@@ -59930,7 +60098,48 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (bankHeat) { pushEffects(actorId); }
   }
 
-  /** The client says it started or stopped burning. */
+  /*
+    WHO THE SERVER CAN SHOW IS BURNING (#4722). /burn 1 is the client saying
+    it is alight, and anybody can type it: it used to set the sender burning
+    on the server, which set everybody standing near them alight every beat
+    while it was said, with nothing burning the sender at all. A fire starts
+    one of two ways and the server sees both: standing in a flame's coals,
+    which fireHere measures from where the server has them, and catching it
+    from somebody, which catchFire below hands out. So a report is believed
+    while either is so: in the coals now, or measured there within three of
+    the burn's beats (the same time a fire is let go without a report, which
+    covers the client's report coming a beat after the step out of the
+    coals), or inside a catch the server gave them. Any other report is not
+    a fire, and changes nothing: no warmth, no burn timed on the body, and
+    nobody caught from it. The refusal is logged once a minute a person.
+  */
+  var caughtUntil = {};      // actorId -> when the last catch the server gave runs out
+  var burnRefusedSaid = {};  // actorId -> when a refused report was last logged
+
+  function burnShown(actorId) {
+    var now = Date.now();
+    if (fireHere(actorId).coals) { return true; }
+    if (now - (coalsAt[actorId] || 0) <= NEEDS.burn.every * 3) { return true; }
+    return (caughtUntil[actorId] || 0) >= now;
+  }
+
+  /* A /burn line from the client: answers whether it was taken. */
+  function reportBurning(actorId, on) {
+    if (!on) { setBurning(actorId, false); return true; }
+    if (!burnShown(actorId)) {
+      var now = Date.now();
+      if (now - (burnRefusedSaid[actorId] || 0) >= 60000) {
+        burnRefusedSaid[actorId] = now;
+        nlog('a /burn 1 from', Number(actorId).toString(16),
+             'is not a fire the server can see: no flame\'s coals where it has them and no catch, so it is not taken');
+      }
+      return false;
+    }
+    setBurning(actorId, true);
+    return true;
+  }
+
+  /** Mark somebody burning or not, once the server has decided they are. */
   function setBurning(actorId, on) {
     var identity = on ? burnIdentity(actorId) : '';
     if (on && identity) {
@@ -59956,6 +60165,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /** Tell one person's client to catch fire for a while. */
   function catchFire(actorId, ms, why, from) {
     if (from) { burnCaught[actorId] = { from: from, at: Date.now() }; }
+    // The catch is the server's own, so the reports it brings are believed
+    // until it runs out, with one beat for the last of them to arrive.
+    caughtUntil[actorId] = Math.max(caughtUntil[actorId] || 0,
+                                    Date.now() + (Number(ms) || NEEDS.burn.catches) + NEEDS.burn.every);
     try {
       mp.set(actorId, BURN_PROPERTY, {
         ms: Number(ms) || NEEDS.burn.catches,
@@ -60158,7 +60371,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     textView: textView,
     ate: ate, resting: resting, worked: worked, bard: bard,
     place: place, tooTiredToCraft: tooTiredToCraft, craftRefusal: craftRefusal,
-    setBurning: setBurning, catchFire: catchFire, clearBurning: clearBurning,
+    setBurning: setBurning, reportBurning: reportBurning, burnShown: burnShown,
+    fireHere: fireHere, catchFire: catchFire, clearBurning: clearBurning,
     fresh: fresh, clamp: clamp,
     // The bard the server sees playing (#1631).
     playing: playing, bardSeen: bardSeen,
@@ -67375,7 +67589,16 @@ module.exports = {
     }
     var back = backSpot(actorId, here);
     var dest, how, templeName = '';
-    if (back) {
+    // The dead for good stay in the Soul Cairn (#7475): back a few steps only
+    // when those steps are in it, else where the dead arrive.
+    var cairn = g.__thornswoodSoulCairn;
+    var bound = !!(cairn && cairn.holds(pid));
+    if (bound && back && !cairn.inIt(back.desc)) { back = null; }
+    if (bound && !back) {
+      dest = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice() };
+      how = 'soul cairn';
+      templeName = 'where the dead arrive in the Soul Cairn';
+    } else if (back) {
       dest = { desc: back.desc, pos: back.pos.slice(), rot: (back.rot || [0, 0, 0]).slice() };
       how = 'trail';
     } else {
@@ -67617,7 +67840,7 @@ module.exports = {
     { role: 'staff', syntax: '/warn <person> <why>, /kick <person> [why]', text: 'Warn someone or end their session.' },
     { role: 'staff', syntax: '/ban <person> <length> <why>, /banaccount <person> <length> <why>', text: 'Ban one character or their account.' },
     { role: 'staff', syntax: '/unban <person>, /unbanaccount <person>, /note <person> <text>', text: 'Lift a ban or keep a staff note.' },
-    { role: 'staff', syntax: '/pk <person> <why>', text: 'Record a permanent character death.' },
+    { role: 'staff', syntax: '/pk <person> <why>', text: 'Kill a character for good; its owner plays it only in the Soul Cairn.' },
     { role: 'staff', syntax: '/hurt <person> [what], /despawn', text: 'Inspect or set a scene injury, or remove a spawned creature.' },
     { role: 'admin', syntax: '/unpk <person or character> <why>', text: 'Undo a permanent death made by mistake.' },
     { role: 'admin', syntax: '/embassy, /remnant', text: 'Read and manage the corresponding rolls.' }
@@ -67764,7 +67987,8 @@ module.exports = {
     /banaccount <person> <how long> <why> the whole Discord account: every character
                                           on it, and any new one
     /unbanaccount <person>                lifts the ban on the account
-    /pk <person> <why>                    the character dies for good (#1010)
+    /pk <person> <why>                    the character dies for good (#1010) and is
+                                          played on only in the Soul Cairn (#7475)
     /unpk <person or character> <why>     an admin undoes a PK made by mistake
     /note <person> <text>                 kept against them, for staff to read
     /hurt <person> [what]                 a wound, a disease or an agreed loss on
@@ -67773,10 +67997,13 @@ module.exports = {
                                           the injury and disease block says what)
 
   One character or the whole account, and PK, are Patrick's of 28 September
-  (#1010). A PK is not a ban: the character can never be played or picked
-  again, it is kept rather than deleted so staff can use it in events, the
-  account can make a new character, and it is quiet: only the staff member
-  and the person whose character it was are told, nobody else.
+  (#1010). A PK is not a ban: the character is kept rather than deleted, the
+  account can make a new character in the slot it freed, and it is quiet:
+  only the staff member and the person whose character it was are told,
+  nobody else. Since 30 Nov 2026 (#7475, Patrick: "We will use Soul Cairn as
+  the place for PKs") the dead one is no longer shut out: its owner plays it
+  in the Soul Cairn and nowhere else, which the Soul Cairn block (soul-cairn.ts)
+  keeps, so this block no longer ends a dead character's session.
 
   /unpk is Patrick's of 29 September: the admin role only, never the other
   staff roles, with a reason. The dead character is not in the world, so the
@@ -68233,6 +68460,10 @@ module.exports = {
   function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
     if (!currentRestraints()) { tell(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
+    // The dead for good stay in the Soul Cairn (#7475); the living may be brought in.
+    var cairn = g.__thornswoodSoulCairn;
+    var dead = cairn && cairn.refuseMove ? cairn.refuseMove(movedPid, dest.desc) : '';
+    if (dead) { tell(caller, dead + ' No movement was requested.'); return false; }
     if (!restraintReady()) { tell(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
     frozen = state.frozen[movedPid];
     if (frozen) {
@@ -68695,16 +68926,6 @@ module.exports = {
 
   /* A character killed for good (#1010): only the one playing it is told,
      and the session ends. Nothing is said to anybody else. */
-  function endPk(pid, actorId, now) {
-    if (state.ending[pid] && now - state.ending[pid] < 60000) { return; }
-    state.ending[pid] = now;
-    var told = 'This character has died for good and cannot be played again. Your session is ' +
-               'being ended. Press Play in the launcher to pick another character or make a new one.';
-    tell(pid, told);
-    log('staff: ending the session of profile ' + pid + ', whose character is dead for good');
-    endLater(pid, actorId, told);
-  }
-
   /* Another character of somebody frozen (#4640): the freeze holds the
      person where staff froze them, so only that character can be played. */
   function endFrozenKin(pid, actorId, now) {
@@ -68718,17 +68939,16 @@ module.exports = {
     endLater(pid, actorId, told);
   }
 
-  /* Anybody banned, dead for good, or on another character of somebody frozen
-     who is online, whoever did it and wherever. */
+  /* Anybody banned, or on another character of somebody frozen, who is
+     online, whoever did it and wherever. A character dead for good is not
+     ended: the Soul Cairn block puts it in the Soul Cairn (#7475). */
   function banSweep() {
     var now = Date.now();
     var bans = bansNow(now);
-    var dead = pkNow(now);
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var pid = profileOf(all[i]);
-      if (pid && dead[pid]) { endPk(pid, all[i], now); }
-      else if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
+      if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
       else if (pid && !state.frozen[pid] && coveringOf(state.frozen, pid).length) { endFrozenKin(pid, all[i], now); }
     }
   }
@@ -68800,8 +69020,8 @@ module.exports = {
       if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
       var whyPk = rest.join(' ').trim();
       if (!whyPk) {
-        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good ' +
-                  'and can never be played again; it is kept for staff, and nobody else is told.');
+        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good: ' +
+                  'its owner can play it only in the Soul Cairn, and nobody else is told.');
         return true;
       }
       siteCall('pk', { profileId: them.pid, name: them.name, byProfileId: pid, byName: me, why: whyPk },
@@ -68809,11 +69029,10 @@ module.exports = {
           if (!ok) { tell(pid, 'The site did not take the PK, so nothing changed: ' + v + '.'); return; }
           state.pk[them.pid] = { at: Number(v.at) || Date.now() };
           if (v.was) { tell(pid, them.name + ' was already dead for good.'); return; }
-          tell(pid, them.name + ' is dead for good. The character is kept for staff and can never be played ' +
-                    'again; their account can make a new one. Nobody else was told.');
+          tell(pid, them.name + ' is dead for good. The character can be played only in the Soul Cairn, ' +
+                    'where it is taken now if it is in the world; their account can make a new one. Nobody else was told.');
           record('pk', pid, me, them.pid, them.name, whyPk, 0);
-          var a = them.actorId || actorFor(them.pid);
-          if (a) { endPk(them.pid, a, Date.now()); }
+          // The Soul Cairn block's next tick takes them there (#7475).
         });
       return true;
     }
@@ -68878,8 +69097,8 @@ module.exports = {
       delete state.pk[p];
       delete state.ending[p];
       state.unpk[p] = { at: Date.now() };
-      tell(pid, name + ' is no longer dead for good and can be played again from a free slot. ' +
-                'The PK stays on the record with your reason beside it.');
+      tell(pid, name + ' is no longer dead for good and can be played again from a free slot, ' +
+                'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.');
       record('unpk', pid, me, p, name, String(v.why || why), 0);
     });
     return true;
@@ -69204,6 +69423,247 @@ module.exports = {
 })();
 // ==== end thornswood staff ====
 
+// ---------------------------------------------------------------------------
+// THE SOUL CAIRN, WHERE THE DEAD FOR GOOD ARE (#7475).
+//
+// Patrick, 28 Nov 2026: "We will use Soul Cairn as the place for PKs". A
+// character staff kill for good with /pk (#1010) is no longer shut out of the
+// game. It keeps everything else a PK did: it holds no slot, so the account
+// makes a new character in the one it freed; it is quiet, so only the staff
+// member and its owner are told; the PK stays on the site's record; and an
+// admin's /unpk brings it back to the living. What changed is that its owner
+// can still play it, and only in the Soul Cairn: the menu offers it as "Go to
+// the Soul Cairn", the site gives it a join pass, and this block puts it
+// there and keeps it there.
+//
+// WHERE THE SOUL CAIRN IS, read out of the load order (game\data, Dawnguard):
+//   - the worldspaces DLC01SoulCairn (1408) and DLC01Boneyard (528d), in
+//     npc-population.json's worlds;
+//   - the four rooms whose only doors open onto them, in building-holds.json's
+//     refused list: the gates at 14700, 14704 and 2fe1 and Reaper's Lair
+//     (6429). Nothing else's doors open onto either worldspace, and no door
+//     from Tamriel reaches it (#7474, PR 7701, which also takes every NPC out
+//     of it); the game reaches it only by quest scripts the server does not
+//     run.
+//
+// WHERE A DEAD ONE ARRIVES: the spot Dawnguard places one of the souls that
+// wander the start of the Soul Cairn (ref 6346, location DLC01SoulCairnStart,
+// npc-population.json), the ground the realm opens onto. Not yet stood on in
+// the game; a Dev check by staff is the first.
+//
+// HOW IT KEEPS THEM THERE. Not by noticing somebody outside and moving them
+// back, but by what moves people:
+//   - joining, or being killed for good while online: the first time this
+//     session the tick sees a character dead for good, it is put at the
+//     arrival, once, with a line, and the place it was taken from is kept on
+//     the character (FROM_PROPERTY), which the server saves;
+//   - dying there: the death respawn and the dead-at-login respawn wake it at
+//     the arrival (event-handlers.ts, character-creation.ts);
+//   - /stuck: back a few steps when those steps are in the Soul Cairn, else
+//     the arrival (stuck.ts);
+//   - teleports: /tp to a place, /tpto, and staff moving it (/tp <person>,
+//     /bring, /goto) to anywhere outside it are refused (refuseMove), so staff
+//     bring the living in for a scene and the dead stay.
+//   A dead character the tick finds outside after its arrival was moved by
+//   something that does not ask refuseMove: the log says where it stood, once,
+//   and nothing moves it, so the cause is found and fixed there.
+//
+// AND BACK. A character with FROM_PROPERTY that is no longer dead (an admin's
+// /unpk) is put back where it was taken from, once, with a line, and the
+// property is cleared: at once when it is online, else when it next joins.
+// ---------------------------------------------------------------------------
+// ==== thornswood soul cairn ====
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  var WORLDS = ['1408:Dawnguard.esm', '528d:Dawnguard.esm'];
+  var ROOMS = ['14700:Dawnguard.esm', '14704:Dawnguard.esm', '2fe1:Dawnguard.esm', '6429:Dawnguard.esm'];
+  var ARRIVAL = {
+    desc: '1408:Dawnguard.esm',
+    pos: [-16577.103515625, -12788.76953125, 713.5847778320312],
+    rot: [0, 0, 143.2394487827058]
+  };
+  var FROM_PROPERTY = 'thornswoodSoulCairnFrom';
+  var TICK_MS = 1000;
+
+  var ARRIVED = 'Your character has died for good, and the dead are bound to the Soul Cairn. ' +
+                'You can play this character here and nowhere else. ' +
+                'A new character can be made in the slot it freed, from the menu.';
+  var HERE = 'Your character is dead for good, and its soul is bound to the Soul Cairn.';
+  var BACK = 'An admin has undone your character\'s death. You are back where you were taken from.';
+  var REFUSED = 'That character is dead for good, and the dead stay in the Soul Cairn.';
+
+  try {
+    mp.makeProperty(FROM_PROPERTY, {
+      isVisibleByOwner: false, isVisibleByNeighbors: false,
+      updateOwner: '', updateNeighbor: ''
+    });
+  } catch (e) { /* already made by a previous load. harmless. */ }
+
+  function slog(text) { log('soul cairn: ' + text); }
+
+  /* By actor, kept across a hot reload: whose it is, who has been placed
+     this session, who was said to stand outside, whose record was looked at. */
+  var state = g.__thornswoodSoulCairnState || (g.__thornswoodSoulCairnState = {});
+  ['who', 'placed', 'saidOutside', 'checked'].forEach(function (m) { if (!state[m]) { state[m] = {}; } });
+
+  function lower(s) { return String(s || '').toLowerCase(); }
+  /* Whether a worldOrCellDesc is the Soul Cairn. */
+  function inIt(desc) {
+    var d = lower(desc);
+    return WORLDS.some(function (w) { return lower(w) === d; }) ||
+           ROOMS.some(function (r) { return lower(r) === d; });
+  }
+
+  /* Whether this profile's character is dead for good, by the staff block's
+     list: the door's and this server's own /pk. */
+  function holds(pid) {
+    var staff = g.__thornswoodStaff;
+    if (!(Number(pid) > 0) || !staff || typeof staff.pkNow !== 'function') { return false; }
+    try { return !!staff.pkNow(Date.now())[Number(pid)]; } catch (e) { return false; }
+  }
+
+  /* '' when this profile may be moved to desc, else the sentence that says why not. */
+  function refuseMove(pid, desc) {
+    if (!holds(pid) || inIt(desc)) { return ''; }
+    return REFUSED;
+  }
+
+  /* Where a dead one wakes, in the shape resolveArrival answers in. */
+  function wake() {
+    return { destination: 'soul cairn', slot: 'arrival', cell: ARRIVAL.desc, desc: ARRIVAL.desc,
+             pos: ARRIVAL.pos.slice(), rot: ARRIVAL.rot.slice(), hold: null, crimeFaction: null,
+             reason: 'dead-for-good', via: 'soul-cairn' };
+  }
+
+  function tell(pid, text) {
+    var t = g.__thornswoodToProfile;
+    if (t && pid) {
+      try { t(pid, text); } catch (e) { slog('a line could not reach profile ' + pid + ': ' + e); }
+    }
+  }
+  function vector(v) { return Array.isArray(v) && v.length === 3 && v.every(function (n) { return typeof n === 'number' && isFinite(n); }); }
+  function placeOf(actorId) {
+    try {
+      var desc = mp.get(actorId, 'worldOrCellDesc'), pos = mp.get(actorId, 'pos'), rot = mp.get(actorId, 'angle');
+      if (typeof desc !== 'string' || !desc || !vector(pos) || !vector(rot)) { return null; }
+      return { desc: desc, pos: pos.slice(), rot: rot.slice() };
+    } catch (e) { return null; }
+  }
+  function fromOf(actorId) {
+    try {
+      var f = mp.get(actorId, FROM_PROPERTY);
+      return (f && typeof f.desc === 'string' && f.desc && vector(f.pos) && vector(f.rot)) ? f : null;
+    } catch (e) { return null; }
+  }
+  function moveTo(actorId, where) {
+    mp.set(actorId, 'locationalData', { cellOrWorldDesc: where.desc, pos: where.pos, rot: where.rot });
+    var stuck = g.__thornswoodStuck;
+    if (stuck && stuck.resetTrail) { stuck.resetTrail(actorId); }
+  }
+
+  /* The first time this session a dead one is seen in the world: to the
+     arrival, once. An actor with no place yet is not in the world yet, so
+     the first tick it has one is its arrival. */
+  function arrive(pid, actorId) {
+    var here = placeOf(actorId);
+    if (!here) { return; }
+    state.placed[actorId] = pid;
+    if (inIt(here.desc)) {
+      tell(pid, HERE);
+      slog('profile ' + pid + ' is dead for good and already in the Soul Cairn (' + here.desc + ')');
+      return;
+    }
+    try {
+      // Where they were taken from, before the move, so an /unpk puts them back.
+      mp.set(actorId, FROM_PROPERTY, here);
+      moveTo(actorId, ARRIVAL);
+    } catch (e) {
+      slog('profile ' + pid + ' is dead for good and could not be taken to the Soul Cairn: ' + e);
+      return;
+    }
+    tell(pid, ARRIVED);
+    slog('profile ' + pid + ' is dead for good: taken from ' + here.desc + ' ' + here.pos.map(Math.round).join(',') +
+         ' to the Soul Cairn');
+  }
+
+  /* Back to the living (an admin's /unpk): where they were taken from, once. */
+  function leave(pid, actorId) {
+    var from = fromOf(actorId);
+    if (!from) { return; }
+    try {
+      mp.set(actorId, FROM_PROPERTY, null);
+      var here = placeOf(actorId);
+      if (here && inIt(here.desc)) { moveTo(actorId, from); }
+    } catch (e) {
+      slog('profile ' + pid + ' is no longer dead for good and could not be taken back: ' + e);
+      return;
+    }
+    tell(pid, BACK);
+    slog('profile ' + pid + ' is no longer dead for good: back to ' + from.desc + ' ' + from.pos.map(Math.round).join(','));
+  }
+
+  /*
+    Once a second, and cheap: it reads who everybody online is once, the
+    first tick it sees them, and after that only the dead cost a read (where
+    they stand). A living character's record is looked at once a session, or
+    again the moment it stops being dead.
+  */
+  function tick() {
+    var all;
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    var here = {};
+    var cc = g.__thornswoodChargen;
+    function creating(a) {
+      // Somebody still making a character is not in the world yet.
+      try { return !!(cc && typeof cc.inCreation === 'function' && cc.inCreation(a)); } catch (e) { return false; }
+    }
+    for (var i = 0; i < all.length; i++) {
+      var a = all[i];
+      here[a] = true;
+      var pid = state.who[a];
+      if (!pid) {
+        try { pid = Number(mp.get(a, 'profileId')) || 0; } catch (e) { pid = 0; }
+        if (!(pid > 0)) { continue; }
+        state.who[a] = pid;
+      }
+      if (holds(pid)) {
+        if (state.placed[a] !== pid) {
+          if (!creating(a)) { arrive(pid, a); }
+          continue;
+        }
+        if (state.saidOutside[a]) { continue; }
+        var desc = '';
+        try { desc = String(mp.get(a, 'worldOrCellDesc') || ''); } catch (e) { desc = ''; }
+        if (desc && !inIt(desc)) {
+          state.saidOutside[a] = true;
+          var now = placeOf(a);
+          slog('profile ' + pid + ' is dead for good and stands outside the Soul Cairn at ' + desc + ' ' +
+               (now ? now.pos.map(Math.round).join(',') : '?') + ', moved there by something that does not ask refuseMove');
+        }
+      } else {
+        if (state.placed[a]) { delete state.placed[a]; delete state.saidOutside[a]; delete state.checked[a]; }
+        if (state.checked[a] || creating(a)) { continue; }
+        state.checked[a] = true;
+        if (fromOf(a)) { leave(pid, a); }
+      }
+    }
+    ['who', 'placed', 'saidOutside', 'checked'].forEach(function (m) {
+      for (var k in state[m]) { if (!here[k]) { delete state[m][k]; } }
+    });
+  }
+
+  if (g.__thornswoodSoulCairnTimer) { clearInterval(g.__thornswoodSoulCairnTimer); }
+  g.__thornswoodSoulCairnTimer = setInterval(guard('soulCairnTick', tick), TICK_MS);
+
+  g.__thornswoodSoulCairn = {
+    WORLDS: WORLDS, ROOMS: ROOMS, ARRIVAL: ARRIVAL, FROM_PROPERTY: FROM_PROPERTY, REFUSED: REFUSED,
+    inIt: inIt, holds: holds, refuseMove: refuseMove, wake: wake, tick: tick, state: state
+  };
+  slog('ready: the dead for good arrive at ' + ARRIVAL.desc + ' ' + ARRIVAL.pos.map(Math.round).join(','));
+})();
+// ==== end thornswood soul cairn ====
 // ==== thornswood equipment testing repair ====
 (function () {
   'use strict';
@@ -70409,13 +70869,7 @@ function createNpcMerchantPurses(api,data,storage) {
       bookObject(commissions[book]) && Object.keys(commissions[book]).every(keyReads));
   }
   // Version 2 from #2870: supply waits and commission owners name a runtime
-  // character by its runtime form id. A version 1 ledger keyed them by
-  // formDesc and local form id. It is refused and never read: in the alpha
-  // nothing is carried over, so the deploy replaces it with the fresh
-  // version 2 ledger scripts\ops\New-AlphaMerchantLedger.js prints
-  // (docs\GAMEMODE.md), and merchant stock and purses start again.
-  if(ledger && ledger.version===1)
-    throw new Error('Saved merchant ledger is version 1, from before #2870, and is not read; with this server stopped, replace it with what node scripts\\ops\\New-AlphaMerchantLedger.js --confirm-discard-alpha prints (the alpha reset: merchant stock and purses start fresh)');
+  // character by its runtime form id. No other version is read.
   if(!ledger || ledger.version!==2 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
     throw new Error('Saved merchant ledger cannot be verified');
   const references=new Map(Array.from(catalogue.values()).map(identity=>[identity.reference,identity]));
@@ -70720,6 +71174,9 @@ function createNpcMerchantPurses(api,data,storage) {
       }
       if(cuffs.cuffedBy(actor)){staff.tell(pid,'You are cuffed, so you cannot teleport yourself.');return true;}
       if(property.lockedJailHere(actor,pid)){staff.tell(pid,'A guard has a cell locked here, so you cannot teleport out of this jail.');return true;}
+      // The dead for good stay in the Soul Cairn (#7475).
+      var cairn=g.__thornswoodSoulCairn,dead=cairn&&cairn.refuseMove?cairn.refuseMove(pid,to.desc):'';
+      if(dead){staff.tell(pid,dead);return true;}
       mp.set(actor,'locationalData',{cellOrWorldDesc:to.desc,pos:to.pos,rot:to.rot});
       var confirmed=place(actor);
       if(confirmed.desc!==to.desc||confirmed.pos.some(function(n,i){return n!==to.pos[i];})){

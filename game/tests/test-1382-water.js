@@ -57,11 +57,16 @@ function idOf(d) {
 function rig() {
   const clock = { now: Date.UTC(2026, 9, 12, 17, 0, 0) };
   const store = {}, inv = {}, said = [], fouled = [];
+  // The server measures the fire (#4940): one flame in a room at 0, 0, 0,
+  // and where each person stands from it.
+  const FIRE_SPOTS = { reach: 300, inside: 90, items: { '100:Test.esm': [[0, 0, 0, 1, 0]] } };
+  const at = {};
   const mp = {
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return []; }
-      if (key === 'worldOrCellDesc' || key === 'pos') { return null; }
+      if (key === 'worldOrCellDesc') { return at[id] ? '100:Test.esm' : null; }
+      if (key === 'pos') { return at[id] || null; }
       if (key === 'inventory') {
         return { entries: Object.keys(inv[id] || {}).filter(function (b) { return inv[id][b] > 0; })
           .map(function (b) { return { baseId: Number(b), count: inv[id][b] }; }) };
@@ -82,14 +87,15 @@ function rig() {
   function takeItemById(id, b, n) { if (count(id, b) < n) { return false; } inv[id][b] -= n; return true; }
   const g = { __thornswoodHurt: { exposed: function (id, kind, source) { fouled.push([id, kind, source]); return false; } } };
   const N = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', 'addItem', 'takeItemById', 'log',
+    'guard', 'notify', 'say', 'idOf', 'addItem', 'takeItemById', 'log', 'FIRE_SPOTS',
     needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return clock.now; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; },
-    function () { }, function (id, line) { said.push(line); }, idOf, addItem, takeItemById, function () { });
+    function () { }, function (id, line) { said.push(line); }, idOf, addItem, takeItemById, function () { }, FIRE_SPOTS);
   return {
     N: N, clock: clock, said: said, fouled: fouled, count: count, addItem: addItem, takeItemById: takeItemById, store: store,
-    fire: function (id, away) { N.place(id, 'outdoors', '-', '0', '0', '0', away === undefined ? '-' : String(away)); },
+    // Standing `away` from the flame, or nowhere near it, and the client's /place.
+    fire: function (id, away) { at[id] = [away === undefined ? 100000 : away, 0, 0]; N.place(id, 'outdoors', '-', '0', '0', '0'); },
     seed: function (id) { const n = N.fresh(); n.at = clock.now; n.drink = 30; store[id] = n; },
     thirst: function (id) { return store[id].drink; }
   };

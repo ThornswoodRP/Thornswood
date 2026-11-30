@@ -12,9 +12,17 @@
 // Microsoft's NuGet package rather than restored, so nothing else watched
 // them. Since #4823 the launcher carries no WebView2 file: it is an SDK
 // project whose libraries are PackageReference lines in
-// launcher\app\Thornswood.csproj, restored from nuget.org (Avalonia, NLayer,
-// ProtectedData, Concentus, SharpSRTP, BouncyCastle, Velopack). Dependabot
-// has no nuget entry in .github\dependabot.yml, so this is still what asks.
+// launcher\app\Thornswood.csproj, restored from nuget.org: Avalonia,
+// Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.BuildServices, NLayer,
+// System.Security.Cryptography.ProtectedData, Concentus, SharpSRTP,
+// BouncyCastle.Cryptography and Velopack (tests\test-7410-launcher-libraries-named.js
+// holds this list to the project).
+// It still asks beside Dependabot, whose nuget entry in .github\dependabot.yml
+// (#4161) offers a newer version once a week as a pull request: that turns
+// nothing red and says nothing about the version we ship until someone
+// merges it. This asks about the exact versions we ship, every night, and a
+// real advisory against one is a red night and a board issue, which is what
+// Patrick chose.
 // Each PackageReference, by the exact version the project names, is asked of
 // GitHub's advisory database, where NuGet's advisories are kept:
 //   GET https://api.github.com/advisories?ecosystem=nuget&affects=<package>@<v>

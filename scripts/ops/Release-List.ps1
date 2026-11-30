@@ -143,8 +143,8 @@ function Read-ThornswoodReleaseList([string]$File) {
     if ($null -eq $ack) { return @{ ok = $false } }
     $wipeIds = @()
   }
-  # Every actor a runtime form id; a local id is the old shape (#2870).
-  if (@($a | Where-Object { $_ -le 4278190080 }).Count) { return @{ ok = $false; old = (@($a | Where-Object { $_ -le 16777215 }).Count -gt 0) } }
+  # Every actor a runtime form id (#2870).
+  if (@($a | Where-Object { $_ -le 4278190080 }).Count) { return @{ ok = $false } }
   return @{ ok = $true; missing = $false; profiles = $p; actors = $a; freezeWipeIds = $wipeIds }
 }
 # The characters' change forms in a changeForms folder (#5168), read the way
@@ -203,7 +203,6 @@ function Write-ThornswoodReleaseList {
   $file = Get-ThornswoodReleaseListPath $Root
   if (-not $file) { 'RELEASEBAD|' + (Join-Path $Root 'server-settings.json') + ' will not parse, so the server''s private folder is not known and no list was written'; return }
   $now = Read-ThornswoodReleaseList $file
-  if (-not $now.ok -and $now.old) { 'RELEASEBAD|' + $file + ' holds form ids in the old shape, from a build before #2870, and is not read, so no list was written and it is left as it is; docs\GAMEMODE.md says what to do'; return }
   if (-not $now.ok) { 'RELEASEBAD|' + $file + ' is not a list of deleted characters, so no list was written and it is left as it is'; return }
   $P = @($now.profiles)
   $A = @($now.actors) + @($Actors)
