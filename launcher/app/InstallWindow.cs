@@ -229,8 +229,8 @@ namespace Thornswood
         /// given, or it works out its scrolling for a height it never has and
         /// its text runs out of it unscrollable. That height is only known
         /// once this is arranged, so the child is measured again with it
-        /// there, just before it is arranged in it, and measured with it from
-        /// then on. What this asks for does not depend on it, so the window
+        /// there, just before it is arranged in it, and measured with it, or
+        /// with Most when that is more, from then on. What this asks for does not depend on it, so the window
         /// around it does not move.
         /// </summary>
         sealed class AtMost : Decorator
@@ -240,20 +240,23 @@ namespace Thornswood
 
             protected override Size MeasureOverride(Size availableSize)
             {
-                double h = Math.Min(availableSize.Height, double.IsNaN(given) ? Most : given);
+                // Never less than Most. Wherever the window scrolls as a whole
+                // each row is arranged at what it asked for, so the height it
+                // was given is only what the child wanted last time: measured
+                // with that, a child that grows is held where it was. The
+                // install log, empty when Install is pressed, was one line
+                // high, given that, and kept it whatever it then wrote (#4754).
+                // A row is never arranged below what it asked for, so a given
+                // under Most means the child wanted less, and measuring it
+                // with Most asks for the same until it grows.
+                double h = Math.Min(availableSize.Height, double.IsNaN(given) ? Most : Math.Max(given, Most));
                 Size s = base.MeasureOverride(new Size(availableSize.Width, h));
                 return new Size(s.Width, Math.Min(s.Height, Most));
             }
 
             protected override Size ArrangeOverride(Size finalSize)
             {
-                // A hidden child is given no room, and that is no height to
-                // measure it with once it shows. The install log, hidden until
-                // Install, was measured with the 0 its row had while hidden,
-                // asked for no more than its border, and kept that wherever the
-                // window scrolls as a whole, since that gives each row what it
-                // asks for (#4754).
-                given = Child != null && Child.IsVisible ? finalSize.Height : double.NaN;
+                given = finalSize.Height;
                 Child?.Measure(finalSize);
                 return base.ArrangeOverride(finalSize);
             }

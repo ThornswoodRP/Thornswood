@@ -433,9 +433,12 @@ namespace Thornswood.Tests
                 // well off its left edge. There a visual is held by its place
                 // in the layout inside the clip, without its own render
                 // transform, and the clip is held to the box like the rest.
+                // Only a clip between the two: a scroll viewer's content is
+                // its own box, and above it is what scrolls it.
                 Visual clip = null;
-                for (Visual a = c.GetVisualParent(); a != null && !ReferenceEquals(a, box); a = a.GetVisualParent())
-                    if (a.ClipToBounds && !(a is ScrollContentPresenter)) { clip = a; break; }
+                if (!ReferenceEquals(c, box))
+                    for (Visual a = c.GetVisualParent(); a != null && !ReferenceEquals(a, box); a = a.GetVisualParent())
+                        if (a.ClipToBounds && !(a is ScrollContentPresenter)) { clip = a; break; }
                 Rect r;
                 Size within;
                 if (clip != null)
