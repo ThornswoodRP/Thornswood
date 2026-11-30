@@ -48,6 +48,15 @@
 //      a map built before is read the same way, so it is a content check,
 //      and over a build of other inputs it is held back when its text
 //      names the tables.
+//  10. the text is also that of test code a harness loads by its path and
+//      not by require, and a folder all of build counts when a path.join
+//      names it by its own name (#7819: test-server-tick-cost.js lays
+//      gamemode-tables beside the gamemode it boots, and
+//      test-6869-board-submission-intent.js and
+//      test-merchant-roster-runtime.js run another harness's fixture; all
+//      three stopped over the older build in the queue). Product code read
+//      by its path is not followed: reading the gamemode as text reads no
+//      table.
 'use strict';
 const path = require('path');
 const REPO = path.join(__dirname, '..');
@@ -424,27 +433,37 @@ try {
     const rel = path.relative(REPO, tmp).split(path.sep).join('/');
     fs10.mkdirSync(path.join(tmp, 'game'));
     fs10.mkdirSync(path.join(tmp, 'tests'));
-    // A gamemode that reads its tables as it loads, and harnesses that load it
-    // or another harness that does, each the way a real one does.
-    fs10.writeFileSync(path.join(tmp, 'game', 'gm.js'), "const tried = ['game/gamemode-tables'];\n");
+    // A gamemode that reads its tables as it loads, and harnesses that reach
+    // the build the ways real ones do.
+    fs10.writeFileSync(path.join(tmp, 'game', 'gm.js'), "const tried = [path.join(here, 'game', 'gamemode-tables')];\n");
     fs10.writeFileSync(path.join(tmp, 'game', 'rows.json'), '{"where": "game/gamemode-tables"}\n');
-    fs10.writeFileSync(path.join(tmp, 'tests', 'test-segments.js'), "const SRC = path.join(__dirname, '..', 'game', 'gm.js');\n");
-    fs10.writeFileSync(path.join(tmp, 'tests', 'test-one-path.js'), "const source = fs.readFileSync(path.join(__dirname, '../game/gm.js'), 'utf8');\n");
-    fs10.writeFileSync(path.join(tmp, 'tests', 'test-page.js'), "const SRC = path.join(__dirname, '..', 'game', 'gm.js');\n");
+    // test-server-tick-cost.js: lays the tables beside the gamemode it boots.
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-boot.js'), "const SRC = path.join(__dirname, '..', 'game', 'gm.js');\nfs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(scratch, 'gamemode-tables'), { recursive: true });\n");
+    // test-6869-board-submission-page.js and -intent.js: one compiles the other.
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-page.js'), "// boots over game/gamemode-tables\n");
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-intent.js'), "const file = path.join(__dirname, 'test-page.js');\n");
+    // test-merchant-roster-runtime.js: runs another's fixture from its path parts.
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-vm.js'), "const fixture = path.join(__dirname, '..', 'tests', 'test-page.js');\n");
+    // test-1374-letters.js: reads the gamemode as text and lifts a block out.
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-text.js'), "const gm = fs.readFileSync(path.join(__dirname, '..', 'game', 'gm.js'), 'utf8');\n");
     fs10.writeFileSync(path.join(tmp, 'tests', 'test-rows.js'), "const rows = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'game', 'rows.json'), 'utf8'));\n");
-    fs10.writeFileSync(path.join(tmp, 'tests', 'test-missing.js'), "const SRC = path.join(__dirname, '..', 'game', 'nowhere.js');\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-missing.js'), "const file = path.join(__dirname, 'test-nowhere.js');\n");
+    fs10.writeFileSync(path.join(tmp, 'tests', 'test-said.js'), "// the gamemode-tables folder is the build's; this reads none of it\nconst t = 'gamemode-tables';\n");
     const name = (n) => rel + '/tests/' + n;
-    const all = ['test-segments.js', 'test-one-path.js', 'test-intent.js', 'test-rows.js', 'test-missing.js'].map(name);
+    const all = ['test-boot.js', 'test-intent.js', 'test-vm.js', 'test-text.js', 'test-rows.js', 'test-missing.js', 'test-said.js'].map(name);
     for (const n of all) m10.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
     const s10 = A.staleChecks(m10, all, base10, head10, writes10, ['scripts/dev']);
-    const held = (n, through) => s10.run.indexOf(name(n)) >= 0 && new RegExp('names game/gamemode-tables through ' + through.replace(/\./g, '\\.')).test(s10.why[name(n)] || '');
-    yes('a harness that loads the gamemode by path.join(__dirname, \'..\', \'game\', ...) is held back over a build of other inputs (' + (s10.why[name('test-segments.js')] || 'not held') + ')',
-        held('test-segments.js', rel + '/game/gm.js'));
-    yes('  as is one that names it in one relative path (' + (s10.why[name('test-one-path.js')] || 'not held') + ')', held('test-one-path.js', rel + '/game/gm.js'));
-    yes('  and one that loads another harness that loads it (' + (s10.why[name('test-intent.js')] || 'not held') + ')', held('test-intent.js', rel + '/game/gm.js'));
-    yes('  one that reads only a data file by path is not (' + (s10.why[name('test-rows.js')] || 'not held') + ')', s10.run.indexOf(name('test-rows.js')) < 0);
-    yes('  nor one whose named code file is not there', s10.run.indexOf(name('test-missing.js')) < 0);
+    const why = (n) => s10.why[name(n)] || 'not held', held = (n) => s10.run.indexOf(name(n)) >= 0;
+    yes('a harness that lays the tables\' folder beside the gamemode it boots, by path.join, is held back over a build of other inputs (' + why('test-boot.js') + ')',
+        held('test-boot.js') && /names gamemode-tables in a path, which the build writes/.test(why('test-boot.js')));
+    yes('  as is one that compiles another harness that names the tables (' + why('test-intent.js') + ')',
+        held('test-intent.js') && new RegExp('names game/gamemode-tables through ' + rel + '/tests/test-page\\.js').test(why('test-intent.js')));
+    yes('  and one that runs another\'s fixture from its path parts (' + why('test-vm.js') + ')',
+        held('test-vm.js') && new RegExp('through ' + rel + '/tests/test-page\\.js').test(why('test-vm.js')));
+    yes('  one that reads product code as text is not, though that code names the tables (' + why('test-text.js') + ')', !held('test-text.js'));
+    yes('  nor one that reads only a data file by path (' + why('test-rows.js') + ')', !held('test-rows.js'));
+    yes('  nor one whose named code file is not there', !held('test-missing.js'));
+    yes('  nor one that says the folder\'s name outside a path (' + why('test-said.js') + ')', !held('test-said.js'));
   } finally { fs10.rmSync(tmp, { recursive: true, force: true }); }
   // The three that stopped on FIRE_SPOTS.json in the queue (run 46434847745):
   // each boots this repository's real gamemode.
@@ -453,8 +472,8 @@ try {
   for (const n of real) mr.harnesses[n] = { always: 'did not pass when traced (exit 1)' };
   const sr = A.staleChecks(mr, real, base10, head10, writes10, ['scripts/dev']);
   for (const n of real) {
-    yes('  ' + n + ' boots the whole gamemode, so it is held back over a build of other inputs (' + (sr.why[n] || 'not held') + ')',
-        sr.run.indexOf(n) >= 0 && /names game\/gamemode-tables through /.test(sr.why[n]));
+    yes('  ' + n + ' reaches the tables of the gamemode it boots, so it is held back over a build of other inputs (' + (sr.why[n] || 'not held') + ')',
+        sr.run.indexOf(n) >= 0);
   }
 }
 
