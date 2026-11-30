@@ -134,8 +134,11 @@ try {
     $i = At $nn 'Read-ThornswoodRecord -Path $PluginRecord -Kind collection-plugins'
     Yes 'New-NexusRevision reads collection-plugins.json through Read-ThornswoodRecord in its light-flag step' ($i -gt 0 -and (At $nn ". (Join-Path `$Here 'RecordShape.ps1')") -gt 0 -and (At $nn ". (Join-Path `$Here 'RecordShape.ps1')") -lt $i)
     Yes '  does not pass over a missing record' (-not $nn.Contains('if (Test-Path -LiteralPath $recordPath)') -and -not $nn.Contains('if (Test-Path -LiteralPath $PluginRecord)'))
-    $j = $nn.IndexOf('-ne $BaseRevision', [Math]::Max($i, 0))
-    Yes '  holds the record''s revision to the revision it starts from' ($i -gt 0 -and $j -gt $i -and $j - $i -lt 700)
+    # The revision it starts from is the record's: BaseRevision, plus the
+    # Dev collection's offset when it publishes to one (#7210).
+    $j = $nn.IndexOf('-ne $baseRec', [Math]::Max($i, 0))
+    $b = $nn.LastIndexOf('$baseRec = $BaseRevision + $recOffset', [Math]::Max($i, 0))
+    Yes '  holds the record''s revision to the revision it starts from' ($i -gt 0 -and $j -gt $i -and $j - $i -lt 700 -and $b -ge 0 -and $i - $b -lt 300)
     # The light-flag step's own download: the first after its record read.
     # The -Replicate step downloads earlier in the script, so the first in the
     # file is not this step's (#7127).
