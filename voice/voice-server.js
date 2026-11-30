@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -888,6 +888,43 @@ function bucketFor(lim, me, now) {
   return b;
 }
 const captionLimit = limiter(CAPTION_BURST, CAPTION_REFILL_MS);
+
+/*
+  HOW OFTEN A MODE CHANGE IS PASSED ON (#4800).
+
+  Every vmode a connection sent went to everybody in the room at once, with
+  no limit, so a client flipping between whisper and yell as fast as its
+  socket goes made the service send each flip to every person there. A
+  person changes mode by pressing a key, so MODE_BURST at once and one each
+  MODE_REFILL_MS after that is more than anybody presses.
+
+  A change past that is not dropped: the peer already holds the new mode
+  (the roster and the position rows carry it), and the connection owes the
+  room a vmode. The position tick, which runs anyway, pays it when the
+  allowance has room, with whatever mode is held by then, so a run of fast
+  flips reaches the room as its last one. The allowance is the profile's,
+  like the chat limit, so a second socket or a reconnect does not refill it.
+*/
+const MODE_BURST = 3;
+const MODE_REFILL_MS = 250;
+const modeLimit = limiter(MODE_BURST, MODE_REFILL_MS);
+
+function tellMode(me, now) {
+  const mode = me.mode || 'local';
+  if (me.modeTold === mode) { me.modeOwed = false; return; }
+  // Told only to the room, and only from inside it (#3570): a page at the
+  // menu is on no roster, and the next one carries the mode.
+  if (!hasVoice(me)) { me.modeOwed = false; me.modeTold = mode; return; }
+  const b = bucketFor(modeLimit, me, now);
+  if (b.tokens < 1) { me.modeOwed = true; return; }
+  b.tokens -= 1;
+  me.modeOwed = false;
+  me.modeTold = mode;
+  const out = { t: 'vmode', from: me.ws.peer, profileId: me.profileId, mode: mode };
+  for (const [, p] of peers) {
+    if (hasVoice(p)) p.ws.send(out);
+  }
+}
 
 /* The connections a caption from me goes to. */
 function captionTargets(me, reach, now) {
@@ -2030,6 +2067,8 @@ function viewsOf(snap) {
 const movedTimer = setInterval(() => {
   sweepSilenced(Date.now());
   if (peers.size === 0) return;
+  // A mode change held back by its allowance, passed on as the latest (#4800).
+  for (const [, p] of peers) if (p.modeOwed) tellMode(p, Date.now());
   const snap = snapshot();
   const viewOf = viewsOf(snap);
   // Each row once a tick: its whole text, to see whether it changed at all,
@@ -3196,20 +3235,19 @@ server.on('upgrade', (req, socket, head) => {
     // How loudly this person is speaking. Held on the peer so that the next
     // roster carries it to anybody who joins later, and passed on at once so
     // that a mode change is heard on the very next word rather than on the
-    // next time somebody connects.
+    // next time somebody connects. At most MODE_BURST at once and one each
+    // MODE_REFILL_MS after that (#4800): a change past that is held, and the
+    // position tick passes on the latest held one when the allowance has
+    // room, so the room always ends on the mode the speaker is in.
     if (msg.t === 'vmode') {
       const me = peers.get(myId);
       if (!me) return;
       const mode = cleanMode(msg.mode);
       if (me.mode === mode) return;
-      me.mode = mode;
-      const out = { t: 'vmode', from: myId, profileId: me.profileId, mode: mode };
       for (const [, p] of peers) {
         if (Number(p.profileId) === Number(me.profileId)) p.mode = mode;
-        // Told only to the room, and only from inside it (#3570): a page
-        // at the menu is on no roster, and the next one carries the mode.
-        if (hasVoice(me) && hasVoice(p)) p.ws.send(out);
       }
+      tellMode(me, Date.now());
       return;
     }
 
