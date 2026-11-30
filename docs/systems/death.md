@@ -40,14 +40,18 @@ land in. See [Creation](creation.md).
 
 ## While you are down
 
-The downed clock is 3 real minutes, on the injury page.
+The downed clock is 1 real minute, on the injury page. Anybody near
+can help you up in it.
 
 If the world did it, and nobody stabilizes you, the wake is the
 temple.
 
-If another person did it, those 3 minutes are when the question is
-asked. Silence is the temple, with the breaks and diseases you already
-had, and no new loss.
+If another person did it, that minute is when the question is asked.
+Silence is the temple, with the breaks and diseases you already had,
+and no new loss.
+
+Give up, on your own panel while you are down, is the temple now, the
+same wake the clock gives (#7705).
 
 ## What needs a yes
 
