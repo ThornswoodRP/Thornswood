@@ -195,18 +195,20 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
     $errs = $p.StandardError.ReadToEndAsync()
     $until = (Get-Date).AddMinutes($Minutes)
     $next = $p.StandardOutput.ReadLineAsync()
+    # The clock is read on every pass, a line or no line: a verb that prints
+    # at least once a second never left the read without a line, so it was
+    # never stopped and held the pipe for as long as it ran (#4868).
     while ($true) {
-        if ($next.Wait(1000)) {
-            if ($null -eq $next.Result) { break }
-            Send ('| ' + $next.Result)
-            $next = $p.StandardOutput.ReadLineAsync()
-            continue
-        }
         if ((Get-Date) -gt $until) {
             Send ('| the gate ended it: it ran past its ' + $Minutes + ' minutes')
             Invoke-Short "$env:SystemRoot\System32\taskkill.exe" @('/T', '/F', '/PID', [string]$p.Id) | Out-Null
             $p.WaitForExit(30000) | Out-Null
             return -1
+        }
+        if ($next.Wait(1000)) {
+            if ($null -eq $next.Result) { break }
+            Send ('| ' + $next.Result)
+            $next = $p.StandardOutput.ReadLineAsync()
         }
     }
     $p.WaitForExit()
