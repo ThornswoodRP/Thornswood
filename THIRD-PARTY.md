@@ -1562,7 +1562,7 @@ https://github.com/ThornswoodRP/skymp/tree/0e2f8a27e8ad5f5d46c990cc4e9c4933be0d8
 
 For the engine Main runs until then:
 
-https://github.com/ThornswoodRP/skymp/tree/1dd823314f0a978defd567b3e3c22a3b69ce079a
+https://github.com/ThornswoodRP/skymp/tree/0714e444047a994b1013dfe4cac187aef29ad65a
 <!-- /engine-pin:source -->
 
 It is on the branch `thornswood/engine-changes`, it is public, and the branch
