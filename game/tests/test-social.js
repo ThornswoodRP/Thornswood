@@ -754,7 +754,7 @@ if (social && trade) {
   // Run chat's real offline queue path, not a stand-in acknowledgement.
   const chat = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-chat.js'), 'utf8');
   // send is what say and typed share since #2732; the methods are lifted with it.
-  const fa = chat.indexOf('  function send(text, press, notice) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
+  const fa = chat.indexOf('  function send(text, press, notice, since) {'), fb = chat.indexOf('  window.thornswoodNet = {', fa);
   const sa = chat.indexOf('    say: function (text, how)'), sb = chat.indexOf('    state: function', sa);
   const offline = new Function('note',
     'var ws=null, joined=false, queue=[]; const ROLL=/^\\/roll /, C_WARN="warn"; ' + chat.slice(fa,fb) +
