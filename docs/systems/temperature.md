@@ -221,6 +221,10 @@ At your feet a fire adds 34. At 300 units it adds nothing. Forges,
 smelters, cooking spits and campfires count, including Embers XD.
 Unlit versions do not.
 
+The server measures how far the nearest fire is from where it has you,
+out of a table of every lit fire placed in the load order (#4940). What the
+client says about a fire is not taken, so typing a fire changes nothing.
+
 A master woodworker's fire or kiln adds 48 at your feet and still
 nothing at 300. A blizzard still applies. The fire does not delete the
 weather.
@@ -238,6 +242,10 @@ time that fire was active. Time logged out gains no warmth from it.
 The Body page names a fire on you separately from a nearby fire and its
 distance. Its current reading, target and worn pieces are the server's
 snapshot when K opens or you press Read again.
+
+The server takes "I am on fire" only from someone it measures in a flame's
+coals, or who caught fire from someone else (#4722). Anyone else saying it
+burns nobody and warms nobody.
 
 Fire spreads. Someone burning sets alight anyone in the same cell
 within about two paces (220 units). The caught burn lasts 5 seconds

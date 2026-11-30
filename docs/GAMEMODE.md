@@ -387,6 +387,7 @@ because each reads the one before.
 | Table | Script | Json | Where the script installs it |
 |---|---|---|---|
 | `WATERS` | `Build-WaterTable.js` | `waters.json` | `Build-WaterTable.js:install` |
+| `FIRE_SPOTS` | `Build-FireTable.js`: every placed reference of a lit fire base, by the cell or worldspace it stands in (#4940) | `fires.json` | `Build-FireTable.js:TABLES.write('FIRE_SPOTS'` |
 | `WEATHER` | `Build-WeatherTable.js` | `weather.json` | `Build-WeatherTable.js:install` |
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
@@ -448,7 +449,9 @@ measures such a worldspace against the mainland's map. Run it with
 Build-WorldspaceTable.js; it writes `game\data\own-worlds.json` and the DATA
 table, and `--check` says whether both hold what the load order says. Older comments named
 `respawn-holds.json`; that file never lived in this repository.
-`fires.json` is not in the gamemode: it goes into `thornswood-front.js`.
+`fires.json`'s rows, the fire bases, are not in the gamemode: they go into
+`thornswood-front.js`. Where those bases are placed is: `FIRE_SPOTS`, which
+the needs block measures the fire from (#4722, #4940).
 
 ## Deploying it
 
