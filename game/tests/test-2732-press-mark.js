@@ -170,7 +170,9 @@ const PANELS = {
   'thornswood-repair.js': { say: 1 },
   'thornswood-ride.js': { say: 1 },
   'thornswood-ship.js': { say: 1 },
-  'thornswood-skills.js': { say: 4 },
+  // Five K panel buttons; B3 and B4 run each. The fifth is Give it up on a
+  // held place, farm or store (#7471, from #7729), pressed twice to send.
+  'thornswood-skills.js': { say: 5 },
   'thornswood-stall.js': { say: 1 },
   'thornswood-trade.js': { say: 1 },
   'thornswood-treat.js': { say: 1 }
