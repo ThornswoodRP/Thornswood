@@ -143,7 +143,11 @@ function build(src) {
     it entered the queue. On the queue's run this job first runs
     scripts/dev/Queue-Hold.js, which fails it for such a pull request, so
     the queue lets it go. It reads the pull request when this job runs, the
-    last of the build, and its header says why that is enough.
+    last of the build, and its header says why that is enough. It also fails
+    a Claude session's branch that changes what runs on the box and has no
+    Main card for its head (#6392), judging by main's verb lists and
+    records/remote-commands.json, so it checks those out at the queue's base
+    with the script and Auto-Merge.js, whose rules it uses.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
   body = body.replace(/\n*$/, '\n') + [
@@ -157,7 +161,8 @@ function build(src) {
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
-    '    # Queue-Hold.js reads the pull request and its timeline (#7111).',
+    '    # Queue-Hold.js reads the pull request, its timeline, files and',
+    '    # comments (#7111, #6392).',
     '    permissions:',
     '      contents: read',
     '      pull-requests: read',
@@ -167,8 +172,14 @@ function build(src) {
     "        if: ${{ github.event_name == 'merge_group' }}",
     '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
     '        with:',
+    '          ref: ${{ github.event.merge_group.base_sha }}',
     '          persist-credentials: false',
-    '          sparse-checkout: scripts/dev/Queue-Hold.js',
+    '          sparse-checkout: |',
+    '            scripts/dev/Queue-Hold.js',
+    '            scripts/ops/Auto-Merge.js',
+    '            scripts/vps/gate/verbs.json',
+    '            scripts/release/nexus-verbs.json',
+    '            records/remote-commands.json',
     '          sparse-checkout-cone-mode: false',
     '      - name: Nobody held the pull request after it entered the queue',
     "        if: ${{ github.event_name == 'merge_group' }}",
