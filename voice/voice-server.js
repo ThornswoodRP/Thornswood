@@ -272,6 +272,25 @@ const COMMAND_CAP = 200;
 const COMMAND_REFUSED_EVERY_MS = 10000;
 
 /*
+  AND ONE CONNECTION HOLDS AT MOST ITS SHARE OF IT (#4528).
+
+  The cap was the queue's only limit, so one connection sending slash lines
+  faster than the game server takes them filled all two hundred places, and
+  then every other person's commands and plugin reports were refused for as
+  long as it kept sending. Now a connection with COMMAND_SHARE lines still
+  waiting has its own next one refused, and it is told, so a flood stops at
+  that connection and the rest of the queue stays open to everybody else.
+
+  Twenty is far past what anybody queues: the gamemode takes the queue every
+  second and a half and acknowledges what it ran, and the plugins report a
+  swing once or twice a second, so a person rarely has more than three or
+  four waiting. Only a stopped game server lets one person's lines pile up,
+  and then twenty of them is plenty to run once it is back. It takes ten
+  connections at their share to fill the queue to its cap.
+*/
+const COMMAND_SHARE = 20;
+
+/*
   HOW LONG ONE LINE MAY BE (#2554). A line said to the room is cut at 400
   characters, the cap it always had. A slash line for the game server may be
   longer: the notice board's Make a post sends a title of up to 60
@@ -3090,7 +3109,8 @@ server.on('upgrade', (req, socket, head) => {
   const ws = new Sock(socket);
   holdFor(proven);
   let myId = 0;
-  // When this connection was last told the command queue is full.
+  // When this connection was last told its command was refused, for a full
+  // queue or for its own share of it.
   let refusedAt = 0;
 
   ws.onmessage = (msg) => {
@@ -3377,6 +3397,24 @@ server.on('upgrade', (req, socket, head) => {
         // sending into a full queue wrote a log line for every one; the
         // service log says the queue is full, at most once in
         // COMMAND_REFUSED_EVERY_MS.
+        // A connection at its share is refused before the cap is asked, so
+        // a flood is refused at the connection sending it. See the note
+        // over COMMAND_SHARE.
+        let mine = 0;
+        for (const c of commands) { if (c.conn === ws) mine++; }
+        if (mine >= COMMAND_SHARE) {
+          const now = Date.now();
+          if (now - refusedAt >= COMMAND_REFUSED_EVERY_MS) {
+            refusedAt = now;
+            console.log('[voice] a connection already has ' + COMMAND_SHARE + ' commands waiting, so a command from profile ' +
+                        (me ? me.profileId : 0) + ' was refused and they were told');
+            ws.send({ t: 'chat', from: 0, profileId: 0, name: 'Thornswood',
+                      text: 'You have sent commands faster than the server can take them, so that one was not run. ' +
+                            'The ones before it are still waiting.',
+                      at: now });
+          }
+          return;
+        }
         if (commands.length >= COMMAND_CAP) {
           const now = Date.now();
           if (now - refusedAt >= COMMAND_REFUSED_EVERY_MS) {
@@ -3406,7 +3444,10 @@ server.on('upgrade', (req, socket, head) => {
           text: text,
           at: Date.now(),
           offers: 0,
-          proven: !!(me && me.proven)
+          proven: !!(me && me.proven),
+          // Whose share it counts against. Never handed out: commandOut
+          // names what the gamemode gets.
+          conn: ws
         });
         return;
       }
