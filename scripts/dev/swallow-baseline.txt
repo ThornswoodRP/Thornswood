@@ -365,7 +365,7 @@ game\gamemode\staff-spells.ts 11
 game\gamemode\staff.ts 9
 game\gamemode\strength-weapons.ts 1
 game\gamemode\stuck.ts 7
-game\gamemode\teleport.ts 15
+game\gamemode\teleport.ts 14
 game\gamemode\thalmor-patrols.ts 4
 game\gamemode\the-benches.ts 2
 game\gamemode\the-three-starting-tools.ts 18
@@ -377,7 +377,7 @@ game\gamemode\warrior-maneuvers.ts 3
 game\gamemode\world-stage.ts 7
 game\merchant-trading.js 6
 game\plugins\thornswood-emotes.js 6
-game\plugins\thornswood-front.js 185
+game\plugins\thornswood-front.js 183
 game\plugins\thornswood-mark.js 3
 game\plugins\thornswood-test.js 3
 game\plugins\thornswood-voice.js 6
@@ -398,7 +398,7 @@ game\ui\thornswood-party.js 5
 game\ui\thornswood-preserve.js 2
 game\ui\thornswood-repair.js 2
 game\ui\thornswood-ride.js 2
-game\ui\thornswood-select.js 13
+game\ui\thornswood-select.js 10
 game\ui\thornswood-settings.js 1
 game\ui\thornswood-ship.js 2
 game\ui\thornswood-skills.js 5

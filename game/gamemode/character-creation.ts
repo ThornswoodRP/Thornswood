@@ -1239,7 +1239,11 @@ function chargenTick() {
             pos: mp.get(actorId, 'pos'),
             cameIn: cameInOf(actorId),
           };
-          const back = resolveArrival(where);
+          // The dead for good wake in the Soul Cairn (#7475).
+          const cairn = globalThis.__thornswoodSoulCairn;
+          let pidBack = 0;
+          try { pidBack = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pidBack = 0; }
+          const back = (cairn && cairn.holds(pidBack)) ? cairn.wake() : resolveArrival(where);
           if (back) {
             mp.set(actorId, 'spawnPoint', {
               cellOrWorldDesc: back.desc, pos: back.pos, rot: back.rot,

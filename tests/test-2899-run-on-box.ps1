@@ -212,6 +212,13 @@ Yes 'a watched file outside them is listed too, a file read as itself and a fold
     $farWatch.Contains('Test-Path -LiteralPath $d -PathType Leaf'))
 $bad = @(foreach ($w in @('../outside', 'game/../..', '/etc', 'a b')) { try { [void](Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\Thornswood-Server-Dev' -Tool 'scripts/mods/Rebuild-ContentTables.ps1' -Watch @($w)); $w } catch { } })
 Yes 'and a watch that is not a plain path inside the repository is refused' ($bad.Count -eq 0)
+# A reader of what the server runs (#7483): no plugin of ours is left out,
+# so the server's Thornswood-Content.esp is copied into the Data folder.
+$farAll = Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\Thornswood-Server' -Tool 'scripts/dev/List-CellRefs.py' -Arguments @('--data', '{data}') -Own @()
+$errs = $null
+[void][Management.Automation.Language.Parser]::ParseInput($farAll, [ref]$null, [ref]$errs)
+Yes 'with no plugin of ours named (-Own nothing), the far side parses and leaves none of the server''s out (#7483)' (
+    (-not $errs -or $errs.Count -eq 0) -and $farAll.Contains('$ours = @(@() + @(') -and $far.Contains("`$ours = @(@('thornswood-content.esp') + @("))
 $ro = Get-ThornswoodArchiveReadOnlyScript
 $errs = $null
 [void][Management.Automation.Language.Parser]::ParseInput($ro, [ref]$null, [ref]$errs)
@@ -257,6 +264,8 @@ Yes 'a plugin the build makes that the commit does not hold yet is left out of t
     $farRec.Contains("`$unmade -notcontains `$_.ToLowerInvariant()") -and $farRec.IndexOf('$unmade = ') -lt $farRec.IndexOf("`$missing = "))
 Yes 'an error the run does not catch ends it on a STOP line (#6351)' ($far.Contains("trap { 'STOP. ' + `$_.Exception.Message"))
 $runSrc = Get-Content -LiteralPath $runOnBox -Raw
+Yes 'Run-OnBox.ps1 -AsTheServerRuns names no plugin of ours, and takes neither -Collection nor -From (#7483)' (
+    $runSrc.Contains('$own = @(if (-not $AsTheServerRuns) {') -and $runSrc.Contains("if (`$AsTheServerRuns -and (`$Collection -or `$From)) { throw"))
 Yes 'and Run-OnBox.ps1 hands that STOP line on when the run ends with no EXIT' ($runSrc.Contains("the run on the box stopped before the tool ended, so nothing was brought back: ") -and $runSrc.Contains("-Own `$own"))
 
 # ---- 2b. the limited run's text (#6879) -----------------------------------

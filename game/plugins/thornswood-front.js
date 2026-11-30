@@ -839,12 +839,6 @@
   setMenuPhase(0);
   let menuAt = 0;
   const loadedAt = Date.now();
-  // The scroll setting as it stood when this start began, read once below.
-  // Not moved by the tick box on either screen: that box is about the next
-  // start, and the wait this session was decided before anybody saw it.
-  let menuIntroOff = false;
-  let menuWent = false;     // Continue was pressed on the scroll
-  let menuStayAt = 0;
   let menuFgAt = 0;
   let menuFgWas = null;
   // Back at the choice after being moved out for being idle (#1142):
@@ -1142,10 +1136,6 @@
       // 100 ms, was 600 (Djinn, 25 September: the still before the loop was up too long).
       if (now - loadedAt < 100) { return; }
       if (!menuAgain && chosenOnDisk()) { setMenuPhase(9); log('menu: a choice is already on disk for this session'); return; }
-      // Read once, here, because menuWatch below needs it on every tick and
-      // the page is not always the one that told us (menuWhere only reads it
-      // when the page came up without the choice already drawn).
-      menuIntroOff = readText(INTRO_FILE).trim() === 'off';
       try {
         sp.browser.setVisible(true);
         sp.browser.setFocused(true);
@@ -1189,9 +1179,7 @@
           if (!menuGaveUp) {
             menuGaveUp = true;
             log('menu: the page went silent three times; leaving it.',
-                menuIntroOff
-                  ? 'The scroll is switched off for this person, so the client falls back to the last character after three minutes.'
-                  : 'The scroll is on, so menuWatch goes on telling the client to wait and nothing falls back.');
+                'The client logs in only as a character picked, so the game stays at the menu.');
           }
         } else {
           menuReloads++;
@@ -1413,9 +1401,6 @@
     LINE_EVERY_MS is only how a menu asks again after the relay restarts. The
     choice file is written at once, because that is what makes the launcher
     fetch the token and the pass for this character.
-
-    The client is told 'stay' while this waits, so its three minute fallback
-    never logs in as the last character played in the middle of the line.
   */
   const LINE_PASS_FILE = 'Data/Platform/thornswood-pass.txt';
   const LINE_ASK_MS = 5000;
@@ -1436,7 +1421,6 @@
   let lineSince = 0;
   let lineTickAt = 0;
   let lineSaidAt = 0;
-  let lineStayAt = 0;
   let linePassAt = 0;
   let linePassSent = '';
   let lineToken = '';
@@ -1491,7 +1475,7 @@
   function lineStart(id, o) {
     lineId = id;
     lineSince = Date.now();
-    lineTickAt = 0; lineSaidAt = 0; lineStayAt = 0; linePassAt = 0;
+    lineTickAt = 0; lineSaidAt = 0; linePassAt = 0;
     linePassSent = ''; lineToken = ''; lineTokenAt = 0; lineToldLauncher = false; lineAskedAt = 0;
     PROFILE = id;
     try { require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n'); }
@@ -1532,11 +1516,6 @@
     }
     if (!lineId || now - lineTickAt < 1000) { return; }
     lineTickAt = now;
-
-    if (now - lineStayAt >= 10000) {
-      lineStayAt = now;
-      T.js('try{window.skyrimPlatform.sendMessage("thornswood","stay");}catch(e){}');
-    }
 
     // The relay needs this character's own voice join token, which the
     // launcher mints when asked (#1322).
@@ -2040,8 +2019,7 @@
   function choiceUp() { return menuPhase === 1 || menuPhase === 2; }
 
   /*
-    TWO THINGS THE CHOICE PAGE CANNOT DO FOR ITSELF, every tick that it is up.
-
+    WHAT THE CHOICE PAGE CANNOT DO FOR ITSELF, every tick that it is up:
     WHICH WINDOW THE KEYS ARE GOING TO. Djinn, 25 September: the sealed scroll
     opened at 16:23:50 with nobody at the game, because four key presses typed
     into another program reached it (thornswood-input.log for that window: fg
@@ -2057,17 +2035,6 @@
     is a Windows call and the page starts out swallowing keys anyway: the only
     thing a slower answer costs is a moment before the keys of somebody really
     at the game start working.
-
-    THE WAIT THE CLIENT IS HOLDING. With the scroll on, the page tells the
-    client ('thornswood','stay') so nobody is logged in as their last
-    character for sitting at the start screen, and ('thornswood','choosing')
-    when Continue starts the choice. Both were the page's alone, and the page
-    is the part that dies: the silence watch above reloads it three times and
-    then leaves it, and from that moment nothing said either word and the
-    three minute fallback was back without anybody being told. So this says
-    them too, on the same ten seconds, exactly the way keepSayingChoice took
-    the pick's repeat over from the page after the same lesson. A client from
-    before those words ignores both.
   */
   function menuWatch(now) {
     if (now - menuFgAt > 1000) {
@@ -2090,13 +2057,6 @@
         }
       }
     }
-
-    if (menuIntroOff) { return; }
-    if (now - menuStayAt < 10000) { return; }
-    menuStayAt = now;
-    T.js('try{window.skyrimPlatform.sendMessage("thornswood","stay");' +
-         (menuWent ? 'window.skyrimPlatform.sendMessage("thornswood","choosing");' : '') +
-         '}catch(e){}');
   }
 
   /*
@@ -2126,10 +2086,14 @@
     too long causes you to lose your cursor, pressing F6 doesn't work, and you
     have to esc to quit".
 
-    Too long is three minutes. Our fork of skymp5-client waits at the menu for
-    the page's pick and, after menuChoiceFallbackMs (180000, authService.ts),
-    logs in as the settings' profileId, the last character played. The world
-    then loads under a choice nobody made. menuChose never ran, so the page
+    Too long was three minutes: the fork's skymp5-client used to log in as
+    the settings' profileId, the last character played, after three minutes
+    with no pick. It no longer does (#7687): that login never had a join pass,
+    because the launcher fetches one only for a character picked here, so the
+    server dropped it 180 s later. The client now logs in only as the
+    character picked. What still brings the world up under a choice nobody
+    made is a save something else loaded, which __thornswoodUncausedLoad
+    counts. Then menuChose never ran, so the page
     was never acked and never hid itself, and the list the launcher wrote was
     still on disk. The update tick then did what it always does when the
     world is up: stopped this block, dropped focus and reloaded the page, and
@@ -2147,20 +2111,21 @@
 
     So the page goes the way a pick takes it: the claim is let go, the page
     is told to close, and the list is removed so the reload in the world
-    cannot bring it back. The person is in the world as the character the
-    client chose for them, with their keyboard.
+    cannot bring it back, and the log says so with the uncaused load count,
+    because a world nobody picked is a fault to find.
   */
   function menuGone() {
     T.claimFocus('select', false);
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.close();}catch(e){}');
     try { require('fs').unlinkSync('Data/Platform/UI/thornswood-characters.js'); } catch (e) { }
-    // The uncaused load count tells the client's three minute fallback apart
-    // from a save something else loaded, which is a different fault.
+    // The client logs in only as a character picked here, so a world with
+    // nothing picked came from a load: the uncaused count says whether a
+    // save something else loaded is it.
     let uncaused = '?';
     try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
     log('menu: the world loaded with the choice still up and nothing picked here',
-        '(the client logs in as the last character, profile ' + PROFILE + ', after three minutes',
-        'without a pick; uncausedLoads=' + uncaused + '; the scroll was ' + (menuIntroOff ? 'off for this person, which is when that fallback is meant to happen' : 'ON, so this should not have happened: the client took no notice of stay') + ').',
+        '(profile ' + PROFILE + '; uncausedLoads=' + uncaused + '; the client logs in only as a',
+        'character picked, so something else loaded the world).',
         'Taking the choice down so it does not sit over the world with no cursor');
   }
 
@@ -6311,6 +6276,7 @@
     reasons the mold line gives.
   */
   const LOCK_EVERY = 320;
+  const CONTAINER_TYPE = 28;     // a CONT base: a chest, a barrel, a sack, a wardrobe (#7471)
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
   const LOCK_CSS =
@@ -6543,6 +6509,12 @@
       if (busyMenuOpenNow()) { return null; }
       return { hex: hex, verb: water.x === 'trap' ? 'trap' : '', words: water.w, info: water.t };
     }
+    // Storage (#7471): the server's line for the container under the crosshair.
+    if (type === CONTAINER_TYPE) {
+      const st = storageLineNow(hex);
+      if (!st || (!st.x && !st.t) || busyMenuOpenNow()) { return null; }
+      return { hex: hex, verb: st.x ? 'storage claim' : '', words: st.x, info: st.t };
+    }
     if (!baseId || !forgeIdSet()[baseId]) { return null; }
     const mold = keyMoldNow();
     if (!mold) { return null; }
@@ -6606,7 +6578,57 @@
     const now = lockKeyNow();
     if (now && now.plot) { askPlot(now.hex); } else { plotLookHex = ''; }
     if (!now) { askDoor(doorLookedAt()); } else { doorLookHex = ''; }
+    askStorage(storageLookedAt());
     drawLock(now);
+  }
+
+  /*
+    STORAGE (#7471). Whether a container may be claimed, and whose it is,
+    is the server's, so a container that stays under the crosshair for a
+    second look sends /storagelook and its id, and again every
+    STORAGE_ASK_MS while it stays there, the way a door and a crop ask. The
+    server writes thornswoodStorageLine for this person alone (storageLine
+    in the property block): what it is, and Claim this as your storage when
+    the lock key would claim it, which sends /storage claim and the id. A
+    container swept past is never asked about.
+  */
+  const STORAGE_ASK_MS = 15000;
+  const STORAGE_LINE_MS = 30000;   // an answer older than this is not drawn
+  let storageLookHex = '';
+  let storageAskedFor = '';
+  let storageAskedAt = 0;
+
+  /** The server's line for this container, while it is new enough to draw. */
+  function storageLineNow(hex) {
+    let v = null;
+    try { v = globalThis.thornswoodStorageLine; } catch (e) { v = null; }
+    if (!v || typeof v !== 'object' || v.hex !== hex) { return null; }
+    if (Date.now() - (Number(v.seen) || 0) > STORAGE_LINE_MS) { return null; }
+    return v;
+  }
+
+  /** The container under the crosshair, in hex, or ''. */
+  function storageLookedAt() {
+    let ref = null;
+    try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
+    if (!ref) { return ''; }
+    try {
+      const b = ref.getBaseObject();
+      if (!b || b.getType() !== CONTAINER_TYPE) { return ''; }
+      return (ref.getFormID() >>> 0).toString(16);
+    } catch (e) { return ''; }
+  }
+
+  function askStorage(hex) {
+    if (!hex || anyClaim() || busyMenuOpenNow()) { storageLookHex = ''; return; }
+    if (hex !== storageLookHex) { storageLookHex = hex; return; }
+    const t = Date.now();
+    const v = storageLineNow(hex);
+    if (v && t - (Number(v.seen) || 0) < STORAGE_ASK_MS) { return; }
+    if (hex === storageAskedFor && t - storageAskedAt < STORAGE_ASK_MS) { return; }
+    storageAskedFor = hex;
+    storageAskedAt = t;
+    tellServer('/storagelook ' + hex);
   }
 
   /*
@@ -7974,6 +7996,58 @@
     return { refuseSprint: refuseSprint, leg: leg };
   })(sp);
   // ==== end broken limbs ====
+
+  // >>> held down: begin >>>
+  /*
+    HELD DOWN (#7705). Going down plays the bleedout pose on your own
+    character (the thornswoodDown property's script in gamemode.js), and
+    walking in that pose is the crawl. The pose is only an animation, not
+    Skyrim's own bleedout, so any event that takes the animation graph out
+    of it stood the body up, able to run but not to fight: a stagger (the
+    server's own Break and Wreck sent one to downed people until #7705, and
+    the fork's #57 plays one that comes over the network), a hit's recoil, a
+    jump, a sprint, a change of stance, or a forced return to the default
+    state. While the script's sp.storage.thornswoodDown is set, those are
+    blanked on 0x14, your own character, so the game never starts them.
+    BleedoutStart and BleedoutStop are the script's own and always pass.
+
+    Script functions cannot be called inside a hook, so the flag is copied
+    out of sp.storage once a frame in update. Each name refused is said once
+    a down, and so is each other event the graph took while down, so the
+    session logs say what a downed body did.
+  */
+  const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
+  let heldDown = false;
+  let downSaid = {};
+
+  sp.on('update', guard('held down', () => {
+    const d = !!sp.storage.thornswoodDown;
+    if (d !== heldDown) {
+      heldDown = d;
+      downSaid = {};
+      say('held down: ' + (d ? 'down, refusing what would stand you up' : 'up, nothing refused'));
+    }
+  }));
+
+  try {
+    sp.hooks.sendAnimationEvent.add({
+      enter: function (ctx) {
+        if (!heldDown) { return; }
+        const name = String(ctx.animEventName || '');
+        if (!name || /^Bleedout/i.test(name)) { return; }
+        if (DOWN_REFUSED.test(name)) {
+          ctx.animEventName = '';
+          if (!downSaid[name]) { downSaid[name] = true; say('held down: refused ' + name); }
+          return;
+        }
+        if (!downSaid['+' + name]) { downSaid['+' + name] = true; say('held down: let ' + name + ' through'); }
+      },
+      leave: function () { }
+    }, 0x14, 0x14);
+  } catch (e) {
+    log('held down: could not hook animation events, so a stagger can still stand a downed body up:', e);
+  }
+  // <<< held down: end <<<
 
   /**
    * A broken leg holds the sprint gate shut while the sprint key is down
@@ -10238,26 +10312,6 @@
       try { require('fs').writeFileSync(INTRO_FILE, what.slice(13) + '\n'); }
       catch (e) { log('menu: could not write the scroll setting:', e); }
       log('menu: the scroll at the start is now', what.slice(13));
-      // menuIntroOff is deliberately left where it was. That flag decides
-      // whether this start waits for ever or falls back after three minutes,
-      // and this tick box is about the next start. Somebody who ticks "Show
-      // the sealed scroll next time" on the slots still has the three minutes
-      // they had a moment ago, which is what they came in under.
-      menuBeatAt = Date.now();
-      return;
-    }
-    /*
-      Continue was pressed on the scroll, so the choice starts now and the
-      client's three minutes start with it. The page says this word to the
-      client itself; it is repeated from here as well, because the page is the
-      part that dies. See menuWatch.
-    */
-    if (what === 'select:choosing') {
-      if (!menuWent) {
-        menuWent = true;
-        log('menu: Continue was pressed, so the three minutes to choose start now');
-      }
-      menuStayAt = 0;
       menuBeatAt = Date.now();
       return;
     }

@@ -183,6 +183,50 @@
     });
   }
 
+  /*
+    ------------------------------------- WHOSE NAME YOU KNOW (#7476)
+
+    Patrick, 29 Nov 2026, in #test-findings: "have it show as stranger until
+    than, let's just use the friend system for that if you get accepted you
+    both learn each others name. If a request is sent to you it says what
+    there name is so you can tell the difference and not all requests say
+    stranger, it's like if they were to introduce themselves to you."
+
+    So a name is known when they are on your friends list, which is this
+    character's list of profiles, the same list the P panel shows: a friend
+    on another character is still the friend the list names. You always know
+    your own. Everybody else is Stranger, in every place this gamemode tells
+    one person another's name: the look prompt, the P panel, the party list
+    and its map markers, an offer, a trade, and the chat (knownOf, below,
+    goes to the voice service). A friend request is the one offer that says the
+    asker's real name (offer, below), because it is them introducing
+    themselves. The name over a head is the engine's: knownTick hands it
+    each character's set (mp.setKnownNames), and the engine tells each game
+    the name or Stranger.
+
+    Records anybody in the world could read keep the real name: a deed, an
+    office, a letter's address, a notice board, an apprenticeship on K, and
+    the staff tools.
+  */
+  var STRANGER = 'Stranger';
+
+  function knowsName(viewerActor, otherActor) {
+    if (viewerActor === otherActor) { return true; }
+    var pid = profileOf(otherActor);
+    var s = read(viewerActor);
+    return !!(pid && s && s.friends[pid]);
+  }
+
+  function nameSeenBy(viewerActor, otherActor) {
+    return knowsName(viewerActor, otherActor) ? nameOfPerson(otherActor) : STRANGER;
+  }
+
+  /* The same, inside a sentence: "a stranger" where the name would go. */
+  function nameInLine(viewerActor, otherActor, first) {
+    if (knowsName(viewerActor, otherActor)) { return nameOfPerson(otherActor); }
+    return first ? 'A stranger' : 'a stranger';
+  }
+
   function online() {
     return memo('online', function () {
       var all = [];
@@ -348,8 +392,9 @@
         var dy = them.pos[1] - me.pos[1];
         var dz = them.pos[2] - me.pos[2];
         if ((dx * dx + dy * dy + dz * dz) > reach) { continue; }
+        // n: their name if they are your friend, Stranger if not (#7476).
         w[them.id.toString(16)] = {
-          n: them.name,
+          n: s.friends[them.pid] ? them.name : STRANGER,
           p: them.pid,
           f: s.friends[them.pid] ? 1 : 0,
           m: s.muted[them.pid] ? 1 : 0,
@@ -469,14 +514,15 @@
           if (pid === mine) { continue; }     // your own arrow is not a marker
           var row = at[pid];
           if (!row) { continue; }             // in the party and not online
-          list.push({ a: row.a, n: row.n, p: row.p, c: row.c,
+          list.push({ a: row.a, n: viewer.friends[pid] ? row.n : STRANGER, p: row.p, c: row.c,
                       l: pid === p.leader ? 1 : 0,
                       h: (row.invisible || viewer.namesAll || (viewer.namesOff && viewer.namesOff[pid])) ? 1 : 0 });
         }
       }
 
       var sig = list.map(function (r) {
-        return r.a + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
+        // The name too: a member who becomes a friend is named from then (#7476).
+        return r.a + ':' + r.n + ':' + r.c + ':' + (r.h ? 'h' : '') + ':' +
                Math.round(r.p[0] / 100) + ',' +
                Math.round(r.p[1] / 100) + ',' +
                Math.round(r.p[2] / 100);
@@ -511,8 +557,12 @@
     var toPid = profileOf(toActor);
     if (!fromPid || !toPid) { return 'That person is not here.'; }
     if (fromPid === toPid) { return 'That is you.'; }
-    offers[toPid] = { kind: kind, from: fromPid, fromName: nameOfPerson(fromActor), at: Date.now(),
-                      about: about ? String(about) : '' };
+    // fromName is what the one asked is told: a friend request introduces
+    // the asker, and every other offer names them only if they already know
+    // them (#7476).
+    offers[toPid] = { kind: kind, from: fromPid,
+                      fromName: kind === 'friend' ? nameOfPerson(fromActor) : nameSeenBy(toActor, fromActor),
+                      at: Date.now(), about: about ? String(about) : '' };
     return '';
   }
 
@@ -557,6 +607,8 @@
     }
     addFriend(actorId, otherActor);
     addFriend(otherActor, actorId);
+    // Both learn the other's name now, over their heads too (#7476).
+    knownPass();
     return null;
   }
 
@@ -580,6 +632,7 @@
       }
     }
     write(actorId, s);
+    knownPass();
     return true;
   }
 
@@ -643,6 +696,8 @@
     whose character ended comes back as the same profile on a new one.
   */
   function knownName(s, pid) {
+    // Somebody who is no friend is a stranger, here or not (#7476).
+    if (!s.friends[pid]) { return STRANGER; }
     var a = actorForProfile(pid);
     if (a) { return nameOfPerson(a); }
     var f = s.friends[pid];
@@ -685,7 +740,7 @@
     var target = findPerson(want);
     if (!target.actorId) { return { pid: 0, name: '', why: target.why || 'Nobody here by that name.' }; }
     if (target.actorId === actorId) { return { pid: 0, name: '', why: 'That is you.' }; }
-    return { pid: profileOf(target.actorId), name: nameOfPerson(target.actorId), why: '' };
+    return { pid: profileOf(target.actorId), name: nameSeenBy(actorId, target.actorId), why: '' };
   }
 
   /*
@@ -734,6 +789,62 @@
       req.end(body);
     } catch (e3) { }
   }
+
+  /*
+    WHOSE NAMES EACH GAME IS TOLD (#7476), see WHOSE NAME YOU KNOW above.
+
+    For each character in the world, the actors of the friends on their list
+    who are in the world too. The engine keeps one set per character and
+    tells their game those names and Stranger for everybody else, over the
+    head, on the crosshair and in the console. A set is written only when it
+    changed, and again after somebody goes and comes back, so a game that
+    reconnects is told its set afresh. The voice service is told the same by
+    profile, for the chat (knownOf).
+
+    Run every tick and at once when a list changes (befriend, dropFriend), so
+    an accepted request shows the names over both heads where they stand.
+  */
+  var knownWas = {};
+
+  function knownPass() {
+    var all = online();
+    var by = {};
+    var here = {};
+    for (var i = 0; i < all.length; i++) {
+      var listener = all[i];
+      here[listener] = true;
+      var s = read(listener) || fresh();
+      var ids = [];
+      var pids = [];
+      for (var j = 0; j < all.length; j++) {
+        if (all[j] === listener) { continue; }
+        var pid = profileOf(all[j]);
+        if (pid && s.friends[pid]) { ids.push(all[j]); pids.push(pid); }
+      }
+      ids.sort(function (a, b) { return a - b; });
+      pids.sort(function (a, b) { return a - b; });
+      var mine = profileOf(listener);
+      if (mine) { by[mine] = pids; }
+      var sig = ids.join(',');
+      if (knownWas[listener] === sig || !engineTellsNames) { continue; }
+      try { mp.setKnownNames(listener, ids); knownWas[listener] = sig; }
+      catch (e) { slog('could not tell the engine whose names', listener.toString(16), 'knows:', e); }
+    }
+    for (var had in knownWas) {
+      if (!Object.prototype.hasOwnProperty.call(knownWas, had)) { continue; }
+      if (!here[had]) { delete knownWas[had]; }
+    }
+    knownBy = by;
+  }
+
+  /*
+    The voice service's copy, by profile, for the chat: the voice feed sends
+    each person's row with the profiles whose names they know (knownOf), five
+    times a second with where they stand, so a voice service that restarts
+    has it again on its first feed.
+  */
+  var knownBy = {};
+  function knownOf(pid) { return knownBy[pid] || []; }
 
   // ------------------------------------------------------------ parties --
   /*
@@ -1200,7 +1311,7 @@
       for (var k = 0; k < p.members.length; k++) {
         var mp2 = p.members[k];
         party.push({
-          p: mp2, name: here[mp2] || 'somebody',
+          p: mp2, name: here[mp2] ? (mp2 === mine || s.friends[mp2] ? here[mp2] : STRANGER) : 'somebody',
           leader: mp2 === p.leader, on: !!here[mp2], me: mp2 === mine
         });
       }
@@ -1380,6 +1491,7 @@
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
     try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
+    try { knownPass(); } catch (e) { slog('known names:', e); }
     var all = online();
     // The public list can fail or omit a face still loading. Only a successful
     // raw online read retires outcomes; an unknown read is not a disconnect.
@@ -1435,6 +1547,18 @@
     });
   } catch (e) { }
 
+  /*
+    Every name a stranger's game is told is Stranger, from before anybody
+    joins (#7476). The engine holds it across a reload of this file.
+  */
+  var engineTellsNames = typeof mp.setNamesKnownOnly === 'function' &&
+    typeof mp.setKnownNames === 'function';
+  if (engineTellsNames) { mp.setNamesKnownOnly(true); }
+  else {
+    slog('this engine build has no setNamesKnownOnly (#7476), so every game is still told every name',
+         'over a head; the prompt, the P panel, offers, trades and the chat say Stranger');
+  }
+
   if (g.__thornswoodSocialTimer) { try { clearInterval(g.__thornswoodSocialTimer); } catch (e) { } }
   g.__thornswoodSocialTimer = setInterval(guard('socialTick', tick), SOCIAL.nearEvery);
 
@@ -1442,6 +1566,8 @@
     SOCIAL: SOCIAL,
     stateOf: stateOf, read: read, write: write, fresh: fresh,
     findPerson: findPerson, nameOfPerson: nameOfPerson, profileOf: profileOf,
+    STRANGER: STRANGER, knowsName: knowsName, nameSeenBy: nameSeenBy, nameInLine: nameInLine,
+    knownPass: knownPass, knownOf: knownOf,
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, offers: offers,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,

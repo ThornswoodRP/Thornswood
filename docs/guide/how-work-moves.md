@@ -356,8 +356,11 @@ this is the long form.
   merges it once `Build check result` is green, which main's ruleset requires
   of everybody (#5182). Open it as a draft while it is not ready. Somebody else on the team reading a pull request first is a habit,
   not a setting. `.github/CODEOWNERS` asks the rest of the team for a review when
-  a pull request touches one of the shared files, and blocks nothing while
-  the code owner review is off. The settings change without a commit, so
+  a pull request touches one of the shared files, `Ship.ps1` or
+  `Ship-Rules.ps1`, or a launcher file that reads and checks an update
+  (`GitHub.cs`, `VeloUpdate.cs`, `VeloRecord.cs`, `VeloPackage.cs` and
+  `Signature.cs`, #6092), and blocks nothing while the code owner review is
+  off. The settings change without a commit, so
   read them rather than this paragraph:
   `gh api repos/ThornswoodRP/Thornswood/branches/main/protection`
 - **One fix per pull request.** A branch that changes eight things is eight
