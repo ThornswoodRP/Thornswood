@@ -91,6 +91,7 @@ if (-not $RepoPath) { $RepoPath = $Here }
 # Deploy-Docs sends these up as text in front of the setup script.
 . (Join-Path $RepoPath 'scripts\deploy\ServiceAccount.ps1')
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'ScratchTask.ps1')
 # Deploy-Docs also loads BoxFirewall.ps1 and puts Sync-ThornswoodFirewall in
 # the setup script (#3896).
 . (Join-Path $RepoPath 'scripts\vps\BoxFirewall.ps1')
@@ -982,10 +983,10 @@ try {
                     $r.said -notmatch 'COULD NOT UPDATE')
             }
             finally {
-                Unregister-ScheduledTask -TaskName $scratchTask -Confirm:$false -ErrorAction SilentlyContinue
+                Remove-ScratchTask $scratchTask
             }
         }
-        Yes 'real task: the scratch task is gone again' ($null -eq (Get-ScheduledTask -TaskName $scratchTask -ErrorAction SilentlyContinue))
+        Yes 'real task: the scratch task is gone again' (-not (Test-ScratchTask $scratchTask))
     }
 }
 finally {

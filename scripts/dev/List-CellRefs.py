@@ -14,9 +14,14 @@ the plugins instead of typed from the game.
 WHY (#1387). Patrick, 22 October 2026, A: College study is taken at a study
 desk in the College halls. Where a desk can stand in each hall, and which
 desk mesh the game has, are in the plugins, not in this repository: this is
-the measurement the desk's placement starts from. The load order is
-game/data/last-plugin.json's, read the way Build-StationSites.py reads it
-(own_plugins.plugin_path: Thornswood's own plugins from game/content).
+the measurement the desk's placement starts from. The load order is the one
+the commit records, records/load-order.json, which the servers run (#5191),
+and each plugin is found the way Build-StationSites.py finds it
+(own_plugins.plugin_path: Thornswood's own plugins from game/content). It
+was game/data/last-plugin.json's until #7483: that file is built content,
+out of git since #5191, so on the box, where the gate's List-GameData runs
+this from a commit, it was not there and the lister stopped on
+FileNotFoundError.
 
 What it prints, one JSON object a line:
   {"cell": ..., "ref": ..., "base": ..., "type": ..., "edid": ..., "model": ...,
@@ -37,6 +42,9 @@ fork's WorldState::AttachEspmRecord) and so skips it when it starts
 disabled, or leaves it to the game on each machine. A fire that does not
 burn for anybody is told apart this way, from the plugins and not from
 memory: off from the start, waiting on a parent, or kept by the server.
+A reference a later plugin deletes bare, with no base or place of its own,
+keeps the ones the plugin before gave it, and "placedBy" names that plugin,
+so a deleted fire is listed as deleted instead of missing.
 """
 import argparse
 import importlib.util
@@ -91,7 +99,7 @@ def main():
             return 2
         near = (key_of(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4)), m.group(1))
 
-    lo = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'last-plugin.json'), encoding='utf-8'))['loadOrder']
+    lo = json.load(io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8'))['loadOrder']
     order = [(own_plugins.plugin_path(args.data, n), n) for n in lo]
     missing = [n for p, n in order if not os.path.isfile(p)]
     if missing:
@@ -179,6 +187,15 @@ def walk_refs(plugins, keep):
             k = pl.key(fid)
             r = ref_record(pl, p, size, flags)
             r['world'] = w
+            # A plugin that deletes a reference may write it bare, with no
+            # NAME and no DATA. It is still that reference, where the plugin
+            # before put it, so it keeps that base and place and is listed
+            # (deleted) instead of falling out of reach (#7483).
+            if k in refs:
+                for f in ('base', 'pos'):
+                    if r[f] is None and refs[k][f] is not None:
+                        r[f] = refs[k][f]
+                        r['placedBy'] = refs[k].get('placedBy') or refs[k]['by']
             if k in refs or keep(k, w, r):
                 refs[k] = r
         pl.walk(visit, tops={b'WRLD', b'CELL'})
@@ -196,6 +213,8 @@ def describe(world, k, r):
         out['deleted'] = True
     if r['flags'] & DISABLED:
         out['disabled'] = True
+    if r.get('placedBy'):
+        out['placedBy'] = r['placedBy']
     return out
 
 

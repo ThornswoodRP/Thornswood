@@ -135,7 +135,8 @@ function wait(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
       env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1', THORNSWOOD_CHAT_DIR: path.join(dir, 'chat') })
     });
     child.stdout.on('data', function (d) { log += d; }); child.stderr.on('data', function (d) { log += d; });
-    for (let i = 0; i < 200 && !siteFiles.saidPort(log); i++) await wait(50);
+    // No clock of its own: the harness clock stops a copy that never speaks (#5882).
+    await siteFiles.listening(child).catch(function () {});
     yes('the copy starts', siteFiles.saidPort(log) > 0);
     port = siteFiles.saidPort(log);
 

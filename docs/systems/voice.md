@@ -129,7 +129,9 @@ sends it any words yet.
 When it is on, the service uses a separate distance for captions in
 the same cell. By default a whisper reaches 7 metres, ordinary speech
 30 and a yell 85. The speaker sees their own.
-The service never writes them down. A staff silence stops them.
+The service never writes them down. A staff silence stops them, and
+so does turning someone's Voice or Text off in P: their words never
+reach you.
 
 Staff can tune it without a release:
 
@@ -139,14 +141,16 @@ Staff can tune it without a release:
 | `THORNSWOOD_CAPTION_BURST` | 3 | How many lines may go at once |
 | `THORNSWOOD_CAPTION_REFILL_MS` | 1000 | How often one more line is allowed after that |
 | `THORNSWOOD_CAPTION_REACH` | the voice reach | A shorter cap, never past the voice reach |
-| `THORNSWOOD_CAPTION_TEXT_MUTE` | on | `off` means only the Voice switch hides someone's words |
 
 `/health` on the voice service shows whether it is on, how many lines
 went out and how many were dropped, and each setting.
 
-Still waiting on Patrick's answers on #2475: turning speech into
-words in the launcher, whether the words are kept, and the switches
-for your own words and for seeing other people's.
+Patrick decided it on 18 Oct: the sound never leaves your PC, your own
+voice as words is off until you turn it on, other people's are shown
+unless you turn them off, nothing keeps them, they reach as far as
+voice does, and a Voice or Text mute hides someone's words. What is
+left is the launcher turning speech into words and the game drawing
+them and adding the two switches to P.
 
 ## Where this is
 

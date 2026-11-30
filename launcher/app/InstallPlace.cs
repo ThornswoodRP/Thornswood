@@ -123,6 +123,56 @@ namespace Thornswood
             return driveRoot == null ? "" : driveRoot.TrimEnd('\\');
         }
 
+        /// <summary>
+        /// The drive a folder's path names by its letter, as "D:\", or "" when
+        /// it names none: a network share (\\server\share) or a path that is
+        /// not whole. Read from the text alone, so it says the same on any PC.
+        /// </summary>
+        public static string LetterDrive(string path)
+        {
+            if (string.IsNullOrEmpty(path) || path.Length < 3) return "";
+            char c = char.ToUpperInvariant(path[0]);
+            if (c < 'A' || c > 'Z' || path[1] != ':' || (path[2] != '\\' && path[2] != '/')) return "";
+            return c + ":\\";
+        }
+
+        /// <summary>
+        /// Null when Thornswood can be installed in <paramref name="root"/>,
+        /// else the sentence that turns it away, said before anything is
+        /// written (#4750). It has to be a drive of this PC with a letter:
+        /// its own game folder is hard links to the Steam copy, which a share
+        /// or a network drive cannot hold, and the install's own steps read
+        /// the folder by its drive letter. <paramref name="kindOf"/> says what
+        /// Windows reports for a drive (DriveInfo.DriveType), or null when it
+        /// cannot read it, which is not a reason to refuse.
+        /// </summary>
+        public static string FolderProblem(string root, Func<string, DriveType?> kindOf)
+        {
+            string drive = LetterDrive(root);
+            if (drive.Length == 0)
+                return "Thornswood cannot go in " + (root ?? "") + ", because that folder is not on a drive of this PC with a letter, " +
+                       "like C: or D:. A network folder cannot hold the game folder Thornswood builds out of your Steam copy. " +
+                       "Pick a drive with one of the buttons, or a folder on one.";
+            if (kindOf(drive) == DriveType.Network)
+                return "Thornswood cannot go on " + Letter(drive) + ", because it is a network drive. A network drive cannot hold " +
+                       "the game folder Thornswood builds out of your Steam copy. Pick a drive of this PC with one of the buttons.";
+            return null;
+        }
+
+        /// <summary>
+        /// Whether a drive gets a button in the install window: every ready
+        /// fixed drive, and the drive Skyrim is on when it is removable, the
+        /// window starting on it (StartRoot) and it being the one drive this
+        /// install can play from (#4750). Other removable drives, network
+        /// drives and drives with no disk in them get none.
+        /// </summary>
+        public static bool Offered(string driveName, DriveType kind, bool ready, string skyrimDrive)
+        {
+            if (!ready) return false;
+            if (kind == DriveType.Fixed) return true;
+            return kind == DriveType.Removable && SameDrive(driveName, skyrimDrive);
+        }
+
         public static string Gb(long bytes)
         {
             return (bytes / 1073741824.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " GB";
@@ -143,6 +193,28 @@ namespace Thornswood
         /// </summary>
         public const long NeededOnSteam = 3L * 1024 * 1024 * 1024;
 
+        /// <summary>
+        /// The bytes an earlier install of <paramref name="root"/> left in its
+        /// Profile\Payload, which InstallSteps removes before it copies
+        /// (DropOldPayload), so they count as room (Rooms, #4757). 0 when there
+        /// is none. A link inside it is not followed: RemoveTree takes a link
+        /// away as a link, which frees nothing it points at. A folder that
+        /// cannot be read is passed over, so only bytes sure to be freed are
+        /// counted. Text that cannot name a whole folder, which the window's
+        /// folder box can hold while a person types, has no earlier install in
+        /// it and counts 0, as StartRoot and Earlier read it.
+        /// </summary>
+        public static long Leftover(string root)
+        {
+            if (string.IsNullOrEmpty(root) || root.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathFullyQualified(root)) return 0;
+            var dir = new DirectoryInfo(Path.Combine(root, "Profile", "Payload"));
+            if (!dir.Exists || (dir.Attributes & FileAttributes.ReparsePoint) != 0) return 0;
+            var opts = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
+            long n = 0;
+            foreach (FileInfo f in dir.EnumerateFiles("*", opts)) n += f.Length;
+            return n;
+        }
+
         /// <summary>One drive the install writes to, and the room it needs there.</summary>
         public sealed class Room
         {
@@ -161,10 +233,17 @@ namespace Thornswood
         /// name="intoSteam"/>: its own folder neither chosen nor made) and
         /// Steam keeps Skyrim on another drive, that drive needs
         /// NeededOnSteam too.
+        ///
+        /// <paramref name="leftover"/> is what an earlier install of this
+        /// folder left in Profile\Payload (Leftover), which InstallSteps takes
+        /// away before it copies anything (DropOldPayload, #4180). Those bytes
+        /// are free by the time the copy starts, so the install folder's drive
+        /// needs that much less. Until #4757 they were counted as used, and an
+        /// install stopped part way could be refused the room to run again.
         /// </summary>
-        public static List<Room> Rooms(string rootDrive, string steamDrive, bool intoSteam)
+        public static List<Room> Rooms(string rootDrive, string steamDrive, bool intoSteam, long leftover)
         {
-            var rooms = new List<Room> { new Room { Drive = rootDrive ?? "", Need = Needed } };
+            var rooms = new List<Room> { new Room { Drive = rootDrive ?? "", Need = Math.Max(0, Needed - Math.Max(0, leftover)) } };
             if (intoSteam && !string.IsNullOrEmpty(steamDrive) && !SameDrive(steamDrive, rootDrive))
                 rooms.Add(new Room { Drive = steamDrive, Need = NeededOnSteam, Steam = true });
             return rooms;
@@ -240,6 +319,80 @@ namespace Thornswood
         {
             if (string.IsNullOrEmpty(skyrimDrive)) return @"C:\Thornswood";
             return Path.Combine(skyrimDrive, "Thornswood").TrimEnd('\\');
+        }
+
+        // ------------------------------------------------ an install made before
+        //
+        // Issue #4751. The record of where Thornswood is (RecordFile) lives in
+        // Velopack's folder, and Velopack's Setup.exe run again over an install
+        // renames that whole folder away and installs into an empty one
+        // (Velopack's commands/install.rs). So setup run a second time finds no
+        // record and opens this window, which started on StartRoot and never
+        // looked for the install already there. Picking another folder then
+        // made a second install, and the first kept its settings, its sign-in,
+        // its own entry in Installed apps and, in the Steam copy, its list of
+        // files, so uninstalling it later offered to delete files the new one
+        // uses. What survives Velopack's folder going is Register's entry in
+        // Installed apps, one per install folder: the window reads those.
+
+        /// <summary>A folder is an install of Thornswood when its config.json is there, the test TakeHandover uses.</summary>
+        public static bool IsInstall(string root)
+        {
+            return File.Exists(Path.Combine(root, "config.json"));
+        }
+
+        /// <summary>
+        /// The install already on this PC: the first folder Installed apps
+        /// lists for Thornswood (Register.Installs) that is still an install
+        /// (isInstall), or null when there is none. An entry whose folder has
+        /// gone, or that names no full path, is not one.
+        /// </summary>
+        public static string Earlier(IEnumerable<string> registered, Func<string, bool> isInstall)
+        {
+            if (registered == null) return null;
+            foreach (string r in registered)
+            {
+                if (string.IsNullOrEmpty(r) || !Path.IsPathFullyQualified(r)) continue;
+                string root = r.TrimEnd('\\');
+                if (isInstall(root)) return root;
+            }
+            return null;
+        }
+
+        /// <summary>True when the two are the same folder, whatever the case or a closing backslash.</summary>
+        public static bool SameFolder(string a, string b)
+        {
+            if (string.IsNullOrEmpty(a) || string.IsNullOrEmpty(b)) return false;
+            return string.Equals(a.TrimEnd('\\'), b.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>
+        /// The line under the folder about the install already there, or ""
+        /// when there is none. Installing into it again keeps its settings
+        /// (InstallSteps.Merge); anywhere else is a second install.
+        /// </summary>
+        public static string SayEarlier(string earlier, string root, out string colour)
+        {
+            if (string.IsNullOrEmpty(earlier))
+            {
+                colour = "Faint";
+                return "";
+            }
+            if (SameFolder(earlier, root))
+            {
+                colour = "Faint";
+                return "Thornswood is already installed in this folder. Installing again here keeps its settings.";
+            }
+            colour = "Warn";
+            return "Thornswood is already installed in " + earlier + ". Installing in another folder makes a second install beside it.";
+        }
+
+        /// <summary>What Install asks before it makes a second install beside the earlier one.</summary>
+        public static string OtherFolderQuestion(string earlier, string root)
+        {
+            return "Thornswood is already installed in " + earlier + ".\n\n" +
+                   "Installing in " + root + " makes a second install. The first stays as it is, with its own settings and its own entry in Installed apps, and uninstalling it later can remove files this one uses.\n\n" +
+                   "Install a second copy in " + root + "? No goes back, with the folder set to " + earlier + ".";
         }
 
         /// <summary>

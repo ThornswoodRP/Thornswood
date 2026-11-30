@@ -410,8 +410,8 @@ yes('the Uninstall button still runs DoUninstall on the main build',
   yes('Uninstall.DropShortcuts deletes every shortcut that runs this launcher (Icons.Drop), not one name',
       /Icons\s*\.\s*Drop\s*\(\s*Icons\s*\.\s*Exe\s*\)/.test(ds) && !/"Thornswood\.lnk"/.test(ds));
   const dev = read('DevBuild.cs') || '';
-  yes('removing the dev build does the same, from the main build and from inside it',
-      /Icons\s*\.\s*Drop\s*\(\s*Exe\s*\)/.test(dev) && /Icons\s*\.\s*ShortcutsTo\s*\(\s*Icons\s*\.\s*Exe\s*\)/.test(dev) &&
+  yes('removing the old dev copy does the same, from inside it (RemoveSelf; the main build\'s Remove went with #4818)',
+      /Icons\s*\.\s*ShortcutsTo\s*\(\s*Icons\s*\.\s*Exe\s*\)/.test(dev) &&
       !/ShortcutPaths/.test(dev));
 })();
 

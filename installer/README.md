@@ -83,6 +83,10 @@ is gone, or says another workflow than they give.
 | `launcher/tests/test-4409-setup-look.ps1` | Runs the real setup window on Avalonia's headless platform to verify Windows contrast colours, text scaling and layout at several window sizes | Pull request and nightly |
 | `launcher/tests/test-4681-install-room.ps1` | What the install window says about room on each drive is what the install refuses: the window's line, its Install button and InstallSteps all read InstallPlace.Rooms and InstallPlace.Short, held over a spread of free space on both drives | Pull request and nightly |
 | `launcher/tests/test-4746-setup-logs-kept.ps1` | A setup run keeps the last run's log beside its own (InstallLog.Open), and a stop names a log only when one was written (InstallLog.Where), driven on the real InstallLog.cs twice | Pull request and nightly |
+| `launcher/tests/test-4757-stopped-setup-room.ps1` | A setup stopped part way can start again when the room is there: what is left in the install folder's Profile\Payload, which the install takes away before it copies, counts as room (InstallPlace.Leftover), in the window and in InstallSteps | Pull request and nightly |
+| `launcher/tests/test-4751-existing-install.ps1` | Setup run again starts on the install already on the PC, found from Thornswood's entries in Installed apps (Register.Installs, InstallPlace.Earlier), says so under the folder, and asks before a second install in another folder | Pull request and nightly |
+| `launcher/tests/test-4750-install-folder.ps1` | The folder picker and Install turn away a network share or a mapped network drive by InstallPlace.FolderProblem before anything is written, and the drive buttons are the fixed drives and Skyrim's removable one (InstallPlace.Offered) | Pull request and nightly |
+| `launcher/tests/test-4753-any-build-words.js` | The setup window says the Steam copy of Skyrim can be on any build and the launcher's Downgrade button gets 1.6.1170 for Thornswood's own folder, as InstallSteps, Downgrade.cs and the join guide do | Pull request and nightly |
 | `launcher/tests/test-4693-setup-reader.ps1` | A screen reader can use the install window: each drive is a radio button named by its letter and free space and reads as chosen or not, the links name their pages, the progress bar and log have names, and the bar's value and each status line are told to Windows as they change, read through the real window's automation peers on Avalonia's headless platform | Pull request and nightly |
 | `launcher/tests/test-4696-reinstall-config.ps1` | Exercises setup's saved configuration and its folder choice across reinstalls | Pull request and nightly |
 | `launcher/tests/test-4697-setup-ownership.ps1` | Runs setup's copy stage and uninstall in scratch folders: a collision leaves the existing file alone, failed copies do not become owned, and the list keeps files from earlier setups and launcher updates | Pull request and nightly |
@@ -101,7 +105,8 @@ is gone, or says another workflow than they give.
 | `test-4431-install-leaves.js` | The files and other changes setup and first start leave on the PC, where setup writes them, and what removes them | Pull request and nightly |
 | `test-4395-own-folder-words.js` | The own folder card in the install window, InstallPlace.cs and this read me say the same about where Thornswood's files go, ticked and unticked | Pull request and nightly |
 | `test-4687-setup-plugin-list.ps1` | Runs the real Build-SetupFiles.ps1 against a stand-in site: a release that recorded no plugin list stops it before the package is built and signed, and one with both lists goes on | Pull request and nightly |
-| `test-4824-install.py` | Builds the install steps with the .NET SDK and runs them against stand-in folders in every shape, and holds the window and the agreements to their rules. Run it by hand for now: no workflow runs it (#5840) | No workflow |
+| `test-4824-install.py` | Builds the install steps with the .NET SDK and runs them against stand-in folders in every shape, and holds the window and the agreements to their rules. No workflow names it: `test-5840-install-steps.ps1` runs it | No workflow |
+| `test-5840-install-steps.ps1` | Runs `test-4824-install.py` with the runner's Python and passes only when it ends with 0 failed and skipped nothing, so the gate holds the install to its rules (#5840) | Pull request and nightly |
 | `test-component-readmes.js` | This read me matches what is here: only `licences\` and this file in `installer\`, the join guide named, and the folder InstallPlace.cs falls back to | Pull request and nightly |
 | `test-repo-docs.js` | This read me says what a person reads before installing is the join guide on the site, and `READ ME FIRST.txt` stays gone | Nightly only |
 | `test-shortcut-icons.ps1` | Builds Icons.cs with InstallShortcut.cs: the shortcuts' icon file is named after the exe's own art and kept, so the desktop and Start menu shortcuts keep their icons | Pull request and nightly |
@@ -144,6 +149,16 @@ still the person's choice in the install window. The launcher records it in
 once the install has finished, so a stopped install is asked again on the next
 start.
 
+That record is in Velopack's own folder, and Velopack's Setup.exe run again
+over an install renames that folder away and installs into an empty one, so
+setup run a second time finds no record and opens the install window again.
+The window then looks for the install already on the PC in Thornswood's own
+entries in Installed apps (`Register.Installs`, one entry per install folder,
+which outlives Velopack's folder), and starts on that install's folder and says
+so (`InstallPlace.Earlier`, #4751). Installing there again keeps its settings.
+Install asks before it makes a second install in another folder, and No goes
+back to the first.
+
 ## Which drive it offers
 
 The drive it starts on is the one Steam's copy of Skyrim Special Edition is on,
@@ -162,6 +177,14 @@ on its button, the line under the buttons says what a different drive costs,
 and pressing Install on a different drive asks once more before anything is
 written. It asks and does not refuse: whether the launcher may fall back to
 copies instead is the team's call (issue #473).
+
+The drive buttons are the PC's fixed drives, and the drive Skyrim is on when
+it is removable, since the window starts there (`InstallPlace.Offered`). A
+folder that is not on a drive of this PC with a letter, a network share or a
+mapped network drive, is turned away when it is picked and again when Install
+is pressed, with a sentence saying why, before anything is written
+(`InstallPlace.FolderProblem`, #4750). A network folder cannot hold the hard
+links the own folder is made of.
 
 ## Thornswood's own Skyrim folder
 

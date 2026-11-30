@@ -7,7 +7,7 @@
       take it, and by Publish-Server.ps1, which also copies it to the box;
     - dot-sourced by Install-ThornswoodServer.ps1 on the box, from beside it;
     - read as text and joined into the script that runs on the box by
-      Reset-Character.ps1, Reset-Npcs.ps1 and Move-World.ps1, which take
+      Reset-Character.ps1 and Reset-Npcs.ps1, which take
       their wait from Get-ThornswoodServerReadyWait there and have no -Wait
       of their own.
   tests\test-4570-ready-wait-callers.ps1 holds this list to the scripts.

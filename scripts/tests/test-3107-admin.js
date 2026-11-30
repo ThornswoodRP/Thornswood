@@ -1270,11 +1270,6 @@ function start(stateDir, ghPort, more) {
       const asked = gh.calls.filter(c => /access_tokens$/.test(c.path));
       yes('  asked of GitHub with only that', asked.length > 0 && asked.every(c => JSON.stringify(c.body) === '{"repositories":["Thornswood"],"permissions":{"issues":"write"}}'));
       yes('  and made again on the clock', await waitFor(() => gh.calls.filter(c => /access_tokens$/.test(c.path)).length >= 2, 5000));
-      // Every second the service writes github-token.json.part and renames it
-      // over the file, so a look at one instant can land inside that write
-      // (it did on GitHub's Windows runner, 1 Nov 2026). What must hold is
-      // that the part file goes: one that a failed rename left stays for good.
-      yes('  no half-written file is left beside it', await waitFor(() => !fs.existsSync(file + '.part'), 5000));
       yes('  the log says it once and never holds the token', (botSvc.log().match(/bot token: made for ThornswoodRP\/Thornswood issues/g) || []).length === 1 && !botSvc.log().includes(gh.botToken));
       // A round that GitHub answered before the grant was taken off still
       // writes the token it got. The stand-in decides when a request comes
@@ -1289,6 +1284,14 @@ function start(stateDir, ghPort, more) {
       const another = await waitFor(() => gh.calls.filter(c => /access_tokens$/.test(c.path)).length >= before + 2, 5000);
       yes('an installation without Issues write: the log says where it is added, and the file is left as it was',
         refused && another && JSON.parse(fs.readFileSync(file, 'utf8')).token === 'old');
+      // #5395: while GitHub gives tokens the service writes
+      // github-token.json.part and renames it over the file every second, so
+      // a look at any time picked by the clock can land inside a write (it did
+      // on the Windows gate, 1 and 2 Nov 2026). Here no write can be running:
+      // a refused round writes nothing, and the file just above is still the
+      // old one, so no round that got a token wrote after it went in. A part
+      // file seen now is one a failed rename left, and it stays for good.
+      yes('  no half-written file is left beside it', !fs.existsSync(file + '.part'));
     } finally {
       botSvc.kill();
       gh.botGranted = true;

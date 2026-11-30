@@ -108,6 +108,8 @@ const ENGINE_METHODS = [
   'setNpcDifficultyTier', 'updateNpcMovement', 'stopNpcMovement', 'getNavmeshRecords', 'getNpcAIState',
   'getActorRuntimeIdentity', 'getActorLearnedSpells', 'getFactionReactions', 'serverNpcAttack', 'getLoadedFormCount',
   'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
+  // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
+  'setNamesKnownOnly', 'setKnownNames',
   'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics'
@@ -158,6 +160,8 @@ function slots(order) {
     files     { 'private/property.json': object or text } written before boot
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
+    tables    { NAME: value } gamemode tables this world holds in place of the
+              build's, as FIRE_SPOTS for the fires a harness stands people at
 */
 function world(opts) {
   opts = opts || {};
@@ -191,6 +195,9 @@ function world(opts) {
     one beside the gamemode it runs.
   */
   fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  for (const t in (opts.tables || {})) {
+    require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
+  }
   process.chdir(dir);
 
   const SLOTS = slots(opts.loadOrder || readLoadOrder());
@@ -210,7 +217,10 @@ function world(opts) {
     said: [],        // POST /say bodies
     toVoice: [],     // every other POST to the voice service: { path, body, at }, e.g. /textmute and /silenced
     notified: [],    // Debug.Notification texts
-    log: []          // the gamemode's console
+    log: [],         // the gamemode's console
+    // What the engine was told of names (#7476): whether only known names go
+    // out, and each listener's set of actors whose names its game is told.
+    names: { onlyKnown: false, known: new Map() }
   };
   function fault(text) { w.faults.push(text); }
   function unmodeled(name) { w.unmodeled[name] = (w.unmodeled[name] || 0) + 1; }
@@ -699,6 +709,15 @@ function world(opts) {
         if (loadPlaced(ids[i])) { out.push(ids[i]); }
       }
       return { nextCursor: end, total: ids.length, actorIds: out };
+    },
+    setNamesKnownOnly: function (on) {
+      if (typeof on !== 'boolean') { throw new Error('on must be a boolean'); }
+      w.names.onlyKnown = on;
+    },
+    setKnownNames: function (listener, ids) {
+      if (!Array.isArray(ids)) { throw new Error('Known names must be an array of form ids'); }
+      if (ids.length > 1000) { throw new Error('Too many known names'); }
+      w.names.known.set(listener >>> 0, new Set(ids.map(function (id) { return id >>> 0; })));
     },
     getLoadedNpcIds: function () {
       const out = [];

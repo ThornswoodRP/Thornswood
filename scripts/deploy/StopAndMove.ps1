@@ -13,8 +13,11 @@
       their own restart, remove and service blocks, Install-Bot.ps1 in front
       of Bot-Service.ps1 wherever it sends that. Install-Bridge.ps1 and
       Install-AdminService.ps1 read it and put it in front of their swap and
-      stop. Reset-Character.ps1, Reset-Npcs.ps1 and Move-World.ps1 read it and
-      join it into the script they run on the box;
+      stop. Reset-Character.ps1 and Reset-Npcs.ps1 read it and
+      join it into the script they run on the box. SiteRestart.ps1 reads it
+      and sends the part that stops a process and waits for it to exit, in
+      front of the site restart Set-Turnstile.ps1, Rotate-ServerPassword.ps1
+      and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart;
     - dot-sourced by Reset-Character.ps1, on this machine with -UseLocal, and
       by Read-ServerHolders.ps1, on the box;
     - a copy: Install-ThornswoodServer.ps1 carries a copy of what is below
