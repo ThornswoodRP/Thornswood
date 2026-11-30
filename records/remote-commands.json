@@ -2069,7 +2069,7 @@
                       "script":  "scripts/vps/Check-Site.ps1",
                       "scope":  "Remote",
                       "via":  "Invoke-ThornswoodRemote",
-                      "anchor":  "try { return (Invoke-ThornswoodRemote -Target \"$User@$Vps\" -SshArgs $ssh -Script $script) }",
+                      "anchor":  "function Remote($script) { return (Invoke-ThornswoodRemote -Target \"$User@$Vps\" -SshArgs $ssh -Script $script) }",
                       "does":  "sends a script or file for its caller",
                       "class":  "transport",
                       "reason":  "carries what its caller hands it; each caller is mapped"
@@ -2078,7 +2078,7 @@
                       "script":  "scripts/vps/Check-Site.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "Remote @\"",
+                      "anchor":  "try { $answer = @(Remote $farText) }",
                       "does":  "runs a node probe from TEMP",
                       "class":  "read-status",
                       "reason":  "writes only its own temp file"
