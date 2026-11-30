@@ -73,6 +73,9 @@ namespace Thornswood
         readonly List<DriveButton> driveButtons = new List<DriveButton>();
 
         string installRoot;
+        // What an earlier install of installRoot left in Profile\Payload, read
+        // when the folder is set (#4757).
+        long leftover;
         // The install already on this PC, or null (#4751, InstallPlace.Earlier).
         readonly string earlier;
         string vortexGame = "";
@@ -645,6 +648,7 @@ namespace Thornswood
             txtRoot.Text = installRoot;
             if (newRoot)
                 chkOwn.IsChecked = Config.Load(Path.Combine(installRoot, "config.json")).MakeOwnGame;
+            leftover = Leftover(installRoot);
             string root = InstallPlace.DriveOf(installRoot);
             foreach (DriveButton b in driveButtons)
             {
@@ -686,7 +690,7 @@ namespace Thornswood
         List<InstallPlace.Room> Rooms()
         {
             bool intoSteam = chkOwn.IsChecked != true && !InstallPlace.MadeOwn(installRoot);
-            return InstallPlace.Rooms(InstallPlace.DriveOf(installRoot), InstallPlace.DriveOf(skyrimPath), intoSteam);
+            return InstallPlace.Rooms(InstallPlace.DriveOf(installRoot), InstallPlace.DriveOf(skyrimPath), intoSteam, leftover);
         }
 
         void SayRoom()
@@ -694,6 +698,23 @@ namespace Thornswood
             string colour;
             txtRoom.Text = InstallPlace.SayRoom(Rooms(), FreeOn, out colour);
             txtRoom.Foreground = B(colour);
+        }
+
+        /// <summary>
+        /// What an earlier install of this folder left in Profile\Payload,
+        /// which the install takes away before it copies, so it counts as room
+        /// (InstallPlace.Leftover, #4757). A read Windows refuses part way is
+        /// written to the log and counts nothing, so the window never promises
+        /// room the install would not find.
+        /// </summary>
+        static long Leftover(string root)
+        {
+            try { return InstallPlace.Leftover(root); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException)
+            {
+                Swallow.Note("InstallWindow.Leftover, measuring " + Path.Combine(root, "Profile", "Payload"), e);
+                return 0;
+            }
         }
 
         static long FreeOn(string driveRoot)
