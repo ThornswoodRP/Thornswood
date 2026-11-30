@@ -1,4 +1,9 @@
 // Restore vitals for a self-only playtest or an admin's named target (#6733).
+// The heal is the whole body (#7705): it stands somebody down back up and
+// clears their wounds, their diseases and a hangover through the injury
+// block's staffHeal, before the bars are filled. Before that it filled the
+// bars alone, and somebody down stayed down until the clock let their death
+// through at full health. An agreed loss (a hand, an eye, a scar) stays.
 (function () {
   'use strict';
   var g = globalThis;
@@ -29,8 +34,24 @@
     })) {
       staff.tell(pid, 'The server could not read those vitals. Nothing was requested.'); return true;
     }
+    var hurt = g.__thornswoodHurt;
+    var body = { ok: true, did: [] };
+    if (hurt && hurt.staffHeal) {
+      try { body = hurt.staffHeal(target.actorId); }
+      catch (eBody) { body = { ok: false, why: String(eBody) }; }
+    }
+    if (!body.ok) {
+      log('heal: could not clear the wounds of ' + target.actorId.toString(16) + ': ' + body.why);
+      staff.tell(pid, 'Healing could not clear the wounds. The server recorded why; nothing else was changed.');
+      return true;
+    }
+    var cleared = body.did.length ? ' and cleared ' + body.did.join(', ') : '';
     if (current.health === 1 && current.magicka === 1 && current.stamina === 1) {
-      staff.tell(pid, target.name + ' already has full health, magicka and stamina.'); return true;
+      if (!cleared) { staff.tell(pid, target.name + ' already has full health, magicka and stamina, and nothing to heal.'); return true; }
+      staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'cleared ' + body.did.join(', '), 0);
+      staff.tell(pid, 'Healed ' + target.name + ': cleared ' + body.did.join(', ') + '.');
+      if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
+      return true;
     }
     try {
       mp.set(target.actorId, 'percentages', { health: 1, magicka: 1, stamina: 1 });
@@ -46,17 +67,17 @@
       return true;
     }
     var byName = staff.nameOf(actorId);
-    staff.record('heal', pid, byName, target.pid, target.name, 'restored health, magicka and stamina', 0);
-    staff.tell(pid, 'Restored health, magicka and stamina for ' + target.name + '.');
-    if (target.pid !== pid) { staff.tell(target.pid, 'An admin restored your health, magicka and stamina.'); }
+    staff.record('heal', pid, byName, target.pid, target.name, 'restored health, magicka and stamina' + cleared, 0);
+    staff.tell(pid, 'Restored health, magicka and stamina for ' + target.name + cleared + '.');
+    if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
     return true;
   }
   g.__thornswoodHeal = { command: command };
   g.__thornswoodCommandTools.register('heal', {
     command: command,
     help: [
-      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Restore your health, magicka and stamina for testing.' },
-      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Restore another character\'s vitals without undoing death or permanent decisions.' }
+      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Restore your health, magicka and stamina, stand you up if you are down, and clear your wounds and diseases, for testing.' },
+      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Heal another character: their vitals, the down, their wounds and diseases, without undoing death or an agreed loss.' }
     ]
   });
 })();

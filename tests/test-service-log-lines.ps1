@@ -1,28 +1,30 @@
 <#
-  test-roll-log.ps1
+  test-service-log-lines.ps1
 
-  Roll-Log.ps1, and every command line that runs it, driven for real in a temp
-  folder. Entry 220: "Nothing rotates, so last night's crash is at the end of
-  a file that grows forever."
+  Every command line that starts a service writing its own log, driven for
+  real in a temp folder. Entry 220: "Nothing rotates, so last night's crash
+  is at the end of a file that grows forever."
 
-  WHY THE COMMAND LINES ARE RUN AND NOT JUST READ. server.log and voice.log
-  are written by cmd's >> from a scheduled task, and on Windows a file
-  held that way cannot be renamed or truncated while the service runs. So the
-  roll has to happen in front of the service, inside the same cmd line, and a
-  quoting mistake in that line is a game server that does not start. Each line
-  is lifted out of the installer that registers it, filled in with this
-  machine's node and a temp folder, and handed to cmd.exe exactly as Task
-  Scheduler hands it: the arguments string, verbatim, with a stand-in for the
-  service that writes to stdout and stderr.
+  Until #4193 this was test-roll-log.ps1 and drove Roll-Log.ps1 too, the
+  roller voice ran in front of node until 17 Oct 2026 (#2166). Nothing has
+  run it since, so it and its part of this harness are gone; the lines that
+  replaced it are what is left to prove.
+
+  WHY THE COMMAND LINES ARE RUN AND NOT JUST READ. A scheduled task hands its
+  Arguments string to cmd.exe verbatim, and a quoting mistake in that line is
+  a game server that does not start. Each line is lifted out of the installer
+  that registers it, filled in with this machine's node and a temp folder,
+  and handed to cmd.exe exactly as Task Scheduler hands it, with a stand-in
+  for the service that writes to stdout and stderr.
 
   What it proves:
-    the roller: under 4 MB left alone, at 4 MB rolled, five kept and the
-      oldest the only thing that goes, -Force, empty and missing files, and a
-      file cmd still holds left exactly as it is, older ones included
+    the roller is gone: no Roll-Log.ps1 in tools, nothing sends or runs it,
+      and both voice's installer and the server's take a leftover
+      roll-log.ps1 out of the service's root
     the game server's task line (Install-ThornswoodServer.ps1): since #2349
-      it runs the server under server-log.js rather than this roller, and
-      the line, run through cmd.exe, still rolls a full server.log at a start
-      and writes both streams to a fresh one
+      it runs the server under server-log.js, and the line, run through
+      cmd.exe, still rolls a full server.log at a start and writes both
+      streams to a fresh one
     the voice task line (Install-Voice.ps1): since #2166 voice runs under
       server-log.js too, with --days 90 --stamp; the line still rolls a full
       voice.log at a start, stamps each line, and the environment it sets
@@ -57,7 +59,6 @@ function Yes([string]$what, [bool]$cond) {
     else { $script:fail++; Write-Host "FAIL  $what" }
 }
 
-$roller = Join-Path $RepoPath 'scripts\vps\Roll-Log.ps1'
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 $boxPs  = Get-BoxPowerShell
 # cmd.exe runs the task lines, as Task Scheduler does, and only Windows has it.
@@ -67,7 +68,7 @@ $node   = $null
 $nc = Get-Command node -ErrorAction SilentlyContinue
 if ($nc) { $node = $nc.Source }
 
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-rolllog-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$tmp = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-loglines-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 
 function Put([string]$path, [string]$text) { [IO.File]::WriteAllText($path, $text) }
@@ -85,15 +86,6 @@ function Size([string]$path) {
 function Count([string]$text, [string]$what) {
     if ($null -eq $text) { return 0 }
     return ([regex]::Matches($text, [regex]::Escape($what))).Count
-}
-
-# The roller the way the task and run.ps1 run it: PowerShell 7, in a process
-# of its own.
-function Roll([string]$path, [string[]]$more) {
-    $ErrorActionPreference = 'Continue'
-    if (-not $more) { $more = @() }
-    $out = & $boxPs -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $roller -Path $path @more 2>&1
-    return [pscustomobject]@{ Code = $LASTEXITCODE; Out = ((@($out) | ForEach-Object { "$_" }) -join "`n") }
 }
 
 # cmd.exe with an arguments string passed through untouched, which is what a
@@ -137,79 +129,34 @@ function Get-BlockText([string]$text, [string]$start) {
 }
 
 try {
-    # =================================================================== the roller
-    Yes 'Roll-Log.ps1 is in tools' (Test-Path -LiteralPath $roller)
-    if (-not (Test-Path -LiteralPath $roller)) { throw 'no roller, nothing else can be checked' }
-
-    $d = Join-Path $tmp 'roller'
-    New-Item -ItemType Directory -Force -Path $d | Out-Null
-    $f = Join-Path $d 'x.log'
-
-    Put $f 'small'
-    $r = Roll $f
-    Yes 'a small log is left alone' ((Get $f) -eq 'small' -and -not (Test-Path -LiteralPath ($f + '.1')))
-    Yes 'and the roller exits 0' ($r.Code -eq 0)
-
-    $r = Roll (Join-Path $d 'never-written.log')
-    Yes 'a log that is not there is not an error' ($r.Code -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $d 'never-written.log.1')))
-
-    Put $f ''
-    $r = Roll $f @('-Force')
-    Yes 'an empty log is not worth a place, even forced' (-not (Test-Path -LiteralPath ($f + '.1')))
-
-    Put $f 'forced'
-    $r = Roll $f @('-Force')
-    Yes '-Force rolls a small log' ((Get ($f + '.1')) -eq 'forced' -and -not (Test-Path -LiteralPath $f))
-    Yes 'and says so' ($r.Out -match 'rolled x\.log')
-    Remove-Item -LiteralPath ($f + '.1') -Force
-
-    # The 4 MB the task relies on, since the task passes no size.
-    Fill $f (4MB - 1)
-    [void](Roll $f)
-    Yes 'one byte under 4 MB is left alone' ((Size $f) -eq (4MB - 1) -and -not (Test-Path -LiteralPath ($f + '.1')))
-    Fill $f 4MB
-    [void](Roll $f)
-    Yes 'at 4 MB it rolls to .1' ((Size ($f + '.1')) -eq 4MB -and -not (Test-Path -LiteralPath $f))
-    Remove-Item -LiteralPath ($f + '.1') -Force
-
-    # Five kept, the oldest the only thing that goes, nothing overwritten.
-    $words = 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE'
-    for ($i = 0; $i -lt 5; $i++) { Put ($f + '.' + ($i + 1)) $words[$i] }
-    Put $f 'LIVE'
-    [void](Roll $f @('-MaxBytes', '2'))
-    Yes 'the live log becomes .1' ((Get ($f + '.1')) -eq 'LIVE')
-    Yes 'what was .1 becomes .2' ((Get ($f + '.2')) -eq 'ONE')
-    Yes 'what was .4 becomes .5' ((Get ($f + '.5')) -eq 'FOUR')
-    Yes 'what was .5 is the only thing that goes' (-not (Test-Path -LiteralPath ($f + '.6')) -and
-        -not (@(1, 2, 3, 4, 5) | Where-Object { (Get ($f + '.' + $_)) -eq 'FIVE' }))
-    Yes 'the live log is out of the way for the service to start a fresh one' (-not (Test-Path -LiteralPath $f))
-
-    # A log cmd is still holding, the whole reason this runs at start.
-    if (-not $OnWindows) {
-        Write-Host 'SKIP  a log cmd holds open: the holder is cmd.exe, and only Windows keeps a file it writes from being renamed'
-    } else {
-        $held = Join-Path $d 'held.log'
-        Put ($held + '.1') 'OLDER'
-        $holder = RunCmd ('/c "ping -n 30 127.0.0.1 >> "' + $held + '""') $d 0
-        for ($i = 0; $i -lt 50 -and (Size $held) -le 0; $i++) { Start-Sleep -Milliseconds 100 }
-        $r = Roll $held @('-Force')
-        Yes 'a log cmd holds open is refused, and the roller says so' ($r.Code -eq 0 -and $r.Out -match 'held')
-        Yes 'the held log is still where it was' ((Size $held) -gt 0)
-        Yes 'and the older ones were not moved around it' ((Get ($held + '.1')) -eq 'OLDER' -and -not (Test-Path -LiteralPath ($held + '.2')))
-        foreach ($c in @(Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + $holder.Id) -ErrorAction SilentlyContinue)) {
-            Stop-Process -Id $c.ProcessId -Force -ErrorAction SilentlyContinue
-        }
-        Stop-Process -Id $holder.Id -Force -ErrorAction SilentlyContinue
-        [void]$holder.WaitForExit(10000)
-        Start-Sleep -Milliseconds 300
-        $r = Roll $held @('-Force')
-        Yes 'once the holder is gone it rolls' ((Size ($held + '.1')) -gt 0 -and (Get ($held + '.1')) -ne 'OLDER' -and (Get ($held + '.2')) -eq 'OLDER')
-    }
+    # ============================================================ the roller is gone
+    # Voice ran Roll-Log.ps1 in front of node until 17 Oct 2026 (#2166), the
+    # server until #2349, the bot until #465. Nothing runs it since (#4193).
+    # Sending it named it from the repository (Join-Path ... 'Roll-Log.ps1')
+    # or copied it up (scp), and running it was -File roll-log.ps1 on a task
+    # line; taking the leftover copy away names roll-log.ps1 too, so the case
+    # is held.
+    Yes 'Roll-Log.ps1 is not in tools any more' (-not (Test-Path -LiteralPath (Join-Path $RepoPath 'scripts\vps\Roll-Log.ps1')))
+    $senders = @(Get-ChildItem -LiteralPath (Join-Path $RepoPath 'scripts') -Recurse -File -Include '*.ps1', '*.js', '*.cs' |
+        Where-Object { ([IO.File]::ReadAllText($_.FullName)) -cmatch "Join-Path [^\r\n]*'Roll-Log\.ps1'|scp [^\r\n]*roll-log\.ps1|-File [^\r\n]*roll-log\.ps1" } |
+        ForEach-Object { $_.FullName.Substring($RepoPath.Length + 1) })
+    Yes ('nothing in scripts sends or runs it' + $(if ($senders.Count) { ': ' + ($senders -join ', ') } else { '' })) ($senders.Count -eq 0)
+    $vInst = Get-Content -LiteralPath (Join-Path $RepoPath 'scripts\deploy\Install-Voice.ps1') -Raw
+    $sInst = Get-Content -LiteralPath (Join-Path $RepoPath 'scripts\deploy\Install-ThornswoodServer.ps1') -Raw
+    Yes 'the server install takes a leftover roll-log.ps1 out of its root' (
+        $sInst.Contains("`$oldRoller = Join-Path `$Root 'roll-log.ps1'") -and $sInst.Contains('if (Test-Path -LiteralPath $oldRoller) { Remove-Item -LiteralPath $oldRoller -Force'))
+    # On the box, when this install registers its own task: not on the way
+    # back, which puts the task before it back as it was.
+    $vNew = $vInst.IndexOf('RemoveStrayTasks' + "`n" + '            # A root that had the old roller')
+    if ($vNew -lt 0) { $vNew = $vInst.Replace("`r`n", "`n").IndexOf('RemoveStrayTasks' + "`n" + '            # A root that had the old roller') }
+    Yes 'and so does voice''s, once its own task is registered' (
+        $vNew -gt 0 -and $vInst.Contains("```$oldRoller = Join-Path '`$Root' 'roll-log.ps1'") -and
+        $vInst.Contains('if (Test-Path -LiteralPath `$oldRoller) { Remove-Item -LiteralPath `$oldRoller -Force;'))
 
     # ======================================================= the game server task
     # Since #2349 the server runs under server-log.js, which writes server.log
-    # itself and rolls it at midnight and at 4 MB; Roll-Log.ps1 is voice's
-    # only now. The line is still run through cmd.exe exactly as Task
+    # itself and rolls it at midnight and at 4 MB. The line is still run
+    # through cmd.exe exactly as Task
     # Scheduler runs it, because a quoting mistake there is a server that
     # does not start. tests\test-2349-server-log.js proves the 30 days.
     $inst = Get-Content -LiteralPath (Join-Path $RepoPath 'scripts\deploy\Install-ThornswoodServer.ps1') -Raw
@@ -354,7 +301,7 @@ try {
 
     # ===================================================== the server installer
     # Since #2349 the installer sends and copies Server-Log.js for the server,
-    # not this roller (tests\test-2349-server-log.js).
+    # not the old roller (tests\test-2349-server-log.js).
     Yes 'Publish-Server sends the log writer beside the installer, not the roller' (
         (Get-Content -LiteralPath (Join-Path $RepoPath 'scripts\release\Publish-Server.ps1') -Raw) -match 'scp (@ssh )?\$serverLog "\$\{target\}:C:/Server-Log\.js"')
     Yes 'the installer no longer copies or runs Roll-Log.ps1 for the server' (

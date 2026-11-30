@@ -137,6 +137,13 @@ function build(src) {
     passed; any other skip, a failure or a cancel cannot merge. The tree
     checks and the complete bot suite (#5958) always run and must pass. The gate's Linux shares (#5293) the same
     way: skipped counts only when the pick gave none (linux_shares=[]).
+
+    A PULL REQUEST HELD IN THE QUEUE (#7111). GitHub's merge queue lands a
+    pull request that was made a draft, or had auto-merge turned off, after
+    it entered the queue. On the queue's run this job first runs
+    scripts/dev/Queue-Hold.js, which fails it for such a pull request, so
+    the queue lets it go. It reads the pull request when this job runs, the
+    last of the build, and its header says why that is enough.
   */
   if (/\n  result:\n/.test(body)) { fail('build.yml already has a job named result'); }
   body = body.replace(/\n*$/, '\n') + [
@@ -150,7 +157,25 @@ function build(src) {
     '    if: ${{ !cancelled() }}',
     '    runs-on: ubuntu-latest',
     '    timeout-minutes: 5',
+    '    # Queue-Hold.js reads the pull request and its timeline (#7111).',
+    '    permissions:',
+    '      contents: read',
+    '      pull-requests: read',
+    '      issues: read',
     '    steps:',
+    '      - name: Check out the queue hold',
+    "        if: ${{ github.event_name == 'merge_group' }}",
+    '        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1',
+    '        with:',
+    '          persist-credentials: false',
+    '          sparse-checkout: scripts/dev/Queue-Hold.js',
+    '          sparse-checkout-cone-mode: false',
+    '      - name: Nobody held the pull request after it entered the queue',
+    "        if: ${{ github.event_name == 'merge_group' }}",
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          QUEUE_REF: ${{ github.event.merge_group.head_ref }}',
+    '        run: node scripts/dev/Queue-Hold.js',
     '      - name: The tree checks, bot harnesses, launcher build and gate passed',
     '        env:',
     '          PICK: ${{ needs.pick.result }}',

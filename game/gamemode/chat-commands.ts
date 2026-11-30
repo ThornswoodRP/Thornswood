@@ -126,6 +126,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // A wound, a disease or an agreed loss written onto somebody
                // by staff (#1383). See the injury and disease block.
                '/hurt',
+               // Staff ending somebody's property, farm or storage claim,
+               // from anywhere (#7471). See /unclaim in the staff block.
+               '/unclaim',
                // A creature a spawn command made, taken out for good by
                // staff, kept or not (#2623). See the staff block.
                '/despawn',
@@ -203,6 +206,12 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // Keep it up and Mend on the property page of K (#4564). Sent
                // by the K panel, never typed; see upkeepCmd.
                '/upkeep',
+               // Storage (#7471): the container under the crosshair asked
+               // about, and the lock key claiming it; and Give it up on the
+               // property page of K, for storage, a building or a farm. Sent
+               // by the plugin and the K panel, never typed; see STORAGE and
+               // GIVING A CLAIM UP in the property block.
+               '/storagelook', '/storage', '/giveup',
                // The client's load order, every two minutes. Sent by the front
                // plugin, never typed; see the load order refusal block.
                // Its light plugins too, as /loadorderlight (#1715).

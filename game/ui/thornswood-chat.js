@@ -389,11 +389,18 @@
         if (!renaming) note('Chat is on. Press enter to talk.', C_SYS);
         renaming = false;
         // Anything typed while the socket was down goes now rather than being
-        // lost, which is what an unacknowledged send would have been.
+        // lost, which is what an unacknowledged send would have been, unless
+        // it has waited too long to mean what it meant (HELD_MS, #4884).
+        var now = Date.now(), stale = [];
         while (queue.length) {
-          try { sendFrame(ws, chatFrame(queue.shift())); }
+          var item = queue.shift();
+          if (now - item.at > HELD_MS) { stale.push(item); continue; }
+          try { sendFrame(ws, chatFrame(item)); }
           catch (e) { break; }
         }
+        unsent(stale, function (n) {
+          return 'Chat was off for more than ' + (HELD_MS / 1000) + ' seconds, so ' + waiting(n) + ' not sent.';
+        });
         return;
       }
 
@@ -606,11 +613,42 @@
     return count === 1 ? String(sides) : (sides + 'x' + count);
   }
 
-  /* A queued line is its text, or { text, press } for one a key sent (#2251). */
+  /* A queued line: its text, press for one a key sent (#2251), when it was
+     said, and whether the person was told it is waiting. */
   function chatFrame(item) {
-    if (item && typeof item === 'object') return { t: 'chat', text: item.text, press: true };
-    return { t: 'chat', text: item };
+    if (item.press) return { t: 'chat', text: item.text, press: true };
+    return { t: 'chat', text: item.text };
   }
+
+  /*
+    HOW LONG A WAITING LINE STAYS TRUE (#4884).
+
+    A line held while the socket is down goes out when it is back, and the
+    room and the game server read it as said that moment. Nothing said when
+    it was typed, so a line held through an hour's outage went out as if it
+    had just been said, and a collect, take or trade answer from a panel ran
+    an hour late. Each held line now carries the time it was said, and one
+    older than HELD_MS when the socket is back is not sent. Thirty seconds
+    covers a reconnect from the first tries after a blip and the service
+    coming back from a restart (retry, below, waits at most 30 s between
+    tries); a line older than that was said to a scene that has moved on.
+  */
+  var HELD_MS = 30000;
+
+  /*
+    Says how many of these waiting lines were not sent, never their words
+    (docs/systems/chat.md). Only the ones the person was told are waiting
+    are counted to them; a quiet line the front sent by itself goes to the
+    log alone, as its wait did.
+  */
+  function unsent(items, why) {
+    var told = 0;
+    for (var i = 0; i < items.length; i++) { if (items[i].told) told++; }
+    if (!items.length) return;
+    console.log('[chat] ' + items.length + ' waiting lines not sent, ' + told + ' of them told as queued: ' + why(items.length));
+    if (told) note(why(told), C_WARN);
+  }
+  function waiting(n) { return n + (n === 1 ? ' waiting line was' : ' waiting lines were'); }
 
   /*
     TWO ANSWERS, NOT ONE FLAG (#2732). Every line asks two things of send:
@@ -641,7 +679,7 @@
     chat box can send a line as typed. game/tests/test-2732-press-mark.js holds
     every caller to one of the three.
   */
-  function send(text, press, notice) {
+  function send(text, press, notice, since) {
     text = String(text == null ? '' : text).trim();
     if (!text) return false;
 
@@ -658,8 +696,11 @@
     }
     // A line a key or a button sent says so (#2251), so the chat log does
     // not record the lock key as somebody typing /lock. Queued with the
-    // flag, so a line held through an outage keeps it.
-    var item = press ? { text: text, press: true } : text;
+    // flag, so a line held through an outage keeps it, and with when it was
+    // said, so one held too long is not sent (HELD_MS).
+    var now = Date.now();
+    since = Number(since);
+    var item = { text: text, press: !!press, at: since > 0 && since < now ? since : now, told: !!notice };
     if (ws && ws.readyState === 1 && joined) {
       try { sendFrame(ws, chatFrame(item)); return true; }
       catch (e) { }
@@ -681,9 +722,11 @@
       return send(text, true, !(how && how.quiet === true));
     },
 
-    /* What somebody typed in the chat box, from thornswood-bridge.js alone. */
-    typed: function (text) {
-      return send(text, false, true);
+    /* What somebody typed in the chat box, from thornswood-bridge.js alone.
+       how.since is when it was typed, for a line the chat box held while
+       this file was still loading. */
+    typed: function (text, how) {
+      return send(text, false, true, how && how.since);
     },
 
     state: function () {
@@ -809,6 +852,17 @@
       id = Number(id) || 0;
       if (!id || id === ME) { take(t); return false; }
       ME = id;
+      // What waits was said by the character this was. The service takes who
+      // sent a line from the socket, so after the switch it would go out as
+      // the new one: a line typed as one character said by another, a panel
+      // press run for somebody who never pressed it (#4884). Whatever is said
+      // from here on is the new character's, as the line's /joinpass and
+      // /line after this call are.
+      var left = queue;
+      queue = [];
+      unsent(left, function (n) {
+        return waiting(n) + ' from the character you left, so not sent.';
+      });
       // A token for the character this was is no use to the next one.
       TOKEN = '';
       t = String(t || '');
