@@ -11,8 +11,8 @@ everything short of that, and the step just before it.
 
 1. Sound. No open wound.
 2. Hurt. One or more wounds.
-3. Down. Health would have hit zero. You cannot fight, cast or walk.
-   You can talk.
+3. Down. Health would have hit zero. You can crawl and talk. You
+   cannot stand, run, jump, fight or cast.
 4. Up, still hurt, if someone stabilizes you.
 5. The temple, if nobody does and the rules allow the wake. The temple
    cleans and closes your cuts, bites and burns. A break, a crooked heal
@@ -163,12 +163,15 @@ a bite or a break with it for a scene.
 Going down is the server's. Health that would reach nothing leaves a
 person down instead (#4607): the engine asks before the death, and the
 server keeps them at a sliver of health with nothing of a death sent.
-While down, fighting, casting, walking, sneaking and pressing things are
-off on their own machine and they lie in the bleedout pose; talking,
-looking round and the menus are theirs. The pose is only an animation,
-so before walking was held a movement key took them out of it and they
-ran off, unable to attack, until the next cell played the pose again
-(#7705). Help them up, on Tend their wounds, needs nothing in hand;
+While down they crawl: they lie in the bleedout pose, and moving is a
+crouch at a quarter of a crouched walk's pace (Patrick, 30 November:
+"you should be able to crawl just not get up, run, jump, use a weapon,
+magic"). Fighting, casting, leaving the crouch, pressing things, sprint
+and jump are held on their own machine; talking, looking round and the
+menus are theirs. The pose is only an animation, so before this a
+movement key stood them up out of it and they ran off, unable to attack,
+until the next cell played the pose again (#7705). Skyrim has no crawling
+animation, so the crawl moves as a crouch until one is added (#7712). Help them up, on Tend their wounds, needs nothing in hand;
 somebody else's bandage from the same panel, a healing spell landing on
 them, or a healing potion they drink stands them up as well, at 25%, or
 what they have if that is more. Their own panel opens when they go down,

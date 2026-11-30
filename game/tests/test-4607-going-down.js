@@ -176,7 +176,7 @@ if (HURT_SRC && DYING_SRC) {
     yes('D1 ...and so is anybody near them', !!r.made.thornswoodDown && r.made.thornswoodDown.isVisibleByOwner === true &&
       r.made.thornswoodDown.isVisibleByNeighbors === true);
     yes('D1 they are told they are down, can talk, and what gets them up',
-      r.lines(ME).some(function (l) { return /You are down\. You can talk, but not fight, cast or walk\..*help you up.*healing potion.*1 minute,.*temple.*Give up/.test(l); }));
+      r.lines(ME).some(function (l) { return /You are down\. You can talk and crawl, but not stand, fight or cast\..*help you up.*healing potion.*1 minute,.*temple.*Give up/.test(l); }));
     yes('D1 the screen\'s lines say Down', rec.show[0] === 'Down');
     yes('D1 somebody near is offered the treatment panel on them', H.careOf(ME) === true);
 
@@ -303,12 +303,17 @@ if (HURT_SRC && DYING_SRC) {
       Game: {
         getPlayer: function () { return pc; },
         disablePlayerControls: function (m, f) { log.push('controls off fight=' + f + (m ? ' move' : '')); },
-        enablePlayerControls: function (m, f) { log.push('controls on fight=' + f + (m ? ' move' : '')); }
+        enablePlayerControls: function (m, f) { log.push('controls on fight=' + f + (m ? ' move' : '')); },
+        getGameSettingFloat: function () { return 76; },
+        setGameSettingFloat: function (k, x) { log.push('jump ' + x); }
       },
-      Debug: { sendAnimationEvent: function (who, e) { log.push('anim ' + e); } }
+      Debug: { sendAnimationEvent: function (who, e) { log.push('anim ' + e); if (e === 'SneakStop') { pc.sneaking = false; } } }
     };
-    const pc = { cell: 1, getParentCell: function () { return { getFormID: function () { return pc.cell; } }; },
-                 isWeaponDrawn: function () { return true; }, sheatheWeapon: function () { log.push('sheathe'); } };
+    const pc = { cell: 1, sneaking: false, getParentCell: function () { return { getFormID: function () { return pc.cell; } }; },
+                 isWeaponDrawn: function () { return true; }, sheatheWeapon: function () { log.push('sheathe'); },
+                 isSneaking: function () { return pc.sneaking; }, startSneaking: function () { pc.sneaking = true; log.push('crouch'); },
+                 getAnimationVariableBool: function () { return false; }, setAnimationVariableBool: function () { },
+                 isSprinting: function () { return false; } };
     const st = {};
     return {
       sp: sp, pc: pc, log: log,
@@ -321,23 +326,25 @@ if (HURT_SRC && DYING_SRC) {
     c.frame({ down: false, at: 1 });
     yes('C1 coming into the world up does nothing', c.log.length === 0);
     c.frame({ down: true, at: 2 });
-    yes('C2 down: fighting, casting and walking off, the weapon away, the bleedout pose',
-      c.log.join('|') === 'controls off fight=true move|sheathe|anim BleedoutStart');
+    yes('C2 down: the weapon away, a crouch, fighting and casting off but not walking, no jump, the bleedout pose',
+      c.log.join('|') === 'sheathe|crouch|controls off fight=true|jump 0|anim BleedoutStart');
     yes('C2 ...and fighting is named held for being down', c.sp.storage.thornswoodControlsHeld.fighting === 'down');
     c.frame({ down: true, at: 2 });
-    yes('C3 the next frame does nothing again', c.log.length === 3);
+    yes('C3 the next frame does nothing again', c.log.length === 5);
     c.pc.cell = 2;
+    c.pc.sneaking = false;
     c.frame({ down: true, at: 2 });
-    yes('C3 after a load into a new cell the pose is played once more', c.log[3] === 'anim BleedoutStart' && c.log.length === 4);
+    yes('C3 after a load into a new cell the crouch is taken again, and the pose is not played over a crawl',
+      c.log[5] === 'crouch' && c.log.length === 6);
     c.frame({ down: false, at: 3 });
-    yes('C4 up: fighting back, the pose ended, nothing named held',
-      c.log.slice(4).join('|') === 'controls on fight=true move|anim BleedoutStop' && !c.sp.storage.thornswoodControlsHeld.fighting);
+    yes('C4 up: fighting back, the jump back, the pose ended, stood up, nothing named held',
+      c.log.slice(6).join('|') === 'controls on fight=true|jump 76|anim BleedoutStop|anim SneakStop' && !c.sp.storage.thornswoodControlsHeld.fighting);
 
     const both = client({ thornswoodControlsHeld: { fighting: 'cuffed' } });
     both.frame({ down: true, at: 5 });
     yes('C5 cuffed and down: both reasons are named', both.sp.storage.thornswoodControlsHeld.fighting === 'cuffed,down');
     both.frame({ down: false, at: 6 });
-    yes('C5 up while still cuffed: fighting stays off, walking comes back', both.log.indexOf('controls on fight=false move') !== -1 &&
+    yes('C5 up while still cuffed: fighting stays off', both.log.indexOf('controls on fight=false') !== -1 &&
       both.sp.storage.thornswoodControlsHeld.fighting === 'cuffed');
   }
 

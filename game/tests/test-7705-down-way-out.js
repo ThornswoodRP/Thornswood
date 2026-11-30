@@ -17,13 +17,14 @@
 //   - Give up lets the death through now, to the temple, with the breaks
 //   - Help them up and Give up show only where they fit
 //   - a blow on somebody down opens no wound
-//   - their machine holds walking, sneaking and pressing things too, and gives
-//     each back only when nothing else holds it
+//   - down is a crawl: crouched and slowed, with sneaking, pressing things,
+//     sprint and jump held besides fighting, each given back only when
+//     nothing else holds it
 //   - staffHeal stands them up and clears the wounds and the sickness, and
 //     leaves an agreed loss
 //
-// Run it on main and the hand up, Give up, the held walking, the blow and
-// staffHeal fail there.
+// Run it on main and the hand up, Give up, the crawl, the blow and staffHeal
+// fail there.
 //
 //   node game/tests/test-7705-down-way-out.js
 //
@@ -278,43 +279,71 @@ if (HURT_SRC && DYING_SRC) {
     yes('S3 nothing left to heal: nothing written, nothing said', again.ok === true && again.did.length === 0);
   }
 
+  // ------------------------------------------------- the crawl's pace --
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.hitToNothing(ME, 0);
+    const down = r.H.forNeeds(ME).add;
+    yes('R1 down is a crawl: SpeedMult down by DOWN.crawl', !!r.H.DOWN.crawl && down.speedMult === r.H.DOWN.crawl.speedMult &&
+      down.speedMult <= -50);
+    r.H.standUp(ME, 'a test');
+    yes('R1 ...and up, the pace comes back', !r.H.forNeeds(ME).add.speedMult);
+  }
+
   // ---------------------------------------------- their own machine --
   const script = (r0 => (r0.made.thornswoodDown && r0.made.thornswoodDown.updateOwner) || '')(rig());
   function client(storage) {
     const log = [];
+    const anim = { bSprintOK: true };
     const sp = {
       storage: storage || {},
       printConsole: function (s) { log.push('console ' + s); },
       Game: {
         getPlayer: function () { return pc; },
         disablePlayerControls: function () { log.push('off ' + Array.prototype.slice.call(arguments, 0, 8).map(Number).join('')); },
-        enablePlayerControls: function () { log.push('on ' + Array.prototype.slice.call(arguments, 0, 8).map(Number).join('')); }
+        enablePlayerControls: function () { log.push('on ' + Array.prototype.slice.call(arguments, 0, 8).map(Number).join('')); },
+        getGameSettingFloat: function (k) { return k === 'fJumpHeightMin' ? 76 : 0; },
+        setGameSettingFloat: function (k, x) { log.push(k + ' ' + x); }
       },
-      Debug: { sendAnimationEvent: function (who, e) { log.push('anim ' + e); } }
+      Debug: { sendAnimationEvent: function (who, e) { log.push('anim ' + e); if (e === 'SneakStop') { pc.sneaking = false; } if (e === 'SprintStop') { pc.sprinting = false; } } }
     };
-    const pc = { cell: 1, getParentCell: function () { return { getFormID: function () { return pc.cell; } }; },
-                 isWeaponDrawn: function () { return false; }, sheatheWeapon: function () { } };
+    const pc = { cell: 1, sneaking: false, sprinting: false,
+                 getParentCell: function () { return { getFormID: function () { return pc.cell; } }; },
+                 isWeaponDrawn: function () { return false; }, sheatheWeapon: function () { },
+                 isSneaking: function () { return pc.sneaking; }, startSneaking: function () { pc.sneaking = true; log.push('crouch'); },
+                 getAnimationVariableBool: function (k) { return !!anim[k]; },
+                 setAnimationVariableBool: function (k, x) { anim[k] = x; log.push(k + ' ' + x); },
+                 isSprinting: function () { return pc.sprinting; } };
     const st = {};
-    return { sp: sp, log: log, frame: function (value) { new Function('ctx', script)({ sp: sp, state: st, value: value }); } };
+    return { sp: sp, pc: pc, anim: anim, log: log,
+             frame: function (value) { new Function('ctx', script)({ sp: sp, state: st, value: value }); } };
   }
   if (script) {
     // The flags in disablePlayerControls' order: movement, fighting, camera,
     // looking, sneaking, menus, activate, journal.
     const c = client();
     c.frame({ down: true, at: 1 });
-    yes('M1 down: walking, fighting, sneaking and pressing things off; camera, looking, menus and journal left',
-      c.log[0] === 'off 11001010');
+    yes('M1 down: crouched, then fighting, sneaking and pressing things off; walking, camera, looking, menus and journal left',
+      c.log.indexOf('crouch') !== -1 && c.log.indexOf('off 01001010') !== -1 && c.log.indexOf('crouch') < c.log.indexOf('off 01001010'));
+    yes('M1 ...the jump held at nothing', c.log.indexOf('fJumpHeightMin 0') !== -1);
     const held = c.sp.storage.thornswoodControlsHeld || {};
-    yes('M1 ...each named held for being down', held.movement === 'down' && held.fighting === 'down' &&
-      held.sneaking === 'down' && held.activate === 'down');
+    yes('M1 ...each named held for being down, and walking not', held.fighting === 'down' &&
+      held.sneaking === 'down' && held.activate === 'down' && !held.movement);
+    c.pc.sprinting = true;
+    c.frame({ down: true, at: 1 });
+    yes('M2 a sprint while down: the gate is shut and the sprint stopped', c.anim.bSprintOK === false &&
+      c.log.indexOf('anim SprintStop') !== -1 && !c.pc.sprinting);
     c.frame({ down: false, at: 2 });
-    yes('M2 up: all four back, nothing named held', c.log.indexOf('on 11001010') !== -1 &&
+    yes('M3 up: all three back, nothing named held', c.log.indexOf('on 01001010') !== -1 &&
       Object.keys(c.sp.storage.thornswoodControlsHeld).length === 0);
+    yes('M3 ...the game\'s own jump put back, and they stand', c.log.indexOf('fJumpHeightMin 76') !== -1 &&
+      c.log.indexOf('anim SneakStop') !== -1 && !c.pc.sneaking && c.sp.storage.thornswoodJumpHeight === undefined);
     const cuffed = client({ thornswoodControlsHeld: { fighting: 'cuffed' } });
     cuffed.frame({ down: true, at: 3 });
     cuffed.frame({ down: false, at: 4 });
-    yes('M3 up while cuffed: walking back, fighting still held for the cuffs',
-      cuffed.log.indexOf('on 10001010') !== -1 && cuffed.sp.storage.thornswoodControlsHeld.fighting === 'cuffed');
+    yes('M4 up while cuffed: the rest back, fighting still held for the cuffs',
+      cuffed.log.indexOf('on 00001010') !== -1 && cuffed.sp.storage.thornswoodControlsHeld.fighting === 'cuffed');
   } else {
     yes('M0 the down property has an owner script', false);
   }
