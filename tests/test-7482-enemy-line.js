@@ -91,4 +91,4 @@ e.fire({ isCombat: true, actor: actor(0x50003), target: player });
 yes('E1 with no view the line says the server forms were not readable', /; server forms not readable$/.test(e.lines[0] || ''));
 
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
