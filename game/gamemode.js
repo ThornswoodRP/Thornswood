@@ -1077,8 +1077,7 @@ function noteCameIn(actorId, pressedDesc) {
 function ensureProperties() {
   try {
     // Seen by its owner, the same as the character property the K panel
-    // reads: an old trade left here by migrate() is still on their screen
-    // (issue #509). Neighbours see nothing. makeProperty cannot change a
+    // reads (issue #509). Neighbours see nothing. makeProperty cannot change a
     // property already made, so this takes a real restart, not a hot reload.
     mp.makeProperty(CHARGEN_PROPERTY, {
       isVisibleByOwner: true,
@@ -4921,9 +4920,10 @@ globalThis.__thornswoodChargen = {
   obviously not new, the person makes a face anyway, the upload is refused, the
   dump stays empty, and tomorrow the engine opens it again. For ever.
 
-  The returning branch in the tick has been logging the evidence the whole
-  time: "already has a character carrying 4 things, not in the hall, NO FACE,
-  so creation is skipped for them".
+  The branch in the tick that skipped creation for older characters (gone
+  since the wipe, #7487) logged the evidence: "already has a character
+  carrying 4 things, not in the hall, NO FACE, so creation is skipped for
+  them".
 
   So: no face on file, no closing. The menu the engine opened stays open, the
   person makes a face once, it is accepted because the flag was still set, and
@@ -5146,8 +5146,8 @@ function beginAppearance(actorId) {
   }
 
   setChargen(actorId, state);
-  // Persist the stage first, so the supplied clothes cannot make a new
-  // character look like a returning character on the next creation tick.
+  // Persist the stage first, so the next creation tick finds the record and
+  // does not hand out the clothes a second time.
   const persisted = chargenOf(actorId);
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
@@ -5369,115 +5369,13 @@ function chargenTick() {
       try { pidNew = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pidNew = 0; }
 
       /*
-        Somebody who already exists, decided by what they own.
-
-        The check below this used to come first, on the stated grounds that a
-        choice waiting from the launcher is proof the character was made
-        seconds ago. It is not. The launcher posts a choice whenever it has a
-        trade and a town recorded for a slot, and it has those for every
-        character it has ever made, so a character who has been played for
-        hours arrives here looking brand new. What follows is creation run a
-        second time on somebody who already finished it: another full starter
-        kit tipped into a pack that already had one, every piece of it equipped
-        over what they were already wearing, and a trip back to the town they
-        started in.
-
-        A pack with things in it is proof in the other direction, because
-        nobody arrives owning something unless they have played.
-
-        EXCEPT GOLD, AND THAT SENTENCE USED TO READ "it cannot be wrong,
-        because nothing hands anybody anything before this point". It stopped
-        being true on 21 September, the same evening the starting purse was
-        added, and it took creation down for everybody.
-
-        The purse loop runs over everybody online a few lines above this one.
-        A brand new character arrived, was handed forty gold, and on THE SAME
-        TICK this read their pack, found one entry in it, and concluded they
-        had played before. Creation was skipped, they were stamped done, and
-        closeRaceMenu shut the menu Spawn had correctly opened for them. Three
-        sessions in a row on the live server:
-
-          15:19:54  chargen ff000058 profile 744947683 already has a character
-                    carrying 1 thing, in the hall, no face, so creation is
-                    skipped for them
-
-        In the hall, no face, and told they had done this before. Djinn
-        described it from the other side: the menu never opens after naming and
-        you are stuck in the room.
-
-        So gold does not count. The question this is asking is whether somebody
-        has PLAYED, and gold the server handed out unprompted is the one thing
-        in a pack that is no evidence of that. The purse also moved below the
-        chargen loop, so it cannot reach the same tick's decision at all; this
-        is the half that does not depend on the order being right.
+        No creation record is a character that has not been made yet. Every
+        character on both servers has been made through creation since the
+        wipe of 29 November 2026, so there is no older one to tell apart by
+        its pack or where it stands (#7487).
       */
-      const goldId = (globalThis.__thornswoodSpoils
-                      && globalThis.__thornswoodSpoils.GOLD) || 0x0000000F;
-      let owns = 0;
-      try {
-        const inv = mp.get(actorId, 'inventory');
-        const entries = (inv && inv.entries) || [];
-        for (let i = 0; i < entries.length; i++) {
-          if (entries[i] && entries[i].baseId !== goldId) { owns++; }
-        }
-      } catch (e) { owns = 0; }
-
-      /*
-        New or returning is decided by two physical facts, in this order, and
-        by nothing inferred.
-
-        FIRST, THINGS IN THE PACK MEAN RETURNING, wherever they are standing.
-        Nothing hands anybody anything before this point, so nobody arrives
-        owning something unless they have played. This is the proof that
-        cannot be wrong and it goes first. 7ffe41a demoted it and that was a
-        mistake, below.
-
-        SECOND, WITH AN EMPTY PACK, STANDING IN UNBOUND'S HALL MEANS NEW. The
-        hall is where the server's start point puts a brand new actor and
-        nowhere else; nobody logs out there and nobody wakes up there twice.
-        Anywhere else with an empty pack is somebody returning, most often a
-        legacy character from before creation existed.
-
-        WHY NOT THE APPEARANCE. 7ffe41a made "has a face" mean "returning", to
-        stop played characters being re-created in whatever inn they had last
-        chosen. That fixed the inn and broke the hall: on 20 September at
-        11:52:26 profile 1043928337, brand new, was logged as already having a
-        character and stamped done in the hall with no teleport and no way
-        out. SkyMP opens the race menu on spawn, before this tick ever sees
-        the actor, and confirming a face takes less than the ten second settle,
-        so a new character has an appearance by the time anyone asks. A face
-        is not evidence of anything either. Neither is a launcher choice: the
-        launcher posts one for every slot it has ever made and the voice
-        service keeps them a week, sixty five were waiting that morning.
-
-        A location read that throws counts as not in the hall. Re-creating a
-        person is the worse of the two mistakes, so the doubt goes that way.
-      */
-      let inHall = false;
-      try {
-        inHall = mp.get(actorId, 'worldOrCellDesc') === HALL.desc;
-      } catch (e) { inHall = false; }
-
-      const returning = owns > 0 || !inHall;
-      if (returning) {
-        log('chargen', actorId.toString(16), 'profile', pidNew,
-            'already has a character' +
-            (owns > 0 ? ' carrying ' + owns + (owns === 1 ? ' thing' : ' things')
-                      : ' and is carrying nothing') +
-            (inHall ? ', in the hall' : ', not in the hall') +
-            (appearance ? ', face on' : ', no face') +
-            ', so creation is skipped for them');
-        setChargen(actorId, { stage: 'done', at: now, legacy: true });
-        closeRaceMenu(actorId);
-        // Issue #416, once (tellOnce): why the race menu shut, if it was up.
-        tellOnce(actorId, 'back', 'Welcome back to Thornswood. This character is already made.');
-        continue;
-      }
-
-      // Genuinely new: an empty pack, standing in the hall.
       log('chargen', actorId.toString(16), 'profile', pidNew,
-          'is new, in the hall with nothing' +
-          (appearance ? ', face already on' : ''));
+          'is new' + (appearance ? ', face already on' : ''));
       beginAppearance(actorId);
       continue;
     }
@@ -5489,16 +5387,6 @@ function chargenTick() {
       emote wheel's lute, flute, drum or Sing, which the needs block sees
       (#1631); instruments themselves are woodwright craft.
     */
-
-    // 'arriving' was the kit top-up after the teleport. There are no kits, so
-    // anybody still marked arriving from before 20 September is simply done.
-    if (state.stage === 'arriving') {
-      state.stage = 'done';
-      setChargen(actorId, state);
-      closeRaceMenu(actorId);
-      log('chargen', actorId.toString(16), 'was marked arriving from before the kits went; closed');
-      continue;
-    }
 
     /*
       Standing in the hall with the panel to fill in.
@@ -16936,8 +16824,8 @@ log('gamemode loaded:',
   home in the rulebook as Class or Profession. Patrick decided on 26
   September 2026: they are RP-only. You may roleplay as one; you do not pick
   them as a class or a profession, and they grant no class or profession
-  privileges. RP_ONLY names them so migrate and the harnesses can tell a
-  retired trade from an unknown one. Gatherer and Tailor stay.
+  privileges. RP_ONLY names them so the harnesses can tell a retired trade
+  from an unknown one. Gatherer and Tailor stay.
 */
 (function () {
   'use strict';
@@ -16956,9 +16844,8 @@ log('gamemode loaded:',
 
   /*
     Old chargen trades that are not Class or Profession. Roleplay only:
-    no pick, no verb, no craft half, no instrument privilege. migrate()
-    clears them off a character so they re-pick from CLASSES / PROFESSIONS.
-    Do not add them back to either table.
+    no pick, no verb, no craft half, no instrument privilege. Do not add
+    them back to either table.
   */
   var RP_ONLY = {
     bard:     { name: 'Bard' },
@@ -18269,16 +18156,7 @@ log('gamemode loaded:',
     var k = classFor(key) || key;
     var s = clone(state);
     var pieces = (typeof n === 'number' && n > 0) ? Math.floor(n) : 1;
-    /*
-      A class taken before a class had standing.
-
-      pickClass writes ranks[cls] now, and every character who chose one
-      before it did has the class and no rank under it. They would work a
-      seam forever and never be counted, silently, which is the worst shape
-      a bug like this takes. Their standing starts here, at novice, the same
-      place everybody else's did.
-    */
-    if (!rankOf(s, k) && s.cls === k) { s.ranks[k] = 'novice'; }
+    // pickClass writes the class's novice standing with the class itself.
     if (!rankOf(s, k)) { return no('no standing in that'); }
 
     var out = { ok: true, state: s, raised: null, also: [] };
@@ -22360,8 +22238,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     grepping the ten produce descriptors over this file finds them nowhere but
     the crop table, so no kit, no station and no other verb can hand one over.
     Worse, every Farmer who picked the class before this release is in that state
-    already, because they have a character property so migrate() never runs for
-    them and the pick they made is long past. This release blocks the engine's
+    already, because the pick they made is long past. This release blocks the engine's
     own free pick on every crop base in Skyrim, so without a way back it would
     have taken farming away from the people who already chose it.
 
@@ -25083,6 +24960,48 @@ module.exports = {
   */
   var LOCK_EVERY_MS = 4000;
 
+  /*
+    ONE LOCK FOR BOTH HALVES OF A LOAD DOOR (#7029).
+
+    Skyrim keeps a single lock for the two halves of a door that teleports:
+    locking either half locks the pair, unlocking either half unlocks it, and
+    the game's lockChanged event names the half that carries the lock,
+    whichever half was called. Measured 30 Nov from a tester's main session
+    of 27 Nov (launcher 1.3.136, the #7142 line): on every heartbeat twelve
+    property doors came back "opened" twice, all closed (open state 3), every
+    one a way in that property shuts, and two of the twelve ids were the
+    inside halves of their pairs, which are on no shut list at all and can
+    only have been reported by their outside halves' lock.
+
+    So the heartbeat used to undo itself. The shut list locked the way in,
+    the open list then found the way out reading locked (it is the same
+    lock) and unlocked it, which unlocked the way in too. Every four seconds,
+    for every locked building in the world, whether anybody was near it or
+    not: two lock calls and two lockChanged events a door, the front plugin
+    answering each with a line, a blockActivation and, every ten seconds, a
+    pick report the server rightly refused. And the door was never locked:
+    the lockpicking game a locked house is meant to give never appeared,
+    and only the server's refusal kept anybody out.
+
+    THE PAIR FOLLOWS THE SIDE THIS PERSON IS ON. A lock keeps people out and
+    never shuts them in, and with one lock to the pair that can only mean:
+    locked while they are outside, open while they are inside. The server
+    sends each building shut to this person as a side group: its doors in
+    (shut), its ways out (out) and the building itself (in, the interior cell
+    the doors in open into, or a town gate's name, which is no cell). This
+    person is inside it while they stand in that cell, or on the side a way
+    out of it stands on: in its cell for a door indoors, in its worldspace
+    and out of doors for a town gate's inner leaf. Then:
+      - a door in is locked only while they are outside, and while they are
+        inside it is off the published shut list and unlocked if it is ours
+        (the claim's), so they can always walk out;
+      - a way out is unlocked only from the side it leads out of, so from
+        outside nothing is asked of a way out at all, and the lock its pair
+        carries holds.
+    And because which side they are on is part of what the script decides,
+    a change of cell runs it at once, like a changed list: walking out locks
+    the door behind them on that frame, not up to four seconds later.
+  */
   function lockScript() {
     return [
       '(function(){',
@@ -25090,26 +25009,74 @@ module.exports = {
       '    var v = ctx.value;',
       '    if (!v || !v.shut) { return; }',
       '    var st = ctx.state;',
+      '    var sp = ctx.sp;',
+      // Where this person stands, read only while a building is shut to
+      // them (the side groups), because it decides which of its doors lock.
+      '    var sided = Array.isArray(v.sides) && v.sides.length > 0;',
+      '    var here = 0, indoors = false, world = 0;',
+      '    if (sided) {',
+      '      try {',
+      '        var me = sp.Game.getPlayer();',
+      '        var pc = me ? me.getParentCell() : null;',
+      '        if (pc) { here = pc.getFormID(); indoors = !!pc.isInterior(); }',
+      '        var ws = me ? me.getWorldSpace() : null;',
+      '        world = ws ? ws.getFormID() : 0;',
+      // Not knowing where they are is outside: every door in stays locked.
+      '      } catch (e0) { here = 0; indoors = false; world = 0; }',
+      '    }',
+      '    var place = here + "/" + world;',
       '    if (st) {',
       '      var now = Date.now();',
-      // The list changed: do it now. Otherwise only on the heartbeat.
-      '      if (st.thornswoodLockStamp === v.at &&',
+      // The list changed or they changed side: do it now. Otherwise only on
+      // the heartbeat.
+      '      if (st.thornswoodLockStamp === v.at && st.thornswoodLockPlace === place &&',
       '          (now - (st.thornswoodLockAt || 0)) < ' + LOCK_EVERY_MS + ') { return; }',
       '      st.thornswoodLockStamp = v.at;',
+      '      st.thornswoodLockPlace = place;',
       '      st.thornswoodLockAt = now;',
       '    }',
       // No state at all is the old behaviour, every frame, which is correct
       // and expensive. Failing that way round is the right one: a door that
       // is not locked is a house anybody can walk into.
-      '    var sp = ctx.sp;',
       // The lists come by plugin (#6245), as this game's form ids once per
       // stamp, so the heartbeat works no harder than it did on raw ids.
       '    var idOfDesc = ' + clientIdOfDesc() + ';',
       '    var asIds = function (list) { return Array.isArray(list) ? list.map(function (d) { return idOfDesc(sp, d); }).filter(Boolean) : []; };',
       '    var lists = (st && st.thornswoodLockLists && st.thornswoodLockLists.at === v.at) ? st.thornswoodLockLists : null;',
       '    if (!lists) {',
-      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own) };',
+      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own),',
+      '        sides: (sided ? v.sides : []).map(function (g) { return { shut: asIds(g && g.shut), out: asIds(g && g.out), cell: idOfDesc(sp, g && g.in) }; }),',
+      '        sideOf: {} };',
       '      if (st) { st.thornswoodLockLists = lists; }',
+      '    }',
+      // The side a way out stands on: its cell indoors, its worldspace out
+      // of doors. A door does not move, so it is read once a stamp, and not
+      // kept until its reference resolves.
+      '    var sideOf = function (w) {',
+      '      if (lists.sideOf[w]) { return lists.sideOf[w]; }',
+      '      try {',
+      '        var r0 = sp.ObjectReference.from(sp.Game.getFormEx(w));',
+      '        var c0 = r0 ? r0.getParentCell() : null;',
+      '        if (!c0) { return null; }',
+      '        var w0 = r0.getWorldSpace();',
+      '        lists.sideOf[w] = { cell: c0.getFormID(), indoors: !!c0.isInterior(), world: w0 ? w0.getFormID() : 0 };',
+      '        return lists.sideOf[w];',
+      '      } catch (e4) { return null; }',
+      '    };',
+      '    var onSide = function (w) {',
+      '      var s = sideOf(w);',
+      '      if (!s) { return false; }',
+      '      return s.indoors ? (indoors && here === s.cell) : (!indoors && !!world && world === s.world);',
+      '    };',
+      // The doors in of each building they are inside of, and the ways out
+      // they are not standing on the side of.
+      '    var inside = new Set(), away = new Set();',
+      '    for (var g = 0; g < lists.sides.length; g++) {',
+      '      var grp = lists.sides[g], inIt = !!grp.cell && indoors && here === grp.cell;',
+      '      for (var k = 0; k < grp.out.length; k++) {',
+      '        if (onSide(grp.out[k])) { inIt = true; } else { away.add(grp.out[k]); }',
+      '      }',
+      '      if (inIt) { for (var q = 0; q < grp.shut.length; q++) { inside.add(grp.shut[q]); } }',
       '    }',
       // Only undo locks this script put on an unlocked ordinary claim door.
       // The jail list and a lock already present in the game are not ours.
@@ -25119,18 +25086,30 @@ module.exports = {
       // anything on the client that asks whether a door is property's to hold.
       '    var shutMap = {};',
       '    for (var i = 0; i < lists.shut.length; i++) {',
+      // A door in of a building they are inside of is a way out for now
+      // (#7029): not shut to them, and the claim's lock comes off it so the
+      // pair it shares a lock with lets them out. Off the published list
+      // first, so the unlock is not read as a pick.
+      '      if (inside.has(lists.shut[i])) {',
+      '        try {',
+      '          var ri = claimShut && claimShut.has(lists.shut[i]) ? sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i])) : null;',
+      '          if (ri && ri.isLocked() === true) {',
+      '            try { var pubi = globalThis.__thornswoodPropertyShut; if (pubi) { delete pubi[lists.shut[i]]; } } catch (e5) { /* no list yet: nothing to read as a pick */ }',
+      '            ri.lock(false, false);',
+      '          }',
+      '        } catch (e) { /* not resolved yet: the next beat comes back to it */ }',
+      '        continue;',
+      '      }',
       '      shutMap[lists.shut[i]] = true;',
       '      try {',
       '        var r = sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i]));',
       // A door in a cell nobody has loaded does not resolve, and there is
-      // nothing to lock until it does. The tick below comes back to it.
+      // nothing to lock until it does. The heartbeat comes back to it.
       // ONLY A DOOR IN THE WRONG STATE IS TOUCHED (#963). lock() fires the
       // game's lockChanged event even when nothing changes, and the front
-      // plugin answers every one with a log line and a blockActivation: the
-      // dev log of 28 September has the same open door "opened" twice every
-      // four seconds, 16 events costing 408 ms in 30 s, worst 229 ms, which
-      // is a stutter on each heartbeat. If isLocked cannot be read the door
-      // is locked anyway, so this fails shut.
+      // plugin answers every one with a log line and a blockActivation. If
+      // isLocked cannot be read the door is locked anyway, so this fails
+      // shut.
       '        if (r) { var was = null; try { was = r.isLocked(); } catch (e2) { }',
       '          if (was !== true) {',
       '            r.lock(true, false);',
@@ -25145,6 +25124,8 @@ module.exports = {
       '    if (applied) {',
       '      Object.keys(applied).forEach(function (key) {',
       '        var id = Number(key);',
+      // Still the claim's while they are inside: it locks again behind them.
+      '        if (inside.has(id)) { return; }',
       '        if (shutMap[id]) {',
       '          if (!claimShut.has(id)) { delete applied[id]; }',
       '        } else if (!explicitOpen.has(id)) { open.push(id); }',
@@ -25158,6 +25139,10 @@ module.exports = {
       // reads a door on __thornswoodPropertyShut that opens as a pick, so
       // a door this script opens is taken off the list first.
       '        try { var pub = globalThis.__thornswoodPropertyShut; if (pub) { delete pub[door]; } } catch (e3) { }',
+      // A way out is opened only from the side it leads out of (#7029).
+      // From the other side its lock is its pair's, a door in that is
+      // meant to hold.
+      '        if (away.has(door)) { delete shutMap[door]; continue; }',
       '        if (o) { var shut = true; try { shut = o.isLocked(); } catch (e2) {',
       '            if (explicitOpen && !explicitOpen.has(door)) { continue; }',
       '          }',
@@ -25521,20 +25506,39 @@ module.exports = {
     through the building. So a way out
     is on the open list for everybody, which is what the holder already had,
     and only the doors that let somebody in are shut.
+
+    For a door that teleports, the game keeps one lock for both its halves
+    (measured 30 Nov, #7029), so its way out cannot stand unlocked beside a
+    locked way in. There "open" means open from the inside: the client opens
+    the pair while this person is inside the building and locks it while
+    they are outside, from the side groups below.
   */
   function shutFor(actorId, profileId) {
-    var shut = [], open = [];
+    var shut = [], open = [], sides = [];
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var doors = doorsOf(b);
       var pass = mayPass(actorId, profileId, b);
+      /*
+        AND WHICH SIDE OF IT IS INSIDE (#7029). The two halves of a load door
+        are one lock in the game, so the way in cannot be locked while its
+        way out stays open. The client locks the pair while this person is
+        outside and opens it while they are inside, and inside is the
+        building's own cell or the side one of its ways out stands on. So
+        each building shut to them goes with its doors in, its ways out and
+        itself (lockScript, ONE LOCK FOR BOTH HALVES).
+      */
+      var side = pass ? null : { shut: [], out: [], in: String(b) };
       for (var i = 0; i < doors.length; i++) {
         // A cell door stands in the jail building and is a way out of it, so
         // a claim on the jail would open it for everybody. It is the cell
         // lock's, below (#502). Each door by its plugin (#6245).
         if (!idOf(doors[i]) || jailHoldOf(doors[i])) { continue; }
-        (pass || wayOut(doors[i]) ? open : shut).push(String(doors[i]));
+        var out = !pass && wayOut(doors[i]);
+        (pass || out ? open : shut).push(String(doors[i]));
+        if (side) { side[out ? 'out' : 'shut'].push(String(doors[i])); }
       }
+      if (side && side.shut.length) { sides.push(side); }
     }
     var claimShut = shut.slice();
     cellLists(profileId, shut, open);
@@ -25551,7 +25555,7 @@ module.exports = {
         if (idOf(h)) { own.push(String(h)); }
       }
     }
-    return { shut: shut, open: open, own: own, claimShut: claimShut };
+    return { shut: shut, open: open, own: own, claimShut: claimShut, sides: sides };
   }
 
   /*
@@ -40031,16 +40035,12 @@ return module.exports;
   window.thornswoodSkills.setData through executeJavaScript, and a panel that
   mounts after the first write asks for it again with /pick refresh.
 
-  THE OLD KEYS. Characters made through the launcher carry state.class (the
-  trade), state.half and state.gathering on thornswoodChargen, in the
-  launcher's own names: tank, brawler, harm, mend, dinner, dessert, armour,
-  weapons, weapon, apparel, robes, common. The rulebook's names are the ones
-  on the public page and the ones the rules use, so the launcher's are mapped
-  on first sight and never written back. Five old trades are RP-only (see
-  RP_ONLY in the progression block): bard, merchant, priest, scholar, thief.
-  A character carrying one does not keep Class or Profession privileges;
-  migrate clears the old class key and starts them with nothing chosen, so
-  they pick again from the real tables. Gatherer and Tailor stay.
+  A CHARACTER WITH NO RECORD STARTS FRESH, with nothing chosen, and picks
+  from the real tables. Every character on both servers was made through
+  creation since the wipe of 29 November 2026, so nothing is carried from
+  the launcher's old chargen keys (#7487). mapHalf still reads the
+  launcher's half names (tank, brawler, harm, mend and the rest) where a
+  person types one.
 */
 (function () {
   'use strict';
@@ -41114,57 +41114,18 @@ return module.exports;
     return s;
   }
 
-  /*
-    First sight of an actor with no character state: build one from the old
-    chargen fields if they are there. Each old key is applied through the
-    rules, so an old value the rules refuse is simply not carried, and the
-    log says which.
-  */
-  function migrate(actorId, preview) {
+  // First sight of an actor with no character state: a fresh one.
+  function fresh(actorId, preview) {
     var s = P.fresh();
-    var old = null;
-    try { old = mp.get(actorId, 'thornswoodChargen'); } catch (e) { old = null; }
-    if (old && typeof old === 'object') {
-      var trade = String(old['class'] || '').toLowerCase();
-      var half = mapHalf(old.half);
-      var gathering = String(old.gathering || '').toLowerCase();
-      var r;
-      if (gathering) {
-        r = P.pickClass(s, gathering);
-        if (r.ok) { s = r.state; } else { clog('migrate', actorId.toString(16), 'old class', gathering, 'refused:', r.why); }
-      }
-      if (trade && P.has(P.TABLE.professions, trade)) {
-        if (trade === 'mage') {
-          clog('migrate', actorId.toString(16), 'was a mage under the old keys; schools were never recorded, so they will be asked for');
-        } else if (half) {
-          r = P.pickProfession(s, trade, half);
-          if (r.ok) { s = r.state; } else { clog('migrate', actorId.toString(16), 'old trade', trade, half, 'refused:', r.why); }
-        } else {
-          clog('migrate', actorId.toString(16), 'old trade', trade, 'had no half recorded, so it will be asked for');
-        }
-      } else if (trade && P.has(P.TABLE.rpOnly, trade)) {
-        /*
-          RP-only: not a Class, not a Profession. Clear the old key so no
-          leftover privilege (bard instruments, etc.) reads it, and leave
-          the progression state empty so they re-pick like somebody new.
-        */
-        if (!preview) {
-          clog('migrate', actorId.toString(16), 'old trade', trade, 'is RP-only; cleared, they must pick a class and profession');
-          try { old['class'] = ''; mp.set(actorId, 'thornswoodChargen', old); } catch (eClear) { }
-        }
-      } else if (trade) {
-        clog('migrate', actorId.toString(16), 'old trade', trade, 'has no home in the rulebook; left on the old property, nothing chosen here');
-      }
-    }
     return preview ? s : writeState(actorId, s);
   }
 
   function stateOf(actorId) {
-    return readState(actorId) || migrate(actorId);
+    return readState(actorId) || fresh(actorId);
   }
 
   function previewState(actorId) {
-    return readState(actorId) || migrate(actorId, true);
+    return readState(actorId) || fresh(actorId, true);
   }
 
   // ------------------------------------------------- gates, work, spells --
@@ -42279,14 +42240,14 @@ return module.exports;
       IT IS NO LONGER THE ONLY DOOR, and that is the correction of 20 September.
       Being the only one meant two groups of Farmers could never farm: anybody
       who picked the class on an earlier build, because they have a character
-      property so migrate() never runs for them and their pick is long past, and
+      property and their pick is long past, and
       anybody who lost the nine crops they were handed, because nothing else in
       the server can give them one. Both of them now ask at a plot: offerSeed in
       the farming block hands seed to a Farmer whose pack holds no produce of any
       crop, at /plant, no more often than TUNING.farming.seedAgainHours. It is
-      still never handed out from a read, which is what migrate() would have
-      been: migrate runs inside stateOf, which every gate and every press calls,
-      and handing out inventory from a read is how a pack quietly fills up.
+      still never handed out from a read: stateOf, which every gate and every
+      press calls, writes at most a fresh character with nothing chosen, and
+      handing out inventory from a read is how a pack quietly fills up.
     */
     if (about === 'class' && st.cls === 'farmer') {
       var farming = g.__thornswoodFarming;
@@ -42479,7 +42440,7 @@ return module.exports;
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, migrate: migrate, command: command,
+    forPanel: forPanel, mapHalf: mapHalf, command: command,
     beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
@@ -45955,7 +45916,7 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
       (the character block's own test: an object with v 1), or a state with
       no tree yet.
   It reads the record straight off the actor and never calls stateOf, which
-  would migrate, and so write, a character the moment somebody equips. A
+  would write a fresh character the moment somebody equips. A
   missing tree is not Might 0: that would strip a weapon from somebody whose
   character simply is not in yet. Once the character is in, the gate
   applies.
@@ -69841,13 +69802,10 @@ module.exports = {
       }
     }
     var from = P.rankOf(s, key);
-    // creditWork migrates a legacy class without standing to novice itself.
-    var legacyClass = !from && kind === 'class';
-    if (legacyClass) { from = 'novice'; }
     var rung = P.TABLE.ranks.indexOf(from);
     if (rung < 0) { return refuse('That progression rank cannot be read. Nothing was advanced.'); }
     if (from === 'master') { return refuse('That rank is already Master.'); }
-    var need = legacyClass ? P.TUNING.workPerRank.advanced : P.workNeeded(s, key);
+    var need = P.workNeeded(s, key);
     var done = P.workDone(s, key);
     if (!Number.isFinite(need) || need <= 0 || !Number.isFinite(done) || done < 0) {
       return refuse('That work count cannot be read. Nothing was advanced.');
@@ -70651,8 +70609,9 @@ catch(error) { log('Shared resource stock could not start: '+error); }
     var vitals = read(actor, 'percentages');
     staff.tell(pid, 'Health: ' + field(vitals, 'health', 100, '%') + '; Magicka: ' +
       field(vitals, 'magicka', 100, '%') + '; Stamina: ' + field(vitals, 'stamina', 100, '%') + '.');
-    // Needs.read supplies defaults and stateOf can migrate. Read the saved
-    // properties themselves so missing or invalid values remain unavailable.
+    // Needs.read supplies defaults and stateOf writes a fresh character. Read
+    // the saved properties themselves so missing or invalid values remain
+    // unavailable.
     var needs = read(actor, 'thornswoodNeeds');
     staff.tell(pid, 'Needs (last recorded): Food: ' + field(needs, 'food', 1, '/100') +
       '; Drink: ' + field(needs, 'drink', 1, '/100') + '; Rest: ' + field(needs, 'rest', 1, '/100') +
@@ -73078,8 +73037,16 @@ function merchantSnapshot(value, compact, extended) {
   return snapshot;
 }
 function pendingSnapshot(pending,value,compact) {return merchantSnapshot(value,compact,pending.version===4);}
+// A refusal is a sentence written for the person trading, and the panel says
+// it as it is (#4781). Every other error is the server's own: it is logged
+// with its cause, and the person reads one plain sentence instead.
+function refusal(text) {
+  var error = new Error(text);
+  error.refusal = true;
+  return error;
+}
 function bounded(value, limit) {
-  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > limit) throw new Error('The trade is too large.');
+  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > limit) throw refusal('The trade is too large.');
   return value;
 }
 function inventory(value) {
@@ -73104,7 +73071,7 @@ function addEntries(snapshot, entries) {
     var key = metadataKey(entry);
     var held = next.entries.find(function (row) { return metadataKey(row) === key; });
     if (held) {
-      if (held.count + entry.count > MAX_COUNT) throw new Error('Inventory count is too large.');
+      if (held.count + entry.count > MAX_COUNT) throw refusal('Inventory count is too large.');
       held.count += entry.count;
     } else next.entries.push(copy(entry));
   });
@@ -73122,7 +73089,7 @@ function takeEntries(snapshot, baseId, count, skip) {
     taken.push(Object.assign({}, copy(row), {count:n}));
     row.count -= n; left -= n;
   }
-  if (left) throw new Error('You are not carrying that.');
+  if (left) throw refusal('You are not carrying that.');
   next.entries = next.entries.filter(function (row) { return row.count > 0; });
   return {inventory:inventory(next), entries:taken};
 }
@@ -73574,7 +73541,7 @@ function createSettlement(deps) {
       // inventory growth. The 512 KiB intent bound stays unchanged.
       var recovery = creditState(armed);
       if (Buffer.byteLength(JSON.stringify(recovery), 'utf8') + 2 * MAX_INVENTORY_BYTES + 64 > MAX_INTENT_BYTES)
-        throw new Error('The trade is too large to recover.');
+        throw refusal('The trade is too large to recover.');
       if (!save(offer.merchantId, state, bounded(armed, MAX_INTENT_BYTES),undefined,offer.caller)) return {accepted:false,done:false,reason:'The offer changed.'};
       var done = false;
       if (active) {
@@ -73675,11 +73642,14 @@ function createSettlement(deps) {
   }
   return {begin:begin,tick:tick,outcome:outcome,available:available,changeCommissions:changeCommissions,pruneSupplyHistory:pruneSupplyHistory,
     withInventoryMutation:withInventoryMutation,withPairedInventoryMutation:withPairedInventoryMutation,
-    canInventoryMutation:canInventoryMutation,shutdown:function () { active=false; }};
+    canInventoryMutation:canInventoryMutation,shutdown:function () { active=false; },
+    // True once the settlement has failed closed or been shut down: it never
+    // trades again in this run (#4781).
+    stopped:function () { return !active; }};
 }
 
 module.exports = {createSettlement:createSettlement,stockRows:stockRows,inventory:inventory,takeEntries:takeEntries,
-  addEntries:addEntries,metadataKey:metadataKey,MAX_PENDING:MAX_PENDING};
+  addEntries:addEntries,metadataKey:metadataKey,refusal:refusal,MAX_PENDING:MAX_PENDING};
 return module.exports;})();
 const MERCHANT_COMMISSIONS = (function () { const module = {exports:{}};
 'use strict';
@@ -73687,10 +73657,9 @@ const STATE=typeof MERCHANT_COMMISSION_STATE!=='undefined'?MERCHANT_COMMISSION_S
 const INVENTORY=typeof MERCHANT_SETTLEMENT!=='undefined'?MERCHANT_SETTLEMENT:require('./merchant-settlement');
 const copy=value=>JSON.parse(JSON.stringify(value));
 const hash=value=>require('node:crypto').createHash('sha256').update(JSON.stringify(value)).digest('hex');
-// Published jobs remain routable while their accepted promises exist.
-// Intake can stop without removing an accepted job's immutable terms.
-// The generated accepting:false metadata retires new offers, while existing
-// promises remain routable for return or abandon.
+// A published job's definition is immutable: accepted jobs are bound to its
+// hash. The world began again at the wipe of 29 November 2026, so a job is
+// published or gone, and none is kept only to finish old promises (#7488).
 const publication=Object.freeze({
  'q-whiterun-smith-straps':'8f03bdc903aaf1e37727f54a3e49bfdea5a2b817bc7534ba0111c88d25502734',
  'q-rift-woodworker-hunt-arrows':'84b31663cd265c9b26068ff7343622f04b332ddce394e58b52a55b0b6cbb3a89',
@@ -73736,7 +73705,7 @@ const publication=Object.freeze({
  'q-solitude-tailor-expert-parcel':'601b656ab3906df24a575a3b11ba3e4c8dfb09fe735b3e75ae8074948989b2f9',
  'q-solitude-tailor-master-parcel':'a6874618ac393fcd1a3de174792564c72f47c6476e56b9a8b2eb5b0c14f05e27',
  'q-solitude-enchanter-novice-parcel':'b85aa9d71e3ba84bc5b330d03f072ba776dc684433d5c9eb6028619d3bcfedc1',
- 'q-solitude-enchanter-advanced-parcel':'62e017232f60eaa1d8700b6a252fdd8666a6107484468230df7fd5d48936edec',
+ 'q-solitude-enchanter-advanced-steel-parcel':'7301fa842eab2d276c767fc9e276722f41674803cd52aa7d9b973e6006d69f52',
  'q-solitude-enchanter-expert-parcel':'c1c516c4149e23ad465a01b897204fcf6891ff936d37a0c531df677bc368db93',
  'q-solitude-enchanter-master-parcel':'4236b0aca6430b17ade65b1f5b179af42239b4bff0479ebd00d9e18271f2f3a4',
  'q-solitude-cook-advanced-parcel':'1772d5bb9a497f7a3b4f4e62f17685cabb682b6145148686eee210e43a7e85b9',
@@ -73747,7 +73716,7 @@ const publication=Object.freeze({
  'q-solitude-alchemist-expert-parcel':'82035e27fa5993ef137a44bf22a566121e67593bbfc9ceb6e944707ae7a719fb',
  'q-solitude-alchemist-master-parcel':'d02aaac889785a16a365c3eca50b9e955bd94a9e5721451471ac8c70227d88fd',
  'q-riften-smith-novice-parcel':'147aaf8482e18415ffc9f5bbace4bae68cbde751325b5b04f230c30e68ac24d4',
- 'q-riften-smith-advanced-parcel':'f9e445a8711b9825fd5117b8f74299d58daa5b3f66eeb190a96e51bb2b892a8c',
+ 'q-riften-smith-advanced-steel-parcel':'9cf639fec59969639bf342bb0597fccd645c86ece42c2236092a16a2d992e893',
  'q-riften-smith-expert-parcel':'956c8368cb647136fed47901da4fed2c6286b4821463eeea7060e162b6beb9d1',
  'q-riften-smith-master-parcel':'e3bb684140354c61c7fc6c98dae1afa6a83fce572a9d3eea424b128940241fae',
  'q-riften-woodworker-advanced-parcel':'76b9aee0436ca6224778be010a1b7f2678550bbfdf7211c0be646c20c7098b71',
@@ -73938,8 +73907,8 @@ function prepareCommissions(author,catalog,native) {
  if(!Array.isArray(author)||author.length!==Object.keys(publication).length)throw Error('Invalid published commission catalogue.');
  author=copy(author);catalog=copy(catalog);
  if(new Set(author.map(row=>row&&row.id)).size!==author.length||author.some(row=>{
-   if(!row||publication[row.id]!==row.sourceHash||row.accepting!==undefined&&row.accepting!==false)return true;
-   const {sourceHash,itemType,itemTypes,accepting,...definition}=row;return hash(definition)!==sourceHash;
+   if(!row||publication[row.id]!==row.sourceHash)return true;
+   const {sourceHash,itemType,itemTypes,...definition}=row;return hash(definition)!==sourceHash;
   }))
   throw Error('Published commission definitions must remain available.');
  const ids=new Set();
@@ -73956,7 +73925,7 @@ function prepareCommissions(author,catalog,native) {
   return {id:row.id,name:row.name,text:row.text,tier:row.tier,gate:row.gate,
    who:[row.gate.classKey||row.gate.profession,row.gate.half||row.gate.school,row.gate.rank].filter(Boolean).join(', '),
    merchantId:native.resolveMerchant(merchant.reference,merchant.base),merchantRef:merchant.reference,
-   role:merchant.role,hold:merchant.hold,bookHold:merchant.bookHold,...(row.accepting===false?{accepting:false}:{}),
+   role:merchant.role,hold:merchant.hold,bookHold:merchant.bookHold,
    ...(bundle?{deliveryVersion:2,hours:row.cooldownHours,goods:row.goods.map(part=>({
      itemId:native.resolveItem(part.item,row.itemTypes[part.item]),itemDesc:part.item,count:part.count}))}:
      {itemId:native.resolveItem(good.item,row.itemType),itemDesc:good.item,count:good.count}),sourceHash:row.sourceHash};
@@ -73972,8 +73941,7 @@ function createCommissions(deps) {
     goods.some(good=>!Number.isInteger(good.itemId)||good.itemId<=0||good.itemId===15||
       !Number.isSafeInteger(good.count)||good.count<1||good.count>100000)||
     row.deliveryVersion===2&&![6,12,24,48].includes(row.hours)||
-    typeof row.sourceHash!=='string'||!/^[0-9a-f]{64}$/.test(row.sourceHash)||typeof row.role!=='string'||!row.role||
-    row.accepting!==undefined&&row.accepting!==false)
+    typeof row.sourceHash!=='string'||!/^[0-9a-f]{64}$/.test(row.sourceHash)||typeof row.role!=='string'||!row.role)
    throw Error('Published commission authority cannot be verified.');
   rows.set(row.id,row);
  }
@@ -74032,7 +74000,6 @@ function createCommissions(deps) {
      STATE.owner(state.pending.human)===STATE.owner(human)&&state.pending.previous.commissions&&
      state.pending.previous.commissions.held[key];
    const original=held||pending;
-   if(row.accepting===false&&!original)continue;
    const quote=original?{goods:original.goods||[{item:original.item,count:original.count,unit:original.unit}],gold:original.gold}:quoted(row);
    const requirement=original?{ok:true}:eligibility(actor,row),gate=requirement.ok===true,waiting=!!state.pending;
    const cooldown=last&&at-STATE.cooldownAt(last)<STATE.cooldownWait(last);
@@ -74063,7 +74030,6 @@ function createCommissions(deps) {
   const row=rows.get(id),ctx=context(actor,merchant,row);
   if(!ctx||!guards||typeof guards.current!=='function'||typeof guards.alive!=='function')return {ok:false,why:'session'};
   const {state,human,key,jobs}=ctx;
-  if(verb==='take'&&row.accepting===false)return {ok:false,why:'retired'};
   if(state.pending||!deps.settlement.available()||!deps.settlement.canInventoryMutation(actor))return {ok:false,why:'waiting'};
   if(typeof argument!=='string')return {ok:false,why:'session'};
   const number=/^@(0|[1-9][0-9]*)$/.test(argument)?Number(argument.slice(1)):NaN;
@@ -74071,7 +74037,6 @@ function createCommissions(deps) {
   function current(fresh,quote) {
    if(!guards.current()||STATE.owner(transfer.identity(actor))!==STATE.owner(human))return false;
    if(fresh) {
-    if(row.accepting===false)return false;
     const again=quoted(row);
     if(!again||again.argument!==quote.argument||eligibility(actor,row).ok!==true)return false;
    }
@@ -75326,31 +75291,31 @@ function createNativeMerchantTransfer(mp) {
 // A proposed ledger value only; the caller commits stock and clock together.
 function agedMerchantStock(state, spoilage, merchantId, now) {
   if (!spoilage || typeof spoilage.storageTime !== 'function' || typeof spoilage.aged !== 'function')
-    throw new Error('Merchant food aging is unavailable. Nothing moved.');
-  if (!Number.isSafeInteger(now) || now <= 0) throw new Error('The shop clock cannot be verified. Nothing moved.');
+    throw SETTLEMENT.refusal('Merchant food aging is unavailable. Nothing moved.');
+  if (!Number.isSafeInteger(now) || now <= 0) throw SETTLEMENT.refusal('The shop clock cannot be verified. Nothing moved.');
   var next = JSON.parse(JSON.stringify(state)), clock = state.spoilClock;
   // A shop's clock starts the first time it opens, which is before anything
   // can go on its shelf: every trade, supply and turn-in opens the shop first.
   // A shelf with goods and no clock was not written by this code.
   if (clock === undefined) {
     if (Array.isArray(state.stock) && state.stock.length)
-      throw new Error('The shop food clock cannot be verified. Nothing moved.');
+      throw SETTLEMENT.refusal('The shop food clock cannot be verified. Nothing moved.');
     clock = {at:now,days:0};
   }
   if (!clock || typeof clock !== 'object' || Array.isArray(clock) || Object.keys(clock).length !== 2 ||
       !Number.isSafeInteger(clock.at) || clock.at <= 0 || clock.at > now ||
       !Number.isSafeInteger(clock.days) || clock.days < 0 || clock.days > Math.floor((now-clock.at)/spoilage.DAY_MS))
-    throw new Error('The shop food clock cannot be verified. Nothing moved.');
+    throw SETTLEMENT.refusal('The shop food clock cannot be verified. Nothing moved.');
   var time = spoilage.storageTime(merchantId,clock.at,clock.days,now);
   next.stock.forEach(function (row) {
     if (Object.prototype.hasOwnProperty.call(row,'ageUnknown'))
-      throw new Error('The shop food age cannot be verified. Nothing moved.');
+      throw SETTLEMENT.refusal('The shop food age cannot be verified. Nothing moved.');
     var entry = row.entry || {baseId:row.baseId,count:row.count};
     SETTLEMENT.inventory({entries:[entry]});
     if (entry.baseId !== row.baseId || entry.count !== row.count)
-      throw new Error('The shop food count cannot be verified. Nothing moved.');
+      throw SETTLEMENT.refusal('The shop food count cannot be verified. Nothing moved.');
     var changed = spoilage.aged([entry],time.turned).entries[0];
-    if (!changed || changed.count !== row.count) throw new Error('The shop food count cannot be verified. Nothing moved.');
+    if (!changed || changed.count !== row.count) throw SETTLEMENT.refusal('The shop food count cannot be verified. Nothing moved.');
     if (JSON.stringify(changed) !== JSON.stringify(entry)) {
       row.entry = changed;
       if (changed.baseId !== row.baseId) { row.baseId = changed.baseId; row.name = changed.name; }
@@ -75378,7 +75343,7 @@ function createMerchantTrading(deps) {
     var next = agedMerchantStock(state,deps.spoilage(),merchantId,now());
     if (!next) return state;
     var committed = purses.compareAndCommit(merchantId,state.revision || 0,next,caller);
-    if (!committed) throw new Error('The trader changed. Choose the trade again. Nothing moved.');
+    if (!committed) throw SETTLEMENT.refusal('The trader changed. Choose the trade again. Nothing moved.');
     return committed;
   }
   var viewOwners = new WeakMap();
@@ -75437,7 +75402,7 @@ function createMerchantTrading(deps) {
         return held.name === name && SETTLEMENT.metadataKey(held.entry || {baseId:held.baseId,count:held.count}) === key;
       });
       if (row) {
-        if (row.count + entry.count > MAX_GOLD) throw new Error('The shelf is full.');
+        if (row.count + entry.count > MAX_GOLD) throw SETTLEMENT.refusal('The shelf is full.');
         row.count += entry.count; row.entry = Object.assign({}, entry, {count:row.count});
       } else stock.push({baseId:entry.baseId,count:entry.count,name:name,entry:JSON.parse(JSON.stringify(entry))});
     });
@@ -75454,7 +75419,7 @@ function createMerchantTrading(deps) {
       row.count -= n; left -= n;
       if (row.entry) row.entry.count = row.count;
     }
-    if (left) throw new Error('The shelf is empty.');
+    if (left) throw SETTLEMENT.refusal('The shelf is empty.');
     return {stock:stock.filter(function (row) { return row.count > 0; }),entries:entries};
   }
 
@@ -75649,52 +75614,111 @@ function createMerchantTrading(deps) {
     return JSON.stringify(copy);
   }
 
+  // What the person reads when a step fails (#4781): a refusal's own
+  // sentence, or the plain one given here, with the server's own error and
+  // where it was thrown in the log, on one line.
+  function said(error, plain, where) {
+    if (error && error.refusal === true) return String(error.message);
+    if (typeof deps.log === 'function')
+      deps.log('merchant ' + where + ': ' + String(error && error.stack || error).replace(/\s*\n\s*/g, ' | '));
+    return plain;
+  }
+
+  // Ends one session with a sentence its person hears. A closed panel shows
+  // no note, so the sentence also goes to them as a notice.
+  function closeWith(profileId, session, note, views) {
+    var closed = closedView(session.actorId,profileId,session);
+    closed.note = note;
+    views.push({actorId:session.actorId,view:closed});
+    if (typeof deps.notice === 'function' && isCurrentView(session.actorId,closed)) {
+      try { deps.notice(profileId,note); }
+      catch(noticeError) { if (typeof deps.log === 'function') deps.log('Merchant notice failed: '+noticeError); }
+    }
+  }
+
+  var UNSHOWN = 'This trader cannot be shown right now. Nothing moved.';
+  var STOPPED = 'Trading has stopped until the server restarts. A trade already under way is kept.';
+
+  /*
+    The once-a-second refresh (#4781). Each open session is its own step: a
+    session whose refresh throws is closed, and its error logged, that once,
+    while every other session is still refreshed and still closed when its
+    person walks away. Before, the walk was one unguarded loop, so the first
+    session that threw ended the walk for every session after it, every
+    second, and stayed open to do it again.
+    A failure in the step every session shares (the settlement's tick, the
+    finished trades) means the ledger cannot be trusted, so the settlement
+    fails closed; and once it has, nothing can trade again in this run, so
+    every open panel is closed with a notice instead of being left showing
+    offers nobody can take.
+  */
   function recover() {
     if (!active) return [];
-    settlement.tick();
-    settleAwaited();
     var views = [];
+    try {
+      settlement.tick();
+      settleAwaited();
+    } catch (error) {
+      said(error, '', 'settlement failed closed');
+      settlement.shutdown();
+    }
+    if (settlement.stopped()) {
+      closed = true;
+      Array.from(sessions.entries()).forEach(function (entry) {
+        if (sessions.get(entry[0]) === entry[1]) closeWith(entry[0],entry[1],STOPPED,views);
+      });
+      return shown(views);
+    }
     Array.from(sessions.entries()).forEach(function (entry) {
       var profileId=entry[0],session=entry[1];
-      if (!active || sessions.get(profileId)!==session) return;
-      var reached=inReach(session.actorId,session.merchantId);
-      if (!active || sessions.get(profileId)!==session) return;
-      if (!reached.ok || !authed(profileId,reached.human) || sessionIdentity(reached.human)!==session.identity) {
-        sessions.delete(profileId);
-        var closed=closedView(session.actorId,profileId,session);
-        views.push({actorId:session.actorId,view:closed}); return;
-      }
-      var state;
-      try {
-        state = ageStock(session.merchantId,purses.read(session.merchantId),function(){return ownsSession(session.actorId,profileId,session);});
-      } catch(error) {
-        if (!active || sessions.get(profileId)!==session) return;
-        var refused = closedView(session.actorId,profileId,session);
-        refused.note = String(error.message || error);
-        views.push({actorId:session.actorId,view:refused});
-        if (typeof deps.notice === 'function' && isCurrentView(session.actorId,refused)) {
-          try { deps.notice(profileId,refused.note); }
-          catch(noticeError) { if (typeof deps.log === 'function') deps.log('Merchant food notice failed: '+noticeError); }
-        }
-        return;
-      }
-      var place = state && placeOf(state.reference);
-      if (state && place) {
-        var view=viewFor(session.merchantId,state,place,session.actorId,profileId,session.note,{session:session,identity:session.identity});
-        var current = sessionIdentity(world.actor(session.actorId));
-        if (!active || sessions.get(profileId) !== session) return;
-        if (current !== session.identity) {
-          sessions.delete(profileId);
-          var closed=closedView(session.actorId,profileId,session);
-          views.push({actorId:session.actorId,view:closed}); return;
-        }
-        if (!view) return;
-        if (session.view === viewKey(view)) return;
-        views.push({actorId:session.actorId,view:view});
+      try { refresh(profileId,session,views); }
+      catch (error) {
+        var note = said(error, UNSHOWN, 'session at trader ' + (Number(session.merchantId) >>> 0).toString(16) + ' closed');
+        if (active && sessions.get(profileId)===session) closeWith(profileId,session,note,views);
       }
     });
+    return shown(views);
+  }
+
+  function shown(views) {
     return views.filter(function(result){return isCurrentView(result.actorId,result.view);})
       .filter(function(result){return matchesViewOwner(result.actorId,result.view);});
+  }
+
+  function refresh(profileId, session, views) {
+    if (!active || sessions.get(profileId)!==session) return;
+    var reached=inReach(session.actorId,session.merchantId);
+    if (!active || sessions.get(profileId)!==session) return;
+    if (!reached.ok || !authed(profileId,reached.human) || sessionIdentity(reached.human)!==session.identity) {
+      sessions.delete(profileId);
+      var closed=closedView(session.actorId,profileId,session);
+      views.push({actorId:session.actorId,view:closed}); return;
+    }
+    var state;
+    try {
+      state = ageStock(session.merchantId,purses.read(session.merchantId),function(){return ownsSession(session.actorId,profileId,session);});
+    } catch(error) {
+      var note = said(error, UNSHOWN, 'stock at trader ' + (Number(session.merchantId) >>> 0).toString(16));
+      if (!active || sessions.get(profileId)!==session) return;
+      closeWith(profileId,session,note,views);
+      return;
+    }
+    var place = state && placeOf(state.reference);
+    // A trader the ledger or the places no longer hold cannot be shown, so its
+    // session ends the way opening it would refuse.
+    if (!state) { closeWith(profileId,session,'That is not a guild trader.',views); return; }
+    if (!place || !place.bookHold) { closeWith(profileId,session,'This trader has no hold price list.',views); return; }
+    var view=viewFor(session.merchantId,state,place,session.actorId,profileId,session.note,{session:session,identity:session.identity});
+    var current = sessionIdentity(world.actor(session.actorId));
+    if (!active || sessions.get(profileId) !== session) return;
+    if (current !== session.identity) {
+      sessions.delete(profileId);
+      var closed=closedView(session.actorId,profileId,session);
+      views.push({actorId:session.actorId,view:closed}); return;
+    }
+    if (!view) return;
+    if (session.view === viewKey(view)) return;
+    views.push({actorId:session.actorId,view:view});
   }
 
   function sessionMerchant(profileId) {
@@ -75749,7 +75773,7 @@ function createMerchantTrading(deps) {
       if (!identity) return fail('This character is unavailable.', closedView(actorId,profileId,prior));
       var state;
       try { state = ageStock(merchantId,purses.prepare(merchantId),function(){return active && sessions.get(profileId)===prior;}); }
-      catch(error) { return fail(String(error.message || error)); }
+      catch(error) { return fail(said(error, UNSHOWN, 'opening trader ' + (merchantId >>> 0).toString(16))); }
       if (!active || sessions.get(profileId)!==prior) return fail('This character is unavailable.');
       if (!state) return fail('That is not a guild trader.');
       var place = placeOf(state.reference);
@@ -75874,7 +75898,7 @@ function createMerchantTrading(deps) {
     }
     var state;
     try { state = ageStock(merchantId,purses.prepare(merchantId),function(){return ownsSession(actorId,profileId,originalSession);}); }
-    catch(error) { return fail(String(error.message || error)); }
+    catch(error) { return fail(said(error, 'The trade did not go through. Nothing moved.', verb + ' stock at trader ' + (merchantId >>> 0).toString(16))); }
     if (!state) return fail('That is not a guild trader.');
     if (state.pending) return fail('This trader has a transfer waiting.');
     var place = placeOf(state.reference);
@@ -75930,7 +75954,9 @@ function createMerchantTrading(deps) {
       try {
         state = settlement.pruneSupplyHistory(merchantId, state, SUPPLY_WAIT);
       } catch (error) {
-        active = false; sessions.clear(); settlement.shutdown();
+        // The settlement fails closed; the next refresh closes every open
+        // panel and the controller with it (#4781).
+        settlement.shutdown();
         throw error;
       }
       if (!state || !active) return fail('The offer changed. Choose the trade again.');
@@ -75956,7 +75982,8 @@ function createMerchantTrading(deps) {
         next:Object.assign({purse:nextPurse,stock:stock,supply:nextSupply},
           state.commissions===undefined?{}:{commissions:JSON.parse(JSON.stringify(state.commissions))})});
     } catch (error) {
-      return fail(settlement.available() ? String(error.message || error) : 'Trading is unavailable. The saved transfer is retained.');
+      var refused = said(error, 'The trade did not go through. Nothing moved.', verb + ' at trader ' + (merchantId >>> 0).toString(16));
+      return fail(settlement.available() ? refused : 'Trading is unavailable. The saved transfer is retained.');
     }
     var current = purses.prepare(merchantId);
     var row = {verb:verb,count:asked.count,name:itemName,
@@ -76005,6 +76032,8 @@ function createMerchantTrading(deps) {
       return true;
     },
     nativeReady: function () { return settlement.available(); },
+    // The settlement failed closed or was shut down: nothing trades again in this run (#4781).
+    stopped: function () { return settlement.stopped(); },
     withQuestInventoryMutation: function(actorId,change) {return active ? settlement.withInventoryMutation(actorId,change) : {ok:false,why:'unavailable'};},
     withPairedInventoryMutation: function(actorId,recipientId,change) {
       return active ? settlement.withPairedInventoryMutation(actorId,recipientId,change) : {ok:false,why:'unavailable'};
@@ -76207,12 +76236,32 @@ function installMerchantTrading(env) {
       timer=timers.setTimeout(function () {timer=null;if(alive && started) advance();},1000);
     } catch(error) {trading.shutdown();throw error;}
   }
+  /*
+    Each second's refresh (#4781). It runs for as long as the controller
+    does: recover() keeps one session's failure to that session, and closes
+    every open panel once the settlement has failed closed, so the loop ends
+    only here, by shutting the controller down after those closes are sent.
+    Before, it stopped quietly when the settlement failed closed and left every
+    open panel standing until a restart.
+  */
   function advance() {
     if(!alive) return;
     try { trading.recover().forEach(function (result) {if(alive) trading.push(result.actorId,result.view);}); }
-    catch(error) {log('merchant recover: '+error);}
+    catch(error) {
+      // Only a failed publication reaches here, and push has already
+      // revoked the controller and logged it.
+      log('merchant recover: '+error);
+      trading.shutdown();
+      return;
+    }
+    if(!alive) return;
+    if(trading.stopped()) {
+      log('merchant trading stopped: the settlement failed closed, so every open panel was closed and trading waits for a restart');
+      trading.shutdown();
+      return;
+    }
     // This checks exact save acknowledgements, never elapsed-time settlement.
-    if(alive && trading.nativeReady()) scheduleAdvance();
+    scheduleAdvance();
   }
   var start=trading.start;
   trading.start=function () {

@@ -21,14 +21,9 @@
 # and tests\test-3683-security-setup.js now fails a pip manifest whose folder
 # has none, as it does a package.json.
 #
-# npm: only the Electron prototype of the launcher stack study (#3209,
-# docs/studies/launcher-stack/prototypes/electron). It never ships; it is
-# built by hand on a Windows machine to measure Electron against the other
-# stacks. It is watched anyway, so a security fix for Electron reaches it
-# the same way as for anything else, and its updates come as one grouped
-# pull request a week. The site and the voice service are deliberately
-# written against node's own library and depend on nothing, so they have no
-# package.json and no entry: pointing dependabot at a folder with no
+# NOT npm. The site and the voice service are deliberately written against
+# node's own library and depend on nothing, so they have no package.json and
+# no entry: pointing dependabot at a folder with no
 # manifest gives an error on the Dependabot tab that reads like a fault and
 # watches nothing, which is worse than not configuring it. The npm lockfiles
 # that ship are the engine's (skymp5-server, skymp5-client and skymp5-front),
@@ -87,8 +82,8 @@
 # updates came as six pull requests at once, four of them one action each:
 # about fifty jobs in one burst, which queued for up to sixteen minutes
 # behind everybody's own pull requests. So the actions come as one grouped
-# pull request, the bot's libraries as another, the same as the Electron
-# prototype's always did. A bump that breaks the build is still found: the
+# pull request, the bot's libraries as another, and every other entry the
+# same way. A bump that breaks the build is still found: the
 # grouped pull request goes red and names the step.
 #
 # LABELS: each update names the area: label its part already has, so its pull
@@ -145,19 +140,6 @@ updates:
         patterns: ["*"]
     labels:
       - "area: GitHub & CI"
-    rebase-strategy: disabled
-
-  - package-ecosystem: npm
-    directory: /docs/studies/launcher-stack/prototypes/electron
-    schedule:
-      interval: weekly
-    groups:
-      launcher-stack-electron:
-        patterns: ["*"]
-    commit-message:
-      prefix: "study"
-    labels:
-      - "area: Launcher"
     rebase-strategy: disabled
 
   - package-ecosystem: nuget

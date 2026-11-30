@@ -73,6 +73,9 @@ namespace Thornswood
         readonly List<DriveButton> driveButtons = new List<DriveButton>();
 
         string installRoot;
+        // What an earlier install of installRoot left in Profile\Payload, read
+        // when the folder is set (#4757).
+        long leftover;
         // The install already on this PC, or null (#4751, InstallPlace.Earlier).
         readonly string earlier;
         string vortexGame = "";
@@ -303,7 +306,7 @@ namespace Thornswood
                 Text = "This puts Thornswood's own content on your PC. With the box for Thornswood's own Skyrim folder below left ticked, as it starts, it does not install into the Skyrim you already have on Steam, and that copy is left as it is, for you to play and mod however you like. Unticked, Thornswood's own content goes into that copy until the launcher makes the folder, and then the launcher takes it back out.\n\n" +
                        "Thornswood only plays from its own game folder. The launcher builds it out of your Steam copy and what Vortex has deployed there, most of it as hard links that take no extra space, and copies of the few files other programs rewrite. Hard links only work inside one drive, so Thornswood goes on the same drive as Skyrim.\n\n" +
                        "The mods themselves come from a collection on Nexus. Vortex installs them into a profile of their own, so switching back to your usual profile and running Purge Mods leaves your Skyrim where you started. The launcher has the link and walks you through it.\n\n" +
-                       "Nothing of Bethesda's is renamed or deleted. You need Steam running and Skyrim on build 1.6.1170.",
+                       "Nothing of Bethesda's is renamed or deleted. You need Steam running. Your Steam copy of Skyrim can be on any build: if it is not 1.6.1170, the build the server runs, the launcher's Downgrade button gets that build's files for Thornswood's own folder and leaves your Steam copy as it is.",
             };
             body.Children.Add(txtBody);
 
@@ -645,6 +648,7 @@ namespace Thornswood
             txtRoot.Text = installRoot;
             if (newRoot)
                 chkOwn.IsChecked = Config.Load(Path.Combine(installRoot, "config.json")).MakeOwnGame;
+            leftover = Leftover(installRoot);
             string root = InstallPlace.DriveOf(installRoot);
             foreach (DriveButton b in driveButtons)
             {
@@ -686,7 +690,7 @@ namespace Thornswood
         List<InstallPlace.Room> Rooms()
         {
             bool intoSteam = chkOwn.IsChecked != true && !InstallPlace.MadeOwn(installRoot);
-            return InstallPlace.Rooms(InstallPlace.DriveOf(installRoot), InstallPlace.DriveOf(skyrimPath), intoSteam);
+            return InstallPlace.Rooms(InstallPlace.DriveOf(installRoot), InstallPlace.DriveOf(skyrimPath), intoSteam, leftover);
         }
 
         void SayRoom()
@@ -694,6 +698,23 @@ namespace Thornswood
             string colour;
             txtRoom.Text = InstallPlace.SayRoom(Rooms(), FreeOn, out colour);
             txtRoom.Foreground = B(colour);
+        }
+
+        /// <summary>
+        /// What an earlier install of this folder left in Profile\Payload,
+        /// which the install takes away before it copies, so it counts as room
+        /// (InstallPlace.Leftover, #4757). A read Windows refuses part way is
+        /// written to the log and counts nothing, so the window never promises
+        /// room the install would not find.
+        /// </summary>
+        static long Leftover(string root)
+        {
+            try { return InstallPlace.Leftover(root); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is System.Security.SecurityException)
+            {
+                Swallow.Note("InstallWindow.Leftover, measuring " + Path.Combine(root, "Profile", "Payload"), e);
+                return 0;
+            }
         }
 
         static long FreeOn(string driveRoot)

@@ -78,7 +78,9 @@ try {
     say('/merchant buy 1 @3 Venison'); w.run(2000);
     yes('a refused aging save spends nothing and advances neither stock nor clock',
       JSON.stringify(w.row(actor).inventory) === pack && JSON.stringify(w.readPrivate('merchant-ledger.json')) === savedBefore &&
-      w.heardSince(actor,failAt).some(line => /acknowledgement|unavailable|retained/.test(line)));
+      w.heardSince(actor,failAt).some(line => /did not go through|unavailable|retained/.test(line)) &&
+      // The person reads a plain sentence; the server's own error is in the log (#4781).
+      !w.heardSince(actor,failAt).some(line => /acknowledgement/.test(line)) && w.logged(/merchant .*acknowledgement/).length > 0);
     writeFault = '';
     yes('the real ledger reopens after the refused writer is replaced', w.reload());
     w.box().Date.now = () => now + 24 * 60 * 60 * 1000 + 1;

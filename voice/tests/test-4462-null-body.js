@@ -81,7 +81,7 @@ const alive = () => exited === null && srv.exitCode === null;
     base = 'http://127.0.0.1:' + port;
 
     console.log('A. a body that is not a JSON object is refused, and the service keeps running:');
-    const ROUTES = ['/token', '/say', '/commands/ack', '/silenced', '/textmute', '/positions'];
+    const ROUTES = ['/token', '/say', '/commands/ack', '/silenced', '/textmute', '/voicemute', '/positions'];
     for (const raw of ['null', '5', 'true', '"x"', '[]']) {
       for (const route of ROUTES) {
         const r = await post(route, raw);

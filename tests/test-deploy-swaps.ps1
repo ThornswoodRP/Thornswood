@@ -106,6 +106,7 @@ foreach ($n in 'Deploy-DevGamemode.ps1', 'Deploy-Docs.ps1', 'Install-Voice.ps1',
 $node = Get-Command node -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 $python = Get-Command python -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'ScratchTask.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: the swaps find a server by its port with Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
     Done
@@ -233,10 +234,11 @@ function NoRealTask {
     if ($null -ne (Get-Service -Name $BotService -ErrorAction SilentlyContinue)) { return $false }
     $mine = 0
     foreach ($n in $script:ownTasks) {
-        if ($null -eq (Get-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue)) { continue }
+        # By name through the Task Scheduler, not the cmdlets, which walk
+        # every task and miss beside another harness's removal (#7414).
+        if (-not (Test-ScratchTask $n)) { continue }
         $mine++
-        Stop-ScheduledTask -TaskName $n -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName $n -Confirm:$false -ErrorAction SilentlyContinue
+        Remove-ScratchTask $n
     }
     return ($mine -eq 0)
 }

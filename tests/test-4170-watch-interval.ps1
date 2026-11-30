@@ -78,7 +78,7 @@ $ErrorActionPreference = 'Stop'
 $dir = Join-Path ([IO.Path]::GetTempPath()) ('ts-4170-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Path $dir -Force
 try {
-  $S = Read-Settings $Root ''
+  $S = Read-Settings $Root
   $S.Minutes = 5
   $script:clock = [datetime]::new(2026, 11, 12, 9, 0, 0, [DateTimeKind]::Utc)
   $script:online = $true
