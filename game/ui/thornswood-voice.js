@@ -1013,8 +1013,13 @@
     };
 
     pc.ontrack = function (e) {
+      // A second track for the same person (a renegotiation) replaces the
+      // first, and the first comes out of the graph rather than staying
+      // wired to the panner with nothing holding it (#4782).
+      unplug(rec);
       var src = ctx.createMediaStreamSource(e.streams[0]);
       src.connect(panner);
+      rec.src = src;
       // Chromium will not pump a WebRTC stream through WebAudio unless the
       // stream is also attached to a media element. It is muted: the audible
       // path is the panner.
@@ -1118,11 +1123,31 @@
     rec.pc.addIceCandidate(m.candidate).catch(function () { });
   }
 
+  /* A person's incoming stream, out of the audio graph: the source node and
+     the muted element that keeps Chromium pumping it. disconnect() with no
+     argument, pause() and close() do not throw, so nothing here is caught. */
+  function unplug(rec) {
+    if (rec.src) rec.src.disconnect();
+    rec.src = null;
+    if (rec.el) { rec.el.pause(); rec.el.srcObject = null; }
+    rec.el = null;
+  }
+
+  /*
+    Everything open() built for a person comes down here, the audio nodes
+    too. Closing the connection ends the stream but leaves the source, the
+    panner and the gain wired to the speakers, and the audio thread went on
+    running every one of them for the rest of the session: one set for each
+    person who left, each roster blip, and each time the chat socket dropped
+    and the whole mesh was rebuilt (#4782).
+  */
   function drop(id) {
     var rec = conns.get(id);
     if (!rec) return;
-    try { rec.pc.close(); } catch (e) { }
-    try { if (rec.el) { rec.el.pause(); rec.el.srcObject = null; } } catch (e) { }
+    rec.pc.close();
+    unplug(rec);
+    rec.panner.disconnect();
+    rec.gain.disconnect();
     conns.delete(id);
     draw();
   }

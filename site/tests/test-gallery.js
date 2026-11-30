@@ -162,11 +162,8 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
 
   try {
     let up = false;
-    for (let i = 0; i < 100 && !up; i++) {
-      if (siteFiles.saidPort(out)) { PORT = siteFiles.saidPort(out); up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+    // No clock of its own: the harness clock stops a copy that never speaks (#5882).
+    try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
     const upQ = (name, by, note) => '/api/gallery/submit?name=' + encodeURIComponent(name) +
