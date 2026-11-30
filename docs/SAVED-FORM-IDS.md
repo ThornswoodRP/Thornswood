@@ -75,6 +75,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodBench` | property.ts | descriptors (the bench keyword and the bench), since #6245 | state |
 | `thornswoodLocks` | property.ts | descriptors (doors and held cells), since #6245 | order |
 | `thornswoodDoorLine` | property.ts | descriptors (the doors), since #6245 | view |
+| `thornswoodStorageLine` | property.ts | descriptor (the container), since #7471 | view |
 | `thornswoodBoxView` | property.ts | no form id | view |
 | `thornswoodBoardOpen` | property.ts | no form id | order |
 | `thornswoodPropertyDebit` | property.ts | no form id (a marker) | state |

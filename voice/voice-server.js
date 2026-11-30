@@ -509,6 +509,8 @@ const PLUGIN_REPORTS = [
   /^\/furniture look$/,
   // The door under the crosshair, asked about on a look (#6980), as a crop is.
   /^\/doorlook [0-9a-f]+$/,
+  // The chest under the crosshair, asked about on a look the same way (#7471).
+  /^\/storagelook [0-9a-f]+$/,
   /^\/modset(?: [A-Za-z0-9_]+=-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)+$/
 ];
 function pluginReport(text) {
