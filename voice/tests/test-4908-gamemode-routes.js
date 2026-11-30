@@ -165,8 +165,12 @@ function ask(method, route, body) {
     r = await ask('POST', '/silenced', { profiles: { 4903: now - 60000, 4904: now + 600000 } });
     yes('one ended and one running: one is counted (' + JSON.stringify(r.json) + ')', r.status === 200 && r.json && r.json.silenced === 1);
     const hushed = (who, pid) => who.got.some((m) => m.t === 'hush' && m.profileId === pid && m.on === true);
-    await until(() => hushed(running, 4904), 2000);
-    await wait(200);
+    // The marker: the service sends every hush inside its /silenced answer,
+    // before it answers, and a socket keeps its order, so a /say to the
+    // room sent after that answer reaches each socket after any hush did.
+    await ask('POST', '/say', { profileId: 0, name: 'Steward', text: 'MARK C' });
+    const marked = (who) => who.got.some((m) => m.t === 'chat' && m.name === 'Steward' && m.text === 'MARK C');
+    yes('the marker after the silences reaches both', await until(() => marked(ended) && marked(running), 3000));
     yes('the running silence hushes its person', hushed(running, 4904));
     yes('the ended one does not', !hushed(ended, 4903) && !hushed(running, 4903));
 
@@ -180,8 +184,9 @@ function ask(method, route, body) {
     yes('a line to one person is taken (' + r.status + ')', r.status === 204, r.body);
     await until(() => said(e, 'TO ERANDUR').length > 0, 2000);
     await ask('POST', '/say', { profileId: 0, name: 'Steward', text: 'TO THE ROOM' });
-    await until(() => said(e, 'TO THE ROOM').length > 0 && said(f, 'TO THE ROOM').length > 0, 2000);
-    await wait(200);
+    // The marker: the room's line is sent after the one to Erandur, so once
+    // Faendal has it, a line to Erandur that reached Faendal is there too.
+    await until(() => said(e, 'TO THE ROOM').length > 0 && said(f, 'TO THE ROOM').length > 0, 3000);
     const toE = said(e, 'TO ERANDUR');
     yes('D the person it names hears it', toE.length === 1);
     yes('D and nobody else does', said(f, 'TO ERANDUR').length === 0);
@@ -193,8 +198,13 @@ function ask(method, route, body) {
     yes('the harness ran to the end: ' + (e && e.stack || e), false, srvLog);
   } finally {
     for (const s of sockets) { try { s.close(); } catch (e) { } }
-    if (srv) srv.kill();
-    try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { console.log('      the temp folder was not removed: ' + e.message); }
+    // The folder goes once the service has exited, so nothing it still holds
+    // open is in the way, and a folder that will not go is a failure.
+    if (srv && srv.exitCode === null && srv.signalCode === null) {
+      await new Promise((done) => { srv.once('exit', done); srv.kill(); });
+    }
+    try { fs.rmSync(dir, { recursive: true, force: true }); }
+    catch (e) { yes('the temp folder is removed (' + (e.code || e.message) + ')', false); }
   }
   console.log('\n' + pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
