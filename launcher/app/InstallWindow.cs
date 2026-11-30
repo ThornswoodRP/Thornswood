@@ -525,7 +525,7 @@ namespace Thornswood
             foreach (DriveInfo d in DriveInfo.GetDrives())
             {
                 long free;
-                if (d.DriveType != DriveType.Fixed || !d.IsReady) continue;
+                if (!InstallPlace.Offered(d.Name, d.DriveType, d.IsReady, skyrimDrive)) continue;
                 try { free = d.AvailableFreeSpace; }
                 catch (IOException) { continue; }
                 AddDrive(d.Name, free);
@@ -686,7 +686,29 @@ namespace Thornswood
             if (got.Count == 0) return;
             string chosen = got[0].TryGetLocalPath();
             if (string.IsNullOrEmpty(chosen)) return;
-            SetRoot(InstallPlace.RootFromPick(chosen));
+            string root = InstallPlace.RootFromPick(chosen);
+            string why = InstallPlace.FolderProblem(root, KindOf);
+            if (why != null)
+            {
+                Ask.Tell(why, Title_, Ask.Icon.Warning);
+                return;
+            }
+            SetRoot(root);
+        }
+
+        /// <summary>
+        /// What Windows says a drive is, or null when it cannot read it, which
+        /// is not a reason to turn the folder away (InstallPlace.FolderProblem).
+        /// Why it could not is written to the log.
+        /// </summary>
+        static DriveType? KindOf(string driveRoot)
+        {
+            try { return new DriveInfo(driveRoot).DriveType; }
+            catch (Exception e) when (e is IOException || e is ArgumentException || e is UnauthorizedAccessException)
+            {
+                Swallow.Note("InstallWindow.KindOf, reading what kind of drive " + driveRoot + " is", e);
+                return null;
+            }
         }
 
         // --------------------------------------- Thornswood's own Skyrim folder
@@ -812,6 +834,15 @@ namespace Thornswood
 
         void Start()
         {
+            // The folder the window started on is Skyrim's drive, which can be
+            // a network drive too, so Install holds the same rule the picker
+            // does, before anything is written (#4750).
+            string notHere = InstallPlace.FolderProblem(installRoot, KindOf);
+            if (notHere != null)
+            {
+                Ask.Tell(notHere, Title_, Ask.Icon.Warning);
+                return;
+            }
             string root = InstallPlace.DriveOf(installRoot);
             if (skyrimDrive.Length > 0 && !InstallPlace.SameDrive(skyrimDrive, root))
             {
