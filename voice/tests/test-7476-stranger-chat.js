@@ -141,7 +141,7 @@ async function join(svc, profileId, name) {
   const token = await joinToken(svc.port, profileId);
   return new Promise((done, failed) => {
     const ws = new WebSocket('ws://127.0.0.1:' + svc.port + '/', ['thornswood', token]);
-    const c = { ws: ws, profileId: profileId, name: name, got: [], rows: {}, roster: null };
+    const c = { ws: ws, profileId: profileId, name: name, got: [], rows: new Map(), roster: null };
     let ok = false;
     ws.onopen = () => ws.send(JSON.stringify({ t: 'join', profileId: profileId, name: name }));
     ws.onmessage = (ev) => {
@@ -149,10 +149,11 @@ async function join(svc, profileId, name) {
       try { m = JSON.parse(ev.data); } catch (e) { return; }
       if (m.t === 'welcome') { ok = true; svc.socks.push(c); clearTimeout(late); done(c); }
       if (m.t === 'chat') { c.got.push(m); }
-      if (m.t === 'pos') { c.rows = JSON.parse(JSON.stringify(m.who || {})); }
+      // A Map, so no key the service sends can name a property of the object.
+      if (m.t === 'pos') { c.rows = new Map(Object.entries(m.who || {}).map(([k, v]) => [String(k), Object.assign({}, v)])); }
       if (m.t === 'moved') {
-        for (const k of Object.keys(m.who || {})) { c.rows[k] = Object.assign(c.rows[k] || {}, m.who[k]); }
-        for (const k of (m.gone || [])) { delete c.rows[k]; }
+        for (const [k, v] of Object.entries(m.who || {})) { c.rows.set(String(k), Object.assign(c.rows.get(String(k)) || {}, v)); }
+        for (const k of (m.gone || [])) { c.rows.delete(String(k)); }
       }
       if (m.t === 'roster') { c.roster = m.peers || m.roster || m.list || null; }
     };
@@ -224,11 +225,11 @@ function rows() {
     // The position rows each reader holds, as merged from pos and moved.
     await place(svc, rows());
     await sleep(600);
-    yes('N4 Cass\'s row for Aela says Stranger (' + JSON.stringify(c.rows['201']) + ')',
-        !!c.rows['201'] && c.rows['201'].name === 'Stranger');
-    yes('N4 Brand\'s row for Aela says Aela', !!b.rows['201'] && b.rows['201'].name === 'Aela');
+    yes('N4 Cass\'s row for Aela says Stranger (' + JSON.stringify(c.rows.get('201')) + ')',
+        !!c.rows.get('201') && c.rows.get('201').name === 'Stranger');
+    yes('N4 Brand\'s row for Aela says Aela', !!b.rows.get('201') && b.rows.get('201').name === 'Aela');
     yes('N4 and each reader\'s own row is their own name',
-        !!c.rows['203'] && c.rows['203'].name === 'Cass' && !!b.rows['202'] && b.rows['202'].name === 'Brand');
+        !!c.rows.get('203') && c.rows.get('203').name === 'Cass' && !!b.rows.get('202') && b.rows.get('202').name === 'Brand');
 
     // Cass and Aela become friends: Cass's row for Aela says the name on the next feed.
     const next = rows();
@@ -236,7 +237,7 @@ function rows() {
     await place(svc, next);
     await sleep(600);
     yes('N4 a reader who becomes a friend is told the name on the next feed',
-        !!c.rows['201'] && c.rows['201'].name === 'Aela');
+        !!c.rows.get('201') && c.rows.get('201').name === 'Aela');
 
     // The roster, if this service sends one to a voice place.
     const src = fs.readFileSync(SERVER, 'utf8');
