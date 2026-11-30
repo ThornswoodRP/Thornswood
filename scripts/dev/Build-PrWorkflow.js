@@ -105,7 +105,7 @@ function build(src) {
   const landed = /\n  # THE LANDED PRIVACY DATE \(#6537[\s\S]*?\n  landed:\n[\s\S]*?\n\n(?=  # )/.exec(body);
   if (!landed) { fail('build.yml no longer has its "landed" job after the tested job'); }
   body = body.replace(landed[0], '\n');
-  if (/^  landed:|Check-PrivacyDay/m.test(code(body))) { fail('the pull request build still has the landed job'); }
+  if (/^  landed:/m.test(code(body)) || code(body).indexOf('Check-PrivacyDay') >= 0) { fail('the pull request build still has the landed job'); }
   // A derivation change can use the retained Dev measurements after checking
   // their original catalogue. Only the PR gates need its ancestor commit.
   const treeJob = /\n  checks:\n[\s\S]*?(?=\n  \w[\w-]*:\n|$)/.exec(body);
