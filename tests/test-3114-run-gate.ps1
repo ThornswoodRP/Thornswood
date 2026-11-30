@@ -113,9 +113,9 @@ exit 0
     $null = New-Item -ItemType Directory -Force -Path $temp, $traced
     $key = '39800000001-1'
     $traces = @(
-        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"a.txt":"read"}}',
-        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"b.txt":"read"}}',
-        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{}}'
+        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-a.js":"read","a.txt":"read"}}',
+        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-b.js":"read","b.txt":"read"}}',
+        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{"tests/test-c.js":"read"}}'
     ) -join "`n"
     [IO.File]::WriteAllBytes((Join-Path $traced ($key + '.traces.jsonl.gz')), (Gzip $traces))
     & node (Join-Path $dev 'Affected-Harnesses.js') tree HEAD (Join-Path $traced ($key + '.tree.gz'))
@@ -269,9 +269,9 @@ exit 0
     $null = New-Item -ItemType Directory -Path $quiet
     $quietTraces = Join-Path $scratch 'quiet.traces.jsonl.gz'
     [IO.File]::WriteAllBytes($quietTraces, (Gzip ((@(
-        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"a.txt":"read"}}',
-        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"b.txt":"read"}}',
-        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"a.txt":"read"}}'
+        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-a.js":"read","a.txt":"read"}}',
+        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-b.js":"read","b.txt":"read"}}',
+        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-c.js":"read","a.txt":"read"}}'
     )) -join "`n")))
     $null = & node (Join-Path $dev 'Affected-Harnesses.js') build $quietTraces (Join-Path $quiet ($key + '.map.json')) $base
     Copy-Item -LiteralPath (Join-Path $handed ($key + '.tree.gz')), (Join-Path $handed 'latest.json') -Destination $quiet
@@ -368,9 +368,9 @@ exit 0
     $cm = Join-Path $scratch 'content-map'
     $null = New-Item -ItemType Directory -Path $cm
     $ctraces = @(
-        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"a.txt":"read"}}',
-        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"b.txt":"read","d.txt":"read"}}',
-        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{}}'
+        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-a.js":"read","a.txt":"read"}}',
+        '{"harness":"test-b.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-b.js":"read","b.txt":"read","d.txt":"read"}}',
+        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{"tests/test-c.js":"read"}}'
     ) -join "`n"
     [IO.File]::WriteAllBytes((Join-Path $scratch 'content.traces.jsonl.gz'), (Gzip $ctraces))
     $null = & node (Join-Path $dev 'Affected-Harnesses.js') build (Join-Path $scratch 'content.traces.jsonl.gz') (Join-Path $cm ($key + '.map.json')) $base

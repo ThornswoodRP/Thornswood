@@ -44,7 +44,18 @@ const standIn = require('../../tests/stand-in-server.js');
 const t = standIn.checks();
 const yes = t.yes;
 
-const w = standIn.world({ name: 'emotes' });
+const w = standIn.world({ name: 'emotes', tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
+// The server measures the fire (#4722, #4940): one flame at 20000, 0, 0 in the city (CITY, below),
+// far from everybody, and fireAt walks somebody to it, that far from it, or
+// back home with null, and says the client's /place as they arrive.
+const FIRE_AT = [20000, 0, 0];
+function fireAt(who, away) {
+  if (!fireAt.home) { fireAt.home = {}; }
+  if (!fireAt.home[who]) { fireAt.home[who] = w.row(who).pos.slice(); }
+  w.moveTo(who, CITY, away === null ? fireAt.home[who] : [FIRE_AT[0] + away, FIRE_AT[1], FIRE_AT[2]]);
+  w.say(who, '/place indoors - 0 1 0 -');
+}
+
 const CITY = '1691d:Skyrim.esm';
 const INN = '16bdf:Skyrim.esm';
 const LUTE = '1d9b:PlayFluteLuteDrum.esp';
@@ -64,7 +75,7 @@ if (!w.loaded()) { t.done(w); }
 ALL.forEach(w.arrive);
 w.say(BRENNA, '/place indoors - 0 1 0 -');
 w.say(ALDIS, '/place indoors - 0 1 0 -');
-w.say(CORVIN, '/place indoors - 0 1 0 120');
+fireAt(CORVIN, 120);
 w.run(30000);
 const N = () => w.box().__thornswoodNeeds;
 function m(a) { return N().read(a) || {}; }

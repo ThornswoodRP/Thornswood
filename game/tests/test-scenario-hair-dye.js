@@ -53,7 +53,18 @@ const WASH = LIST.dyes.filter(function (d) { return d.id === 'hair-wash'; })[0];
 yes('P0 the staff\'s list has the Copper dye and the Hair Wash', !!COPPER && !!WASH);
 if (!COPPER || !WASH) { t.done(); }
 
-const w = standIn.world({ name: 'hair-dye' });
+const w = standIn.world({ name: 'hair-dye', tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
+// The server measures the fire (#4722, #4940): one flame at 20000, 0, 0 in the city (CITY, below),
+// far from everybody, and fireAt walks somebody to it, that far from it, or
+// back home with null, and says the client's /place as they arrive.
+const FIRE_AT = [20000, 0, 0];
+function fireAt(who, away) {
+  if (!fireAt.home) { fireAt.home = {}; }
+  if (!fireAt.home[who]) { fireAt.home[who] = w.row(who).pos.slice(); }
+  w.moveTo(who, CITY, away === null ? fireAt.home[who] : [FIRE_AT[0] + away, FIRE_AT[1], FIRE_AT[2]]);
+  w.say(who, '/place indoors - 0 1 0 -');
+}
+
 const CITY = '1691d:Skyrim.esm';
 const POT_BASE = '1a2ae:Skyrim.esm';
 const BENCHES = require('../../game/gamemode-tables/BENCH_BY_BASE.json');
@@ -112,7 +123,7 @@ yes('A1 Corvin, a smith, is told dye is a Haberdasher\'s or Liverywright\'s work
   notHis.length === 1 && held(CORVIN, COPPER) === corvinHad && !dyesIn(CORVIN, COPPER));
 
 // --------------------------------------------------------------- B. steep --
-w.say(DAGNY, '/place indoors - 0 1 0 50');
+fireAt(DAGNY, 50);
 w.run(1000);
 heardAt = w.heard(DAGNY).length;
 w.activate(POT, DAGNY);
@@ -125,7 +136,7 @@ const dagnyHad = COPPER.inputs.map(function (x) { return w.count(DAGNY, id(x.ite
 function less(times) { return COPPER.inputs.map(function (x, i) { return dagnyHad[i] - times * x.count; }).join(','); }
 w.run(LIST.steepSeconds * 1000 + 1000);
 heardAt = w.heard(DAGNY).length;
-w.say(DAGNY, '/place indoors - 0 1 0 40');
+fireAt(DAGNY, 40);
 w.run(1000);
 yes('B2 after the minute her client reports the fire: it has steeped (' + w.heardSince(DAGNY, heardAt).join(' | ') + ')',
   w.heardSince(DAGNY, heardAt).indexOf('Copper Hair Dye has steeped. It is in your pack.') >= 0);
@@ -136,7 +147,7 @@ yes('B2 the makings and the bottle are gone, and it is a Bowl named for the dye 
 w.activate(POT, DAGNY);
 w.run(20000);
 heardAt = w.heard(DAGNY).length;
-w.say(DAGNY, '/place indoors - 0 1 0 -');
+fireAt(DAGNY, null);
 w.run(1000);
 yes('C1 she leaves the fire before it is done: the steep is lost and nothing is taken (' + w.heardSince(DAGNY, heardAt).join(' | ') + ')',
   w.heardSince(DAGNY, heardAt).indexOf('You left the fire, and Copper Hair Dye did not steep.') >= 0 &&
@@ -151,13 +162,14 @@ yes('D1 she dyes her own hair: ' + c6(FAIR) + ' goes ' + COPPER.strength + ' of 
   answer === 'You dye your hair with Copper Hair Dye.' && colour(DAGNY) === dagnyWant && dyesIn(DAGNY, COPPER) === 0);
 
 // ------------------------------------------------------------- E. offer --
-w.say(DAGNY, '/place indoors - 0 1 0 50');
+fireAt(DAGNY, 50);
 w.run(1000);
 w.activate(POT, DAGNY);
 w.run(LIST.steepSeconds * 1000 + 1000);
-w.say(DAGNY, '/place indoors - 0 1 0 40');
+fireAt(DAGNY, 40);
 w.run(1000);
 yes('E0 she steeps another', dyesIn(DAGNY, COPPER) === 1);
+fireAt(DAGNY, null);   // and walks back from the fire
 answer = say(DAGNY, '/hairdye offer ' + hex(BRENNA) + ' copper');
 yes('E1 from across the street she is told to stand closer (' + answer + ')', answer === 'Stand closer to Stranger to dye their hair.');
 w.moveTo(BRENNA, CITY, [2100, 0, 0]);
@@ -179,13 +191,14 @@ yes('E4 asked again, she accepts: her hair changes and the dye leaves Dagny\'s p
 yes('E4 and Dagny is told (' + w.heardSince(DAGNY, heardAt).join(' | ') + ')', w.heardSince(DAGNY, heardAt).indexOf('You dye Stranger\'s hair with Copper Hair Dye.') >= 0);
 
 // --------------------------------------------------------------- F. wash --
-w.say(DAGNY, '/place indoors - 0 1 0 50');
+fireAt(DAGNY, 50);
 w.run(1000);
 w.activate(POT, DAGNY);
 w.run(LIST.steepSeconds * 1000 + 1000);
-w.say(DAGNY, '/place indoors - 0 1 0 40');
+fireAt(DAGNY, 40);
 w.run(1000);
 yes('F0 she steeps the Hair Wash', dyesIn(DAGNY, WASH) === 1);
+fireAt(DAGNY, null);   // and walks back from the fire
 say(DAGNY, '/hairdye offer ' + hex(BRENNA) + ' hair-wash');
 const dyed = colour(BRENNA);
 w.dice(0.5);
@@ -230,7 +243,7 @@ w.activate(POT, DAGNY);
 yes('fitness: refused dye still starts the carried river-water boil',
   typeof w.prop(DAGNY, 'thornswoodNeeds').boilFrom === 'number');
 w.run(LIST.steepSeconds * 1000 + 1000);
-w.say(DAGNY, '/place indoors - 0 1 0 40'); w.run(1000);
+fireAt(DAGNY, 40); w.run(1000);
 yes('fitness: water boils after dye refusal without spending dye ingredients',
   w.count(DAGNY, RIVER) === 0 && w.count(DAGNY, CLEAN) === cleanBefore + 1 &&
   COPPER.inputs.filter(x => id(x.item) !== CLEAN).map(x => w.count(DAGNY, id(x.item))).join(',') === beforeBoil);
@@ -246,7 +259,7 @@ fitness(5);
 const heldBeforeFinish = held(DAGNY, COPPER), dyesBeforeFinish = dyesIn(DAGNY, COPPER);
 w.run(LIST.steepSeconds * 1000 + 1000);
 heardAt = w.heard(DAGNY).length;
-w.say(DAGNY, '/place indoors - 0 1 0 40'); w.run(1000);
+fireAt(DAGNY, 40); w.run(1000);
 yes('fitness: becoming exhausted during the wait refuses completion',
   w.heardSince(DAGNY, heardAt).some(line => /too exhausted|too tired/i.test(line)));
 yes('fitness: refused completion consumes no dye inputs and makes no dye',
@@ -261,7 +274,7 @@ benchSeen = undefined;
 H.craftRefusal = function (actor, bench) { benchSeen = bench; return craftRefusal(actor, bench); };
 const beforeIll = held(DAGNY, COPPER), dyesBeforeIll = dyesIn(DAGNY, COPPER);
 w.run(LIST.steepSeconds * 1000 + 1000); heardAt = w.heard(DAGNY).length;
-w.say(DAGNY, '/place indoors - 0 1 0 40'); w.run(1000);
+fireAt(DAGNY, 40); w.run(1000);
 yes('fitness: completion rechecks severe illness using the original cooking reference',
   benchSeen === POT && w.heardSince(DAGNY, heardAt).some(line => /too sick to work/.test(line)));
 yes('fitness: illness during the wait clears the slot and keeps every dye input',
