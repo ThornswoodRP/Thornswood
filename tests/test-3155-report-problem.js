@@ -391,8 +391,8 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       yes('5 the bot makes the issue from the row: its title is what was said', !!it);
       yes('5 its logs line links that game\'s session on the hub',
           !!it && it[1].indexOf('/sessions?find=dev-open-now') > 0 && /on the dev server/.test(it[1]));
-      yes('5 and says where and who', !!it && /Whiterun, The Bannered Mare, at 1\.3, 2, 3/.test(it[1]) &&
-          /Aela, profile 11, Discord account 555000111/.test(it[1]));
+      yes('5 and says where and who, with no Discord id (#7820)', !!it && /Whiterun, The Bannered Mare, at 1\.3, 2, 3/.test(it[1]) &&
+          /Aela, profile 11 `/.test(it[1]) && it[1].indexOf('555000111') < 0);
     }
 
     // -------------------------------------------- 6. the hub and the words --
