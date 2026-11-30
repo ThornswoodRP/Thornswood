@@ -64,6 +64,7 @@
     "reads": ["game/data/recipes.json"], "writes": ["game/gamemode-tables/BENCH_BY_BASE.json", "game/gamemode-tables/BENCH_ACCESS.json"] },
   { "tool": "scripts/mods/Build-LastPlugin.py", "data": "--data", "plugins": null,
     "reads": ["game/data/recipes.json", "game/data/recost.json", "game/data/fuel-by-recipe.json", "game/gamemode-tables/RECIPES_SET_IN_GAME.json"], "readsBack": ["game/data/npc-population.json"],
+    "uses": ["game/gamemode/custom-quests.ts"],
     "writes": ["game/data/last-plugin.recipe", "game/data/last-plugin.json", "game/gamemode-tables/HELD_BY_SERVER.json", "game/gamemode-tables/RECIPES_MOVED_IN_GAME.json"] },
   { "tool": "scripts/dev/Build-DoorTable.py", "data": "--data", "plugins": "--plugins",
     "reads": ["game/data/last-plugin.json"], "writes": ["game/data/doors.json", "game/gamemode-tables/BUILDING_BY_DOOR.json", "game/gamemode-tables/BUILDING_NAME.json", "game/gamemode-tables/WAY_OUT.json"] },

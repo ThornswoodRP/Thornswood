@@ -196,6 +196,21 @@ WHAT IT PUTS IN THE PLUGIN
       table draws from (SOURCE_TABLES), stop the build. Which ones was
       measured by scripts/dev/Measure-HoldResources.py, and the policy says
       what it found beside each.
+      An ore seam outside its hold is not switched off but turned (#7477):
+      the same placement, its place, scale, location and enable parent its
+      own, with the same vein of an ordinary ore as its base (seam_target),
+      so the mine keeps its ore. Switching the 88 malachite and quicksilver
+      seams off is what left Steamscorch Mine and a dozen caves with none.
+      Only one no ordinary ore has the vein of is still switched off.
+
+  10b. The rare seams outside their one place (#1380, #7477). The gamemode's
+      RARE_PLACES (game/gamemode/custom-quests.ts) bind each rare seam to one
+      building's cell, and mineRare answers "This place is shut." at every
+      other vein of it, so Redbelly Mine's three ebony seams and sixteen of
+      Gloombound Mine's were ore nobody could take. Each such seam is turned
+      the same way, master taken as expert. One whose vein no ordinary ore
+      has (the Solstheim gems, stalhrim), one a quest or trade table draws
+      from, and one in a place this plugin cannot copy stay shut.
 
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
@@ -1366,6 +1381,10 @@ def floor_scan(plugins, win, bases):
 # ground under it when it stands in a world's persistent cell, and last the
 # nearest ground within HOLD_NEAREST cells that names a place.
 HOLD_ONLY = 'hold-only '
+# Every other ore seam is scanned in the same pass, so the seams a rule keeps
+# out of a place can be turned to an ordinary ore (#7477).
+SEAM = 'seam '
+ORES = os.path.join(ROOT, 'game', 'data', 'ores.json')
 CELL_UNITS = 4096.0
 HOLD_NEAREST = 6
 # The nine holds. Solstheim is a hold location in the records but not one of
@@ -1427,6 +1446,109 @@ def quest_sources():
             for row in json.load(open(path, encoding='utf-8')).get('sources', []):
                 out.add(ref_key(row['reference']))
     return out
+
+
+# A seam a rule keeps out of a place (#7477). A hold-only ore outside its hold
+# (10, #3150) and a rare seam outside its one place (#1380) used to be a seam
+# nobody could work there: the hold-only one switched off, so the mine stood
+# empty, and the rare one standing and answering "This place is shut." That
+# is why Steamscorch Mine and Redbelly Mine had no ore at all, and Gloombound
+# Mine 6 of its 22. Each such seam is now the same seam of an ordinary ore:
+# Skyrim names its veins MineOre<ore><shape><ground> (MineOreQuicksilver02_
+# CaveGWall, MineOreSilver02_CaveGWall), one mesh and one ground for every ore,
+# so the vein with the other ore's name in place of its own is the same rock
+# on the same wall. The ore is one of the seam's own rank, master taken as
+# expert because every master ore is a rare one, and of those the one with
+# the most standing seams in the same hold, so a hold keeps the ores its
+# authors gave it. A seam with no such vein (the Solstheim gems, stalhrim,
+# two of the heart stone shapes) is left as it was.
+ORDINARY_RANKS = ('novice', 'advanced', 'expert')
+QUESTS_TS = os.path.join(ROOT, 'game', 'gamemode', 'custom-quests.ts')
+
+
+def js_object(text, name):
+    """The object literal var name = {...}; in text, as a dict. It holds only
+    strings, objects and bare or quoted keys, which is all custom-quests.ts
+    writes there."""
+    m = re.search(r'\bvar %s = (\{.*?\n  \});' % re.escape(name), text, re.S)
+    if not m:
+        raise SystemExit('STOP. %s has no var %s. Read it again and change js_object. Nothing was written.'
+                         % (os.path.relpath(QUESTS_TS, ROOT), name))
+    body = re.sub(r"'([^'\\]*)'", lambda x: json.dumps(x.group(1)), m.group(1))
+    body = re.sub(r'([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:', r'\1"\2":', body)
+    try:
+        return json.loads(body)
+    except ValueError as x:
+        raise SystemExit('STOP. var %s in %s does not read as plain data (%s). Nothing was written.'
+                         % (name, os.path.relpath(QUESTS_TS, ROOT), x))
+
+
+def one_place_seams(text=None):
+    """{ore name: the cell gids its one place is} for every rare seam
+    (#1380), read from the gamemode's own RARE and RARE_PLACES in
+    game/gamemode/custom-quests.ts, so the plugin and mineRare never
+    disagree about where a rare seam is open."""
+    if text is None:
+        text = io.open(QUESTS_TS, encoding='utf-8').read()
+    rare, places = js_object(text, 'RARE'), js_object(text, 'RARE_PLACES')
+    out = {}
+    for ore, kind in rare.items():
+        place = places.get(kind) or {}
+        cells = [place['cell']] if 'cell' in place else [(place.get('cells') or {}).get(ore)]
+        cells = [c for c in cells if c]
+        if not cells:
+            raise SystemExit('STOP. the rare seam %s (%s) has no place in RARE_PLACES. Nothing was written.'
+                             % (ore, kind))
+        out[ore] = {ref_key(c) for c in cells}
+    return out
+
+
+def ore_word(name):
+    """How Skyrim's vein editor ids spell an ore: Iron Ore is Iron, Heart Stone HeartStone."""
+    return re.sub(r' Ore$', '', name).replace(' ', '')
+
+
+def seam_counterparts(ores, detail):
+    """{vein base gid: {ore name: the base gid of the same vein with that ore}}
+    over game/data/ores.json's rows and their editor ids (its detail)."""
+    by_edid = {}
+    for desc, d in detail.items():
+        by_edid[d['editorId']] = desc
+    out = {}
+    names = sorted({r['name'] for r in ores.values()})
+    for desc, row in ores.items():
+        edid = (detail.get(desc) or {}).get('editorId', '')
+        own = 'MineOre' + ore_word(row['name'])
+        if own not in edid:
+            continue
+        found = {}
+        for name in names:
+            if name == row['name']:
+                continue
+            other = by_edid.get(edid.replace(own, 'MineOre' + ore_word(name), 1))
+            if other and other in ores and ores[other]['name'] == name:
+                found[name] = ref_key(other)
+        if found:
+            out[ref_key(desc)] = found
+    return out
+
+
+def seam_target(row, choices, ranks, standing, hold, closed):
+    """The ordinary ore a closed seam becomes, as (ore name, base gid), or
+    None. row is the seam's ores.json row, choices its counterparts, ranks
+    {ore name: its rank}, standing {(hold, ore name): seams standing}, closed
+    the ore names a rule keeps to a place, which are never a target."""
+    rank = row['rank'] if row['rank'] in ORDINARY_RANKS else ORDINARY_RANKS[-1]
+    best = None
+    for name, base in choices.items():
+        if name in closed or ranks.get(name) != rank:
+            continue
+        here = standing.get((hold, name), 0)
+        everywhere = sum(n for (h, o), n in standing.items() if o == name)
+        k = (-here, -everywhere, name)
+        if best is None or k < best[0]:
+            best = (k, name, base)
+    return (best[1], best[2]) if best else None
 
 
 def ref_holds(plugins, win, planned=None, rooms=None):
@@ -1695,9 +1817,24 @@ def build(data_dir, tables_dir=None):
             raise SystemExit('STOP. %s is a floor item and a hold-only %s at once. Nothing was written.'
                              % (desc_of(g, canon), row['kind']))
         scan[g] = HOLD_ONLY + row['produce']
+    # The ore seams (#7477): every vein base of game/data/ores.json, what a
+    # closed seam may become, and which ores a rule keeps to a place.
+    with open(ORES, encoding='utf-8') as f:
+        ore_table = json.load(f)
+    seam_rows = {ref_key(b): r for b, r in ore_table['ores'].items()}
+    seam_ranks = {r['name']: r['rank'] for r in seam_rows.values()}
+    seam_others = seam_counterparts(ore_table['ores'], ore_table.get('detail') or {})
+    rare_places = one_place_seams()
+    closed_ores = set(rare_places) | {r['name'] for r in hold_rows if r['kind'] == 'ore'}
+    for g, row in seam_rows.items():
+        if g in bases:
+            raise SystemExit('STOP. %s is a floor item and an ore seam at once. Nothing was written.'
+                             % desc_of(g, canon))
+        scan.setdefault(g, SEAM + row['name'])
     found, parents = floor_scan(plugins, win, scan)
     hold_found = {g: v for g, v in found.items() if v[1].startswith(HOLD_ONLY)}
-    found = {g: v for g, v in found.items() if not v[1].startswith(HOLD_ONLY)}
+    seam_found = {g: v for g, v in found.items() if v[1].startswith(SEAM)}
+    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM))}
 
     def in_blocked_place(e):
         """Whether e stands in a cell or world a never-copied plugin wins."""
@@ -1764,7 +1901,40 @@ def build(data_dir, tables_dir=None):
                   for r in (policy.get('placeHolds') or {}).get('cells', [])}
     hold_place = ref_holds(plugins, win, hold_planned, hold_rooms)
     sources = quest_sources()
+
+    def seam_base(e):
+        src = plugins[e.pi]
+        return src.gid(struct.unpack('<I', dict(subrecords(src.data(e)))[b'NAME'])[0])
+
+    # The seams standing in each hold, by ore, which pick what a closed seam
+    # becomes (#7477).
+    seam_standing = collections.Counter()
+    for g, (e, kind) in list(seam_found.items()) + list(hold_found.items()):
+        row = seam_rows.get(seam_base(e))
+        if row and not e.flags & (DELETED | DISABLED):
+            seam_standing[(hold_place(e), row['name'])] += 1
+
+    def turned(g, e, what):
+        """(g, e, what, (ore name, base gid)) when the seam e becomes an
+        ordinary one, or None: when it is off already, or no vein of an
+        ordinary ore of its rank has its shape."""
+        if e.flags & DISABLED:
+            return None
+        b = seam_base(e)
+        row = seam_rows.get(b)
+        target = row and seam_target(row, seam_others.get(b) or {}, seam_ranks, seam_standing, hold_place(e),
+                                     closed_ores)
+        return (g, e, what, target) if target else None
+
+    def swapped_rows(swaps):
+        """The manifest's rows for turned seams: the placement, the ore it
+        was and the one it is now, with that vein's base."""
+        return [{'ref': desc_of(g, canon), 'was': seam_rows[seam_base(e)]['name'], 'is': name,
+                 'base': desc_of(base, canon)}
+                for g, e, _, (name, base) in sorted(swaps, key=lambda x: desc_of(x[0], canon))]
+
     hold_off, hold_left, hold_server = [], {'deleted': [], 'alreadyOff': []}, []
+    hold_swap = []
     hold_by_produce = {r['produce']: r for r in hold_rows}
     hold_count = {r['produce']: collections.Counter() for r in hold_rows}
     for g in sorted(hold_found, key=lambda g: (canon[g[0]].lower(), g[1])):
@@ -1786,7 +1956,61 @@ def build(data_dir, tables_dir=None):
                              % (row['name'], desc_of(g, canon), where or 'no hold', row['holdEdid'],
                                 ' or '.join(SOURCE_TABLES)))
         hold_count[row['produce']]['outside'] += 1
-        sort_off(g, e, row['name'], hold_off, hold_left, hold_server)
+        if row['kind'] != 'ore':
+            sort_off(g, e, row['name'], hold_off, hold_left, hold_server)
+            continue
+        # An ore seam outside its hold is the same vein of an ordinary ore
+        # (#7477), not a seam switched off, so the mine it stands in keeps
+        # its ore; it is switched off only when there is no such vein.
+        closing = []
+        sort_off(g, e, row['name'], closing, hold_left, hold_server)
+        for g2, e2, what in closing:
+            swap = turned(g2, e2, what)
+            if swap:
+                hold_swap.append(swap)
+            else:
+                hold_off.append((g2, e2, what))
+
+    # 10b. The rare seams outside their one place (#1380, #7477). mineRare
+    # answers "This place is shut." at every one of them, so a mine full of
+    # them, as Redbelly Mine is, had no ore anybody could take. Each is the
+    # same vein of an ordinary ore instead; one with no such vein, one a
+    # quest or trade table draws from, and one this plugin cannot copy stay
+    # as they are, shut.
+    rare_swap = []
+    rare_left = collections.Counter()
+    for g in sorted(seam_found, key=lambda g: (canon[g[0]].lower(), g[1])):
+        e, kind = seam_found[g]
+        name = kind[len(SEAM):]
+        if name not in rare_places:
+            continue
+        src = plugins[e.pi]
+        cell = src.gid(e.ctx[1]) if e.ctx[1] is not None else None
+        if cell in rare_places[name]:
+            continue
+        if own_plugins.is_own(canon[g[0]]) or own_plugins.is_own(src.name):
+            rare_left['ours'] += 1
+            continue
+        if g in sources:
+            rare_left['quest or trade source'] += 1
+            continue
+        if src.name.lower() in blocked and not carries(b'REFR', g) and under(e, b'REFR', g) is None:
+            # A never-copied plugin's own seam: its record is not copied, and
+            # a shut seam is no reason to stop the build the way a floor item
+            # it cannot switch off is.
+            rare_left['in a place the plugin does not copy'] += 1
+            continue
+        closing, rows, server = [], {'deleted': [], 'alreadyOff': []}, []
+        sort_off(g, e, name, closing, rows, server)
+        rare_left['deleted'] += len(rows['deleted'])
+        rare_left['already off'] += len(rows['alreadyOff'])
+        rare_left['in a place the plugin does not copy'] += len(server)
+        for g2, e2, what in closing:
+            swap = turned(g2, e2, what)
+            if swap:
+                rare_swap.append(swap)
+            else:
+                rare_left['no ordinary vein of its shape' if not e2.flags & DISABLED else 'already off'] += 1
     # A reference whose enable parent is a floor item would go out with it, or
     # come on as it goes (the opposite flag). Neither is decided by this. Only
     # a floor item's followers count: a cut actor's go out with it, as they
@@ -1839,9 +2063,12 @@ def build(data_dir, tables_dir=None):
     # plugin copies from other authors (#2791), counted by who wins each.
     had = set(cells)
     floor_cells = {stand(e) for _, e, _ in floor} - had
-    # And the ones only the hold-only plants and ores need (#3150).
+    # And the ones only the hold-only plants and ores need (#3150), and the
+    # seams turned to an ordinary ore (#7477).
     had = set(cells)
     hold_only_cells = {stand(e) for _, e, _ in hold_off} - had
+    had = set(cells)
+    seam_cells = {stand(e) for _, e, _, _ in hold_swap + rare_swap} - had
 
     # 5. The places given a hold (#2551). A room given a location is copied
     # like any other cell, with nothing placed under it unless an actor here
@@ -1851,6 +2078,7 @@ def build(data_dir, tables_dir=None):
         cells[g] = e
     floor_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
+    seam_cells -= set(hold_cells)
 
     # 5. The re-costed smith recipes (#613).
     with open(RECOST, encoding='utf-8') as f:
@@ -1999,6 +2227,26 @@ def build(data_dir, tables_dir=None):
                                  % what)
             flags = (e.flags & ~(COMPRESSED | DELETED)) | DISABLED
             out['refr'].append((rn.one(src, e.fid, what), flags, pack_subrecords(keep), e))
+        # A seam turned to an ordinary ore (#7477): the same placement, with
+        # the other ore's vein as its base. Its place, its scale, its location
+        # and its enable parent are its own; nothing else of it is copied,
+        # since the vein's base carries what the server works.
+        for g, e, kind, (_, base) in hold_swap + rare_swap:
+            src = plugins[e.pi]
+            what = '%s REFR 0x%08X' % (src.name, e.fid)
+            keep = []
+            for t, b in subrecords(src.data(e)):
+                if t == b'NAME':
+                    keep.append((t, struct.pack('<I', rn.gid(base))))
+                elif t in (b'XLCN', b'XESP'):
+                    keep.append((t, struct.pack('<I', rn.one(src, struct.unpack_from('<I', b, 0)[0], what)) + b[4:]))
+                elif t in (b'EDID', b'XSCL', b'DATA'):
+                    keep.append((t, b))
+            if b'NAME' not in [t for t, _ in keep] or b'DATA' not in [t for t, _ in keep]:
+                raise SystemExit('STOP. %s does not have its base and its position. Nothing was written.'
+                                 % what)
+            out['refr'].append((rn.one(src, e.fid, what), e.flags & ~(COMPRESSED | DELETED), pack_subrecords(keep),
+                                e))
         for g, e in cells.items():
             src = plugins[e.pi]
             what = '%s CELL 0x%08X' % (src.name, e.fid)
@@ -2200,9 +2448,21 @@ def build(data_dir, tables_dir=None):
             'deleted': sorted(hold_left['deleted']),
             'alreadyOff': sorted(hold_left['alreadyOff']),
             'heldByServer': sorted(desc_of(g, canon) for g, _ in hold_server),
+            'swapped': swapped_rows(hold_swap),
             'cellsAdded': len(hold_only_cells),
         }
         manifest['counts']['holdOnlyOff'] = len(hold_off)
+        manifest['counts']['holdOnlySwapped'] = len(hold_swap)
+    # The rare seams outside their one place (#1380), each turned to an
+    # ordinary ore, and how many stay shut and why (#7477).
+    manifest['onePlace'] = {
+        'issue': 7477,
+        'places': {name: sorted(desc_of(c, canon) for c in cs) for name, cs in sorted(rare_places.items())},
+        'swapped': swapped_rows(rare_swap),
+        'left': dict(sorted(rare_left.items())),
+        'seamCellsAdded': len(seam_cells),
+    }
+    manifest['counts']['onePlaceSwapped'] = len(rare_swap)
     # The recipe each machine builds the plugin from (#2791): its bytes, how
     # many plugins and string tables it reads, and how much of the plugin
     # it writes as Thornswood's own (headers, renumbered form ids, the
@@ -3006,6 +3266,20 @@ def verify(data_dir, plugin_bytes, manifest):
     if hold_here != len((manifest.get('holdOnly') or {}).get('off') or []):
         fails.append('%d hold-only plants and ores are off by this plugin, and the manifest says %d'
                      % (hold_here, len((manifest.get('holdOnly') or {}).get('off') or [])))
+    # Every seam the manifest turns to an ordinary ore (#7477) wins here,
+    # standing, with that ore's vein as its base, and the vein is one of
+    # game/data/ores.json that gives that ore.
+    with open(ORES, encoding='utf-8') as f:
+        seam_rows = {ref_key(b): r for b, r in json.load(f)['ores'].items()}
+    for row in ((manifest.get('holdOnly') or {}).get('swapped') or []) + \
+            ((manifest.get('onePlace') or {}).get('swapped') or []):
+        e = win.get((b'REFR', ref_key(row['ref'])))
+        if e is None or e.pi != last.index or e.flags & (DELETED | DISABLED):
+            fails.append('the seam %s is not standing in this plugin' % row['ref'])
+            continue
+        b = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
+        if b != ref_key(row['base']) or (seam_rows.get(b) or {}).get('name') != row['is']:
+            fails.append('the seam %s is not the %s vein %s here' % (row['ref'], row['is'], row['base']))
     for g, (e, p) in parents.items():
         if p in mine:
             fails.append('%s has the floor item or hold-only placement %s as its enable parent'
@@ -3106,6 +3380,15 @@ def main():
         print('  %d hold-only plants and ores off; left as they are: %d deleted by a plugin, %d already off; '
               '%d held off by the server; %d cells copied only for them'
               % (len(ho['off']), len(ho['deleted']), len(ho['alreadyOff']), len(ho['heldByServer']), ho['cellsAdded']))
+    if ho:
+        print('  %d hold-only ore seams turned to an ordinary ore outside their hold (#7477)'
+              % len(ho.get('swapped') or []))
+    op = manifest.get('onePlace')
+    if op:
+        print('  %d rare seams turned to an ordinary ore outside their one place (#7477); left shut: %s; '
+              '%d cells copied only for the turned seams'
+              % (len(op['swapped']), ', '.join('%d %s' % (n, k) for k, n in op['left'].items()) or 'none',
+                 op['seamCellsAdded']))
     print('  %d cells copied only for the floor items, by the plugin that wins each:' % fl['cellsAdded'])
     for name, n in sorted(fl['cellsAddedByWinner'].items(), key=lambda x: -x[1]):
         print('    %6d  %s%s' % (n, name, '' if name.lower() in committed else
