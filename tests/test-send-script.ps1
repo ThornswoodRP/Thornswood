@@ -98,7 +98,7 @@ function global:ssh {
     $cmd = $a[-1]
     $in = @($input)
     $temp = 'C:/Windows/Temp/'
-    $m = [regex]::Match($cmd, '^pwsh -NoProfile (-ExecutionPolicy Bypass )?-EncodedCommand ([A-Za-z0-9+/=]+)$')
+    $m = [regex]::Match($cmd, '^pwsh -NoProfile (-ExecutionPolicy Bypass )?-EncodedCommand ([A-Za-z0-9+/=]+) -OutputFormat Text$')
     $said = ''
     if ($m.Success) { $said = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($m.Groups[2].Value)) }
     $r = [regex]::Match($said, '^\$ThornswoodRunFile = ''(C:\\Windows\\Temp\\(thornswood-remote-[0-9a-f]{32}\.ps1))''')
@@ -174,7 +174,7 @@ function Reset { $global:TsSs.Calls.Clear(); $global:TsSs.RunThrows = $false; $g
 function Left { return @(Get-ChildItem -LiteralPath $far -File).Count }
 # The runner a long script runs under: short, on the command line, the same
 # every run but for its copy's name, and the script itself never in it.
-$runnerShape = '^pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand [A-Za-z0-9+/=]+$'
+$runnerShape = '^pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand [A-Za-z0-9+/=]+ -OutputFormat Text$'
 $copyShape = '^tester@box\.invalid:C:/Windows/Temp/thornswood-remote-[0-9a-f]{32}\.ps1$'
 function Runner-Shape($call) { return $call.Said.Replace(('C:\Windows\Temp\' + $call.Copy), 'COPY') }
 
