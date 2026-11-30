@@ -70,7 +70,7 @@ def blocks_of(b):
     o = b.index(b'\n') + 1
     version, _endian, user, count, bsver = struct.unpack_from('<IBIII', b, o)
     if version != 0x14020007 or user != 12 or bsver not in (83, 100):
-        raise ValueError('not a Skyrim nif (20.2.0.7, user 12, stream 83 or 100)')
+        raise ValueError('not a Skyrim nif (file version 0x14020007, user 12, stream 83 or 100)')
     o += 17
     for _ in range(3):                                  # author, process, export
         o += 1 + b[o]
