@@ -75,6 +75,14 @@
   */
   var DOOR_LINE_PROPERTY = 'thornswoodDoorLine';
 
+  /*
+    THE LINE AT A CHEST (#7471), the same way: the server writes what the
+    lock key will do at the container somebody is looking at, Claim this
+    chest or nothing, and their client draws it while that container is
+    under the crosshair. Visible to its owner only. See STORAGE below.
+  */
+  var STORAGE_LINE_PROPERTY = 'thornswoodStorageLine';
+
   function ready() {
     try {
       mp.makeProperty(DOOR_PROPERTY, {
@@ -105,6 +113,12 @@
       mp.makeProperty(DOOR_LINE_PROPERTY, {
         isVisibleByOwner: true, isVisibleByNeighbors: false,
         updateOwner: doorLineScript(), updateNeighbor: ''
+      });
+    } catch (e) { }
+    try {
+      mp.makeProperty(STORAGE_LINE_PROPERTY, {
+        isVisibleByOwner: true, isVisibleByNeighbors: false,
+        updateOwner: storageLineScript(), updateNeighbor: ''
       });
     } catch (e) { }
   }
@@ -312,7 +326,7 @@
       var text = JSON.stringify({ claims: claims, arrears: arrears,
         funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
-        owing: owing }, null, 1);
+        owing: owing, storage: storage }, null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
         var file = registerPath();
@@ -338,6 +352,8 @@
   var debits = loadDebits();
   // And what is owed into a pack (#4258), for the same reason.
   var owing = loadOwing();
+  // And the storage people claimed (#7471), for the same reason.
+  var storage = loadStorage();
 
   function loadDeedCut() {
     var saved = registerRead.doc && registerRead.doc.deedCut;
@@ -3312,6 +3328,9 @@
         at = mp.get(id, 'pos');
       } catch (e) { continue; }
       if (its !== cell || !at || !kindIsContainer(base)) { continue; }
+      // Storage somebody else claimed in this building is theirs, not the bench's (#7471).
+      var claimedBy = storageHolder(containerDesc(id));
+      if (claimedBy && claimedBy.by !== pid) { continue; }
       var dx = at[0] - pos[0], dy = at[1] - pos[1], dz = at[2] - pos[2];
       found.push({ id: id, d: dx * dx + dy * dy + dz * dz });
     }
@@ -9089,6 +9108,17 @@
     if (word === '/sleephere') { return sleepHere(parts, actorId, profileId, toProfile); }
     // Keep it up and Mend on the property page of K (#4564). See upkeep.
     if (word === '/upkeep') { return upkeepCmd(parts, actorId, profileId, toProfile); }
+    // Storage (#7471): the line at a container, and the lock key claiming it. See STORAGE.
+    if (word === '/storagelook') { return storageLine(actorId, profileId, parts && parts[1]); }
+    if (word === '/storage') {
+      if (String((parts && parts[1]) || '').toLowerCase() === 'claim') {
+        storageClaim(actorId, profileId, toProfile, parts[2]);
+        return storageLine(actorId, profileId, parts[2]);
+      }
+      return giveUpCmd(['/giveup', 'storage'].concat((parts || []).slice(2)), actorId, profileId, toProfile);
+    }
+    // Give it up on the property page of K (#7471): a building, a farm or storage. See GIVING A CLAIM UP.
+    if (word === '/giveup') { return giveUpCmd(parts, actorId, profileId, toProfile); }
     if (word === '/notice') { return post(parts, actorId, profileId, toProfile, false); }
     if (word === '/job') {
       // Pay the reward sends /job done <n> (#2554); a reward is a number, so the two never meet.
@@ -9314,6 +9344,438 @@
     redrawPanel(actorId);
     var them = pid ? onlineActorOf(pid) : 0;
     if (them && them !== actorId) { redrawPanel(them); }
+  }
+
+  /*
+    ------------------------------------------------------------- STORAGE
+
+    A CHEST OF YOUR OWN, CLAIMED AT THE CHEST (#7471). Patrick, 28 Nov,
+    in #test-findings: "We need to add a feature to claim storages, for
+    people to unclaim storage, properties, and farms, staff to be able to
+    unclaim people's storages properties and farms".
+
+    Storage is a container the world already has: a chest, a barrel, a
+    sack, a wardrobe. Look at one and the lock key's line says Claim this
+    as your storage when it may be claimed, and the key claims it, with
+    nothing typed. From then on only its holder opens it: the server
+    refuses the press for anybody else (storageOpened, from onActivate),
+    and a bench in the building that holds it does not draw from it for
+    anybody but its holder (stockFor). Nothing in it moves when it is
+    claimed or given up.
+
+    What may be claimed, and why each of the others may not:
+      - a container placed by the plugins. One the server set down (a
+        piece of furniture, a board's drop box) has no plugin record to
+        keep a claim on, and furniture is the building's;
+      - outside a dungeon, a cave or a sewer, whose chests fill again from
+        the place's tier for whoever comes next (the dungeon loot block);
+      - not a trade ship's or a cart stop's crate, which opens its panel;
+      - not in a building somebody holds: what is inside a held building
+        is its holder's already (#6883), and the holder's own chests need
+        no claim of their own.
+
+    A character claims one storage of their own, the way they claim one
+    property (#6894), and it lapses on the same clock: 14 real days after
+    the holder last opened it. The register is the property register's
+    storage, keyed by the container's form by plugin (#6245), and each row
+    is whose it is, the name they claimed it under, when, when they last
+    opened it, its cell and the words it is called by.
+
+    GIVING ONE UP is Give it up on its card on the property page of K, for
+    storage, a building and a farm alike, and it asks twice. Staff end any
+    of them with /unclaim (the staff block), and every one is a line in the
+    staff log.
+  */
+  var STORAGE_PER_CHARACTER = 1;
+  var STORAGE_REACH = 400;   // the same reach as a door for the mold key: standing at it
+
+  function loadStorage() {
+    var out = {};
+    var raw = registerRead.doc && registerRead.doc.storage;
+    if (!raw || typeof raw !== 'object') { return out; }
+    var kept = 0, dropped = 0;
+    for (var k in raw) {
+      if (!Object.prototype.hasOwnProperty.call(raw, k) || k === '__proto__') { continue; }
+      var c = raw[k];
+      var by = c && typeof c === 'object' ? (Number(c.by) || 0) : 0;
+      var at = by ? (Number(c.at) || 0) : 0;
+      // Only a container by its plugin: a server's own id has no colon (#6245).
+      if (!by || !at || !/^[0-9a-f]{1,8}:.+$/i.test(k)) { dropped++; continue; }
+      out[k] = { by: by, name: String(c.name || 'somebody'), at: at, touched: Number(c.touched) || at,
+                 cell: String(c.cell || ''), label: String(c.label || 'Storage') };
+      kept++;
+    }
+    if (dropped) { plog('dropped', dropped, 'storage row(s) that were not claims'); }
+    if (kept) { plog('read', kept, 'storage claim(s)'); }
+    return out;
+  }
+
+  /*
+    Who holds this storage, or null. The lapse is answered here, the way
+    holderOf answers a building's: reading it is what drops it.
+  */
+  function storageHolder(desc) {
+    desc = String(desc || '');
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return null; }
+    var c = storage[desc];
+    var days = lapseDays();
+    if (days > 0 && (Date.now() - c.touched) > days * 86400000) {
+      delete storage[desc];
+      save();
+      plog('the storage', c.label, 'held by', c.name, 'lapsed after', days, 'days with nobody opening it');
+      return null;
+    }
+    return c;
+  }
+
+  /* The storage this person holds, by its form by plugin. */
+  function storageHeldBy(profileId) {
+    var out = [];
+    if (!profileId) { return out; }
+    for (var d in storage) {
+      if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
+      var c = storageHolder(d);
+      if (c && c.by === profileId) { out.push(d); }
+    }
+    return out;
+  }
+
+  /* Its rows for the property page of K: the words, the days it has left, and the form to give it up by. */
+  function storageOf(profileId) {
+    var days = lapseDays();
+    return storageHeldBy(profileId).map(function (d) {
+      var c = storage[d];
+      var left = days > 0 ? days * 86400000 - (Date.now() - c.touched) : 0;
+      return { s: d, name: c.label, days: Math.max(0, Math.ceil(left / 86400000)) };
+    });
+  }
+
+  /* A container by its plugin (#6245), or '' when the engine has no descriptor for it. */
+  function containerDesc(id) {
+    var n = Number(id) >>> 0;
+    if (!n) { return ''; }
+    try { return String(mp.getDescFromId(n) || ''); } catch (e) { return ''; }
+  }
+
+  /* What a container's place is called, for its storage's words. */
+  function storagePlace(cell) {
+    if (cell && Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return placeOf(cell); }
+    var named = '';
+    var f = g.__thornswoodPlaceName;
+    try { named = typeof f === 'function' ? String(f(cell) || '') : ''; } catch (e) { named = ''; }
+    return named || 'the open';
+  }
+
+  /*
+    The container this press or look is about, and whether it may be
+    claimed: { desc, cell, why }, why '' when it may, or null when it is
+    not a container at all.
+  */
+  function storageAt(refrId, profileId) {
+    var id = Number(refrId) >>> 0;
+    if (!id) { return null; }
+    var base = '';
+    try { base = String(mp.get(id, 'baseDesc') || ''); } catch (e) { return null; }
+    if (!base || typeof kindIsContainer !== 'function' || !kindIsContainer(base)) { return null; }
+    var desc = '', cell = '';
+    try {
+      desc = String(mp.getDescFromId(id) || '');
+      cell = String(mp.get(id, 'worldOrCellDesc') || '');
+    } catch (e) { return null; }
+    var out = { desc: desc, cell: cell, why: '' };
+    if (id >= 0xff000000 || desc.indexOf(':') < 0) {
+      out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
+      return out;
+    }
+    var loot = g.__thornswoodDungeonLoot;
+    var tier = 0;
+    try { tier = (loot && typeof loot.tierOf === 'function') ? (Number(loot.tierOf(cell)) || 0) : 0; } catch (e) { tier = 0; }
+    if (tier > 0) {
+      out.why = 'A chest in a dungeon fills again for whoever comes next, so it is nobody\'s storage.';
+      return out;
+    }
+    var crates = [g.__thornswoodTradeShips, g.__thornswoodTradeCarts];
+    for (var i = 0; i < crates.length; i++) {
+      var isCrate = false;
+      try { isCrate = !!(crates[i] && typeof crates[i].isCrate === 'function' && crates[i].isCrate(desc)); } catch (e) { isCrate = false; }
+      if (isCrate) {
+        out.why = 'This crate is where goods are loaded, so it is nobody\'s storage.';
+        return out;
+      }
+    }
+    var house = cell && Object.prototype.hasOwnProperty.call(claims, cell) ? holderOf(cell) : null;
+    if (house) {
+      out.why = house.by === profileId
+        ? 'This is in ' + nameOf(cell) + ', which you hold, so what is in it is yours already.'
+        : 'This is in ' + nameOf(cell) + ', which somebody holds, so it is theirs.';
+    }
+    return out;
+  }
+
+  /*
+    THE LINE AT A CHEST. The front plugin sends /storagelook and the id of
+    the container under the crosshair on the second look at it, the way it
+    asks about a crop and a door, and this writes the answer for that
+    person alone:
+
+      ref  the container, by its plugin (#6245), so a line never shows at another
+      t    what it is: your storage, somebody's, or why it is nobody's
+      x    'Claim this as your storage' when the lock key would claim it,
+           with 'and give up <yours>' never: one is given up on K first
+
+    A container out of reach, or not a container, writes a line with no
+    words, which takes it down. The rules stay in storageClaim, which the
+    key reaches; this only says whether it would go through.
+  */
+  var storageLineStamp = 0;
+
+  function storageLine(actorId, profileId, raw) {
+    raw = String(raw || '').toLowerCase();
+    var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
+    storageLineStamp = Math.max(storageLineStamp + 1, Date.now());
+    var line = { at: storageLineStamp, ref: refrId ? containerDesc(refrId) : '', t: '', x: '' };
+    var at = refrId ? storageAt(refrId, profileId) : null;
+    var far = at ? distanceTo(actorId, refrId) : -1;
+    if (at && far >= 0 && far <= STORAGE_REACH) {
+      var held = at.why ? null : storageHolder(at.desc);
+      if (at.why) {
+        // Only a reason worth reading: an ordinary chest in somebody's house says nothing.
+        line.t = '';
+      } else if (held && held.by === profileId) {
+        line.t = 'Your storage. Only you open it, and it stays yours while you keep opening it.';
+      } else if (held) {
+        line.t = 'Claimed storage. Only whoever claimed it opens it.';
+      } else if (profileId) {
+        var mine = storageHeldBy(profileId);
+        if (mine.length >= STORAGE_PER_CHARACTER) {
+          line.t = 'You hold ' + storage[mine[0]].label + ' already. Give it up on the property page of K to claim this one.';
+        } else {
+          line.x = 'Claim this as your storage';
+        }
+      }
+    }
+    try {
+      mp.set(actorId, STORAGE_LINE_PROPERTY, line);
+    } catch (e) {
+      plog('could not write the storage line for', actorId.toString(16) + ':', e);
+    }
+    return true;
+  }
+
+  /* The client half: the line where the front plugin reads it, on its own clock from a new stamp. */
+  function storageLineScript() {
+    return [
+      '(function(){',
+      '  try {',
+      '    var v = ctx.value;',
+      '    if (!v || typeof v !== "object") { return; }',
+      '    var was = globalThis.thornswoodStorageLine;',
+      '    if (was && was.stamp === v.at) { return; }',
+      // The container comes by plugin (#6245); the front plugin compares hex.
+      '    var hexOf = ' + clientHexOfDesc() + ';',
+      '    globalThis.thornswoodStorageLine = { stamp: v.at, seen: Date.now(),',
+      '      hex: hexOf(ctx.sp, v.ref), t: String(v.t || ""), x: String(v.x || "") };',
+      '  } catch (e) { }',
+      '})();'
+    ].join('\n');
+  }
+
+  /*
+    The lock key at a container: /storage claim <id>. Everything is checked
+    again: a container, standing at it, one that may be claimed, nobody's,
+    and this character holding none.
+  */
+  function storageClaim(actorId, profileId, toProfile, raw) {
+    raw = String(raw || '').toLowerCase();
+    var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
+    var at = refrId ? storageAt(refrId, profileId) : null;
+    if (!at) { toProfile(profileId, 'Look at the chest you mean to claim and press the key again.'); return true; }
+    var far = distanceTo(actorId, refrId);
+    if (far < 0 || far > STORAGE_REACH) {
+      toProfile(profileId, 'Stand at the chest you mean to claim.');
+      return true;
+    }
+    if (at.why) { toProfile(profileId, at.why); return true; }
+    if (!profileId) {
+      toProfile(profileId, 'The server cannot tell who you are right now. Give it a moment and try again.');
+      return true;
+    }
+    var held = storageHolder(at.desc);
+    if (held) {
+      toProfile(profileId, held.by === profileId ? 'This is your storage already.'
+                                                 : 'Somebody has claimed this already, and only they open it.');
+      return true;
+    }
+    var mine = storageHeldBy(profileId);
+    if (mine.length >= STORAGE_PER_CHARACTER) {
+      toProfile(profileId, 'You hold ' + storage[mine[0]].label + ' already, and a character claims one storage ' +
+                'of their own. Give it up on the property page of K first.');
+      return true;
+    }
+    var now = Date.now();
+    var who = personName(actorId);
+    storage[at.desc] = { by: profileId, name: who, at: now, touched: now, cell: at.cell,
+                         label: 'Storage in ' + storagePlace(at.cell) };
+    if (!save()) {
+      delete storage[at.desc];
+      toProfile(profileId, 'The register could not save your claim, so nothing changed. Ask staff to check it.');
+      return true;
+    }
+    plog(who, 'claimed', storage[at.desc].label, '(' + at.desc + ')');
+    toProfile(profileId, 'You claim this as your storage. Only you open it now, and what is in it stays as it is. ' +
+              'It stays yours while you keep opening it, and goes back after ' + lapseDays() +
+              ' days with nobody opening it.');
+    redrawPanel(actorId);
+    return true;
+  }
+
+  /*
+    A press on a container, from onActivate: '' to let it open, or the
+    line that says why it does not. The holder opening it is what keeps it,
+    the way opening a front door keeps a house.
+  */
+  function storageOpened(actorId, refrId) {
+    var desc = containerDesc(refrId);
+    var c = desc ? storageHolder(desc) : null;
+    if (!c) { return ''; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+    if (pid && c.by === pid) {
+      c.touched = Date.now();
+      save();
+      return '';
+    }
+    return 'Somebody has claimed this as their storage, and only they open it.';
+  }
+
+  /*
+    GIVING A CLAIM UP (#7471): Give it up on the property page of K, which
+    asks twice and sends /giveup property <building>, /giveup farm or
+    /giveup storage <container>. Only what this character holds is theirs
+    to give up, wherever they stand.
+
+    A building given up ends the way an eviction ends it: its deed, master
+    key and mold stop working for it, its doors unlock, what is inside
+    stays, and rent owed on it stays owed (#3950). A farm is the farming
+    block's own claim. Storage given up opens for anybody again, with what
+    is in it left in it.
+  */
+  function giveUpCmd(parts, actorId, profileId, toProfile) {
+    var what = String((parts && parts[1]) || '').toLowerCase();
+    var rest = (parts && parts.length > 2) ? parts.slice(2).join(' ') : '';
+    if (!profileId) {
+      toProfile(profileId, 'The server cannot tell who you are right now. Give it a moment and try again.');
+      return true;
+    }
+    var said = '';
+    if (what === 'property') { said = endBuilding(rest, profileId).line; }
+    else if (what === 'storage') { said = endStorage(rest, profileId).line; }
+    else if (what === 'farm') { said = endFarm(profileId).line; }
+    else { said = 'Give it up on the card of what you hold, on the property page of K.'; }
+    toProfile(profileId, said);
+    redrawPanel(actorId);
+    return true;
+  }
+
+  /*
+    The three endings, each for one profile's own claim: { ended, line }.
+    The staff command reaches the same ones (unclaimFor), so a claim ended
+    by staff ends the same way as one given up.
+  */
+  function endBuilding(building, profileId, byStaff) {
+    building = String(building || '');
+    var held = building ? holderOf(building) : null;
+    if (!held || held.by !== profileId) {
+      return { ended: false, line: 'You do not hold ' + (building ? nameOf(building) : 'that') + ', so there is nothing to give up.' };
+    }
+    var debts = Object.prototype.hasOwnProperty.call(arrears, building) ? JSON.stringify(arrears[building]) : null;
+    keepOwed(building, held, Date.now());
+    delete claims[building];
+    if (!save()) {
+      claims[building] = held;
+      if (debts === null) { delete arrears[building]; } else { arrears[building] = JSON.parse(debts); }
+      return { ended: false, line: 'The register could not be written, so ' + nameOf(building) + ' is still held. Ask staff to check it.' };
+    }
+    pushAll();
+    plog(held.name, byStaff ? 'had their claim on' : 'gave up', nameOf(building), byStaff ? 'ended by staff' : '');
+    return { ended: true, name: placeOf(building),
+             line: (byStaff ? 'Staff ended your claim on ' : 'You give up ') + placeOf(building) +
+                   '. Nobody holds it now, so its doors are unlocked and its deed, master key and mold no longer work for it. ' +
+                   'What is inside stays inside' + (held.rent ? ', and rent you owed on it stays owed.' : '.') };
+  }
+
+  function endStorage(desc, profileId, byStaff) {
+    desc = String(desc || '');
+    var c = desc ? storageHolder(desc) : null;
+    if (!c || c.by !== profileId) {
+      return { ended: false, line: 'That is not your storage, so there is nothing to give up.' };
+    }
+    delete storage[desc];
+    if (!save()) {
+      storage[desc] = c;
+      return { ended: false, line: 'The register could not be written, so ' + c.label + ' is still yours. Ask staff to check it.' };
+    }
+    plog(c.name, byStaff ? 'had their storage ended by staff:' : 'gave up', c.label, '(' + desc + ')');
+    return { ended: true, name: c.label,
+             line: (byStaff ? 'Staff ended your claim on ' : 'You give up ') + c.label +
+                   '. Anybody can open it now, and what is in it stays in it.' };
+  }
+
+  function endFarm(profileId, byStaff) {
+    var F = g.__thornswoodFarming;
+    if (!F || typeof F.giveUp !== 'function') {
+      return { ended: false, line: 'Farming is not running on this server right now. Say so in the dev channel.' };
+    }
+    var r = F.giveUp(profileId);
+    if (!r.had) { return { ended: false, line: 'You hold no farm, so there is nothing to give up.' }; }
+    if (!r.saved) { return { ended: false, line: 'The farm claims could not be written, so your farm is still yours. Ask staff to check it.' }; }
+    return { ended: true, name: 'a farm',
+             line: (byStaff ? 'Staff ended your claim on your farm.' : 'You give up your farm.') +
+                   ' The ground is anybody\'s to claim now, and what is growing on it stays in the ground.' };
+  }
+
+  /*
+    What a profile holds, and staff ending it (#7471): the staff block's
+    /unclaim. kind '' lists it; property, farm, storage or all ends that
+    part, each the way giving it up ends it, and says so to them when they
+    are in the world. The staff block checks the staff roles, the proof
+    and the pass, and writes the staff log.
+  */
+  function unclaimFor(profileId, kind) {
+    var pid = Number(profileId) || 0;
+    var held = [];
+    var buildings = [];
+    for (var b in claims) {
+      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      var h = holderOf(b);
+      if (h && h.by === pid) { buildings.push(b); held.push(placeOf(b)); }
+    }
+    var F = g.__thornswoodFarming;
+    var farm = (F && typeof F.farmOf === 'function') ? F.farmOf(pid) : null;
+    if (farm) { held.push('a farm'); }
+    var stores = storageHeldBy(pid);
+    for (var s = 0; s < stores.length; s++) { held.push(storage[stores[s]].label); }
+    kind = String(kind || '').toLowerCase();
+    var out = { held: held, ended: [], failed: [] };
+    if (!kind) { return out; }
+    var tell = function (r) {
+      if (r.ended) {
+        out.ended.push(r.name);
+        var them = onlineActorOf(pid);
+        var t = g.__thornswoodToProfile;
+        if (them && typeof t === 'function') { try { t(pid, r.line); } catch (e) { } }
+      } else { out.failed.push(r.line); }
+    };
+    if (kind === 'property' || kind === 'all') {
+      for (var i = 0; i < buildings.length; i++) { tell(endBuilding(buildings[i], pid, true)); }
+    }
+    if ((kind === 'farm' || kind === 'all') && farm) { tell(endFarm(pid, true)); }
+    if (kind === 'storage' || kind === 'all') {
+      for (var j = 0; j < stores.length; j++) { tell(endStorage(stores[j], pid, true)); }
+    }
+    var them2 = onlineActorOf(pid);
+    if (them2) { redrawPanel(them2); }
+    return out;
   }
 
   /*
@@ -9628,7 +10090,7 @@
     var mine = function (pid) { var n = Number(pid) || 0; return n > 0 && who.profile(n); };
     var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
-              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0 };
+              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0 };
     var reg = false, lawChanged = false, beds = false;
     var b;
     for (b in claims) {
@@ -9721,6 +10183,10 @@
     for (var op in owing) {
       if (has(owing, op) && mine(op)) { c.owing += owing[op].length; delete owing[op]; reg = true; }
     }
+    // Storage they claimed (#7471) opens for anybody, with what is in it left in it.
+    for (var sd in storage) {
+      if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; c.storage++; reg = true; }
+    }
     var words = [];
     for (var wi = 0; wi < wordBook.list.length; wi++) {
       var wd = wordBook.list[wi];
@@ -9792,6 +10258,10 @@
     rentDue: rentDue, funds: function () { return funds; },
     // Weekly upkeep (#4564): what the property page of K shows of it.
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
+    // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
+    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
+    storageLine: storageLine, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
+    storage: function () { return storage; },
     // Rent still owed on a place by somebody who no longer holds it (#3893).
     arrears: function () { return arrears; },
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,

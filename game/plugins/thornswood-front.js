@@ -6085,6 +6085,7 @@
   const MOLD_RECIPE = 0x15496;   // COBJ ThornswoodRecipeKeyMold, the blank's recipe
   const MOLD_ITEM = 0x15495;     // MISC, the Key Mold itself
   const DOOR_TYPE = 29;          // a DOOR base, the same test the activate handler makes
+  const CONTAINER_TYPE = 28;     // a CONT base: a chest, a barrel, a sack, a wardrobe (#7471)
   let moldAt = 0;
   let moldBase = -1;       // -1 not asked yet, 0 not in this build, else the Key Mold's runtime id
   let moldDoor = '';       // the door the line is up for, its form id in hex
@@ -6543,6 +6544,12 @@
       if (busyMenuOpenNow()) { return null; }
       return { hex: hex, verb: water.x === 'trap' ? 'trap' : '', words: water.w, info: water.t };
     }
+    // Storage (#7471): the server's line for the container under the crosshair.
+    if (type === CONTAINER_TYPE) {
+      const st = storageLineNow(hex);
+      if (!st || (!st.x && !st.t) || busyMenuOpenNow()) { return null; }
+      return { hex: hex, verb: st.x ? 'storage claim' : '', words: st.x, info: st.t };
+    }
     if (!baseId || !forgeIdSet()[baseId]) { return null; }
     const mold = keyMoldNow();
     if (!mold) { return null; }
@@ -6606,7 +6613,57 @@
     const now = lockKeyNow();
     if (now && now.plot) { askPlot(now.hex); } else { plotLookHex = ''; }
     if (!now) { askDoor(doorLookedAt()); } else { doorLookHex = ''; }
+    askStorage(storageLookedAt());
     drawLock(now);
+  }
+
+  /*
+    STORAGE (#7471). Whether a container may be claimed, and whose it is,
+    is the server's, so a container that stays under the crosshair for a
+    second look sends /storagelook and its id, and again every
+    STORAGE_ASK_MS while it stays there, the way a door and a crop ask. The
+    server writes thornswoodStorageLine for this person alone (storageLine
+    in the property block): what it is, and Claim this as your storage when
+    the lock key would claim it, which sends /storage claim and the id. A
+    container swept past is never asked about.
+  */
+  const STORAGE_ASK_MS = 15000;
+  const STORAGE_LINE_MS = 30000;   // an answer older than this is not drawn
+  let storageLookHex = '';
+  let storageAskedFor = '';
+  let storageAskedAt = 0;
+
+  /** The server's line for this container, while it is new enough to draw. */
+  function storageLineNow(hex) {
+    let v = null;
+    try { v = globalThis.thornswoodStorageLine; } catch (e) { v = null; }
+    if (!v || typeof v !== 'object' || v.hex !== hex) { return null; }
+    if (Date.now() - (Number(v.seen) || 0) > STORAGE_LINE_MS) { return null; }
+    return v;
+  }
+
+  /** The container under the crosshair, in hex, or ''. */
+  function storageLookedAt() {
+    let ref = null;
+    try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
+    if (!ref) { return ''; }
+    try {
+      const b = ref.getBaseObject();
+      if (!b || b.getType() !== CONTAINER_TYPE) { return ''; }
+      return (ref.getFormID() >>> 0).toString(16);
+    } catch (e) { return ''; }
+  }
+
+  function askStorage(hex) {
+    if (!hex || anyClaim() || busyMenuOpenNow()) { storageLookHex = ''; return; }
+    if (hex !== storageLookHex) { storageLookHex = hex; return; }
+    const t = Date.now();
+    const v = storageLineNow(hex);
+    if (v && t - (Number(v.seen) || 0) < STORAGE_ASK_MS) { return; }
+    if (hex === storageAskedFor && t - storageAskedAt < STORAGE_ASK_MS) { return; }
+    storageAskedFor = hex;
+    storageAskedAt = t;
+    tellServer('/storagelook ' + hex);
   }
 
   /*

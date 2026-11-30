@@ -1861,6 +1861,27 @@
   }
 
   /*
+    A FARM GIVEN UP (#7471): Give it up on the farm's card on the property
+    page of K, or staff's /unclaim, both through the property block. The
+    ground is anybody's to claim again, as a lapsed claim's is, and a crop
+    sown on it stays on its plot, as it does at a lapse. Answers whether
+    there was one and whether the write took; one that did not take is put
+    back, so the farm is still theirs after a restart as it is now.
+  */
+  function giveUp(profileId) {
+    var key = String(Number(profileId) || '');
+    if (!key || key === '0' || !P.has(claims, key) || lapsed(key)) { return { had: false, saved: true }; }
+    var was = claims[key];
+    delete claims[key];
+    if (!saveClaims()) {
+      claims[key] = was;
+      return { had: true, saved: false };
+    }
+    flog('the farm', was.name, 'held in', was.cell, 'was given up');
+    return { had: true, saved: true };
+  }
+
+  /*
     A DELETED CHARACTER'S FARM, LET GO (#2351). Asked once, as this block
     loads, through __thornswoodRelease (the release of deleted characters,
     above), with the list Delete-Person.ps1 wrote: the farm
@@ -1885,7 +1906,7 @@
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('farms', release); }
 
   g.__thornswoodFarming = {
-    PROPERTY: PLOT_PROPERTY, release: release,
+    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp,
     // For answerFlora (#7472): this block sets what a crop looks like, so a
     // crop is never shown picked to the presser alone.
     ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },

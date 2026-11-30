@@ -179,6 +179,9 @@
       it falls due, asks once it may be met, missed while it is in
       disrepair, and mending while a minute of mending runs. Keep it up
       sends '/upkeep wood <b>' and Mend '/upkeep mend <b>'.
+      A storage row (#7471) has storage, s (the container by its plugin),
+      name and days. Give it up, on every row you hold, asks twice and
+      sends '/giveup property <b>', '/giveup farm' or '/giveup storage <s>'.
 
     body: { food, drink, rest, temp, foodBand, drinkBand, restBand, tempBand,
             resting, place, roof, night, fireAway, fireWorth, tempTarget,
@@ -2530,7 +2533,7 @@
     pRows.forEach(function (r) {
       var card = el('div', 'card' + (r.mine ? ' mine' : ' off'));
       var name = el('div', 'name', String(r.name || 'somewhere'));
-      name.appendChild(el('span', 'tag', r.farm ? 'farm' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed')))));
+      name.appendChild(el('span', 'tag', r.farm ? 'farm' : (r.storage ? 'storage' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed'))))));
       card.appendChild(name);
       // Rent you still owe on a place you no longer hold (#3893): the debt stayed yours.
       if (!r.mine && !r.keyed && r.owes) {
@@ -2543,6 +2546,16 @@
         card.appendChild(el('div', 'desc', 'The ground ' + (Number(r.reach) || 0) +
           ' out from the plot you claimed it at. Sowing or bringing something in keeps it; ' +
           'with nothing done on it, it goes back in ' + days + (days === 1 ? ' day.' : ' days.')));
+        drawGiveUp(card, '/giveup farm', 'your farm');
+        wrap.appendChild(card);
+        return;
+      }
+      // Storage you claimed at the chest (#7471): yours alone to open.
+      if (r.storage) {
+        var sDays = Number(r.days) || 0;
+        card.appendChild(el('div', 'desc', 'Only you open it. Opening it keeps it; with nobody opening it, ' +
+          'it goes back in ' + sDays + (sDays === 1 ? ' day.' : ' days.')));
+        drawGiveUp(card, '/giveup storage ' + String(r.s || ''), String(r.name || 'this storage'));
         wrap.appendChild(card);
         return;
       }
@@ -2562,9 +2575,24 @@
           (r.owes ? ' ' + owesLine(r.owes) : '')));
       if (r.mine) drawUpkeep(card, r);
       if (r.mine) drawGuests(card, r);
+      if (r.mine) drawGiveUp(card, '/giveup property ' + String(r.b || ''), String(r.name || 'this place'));
       wrap.appendChild(card);
     });
     elBody.appendChild(wrap);
+  }
+
+  /*
+    GIVE IT UP (#7471). Patrick, 28 Nov: people unclaim their storage,
+    property and farms. One button on the card of each thing you hold, and
+    it asks twice, the way Evict does, because a claim given up is anybody's
+    to take. It sends '/giveup property <b>', '/giveup farm' or
+    '/giveup storage <container>'; the server checks it is yours and draws
+    the page again.
+  */
+  function drawGiveUp(card, line, what) {
+    var row = el('div', 'guest');
+    row.appendChild(officeButton('Give it up', line, 'Press again to give up ' + what));
+    card.appendChild(row);
   }
 
   /* What you still owe on a place you no longer hold (#3893), and how it is paid. */
