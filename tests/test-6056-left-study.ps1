@@ -23,7 +23,7 @@ function Chain($id) {
     }
     $out
 }
-function Run([string]$label, [string]$file, [hashtable]$envs) {
+function Run([string]$label, [string]$file, [hashtable]$envs, [switch]$Keep) {
     while ($log.Count) { $x = $null; $null = $log.TryDequeue([ref]$x) }
     $before = @(Get-Process | ForEach-Object { $_.Id })
     $psi = [Diagnostics.ProcessStartInfo]::new((Get-Command pwsh).Source)
@@ -40,6 +40,11 @@ function Run([string]$label, [string]$file, [hashtable]$envs) {
     foreach ($q in $left) {
         Write-Host ('  still running: ' + $q.Name + ' [' + $q.Id + ']')
         foreach ($l in (Chain $q.Id)) { Write-Host ('     ' + $l) }
+        if ($Keep) {
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            while (-not $q.HasExited -and $sw.Elapsed.TotalSeconds -lt 300) { Start-Sleep -Milliseconds 250; $q.Refresh() }
+            Write-Host ('     ended by itself: ' + $q.HasExited + ' after ' + [int]$sw.Elapsed.TotalSeconds + ' s more')
+        }
         Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue
     }
     $names = @($log.ToArray() | Group-Object Name | Sort-Object Count -Descending | ForEach-Object { $_.Name + ' x' + $_.Count })
@@ -47,10 +52,20 @@ function Run([string]$label, [string]$file, [hashtable]$envs) {
 }
 $am = Join-Path $repo 'launcher\tests\test-app-manifest.ps1'
 $rc = Join-Path $repo 'scripts\tests\test-2157-reconfigure.ps1'
-Run 'app-manifest as is' $am @{}
-Run '2157 as is' $rc @{}
-Run 'app-manifest, MSBUILDDISABLENODEREUSE=1' $am @{ MSBUILDDISABLENODEREUSE = '1'; DOTNET_CLI_USE_MSBUILD_SERVER = '0'; UseSharedCompilation = 'false' }
-Run '2157, VSCMD_SKIP_SENDTELEMETRY=1' $rc @{ VSCMD_SKIP_SENDTELEMETRY = '1' }
+$am2 = Join-Path $repo 'launcher\tests\test-app-manifest-study.ps1'
+[IO.File]::WriteAllText($am2, [IO.File]::ReadAllText($am).Replace('msbuild $projPath -nologo', 'msbuild $projPath --disable-build-servers -nologo'))
+# How long the toolchain's vctip stays once the build that started it ended.
+Run '2157 as is, vctip left to end by itself' $rc @{} -Keep
+# The Visual Studio telemetry switch, the policy and both VSCommon keys.
+foreach ($k in 'HKLM:\SOFTWARE\Policies\Microsoft\VisualStudio\SQM', 'HKLM:\SOFTWARE\Microsoft\VSCommon\17.0\SQM', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\VSCommon\17.0\SQM', 'HKLM:\SOFTWARE\Microsoft\VSCommon\18.0\SQM', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\VSCommon\18.0\SQM') {
+    Write-Host ("before: $k OptIn=" + (Get-ItemProperty -LiteralPath $k -Name OptIn -ErrorAction SilentlyContinue).OptIn)
+}
+$null = New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\VisualStudio\SQM' -Force
+Set-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\VisualStudio\SQM' -Name OptIn -Value 0 -Type DWord
+Run '2157, policy OptIn 0 only' $rc @{}
+foreach ($v in '17.0', '18.0') { foreach ($w in 'SOFTWARE\Microsoft', 'SOFTWARE\WOW6432Node\Microsoft') { $k = "HKLM:\$w\VSCommon\$v\SQM"; $null = New-Item -Path $k -Force; Set-ItemProperty -LiteralPath $k -Name OptIn -Value 0 -Type DWord } }
+Run '2157, policy and VSCommon OptIn 0' $rc @{}
+Run 'app-manifest with the msbuild lines given --disable-build-servers, OptIn 0' $am2 @{}
 Unregister-Event -SourceIdentifier st6056 -ErrorAction SilentlyContinue
 Write-Host '1 passed, 0 failed'
 exit 0
