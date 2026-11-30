@@ -791,18 +791,39 @@ function Stop-RunnerHere([string]$root, [string[]]$names) {
 # 'Thornswood Runner' except in tests\test-runner-priority.ps1, which runs
 # these on scratch tasks of its own.
 $watcherLib = @'
+# Through the Task Scheduler's own interface (Schedule.Service), not
+# Get-ScheduledTask and Unregister-ScheduledTask. Those find tasks by walking
+# every task there is, and when another task is removed during the walk it
+# fails with "The system cannot find the file specified": the list came back
+# empty with -EA SilentlyContinue, and a watcher that was there was said not
+# to be (#7414, #7849). Listing the root folder and deleting by name walk
+# nothing; measured 30 Nov 2026 beside 12 workers making and removing tasks,
+# neither missed once. Every install before #1969 put its watcher in the root
+# folder. A list that fails throws, so it is never read as no watcher.
 function Get-RunnerWatchers([string]$prefix = 'Thornswood Runner') {
   $like = '^' + [regex]::Escape($prefix) + '( \d+)? Priority$'
-  @(Get-ScheduledTask -EA SilentlyContinue | Where-Object { $_.TaskName -match $like })
+  $svc = New-Object -ComObject Schedule.Service
+  $svc.Connect()
+  # 1 is TASK_ENUM_HIDDEN, so a hidden task is listed too.
+  @($svc.GetFolder('\').GetTasks(1) | Where-Object { $_.Name -match $like } |
+    ForEach-Object { [pscustomobject]@{ TaskName = [string]$_.Name; TaskPath = '\' } })
 }
 function Remove-RunnerWatchers([string]$prefix = 'Thornswood Runner') {
-  $found = @(Get-RunnerWatchers $prefix)
+  try { $found = @(Get-RunnerWatchers $prefix) }
+  catch { 'COULD NOT LIST the scheduled tasks to look for a priority watcher: ' + $_.Exception.Message; return }
   if (-not $found.Count) { 'no priority watcher task on this box'; return }
+  $svc = New-Object -ComObject Schedule.Service
+  $svc.Connect()
+  $folder = $svc.GetFolder('\')
   foreach ($w in $found) {
     try {
-      Unregister-ScheduledTask -TaskName $w.TaskName -TaskPath $w.TaskPath -Confirm:$false -ErrorAction Stop
+      $folder.DeleteTask($w.TaskName, 0)
       'took off the priority watcher task ' + $w.TaskName + ' (#1969)'
-    } catch { 'COULD NOT TAKE OFF the priority watcher task ' + $w.TaskName + ': ' + $_.Exception.Message }
+    } catch {
+      # HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND): gone since it was listed.
+      if ($_.Exception.HResult -eq -2147024894) { 'the priority watcher task ' + $w.TaskName + ' was already gone' }
+      else { 'COULD NOT TAKE OFF the priority watcher task ' + $w.TaskName + ': ' + $_.Exception.Message }
+    }
   }
 }
 '@
@@ -1135,7 +1156,8 @@ if (Test-Path '$Root') {
   `$wide = @(`$a.GetAccessRules(`$true, `$true, [Security.Principal.SecurityIdentifier]) | Where-Object { "`$(`$_.AccessControlType)" -eq 'Allow' -and @('S-1-5-32-545', 'S-1-1-0', 'S-1-5-11', 'S-1-3-0') -contains `$_.IdentityReference.Value })
   if (`$a.AreAccessRulesProtected -and -not `$wide.Count) { 'folder    locked: takes nothing from C:\' } else { 'folder    OPEN to every account on the box: -Lock locks it' }
 }
-`$old = @(Get-RunnerWatchers)
+`$old = @()
+try { `$old = @(Get-RunnerWatchers) } catch { 'priority  COULD NOT LIST the scheduled tasks to look for an old watcher: ' + `$_.Exception.Message }
 if (`$old.Count) { 'priority  OLD WATCHER TASK still here: ' + ((`$old | ForEach-Object { `$_.TaskName }) -join ', ') + '. -Lock takes it off' }
 else { 'priority  no watcher task; the service starts the runner at normal' }
 # The listener's own words on why GitHub has it online or not. Each
