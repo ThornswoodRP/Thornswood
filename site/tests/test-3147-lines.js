@@ -239,9 +239,12 @@ function copyTree(from, to) {
       env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1', THORNSWOOD_DOCS_LOCAL: '1',
                                             THORNSWOOD_CHAT_DIR: path.join(dir, 'chat') })
     });
-    child.stdout.on('data', function (d) { out += d; });
-    child.stderr.on('data', function (d) { out += d; });
-    child.on('exit', function () { exited = true; });
+    // heard() runs each time out grows or the site stops, so a wait on out
+    // sees what out sees, however late the pipe hands it over (#4154).
+    let heard = function () {};
+    child.stdout.on('data', function (d) { out += d; heard(); });
+    child.stderr.on('data', function (d) { out += d; heard(); });
+    child.on('exit', function () { exited = true; heard(); });
     // Until it says its port or stops, with no clock of this harness's own:
     // a copy slow to start on a busy Windows share is the machine, not the
     // site, and the harness clock stops one that never speaks (#5831, #5882).
@@ -269,9 +272,8 @@ function copyTree(from, to) {
     // itself, or the site stopping, with no clock of its own, as above.
     const why = /could not read data\/site\/lines\.md/;
     await new Promise(function (ok) {
-      const look = function () { if (why.test(out) || exited) { child.stdout.off('data', look); child.stderr.off('data', look); child.off('exit', look); ok(); } };
-      child.stdout.on('data', look); child.stderr.on('data', look); child.on('exit', look);
-      look();
+      heard = function () { if (why.test(out) || exited) { heard = function () {}; ok(); } };
+      heard();
     });
     yes('and the site says why in its log', why.test(out));
     if (!why.test(out)) console.log('      the site stopped, and logged:\n' + out.split('\n').slice(-12).join('\n'));
