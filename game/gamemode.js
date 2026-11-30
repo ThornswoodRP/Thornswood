@@ -20168,9 +20168,8 @@ log('gamemode loaded:',
   An actor is the character's runtime form id, 0xff000000 | the local hex its
   change form's formDesc holds (formDesc "a01" is 0xff000a01), the one number
   every register keeps (#2870, formIdOf below, game\form-id.js). A list with
-  an actor outside that range is the old shape, from a build before #2870,
-  and is not read: nothing is let go and the list is left as it is, for a
-  person (docs\GAMEMODE.md says what to do; nothing converts it).
+  an actor outside that range is not a list: nothing is let go and it is left
+  as it is.
 
   The part "saves" goes first, before the engine has started:
   server-log.js, which the task starts the server under, deletes their change
@@ -20395,12 +20394,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         Object.keys(list.done).every(function (k) { return Number.isSafeInteger(list.done[k]) && list.done[k] > 0; })));
   }
   // What a file that is not a list is said as, and left as it is.
-  function notList(file, v, tail) {
-    var old = !!v && typeof v === 'object' && Array.isArray(v.actors) &&
-      v.actors.some(function (n) { return Number.isSafeInteger(n) && n > 0 && n <= 0xffffff; });
-    rlog(file + (old ? ' holds form ids in the old shape, from a build before #2870, and is not read'
-      : ' is not a list of deleted characters') + ', so ' + tail + ' and it is left as it is' +
-      (old ? '; docs\\GAMEMODE.md says what to do' : ''));
+  function notList(file, tail) {
+    rlog(file + ' is not a list of deleted characters, so ' + tail + ' and it is left as it is');
   }
 
   // The list, taken once a load (thornswoodTakeReleaseList, above).
@@ -20413,10 +20408,10 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (got.left && got.left.error) {
       rlog(got.left.file + ' could not be taken (' + got.left.error + '), so the requests in it wait for the next start');
     } else if (got.left) {
-      notList(got.left.file, got.left.bad, got.list ? 'the requests in it were not taken,' : 'nothing was let go');
+      notList(got.left.file, got.list ? 'the requests in it were not taken,' : 'nothing was let go');
     }
     if (got.error) { rlog(got.file + ' could not be read or written (' + got.error + '), so nothing was let go'); return st; }
-    if (!got.list && got.bad !== undefined) { notList(got.file, got.bad, 'nothing was let go'); return st; }
+    if (!got.list && got.bad !== undefined) { notList(got.file, 'nothing was let go'); return st; }
     if (!got.list) { return st; }
     var file = got.file, list = got.list;
     var P = {}, A = {};
@@ -21213,15 +21208,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     A CLAIM IS KEYED BY THE PROFILE THAT HOLDS IT. One claim per person is the
     rule, so it is the shape of the record: writing a second claim for somebody
     replaces the first by itself, rather than a loop walking every claim in the
-    file deleting the ones that match.
-
-    CLAIMS IN THE OLD SHAPE ARE DROPPED, and the log says how many. They were
-    keyed by a grid square and carried no position, and there is no honest way to
-    turn a square into the plot somebody was standing at: the middle of the
-    square is a guess, and the guess would be wrong by up to 2896 units, which is
-    a farm and a half. So they go, and the holder says /claim again, standing in
-    the farm. This is a dev server in closed playtest and the file has a handful
-    of rows in it.
+    file deleting the ones that match. Every claim carries the cell and the spot
+    it was made at; a row without them is not one this block wrote.
   */
   function loadClaims() {
     var out = {};
@@ -21229,7 +21217,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (!raw) { return out; }
     var held = (raw && typeof raw === 'object' && raw.claims && typeof raw.claims === 'object')
       ? raw.claims : {};
-    var kept = 0, old = 0;
+    var kept = 0;
     for (var k in held) {
       if (!Object.prototype.hasOwnProperty.call(held, k)) { continue; }
       if (k === '__proto__') { continue; }
@@ -21240,13 +21228,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       if (!by || !at) { continue; }
       var cell = String(c.cell || '');
       var x = Number(c.x), y = Number(c.y);
-      if (!cell || !isFinite(x) || !isFinite(y)) { old++; continue; }
+      if (!cell || !isFinite(x) || !isFinite(y)) { continue; }
       out[String(by)] = { by: by, name: String(c.name || 'somebody'), at: at,
                           cell: cell, x: x, y: y };
       kept++;
     }
-    flog('read', kept, 'farm claims from', claimsPath(),
-         old ? '(' + old + ' in the old grid shape were dropped, and whoever held one says /claim again)' : '');
+    flog('read', kept, 'farm claims from', claimsPath());
     return out;
   }
 
@@ -69662,13 +69649,7 @@ function createNpcMerchantPurses(api,data,storage) {
       bookObject(commissions[book]) && Object.keys(commissions[book]).every(keyReads));
   }
   // Version 2 from #2870: supply waits and commission owners name a runtime
-  // character by its runtime form id. A version 1 ledger keyed them by
-  // formDesc and local form id. It is refused and never read: in the alpha
-  // nothing is carried over, so the deploy replaces it with the fresh
-  // version 2 ledger scripts\ops\New-AlphaMerchantLedger.js prints
-  // (docs\GAMEMODE.md), and merchant stock and purses start again.
-  if(ledger && ledger.version===1)
-    throw new Error('Saved merchant ledger is version 1, from before #2870, and is not read; with this server stopped, replace it with what node scripts\\ops\\New-AlphaMerchantLedger.js --confirm-discard-alpha prints (the alpha reset: merchant stock and purses start fresh)');
+  // character by its runtime form id. No other version is read.
   if(!ledger || ledger.version!==2 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
     throw new Error('Saved merchant ledger cannot be verified');
   const references=new Map(Array.from(catalogue.values()).map(identity=>[identity.reference,identity]));

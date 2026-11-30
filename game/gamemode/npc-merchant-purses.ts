@@ -155,13 +155,7 @@ function createNpcMerchantPurses(api,data,storage) {
       bookObject(commissions[book]) && Object.keys(commissions[book]).every(keyReads));
   }
   // Version 2 from #2870: supply waits and commission owners name a runtime
-  // character by its runtime form id. A version 1 ledger keyed them by
-  // formDesc and local form id. It is refused and never read: in the alpha
-  // nothing is carried over, so the deploy replaces it with the fresh
-  // version 2 ledger scripts\ops\New-AlphaMerchantLedger.js prints
-  // (docs\GAMEMODE.md), and merchant stock and purses start again.
-  if(ledger && ledger.version===1)
-    throw new Error('Saved merchant ledger is version 1, from before #2870, and is not read; with this server stopped, replace it with what node scripts\\ops\\New-AlphaMerchantLedger.js --confirm-discard-alpha prints (the alpha reset: merchant stock and purses start fresh)');
+  // character by its runtime form id. No other version is read.
   if(!ledger || ledger.version!==2 || !ledger.entries || typeof ledger.entries!=='object' || Array.isArray(ledger.entries))
     throw new Error('Saved merchant ledger cannot be verified');
   const references=new Map(Array.from(catalogue.values()).map(identity=>[identity.reference,identity]));
