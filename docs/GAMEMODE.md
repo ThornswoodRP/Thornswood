@@ -181,7 +181,6 @@ stages kept in the actor property `thornswoodChargen` (`gamemode.js:CHARGEN_PROP
    `start` of each town; #2622), and welcomes them: "Welcome to (hold), Safe
    Travels." The inn spot (`arrival`) is staff's `/tp <town> inn`.
 
-An old `arriving` state is folded into `done` (`gamemode.js:if (state.stage === 'arriving') {`).
 `"thornswoodChargen": false` in `server-settings.json` switches the hall off.
 
 A saved character the server cannot read at start (its base form or race not
