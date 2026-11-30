@@ -1,3 +1,4 @@
+# NIGHTLY CLOCK: 1500 seconds. A study that runs four builds.
 # Study for #6056, never merged: which process starts what the two nightly
 # harnesses leave running (MSBuild, conhost, vctip), read from Windows' own
 # process start events, and whether the build servers being off leaves none.
@@ -42,7 +43,7 @@ function Run([string]$label, [string]$file, [hashtable]$envs, [switch]$Keep) {
         foreach ($l in (Chain $q.Id)) { Write-Host ('     ' + $l) }
         if ($Keep) {
             $sw = [Diagnostics.Stopwatch]::StartNew()
-            while (-not $q.HasExited -and $sw.Elapsed.TotalSeconds -lt 300) { Start-Sleep -Milliseconds 250; $q.Refresh() }
+            while (-not $q.HasExited -and $sw.Elapsed.TotalSeconds -lt 120) { Start-Sleep -Milliseconds 250; $q.Refresh() }
             Write-Host ('     ended by itself: ' + $q.HasExited + ' after ' + [int]$sw.Elapsed.TotalSeconds + ' s more')
         }
         Stop-Process -Id $q.Id -Force -ErrorAction SilentlyContinue
