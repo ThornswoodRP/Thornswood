@@ -421,7 +421,8 @@ said = say(JARL, '/rent paid ' + STEWARD.pid + ' 40');
 yes('R8 so the Jarl marks the Steward\'s rent paid (' + said + ')',
     said === 'Proventus paid 40 gold of rent on Breezehome. Nothing is owed now.' && claim().rent.owed === 0);
 said = say(JARL, '/rent 30');
-yes('R9 and sets the rent on the house the Steward holds', claim().rent.amount === 30);
+yes('R9 and sets the rent on the house the Steward holds (' + said + ')',
+    said === 'Breezehome pays 30 gold every 7 days now.' && claim().rent.amount === 30);
 door(STAFF);
 const staffRows = staffLog.length;
 said = say(STAFF, '/rent paid ' + STAFF.pid + ' 7');
