@@ -124,6 +124,14 @@ fishes the water out for its wait and is no piece of work. The line
 says "Summer gives more." or "Winter gives less." The pearl bed and
 the longfin water count what their work hands over, not the season.
 
+The pearl bed is not ordinary water either. Its three oysters on the
+Raven Rock coast give a pearl only while you hold the
+[pearl-bed work](../merchant-pearl-bed.md), which the Solstheim
+Enchanter offers an Expert Fisher with a suitable pole. One press
+gives one pearl, and one taking of the work gives three at most. A
+press there before the work is taken is refused, and the
+[quests page](../quests.md) lists it.
+
 One successful press is one piece of work, whatever the yield. 100,
 then 250, then 600.
 
