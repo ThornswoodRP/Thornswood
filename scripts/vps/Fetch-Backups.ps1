@@ -295,7 +295,7 @@ Get-ChildItem '$($Remote.Replace('/','\'))' -File -EA SilentlyContinue |
   Where-Object { `$_.Name -match '^thornswood-\d{8}-\d{6}\.zip(\.enc)?`$' } |
   ForEach-Object { `$_.Name + '|' + `$_.Length }
 "@))
-$listing = @(Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $e" } 2>&1)
+$listing = Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $e" } 2>&1
 $listCode = $LASTEXITCODE
 
 Head 'On the VPS'
