@@ -113,6 +113,8 @@ function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Ho
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here 'Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here 'Send-Script.ps1')
 $ErrorActionPreference = 'Continue'
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
@@ -241,8 +243,8 @@ if (Test-Path -LiteralPath 'DEPLOYDIR' -PathType Container) {
 #>
 function Read-Box([string]$Remote) {
     $wrapped = "`$ErrorActionPreference = 'Stop'; `$ProgressPreference = 'SilentlyContinue'`ntry {`n$Remote`n} catch { [Console]::Error.WriteLine(`$_.Exception.Message); exit 1 }"
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($wrapped))
-    $said = @(Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes $target "pwsh -NoProfile -EncodedCommand $enc" } 2>&1)
+    $farLine = Get-ThornswoodFarCommand -Script $wrapped
+    $said = @(Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes $target $farLine } 2>&1)
     # What the box printed is the answer. What ssh or powershell wrote on
     # stderr is about the connection or the failure, never part of a log.
     [pscustomobject]@{

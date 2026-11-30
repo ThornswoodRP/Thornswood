@@ -330,7 +330,8 @@ namespace Thornswood
         /// <summary>
         /// Blocking. Call it off the UI thread. Sends one screenshot into the
         /// site's gallery queue over /api/gallery/submit. The body IS the file;
-        /// the ticket, offered name, byline, note and description (alt, #4575)
+        /// the ticket, the kind of file ("shot" and its extension, never the
+        /// file's own name, #5049), byline, note and description (alt, #4575)
         /// ride in the query, matching
         /// the site's receiveUpload path. What the file says about where and
         /// when it was made (Exif, XMP, GPS and the like) is taken out first,
@@ -359,8 +360,13 @@ namespace Thornswood
             if (!File.Exists(path))
                 return "That file is not there any more.";
 
-            string offered = Path.GetFileName(path);
-            string ext = Path.GetExtension(offered).ToLowerInvariant();
+            // Only the kind of file goes to the site, never the file's own name
+            // (#5049): the site keeps the name it is sent in the saved file and
+            // its public link, and a phone or a capture tool names a file by
+            // when it was taken. The site needs only the extension, for its
+            // allowed kinds and its check of the file's first bytes.
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            string offered = "shot" + ext;
             if (Array.IndexOf(AllowExt, ext) < 0)
                 return "That kind of file is not allowed. Send a png, jpg, jpeg, webp, gif, mp4 or webm.";
 
