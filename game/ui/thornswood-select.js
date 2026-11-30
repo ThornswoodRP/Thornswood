@@ -598,8 +598,8 @@
   function slots() {
     var held = {};
     var loose = [];
-    // Dead for good (#1010): in no slot, drawn last, never played, so the
-    // slot it held offers a new character.
+    // Dead for good (#1010): in no slot, drawn last, played on only in the
+    // Soul Cairn (#7475), so the slot it held offers a new character.
     var dead = [];
     chars.forEach(function (c) {
       if (c.pk) { dead.push(c); return; }
@@ -681,14 +681,18 @@
           The bin stays, so the slot can be cleared.
         */
         /*
-          STAFF KILLED IT FOR GOOD, OR BANNED IT BY ITSELF (#1010). Neither
-          can be played; the join pass would refuse it and the server would
-          end the session. A dead one holds no slot, so an empty slot above
-          offers a new character. The bin stays, so it can be forgotten.
+          STAFF KILLED IT FOR GOOD, OR BANNED IT BY ITSELF (#1010). A dead
+          one holds no slot, so an empty slot above offers a new character,
+          and it is played on in the Soul Cairn and nowhere else (#7475,
+          Patrick: "We will use Soul Cairn as the place for PKs"); the server
+          puts it there. A banned one cannot be played: the join pass would
+          refuse it and the server would end the session. The bin stays, so
+          either can be forgotten.
         */
         if (c.pk) {
           card.appendChild(el('div', 'sub',
-            'This character has died for good and cannot be played again. Make a new character in an empty slot.'));
+            'This character has died for good. Its soul is bound to the Soul Cairn: play it there, and nowhere else. ' +
+            'A new character can be made in an empty slot.'));
         } else if (c.banned) {
           card.appendChild(el('div', 'sub',
             'Staff have banned this character for now. Play another character, or ask staff in the Discord.'));
@@ -923,8 +927,7 @@
   */
   var away = (LIST.away && Number(LIST.away.id) > 0) ? LIST.away : null;
   /*
-    ENDED BY THE SERVER (#1157). A refusal, a ban, a character dead for good
-    or a staff /kick: the front took the game out of the world before the
+    ENDED BY THE SERVER (#1157). A refusal, a ban or a staff /kick: the front took the game out of the world before the
     kick, so the client did not connect again by itself, and LIST.ended is the
     sentence the server said. It stays over the slots until a character is
     picked, which is the only thing that connects again.
@@ -986,17 +989,17 @@
     var list = slots();
     var e = list[at];
     if (!e || !e.id) return;
-    // Never a character staff killed for good or banned by itself (#1010).
-    if (e.c && (e.c.pk || e.c.banned)) {
-      elStatus.textContent = e.c.pk
-        ? 'That character has died for good. Pick another, or make a new character in an empty slot.'
-        : 'Staff have banned that character for now. Pick another.';
+    // Never a character staff banned by itself (#1010). One killed for good
+    // goes to the Soul Cairn (#7475).
+    if (e.c && e.c.banned) {
+      elStatus.textContent = 'Staff have banned that character for now. Pick another.';
       return;
     }
     sent = true;
     picked = e.id;
     if (elEnded) elEnded.style.display = 'none';
-    joinWords = e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Off to the creation hall. The world is loading.';
+    joinWords = e.c && e.c.pk ? 'Going to the Soul Cairn as ' + (e.c.name || 'your character') + '. The world is loading.'
+      : e.c && !e.c.gone ? 'Joining as ' + (e.c.name || 'your character') + '. The world is loading.' : 'Off to the creation hall. The world is loading.';
     elStatus.textContent = 'Checking for a seat.';
     draw();
     sendPick();

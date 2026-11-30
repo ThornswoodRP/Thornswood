@@ -321,12 +321,12 @@ function drawLinked() {
   out += '<p class="lede mt-20">Every staff role can do these, from here or in ' +
     'the game. <b>Ban account</b> (/banaccount) keeps every character on that account out of both ' +
     'worlds, and stops it making new ones, until it ends. <b>Ban character</b> (/ban) keeps that ' +
-    'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: it can ' +
-    'never be played or picked again, it is kept here for staff, the account can make a new ' +
-    'character, and nobody but its owner is told. <b>Undo PK</b> (/unpk) is for a PK made by ' +
+    'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: its owner can ' +
+    'play it only in the Soul Cairn, where it is taken at once if it is in the world, it holds no ' +
+    'slot, so the account can make a new character, and nobody but its owner is told. <b>Undo PK</b> (/unpk) is for a PK made by ' +
     'mistake and only an admin can use it: the character comes back into a free slot on its ' +
     'account, or stays dead while every slot is taken, and the PK stays on its record with the ' +
-    'undo beside it. Anybody banned or dead for good who is in the ' +
+    'undo beside it. Anybody banned who is in the ' +
     'world has their session ended. The <b>Banned</b> role in Discord still works too, for good. ' +
     'Notes are for staff and nobody else sees them.</p>';
   el('page').innerHTML = out;
@@ -537,7 +537,7 @@ function wireLinked() {
         bodyOf.why = (pick('banwhy', key) || {}).value || '';
         if (!bodyOf.why.trim()) { alert('Say why the character dies.'); return; }
         if (!confirm('PK ' + (this.getAttribute('data-name') || 'this character') + '? It dies for good and ' +
-                     'can never be played again. It is kept for staff, and only an admin can undo it.')) return;
+                     'can be played only in the Soul Cairn. Only an admin can undo it.')) return;
       }
       if (act === 'unpk') {
         bodyOf.why = (pick('unpkwhy', key) || {}).value || '';
