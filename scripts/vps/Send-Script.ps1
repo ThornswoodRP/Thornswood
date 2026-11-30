@@ -277,9 +277,12 @@ function Start-ThornswoodRemote {
 #          any of $Script runs (#3214): a script that stops the bridge, or
 #          Caddy in front of it, started at once, cut the start's own session
 #          on its way out when it stopped them quickly enough. The start
-#          names the session's own sshd process in <File>.session; a run that
-#          finds one waits for it to exit, SessionWait seconds at most, and
-#          past that runs nothing and ends as END 1 after an ERROR line.
+#          names the session's own sshd process in <File>.session, by its
+#          id and when it was made (#5160); a run that finds one waits for
+#          that process to exit, SessionWait seconds at most, and past that
+#          runs nothing and ends as END 1 after an ERROR line. A process
+#          holding the id but made at another time is not the session, whose
+#          id Windows gave away once it ended, so it is not waited on.
 #   Read   what to send, any number of times, to read the run's report:
 #          REPORT NONE before there is one, else REPORT <n> and its n lines.
 #          The last is END <exit code> once the run is over, and the read
@@ -308,9 +311,15 @@ function Put([string]`$l) { [IO.File]::AppendAllText(`$log, `$l + "``r``n") }
 try {
   `$session = '$file.session'
   if (Test-Path -LiteralPath `$session) {
-    `$sid = [int]([IO.File]::ReadAllText(`$session).Trim())
+    # The session's sshd id and when it was made (#5160): a process holding
+    # that id now but made at another time is not the session, which has
+    # ended and whose id Windows gave away, so it is not waited on.
+    `$sid, `$born = ([IO.File]::ReadAllText(`$session).Trim() -split ' ')
+    `$sid = [int]`$sid
     Remove-Item -LiteralPath `$session -Force -EA SilentlyContinue
     `$p = Get-Process -Id `$sid -EA SilentlyContinue
+    `$q = Get-CimInstance Win32_Process -Filter ('ProcessId=' + `$sid) -EA SilentlyContinue
+    if (-not `$q -or `$q.CreationDate.ToUniversalTime().Ticks -ne [long]`$born) { `$p = `$null }
     if (`$p -and -not `$p.WaitForExit($($SessionWait * 1000))) { throw ('the ssh session that started this run (process ' + `$sid + ') did not end within $SessionWait s, so none of the run was started') }
   }
   `$global:LASTEXITCODE = 0
@@ -337,7 +346,7 @@ Get-ChildItem -LiteralPath '$Folder' -Filter 'thornswood-run-*' -File -EA Silent
 for (`$i = 0; `$i -lt 8 -and `$at; `$i++) {
   `$up = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$at.ParentProcessId) -EA SilentlyContinue
   if (-not `$up -or `$up.CreationDate -gt `$at.CreationDate) { break }
-  if (`$up.Name -match '^sshd(-session)?\.exe`$') { [IO.File]::WriteAllText('$file.session', [string]`$up.ProcessId); break }
+  if (`$up.Name -match '^sshd(-session)?\.exe`$') { [IO.File]::WriteAllText('$file.session', ([string]`$up.ProcessId + ' ' + `$up.CreationDate.ToUniversalTime().Ticks)); break }
   `$at = `$up
 }
 `$r = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '$cmd' }
