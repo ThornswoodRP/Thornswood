@@ -353,7 +353,7 @@ try {
     # over. Printed, not checked, until it has been measured on Windows.
     $pipeCs = Join-Path $work 'pipe-wait.ps1'
     [IO.File]::WriteAllText($pipeCs, @'
-param([string]$ready)
+param([string]$ready, [string]$watch)
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public static class PipeWait {
@@ -368,10 +368,17 @@ public static class PipeWait {
     return name + " " + Client.ToInt64().ToString("X") + " " + Marshal.GetLastWin32Error();
   }
   public static void Wait() { byte[] b = new byte[16]; uint r; ReadFile(Client, b, 16, out r, IntPtr.Zero); }
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool ReadDirectoryChangesW(IntPtr h, byte[] b, uint n, bool sub, uint filter, out uint ret, IntPtr o, IntPtr done);
+  public static IntPtr Dir;
+  public static string OpenDir(string at) {
+    Dir = CreateFile(at, 0x00100001, 7, IntPtr.Zero, 3, 0x02000000, IntPtr.Zero);
+    return at + " " + Dir.ToInt64().ToString("X") + " " + Marshal.GetLastWin32Error();
+  }
+  public static void WaitDir() { byte[] b = new byte[4096]; uint r; ReadDirectoryChangesW(Dir, b, 4096, false, 1, out r, IntPtr.Zero, IntPtr.Zero); }
 }
 "@
-[IO.File]::WriteAllText($ready, [PipeWait]::Open())
-[PipeWait]::Wait()
+if ($watch) { [IO.File]::WriteAllText($ready, [PipeWait]::OpenDir($watch)); [PipeWait]::WaitDir() }
+else { [IO.File]::WriteAllText($ready, [PipeWait]::Open()); [PipeWait]::Wait() }
 '@)
     $pr = Join-Path $work 'pipe-ready.txt'
     $pw = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-File', ('"' + $pipeCs + '"'), ('"' + $pr + '"')) -PassThru -WindowStyle Hidden
@@ -384,6 +391,23 @@ public static class PipeWait {
     $look = [ThornswoodHandles]::Under($work)
     Write-Host ('NOTE  #6900 the handle list over ' + $work + ' took ' + $sw.ElapsedMilliseconds + ' ms: ' + $look)
     Stop-Process -Id $pw.Id -Force -EA SilentlyContinue
+    # The same with a folder opened without overlapped I/O and waiting in
+    # ReadDirectoryChangesW, a disk handle the handle list does read.
+    $watched = Join-Path ([IO.Path]::GetTempPath()) ('tw-6900-watch-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    $null = New-Item -ItemType Directory -Path $watched
+    $dr = Join-Path $work 'dir-ready.txt'
+    $dw = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-File', ('"' + $pipeCs + '"'), ('"' + $dr + '"'), ('"' + $watched + '"')) -PassThru -WindowStyle Hidden
+    $started += $dw
+    $until = (Get-Date).AddSeconds(60)
+    while (-not (Test-Path -LiteralPath $dr) -and (Get-Date) -lt $until) { [Threading.Thread]::Sleep(50) }
+    [Threading.Thread]::Sleep(500)
+    Write-Host ('NOTE  #6900 folder waiter pid ' + $dw.Id + ': ' + $(if (Test-Path -LiteralPath $dr) { [IO.File]::ReadAllText($dr) } else { 'never ready' }) + ', thread states ' + (($dw.Threads | ForEach-Object { [string]$_.ThreadState + '/' + [string]$(try { $_.WaitReason } catch { '-' }) }) -join ' '))
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $look = [ThornswoodHandles]::Under($work)
+    Write-Host ('NOTE  #6900 the handle list with the folder waiter took ' + $sw.ElapsedMilliseconds + ' ms: ' + $look)
+    Stop-Process -Id $dw.Id -Force -EA SilentlyContinue
+    $null = $dw.WaitForExit(30000)
+    Remove-Item -LiteralPath $watched -Recurse -Force -EA SilentlyContinue
 
     # 5. never this process, never an id with nothing running.
     $gone = Start-Process -FilePath $node.Source -ArgumentList @('-e', '0') -PassThru -WindowStyle Hidden
