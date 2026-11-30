@@ -280,7 +280,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   gate harnesses" says what each share runs (#5183): on a pull request only
   the harnesses its change can reach, from the map main's nightly trace keeps
   (`.github\workflows\gate-map.yml`), and then the shares' names end in
-  ", what the change reaches"; on main the whole gate. It splits them by the
+  ", what the change reaches"; on main and in the merge queue the whole
+  gate (when the newest content build cannot check some content checks,
+  those wait for the merge release and the names end in ", content checks
+  at release", which main takes from a queue run as its own). It splits them by the
   seconds each took when traced, so the shares end together, and its log
   says why each one runs. A change that reaches no harness on a platform
   starts no runner there. Main runs the whole gate after a pull request that

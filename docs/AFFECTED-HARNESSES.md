@@ -227,9 +227,13 @@ hosted runners. What keeps a partial build from counting is
 `scripts/dev/Tested-Tree.js`: it accepts the note only when every gate
 share of the same run passed and was a share of the whole gate (a share of
 less says ", what the change reaches" in its name), and "Tree checks" and
-"Build check result" passed too. The merge queue's run always runs the whole
-gate, so after a queued merge main finds that run and builds nothing again;
-after a pull request whose gate ran less, main builds in full.
+"Build check result" passed too. The merge queue's run runs the whole gate,
+except the content checks the newest content build cannot check, which main
+would leave out too and the merge release runs over the merge's own build;
+its shares then say ", content checks at release", and Tested-Tree counts
+that for a merge queue run only. So after a queued merge main finds that run
+and builds nothing again; after a pull request whose gate ran less, main
+builds in full.
 
 ## 4. Forcing rules: a change to any of these runs the whole gate
 
