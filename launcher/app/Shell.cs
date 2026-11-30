@@ -159,6 +159,7 @@ namespace Thornswood
         static Button btnDowngrade;
         static ProgressBar prgDowngrade;
         static Button buttonDiscord;
+        static Button buttonDiscordOut;
         static TextBlock labelDiscord;
         static Ellipse discordAvatar;
         static Button btnPlay, btnCopy, btnUpdate, btnMin, btnMax, btnClose,
@@ -374,6 +375,13 @@ namespace Thornswood
             }
 
             Paths.Init(root);
+            // Discord.cs keeps the ticket beside launcher.log rather than in
+            // config.json, so a config that gets copied between machines does
+            // not carry somebody else's account with it. Set here, the moment
+            // Profile is known, because the settings fetch below already asks
+            // whether this copy is linked (Discord.Folder says what asking
+            // before this did).
+            Discord.Folder = Paths.ProfileDir;
             // The log and the support zips are kept for LocalKeep.Days days on
             // this PC, and the privacy page says so (#3679). Here, inside this
             // install's mutex and before anything else in it writes the log.
@@ -861,13 +869,9 @@ namespace Thornswood
               where Scan and Fix are since #607.
             */
             buttonDiscord  = win.ButtonDiscord;
+            buttonDiscordOut = win.ButtonDiscordOut;
             labelDiscord   = win.LabelDiscord;
             discordAvatar  = win.DiscordAvatar;
-
-            // Discord.cs keeps the ticket beside launcher.log rather than in
-            // config.json, so a config that gets copied between machines does
-            // not carry somebody else's account with it.
-            Discord.Folder = Paths.ProfileDir;
 
             BindPages();
         }
@@ -957,6 +961,34 @@ namespace Thornswood
         static void SetLinkButtons(bool on)
         {
             if (buttonDiscord != null) buttonDiscord.IsEnabled = on;
+            if (buttonDiscordOut != null) buttonDiscordOut.IsEnabled = on;
+        }
+
+        /// <summary>
+        /// Sign out (#4794): what Connect Discord kept on this PC goes, the
+        /// sign-in, the name, the picture and the site's last answers for that
+        /// account (Discord.Forget, which deletes Discord.AccountFiles), and the
+        /// card says Not linked. Until this nothing called Forget, so the only
+        /// way to take a Discord name and picture off a shared PC was to
+        /// uninstall.
+        ///
+        /// Not while a game is running: the game's join pass is renewed from
+        /// this sign-in every minute (JoinPass), so signing out then would take
+        /// the character off the server part way through.
+        /// </summary>
+        static void SignOutDiscord()
+        {
+            if (linkingDiscord || !Discord.Linked) return;
+            if (playing)
+            {
+                Log("Close the game first, then sign out of Discord.");
+                return;
+            }
+            Discord.Forget();
+            Door.Forget();          // the site's last answer was for that account
+            RefreshDiscord();
+            DrawStatus();
+            Log("Signed out of Discord on this PC. Press Connect Discord to sign in again.");
         }
 
         /// <summary>The Discord account block above Settings. Called whenever it changes.</summary>
@@ -966,6 +998,11 @@ namespace Thornswood
             // This function is what says the card is now correct, so it is also
             // what puts the button back. Nothing else gets to leave it grey.
             if (buttonDiscord != null) buttonDiscord.IsEnabled = !linkingDiscord;
+            if (buttonDiscordOut != null)
+            {
+                buttonDiscordOut.IsEnabled = !linkingDiscord;
+                buttonDiscordOut.IsVisible = Discord.Linked;
+            }
             if (Discord.Linked)
             {
                 string who = Discord.Name;
@@ -2375,6 +2412,7 @@ namespace Thornswood
                 StartPlay();
             };
             if (buttonDiscord != null) buttonDiscord.Click += delegate { ConnectDiscord(); };
+            if (buttonDiscordOut != null) buttonDiscordOut.Click += delegate { SignOutDiscord(); };
 
             // The card above Play and Settings' button are one button in two
             // places (#3201). The card's used to run the update whatever the
@@ -2892,10 +2930,11 @@ namespace Thornswood
                 if (unsure && (collectionNoteUp || !updateBar.IsVisible))
                 {
                     txtUpdateTitle.Text = "Your mods could not be confirmed";
-                    txtUpdateNote.Text =
-                        "The launcher could not read which revision of the Thornswood collection " +
-                        "Vortex has installed. If you have not installed it, or are not sure, open " +
-                        "the collection and let Vortex install or update it. Play is not held for this.";
+                    txtUpdateNote.Text = Checks.CollectionStateLocked
+                        ? VortexOpenNote(collectionRevision)
+                        : "The launcher could not read which revision of the Thornswood collection " +
+                          "Vortex has installed. If you have not installed it, or are not sure, open " +
+                          "the collection and let Vortex install or update it. Play is not held for this.";
                     InstallLabel(CollectionButtonText(collectionRevision));
                     btnInstallNow.IsEnabled = true;
                     updateBar.IsVisible = true;
@@ -4260,7 +4299,7 @@ namespace Thornswood
                         if (!st.Dev)
                         {
                             Ask.Tell(
-                                "The dev build is for the staff roles: Owner, Dev, Gamemaster, Moderator and Loremaster. Your account does not have one; ask Patrick if you need it.",
+                                "The dev build is for the staff roles, and your account does not have one. Ask Patrick if you need it.",
                                 "Thornswood", Ask.Icon.Warning);
                             return;
                         }
@@ -4682,6 +4721,11 @@ namespace Thornswood
         /// True when CollectionProblem found nothing wrong only because it could
         /// not read which collection revision Vortex installed (Djinn, 2 Oct).
         /// </summary>
+        ///
+        /// Read while Vortex is open, a revision is the one Vortex had when it
+        /// opened (Checks.CollectionStateLocked): the server's own revision
+        /// confirms the mods, and any other stays unconfirmed until Vortex
+        /// closes, because the change may have been made in Vortex since.
         static bool CollectionUnconfirmed(int revision = -1)
         {
             if (string.IsNullOrEmpty(cfg.CollectionUrl)) return false;
@@ -4689,7 +4733,8 @@ namespace Thornswood
             {
                 if (revision < 0) revision = Checks.CollectionRevision(cfg);
                 if (CollectionProblem(revision).Length > 0) return false;
-                return revision <= 0;
+                int wants = Updater.ServerCollectionRevision;
+                return revision <= 0 || (Checks.CollectionStateLocked && wants > 0 && revision != wants);
             }
             catch (Exception ex) { Swallow.Note("Shell.CollectionUnconfirmed", ex); return false; }
         }
@@ -4811,9 +4856,11 @@ namespace Thornswood
             string command = Checks.NxmCommand();
             try
             {
-                if (mine > 0)
+                if (mine > 0 || Checks.CollectionStateLocked)
                 {
-                    Log(UpdateInVortexLine(mine));
+                    Log(Checks.CollectionStateLocked
+                        ? "Vortex is open, so finish the Thornswood collection there. The launcher reads it again by itself once Vortex closes."
+                        : UpdateInVortexLine(mine));
                     string exe = Checks.VortexExe(command);
                     if (exe.Length > 0) Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true });
                     else LogOnly("Vortex does not answer Nexus links on this machine, so the launcher does not know where it is; open it yourself.");
@@ -4833,6 +4880,25 @@ namespace Thornswood
                 Process.Start(new ProcessStartInfo(page) { UseShellExecute = true });
             }
             catch (Exception ex) { Log("Could not open the collection: " + Failure.Say("Shell, opening the collection", ex, "Vortex")); }
+        }
+
+        /// <summary>
+        /// The note above Play while Vortex is open (Checks.CollectionStateLocked):
+        /// what Vortex had when it opened, and that anything done in Vortex
+        /// since is read once it closes. Before this, the note said only that
+        /// Vortex held its database and offered the revision's download, so
+        /// somebody who had the collection installed was sent to download it
+        /// again (29 Nov, #get-help).
+        /// </summary>
+        static string VortexOpenNote(int mine)
+        {
+            int wants = Updater.ServerCollectionRevision;
+            string had = mine > 0
+                ? "revision " + mine + " of the Thornswood collection" + (wants > 0 ? ", and the server's is revision " + wants : "")
+                : "no Thornswood collection";
+            return "Vortex is open, and until it closes the launcher can read only what Vortex had when it opened: " + had + ". " +
+                   "If you installed or updated the collection in Vortex since, there is nothing more to do; the launcher reads it again the moment Vortex closes. " +
+                   "If not, do it in Vortex. Play is not held for this.";
         }
 
         /// <summary>
@@ -4861,6 +4927,10 @@ namespace Thornswood
             int mine = revision < 0 ? Checks.CollectionRevision(cfg) : revision;
             int wants = Updater.ServerCollectionRevision;
             if (OwnGame.FromMods) return ModlistButtonText(mine);
+            // Vortex is open, and what it did since it opened is not readable
+            // yet: the collection may be installed or updated there already,
+            // so the button goes to Vortex, never to a download.
+            if (Checks.CollectionStateLocked) return "Open Vortex";
             if (mine > 0) return wants > mine ? "Update in Vortex" : "Open Vortex";
             return wants > 0 ? "Open revision " + wants : "Open the collection";
         }

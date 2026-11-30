@@ -13,7 +13,7 @@ const source=fs.readFileSync(path.join(__dirname,'../../game/gamemode.js'),'utf8
 vm.createContext(context);vm.runInContext(source.slice(source.indexOf('// NPC MERCHANT PURSES BEGIN'),source.indexOf('// NPC MERCHANT PURSES END')),context);
 const ids=new Map(roster.history.map(([ref],index)=>[ref,index+1]));
 const data={keep:roster.merchants.map(row=>[row.reference,row.base,null,null,null,null,'trader']),
-  merchantHistory:roster.history,merchantRoster:{version:1,worldMode:'existing'}};
+  merchantHistory:roster.history,merchantRoster:{version:1,worldMode:'alpha'}};
 const mirrors=new Map();let writes=0;
 for(const row of roster.merchants)mirrors.set(ids.get(row.reference),{version:1,reference:row.reference,base:row.base,
   revision:999,purse:0,stock:[{baseId:100,count:10}],supply:{old:1},pending:{old:true}});
@@ -30,7 +30,7 @@ for(const row of roster.merchants) {
 assert.equal(writes,60);assert.deepEqual(copy(service.pendingRecords()),[],'discarded mirror transfers are not recovery authority');
 assert.equal(service.stats().initialized,0,'reset is not a recurring grant');service.shutdown();
 {
-  const alpha=copy(data);alpha.merchantRoster.worldMode='alpha';
+  const alpha=copy(data);
   let saved=0,ledger={version:2,entries:Object.fromEntries(roster.history.map(([ref])=>[ref,null]))};
   mirrors.clear();
   const storage={load:()=>copy(ledger),durable:true,namespace:{},save:next=>{saved++;ledger=copy(next);return true;}};

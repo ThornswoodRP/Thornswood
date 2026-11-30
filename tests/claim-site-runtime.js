@@ -79,7 +79,7 @@ for (const [site] of candidates) {
   command(a, '/lock');
   const state = property.shutFor(b, 502);
   for (const d of doors) {
-    assert.ok(state.open.includes(idOf(d)) && !state.shut.includes(idOf(d)), d + ' remains passable'); passages++;
+    assert.ok(state.open.includes(d) && !state.shut.includes(d), d + ' remains passable'); passages++;
   }
 }
 // A genuinely empty embassy after the reset is not a synthetic office claim.
@@ -99,7 +99,7 @@ e.look(e.a);
 assert.equal(e.refs.get(e.a).thornswoodDoorLine?.x, 'claim', 'empty embassy offers a claim');
 e.command(e.a, '/claim'); e.command(e.a, '/lock');
 assert.equal(e.property.holderOf(EMBASSY)?.by, 501, 'empty embassy records its actual owner');
-assert.ok(e.property.shutFor(e.b, 502).shut.includes(e.idOf(EMBASSY_DOOR)), 'actual owner may lock proven ingress');
+assert.ok(e.property.shutFor(e.b, 502).shut.includes(EMBASSY_DOOR), 'actual owner may lock proven ingress');
 e.look(e.b); e.command(e.b, '/claim');
 assert.equal(e.property.holderOf(EMBASSY)?.by, 501, 'office identity does not let a stranger hijack it');
 e = world([EMBASSY_DOOR], e.files, embassyTables, true);

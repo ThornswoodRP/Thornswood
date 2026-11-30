@@ -38,6 +38,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const vm = require('vm');
+const MENU_PHASE = require('../../tests/fixtures/menu-phase.js');  // setMenuPhase, #4616
 const CR = String.fromCharCode(13);
 const ROOT = path.join(__dirname, '..', '..');
 function read(p) { return fs.readFileSync(path.join(ROOT, p), 'utf8').split(CR).join(''); }
@@ -288,11 +289,11 @@ const ACTOR = 0xff000000;
   yes('a ban the door names: told, and the same sentence as { end } on the line, before the kick',
       w.to(4001).length === 1 && /^You are banned from Thornswood/.test(w.to(4001)[0]) &&
       w.endsTo(4001).length === 1 && w.endsTo(4001)[0] === w.to(4001)[0] && w.kicked.length === 0);
-  yes('a character dead for good: told, and the same sentence as { end }, before the kick',
-      w.to(6006).length === 1 && /^This character has died for good/.test(w.to(6006)[0]) &&
-      w.endsTo(6006).length === 1 && w.endsTo(6006)[0] === w.to(6006)[0]);
+  // Played on in the Soul Cairn since #7475, so no session of the dead ends.
+  yes('a character dead for good: no end line, and no kick is set',
+      w.to(6006).length === 0 && w.endsTo(6006).length === 0);
   w.fire();
-  yes('then both kicks', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) >= 0);
+  yes('then the ban\'s kick, and none for the dead', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) < 0);
   w.api.banSweep();
   yes('and the next sweep says neither again', w.to(4001).length === 1 && w.endsTo(4001).length === 1);
 })();
@@ -401,7 +402,7 @@ function game() {
     }
   };
   vm.createContext(box);
-  vm.runInContext(idle + '\n' + relog + '\n;globalThis.__api = { relogAs: relogAs,' +
+  vm.runInContext(MENU_PHASE + idle + '\n' + relog + '\n;globalThis.__api = { relogAs: relogAs,' +
                   ' set endAsked(v) { sessionEndAsked = v; }, get gone() { return afkGone; } };', box);
   g.box = box;
   g.api = box.globalThis.__api;

@@ -33,7 +33,6 @@
 // touched.
 const fs = require('fs');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 const path = require('path');
 const { spawn } = require('child_process');
@@ -66,36 +65,30 @@ function siteThatSaysYes() {
   });
 }
 
-function freePort() {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-
-/* Waits for the service's own "listening on ...:port" line. If it stops
-   first, something took the port in between or it could not start, and the
-   error says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
+    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
                                                 ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
+    function end(err, got) {
       clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -107,19 +100,18 @@ async function service(site, most) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-3570-'));
   fs.copyFileSync(SERVER, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(ROOT, 'voice', 'headlines.js'), path.join(dir, 'headlines.js'));
-  const port = await freePort();
   const env = Object.assign({}, process.env, {
-    THORNSWOOD_VOICE_PORT: String(port),
+    THORNSWOOD_VOICE_PORT: '0',
     THORNSWOOD_VOICE_BIND: '127.0.0.1',
     THORNSWOOD_SITE: site,
     THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
     THORNSWOOD_VOICE_MOST: String(most)
   });
   const srv = spawn(process.execPath, ['voice-server.js'], { cwd: dir, env: env });
-  const s = { dir: dir, port: port, proc: srv, log: '' };
+  const s = { dir: dir, port: 0, proc: srv, log: '' };
   srv.stdout.on('data', (d) => { s.log += d; });
   srv.stderr.on('data', (d) => { s.log += d; });
-  await listening(srv, port);
+  s.port = await listening(srv, 0);
   return s;
 }
 
@@ -340,6 +332,6 @@ function finish() {
   finish();
 })().catch((err) => {
   fail++;
-  console.log('FAIL  the harness stopped: ' + (err && err.stack || err));
+  console.log('FAIL  the harness stopped: ' + String(err && err.stack || err).replace(/\n/g, '\n      '));
   finish();
 });

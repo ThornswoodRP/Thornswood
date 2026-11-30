@@ -158,10 +158,10 @@ const wrongShelf=service({on:true},250,undefined,prices,roleConfig('Smith'));
 const foreignStock={baseId:101,count:2,name:'Iron Ingot'};
 wrongShelf.purses.commit(1,{...wrongShelf.purses.read(1),stock:[foreignStock]});
 assert.equal(open(wrongShelf.api).view.offers[0].stock,0,'a matching name cannot advertise a different native item');
-assert.equal(open(wrongShelf.api).view.offers[0].baseId,null);
+assert.equal('baseId' in open(wrongShelf.api).view.offers[0],false,'the view keeps no form id (#6245)');
 wrongShelf.purses.commit(1,{...wrongShelf.purses.read(1),stock:[foreignStock,{baseId:100,count:1,name:'Iron Ingot'}]});
 const correctShelf=open(wrongShelf.api).view.offers[0];
-assert.equal(correctShelf.stock,1);assert.equal(correctShelf.baseId,100,'the shelf exposes only the resolved permitted item');
+assert.equal(correctShelf.stock,1,'the shelf exposes only the resolved permitted item');
 assert.match(roleAction(wrongShelf,'buy').text,/Bought 1/);
 assert.deepEqual(wrongShelf.purses.read(1).stock,[foreignStock],'off-table retained goods remain untouched');
 const saleOnly=roleConfig('Smith');saleOnly.roleTables.Smith.buy=[];saleOnly.roleTables.Smith.supply=[];
@@ -705,26 +705,6 @@ assert.match(nestedCleanup.text,/offer changed/);
 assert.equal(reentrantCleanup.world.inv[10][100],7);
 assert.equal(reentrantCleanup.purses.prepare(1).stock[0].count,1);
 
-
-// Unidentified old completions retain their window. Old pending supplies
-// finish under their original key without attributing them to somebody new.
-let legacyAt=1_700_000_000_000;
-const legacyNative={on:true,fail:'stuck'};
-const legacy=service(legacyNative,250,()=>legacyAt);
-open(legacy.api);
-legacy.api.command({actorId:10,profileId:7,parts:['/merchant','supply','Iron','Ingot']});
-let oldPending=legacy.purses.prepare(1);
-oldPending.pending.next.supply={'iron ingot':legacyAt};
-oldPending.pending.version=2;delete oldPending.pending.terms; // Explicit pre-summary legacy format keeps its item-only key.
-legacy.purses.commit(1,oldPending);
-legacyAt+=12*60*60*1000;
-legacy.world.save();delete legacyNative.fail;
-legacy.api.recover();
-assert.equal(legacy.purses.prepare(1).pending,null);
-assert.deepEqual(legacy.purses.prepare(1).supply,{'iron ingot':legacyAt});
-assert.equal(open(legacy.api).view.supply[0].ready,false);
-legacyAt+=6*60*60*1000;
-assert.equal(open(legacy.api).view.supply[0].ready,true);
 
 let poor = service({ on: true }, 14);
 open(poor.api);

@@ -3,8 +3,7 @@
 // The client can see its own profession, and is told it as it arrives.
 //
 // WHY. Issue #509. The chargen property was made invisible to its owner, so a
-// character whose old trade is still on it (migrate() leaves bard, merchant,
-// priest, scholar and thief there) was shown no trade at all. It is now made
+// character with a trade on it was shown no trade at all. It is now made
 // the same as the character property the K panel reads: seen by its owner,
 // not by neighbours. And the first tick that sees somebody online says their
 // profession back to them through notify(), which proves the route.

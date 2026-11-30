@@ -68,7 +68,7 @@ function reserve(f,count=1){
 {
  const f=context.fixture(),held=reserve(f),offer=f.offer();
  offer.kind='commission';offer.next.commissions=policy.finish(held.next,human,job,held.token,at).next;
- assert.equal(f.make().begin(offer).accepted,true,'a turn-in saved before #6180, paid from the purse, still finishes as saved');
+ assert.throws(()=>f.make().begin(offer),/conserve/,'a turn-in that takes the pay from the purse is refused');
 }
 {
  const f=context.fixture();reserve(f,83);const offer=f.offer();offer.next.commissions=copy(offer.previous.commissions);

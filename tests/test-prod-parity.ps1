@@ -29,6 +29,19 @@ $fakeTask = [pscustomobject]@{
 $tf = ConvertTo-TaskFact $fakeTask | ConvertTo-Json -Compress
 T ($tf -notmatch 'PLANTED') 'a task argument never leaves the collector'
 T ($tf -match '"argsSha256":"[0-9a-f]{64}"') 'only its sha256 does'
+# A task with no trigger: Windows PowerShell gives $null for its triggers
+# (#4822). It reads as none, and a task with one reads as that one.
+$bare = [pscustomobject]@{ TaskName = 'Thornswood Fake Bare'; State = 'Ready'; Principal = [pscustomobject]@{ UserId = 'SYSTEM'; RunLevel = 'Highest' }; Triggers = $null; Actions = $null }
+$bf = ConvertTo-TaskFact $bare | ConvertTo-Json -Compress
+T ($bf -match '"triggers":\[\]') ('a task whose triggers are $null reads as no trigger (' + $bf + ')')
+$daily = [pscustomobject]@{ CimClass = [pscustomobject]@{ CimClassName = 'MSFT_TaskDailyTrigger' } }
+$boot = [pscustomobject]@{ CimClass = [pscustomobject]@{ CimClassName = 'MSFT_TaskBootTrigger' } }
+$one = [pscustomobject]@{ TaskName = 'Thornswood Fake One'; State = 'Ready'; Principal = [pscustomobject]@{ UserId = 'SYSTEM'; RunLevel = 'Highest' }; Triggers = $daily; Actions = $null }
+$of = ConvertTo-TaskFact $one | ConvertTo-Json -Compress
+T ($of -match '"triggers":\["Daily"\]') ('a task with one trigger reads as that one (' + $of + ')')
+$two = [pscustomobject]@{ TaskName = 'Thornswood Fake Two'; State = 'Ready'; Principal = [pscustomobject]@{ UserId = 'SYSTEM'; RunLevel = 'Highest' }; Triggers = @($boot, $daily); Actions = $null }
+$wf = ConvertTo-TaskFact $two | ConvertTo-Json -Compress
+T ($wf -match '"triggers":\["Boot","Daily"\]') ('and a task with two reads as both (' + $wf + ')')
 $shape = ConvertTo-SettingShape ([pscustomobject]@{ botKey = 'PLANTED-SECRET-VALUE'; port = 3001; on = $true; list = @(1, 2); blank = '' }) | ConvertTo-Json -Compress
 T ($shape -notmatch 'PLANTED') 'a setting value never leaves the collector'
 T ($shape -match '"botKey":"string"' -and $shape -match '"port":"number"' -and $shape -match '"on":"bool"' -and $shape -match '"blank":"empty"') 'only key names and value types do'

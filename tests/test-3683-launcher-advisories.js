@@ -12,9 +12,17 @@
 // Microsoft's NuGet package rather than restored, so nothing else watched
 // them. Since #4823 the launcher carries no WebView2 file: it is an SDK
 // project whose libraries are PackageReference lines in
-// launcher\app\Thornswood.csproj, restored from nuget.org (Avalonia, NLayer,
-// ProtectedData, Concentus, SharpSRTP, BouncyCastle, Velopack). Dependabot
-// has no nuget entry in .github\dependabot.yml, so this is still what asks.
+// launcher\app\Thornswood.csproj, restored from nuget.org: Avalonia,
+// Avalonia.Desktop, Avalonia.Themes.Fluent, Avalonia.BuildServices, NLayer,
+// System.Security.Cryptography.ProtectedData, Concentus, SharpSRTP,
+// BouncyCastle.Cryptography and Velopack (tests\test-7410-launcher-libraries-named.js
+// holds this list to the project).
+// It still asks beside Dependabot, whose nuget entry in .github\dependabot.yml
+// (#4161) offers a newer version once a week as a pull request: that turns
+// nothing red and says nothing about the version we ship until someone
+// merges it. This asks about the exact versions we ship, every night, and a
+// real advisory against one is a red night and a board issue, which is what
+// Patrick chose.
 // Each PackageReference, by the exact version the project names, is asked of
 // GitHub's advisory database, where NuGet's advisories are kept:
 //   GET https://api.github.com/advisories?ecosystem=nuget&affects=<package>@<v>
@@ -52,6 +60,7 @@
 const fs = require('fs');
 const https = require('https');
 const path = require('path');
+const { noComments } = require('./html-comments');
 
 const REPO = path.resolve(__dirname, '..');
 const PROJECT = path.join('launcher', 'app', 'Thornswood.csproj');
@@ -67,13 +76,12 @@ function yes(what, cond) {
 // none) is returned with version '' so the caller can say so.
 function packages(text) {
   const out = [];
-  // A comment is cut until none is left, so one written inside another
-  // cannot leave a reference that is not really there.
-  let noComments = text, before;
-  do { before = noComments; noComments = noComments.replace(/<!--[\s\S]*?-->/g, ''); } while (noComments !== before);
+  // Comments are cut the way the site cuts them (#5641), so one written
+  // inside another cannot leave a reference that is not really there.
+  const bare = noComments(text);
   const re = /<PackageReference\b([^>]*?)\/?>/g;
   let m;
-  while ((m = re.exec(noComments)) !== null) {
+  while ((m = re.exec(bare)) !== null) {
     const name = /\bInclude="([^"]+)"/.exec(m[1]);
     const ver = /\bVersion="([^"]+)"/.exec(m[1]);
     if (!name) { continue; }
@@ -196,6 +204,6 @@ function saved(name) {
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
 })().catch(function (e) {
-  console.log('FAIL  the test itself threw: ' + (e && e.stack || e));
+  console.log('FAIL  the test itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   process.exitCode = 1;
 });

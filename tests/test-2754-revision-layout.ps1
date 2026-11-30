@@ -308,6 +308,9 @@ $n0 = Count
 $r = Run (@('-CollectionArchive', $colOdd, '-Revision', '5', '-Cache', (P $T 'cache')) + (To 'game-odd'))
 YesR 'an optional mod and a later phase are refused, each named, and nothing is downloaded' ($r.Code -eq 1 -and $r.Out -match 'Alpha \(mod 101, file 900001\) is optional' -and $r.Out -match 'Beta \(mod 102, file 900002\) is in phase 1' -and $r.Out -match 'nothing was downloaded' -and (Count) -eq $n0 -and -not (Test-Path -LiteralPath (P $T 'cache')) -and -not (Test-Path -LiteralPath (P $T 'game-odd'))) $r
 
+$shallow = "$(& git -C $repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
+if ($shallow) { Skip "sections 3 to 9, -Scripts and the key across every run, which download from the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
+
 # ---- 3: a download that is not the revision's -----------------------------------------------
 $cache = P $T 'cache'
 # An archive an older revision listed, under a file id this one does not
