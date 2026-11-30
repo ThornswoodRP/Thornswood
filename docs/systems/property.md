@@ -287,8 +287,9 @@ The number the board panel shows as paid in is the hold's ledger, a
 record on the server of the fees paid at its board. A fee taken for a
 notice or a job is counted on the ledger and is never in the drop box.
 Nothing withdraws from the ledger except the payouts named on
-[Free Skyrim Trading Company](trading-company.md), and a letter's 15,
-which goes to its courier or back to its sender.
+[Free Skyrim Trading Company](trading-company.md), a job's reward,
+which goes to whoever took the job or back to its poster, and a
+letter's 15, which goes to its courier or back to its sender.
 See [Notice boards](noticeboards.md), [Gold](gold.md),
 [Merchant's Guild](merchants-guild.md).
 
@@ -573,8 +574,9 @@ in the world, and that is the last gold the book holds.
 Outhouses and pots stay unknown until the vote on
 [The body](body.md). The company payouts that
 withdraw from the ledger are built: a haul's pay to its hauler, less
-the company's tenth, or back to its poster. A withdrawal never leaves
-less on the ledger than the open letters and hauls still hold, and
+the company's tenth, or back to its poster. So is a job's reward, to
+whoever took the job or back to its poster. A withdrawal never leaves
+less on the ledger than the open letters, jobs and hauls still hold, and
 what a haul holds for somebody away. The four house parts are
 already refused. The drop box stands on the notice board's post, and
 E on it opens its own panel (#2298). Standing at the board and clicking
