@@ -45,9 +45,22 @@ Nothing is saved automatically, and holding Enter or Space cannot confirm.
 
 ## Who else can read it
 
-Nobody, until you share a page. You can share with a friend, and with
-nobody else. See [Friends](friends.md). Sharing does not hand them
-the journal. It hands them that page.
+Nobody, until you share. You share with a friend, and with nobody
+else. See [Friends](friends.md). Pick the friend under Share with,
+then press one of two buttons:
+
+- **Share this page:** they read that page and no other.
+- **Whole journal:** they read every page in the journal, and every
+  page you add to it later, as long as it stays shared.
+
+Either way they read the page as it is now, so a page you correct is
+corrected for them. It stays yours: they cannot change it.
+
+To take a share back, press **Stop sharing it** on the page, or
+**Stop sharing** on the journal. Each stops it for every friend you
+shared it with, not just one. Stop sharing on the journal takes back
+the whole-journal share only: a page you also shared on its own stays
+shared until you press Stop sharing it on that page.
 
 The panel's Share with list is your friends, including one who is
 not online. The name stored with them is enough. If no friend is

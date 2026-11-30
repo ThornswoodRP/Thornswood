@@ -236,7 +236,7 @@ const SLOG_NAMES = [
   'launcher.log', 'crash.log', 'thornswood-front.log', 'thornswood-voice.log',
   'thornswood-emotes.log', 'thornswood-input.log',
   'thornswood-loadorder.txt', 'thornswood-plugins-light.txt',
-  'skyrim-platform.log'
+  'thornswood-load.log', 'skyrim-platform.log'
 ];
 
 function slogFile(key) { return path.join(SLOGS, key + '.json'); }

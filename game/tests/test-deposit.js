@@ -170,8 +170,9 @@ if (block !== null) {
   */
   yes('mining plays one animation, not the engine\'s as well',
       mineBody.indexOf('return ALLOW') === -1);
-  yes('the swing script only fires when the stamp moves',
-      /st\.thornswoodSwingAt === v\.at/.test(code));
+  yes('the swing script only fires when the stamp moves, or for a start still waiting on its sheathe (#4549)',
+      /var fresh = st\.thornswoodSwingAt !== v\.at;/.test(code) &&
+      /if \(!fresh && st\.thornswoodSwingSheathing !== v\.at\) \{ return; \}/.test(code));
   yes('and it gives up when there is no state to remember the stamp in',
       /var st = ctx\.state;[\s\S]{0,40}if \(!st\) \{ return; \}/.test(code));
   yes('a swing is taken off the character once it is swung',

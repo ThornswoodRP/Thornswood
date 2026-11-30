@@ -160,6 +160,20 @@ yes('and no place in line and nothing said to the server: a change of character 
     G.lineStarts.length === 0 && G.told.length === 0);
 G.pass(5000);
 yes('it leaves once', G.destroyed === 1 && G.quit === 1);
+// #7473: a second change in the same game. After our own quit update goes
+// on at the main menu (25 Nov, main), so the idle sample sees the world gone;
+// back in the world (cameBack raises the flag) the idle check starts again
+// and the button works again. On 27 Nov on main it said "you left the world"
+// every time, because the flag never came back.
+G.box.globalThis.__thornswoodInWorld = true;
+G.pass(1000);
+yes('back in the world after the change, the idle check is on again', !G.api.gone);
+G.press();
+G.update();
+yes('a second change starts its wait, and is not refused as out of the world',
+    G.api.at > 0 && G.notes.indexOf('Change of character stopped: you left the world.') < 0);
+G.pass(10500);
+yes('and at 10 seconds it leaves again', G.destroyed === 2 && G.quit === 2);
 
 function stoppedBy(what, setup, during) {
   const h = game();

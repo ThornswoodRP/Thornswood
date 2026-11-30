@@ -68,7 +68,7 @@ function fn(name) {
   const b = prop.indexOf('\n  }\n', a + 1);
   return b < 0 ? null : prop.slice(a + 1, b + 4);
 }
-const NAMES = ['takeGold', 'payHeld', 'sealed', 'nameIs', 'postWords', 'post', 'board', 'take',
+const NAMES = ['payHeld', 'sealed', 'nameIs', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach', 'lettersCarried',
                'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
                'haulTenth', 'haulText',

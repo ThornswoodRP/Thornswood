@@ -26,9 +26,14 @@ profession.
 A recipe locks to a race when the thing is that people's dress, or when
 the thing is riekling gear.
 
-Locked sets, and the race that may make them:
+Locked sets, and the race that may make them. A word counts in the item's
+name or in its record's editor id, the name the game files give it, which
+the game never shows. So Hammerfell Garb and Dark Hammerfell Garb, whose
+records are Redguard clothes, are the Redguard's, and the Wild Hunt armour,
+whose records are Bosmer hunt armour, is the Wood elf's. These are every
+word the recipe table locks on.
 
-| Words on the item | Race |
+| Word in the name or the editor id | Race |
 | --- | --- |
 | Bosmer | Wood elf |
 | Dunmer, Telvanni | Dark elf |
@@ -57,7 +62,9 @@ The riekling smith makes the fur and chief armour. Decided by Patrick on
 
 A material is a smithing tier. Any smith of the right half and rank makes
 it. Elven, Orcish, Nordic Carved, Ancient Nord and Nord Hero stay open.
-Imperial armour that is legion issue stays open. Colovian is a province's
+Imperial armour, legion issue included, locks to no race, but it is not
+open either: only the embassy roll may craft it ([Embassy](embassy.md)).
+Colovian is a province's
 dress and does lock. Nord Mail locks. Nordic does not.
 
 Thalmor robes are a faction, not a people. Forsworn gear is a tribe's kit,

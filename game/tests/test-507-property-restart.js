@@ -179,7 +179,7 @@ function boot() {
       return online.filter(function (a) { return refs[a] && refs[a].worldOrCellDesc === cell; });
     },
     // The master key record is in the server's content plugin.
-    lookupEspmRecordById: function (id) { return id === idOf(MASTER_DESC) ? { record: { type: 'MISC' } } : null; }
+    lookupEspmRecordById: function (id) { return id === idOf(MASTER_DESC) ? { record: { type: 'KEYM' } } : null; }
   };
   function takeItem(actorId, desc, n) {
     const baseId = idOf(desc);
@@ -220,7 +220,7 @@ function boot() {
     }
   };
   box.globalThis = box;
-  inDir(function () { vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' }); });
+  inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
   return box;
 }
 
@@ -239,7 +239,7 @@ function word(p, w, args) {
 function inv(p) { return refs[p.a].inventory.entries; }
 function give(p, desc, name) { const e = { baseId: idOf(desc), count: 1 }; if (name) { e.name = name; } inv(p).push(e); }
 function held(b) { return inDir(function () { return W.holderOf(b); }); }
-function shutTo(p, door) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(idOf(door)) !== -1; }); }
+function shutTo(p, door) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(door) !== -1; }); }
 function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 /*
@@ -335,7 +335,7 @@ yes('W1 after the restart the door is shut to a stranger', shutTo(EVE, DOOR) ===
 open(EVE, DOOR);
 const pushed = refs[EVE.a].thornswoodLocks;
 yes('W2 and opening a door pushes that to her game, with the way out left open',
-    !!pushed && pushed.shut.indexOf(idOf(DOOR)) !== -1 && pushed.open.indexOf(idOf(DOOR_IN)) !== -1);
+    !!pushed && pushed.shut.indexOf(DOOR) !== -1 && pushed.open.indexOf(DOOR_IN) !== -1);
 give(CAROL, KEY_DESC, W.keyLabel(HOUSE));
 yes('W3 a key cut before the restart still opens it', shutTo(CAROL, DOOR) === false);
 yes('W4 the holder still gets in, and her master key and deed still count',

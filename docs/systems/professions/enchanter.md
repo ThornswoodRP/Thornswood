@@ -9,9 +9,9 @@ Weapons and armour, as magic rather than as metal.
   There is no recipe row for them.
 
 The arcane enchanter is closed. Either half, from novice. The staff
-enchanter is Bladebinder only, from novice. A Wardweaver does not
-make a staff unless a master Bladebinder has taught them, and then
-only novice staves, from the tome, two at most.
+enchanter is Bladebinder work, from novice. A Wardweaver holds
+Bladebinder as the sister half at novice, so makes the novice staves,
+and goes past novice only when a Master Bladebinder takes them on.
 
 ## Points for staff spells
 
@@ -23,8 +23,10 @@ Separate from a mage's spell points.
 | Each Bladebinder rank before master | +1 |
 | Master Bladebinder | +2 |
 
-A Wardweaver does not earn these. They hold Bladebinder as the sister
-half at novice until taught.
+Every Enchanter earns these, either half. A Wardweaver holds
+Bladebinder as the sister half at novice, so their 2 unlock novice
+staff spells, and each Bladebinder rank a Master Bladebinder gives them
+brings its points the same as a Bladebinder's.
 
 Unlocking asks for a point, a Bladebinder rank at least the spell's
 rank, and a staff spell one rank down already unlocked. No tome. Press

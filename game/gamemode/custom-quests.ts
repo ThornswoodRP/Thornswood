@@ -90,8 +90,8 @@
   SCARCE.concat(SCENE).forEach(function (row) { byId[row.id] = row; });
   var LEGACY_TRADE = {longfin:'Alchemist',pearl:'Enchanter',ebony:'Smith',gem:'Enchanter',stalhrim:'Smith',heartstone:'Smith',
     wolf:'Tailor',sabre:'Tailor',camp:'Smith',bear:'Tailor',barrow:'Smith',giant:'Smith',crimson:'Alchemist',geode:'Enchanter',mammoth:'Cook',orchard:'Cook'};
-  // New legacy work has one appointed specialist. Already accepted work
-  // keeps its former compatible trade and destination rules after the cut.
+  // Each of these jobs has one appointed specialist, who offers it, takes it
+  // back and pays for it.
   var LEGACY_OFFER_REF = {longfin:'198d2:Skyrim.esm',pearl:'177da:Dragonborn.esm',ebony:'1828f:Dragonborn.esm',gem:'177da:Dragonborn.esm',
     stalhrim:'1828f:Dragonborn.esm',heartstone:'1828f:Dragonborn.esm',
     wolf:'1a684:Skyrim.esm',sabre:'1b124:Skyrim.esm',camp:'1a67c:Skyrim.esm',
@@ -130,7 +130,7 @@
       if(row.expanded)return active && typeof row.role==='string' && row.role.length>0 &&
         role===row.role && descOf(ref)===row.merchantRef;
       return active && (role==='' || typeof role==='string' && role===(row.role || LEGACY_TRADE[row.id]) &&
-        (recovery===true || descOf(ref)===LEGACY_OFFER_REF[row.id]));
+        descOf(ref)===LEGACY_OFFER_REF[row.id]);
     }
     function captureAdmission(actor,ref) {
       if(typeof deps.traderRole!=='function')return undefined;
@@ -201,6 +201,10 @@
         note('could not read the quests of', actor + ':', e);
         return null;
       }
+      return recordOf(actor, raw, owner);
+    }
+    // A saved quest record read into the working view, or null when it is not one.
+    function recordOf(actor, raw, owner) {
       var out = { open: {}, cool: {}, owner:owner, expected: raw === undefined ? null : raw,
         before: {open: {}, cool: {}} };
       if (raw === undefined || raw === null) return out;
@@ -239,6 +243,43 @@
         out.before.sceneBudget=JSON.parse(JSON.stringify(raw.sceneBudget));
       }
       return out;
+    }
+    /*
+      THE WAITS AND THE DAILY ALLOWANCE ARE THE PERSON'S (#4843), not the
+      character's. Each record stays on its own character, where the pack it
+      drew into is, and a job is offered only when none of the account's
+      other characters on this server has it open or waiting, and the
+      allowance counts what they were paid and hold too. Without this, three
+      characters took each job three times in one wait and the 150 gold a day
+      three times. deps.kin names the account's other characters, forgotten
+      ones included (the door list), or null when the list names no account
+      for this one, which leaves it alone. A record of theirs that does not
+      read refuses the job, the same as this character's own would.
+    */
+    function othersOf(actor) {
+      var out = {open: {}, cool: {}, gold: 0, count: 0};
+      var kin = null;
+      try { kin = typeof deps.kin === 'function' ? deps.kin(actor) : null; } catch (e) { return null; }
+      if (!Array.isArray(kin)) return out;
+      for (var i = 0; i < kin.length; i++) {
+        var raw;
+        try { raw = deps.load(kin[i]); } catch (e) { note('could not read the quests of', kin[i] + ':', e); return null; }
+        var o = recordOf(kin[i], raw, null);
+        if (!o) return null;
+        Object.keys(o.open).forEach(function (k) { out.open[k] = true; });
+        Object.keys(o.cool).forEach(function (k) { if (o.cool[k] > (out.cool[k] || 0)) out.cool[k] = o.cool[k]; });
+        if (o.sceneBudget !== undefined && budget) {
+          var v = budget.inspect(o.sceneBudget, deps.now());
+          if (!v.ok) return null;
+          out.gold += v.paidGold + v.reservedGold;
+          out.count += v.openCount;
+        }
+      }
+      return out;
+    }
+    // When this job opens again for the person: the latest wait on any of their characters.
+    function waitOf(b, others, id) {
+      return Math.max(b.cool[id] || 0, others && others.cool[id] || 0);
     }
     // Apply only edits made to the working view, never its read normalization.
     // This keeps newer quest fields and unrelated damaged records verbatim.
@@ -344,7 +385,10 @@
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
       if (own(b.open,id)) return { ok: false, why: 'open' };
-      var left=(b.cool[id] || 0)-deps.now();
+      var others = othersOf(actor);
+      if (!others) return { ok: false, why: 'unread' };
+      if (own(others.open,id)) return { ok: false, why: 'open' };
+      var left=waitOf(b,others,id)-deps.now();
       if (left>0) return {ok:false,why:'cooldown',waitMinutes:Math.ceil(left/60000)};
       var gate = qualify(actor, row, b);
       if (!gate.ok) return gate;
@@ -358,6 +402,10 @@
         var accepted=kills.take(b,id);
         if(!accepted.ok)return accepted;
         if(row.expanded) {
+          var mine=budget.inspect(b.sceneBudget,deps.now());
+          if(!mine.ok)return mine;
+          if(mine.openCount+others.count>=3)return {ok:false,why:'open-limit'};
+          if(mine.availableGold-others.gold<row.gold)return {ok:false,why:'allowance'};
           var reserved=budget.reserve(b.sceneBudget,id,row.gold,deps.now());
           if(!reserved.ok)return reserved;
           b.sceneBudget=reserved.next;
@@ -738,13 +786,16 @@
     function describe(actor,traderRef) {
       var held = questsOf(actor);
       if (!held) return [];
+      // What the account's other characters hold or wait on (#4843).
+      var others = othersOf(actor);
+      if (!others) return [];
       var ready = active && (!deps.ready || deps.ready(actor));
       var offers=SCARCE.filter(bound).filter(function(row){return traderFor(row,traderRef,own(held.open,row.id));}).map(function(row){
-        var open = held.open[row.id], gate = qualify(actor,row,held), until = held.cool[row.id] || 0;
+        var open = held.open[row.id], gate = qualify(actor,row,held), until = waitOf(held,others,row.id);
         var validDraw=row.id!=='mammoth' || !open || !!huntBundles.readMammothDraw(open);
         var huntCheck=row.id==='mammoth' ? 'Master Hunters may dress up to three mammoths. Return the tusks and snouts from the first carcass and keep the other draws. Leaving the work returns all outstanding goods.' : '';
         if(row.id==='mammoth' && validDraw && open && open.drawn>0)huntCheck+=' Return '+open.bundles[0].goods[0]+' Mammoth Tusk and '+open.bundles[0].goods[1]+' Mammoth Snout.';
-        var state = open ? 'open' : until > deps.now() ? 'cooldown' : gate.ok ? 'available' : 'locked';
+        var state = open ? 'open' : own(others.open,row.id) ? 'unavailable' : until > deps.now() ? 'cooldown' : gate.ok ? 'available' : 'locked';
         var location = mineNames[row.id] || '';
         return {id:row.id,name:row.name,who:row.who,ask:row.ask,holds:row.holds,hours:row.hours,check:row.id==='orchard' ? 'Expert Farmers use the existing orchard plots, claims, shovel and seasonal growth. Return four apples, draw at most ten, and keep extras. A complete ripe harvest must fit the remaining allowance.' : huntCheck,
           state:state,drawn:open ? open.drawn : 0,gem:open && open.gem || '',
@@ -755,35 +806,35 @@
       });
       var hold=deps.traderHold && deps.traderHold(traderRef);
       retrievalRows.forEach(function(source){
-        var row=byId[source.quest],open=held.open[row.id],until=held.cool[row.id] || 0;
+        var row=byId[source.quest],open=held.open[row.id],until=waitOf(held,others,row.id),elsewhere=own(others.open,row.id);
         if(!bound(row)||!traderFor(row,traderRef,!!open))return;
         var gate=qualify(actor,row,held),atOffer=descOf(traderRef)===source.merchant,atReturn=descOf(traderRef)===source.destination;
         offers.push({id:row.id,name:row.name,kind:'retrieval',who:'Open to anyone',check:row.check,gold:row.gold,hours:row.hours,
           locations:retrievalPlaces[row.id]+'. Return to the '+(row.handoff?'Eastmarch ':source.hold+' ')+source.role+'.',
-          state:open?'open':until>deps.now()?'cooldown':gate.ok?'available':'locked',drawn:open?open.drawn:0,
+          state:open?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':gate.ok?'available':'locked',drawn:open?open.drawn:0,
           waitMinutes:Math.max(0,Math.ceil((until-deps.now())/60000)),
-          canTake:ready && gate.ok && atOffer && !open && until<=deps.now(),
+          canTake:ready && gate.ok && atOffer && !open && !elsewhere && until<=deps.now(),
           canReturn:ready && gate.ok && atReturn && !!open && open.drawn===1 && open.itemDesc===source.item,
           canAbandon:ready && !!open});
       });
       if(kills)kills.rows.forEach(function(source){
         if(source.hold!==hold || !traderFor(byId[source.id],traderRef,own(held.open,source.id)))return;
-        var row=byId[source.id],hasOpen=own(held.open,row.id),open=held.open[row.id],until=held.cool[row.id] || 0;
+        var row=byId[source.id],hasOpen=own(held.open,row.id),open=held.open[row.id],until=waitOf(held,others,row.id),elsewhere=own(others.open,row.id);
         var liability=row.expanded && held.sceneBudget && held.sceneBudget.held && own(held.sceneBudget.held,row.id);
         var recovered=row.expanded && (hasOpen || liability) && !sceneTerms(row,held);
         var effectiveOpen=hasOpen || !!liability;
         var allowance=row.expanded ? budget.inspect(held.sceneBudget,deps.now()) : null;
         var canLeave=!row.expanded || held.sceneBudget!==undefined && allowance.ok;
-        var funds=!row.expanded || allowance.ok && allowance.openCount<3 && allowance.availableGold>=row.gold;
+        var funds=!row.expanded || allowance.ok && allowance.openCount+others.count<3 && allowance.availableGold-others.gold>=row.gold;
         var gate=qualify(actor,row,held),available=kills.available(row.id),done=hasOpen && kills.ready(held,row.id) && !recovered;
         var count=open && Number.isSafeInteger(open.kills)?open.kills:0;
         offers.push({id:row.id,name:row.name,kind:'kill',
           check:row.check+(row.expanded && effectiveOpen && !canLeave ? ' Ask staff to recover the saved work before changing it.' : ''),
           gold:row.gold,count:row.count,exactMerchant:!!row.expanded,token:row.expanded ? sceneActionToken(row,held) : null,
-          who:row.who,hours:row.hours,locations:source.place,kills:count,state:effectiveOpen?'open':until>deps.now()?'cooldown':!gate.ok?'locked':available&&funds?'available':'unavailable',
+          who:row.who,hours:row.hours,locations:source.place,kills:count,state:effectiveOpen?'open':elsewhere?'unavailable':until>deps.now()?'cooldown':!gate.ok?'locked':available&&funds?'available':'unavailable',
           waitMinutes:until?Math.max(0,Math.ceil((until-deps.now())/60000)):0,
           recovery:canLeave && (recovered || !kills.verified(held,row.id)),
-          canTake:ready && gate.ok && !effectiveOpen && !until && available && funds && kills.verified(held,row.id),
+          canTake:ready && gate.ok && !effectiveOpen && !elsewhere && until<=deps.now() && available && funds && kills.verified(held,row.id),
           canReturn:ready && done,canAbandon:ready && effectiveOpen && canLeave && (!row.expanded || sceneActionToken(row,held)!==null)});
       });
       return current(actor,held.owner) ? offers : [];
@@ -970,6 +1021,21 @@
         now: function () { return Date.now(); },
         goldDesc: globalThis.__thornswoodDungeonLoot && globalThis.__thornswoodDungeonLoot.GOLD_DESC,
         load: function (actor) { return mp.get(actor, QUEST_PROPERTY); },
+        // The account's other characters on this server, its forgotten ones
+        // too, from the door list (#4843); null when it names no account.
+        kin: function (actor) {
+          var pid = Number(mp.get(actor, 'profileId')) || 0;
+          var all = pid > 0 && typeof globalThis.__thornswoodAccountProfiles === 'function' ?
+            globalThis.__thornswoodAccountProfiles(pid) : null;
+          if (!Array.isArray(all) || typeof mp.getActorsByProfileId !== 'function') return null;
+          var out = [];
+          all.forEach(function (p) {
+            (mp.getActorsByProfileId(Number(p) || 0) || []).forEach(function (a) {
+              if (a !== actor && out.indexOf(a) < 0) out.push(a);
+            });
+          });
+          return out;
+        },
         log: function () {
           var a = Array.prototype.slice.call(arguments);
           a.unshift('custom quests:');

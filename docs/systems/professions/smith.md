@@ -5,11 +5,11 @@ Armour and weapons. The largest craft in the book.
 - [Platewright](smith/platewright.md) makes armour. See the [Platewright recipe list](../lists/smith-platewright.md).
 - [Edgewright](smith/edgewright.md) makes weapons. See the [Edgewright recipe list](../lists/smith-edgewright.md).
 
-The forge opens for a Smith from novice, and for the Tailors and the
-Woodwright who have rows there; it does not open for anybody else. The
+The forge opens for a Smith from novice, either half, and for nobody
+else: no Tailor or Woodwright row is made there. The
 recipe's owner and rank refuse you what is not yours. The skyforge opens
-for Edgewright, Platewright, or Woodwright, at advanced. A novice smith
-cannot use it. The aetherium forge is shut for everybody.
+for a Platewright at advanced. Its Edgewright and Woodwright rows were
+cut, so an Edgewright and a novice smith cannot use it. The aetherium forge is shut for everybody.
 
 Every forge and every skyforge burns one charcoal. No charcoal of
 the grade the metal asks for, the piece is not made. The four grades

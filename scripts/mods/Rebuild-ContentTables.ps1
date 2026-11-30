@@ -26,7 +26,7 @@
 
   WHAT IT RUNS. scripts\mods\content-tables.json, top to bottom: every
   builder that reads a load order, with what each reads and writes, and the
-  three that are left out and why. tests\test-2923-own-plugins.js holds that
+  builders that are left out and why. tests\test-2923-own-plugins.js holds that
   list to the builders and its order to what they read. The first builder
   that fails stops the chain; what the ones before it changed is still
   listed. -Data is handed to every builder that takes it; left out, each
