@@ -575,7 +575,6 @@ function commandLogText(me, text, press) {
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
   if (/^\/party-action-v1(?:\s|$)/i.test(text)) return '/party-action-v1 [private party action]';
   if (/^\/journal-write-v1(?:\s|$)/i.test(text)) return '/journal-write-v1 [private page]';
-  if (/^\/letter-post-v1(?:\s|$)/i.test(text)) return '/letter-post-v1 [sealed letter]';
   if (press === true && pluginReport(text)) return '';
   if (/^\/joinpass\b/i.test(text)) return '/joinpass [pass]';
   if (/^\/line\s*$/i.test(text) && me && me.inLine) return '';
@@ -3295,14 +3294,6 @@ server.on('upgrade', (req, socket, head) => {
       if (exactJournal && rawCommand.length > JOURNAL_COMMAND_CHARS) {
         ws.send({t:'chat',from:0,profileId:0,name:'Thornswood',at:Date.now(),
           text:'That page request is too long. It was not sent to the game server; keep your unsaved draft.'});
-        return;
-      }
-      // A malformed private opcode is refused before either speech or logging.
-      // Oversized new requests are never cut into a possibly different letter.
-      if (/^\s+\/letter-post-v1(?:\s|$)/i.test(rawCommand) ||
-          (/^\/letter-post-v1(?:\s|$)/i.test(rawCommand) && rawCommand.length > COMMAND_CHARS)) {
-        ws.send({t:'chat',from:0,profileId:0,name:'Thornswood',at:Date.now(),
-          text:'That letter request is invalid or too long. It was not sent; keep your draft.'});
         return;
       }
       const long = exactJournal ? rawCommand : rawCommand.slice(0, COMMAND_CHARS);
