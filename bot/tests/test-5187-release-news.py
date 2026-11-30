@@ -481,7 +481,7 @@ yes('the posts checked are those with a message from the last seven days, newest
 asked = []
 def releases(url):
     asked.append(url)
-    page = int(re.search(r'page=(\d+)', url).group(1))
+    page = int(re.search(r'[?&]page=(\d+)', url).group(1))
     if page == 1:
         return [{'tag_name': 'build-2.%d' % (200 - i), 'name': 'n', 'body': 'b%d' % i,
                  'published_at': stamp(NOW - i * 600)} for i in range(99)] + [

@@ -620,7 +620,8 @@ async def _news_send(channel, parts, said_once):
                                 roles=[role] if role else False))
     except Exception as ex:
         if channel not in said_once:
-            log('news: could not post in %s: %s' % (where, type(ex).__name__))
+            log('news: could not post in %s: %s'
+                % ('#staff-news' if channel == 'dev' else '#updates', type(ex).__name__))
             said_once.add(channel)
         return None
     said_once.discard(channel)
