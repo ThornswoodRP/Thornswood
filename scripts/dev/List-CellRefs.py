@@ -14,9 +14,14 @@ the plugins instead of typed from the game.
 WHY (#1387). Patrick, 22 October 2026, A: College study is taken at a study
 desk in the College halls. Where a desk can stand in each hall, and which
 desk mesh the game has, are in the plugins, not in this repository: this is
-the measurement the desk's placement starts from. The load order is
-game/data/last-plugin.json's, read the way Build-StationSites.py reads it
-(own_plugins.plugin_path: Thornswood's own plugins from game/content).
+the measurement the desk's placement starts from. The load order is the one
+the commit records, records/load-order.json, which the servers run (#5191),
+and each plugin is found the way Build-StationSites.py finds it
+(own_plugins.plugin_path: Thornswood's own plugins from game/content). It
+was game/data/last-plugin.json's until #7483: that file is built content,
+out of git since #5191, so on the box, where the gate's List-GameData runs
+this from a commit, it was not there and the lister stopped on
+FileNotFoundError.
 
 What it prints, one JSON object a line:
   {"cell": ..., "ref": ..., "base": ..., "type": ..., "edid": ..., "model": ...,
@@ -91,7 +96,7 @@ def main():
             return 2
         near = (key_of(m.group(1)), float(m.group(2)), float(m.group(3)), float(m.group(4)), m.group(1))
 
-    lo = json.load(io.open(os.path.join(ROOT, 'game', 'data', 'last-plugin.json'), encoding='utf-8'))['loadOrder']
+    lo = json.load(io.open(os.path.join(ROOT, 'records', 'load-order.json'), encoding='utf-8'))['loadOrder']
     order = [(own_plugins.plugin_path(args.data, n), n) for n in lo]
     missing = [n for p, n in order if not os.path.isfile(p)]
     if missing:

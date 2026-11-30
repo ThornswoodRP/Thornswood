@@ -212,6 +212,18 @@ WHAT IT PUTS IN THE PLUGIN
       has (the Solstheim gems, stalhrim), one a quest or trade table draws
       from, and one in a place this plugin cannot copy stay shut.
 
+  10c. New seams in the caves and mines that have too few (#7477).
+      game/data/new-seams.json, measured by scripts/dev/Measure-NewSeams.js,
+      holds each one: a Bethesda seam's place on a kit piece of the cave
+      and mine kit, put on another placement of the same piece in a cave
+      short of seams, held to the cell's navmesh and kept clear of other
+      seams, doors and furniture. Each is placed here as this plugin's own
+      record, in its cell's temporary children, with its own id from the
+      table, so its deposit keeps its id from build to build. Its ore is an
+      ordinary one, shared out over its hold the way the hold's standing
+      seams have them. A host piece that moved since it was measured stops
+      the build: the table is measured again.
+
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
   them, form ids moved into this plugin's numbering. A quest and a location
@@ -240,9 +252,11 @@ WHY NOT IN Thornswood-Content.esp
 
 WHY IT IS LIGHT (ESL FLAGGED)
 
-  It adds no record of its own, only overrides, so it takes no full load order
-  slot: every full plugin keeps its index, and no world reset follows from
-  adding it. The server's load order already carries light plugins (#1715).
+  It takes no full load order slot: every full plugin keeps its index, and no
+  world reset follows from adding it. Nearly everything in it overrides a
+  record; the only records of its own are the new seams (10c), in a light
+  plugin's own ids (0x800 to 0xFFF), which the table keeps from build to
+  build. The server's load order already carries light plugins (#1715).
 
 WHAT IT READS
 
@@ -889,6 +903,13 @@ class Renumber(object):
             self.named.add(g[0])
             return g[1]
         return (self.masters.index(g[0]) << 24) | g[1]
+
+    def own(self, obj):
+        """A record of this plugin's own (#7477): its index is the one after
+        its masters, and a light plugin's own object ids are 0x800 to 0xFFF."""
+        if self.masters is None:
+            return obj
+        return (len(self.masters) << 24) | obj
 
     def ctda(self, src, b, what):
         b = bytearray(b)
@@ -1551,6 +1572,107 @@ def seam_target(row, choices, ranks, standing, hold, closed):
     return (best[1], best[2]) if best else None
 
 
+# New seams in the caves and mines that have too few (#7477, step 10c).
+# scripts/dev/Measure-NewSeams.js measures each one's place out of the load
+# order's own plugins: a Bethesda seam's place on a kit piece, put on another
+# placement of the same piece, held to the cell's navmesh. This plugin places
+# them as its own records, in a light plugin's own ids, so a seam keeps its
+# id (and the deposit the server keeps under it) from build to build.
+NEW_SEAMS = os.path.join(ROOT, 'game', 'data', 'new-seams.json')
+NEW_SEAM_IDS = (0x800, 0xFFF)
+
+
+def shape_bases(ores, detail):
+    """{vein shape: {ore name: the base gid of that ore's vein of the shape}}.
+    A shape is what follows MineOre<ore> in a vein's editor id."""
+    out = {}
+    for desc, row in ores.items():
+        edid = (detail.get(desc) or {}).get('editorId', '')
+        own = 'MineOre' + ore_word(row['name'])
+        if edid.startswith(own):
+            out.setdefault(edid[len(own):], {})[row['name']] = ref_key(desc)
+    return out
+
+
+def new_seam_ores(rows, hold_of, standing, by_shape, ranks, closed):
+    """[(ore name, base gid)] for rows, in their order: each new seam gets an
+    ordinary ore (not a rare one, not one a rule keeps to a place), shared
+    out over its hold's seams in the proportions the hold's standing seams
+    have them, so a hold keeps the ores its authors gave it. A hold with no
+    ordinary seam standing shares them out as the whole load order has them.
+    hold_of(row) is the row's hold, standing {(hold, ore name): seams}."""
+    ordinary = sorted(n for n, r in ranks.items() if r in ORDINARY_RANKS and n not in closed)
+    everywhere = collections.Counter()
+    for (h, o), n in standing.items():
+        if o in ordinary:
+            everywhere[o] += n
+    given = collections.defaultdict(collections.Counter)
+    out = []
+    for row in rows:
+        hold = hold_of(row)
+        have = by_shape.get(row['shape']) or {}
+        weights = {o: standing.get((hold, o), 0) for o in ordinary if o in have}
+        if not sum(weights.values()):
+            weights = {o: everywhere[o] for o in ordinary if o in have}
+        if not sum(weights.values()):
+            weights = {o: 1 for o in ordinary if o in have}
+        if not weights:
+            raise SystemExit('STOP. no ordinary ore has the vein shape %r of new seam %d. Run '
+                             'scripts/dev/Measure-NewSeams.js again. Nothing was written.'
+                             % (row['shape'], row['id']))
+        total, done = float(sum(weights.values())), sum(given[hold].values()) + 1
+        name = max(sorted(weights), key=lambda o: weights[o] / total * done - given[hold][o])
+        given[hold][name] += 1
+        out.append((name, have[name]))
+    return out
+
+
+def new_seam_places(table, plugins, win, canon, blocked):
+    """The new seams' rows, each held to the load order as it was measured:
+    [(row, cell gid, host entry, template entry)]. A host that moved, a cell
+    that went, or an id outside a light plugin's own stops the build, so the
+    table is measured again rather than a seam set where no rock stands."""
+    out, ids = [], set()
+    lo, hi = NEW_SEAM_IDS
+    for row in table.get('seams', []):
+        what = 'new seam %s in %s' % (row.get('id'), row.get('cell'))
+        if not isinstance(row.get('id'), int) or not lo <= row['id'] <= hi or row['id'] in ids:
+            raise SystemExit('STOP. %s has an id outside 0x%X to 0x%X, or one used twice. Nothing was written.'
+                             % (what, lo, hi))
+        ids.add(row['id'])
+        cg, hg, tg = ref_key(row['cell']), ref_key(row['host']), ref_key(row['from'])
+        cell = win.get((b'CELL', cg))
+        host = win.get((b'REFR', hg))
+        template = win.get((b'REFR', tg))
+        why = None
+        if cell is None or cell.ctx[0] is not None:
+            why = 'its cell is not an interior cell of the load order'
+        elif plugins[cell.pi].name.lower() in blocked:
+            why = 'its cell is won by %s, which this plugin does not copy' % plugins[cell.pi].name
+        elif host is None or host.flags & (DELETED | DISABLED):
+            why = 'its host %s is not standing' % row['host']
+        elif template is None:
+            why = 'the seam it was copied from, %s, is not in the load order' % row['from']
+        else:
+            src = plugins[host.pi]
+            pairs = dict(subrecords(src.data(host)))
+            d = pairs.get(b'DATA', b'')
+            scale = struct.unpack('<f', pairs[b'XSCL'])[0] if b'XSCL' in pairs else 1.0
+            at = list(struct.unpack('<6f', d[:24])) if len(d) >= 24 else None
+            if host.ctx[1] is None or src.gid(host.ctx[1]) != cg:
+                why = 'its host %s stands in another cell' % row['host']
+            elif src.gid(struct.unpack('<I', pairs[b'NAME'])[0]) != ref_key(row['hostBase']):
+                why = 'its host %s is no longer %s' % (row['host'], row['hostBase'])
+            elif at is None or [round(v, 2) for v in at[:3]] + [round(v, 5) for v in at[3:]] + [round(scale, 4)] \
+                    != [float(v) for v in row['hostAt']]:
+                why = 'its host %s no longer stands where it was measured' % row['host']
+        if why:
+            raise SystemExit('STOP. %s: %s. Measure them again (scripts/dev/Measure-NewSeams.js --out '
+                             'game/data/new-seams.json). Nothing was written.' % (what, why))
+        out.append((row, cg, host, template))
+    return out
+
+
 def ref_holds(plugins, win, planned=None, rooms=None):
     """A function giving the hold location's editor id a placed reference
     stands in, or None. planned is {location: its new parent} and rooms
@@ -2011,6 +2133,19 @@ def build(data_dir, tables_dir=None):
                 rare_swap.append(swap)
             else:
                 rare_left['no ordinary vein of its shape' if not e2.flags & DISABLED else 'already off'] += 1
+    # 10c. New seams in the caves and mines that have too few (#7477):
+    # game/data/new-seams.json, measured by scripts/dev/Measure-NewSeams.js,
+    # each held to the load order as it was measured, and each given an
+    # ordinary ore by its hold's own seams.
+    new_table = {'seams': []}
+    if os.path.isfile(NEW_SEAMS):
+        with open(NEW_SEAMS, encoding='utf-8') as f:
+            new_table = json.load(f)
+    new_places = new_seam_places(new_table, plugins, win, canon, blocked)
+    new_ores = new_seam_ores([row for row, _, _, _ in new_places],
+                             lambda row: hold_place(win[(b'REFR', ref_key(row['host']))]), seam_standing,
+                             shape_bases(ore_table['ores'], ore_table.get('detail') or {}), seam_ranks, closed_ores)
+    new_seams = [(row, cg, host, template, ore) for (row, cg, host, template), ore in zip(new_places, new_ores)]
     # A reference whose enable parent is a floor item would go out with it, or
     # come on as it goes (the opposite flag). Neither is decided by this. Only
     # a floor item's followers count: a cut actor's go out with it, as they
@@ -2069,6 +2204,12 @@ def build(data_dir, tables_dir=None):
     hold_only_cells = {stand(e) for _, e, _ in hold_off} - had
     had = set(cells)
     seam_cells = {stand(e) for _, e, _, _ in hold_swap + rare_swap} - had
+    # And the cells the new seams stand in (#7477): each copied from its own
+    # winner, like every other cell here.
+    had = set(cells)
+    for row, cg, host, template, ore in new_seams:
+        cells[cg] = win[(b'CELL', cg)]
+    new_seam_cells = set(cells) - had
 
     # 5. The places given a hold (#2551). A room given a location is copied
     # like any other cell, with nothing placed under it unless an actor here
@@ -2079,6 +2220,7 @@ def build(data_dir, tables_dir=None):
     floor_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
     seam_cells -= set(hold_cells)
+    new_seam_cells -= set(hold_cells)
 
     # 5. The re-costed smith recipes (#613).
     with open(RECOST, encoding='utf-8') as f:
@@ -2150,7 +2292,8 @@ def build(data_dir, tables_dir=None):
     rn = Renumber()
 
     def copies():
-        out = {'achr': [], 'refr': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [], 'alch': []}
+        out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
+               'alch': []}
         for e, pairs, what in foods:
             src = plugins[e.pi]
             cooked = copy_record(src, e, rn, strings, what, pairs)
@@ -2247,6 +2390,16 @@ def build(data_dir, tables_dir=None):
                                  % what)
             out['refr'].append((rn.one(src, e.fid, what), e.flags & ~(COMPRESSED | DELETED), pack_subrecords(keep),
                                 e))
+        # A new seam (#7477): this plugin's own record, in its cell's
+        # temporary children, with its vein, its place, its turn and its
+        # scale, and nothing else. The seam it was measured from is the
+        # record the recipe reads it against.
+        for row, cg, host, template, (name, base) in new_seams:
+            pairs = [(b'NAME', struct.pack('<I', rn.gid(base)))]
+            if row['scale'] != 1:
+                pairs.append((b'XSCL', struct.pack('<f', row['scale'])))
+            pairs.append((b'DATA', struct.pack('<6f', *(list(row['pos']) + list(row['rot'])))))
+            out['new'].append((rn.own(row['id']), 0, pack_subrecords(pairs), template, cg))
         for g, e in cells.items():
             src = plugins[e.pi]
             what = '%s CELL 0x%08X' % (src.name, e.fid)
@@ -2463,6 +2616,18 @@ def build(data_dir, tables_dir=None):
         'seamCellsAdded': len(seam_cells),
     }
     manifest['counts']['onePlaceSwapped'] = len(rare_swap)
+    # The new seams (#7477): each by its id here, its cell, and the ore it
+    # was given, with the vein that ore has in its shape.
+    manifest['newSeams'] = {
+        'issue': 7477,
+        'table': os.path.relpath(NEW_SEAMS, ROOT).replace(os.sep, '/'),
+        'seams': [{'ref': '%x:%s' % (row['id'], PLUGIN), 'cell': desc_of(cg, canon), 'ore': name,
+                   'base': desc_of(base, canon)} for row, cg, host, template, (name, base) in new_seams],
+        'byOre': dict(sorted(collections.Counter(name for _, _, _, _, (name, _) in new_seams).items())),
+        'cells': len({cg for _, cg, _, _, _ in new_seams}),
+        'cellsAdded': len(new_seam_cells),
+    }
+    manifest['counts']['newSeams'] = len(new_seams)
     # The recipe each machine builds the plugin from (#2791): its bytes, how
     # many plugins and string tables it reads, and how much of the plugin
     # it writes as Thornswood's own (headers, renumbered form ids, the
@@ -2499,6 +2664,10 @@ def make_recipe(plugin, made, plugins):
             if key in index:
                 raise SystemExit('STOP. the build made %s 0x%08X twice. Nothing was written.' % (key[0].decode(), fid))
             index[key] = (data, e)
+    for fid, flags, data, e, cg in made.get('new', []):
+        if (b'REFR', fid) in index:
+            raise SystemExit('STOP. the build made REFR 0x%08X twice. Nothing was written.' % fid)
+        index[(b'REFR', fid)] = (data, e)
     tables = {}
     for (name, kind), (fname, data) in RAW_TABLES.items():
         tables[(name, kind)] = (fname, data)
@@ -2956,6 +3125,11 @@ def write_plugin(made, masters, plugins, rn):
         for fid, flags, data, e in made[tag]:
             src = plugins[e.pi]
             children[src.gid(e.ctx[1])][e.ctx[2]].append((fid, e.tag, flags, data))
+    # This plugin's own new seams stand in the cell they were measured in
+    # (#7477), not the one of the seam they were measured from.
+    for fid, flags, data, e, cg in made.get('new', []):
+        children[cg][9].append((fid, b'REFR', flags, data))
+    own = [fid & 0xFFFFFF for fid, _, _, _, _ in made.get('new', [])]
 
     def cell_and_children(cg):
         cfid, cflags, cdata, ce = made['cell'][cg]
@@ -3021,7 +3195,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
 
-    head = [(b'HEDR', struct.pack('<fiI', 1.71, count, 0x800)),
+    head = [(b'HEDR', struct.pack('<fiI', 1.71, count, max([0x800] + [o + 1 for o in own]))),
             (b'CNAM', b'Thornswood\x00'),
             (b'SNAM', b'Built by scripts/mods/Build-LastPlugin.py. Loads last. Do not edit.\x00')]
     for m in masters:
@@ -3280,6 +3454,18 @@ def verify(data_dir, plugin_bytes, manifest):
         b = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
         if b != ref_key(row['base']) or (seam_rows.get(b) or {}).get('name') != row['is']:
             fails.append('the seam %s is not the %s vein %s here' % (row['ref'], row['is'], row['base']))
+    # Every new seam (#7477) is this plugin's own, standing in its cell, on
+    # the vein of its ore.
+    for row in (manifest.get('newSeams') or {}).get('seams') or []:
+        e = win.get((b'REFR', ref_key(row['ref'])))
+        if e is None or e.pi != last.index or e.flags & (DELETED | DISABLED):
+            fails.append('the new seam %s is not standing in this plugin' % row['ref'])
+            continue
+        if e.ctx[1] is None or last.gid(e.ctx[1]) != ref_key(row['cell']):
+            fails.append('the new seam %s is not in %s' % (row['ref'], row['cell']))
+        b = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
+        if b != ref_key(row['base']) or (seam_rows.get(b) or {}).get('name') != row['ore']:
+            fails.append('the new seam %s is not the %s vein %s' % (row['ref'], row['ore'], row['base']))
     for g, (e, p) in parents.items():
         if p in mine:
             fails.append('%s has the floor item or hold-only placement %s as its enable parent'
