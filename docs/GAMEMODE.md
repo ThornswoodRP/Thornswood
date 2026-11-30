@@ -272,10 +272,11 @@ door reads from the site (`__thornswoodOffices`, read through `officeOf`,
 page (`officeCmd`, which asks the site to set the role), and only a
 steward can `evict`. A hold's box is the drop box on its board
 (`dropboxCmd`), where rent (`rentDue`, `rentCmd`) is paid and trade ship
-cargo nobody collected waits for a steward to hand out (`boxShipped`, #511); board fees
-(`takeGold`) are counted on the hold's ledger (`funds`). Notice boards come after them. Coin enters the world in one
-place, the starting purse (`purse`, `test-one-mint.js`), and otherwise
-moves by trade (`gold`). No container holds gold the world put there,
+cargo nobody collected waits for a steward to hand out (`boxShipped`, #511), and carriage fares land (`payFare`, #5908); board fees
+(`goldCut`, through `packFirst`) are counted on the hold's ledger (`funds`), and so is a job's reward until it is paid out (`payHeld`). Notice boards come after them. Coin enters the world at
+the starting purse (`purse`, `test-one-mint.js`), a guild trader's first 250, a scene quest's
+reward, guild work's pay and a dungeon chest's or a body's coin
+([Gold](systems/gold.md)), and otherwise moves by trade (`gold`). No container holds gold the world put there,
 and nothing lies on the floor (Thornswood-Last.esp, #3077), so a coin
 purse a person has was handed to them and counts as gold.
 

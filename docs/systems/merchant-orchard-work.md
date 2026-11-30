@@ -27,8 +27,8 @@ Missing source evidence closes this work.
 Existing Farmer rules apply: shovel, profession rank, farm/building claims
 and seasonal growth. An untouched standing tree gives one apple once.
 An emptied plot must be sown with an apple using the existing interaction.
-The crop's base growth is 75 minutes, multiplied by its sower's rank:
-Expert 0.7 gives 52.5 minutes, Master 0.55 gives 41.25 minutes. Expert crops
+The crop's base growth is 40 minutes, multiplied by its sower's rank:
+Expert 0.7 gives 28 minutes, Master 0.55 gives 22 minutes. Expert crops
 pause in autumn and winter under the existing season rules. Ripe yield
 belongs to the sower's rank: four for Expert, five for Master.
 

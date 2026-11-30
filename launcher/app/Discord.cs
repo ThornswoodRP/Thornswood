@@ -50,9 +50,8 @@ namespace Thornswood
         public string Message = "";
         public string Invite = "";
         public bool Admin;
-        // Allowed on the dev build. The site decides: the staff roles
-        // (Owner, Dev, Gamemaster, Moderator, Loremaster) unless its config
-        // widens it. Patrick's call on 27 September for the install gate (#605).
+        // Allowed on the dev build. The site decides: the staff roles in its
+        // access.dev list (site/config.example.json holds the default). Patrick's call on 27 September for the install gate (#605).
         public bool Dev;
         // Character slots at the game's main menu. Two, or three for a
         // Patreon tier or a Gamemaster; the site decides from the roles.
@@ -63,7 +62,30 @@ namespace Thornswood
     {
         public const string Site = "https://thornswood.net";
 
-        public static string Folder = @"C:\Thornswood\Profile";
+        /// <summary>
+        /// This install's Profile folder, where the sign-in is kept. Set by
+        /// Shell.Run the moment Paths knows it, before anything asks whether
+        /// this copy is linked.
+        ///
+        /// It used to start as C:\Thornswood\Profile and was set only when the
+        /// window's controls were bound, and the ticket read first was kept
+        /// for the whole session. Since #5960 (13 Nov) the launcher asks
+        /// Linked before that, to fetch the person's settings
+        /// (YourSettings.TakeLauncher), so an install anywhere but
+        /// C:\Thornswood looked for its ticket in a folder that was not its
+        /// own, found none, and said Not linked for the whole session, every
+        /// session: Connect Discord again at each start. A tester whose Fix
+        /// moved Thornswood to D: on 29 Nov had to reconnect twice.
+        ///
+        /// So there is no folder until it is set, nothing is read or kept
+        /// before then, and setting it drops whatever was read from another.
+        /// </summary>
+        public static string Folder
+        {
+            get { return folder; }
+            set { folder = value; ticket = null; name = null; avatar = null; RanOut = null; }
+        }
+        static string folder;
         const string TicketName = "discord.txt", NameName = "discord-name.txt",
                      AvatarName = "discord-avatar.txt", DevName = "dev-allowed.txt";
         static string TicketFile { get { return Path.Combine(Folder, TicketName); } }
@@ -102,6 +124,9 @@ namespace Thornswood
         {
             get
             {
+                // No folder yet is no answer yet: nothing is read, so nothing
+                // read from the wrong place is kept (Folder says why).
+                if (folder == null) return null;
                 if (ticket == null)
                 {
                     // Encrypted on the disk since 1.0.197. Unprotect hands an
@@ -160,6 +185,7 @@ namespace Thornswood
         {
             get
             {
+                if (folder == null) return "";
                 if (name == null)
                 {
                     try { name = File.Exists(NameFile) ? File.ReadAllText(NameFile).Trim() : ""; }
@@ -191,6 +217,7 @@ namespace Thornswood
         {
             get
             {
+                if (folder == null) return "";
                 if (avatar == null)
                 {
                     try

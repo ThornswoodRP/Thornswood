@@ -70,8 +70,7 @@ function label(k) {
   return S.titles[k] || k;
 }
 /* The level the server sent for this page, against who the server says we are.
-   'staff' is the access.dev roles (Owner, Dev, Gamemaster, Moderator,
-   Loremaster), which is who the gallery doors behind /uploads let in (#742).
+   'staff' is the access.dev roles (site/config.example.json), which is who the gallery doors behind /uploads let in (#742).
    The server's dev already folds admin in; admin is named here as well so the
    page does not quietly depend on that being true at the other end. */
 function maySee(k) {

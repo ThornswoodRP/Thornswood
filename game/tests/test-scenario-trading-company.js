@@ -177,7 +177,7 @@ heardAt = w.heard(RALOF).length;
 say(TORSTEN, '/trade sale');
 yes('E2 Torsten does, and Ralof is told what it means (' + w.heardSince(RALOF, heardAt).join(' | ') + ')',
     w.heardSince(RALOF, heardAt).indexOf('Torsten is buying for the Free Skyrim Trading Company. What you put up leaves Skyrim and does not come back.') >= 0);
-const rubyLine = (win(RALOF).pack || []).find(row => row.id === w.idOf(RUBY));
+const rubyLine = (win(RALOF).pack || []).find(row => row.id === RUBY);
 yes('E3 the seller can select the ruby by its displayed piece key', !!(rubyLine && rubyLine.p));
 if (rubyLine) { say(RALOF, '/trade add #' + rubyLine.p + ' 1'); }
 say(TORSTEN, '/trade gold 50');

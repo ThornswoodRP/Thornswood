@@ -213,7 +213,7 @@ function clearLine(p) { delete refs[p.a].thornswoodDoorLine; delete refs[p.a].th
   const line = lineOf(CAROL);
   yes('S1 /doorlook is answered by the property block', r.handled === true && r.told === '');
   yes('S1 standing at Honeyside\'s front door the line says Claim', !!line && line.x === 'claim' && line.n === 'Honeyside');
-  yes('S1 and carries both halves of the front door', !!line && line.d.indexOf(hex(DOOR_OUT)) >= 0 && line.d.indexOf(hex(DOOR_IN)) >= 0);
+  yes('S1 and carries both halves of the front door', !!line && line.d.indexOf(DOOR_OUT) >= 0 && line.d.indexOf(DOOR_IN) >= 0);
   const c = word(CAROL, '/claim', [hex(DOOR_OUT)]);
   yes('S1 the lock key then claims it from outside: "' + c.told.split('\n')[0] + '"', !!W.holderOf(HOME) && W.holderOf(HOME).by === CAROL.pid);
 }

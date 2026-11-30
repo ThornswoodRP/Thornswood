@@ -139,6 +139,8 @@ let crosshairBed = '';     // the bed under the crosshair now, or ''
 let crosshairDriver = '';  // the carriage or ferry driver under it, or ''
 let faceAsked = '';        // what a face step wants stood before
 let faceRef = '';          // the reference it names, "<id>:<plugin>", for a driver
+let faceOther = false;     // "other": pass over what an earlier face step stood before
+const facedIds = [];       // every reference a face step has stood before, by form id
 let faceDone = null;       // { ok, note } once the update has done it
 let faceTry = null;        // the bed and the spots beside it still to try
 let cellName = '';         // the name of the cell the character is in
@@ -194,8 +196,24 @@ const EYE_HEIGHT = 115;
 const FACE_KINDS = {
   seat: { types: [40], is: isSeat, standOnRef: true, aim: function (h) { return Math.min(60, h * 0.6); } },
   bed: { types: [40], is: function (r) { return isBed(r); }, standOnRef: true, aim: function (h) { return Math.min(60, h * 0.6); } },
-  door: { types: [29], is: function () { return true; }, standOnRef: false, aim: function () { return 100; } },
-  vein: { types: [40, 24], is: function (r) { const b = r.getBaseObject(); return !!b && /vein/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } }
+  // A door is stood before within reach of its own spot, not off its
+  // bounds: a mine's load door ("Passage", 2de23) is about 1200 units across
+  // with its rock frame, so the spots 45 units clear of that were all in the
+  // cliff, and the game left the character where it stood for each (#4549,
+  // 29 Nov). Where the character already stands is tried too.
+  door: { types: [29], is: function () { return true; }, standOnRef: false, aim: function () { return 100; }, reach: 45 },
+  vein: { types: [40, 24], is: function (r) { const b = r.getBaseObject(); return !!b && /vein/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } },
+  // A smith's forge is furniture named for it; the run turns to one to open
+  // its recipes for the news pictures.
+  forge: { types: [40], is: function (r) { const b = r.getBaseObject(); return !!b && /forge/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } },
+  // A notice board is the server's own reference of the content plugin's
+  // board (BOARD_BASE_DESC in the gamemode), stood in the open where it may
+  // be in the cell beside the character's, so it is looked for around the
+  // character rather than in its cell.
+  board: { find: function (pc) {
+    const base = sp.Game.getFormFromFile(0x593b, 'Thornswood-Content.esp');
+    return base ? sp.Game.findClosestReferenceOfTypeFromRef(base, pc, 4000) : null;
+  }, standOnRef: false, aim: function (h) { return h * 0.5; } }
 };
 function faceStart(what) {
   const kind = FACE_KINDS[what];
@@ -217,24 +235,36 @@ function faceStart(what) {
   }
   const px = pc.getPositionX(), py = pc.getPositionY(), pz = pc.getPositionZ();
   let best = null, bestD = Infinity, beds = 0, n = 0;
-  kind.types.forEach(function (type) {
+  if (kind.find) {
+    const ref = kind.find(pc);
+    n = ref ? 1 : 0;
+    if (ref && !(faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0)) {
+      beds = 1; best = ref;
+      bestD = Math.hypot(ref.getPositionX() - px, ref.getPositionY() - py, (ref.getPositionZ() - pz) * 2);
+    }
+  }
+  (kind.types || []).forEach(function (type) {
     const count = cell.getNumRefs(type);
     n += count;
     for (let i = 0; i < count; i++) {
       const ref = cell.getNthRef(i, type);
       if (!ref || !kind.is(ref)) { continue; }
+      // A seam the first spell of mining emptied is still a seam, so the
+      // second spell asks for another one (#4549).
+      if (faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0) { continue; }
       beds++;
       const d = Math.hypot(ref.getPositionX() - px, ref.getPositionY() - py, (ref.getPositionZ() - pz) * 2);
       if (d < bestD) { bestD = d; best = ref; }
     }
   });
-  if (!best) { return { ok: false, note: 'no ' + what + ' among the ' + n + (what === 'bed' ? ' furniture' : ' references looked at') + ' in this cell' }; }
+  if (!best) { return { ok: false, note: 'no ' + what + (faceOther ? ' not stood before already' : '') + ' among the ' + n + (what === 'bed' ? ' furniture' : ' references looked at') + (kind.find ? ' within 4000 units' : ' in this cell') }; }
+  facedIds.push(best.getFormID() >>> 0);
   const bx = best.getPositionX(), by = best.getPositionY(), bz = best.getPositionZ();
   const h = best.getAngleZ() * Math.PI / 180;
   // The bed's own axes on the ground: y is where its heading points
   // (0 is north, clockwise), x is to its right.
   const ax = { x: Math.cos(h), y: -Math.sin(h) }, ay = { x: Math.sin(h), y: Math.cos(h) };
-  const halfW = (Number(best.getWidth()) || 100) / 2, halfL = (Number(best.getLength()) || 200) / 2;
+  const halfW = kind.reach || (Number(best.getWidth()) || 100) / 2, halfL = kind.reach || (Number(best.getLength()) || 200) / 2;
   const floor = kind.standOnRef ? bz : pz;
   const top = floor + kind.aim(Number(best.getHeight()) || 100) + (kind.standOnRef ? 0 : bz - floor);
   const spots = [
@@ -242,7 +272,7 @@ function faceStart(what) {
     { side: 'left', x: bx - ax.x * (halfW + 45), y: by - ax.y * (halfW + 45) },
     { side: 'foot', x: bx - ay.x * (halfL + 45), y: by - ay.y * (halfL + 45) },
     { side: 'head', x: bx + ay.x * (halfL + 45), y: by + ay.y * (halfL + 45) }
-  ].sort(function (p, q) { return Math.hypot(p.x - px, p.y - py) - Math.hypot(q.x - px, q.y - py); });
+  ].concat(kind.reach && Math.hypot(bx - px, by - py) <= 2 * (kind.reach + 45) ? [{ side: 'where it stood', x: px, y: py }] : []).sort(function (p, q) { return Math.hypot(p.x - px, p.y - py) - Math.hypot(q.x - px, q.y - py); });
   try { sp.Game.forceFirstPerson(); } catch (e) { log('could not go to first person:', e); }
   faceTry = { what: what, bed: best, name: refName(best), beds: beds, off: Math.round(bestD), bx: bx, by: by, bz: floor, top: top, spots: spots, k: -1, at: 0, missed: [] };
   return null;
@@ -260,12 +290,14 @@ function faceStep() {
       faceTry = null;
       return { ok: true, note: 'before ' + f.what + ' ' + f.name + ' from its ' + f.spots[f.k].side + ', ' + f.beds + ' ' + f.what + '(s) in the cell, it was ' + f.off + ' units off' + (f.missed.length ? '; not from ' + f.missed.join(', ') : '') };
     }
-    f.missed.push(f.spots[f.k].side + ' (' + (on || 'nothing') + ' under the crosshair)');
+    let stood = '';
+    try { const p = sp.Game.getPlayer(); stood = ', stood at ' + Math.round(p.getPositionX()) + ',' + Math.round(p.getPositionY()) + ',' + Math.round(p.getPositionZ()) + ' for ' + Math.round(f.spots[f.k].x) + ',' + Math.round(f.spots[f.k].y) + ',' + Math.round(f.bz); } catch (e) { stood = ''; }
+    f.missed.push(f.spots[f.k].side + ' (' + (on || 'nothing') + ' under the crosshair' + stood + ')');
   }
   f.k++;
   if (f.k >= f.spots.length) {
     faceTry = null;
-    return { ok: false, note: f.what + ' ' + f.name + ' was under the crosshair from none of its sides: ' + f.missed.join(', ') };
+    return { ok: false, note: f.what + ' ' + f.name + ' at ' + Math.round(f.bx) + ',' + Math.round(f.by) + ', ' + f.off + ' units off, was under the crosshair from none of its sides: ' + f.missed.join(', ') };
   }
   const pc = sp.Game.getPlayer(), s = f.spots[f.k];
   pc.setPosition(s.x, s.y, f.bz);
@@ -425,7 +457,11 @@ sp.on('update', function () {
   if (updateTimes.length > 2000) { updateTimes.splice(0, updateTimes.length - 2000); }
   let cell = null;
   try { const pc = sp.Game.getPlayer(); cell = pc ? pc.getParentCell() : null; } catch (e) { cell = null; }
-  inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'];
+  // The world is drawn only once the Fader Menu has closed too: it opens
+  // with the loading screen and closes about 2 s after it (29 Nov, Dev: the
+  // shots taken between were black, the crosshair found no door, and E on
+  // a door did nothing).
+  inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'] && !openMenus['Fader Menu'];
   try { cellName = cell ? String(cell.getName() || '') : ''; } catch (e) { cellName = ''; log('could not read the cell name:', e); }
   crosshairBed = '';
   crosshairSeat = '';
@@ -976,7 +1012,7 @@ sp.on('tick', function () {
       return;
     }
     case 'face': {
-      if (!faceAsked) { faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceDone = null; return; }
+      if (!faceAsked) { faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceOther = s.other === true; faceDone = null; return; }
       if (faceDone) {
         const done = faceDone;
         faceAsked = ''; faceDone = null;

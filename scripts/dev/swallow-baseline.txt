@@ -325,7 +325,7 @@ scripts\vps\Write-BotToken.ps1 1
 # go down; converting one lowers its line.
 game\gamemode\alchemy.ts 3
 game\gamemode\asking-staff.ts 6
-game\gamemode\carriages.ts 4
+game\gamemode\carriages.ts 3
 game\gamemode\character-creation.ts 2
 game\gamemode\character-roster.ts 6
 game\gamemode\character.ts 10
@@ -347,7 +347,7 @@ game\gamemode\idle.ts 2
 game\gamemode\injury-and-disease.ts 15
 game\gamemode\join-pass.ts 1
 game\gamemode\map-calendar.ts 2
-game\gamemode\market-stalls-bundle.ts 7
+game\gamemode\market-stalls-bundle.ts 6
 game\gamemode\merchant-trading-bundle.ts 7
 game\gamemode\mod-settings.ts 6
 game\gamemode\needs.ts 21
