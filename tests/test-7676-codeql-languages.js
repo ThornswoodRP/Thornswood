@@ -59,5 +59,6 @@ yes('the analyze job waits for the pick and takes its list', /\n  analyze:\n[\s\
 yes('and starts no job for an empty pick', /needs\.languages\.outputs\.list != '\[\]'/.test(wf));
 yes('the picker job reads with the run\'s own token, no secret', !/secrets\./.test(wf) && /GH_TOKEN: \$\{\{ github\.token \}\}/.test(wf));
 
-console.log((fail ? 'FAIL' : 'PASS') + '  ' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+console.log('');
+console.log(pass + ' passed, ' + fail + ' failed');
+process.exitCode = fail ? 1 : 0;
