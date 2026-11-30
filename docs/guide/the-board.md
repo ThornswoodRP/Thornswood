@@ -74,7 +74,8 @@ How to use it:
   marks an issue whose title did not say which part it is:
   `.github\workflows\area-label.yml` gives a new issue with no `area:` label
   the one its title names, or this one, and a person swaps it for the right
-  area. A report from one of the forms gets its area from its own answer
+  area. Taking the last `area:` label off an open issue puts one back the
+  same way (#5607), so swap it rather than only removing it. A report from one of the forms gets its area from its own answer
   first, and never `area: triage` ("Sorting a report", below). Every `area:` label is in "Area labels", below, and no other is
   used. `weekly-review` marks what the weekly project review found,
   `Suggestion` an idea somebody asked for, and `bug` something broken;

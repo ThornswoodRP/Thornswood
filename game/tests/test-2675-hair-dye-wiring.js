@@ -157,6 +157,10 @@ function world() {
     SOCIAL: { offerFor: 45000 }, offers: offers,
     profileOf: (a) => (W.profiles || {})[a] || 0,
     nameOfPerson: (a) => (W.names || {})[a] || 'Somebody',
+    // Everybody here knows everybody: what a stranger is told is
+    // game/tests/test-7476-stranger-names.js (#7476).
+    nameSeenBy: (viewer, a) => (W.names || {})[a] || 'Somebody',
+    nameInLine: (viewer, a) => (W.names || {})[a] || 'Somebody',
     findPerson: (w) => { const id = parseInt(w, 16); return (W.names || {})[id] ? { actorId: id, why: '' } : { actorId: 0, why: 'Nobody here by that name.' }; },
     offer: (kind, from, to, about) => {
       const f = W.profiles[from], t = W.profiles[to];

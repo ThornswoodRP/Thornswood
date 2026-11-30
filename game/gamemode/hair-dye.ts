@@ -628,14 +628,15 @@ module.exports = {
       if (!found.actorId) { return found.why; }
       var them = found.actorId;
       if (them === actorId) { return 'That is you. Dye my hair on the Hair dye page of K is for your own.'; }
-      var name = soc.nameOfPerson(them);
+      // Each as the other knows them: Stranger until they are friends (#7476).
+      var name = soc.nameSeenBy(actorId, them);
       if (!within(actorId, them)) { return 'Stand closer to ' + name + ' to dye their hair.'; }
       var refused = soc.offer('dye', actorId, them, dye.name);
       if (refused) { return refused; }
       var pid = soc.profileOf(them);
       var o = soc.offers[pid];
       if (o) { o.dye = dye.id; o.dyer = actorId; }
-      var me = soc.nameOfPerson(actorId);
+      var me = soc.nameInLine(them, actorId, true);
       try { say(them, me + ' offers to dye your hair with ' + dye.name + '. Accept or refuse on the prompt.'); } catch (e) { }
       try { notify(them, me + ' offers to dye your hair'); } catch (e2) { }
       try { soc.push(them); soc.push(actorId); } catch (e3) { }
@@ -654,8 +655,9 @@ module.exports = {
     if (!o || o.dyer !== dyerId) { return { them: 'That offer came from another of their characters, and it has gone.', dyer: '' }; }
     var dye = byId(o.dye);
     var soc = g.__thornswoodSocial;
-    var me = soc ? soc.nameOfPerson(actorId) : 'They';
-    var them = soc ? soc.nameOfPerson(dyerId) : 'They';
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var me = soc ? soc.nameSeenBy(dyerId, actorId) : 'They';
+    var them = soc ? soc.nameSeenBy(actorId, dyerId) : 'They';
     if (!dye) { return { them: 'That dye is not on the list any more.', dyer: '' }; }
     if (!within(actorId, dyerId)) {
       return { them: them + ' has to stand closer to dye your hair.', dyer: 'Stand closer to ' + me + ' to dye their hair.' };

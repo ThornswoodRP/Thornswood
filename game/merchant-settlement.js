@@ -197,7 +197,7 @@ function createSettlement(deps) {
     var id=COMMISSION_STATE.formIdOf(human && human.desc);
     return id>0 && owner[0]===id;
   }
-  function supplyTransition(pending,previous,next,fresh,moved) {
+  function supplyTransition(pending,previous,next,moved) {
     if(pending.kind!=='supply') {
       if(!equal(canonical(previous.supply),canonical(next.supply))) throw new Error('Merchant supply cannot be verified.');
       return;
@@ -207,18 +207,14 @@ function createSettlement(deps) {
     delete before[key];delete after[key];
     if(!equal(canonical(before),canonical(after))) throw new Error('Merchant supply cannot be verified.');
     try {owner=JSON.parse(key);} catch(error) {owner=null;}
-    if(fresh || pending.terms!==undefined) {
-      if(!Array.isArray(owner) || owner.length!==3 || !supplier(owner,pending.human) || owner[1]!==pending.human.profileId ||
-          typeof owner[2]!=='string' || !owner[2] || owner[2]!==owner[2].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
-      if(moved) {
-        var labels=Array.from(new Set(moved.map(function(row) {return row.label;})));
-        if(labels.length!==1 || owner[2]!==labels[0].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
-      }
-    } else if(Array.isArray(owner) && (owner.length!==3 || !supplier(owner,pending.human) || owner[1]!==pending.human.profileId ||
-        typeof owner[2]!=='string' || !owner[2]))
-      throw new Error('Merchant supply owner cannot be verified.');
+    if(!Array.isArray(owner) || owner.length!==3 || !supplier(owner,pending.human) || owner[1]!==pending.human.profileId ||
+        typeof owner[2]!=='string' || !owner[2] || owner[2]!==owner[2].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
+    if(moved) {
+      var labels=Array.from(new Set(moved.map(function(row) {return row.label;})));
+      if(labels.length!==1 || owner[2]!==labels[0].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
+    }
   }
-  function conservation(pending, fresh) {
+  function conservation(pending) {
     bounded(pending,MAX_INTENT_BYTES);
     var credit=nativeRows({entries:pending.credit}), next=pendingSnapshot(pending,pending.next);
     stockRows(next.stock);
@@ -228,25 +224,23 @@ function createSettlement(deps) {
         throw new Error('Merchant recovery inventory cannot be verified.');
     }
     var isCompact=compact(pending), previous=pendingSnapshot(pending,pending.previous,isCompact);
-    supplyTransition(pending,previous,next,fresh);
+    supplyTransition(pending,previous,next);
     if(isCompact) {
       if(pending.kind==='buy') {
         if(!credit.length || credit.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
       } else goldCount(credit);
-      if(pending.terms!==undefined) {
-        var terms=pending.terms;
-        if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
-            !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
-            ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}) ||
-            terms.credit!==goodsDigest(credit) || terms.next!==digest(next) || terms.previousSupply!==digest(previous.supply) ||
-            (pending.kind==='buy'?terms.goods!==goodsDigest(credit):terms.gold!==goldCount(credit)))
-          throw new Error('Merchant compact terms cannot be verified.');
-        if(pending.version===4) {
-          if(terms.previousCommissions!==digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
-          commissionTransition(pending,previous,next,null,terms.gold);
-        }
+      var terms=pending.terms;
+      if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
+          !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
+          ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}) ||
+          terms.credit!==goodsDigest(credit) || terms.next!==digest(next) || terms.previousSupply!==digest(previous.supply) ||
+          (pending.kind==='buy'?terms.goods!==goodsDigest(credit):terms.gold!==goldCount(credit)))
+        throw new Error('Merchant compact terms cannot be verified.');
+      if(pending.version===4) {
+        if(terms.previousCommissions!==digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
+        commissionTransition(pending,previous,next,null,terms.gold);
       }
-      return pending.terms;
+      return terms;
     }
     // A saved full transfer must still fit its eventual native replacement.
     nativeRows(addEntries(pending.debit,pending.credit));
@@ -255,16 +249,15 @@ function createSettlement(deps) {
       difference(stockRows(next.stock),stockRows(previous.stock),true);
     if(!moved.length || moved.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
     // A commission's pay is new gold (#6180): the trader's purse stays as it
-    // was, and the person is paid the promise's gold. A turn-in saved before
-    // that took the pay from the purse, and it finishes as it was saved.
+    // was, and the person is paid the promise's gold.
     var gold=pending.kind==='buy'?next.purse-previous.purse:pending.kind==='commission'?goldCount(credit):previous.purse-next.purse;
-    if(pending.kind==='commission'&&next.purse!==previous.purse&&next.purse!==previous.purse-gold)
+    if(pending.kind==='commission'&&next.purse!==previous.purse)
       throw new Error('Merchant transfer does not conserve goods and gold.');
     if(gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
       goldCount(removed)!==gold || goodsDigest(credit)!==goodsDigest(moved):
       removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)!==gold))
       throw new Error('Merchant transfer does not conserve goods and gold.');
-    supplyTransition(pending,previous,next,fresh,moved);
+    supplyTransition(pending,previous,next,moved);
     if(pending.version===4)commissionTransition(pending,previous,next,moved,gold);
     var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:goodsDigest(moved),credit:goodsDigest(credit),next:digest(next),previousSupply:digest(previous.supply)};
     if(pending.version===4)summary.previousCommissions=digest(previous.commissions);
@@ -303,10 +296,10 @@ function createSettlement(deps) {
         var state=record && record.state, pending=state && state.pending;
         if(!record || !state || !Number.isInteger(record.merchantId) || record.merchantId<=0 || record.merchantId>0xffffffff ||
             record.reference!==state.reference || !valid(pending,state)) throw new Error('Pending merchant records cannot be verified.');
-        if(pending.version!==4&&state.commissions!==undefined)throw new Error('Legacy transfer cannot own commission promises.');
+        if(pending.version!==4&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
         var previous=pendingSnapshot(pending,pending.previous,pending.phase==='credit'), next=pendingSnapshot(pending,pending.next);
         if(!equal(pendingSnapshot(pending,state),pending.phase==='debit'?previous:next)) throw new Error('Pending merchant records cannot be verified.');
-        conservation(pending,false);
+        conservation(pending);
         [[merchants,record.merchantId],[references,record.reference],[transactions,pending.id],[humans,humanKey(pending.human)],
           [receipts,pending.debitReceipt],[receipts,pending.finalReceipt]].forEach(function(pair) {
           if(pair[0].has(pair[1])) throw new Error('Pending merchant records cannot be verified.');
@@ -347,7 +340,7 @@ function createSettlement(deps) {
     return equal(human, pending.human) ? id : 0;
   }
   function valid(pending, state) {
-    return state && pending && (pending.version===2 && pending.terms===undefined || (pending.version===3||pending.version===4) && pending.terms!==undefined) && pending.world === world &&
+    return state && pending && (pending.version===3||pending.version===4) && pending.terms!==undefined && pending.world === world &&
       pending.reference === state.reference && pending.base === state.base &&
       typeof pending.id === 'string' && pending.id.length>0 && humanKey(pending.human) &&
       (['buy','sell','supply'].indexOf(pending.kind)>=0||pending.version===4&&pending.kind==='commission') &&
@@ -402,7 +395,7 @@ function createSettlement(deps) {
   function complete(id, state) {
     var pending = state.pending, next = Object.assign({}, copy(state), {pending:null});
     if (pending.kind === 'supply') {
-      // Completion, including legacy intents, follows the exact saved final
+      // Completion follows the exact saved final
       // receipt. A disconnect cannot consume the six-hour window in advance.
       var key = changedSupplyKey(pending.previous, pending.next), at = now();
       if (!key || !Number.isSafeInteger(at) || at <= 0) throw new Error('Supply completion cannot be verified.');
@@ -519,7 +512,7 @@ function createSettlement(deps) {
       [expected,pending.debit,addEntries(pending.debit,pending.credit)].forEach(function (snapshot) {
         if(transfer.validate(snapshot)!==true) throw new Error('Native inventory validation failed.');
       });
-      pending.terms=conservation(pending,true);
+      pending.terms=conservation(pending);
       var armed = Object.assign({}, copy(state), {pending:pending});
       if(!valid(pending,state)) {active=false;throw new Error('Pending merchant records cannot be verified.');}
       // Either recovery inventory can reach the native/JS inventory limit.
@@ -599,12 +592,6 @@ function createSettlement(deps) {
       return !!human && admitted(human,'',false) && transfer.saved(actorId)===transfer.receipt(actorId) && active;
     } finally {busy=false;}
   }
-  function canRetire() {
-    if(!available() || busy) return false;
-    busy=true;
-    try {return records().every(function(record) {return record.state.pending.version===3||record.state.pending.version===4;});}
-    finally {busy=false;}
-  }
   function changeCommissions(id,state,next,human,caller,action) {
     if(!available()||busy||purses.callerGuard!==true||typeof caller!=='function')return null;
     busy=true;
@@ -632,7 +619,7 @@ function createSettlement(deps) {
     var how = outcomes.get(pendingId); outcomes.delete(pendingId);
     return how;
   }
-  return {begin:begin,tick:tick,outcome:outcome,available:available,canRetire:canRetire,changeCommissions:changeCommissions,pruneSupplyHistory:pruneSupplyHistory,
+  return {begin:begin,tick:tick,outcome:outcome,available:available,changeCommissions:changeCommissions,pruneSupplyHistory:pruneSupplyHistory,
     withInventoryMutation:withInventoryMutation,withPairedInventoryMutation:withPairedInventoryMutation,
     canInventoryMutation:canInventoryMutation,shutdown:function () { active=false; }};
 }

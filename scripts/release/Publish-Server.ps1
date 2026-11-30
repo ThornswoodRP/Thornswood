@@ -944,6 +944,7 @@ if (-not $FromStore) {
     $stored = $null
     try { $stored = Get-ThornswoodStoredServerBuild -Record $Record -Target $target -SshArgs $ssh } catch { Die ($_.Exception.Message + ' Nothing was sent.') }
     if (-not $stored.Answered) { Die ('the box did not say what its store keeps: ' + ((@($stored.Said | Where-Object { $_ }) | Select-Object -Last 3) -join ' | ') + '. Nothing was sent.') }
+    if ($stored.Unreadable) { Die ('the store on the box cannot say which server build it keeps for this record, so the box would refuse it after everything was sent: ' + $stored.Unreadable + '. Nothing was sent.') }
     if ($stored.Many) { Die ('the store on the box keeps more than one server build for this record, and one record makes one zip, so the store is not what its records say. Look at C:\Thornswood-Deploys\server. Nothing was sent.') }
     if (-not $stored.Name) {
         Die ('the store on the box keeps no server build of ' + $stored.Commit.Substring(0, 8) + ' with the record this commit holds' +

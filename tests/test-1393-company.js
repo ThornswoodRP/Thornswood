@@ -760,8 +760,10 @@ attempt('a company sale', function () {
       tr.sale(WORKER.actor) === '' && tr.tradeOf(WORKER.actor).sale === WORKER.actor &&
       view(SELLER).iAgreed === false && view(WORKER).iAgreed === false);
   const sv = view(SELLER).sale;
+  // The seller and the worker are not friends, so each is Stranger to the
+  // other (#7476).
   yes('S4 both see the split of the price the worker put up, before anybody agrees',
-      sv && sv.mine === false && sv.worker === 'Worker' && sv.price === 120 && sv.cut === 12 && sv.gone === 12 &&
+      sv && sv.mine === false && sv.worker === 'Stranger' && sv.price === 120 && sv.cut === 12 && sv.gone === 12 &&
       sv.seller === 96 && view(WORKER).sale.mine === true);
   yes('S4 and the seller is told what it means', /buying for the Free Skyrim Trading Company/.test(heard(SELLER)) &&
       /leaves Skyrim and does not come back/.test(heard(SELLER)));
@@ -772,7 +774,7 @@ attempt('a company sale', function () {
   yes('S6 the sword has left the world: it is in nobody\'s pack',
       everybody.every(function (p) { return w.count(p, SWORD) === 0; }));
   yes('S6 both are told, and the trade is over',
-      /Iron Sword left Skyrim. You receive 96: 12 went to Worker for handling it, and 12 left the world/.test(heard(SELLER)) &&
+      /Iron Sword left Skyrim. You receive 96: 12 went to Stranger for handling it, and 12 left the world/.test(heard(SELLER)) &&
       /It cost you 108/.test(heard(WORKER)) && !tr.tradeOf(WORKER.actor) && !tr.tradeOf(SELLER.actor));
   yes('S6 no ledger moved', JSON.stringify(s.funds()) === '{}');
 
@@ -834,7 +836,7 @@ attempt('a company sale', function () {
   w.people[SELLER.actor].pack.push({ baseId: PELT, count: 1 });
   s.ctx.__thornswoodIsCompany = function () { return false; };
   said = agree(WORKER, SELLER);
-  yes('S15 a worker the company no longer has cannot finish one', /Worker cannot buy for the company now/.test(said) &&
+  yes('S15 a worker the company no longer has cannot finish one', /Stranger cannot buy for the company now/.test(said) &&
       nothingMoved());
   s.ctx.__thornswoodIsCompany = function (pid) { return pid === WORKER.pid || pid === MATE.pid; };
   yes('S16 pressing it again makes it an ordinary trade, and the pelt crosses instead of leaving',
@@ -845,7 +847,7 @@ attempt('a company sale', function () {
   tr.begin(WORKER.actor, MATE.actor);
   tr.sale(WORKER.actor);
   yes('S17 two workers: only one buys, and the other is not offered it',
-      view(MATE).canBuy === false && /Worker is already buying for the company/.test(tr.sale(MATE.actor)));
+      view(MATE).canBuy === false && /Stranger is already buying for the company/.test(tr.sale(MATE.actor)));
   tr.cancel(WORKER.actor);
 
   tr.begin(ADMIN.actor, OTHER.actor);

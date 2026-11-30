@@ -29,6 +29,9 @@
 # unless the change can break it (#7100). Gate-Harnesses.ps1 stops the build
 # on a "not sorted yet" line.
 
+game/tests/test-npc-merchant-native.js  run by hand: needs a built server addon and an installed record, which no gate or nightly machine has, so there it only prints SKIP (tests/README.md, Run by hand; #4197)
+game/tests/test-npc-runtime-native.js  run by hand: needs a built server addon and an installed record, which no gate or nightly machine has, so there it only prints SKIP (tests/README.md, Run by hand; #4197)
+game/tests/test-npc-shared-native.js  run by hand: needs a built server addon and an installed record, which no gate or nightly machine has, so there it only prints SKIP (tests/README.md, Run by hand; #4197)
 game/tests/test-other-server-name-gone.js  own step in build.yml, "Check the other server's name stays out"
 game/tests/test-smith-charcoal.js  fails on main: it reads fuel-by-recipe.json, which only a content build of #7072 makes, and none has been kept since it merged on 26 Nov (#6879)
 launcher/tests/test-app-manifest.ps1  needs a built exe, and reads the setup program and the .NET Framework compiler (Launcher-Csc.ps1) that went with #4823 and #4824; its port is with the launcher harnesses (#4823)
@@ -46,5 +49,4 @@ test-publish-server-channel.ps1  fails on main: the fixture asks git for generat
 test-release-name.ps1  fails on main on Windows: its release record does not name a clean checkout of the commit it was built from (#5789)
 test-ship-check-words.ps1  own step in build.yml, "Check the writing rules"
 test-ship-launcher-temps.ps1  fails on main: Ship.ps1 no longer takes its launcher build folders from Get-ScratchDir.ps1 (#5761)
-test-tools-retired.ps1  fails on main: git still tracks tools\DeployAgent and its tests, and a script builds a path into tools (#5170)
 voice/tests/test-turn-key.js  own step in build.yml, "Run the voice service's /health harness"

@@ -1108,6 +1108,11 @@ issue where the card did.
   is deleted in the next release; no permanent compatibility reader is kept.**
   (q-wipe-keep-characters) 29 Nov 2026,
   [#7487](https://github.com/ThornswoodRP/Thornswood/issues/7487#issuecomment-7258830190).
+- **A character staff kill for good (PK) is played on in the Soul Cairn and
+  nowhere else: it holds no slot, the menu offers it, dying, /stuck and
+  logging back in keep it there, and /unpk brings it back.**
+  (q-7475-soul-cairn-pk) 29 Nov 2026,
+  [#7475](https://github.com/ThornswoodRP/Thornswood/issues/7475#issuecomment-7269799250).
 
 ## Kept, after being asked
 

@@ -19,7 +19,8 @@
   Corvin carries iron ore and 40 gold. Dagny is across Windhelm.
 
     A  Dagny is too far: the trade does not open.
-    B  Brenna asks Corvin, he accepts, and both windows open.
+    B  Brenna asks Corvin, he accepts, and both windows open. They have
+       never met, so each is Stranger to the other (#7476).
     C  The window shows each piece on its own line: the sword at 90% and the
        plain one are two. Brenna puts up the 90% one and Corvin sees it under
        the same name; more gold than she holds is refused; she puts up 10.
@@ -92,12 +93,12 @@ yes('A1 Dagny is across Windhelm: the trade does not open (' + farYes + ')', !wi
 
 // ------------------------------------------------------------- B. opening --
 const asked = say(BRENNA, '/trade ' + hex(CORVIN));
-yes('B1 Brenna asks Corvin (' + asked + ')', /^Asked Corvin\. They have 45 seconds\./.test(asked));
+yes('B1 Brenna asks Corvin (' + asked + ')', /^Asked a stranger\. They have 45 seconds\./.test(asked));
 heardAt = w.heard(BRENNA).length;
 say(CORVIN, '/yes');
 yes('B2 he accepts and both windows open (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
-  win(BRENNA).open === true && win(CORVIN).open === true && win(BRENNA).them === 'Corvin' && win(CORVIN).them === 'Brenna' &&
-  w.heardSince(BRENNA, heardAt).indexOf('Trading with Corvin.') !== -1);
+  win(BRENNA).open === true && win(CORVIN).open === true && win(BRENNA).them === 'Stranger' && win(CORVIN).them === 'Stranger' &&
+  w.heardSince(BRENNA, heardAt).indexOf('Trading with Stranger.') !== -1);
 
 // ------------------------------------------------------------ C. the table --
 const names = (win(BRENNA).pack || []).map(function (l) { return l.n + ' x' + l.c; });
@@ -115,7 +116,7 @@ heardAt = w.heard(CORVIN).length;
 say(BRENNA, '/trade agree ' + win(BRENNA).offerVersion);
 yes('D1 she agrees, and Corvin is told (' + w.heardSince(CORVIN, heardAt).join(' | ') + ')',
   win(BRENNA).iAgreed === true && win(CORVIN).theyAgreed === true &&
-  w.heardSince(CORVIN, heardAt).indexOf('Brenna has agreed. Agree on the trade when you are ready.') !== -1);
+  w.heardSince(CORVIN, heardAt).indexOf('Stranger has agreed. Agree on the trade when you are ready.') !== -1);
 say(CORVIN, '/trade add ' + line(CORVIN, 'Iron Ore') + ' 2');
 yes('D2 Corvin putting up two ore takes her agreement back (' + JSON.stringify(win(BRENNA).theirs) + ')',
   win(BRENNA).iAgreed === false && (win(BRENNA).theirs || []).length === 1 && win(BRENNA).theirs[0].c === 2);
@@ -140,7 +141,7 @@ say(BRENNA, '/trade ' + hex(CORVIN));
 say(CORVIN, '/yes');
 yes('F1 a second trade opens', win(BRENNA).open === true && win(CORVIN).open === true);
 yes('F2 asking somebody else mid-trade brings this window back instead (' + say(BRENNA, '/trade ' + hex(DAGNY)) + ')',
-  last(BRENNA) === 'You are already in a trade. Its window is open again.' && win(BRENNA).them === 'Corvin');
+  last(BRENNA) === 'You are already in a trade. Its window is open again.' && win(BRENNA).them === 'Stranger');
 
 // ------------------------------------------------------------- G. ending --
 say(BRENNA, '/trade add ' + line(BRENNA, 'Iron Sword') + ' 1');

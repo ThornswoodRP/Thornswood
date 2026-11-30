@@ -92,6 +92,14 @@
   A COMMIT NOT ON MAIN (-From, -Limited; #6879). -From names the checkout
   whose commit goes up, a merge the queue holds (Build-ContentOnBox.ps1
   -Queued); this checkout's scripts send it and run none of its files here.
+  A READER OF WHAT THE SERVER RUNS (-AsTheServerRuns, #7483). A content
+  build makes Thornswood's own plugins, so its run leaves the server's copy
+  of each out of the Data folder (OnBox.ps1, -Own). A lister of the game's
+  data (List-GameDataOnBox.ps1) makes nothing: it measures the plugins the
+  server runs, and without the server's Thornswood-Content.esp, which no
+  commit holds since #5191, a lister of the whole load order stopped on it
+  being missing. -AsTheServerRuns keeps the server's copy of every plugin.
+
   -Limited runs the tool on the box as its limited account, which reads the
   game data and changes only the run's folder (OnBox.ps1, THE LIMITED RUN),
   never as the administrator every other run is.
@@ -128,7 +136,12 @@ param(
 
     # Run the tool as the box's limited account, not as its administrator
     # (OnBox.ps1, THE LIMITED RUN): every run of a commit not on main yet.
-    [switch]$Limited
+    [switch]$Limited,
+
+    # A tool that reads the plugins as the server runs them and makes none:
+    # the server's copy of each of Thornswood's own plugins stays in the
+    # run's Data folder (A READER OF WHAT THE SERVER RUNS, above).
+    [switch]$AsTheServerRuns
 )
 
 $ErrorActionPreference = 'Stop'
@@ -179,7 +192,8 @@ if ($Collection) {
 $paths = Select-ThornswoodSentPaths -Repo $repo -Commit 'HEAD' -Paths $paths
 # The plugins the build makes, whose server copies the run leaves out of its
 # Data folder even while the commit has none of them yet (OnBox.ps1, #6351).
-$own = @(Get-ThornswoodBuiltPaths -Repo $repo | Where-Object { $_ -cmatch '^game/content/[^/]+\.(esp|esm|esl)$' } | ForEach-Object { $_.Substring('game/content/'.Length) })
+$own = @(if (-not $AsTheServerRuns) { Get-ThornswoodBuiltPaths -Repo $repo | Where-Object { $_ -cmatch '^game/content/[^/]+\.(esp|esm|esl)$' } | ForEach-Object { $_.Substring('game/content/'.Length) } })
+if ($AsTheServerRuns -and ($Collection -or $From)) { throw '-AsTheServerRuns reads the plugins the server runs, so it takes neither -Collection nor -From. Nothing was sent.' }
 $artifact = New-ThornswoodArtifact -Component tools -RepoDir $repo -Paths $paths
 Say ('artifact ' + (Format-ThornswoodArtifact $artifact)) 'DarkGray'
 
