@@ -65,6 +65,10 @@ yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
 ALL.forEach(w.arrive);
 w.run(30000);
+// Brenna knows Aldis and Corvin, so the lines she is told name them: a name
+// shows as Stranger until you are friends (#7476).
+w.box().__thornswoodSocial.addFriend(BRENNA, ALDIS);
+w.box().__thornswoodSocial.addFriend(BRENNA, CORVIN);
 
 function said(a, line) { const n = w.heard(a).length; w.say(a, line); return w.heardSince(a, n).join(' | '); }
 /* P, as the server last wrote it into the social view. */

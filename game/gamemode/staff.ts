@@ -30,7 +30,8 @@
     /banaccount <person> <how long> <why> the whole Discord account: every character
                                           on it, and any new one
     /unbanaccount <person>                lifts the ban on the account
-    /pk <person> <why>                    the character dies for good (#1010)
+    /pk <person> <why>                    the character dies for good (#1010) and is
+                                          played on only in the Soul Cairn (#7475)
     /unpk <person or character> <why>     an admin undoes a PK made by mistake
     /note <person> <text>                 kept against them, for staff to read
     /hurt <person> [what]                 a wound, a disease or an agreed loss on
@@ -39,10 +40,13 @@
                                           the injury and disease block says what)
 
   One character or the whole account, and PK, are Patrick's of 28 September
-  (#1010). A PK is not a ban: the character can never be played or picked
-  again, it is kept rather than deleted so staff can use it in events, the
-  account can make a new character, and it is quiet: only the staff member
-  and the person whose character it was are told, nobody else.
+  (#1010). A PK is not a ban: the character is kept rather than deleted, the
+  account can make a new character in the slot it freed, and it is quiet:
+  only the staff member and the person whose character it was are told,
+  nobody else. Since 30 Nov 2026 (#7475, Patrick: "We will use Soul Cairn as
+  the place for PKs") the dead one is no longer shut out: its owner plays it
+  in the Soul Cairn and nowhere else, which the Soul Cairn block (soul-cairn.ts)
+  keeps, so this block no longer ends a dead character's session.
 
   /unpk is Patrick's of 29 September: the admin role only, never the other
   staff roles, with a reason. The dead character is not in the world, so the
@@ -93,7 +97,7 @@
   var WORDS_STAFF = ['/kick', '/freeze', '/unfreeze', '/bring', '/goto',
                      '/silence', '/unsilence', '/warn', '/spawnat',
                      '/ban', '/unban', '/note', '/banaccount', '/unbanaccount', '/pk', '/unpk',
-                     '/hurt', '/despawn', '/craftstaff'];
+                     '/hurt', '/despawn', '/craftstaff', '/unclaim'];
   var DESPAWN_REACH = 1500;         // units: about 21 m, the creature beside or near you
   var BAN_SWEEP_MS = 10000;        // how often online people are checked against bans
   var SITE_WAIT_MS = 8000;
@@ -499,6 +503,10 @@
   function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
     if (!currentRestraints()) { tell(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
+    // The dead for good stay in the Soul Cairn (#7475); the living may be brought in.
+    var cairn = g.__thornswoodSoulCairn;
+    var dead = cairn && cairn.refuseMove ? cairn.refuseMove(movedPid, dest.desc) : '';
+    if (dead) { tell(caller, dead + ' No movement was requested.'); return false; }
     if (!restraintReady()) { tell(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
     frozen = state.frozen[movedPid];
     if (frozen) {
@@ -961,16 +969,6 @@
 
   /* A character killed for good (#1010): only the one playing it is told,
      and the session ends. Nothing is said to anybody else. */
-  function endPk(pid, actorId, now) {
-    if (state.ending[pid] && now - state.ending[pid] < 60000) { return; }
-    state.ending[pid] = now;
-    var told = 'This character has died for good and cannot be played again. Your session is ' +
-               'being ended. Press Play in the launcher to pick another character or make a new one.';
-    tell(pid, told);
-    log('staff: ending the session of profile ' + pid + ', whose character is dead for good');
-    endLater(pid, actorId, told);
-  }
-
   /* Another character of somebody frozen (#4640): the freeze holds the
      person where staff froze them, so only that character can be played. */
   function endFrozenKin(pid, actorId, now) {
@@ -984,17 +982,16 @@
     endLater(pid, actorId, told);
   }
 
-  /* Anybody banned, dead for good, or on another character of somebody frozen
-     who is online, whoever did it and wherever. */
+  /* Anybody banned, or on another character of somebody frozen, who is
+     online, whoever did it and wherever. A character dead for good is not
+     ended: the Soul Cairn block puts it in the Soul Cairn (#7475). */
   function banSweep() {
     var now = Date.now();
     var bans = bansNow(now);
-    var dead = pkNow(now);
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var pid = profileOf(all[i]);
-      if (pid && dead[pid]) { endPk(pid, all[i], now); }
-      else if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
+      if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
       else if (pid && !state.frozen[pid] && coveringOf(state.frozen, pid).length) { endFrozenKin(pid, all[i], now); }
     }
   }
@@ -1066,8 +1063,8 @@
       if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
       var whyPk = rest.join(' ').trim();
       if (!whyPk) {
-        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good ' +
-                  'and can never be played again; it is kept for staff, and nobody else is told.');
+        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good: ' +
+                  'its owner can play it only in the Soul Cairn, and nobody else is told.');
         return true;
       }
       siteCall('pk', { profileId: them.pid, name: them.name, byProfileId: pid, byName: me, why: whyPk },
@@ -1075,11 +1072,10 @@
           if (!ok) { tell(pid, 'The site did not take the PK, so nothing changed: ' + v + '.'); return; }
           state.pk[them.pid] = { at: Number(v.at) || Date.now() };
           if (v.was) { tell(pid, them.name + ' was already dead for good.'); return; }
-          tell(pid, them.name + ' is dead for good. The character is kept for staff and can never be played ' +
-                    'again; their account can make a new one. Nobody else was told.');
+          tell(pid, them.name + ' is dead for good. The character can be played only in the Soul Cairn, ' +
+                    'where it is taken now if it is in the world; their account can make a new one. Nobody else was told.');
           record('pk', pid, me, them.pid, them.name, whyPk, 0);
-          var a = them.actorId || actorFor(them.pid);
-          if (a) { endPk(them.pid, a, Date.now()); }
+          // The Soul Cairn block's next tick takes them there (#7475).
         });
       return true;
     }
@@ -1144,8 +1140,8 @@
       delete state.pk[p];
       delete state.ending[p];
       state.unpk[p] = { at: Date.now() };
-      tell(pid, name + ' is no longer dead for good and can be played again from a free slot. ' +
-                'The PK stays on the record with your reason beside it.');
+      tell(pid, name + ' is no longer dead for good and can be played again from a free slot, ' +
+                'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.');
       record('unpk', pid, me, p, name, String(v.why || why), 0);
     });
     return true;
@@ -1267,6 +1263,45 @@
       return doAimed(aimed(word, words), pid, actorId, me, look);
     }
     if (word === '/unpk') { return unpk(words, pid, me); }
+    /*
+      /UNCLAIM: END SOMEBODY'S CLAIM FROM ANYWHERE (#7471). Patrick, 28 Nov:
+      "staff to be able to unclaim people's storages properties and farms".
+      /unclaim <who> says what they hold; /unclaim <who> property, farm,
+      storage or all ends that part, the way they would give it up on K: a
+      building's doors unlock and what is inside stays, a farm's ground is
+      free, storage opens for anybody with what is in it left in it. A
+      profile number reaches somebody who is not in the world. One line in
+      the staff log for each, which the bot says in the staff channel.
+    */
+    if (word === '/unclaim') {
+      var propU = g.__thornswoodProperty;
+      if (!propU || typeof propU.unclaimFor !== 'function') {
+        tell(pid, 'Property is not running on this server right now. Say so in the dev channel.');
+        return true;
+      }
+      var whoU = takePerson(words);
+      if (!whoU.pid) { tell(pid, whoU.why); return true; }
+      var kindU = String((whoU.rest && whoU.rest[0]) || '').toLowerCase();
+      if (kindU && ['property', 'farm', 'storage', 'all'].indexOf(kindU) === -1) {
+        tell(pid, '/unclaim ' + whoU.name + ' property, farm, storage or all.');
+        return true;
+      }
+      var gotU = propU.unclaimFor(whoU.pid, kindU);
+      if (!kindU) {
+        tell(pid, gotU.held.length
+          ? whoU.name + ' holds ' + gotU.held.join('; ') + '. /unclaim ' + whoU.name + ' property, farm, storage or all ends it.'
+          : whoU.name + ' holds nothing.');
+        return true;
+      }
+      for (var ui = 0; ui < gotU.ended.length; ui++) {
+        record('unclaim', pid, me, whoU.pid, whoU.name, gotU.ended[ui], 0);
+      }
+      var saidU = gotU.ended.length ? 'Ended ' + whoU.name + '\'s claim on ' + gotU.ended.join('; ') + '. It is in the staff log.'
+                                    : (gotU.failed.length ? '' : whoU.name + ' holds no ' + (kindU === 'all' ? 'claim' : kindU) + '.');
+      if (gotU.failed.length) { saidU += (saidU ? ' ' : '') + gotU.failed.join(' '); }
+      tell(pid, saidU);
+      return true;
+    }
     if (word === '/ban' || word === '/unban' || word === '/note' ||
         word === '/banaccount' || word === '/unbanaccount' || word === '/pk') {
       return banOrNote(word, words, pid, me, takePerson(words));

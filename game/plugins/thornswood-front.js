@@ -970,6 +970,25 @@
       menuAgain = null;
       return;
     }
+    /*
+      Or this is a pick after a return, and its connection is open (#7473).
+      Saying the pick to the client is for its first login only (AuthService
+      takes one while it waits for it); after a return relogAs opens the
+      connection as the profile picked (storage.authGameData), so an open
+      connection after relogAs is the choice taken. The world may come by a
+      move with no load (cameBack says why), and creation is all menus, so
+      neither of the two above would end it.
+    */
+    if (menuAgain && relogAt) {
+      let up = false;
+      try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
+      if (up) {
+        log('menu: connected again as profile', menuChosenId, 'so the choice is done');
+        menuChosenId = 0;
+        menuAgain = null;
+        return;
+      }
+    }
     if (now - menuChosenAt > MENU_SAY_FOR) {
       if (!menuGiveUpTold) {
         menuGiveUpTold = true;
@@ -4482,7 +4501,13 @@
           let off = false;
           try { off = !!r.isDisabled(); } catch (e) { off = false; }
           if (off) { continue; }
-          w.out.push([r.getPositionX(), r.getPositionY(), r.getPositionZ(), b.getFormID()]);
+          /* Its scale too: a flame drawn at half size burns half as far
+             (#7467, fireNearest). */
+          const scale = r.getScale();
+          if (!Number.isFinite(scale) || scale <= 0) {
+            throw new Error('a fire has an invalid reference scale');
+          }
+          w.out.push([r.getPositionX(), r.getPositionY(), r.getPositionZ(), b.getFormID(), scale]);
         } catch (e) {
           if (onThrew) { onThrew(e); }
         }
@@ -5080,9 +5105,23 @@
 
   // Runtime ids of the 'craft' rows: warmth only, never the catch (#2259).
   const fireCraft = {};
-  // The nearest lit fire that is not a crafting station, set by fireDistance.
+  // The nearest lit fire that is not a crafting station, set by fireDistance,
+  // as that flame's own size measures it (see fireNearest).
   let fireFlame = -1;
 
+  /*
+    A FLAME BURNS AS FAR AS IT IS DRAWN (#7467). FIRE_INSIDE is the coals of
+    a campfire drawn at its own size. The same flame effects are placed
+    smaller on braziers and lanterns: in the Palace of the Kings the two
+    braziers either side of the Windhelm throne carry FXfireWithEmbersLight
+    at scale 0.49, its centre 87 and 95 units from the throne's spot (read
+    out of Skyrim.esm and every plugin of the load order on 29 Nov), so
+    walking up to the throne, sitting on it or getting up counted as standing
+    in the coals of a flame half that size, and set people alight. So the
+    catch divides the distance by the reference's scale: 44 units from a
+    half size flame is its coals, as 90 is a whole one's. Warmth (best) stays
+    the plain distance.
+  */
   /** The nearest spot in reach, or `best`; fireFlame gets the nearest that is no station. */
   function fireNearest(px, py, pz, spots, best) {
     for (let i = 0; i < spots.length; i++) {
@@ -5092,7 +5131,8 @@
       const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (dist > FIRE_REACH) { continue; }
       if (best < 0 || dist < best) { best = dist; }
-      if (!fireCraft[spots[i][3]] && (fireFlame < 0 || dist < fireFlame)) { fireFlame = dist; }
+      const flame = dist / spots[i][4];
+      if (!fireCraft[spots[i][3]] && (fireFlame < 0 || flame < fireFlame)) { fireFlame = flame; }
     }
     return best;
   }
@@ -6271,6 +6311,7 @@
     reasons the mold line gives.
   */
   const LOCK_EVERY = 320;
+  const CONTAINER_TYPE = 28;     // a CONT base: a chest, a barrel, a sack, a wardrobe (#7471)
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
   const LOCK_CSS =
@@ -6503,6 +6544,12 @@
       if (busyMenuOpenNow()) { return null; }
       return { hex: hex, verb: water.x === 'trap' ? 'trap' : '', words: water.w, info: water.t };
     }
+    // Storage (#7471): the server's line for the container under the crosshair.
+    if (type === CONTAINER_TYPE) {
+      const st = storageLineNow(hex);
+      if (!st || (!st.x && !st.t) || busyMenuOpenNow()) { return null; }
+      return { hex: hex, verb: st.x ? 'storage claim' : '', words: st.x, info: st.t };
+    }
     if (!baseId || !forgeIdSet()[baseId]) { return null; }
     const mold = keyMoldNow();
     if (!mold) { return null; }
@@ -6566,7 +6613,57 @@
     const now = lockKeyNow();
     if (now && now.plot) { askPlot(now.hex); } else { plotLookHex = ''; }
     if (!now) { askDoor(doorLookedAt()); } else { doorLookHex = ''; }
+    askStorage(storageLookedAt());
     drawLock(now);
+  }
+
+  /*
+    STORAGE (#7471). Whether a container may be claimed, and whose it is,
+    is the server's, so a container that stays under the crosshair for a
+    second look sends /storagelook and its id, and again every
+    STORAGE_ASK_MS while it stays there, the way a door and a crop ask. The
+    server writes thornswoodStorageLine for this person alone (storageLine
+    in the property block): what it is, and Claim this as your storage when
+    the lock key would claim it, which sends /storage claim and the id. A
+    container swept past is never asked about.
+  */
+  const STORAGE_ASK_MS = 15000;
+  const STORAGE_LINE_MS = 30000;   // an answer older than this is not drawn
+  let storageLookHex = '';
+  let storageAskedFor = '';
+  let storageAskedAt = 0;
+
+  /** The server's line for this container, while it is new enough to draw. */
+  function storageLineNow(hex) {
+    let v = null;
+    try { v = globalThis.thornswoodStorageLine; } catch (e) { v = null; }
+    if (!v || typeof v !== 'object' || v.hex !== hex) { return null; }
+    if (Date.now() - (Number(v.seen) || 0) > STORAGE_LINE_MS) { return null; }
+    return v;
+  }
+
+  /** The container under the crosshair, in hex, or ''. */
+  function storageLookedAt() {
+    let ref = null;
+    try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
+    if (!ref) { return ''; }
+    try {
+      const b = ref.getBaseObject();
+      if (!b || b.getType() !== CONTAINER_TYPE) { return ''; }
+      return (ref.getFormID() >>> 0).toString(16);
+    } catch (e) { return ''; }
+  }
+
+  function askStorage(hex) {
+    if (!hex || anyClaim() || busyMenuOpenNow()) { storageLookHex = ''; return; }
+    if (hex !== storageLookHex) { storageLookHex = hex; return; }
+    const t = Date.now();
+    const v = storageLineNow(hex);
+    if (v && t - (Number(v.seen) || 0) < STORAGE_ASK_MS) { return; }
+    if (hex === storageAskedFor && t - storageAskedAt < STORAGE_ASK_MS) { return; }
+    storageAskedFor = hex;
+    storageAskedAt = t;
+    tellServer('/storagelook ' + hex);
   }
 
   /*
@@ -7935,6 +8032,58 @@
   })(sp);
   // ==== end broken limbs ====
 
+  // >>> held down: begin >>>
+  /*
+    HELD DOWN (#7705). Going down plays the bleedout pose on your own
+    character (the thornswoodDown property's script in gamemode.js), and
+    walking in that pose is the crawl. The pose is only an animation, not
+    Skyrim's own bleedout, so any event that takes the animation graph out
+    of it stood the body up, able to run but not to fight: a stagger (the
+    server's own Break and Wreck sent one to downed people until #7705, and
+    the fork's #57 plays one that comes over the network), a hit's recoil, a
+    jump, a sprint, a change of stance, or a forced return to the default
+    state. While the script's sp.storage.thornswoodDown is set, those are
+    blanked on 0x14, your own character, so the game never starts them.
+    BleedoutStart and BleedoutStop are the script's own and always pass.
+
+    Script functions cannot be called inside a hook, so the flag is copied
+    out of sp.storage once a frame in update. Each name refused is said once
+    a down, and so is each other event the graph took while down, so the
+    session logs say what a downed body did.
+  */
+  const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
+  let heldDown = false;
+  let downSaid = {};
+
+  sp.on('update', guard('held down', () => {
+    const d = !!sp.storage.thornswoodDown;
+    if (d !== heldDown) {
+      heldDown = d;
+      downSaid = {};
+      say('held down: ' + (d ? 'down, refusing what would stand you up' : 'up, nothing refused'));
+    }
+  }));
+
+  try {
+    sp.hooks.sendAnimationEvent.add({
+      enter: function (ctx) {
+        if (!heldDown) { return; }
+        const name = String(ctx.animEventName || '');
+        if (!name || /^Bleedout/i.test(name)) { return; }
+        if (DOWN_REFUSED.test(name)) {
+          ctx.animEventName = '';
+          if (!downSaid[name]) { downSaid[name] = true; say('held down: refused ' + name); }
+          return;
+        }
+        if (!downSaid['+' + name]) { downSaid['+' + name] = true; say('held down: let ' + name + ' through'); }
+      },
+      leave: function () { }
+    }, 0x14, 0x14);
+  } catch (e) {
+    log('held down: could not hook animation events, so a stagger can still stand a downed body up:', e);
+  }
+  // <<< held down: end <<<
+
   /**
    * A broken leg holds the sprint gate shut while the sprint key is down
    * (#1383). bSprintOK is the only condition on the sprint transition, in
@@ -8110,8 +8259,20 @@
     werewolf. A faction on Use Defaults takes the amounts from the game's
     settings and the rest carry their own (CrimeFactionReach, the Companions,
     the Skaal), so zeroing the settings would have left some, and the answer
-    is on each faction instead: its six ignore flags, which tell the game a
-    crime of that kind against a member is not a crime against it at all.
+    is on each faction instead, in two parts of its record. The six ignore
+    flags are the Creation Kit's "ignore crimes against non-members": a
+    member of the faction who sees a crime of that kind against somebody of
+    another crime faction does not report it. A crime against the faction's
+    own members is the seventh flag, "do not report crimes against members",
+    and without it every crime against a hold's own people was still
+    reported to the hold (#6718: your own clothes, dropped and picked up in
+    Belethor's, were taken from one of Whiterun's own people in front of
+    him and charged as theft, while the log said 83 of 83 took the six).
+    Skyrim's own records pair them the same way where a faction is meant to
+    report nothing: the Thieves Guild's crime faction, Serana's and most of
+    the Dark Brotherhood's contracts carry all seven, and the Companions,
+    who settle their own fights, carry the seventh alone.
+
     Every faction that tracks crime is listed, 83 of them, read out of the
     load order by scripts\dev\Build-CrimeTable.py; game\data\crime-factions.json
     says what each one charged. Escape has no flag, and the game adds it only
@@ -8122,12 +8283,13 @@
     WHEN. A faction's flags are the game's own record, so they are set once
     a game is loaded, which is when the world this session plays in starts,
     and before that no crime can be committed. Each one is read back and the
-    log says how many took all six, so the line is a measurement and not a
+    log says how many took all seven, so the line is a measurement and not a
     hope.
   */
-  // Murder, assault, stealing, trespass, pickpocket and werewolf, as the FACT
-  // record and SKSE's SetFactionFlag number them.
-  const IGNORE_CRIMES = [0x80, 0x100, 0x200, 0x400, 0x2000, 0x10000];
+  // Murder, assault, stealing, trespass, pickpocket and werewolf against
+  // somebody of another crime faction, then any crime against a member, as
+  // the FACT record and SKSE's SetFactionFlag number them.
+  const IGNORE_CRIMES = [0x80, 0x100, 0x200, 0x400, 0x2000, 0x10000, 0x800];
 
   function noBounty() {
     const NO_BOUNTY_FACTIONS = clientTable('NO_BOUNTY_FACTIONS');
@@ -8150,7 +8312,8 @@
       }
     }
     say('no bounty for any crime: ' + took.length + ' of ' + NO_BOUNTY_FACTIONS.length +
-        ' crime factions now ignore murder, assault, theft, trespass, pickpocketing and werewolves' +
+        ' crime factions now ignore murder, assault, theft, trespass, pickpocketing and werewolves,' +
+        ' against their own members and everybody else' +
         (absent.length ? '; not in this load order: ' + absent.join(', ') : '') +
         (refused.length ? '; REFUSED: ' + refused.join(', ') : ''));
   }
@@ -9434,33 +9597,46 @@
   let tokenAt = 0;
 
   /*
-    BACK IN THE WORLD AFTER LEAVING IT (#4615).
+    BACK IN THE WORLD AFTER LEAVING IT (#4615, #7473).
 
     Every way out of the world (the idle check, the server ending the session,
     a refused connection, Change character, the server going down) clears
     __thornswoodInWorld and quits to the main menu. Only the first arrival
     above set it again, so after a return the world was up and the flag still
     said it was not: the idle check never started again, the choice went on
-    being said to the client for ninety seconds, and so did everything else
-    that asks whether the world is there.
+    being said to the client for ninety seconds, and a second Change
+    character was refused at once with "you left the world", because the
+    change character block reads the same flag.
 
-    What says a world came back is the load: skymp5-client loads the world
-    with a save of its own once it takes a pick (remoteServer.ts, while the
-    flag is down), so a load while the flag is down is an arrival like the
-    first. It is recorded on loadGame, and the flag goes up on the first
-    update after it with a character, no menu, and the game connected. Not
-    the main menu: update does not run there (the Papyrus VM's OnUpdate sends
-    it, and the main menu has none), which is why the menu code runs on tick.
-    The connection is asked because a leave's own last frames still have the
-    old world with a character and no menu, and arriving in them would tell
-    skymp5-client it is already in a game, so the pick would load no world
-    (alreadyInAGame). Every leave closes the connection before it quits, and
-    a pick opens it again (relogAs) before the world loads. The first cut of
-    this waited for the main menu in update and so never fired (#4615).
+    WHAT SAYS A WORLD CAME BACK is the connection a pick opened again, with
+    a character and no menu. Every leave closes the connection before it
+    quits and backToChoice clears relogAt, so the only way to be connected
+    again is relogAs, which a pick at the choice runs and which sets relogAt.
+    So the leave's own last frames, which still have the old world with a
+    character and no menu, are never taken for an arrival: the connection is
+    already closed in them and no pick has been made.
+
+    NOT THE LOAD. Until #7473 this waited for a loadGame while the flag was
+    down, on the reading that update does not run at the main menu, so
+    skymp5-client always places a returning character by loading a save of
+    its own (remoteServer.ts, its tick path). That is true of the main menu
+    a game starts at, and not of the one this file quits to: there the
+    update event goes on (25 Nov, main, after the server ended a session:
+    "input: 0 keys in 5s, browser focus yes, menu yes [Main Menu, Fader
+    Menu]" from the update pulse, 22:38:49), so the client's update path
+    wins and moves the character there with moveRefrToPosition, with no
+    load ("saves: 1 save(s), 0 from loadGame", and the choice gave up at
+    90 s with the character already in the creation hall). On 27 Nov on main
+    both Change characters went that way: the server let the new character
+    in within 11 s, the choice said the world never loaded, and every later
+    Change character said "you left the world". The connection is the same
+    whichever path places the character.
 
     The page is not loaded again, unlike the first arrival: it outlived the
     world on purpose, with its chat moved to whoever was picked (pickedAgain),
     so only what the first arrival does for the world itself is done again.
+    loadedOutOfWorld stays for keepSayingChoice, where a load after a pick is
+    the client taking a pick at the first login (#7098).
   */
   let loadedOutOfWorld = 0;
   sp.on('loadGame', guard('world load', () => {
@@ -9469,11 +9645,10 @@
     if (!here) { loadedOutOfWorld = Date.now(); }
   }));
   function cameBack(now) {
-    if (!loadedOutOfWorld) { return false; }
+    if (!relogAt) { return false; }
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
-    // The first arrival counted it.
-    if (here) { loadedOutOfWorld = 0; return false; }
+    if (here) { return false; }
     let up = false;
     try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
     if (!up || gameMenuOpen()) { return false; }
@@ -9484,8 +9659,7 @@
     // The old connection's last report can match the first sample in this
     // world. The server still needs the new session's place and fire.
     placeSaid = '';
-    log('back in the world as profile', PROFILE, Math.round((now - loadedOutOfWorld) / 1000) + 's after it loaded');
-    loadedOutOfWorld = 0;
+    log('back in the world as profile', PROFILE, Math.round((now - relogAt) / 1000) + 's after the pick connected again');
     if (choiceUp()) { menuGone(); }
     setMenuPhase(9);
     return true;

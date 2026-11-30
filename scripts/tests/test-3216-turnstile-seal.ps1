@@ -165,6 +165,8 @@ try {
     $widgetSecret = '0x4AAAAAAFharness-secret-' + [Guid]::NewGuid().ToString('N')
     $docs = Join-Path $work 'docs'
     New-Item -ItemType Directory -Path $docs -Force | Out-Null
+    $watchDir = Join-Path $work 'watch'
+    New-Item -ItemType Directory -Path $watchDir -Force | Out-Null
     $noMark = New-Object Text.UTF8Encoding($false)
     [IO.File]::WriteAllText((Join-Path $docs 'config.json'), '{ "password": "not-a-real-one", "botKey": "not-a-real-key" }', $noMark)
 
@@ -173,10 +175,11 @@ try {
     # cmdlets of the same name.
     $stubs = @'
 function Get-CimInstance { }
-function Stop-Process { }
+function Stop-ScheduledTask { }
 function Start-ScheduledTask { 'STUB Start-ScheduledTask' }
 function Start-Sleep { }
-function Get-NetTCPConnection { $true }
+function Get-NetTCPConnection { }
+function Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } }
 function Invoke-RestMethod {
   param($Uri, $Headers, [switch]$UseBasicParsing, $TimeoutSec)
   if ($Uri -like 'https://api.cloudflare.com/*') {
@@ -197,11 +200,14 @@ function Invoke-RestMethod {
     function ssh {
         $a = @($args | ForEach-Object { [string]$_ })
         [void]$handed.Add(($a -join ' '))
-        $mm = [regex]::Match($a[-1], '-EncodedCommand (\S+)$')
+        $mm = [regex]::Match($a[-1], '-EncodedCommand (\S+)')
         if (-not $mm.Success) { throw 'the fake ssh was handed no encoded command' }
         $t = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($mm.Groups[1].Value))
         [void]$handed.Add($t)
         if ($t -match 'thornswood-remote-[0-9a-f]{32}\.ps1' -and $null -ne $state.copied) { $t = $state.copied; $state.copied = $null }
+        # The hold the site restart writes goes to a scratch watchdog folder,
+        # not this machine's C:\Thornswood-Watch.
+        $t = $t.Replace("`$ThornswoodHoldRoot = 'C:\Thornswood-Watch'", ("`$ThornswoodHoldRoot = '" + $watchDir + "'"))
         $in = @($input) -join "`n"
         [void]$handed.Add($in)
         foreach ($l in (Run-Box ($stubs + (Fit $t $sealDir)) $in)) { $l }

@@ -386,6 +386,13 @@
       }
     }
     out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
+    // Where the dead for good arrive (#7475), so staff can go there and bring
+    // the living in for a scene.
+    var cairn = g.__thornswoodSoulCairn;
+    if (cairn && cairn.ARRIVAL) {
+      out['soul cairn'] = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice(),
+                            town: 'the Soul Cairn' };
+    }
     /*
       EVERY CARRIAGE AND FERRY STOP, BY ITS NAME (#7172). "/tp Mixwater Mill"
       found nothing: a village is no building, so BUILDING_NAME has no row for
@@ -1411,7 +1418,10 @@
             if (booksNo) { booksNo.decline(mine); }
           }
           toProfile(profileId, 'You turned ' + o.fromName + ' down.');
-          if (themActor) { say(themActor, soc.nameOfPerson(actorId) + ' said no.'); }
+          // A book's owner asked by name, so the book's answers say it (#7476).
+          if (themActor) {
+            say(themActor, (o.kind === 'book' ? soc.nameOfPerson(actorId) : soc.nameInLine(themActor, actorId, true)) + ' said no.');
+          }
           return true;
         }
         /* A book invite stands for 45 seconds even if the person who asked
@@ -1450,7 +1460,7 @@
           var joined = soc.joinParty(o.from, mine);
           if (joined) { toProfile(profileId, joined); return true; }
           toProfile(profileId, 'You joined ' + o.fromName + "'s party.");
-          say(themActor, soc.nameOfPerson(actorId) + ' joined your party.');
+          say(themActor, soc.nameInLine(themActor, actorId, true) + ' joined your party.');
         } else if (o.kind === 'trade') {
           var tr = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodTrade;
           if (!tr || !tr.begin) { toProfile(profileId, 'Trading is not running on this server.'); return true; }
@@ -1502,7 +1512,7 @@
         var names = [];
         for (var pi = 0; pi < pp.members.length; pi++) {
           var pa = soc.actorForProfile(pp.members[pi]);
-          names.push(pa ? soc.nameOfPerson(pa) : 'somebody offline');
+          names.push(pa ? soc.nameSeenBy(actorId, pa) : 'somebody offline');
         }
         toProfile(profileId, 'Your party: ' + names.join(', ') +
                   '. ' + soc.partyNear(actorId) + ' of them here with you.');
@@ -1713,7 +1723,8 @@
       var them = found.actorId;
       if (them === actorId) { toProfile(profileId, 'That is you.'); return true; }
       var theirPid = soc.profileOf(them);
-      var theirName = soc.nameOfPerson(them);
+      // As you know them: Stranger until they are your friend (#7476).
+      var theirName = soc.nameSeenBy(actorId, them);
 
       if (word === '/friend' && soc.isFriend(actorId, theirPid)) {
         soc.dropFriend(actorId, theirPid);
@@ -1727,7 +1738,7 @@
          check of the same thing, for an ask that left as they joined. */
       var askerParty = word === '/party' ? soc.partyOf(mine) : null;
       if (askerParty && askerParty.members.indexOf(theirPid) !== -1) {
-        toProfile(profileId, theirName + ' is already in your party.');
+        toProfile(profileId, soc.nameInLine(actorId, them, true) + ' is already in your party.');
         return true;
       }
 
@@ -1737,9 +1748,13 @@
       var asked = kind === 'friend' ? 'wants to be friends'
                 : (kind === 'party' ? 'is asking you to join their party'
                                     : 'is offering to trade');
-      say(them, soc.nameOfPerson(actorId) + ' ' + asked + '. Accept or refuse on the prompt.');
-      notify(them, soc.nameOfPerson(actorId) + ' ' + asked);
-      toProfile(profileId, 'Asked ' + theirName + '. They have ' +
+      /* A friend request is them introducing themselves, so it says their
+         name; a party invite or a trade offer from somebody you do not know
+         says a stranger (#7476, Patrick 29 Nov). */
+      var asker = kind === 'friend' ? soc.nameOfPerson(actorId) : soc.nameInLine(them, actorId, true);
+      say(them, asker + ' ' + asked + '. Accept or refuse on the prompt.');
+      notify(them, asker + ' ' + asked);
+      toProfile(profileId, 'Asked ' + soc.nameInLine(actorId, them, false) + '. They have ' +
                 Math.round(soc.SOCIAL.offerFor / 1000) + ' seconds.');
       soc.push(actorId);
       soc.push(them);
@@ -1984,6 +1999,10 @@
         toProfile(profileId, 'Staff have you frozen in place, so you cannot teleport yourself. Ask another staff member to move or release you.');
         return;
       }
+      // The dead for good stay in the Soul Cairn (#7475).
+      var cairnTp = globalThis.__thornswoodSoulCairn;
+      var deadTp = cairnTp && cairnTp.refuseMove ? cairnTp.refuseMove(profileId, where.desc) : '';
+      if (deadTp) { toProfile(profileId, deadTp); return; }
       try {
         mp.set(actorId, 'locationalData', {
           cellOrWorldDesc: where.desc, pos: where.pos, rot: where.rot

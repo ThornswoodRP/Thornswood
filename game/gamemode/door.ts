@@ -243,16 +243,12 @@
           }
         }
       }
-      // Banned (#412) or dead for good (#1010): the site leaves these off
-      // the list and sends them in the same answer, and the staff block ends
-      // the session saying which and why. Profile -> until (0: no end).
+      // Banned (#412): the site leaves these off the list and sends them in
+      // the same answer, and the staff block ends the session saying why.
+      // Profile -> until (0: no end). Dead for good (#1010) is not barred:
+      // the site keeps them on the list and the Soul Cairn block puts them
+      // in the Soul Cairn (#7475).
       var barred = {};
-      if (Array.isArray(doc.pk)) {
-        for (var bk = 0; bk < doc.pk.length; bk++) {
-          var kn = Number(doc.pk[bk]);
-          if (kn) barred[kn] = 0;
-        }
-      }
       if (Array.isArray(doc.bans)) {
         for (var bb = 0; bb < doc.bans.length; bb++) {
           var ban = doc.bans[bb] || {};
@@ -552,10 +548,10 @@
 
     The dev server's list is its staff only (/dev/api/allowed), so applying
     is not what somebody turned away there needs to do. And somebody off the
-    list because they are banned or their character is dead for good is left
-    to the staff block, which ends the session with that and its reason: the
-    door ticks every two seconds and the ban sweep every ten, so the door
-    would end it first and tell a banned person to apply.
+    list because they are banned is left to the staff block, which ends the
+    session with that and its reason: the door ticks every two seconds and
+    the ban sweep every ten, so the door would end it first and tell a banned
+    person to apply.
   */
   var TURN_AWAY_MS = 5000;
   var TURNED_AWAY = serverKind === 'dev'
@@ -645,7 +641,7 @@
 
       var bar = pid ? conf.barred[pid] : undefined;
       if (bar !== undefined && (!bar || bar > now)) {
-        note('profile ' + pid + ' is banned or dead for good, so the staff block ends the session and says why');
+        note('profile ' + pid + ' is banned, so the staff block ends the session and says why');
         continue;
       }
       turnAway(pid, actorId);
@@ -990,8 +986,8 @@
               // The request's start, never its response time, is the proof
               // used when handing local game bans back to the site.
               bansRequestedAt: takeBans ? new Date(requestedAt).toISOString() : previousBansRequestedAt,
-              // Characters staff have killed for good (#1010). The staff
-              // block ends one quietly if it is in the world.
+              // Characters staff have killed for good (#1010). The Soul
+              // Cairn block keeps one in the Soul Cairn (#7475).
               pk: Array.isArray(doc.pk) ? doc.pk : [],
               at: new Date().toISOString(),
               note: 'Written by the gamemode from the site. Set enforce true to turn the door on.'

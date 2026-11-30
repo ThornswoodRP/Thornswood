@@ -189,11 +189,25 @@ $samples = @('.github/workflows/build.yml', '.github/workflows/build-pr.yml', '.
     'scripts/dev/Affected-Harnesses.js', 'scripts/dev/Trace-HarnessReads.js', 'scripts/dev/Check-Change.ps1', 'tests/gate-excluded.txt',
     'tests/Harness.psm1', 'tests/helper.ps1', 'tests/helper.js', 'tests/helper.cjs', 'tests/helper.mjs', 'tests/helper.py', 'tests/helper.c',
     'tests/test-4009-gate-map.ps1', 'tests/test-3182-tested-tree.js', 'tests/test-x.py', 'tests/fixtures/a.ps1', 'tests/notes.md',
-    'records/build-runners.json', 'records/github-repo-settings.json', '.gitattributes', '.gitmodules', 'game/gamemode.js')
+    'records/build-runners.json', 'records/github-repo-settings.json', '.gitattributes', '.gitmodules', 'game/gamemode.js',
+    # #5600: the list script, a product's own test helpers and every runner
+    # record force too, and a product's harnesses and fixtures folders do not.
+    'scripts/dev/Harness-Files.ps1', 'records/pr-build-runners.json', 'records/check-runners.json', 'records/runners.json',
+    'bot/tests/helper.py', 'site/tests/helper.js', 'launcher/tests/Helper.psm1', 'site/tests/test-4406-signin-failure-line.js',
+    'launcher/tests/fixtures/a.ps1', 'site/tests/notes.md', 'site/public/hub.js')
+# And every file in the tree as it is (#5600): a FORCE pattern that a sample
+# above misses still meets the files it was written for.
+$tracked = @(git -C $repo ls-files)
+Yes ('the tree lists its files for the comparison ({0})' -f $tracked.Count) ($LASTEXITCODE -eq 0 -and $tracked.Count -gt 1000)
+$samples = @($samples + $tracked | Select-Object -Unique)
 # GitHub's filter: * is anything but /, a later ! pattern takes a path out.
 $byFilter = { param($f) $hit = $false; foreach ($p in $pushPaths) { $neg = $p.StartsWith('!'); $g = $p.TrimStart('!'); $re = '^' + ([regex]::Escape($g) -replace '\\\*', '[^/]*') + '$'; if ($f -match $re) { $hit = -not $neg } }; $hit }
-$forceJs = "const f=require(process.argv[1]).FORCE;for(const p of process.argv.slice(2))console.log(f.some(r=>r[0].test(p))?'1':'0')"
-$forced = @(node -e $forceJs (Join-Path (Join-Path (Join-Path $repo 'scripts') 'dev') 'Affected-Harnesses.js') @samples)
+# FORCE's patterns are read once and matched here, since the tree is too
+# many paths for one command line. They use nothing .NET reads otherwise.
+$forceJs = "for(const r of require(process.argv[1]).FORCE)console.log(r[0].source)"
+$forceRes = @(node -e $forceJs (Join-Path (Join-Path (Join-Path $repo 'scripts') 'dev') 'Affected-Harnesses.js'))
+Yes ('FORCE''s patterns are read ({0})' -f $forceRes.Count) ($LASTEXITCODE -eq 0 -and $forceRes.Count -ge 5)
+$forced = @(foreach ($p in $samples) { if (@($forceRes | Where-Object { [regex]::IsMatch($p, $_) }).Count) { '1' } else { '0' } })
 $differ = @(for ($i = 0; $i -lt $samples.Count; $i++) { if (($forced[$i] -eq '1') -ne [bool](& $byFilter $samples[$i])) { $samples[$i] } })
 if ($differ.Count) { Write-Host ('  the push paths and FORCE differ for: ' + ($differ -join ', ')) }
 Yes 'gate-map.yml traces again on a push to main that changes what forces the whole gate, and on no other (#5296)' ($pushPaths.Count -gt 0 -and $forced.Count -eq $samples.Count -and -not $differ.Count)

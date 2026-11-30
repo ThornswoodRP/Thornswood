@@ -95,6 +95,16 @@ link, and the old line goes.
   punish them somehow just like IRL if you don't upkeep your home"). 22 Oct
   2026,
   [#3170](https://github.com/EvilPatrick06/Thornswood/issues/3170#issuecomment-6335271623).
+- **The weekly upkeep is the same for every building: 2 Firewood, or one
+  minute of mending inside it.** Rent is separate. (dec_65ywLGLQwjrw8jpInPaubg)
+  12 Nov 2026,
+  [#4564](https://github.com/ThornswoodRP/Thornswood/issues/4564#issuecomment-6862616454),
+  recorded on [#6075](https://github.com/ThornswoodRP/Thornswood/issues/6075).
+- **A missed week puts the building in disrepair: its beds rest everybody at
+  50, the holder too, until the upkeep is met.** The claim, locks, chests and
+  rent are untouched. (dec_KeEZi5BDMZQsgiEvKPzS0Q) 12 Nov 2026,
+  [#4564](https://github.com/ThornswoodRP/Thornswood/issues/4564#issuecomment-6862616454),
+  recorded on [#6076](https://github.com/ThornswoodRP/Thornswood/issues/6076).
 - **Stalls are fixed market stalls, claimed like property.** 22 Oct 2026,
   [#3160](https://github.com/EvilPatrick06/Thornswood/issues/3160#issuecomment-6335273541).
 - **A stall sells only while its owner is there** (Patrick: "No this is an
@@ -1098,6 +1108,11 @@ issue where the card did.
   is deleted in the next release; no permanent compatibility reader is kept.**
   (q-wipe-keep-characters) 29 Nov 2026,
   [#7487](https://github.com/ThornswoodRP/Thornswood/issues/7487#issuecomment-7258830190).
+- **A character staff kill for good (PK) is played on in the Soul Cairn and
+  nowhere else: it holds no slot, the menu offers it, dying, /stuck and
+  logging back in keep it there, and /unpk brings it back.**
+  (q-7475-soul-cairn-pk) 29 Nov 2026,
+  [#7475](https://github.com/ThornswoodRP/Thornswood/issues/7475#issuecomment-7269799250).
 
 ## Kept, after being asked
 

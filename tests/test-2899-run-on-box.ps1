@@ -212,6 +212,13 @@ Yes 'a watched file outside them is listed too, a file read as itself and a fold
     $farWatch.Contains('Test-Path -LiteralPath $d -PathType Leaf'))
 $bad = @(foreach ($w in @('../outside', 'game/../..', '/etc', 'a b')) { try { [void](Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\Thornswood-Server-Dev' -Tool 'scripts/mods/Rebuild-ContentTables.ps1' -Watch @($w)); $w } catch { } })
 Yes 'and a watch that is not a plain path inside the repository is refused' ($bad.Count -eq 0)
+# A reader of what the server runs (#7483): no plugin of ours is left out,
+# so the server's Thornswood-Content.esp is copied into the Data folder.
+$farAll = Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\Thornswood-Server' -Tool 'scripts/dev/List-CellRefs.py' -Arguments @('--data', '{data}') -Own @()
+$errs = $null
+[void][Management.Automation.Language.Parser]::ParseInput($farAll, [ref]$null, [ref]$errs)
+Yes 'with no plugin of ours named (-Own nothing), the far side parses and leaves none of the server''s out (#7483)' (
+    (-not $errs -or $errs.Count -eq 0) -and $farAll.Contains('$ours = @(@() + @(') -and $far.Contains("`$ours = @(@('thornswood-content.esp') + @("))
 $ro = Get-ThornswoodArchiveReadOnlyScript
 $errs = $null
 [void][Management.Automation.Language.Parser]::ParseInput($ro, [ref]$null, [ref]$errs)
@@ -236,7 +243,7 @@ Yes 'an order without the store, or a name that is not a plugin''s, is refused' 
 $errs = $null
 [void][Management.Automation.Language.Parser]::ParseInput($keep, [ref]$null, [ref]$errs)
 Yes 'the keeper''s text parses' (-not $errs -or $errs.Count -eq 0)
-$keepLine = 'pwsh -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($keep))
+$keepLine = 'pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($keep)) + ' -OutputFormat Text'
 Yes ('and fits on the command line, so nothing is sent ahead of it as a file (' + $keepLine.Length + ' of 6000)') ($keepLine.Length -le 6000)
 Yes 'and reads nothing from its standard input, which on the box never closes (#3063): it waits on its end event' ($keep -notmatch '\[Console\]::In' -and $keep.Contains('while (-not $end.WaitOne(5000))'))
 Yes 'and it learns its caller is gone from a write WriteFile itself makes, not .NET''s console stream, which swallows a broken pipe' (
@@ -257,6 +264,8 @@ Yes 'a plugin the build makes that the commit does not hold yet is left out of t
     $farRec.Contains("`$unmade -notcontains `$_.ToLowerInvariant()") -and $farRec.IndexOf('$unmade = ') -lt $farRec.IndexOf("`$missing = "))
 Yes 'an error the run does not catch ends it on a STOP line (#6351)' ($far.Contains("trap { 'STOP. ' + `$_.Exception.Message"))
 $runSrc = Get-Content -LiteralPath $runOnBox -Raw
+Yes 'Run-OnBox.ps1 -AsTheServerRuns names no plugin of ours, and takes neither -Collection nor -From (#7483)' (
+    $runSrc.Contains('$own = @(if (-not $AsTheServerRuns) {') -and $runSrc.Contains("if (`$AsTheServerRuns -and (`$Collection -or `$From)) { throw"))
 Yes 'and Run-OnBox.ps1 hands that STOP line on when the run ends with no EXIT' ($runSrc.Contains("the run on the box stopped before the tool ended, so nothing was brought back: ") -and $runSrc.Contains("-Own `$own"))
 
 # ---- 2b. the limited run's text (#6879) -----------------------------------
@@ -379,7 +388,7 @@ if ($OnWindows) {
         $rest = @($p.StandardOutput.ReadToEnd() -split '\r?\n' | Where-Object { $_ })
         $p.WaitForExit()
         $want = @('ARG -o', 'ARG BatchMode=yes', 'ARG -o', 'ARG StrictHostKeyChecking=yes', 'ARG nobody@box.invalid',
-            ('ARG pwsh -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("'hi there'"))))
+            ('ARG pwsh -NoProfile -EncodedCommand ' + [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("'hi there'")) + ' -OutputFormat Text'))
         Yes 'ssh is handed its words whole, host key checking on, the script on the command line' (($first -join '|') -eq ($want -join '|'))
         Yes 'and the far side reads its input until it is closed, then ends' (($rest -join '|') -eq 'a line in|EOF' -and $p.ExitCode -eq 0)
     } finally {

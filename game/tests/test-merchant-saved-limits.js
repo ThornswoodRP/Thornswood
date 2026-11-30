@@ -26,8 +26,8 @@ for(const boundary of ['bytes','native-bytes','count']) {
     if(boundary==='native-bytes')f.transfer.validate=snapshot=>Buffer.byteLength(JSON.stringify(snapshot))<=131050;
   }
   const before=JSON.stringify(Array.from(f.states));
-  assert.throws(()=>f.make().canRetire(),/large|verified|inventory/i,'combined replacement must pass '+boundary+' constraints');
+  assert.throws(()=>f.make().tick(),/large|verified|inventory/i,'combined replacement must pass '+boundary+' constraints');
   assert.equal(f.calls.length,0,'inspection never mutates native inventory');
   assert.equal(JSON.stringify(Array.from(f.states)),before,'inspection never rewrites saved records');
 }
-console.log('PASS canonical retirement checks combined JS/native replacement limits without writes');
+console.log('PASS the saved-transfer check holds combined JS/native replacement limits without writes');

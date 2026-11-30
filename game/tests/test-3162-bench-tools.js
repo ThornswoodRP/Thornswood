@@ -87,7 +87,7 @@ const pieces = {
         'function recipeMetadataRefusal(desc)', 'function unfitToMake(actorId, workbenchId)', 'function rankWord(rank)', 'function aWord(name)',
         'function professionName(prof)', 'function craftAnswer(actorId, row)',
         'function toolFor(key)', 'function holdsTool(actorId, tool)', 'function toolStamps(actorId)',
-        'function handTool(actorId, key)', 'function giveTool(actorId, key)', 'function toolGate(actorId, key)',
+        'function handTool(actorId, key)', 'function toolUse(key)', 'function giveTool(actorId, key)', 'function toolGate(actorId, key)',
         'function heldToolId(actorId, tool)', 'function takeItemById(actorId, baseId, count)',
         'function wearTool(actorId, key)', 'function benchToolKey(row)', 'function professionOfHalf(half)',
         'function benchGate(actorId, baseDesc)'].map(cut),
@@ -385,6 +385,16 @@ attempt('the pick', function () {
   yes('P2 an alembic is "an alembic", not "a alembic"', /You are handed an alembic\./.test(rig(null).api.giveTool(0xff000001, 'alchemist') || ''));
   yes('P3 the pick hands the tool of a class or a profession, so the five come with the profession pick',
       /var handed = giveTool\(actorId, whose\);/.test(gm));
+  // #7478: a tester handed a fishing pole and shears found neither does
+  // anything in the pack. Every tool says what it is for when it is handed.
+  Object.keys(TOOLS).forEach(function (k) {
+    const line = rig(null).api.giveTool(0xff000001, k) || '';
+    yes('P4 the ' + TOOLS[k].name + ' says it works from the pack and what to press (' + line + ')',
+        typeof TOOLS[k].use === 'string' && TOOLS[k].use.length > 20 &&
+        line.indexOf('It works from your pack, so there is nothing to equip or use. ' + TOOLS[k].use) > 0);
+  });
+  yes('P5 the crude fishing pole names the press and that plain water has nothing',
+      /Press E on a salmon or a clam in the water/.test(TOOLS.fisher.use) && /Plain water has nothing/.test(TOOLS.fisher.use));
 });
 
 done();

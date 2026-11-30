@@ -57,6 +57,11 @@ try {
     Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'scripts', 'deploy', 'ServiceAccount.ps1')) -Destination (Join-Path $deploy 'ServiceAccount.ps1')
     Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'scripts', 'deploy', 'CloudflareRanges.ps1')) -Destination (Join-Path $deploy 'CloudflareRanges.ps1')
     Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'scripts', 'deploy', 'cloudflare-ranges.txt')) -Destination (Join-Path $deploy 'cloudflare-ranges.txt')
+    # The site and Caddy restarts (#4147): SiteRestart.ps1, and StopAndMove.ps1,
+    # which it reads for the stop and the wait it sends.
+    foreach ($f in 'SiteRestart.ps1', 'StopAndMove.ps1') {
+        Copy-Item -LiteralPath ([IO.Path]::Combine($Repo, 'scripts', 'deploy', $f)) -Destination (Join-Path $deploy $f)
+    }
 
     # The box, as far as the script can tell: ssh runs what it is given, scp
     # takes the file. A long script goes by scp (Send-Script.ps1, #3059), so

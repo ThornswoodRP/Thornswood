@@ -325,7 +325,7 @@ try {
     function ssh {
         $a = @($args | ForEach-Object { [string]$_ })
         [void]$handed.Add(($a -join ' '))
-        $mm = [regex]::Match($a[-1], '-EncodedCommand (\S+)$')
+        $mm = [regex]::Match($a[-1], '-EncodedCommand (\S+)')
         if (-not $mm.Success) { throw 'the fake ssh was handed no encoded command' }
         $t = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($mm.Groups[1].Value))
         [void]$handed.Add($t)
