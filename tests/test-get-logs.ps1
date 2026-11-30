@@ -183,7 +183,7 @@ $global:standInPs = (Get-Process -Id $PID).Path
 $global:standInAsks = New-Object System.Collections.Generic.List[string]
 $global:standInListed = @()
 function global:ssh {
-    $b64 = ([string]$args[-1] -split ' ')[-1]
+    $b64 = [regex]::Match([string]$args[-1], '-EncodedCommand (\S+)').Groups[1].Value
     $remote = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($b64))
     $global:standInAsks.Add($remote)
     # The voice service's /health on the box (#3806): no service runs here,

@@ -9,6 +9,7 @@
 
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister KillMoveIdles'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ToolRecords -Server dev'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
 
   WHY. The listers in scripts\dev (List-KillMoveIdles.py for #4507,
   List-ToolRecords.py, List-ArmourMaterials.py for #4650) measure the game's records, which are in the game
@@ -18,6 +19,12 @@
   and #4507's engine work waited on One (#5754). The killmove fix has to
   follow the IDLE records' conditions as the masters hold them, not form
   ids from memory.
+
+  CellRefs (#7483) is List-CellRefs.py --near: every reference outdoors
+  within a reach of a spot, with whether it starts disabled, the enable
+  parent it follows and whether the game server keeps it. -Near is
+  <world hex id>:<plugin>,<x>,<y>,<reach>, the spot a tester's report gives,
+  and CellRefs is the only lister that takes it.
 
   WHAT RUNS. Only a lister named here, by its short name, never a path: the
   gate's rule for -Lister is the same list. Each is run by Run-OnBox.ps1
@@ -35,8 +42,12 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'KillMoveIdles', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'CellRefs', 'KillMoveIdles', 'ToolRecords')]
     [string]$Lister,
+
+    # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
+    [ValidatePattern('^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$')]
+    [string]$Near = '',
 
     # Whose plugins: the live server's or the dev server's.
     [ValidateSet('dev', 'main')]
@@ -56,8 +67,13 @@ if (-not $Runner) { $Runner = Join-Path $Here 'Run-OnBox.ps1' }
 # and writes nothing (its own header says so).
 $Listers = @{
     'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}')
+    'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ToolRecords'   = @('scripts/dev/List-ToolRecords.py', '--data', '{data}')
+}
+if (($Lister -ceq 'CellRefs') -ne [bool]$Near) {
+    Write-Host 'STOP. -Near goes with -Lister CellRefs, and CellRefs needs it. Nothing was run.'
+    exit 1
 }
 $run = $Listers[$Lister]
 Write-Host ("listing with $($run[0]) against the $Server server's plugins")

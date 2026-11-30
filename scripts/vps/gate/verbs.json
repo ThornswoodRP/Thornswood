@@ -1102,7 +1102,9 @@
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/ServiceAccount.ps1",
         "scripts/dev/Build-DoorTable.py",
+        "scripts/dev/Build-WoodworkingBenches.py",
         "scripts/dev/List-ArmourMaterials.py",
+        "scripts/dev/List-CellRefs.py",
         "scripts/dev/List-KillMoveIdles.py",
         "scripts/dev/List-ToolRecords.py",
         "scripts/dev/bsa.py",
@@ -1133,7 +1135,8 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(ArmourMaterials|KillMoveIdles|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|CellRefs|KillMoveIdles|ToolRecords)$",
+        "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
         "Server": "^(dev|main)$"
       }
     },
@@ -1573,7 +1576,9 @@
       "onlyReads": true,
       "fixed": [],
       "params": {
-        "Lines": "^[0-9]{1,4}$"
+        "Lines": "^[0-9]{1,4}$",
+        "Dev": "switch",
+        "Days": "^[0-9]{1,3}$"
       }
     },
     "Check-Load": {

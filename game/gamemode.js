@@ -1971,6 +1971,11 @@ function rankStep(actorId, key) {
     name    what a sentence calls it. aWord puts 'a' or 'an' in front of it.
     where   where to get another, said in the refusal, because 'you need a
             pickaxe' with no second sentence sends somebody to the Discord.
+    use     what to press and where, said when the tool is handed and on the
+            K panel's first steps (#7478). Every tool here works from the
+            pack, and Skyrim does nothing when one is used or equipped there,
+            so without this sentence a new character holds a tool that seems
+            to do nothing.
     broken  where to get another when the one they had just snapped, which is
             not the same sentence. Patrick, 21 September: a broken tool is
             replaced by "a smith making them", so the smith is named first and
@@ -1984,14 +1989,16 @@ const TOOLS = {
              '398e6:Dragonborn.esm', '206f2:Dragonborn.esm', '179c9:Dragonborn.esm'],
     name: 'pickaxe',
     where: 'A smith forges them. Nothing in the world hands one out any more: see the spoils block.',
-    broken: 'A smith can forge you another. There is nowhere else to get one now.'
+    broken: 'A smith can forge you another. There is nowhere else to get one now.',
+    use: 'Press E on an ore vein or a salt seam to mine it.'
   },
   woodworker: {
     give: '2f2f4:Skyrim.esm',
     accept: ['2f2f4:Skyrim.esm'],
     name: 'woodcutter\'s axe',
     where: 'A smith forges them. There are no longer any lying at the mills: see the spoils block.',
-    broken: 'A smith can forge you another. There is nowhere else to get one now.'
+    broken: 'A smith can forge you another. There is nowhere else to get one now.',
+    use: 'Press E on a chopping block to split firewood.'
   },
   farmer: {
     give: 'f5d05:Skyrim.esm',
@@ -1999,7 +2006,8 @@ const TOOLS = {
     name: 'shovel',
     where: 'Skyrim has no hoe, so a shovel is the tool, and a smith forges them. ' +
            'The ones that used to lean against every farm wall are gone: see the spoils block.',
-    broken: 'A smith can forge you another. There is nowhere else to get one now.'
+    broken: 'A smith can forge you another. There is nowhere else to get one now.',
+    use: 'Press E on an empty farm plot with seed in your pack to sow it, and again once it is ripe to bring it in.'
   },
   // fisher.md: a new fisher is handed a crude pole. Fine and master also count.
   // A fish trap is not in this list. It is not a pole.
@@ -2009,7 +2017,8 @@ const TOOLS = {
              '1549a:Thornswood-Content.esp'],
     name: 'crude fishing pole',
     where: 'A woodwright makes them from firewood, leather strips and tundra cotton.',
-    broken: 'A woodwright can make you another. The master pole does not take dragon bone.'
+    broken: 'A woodwright can make you another. The master pole does not take dragon bone.',
+    use: 'Press E on a salmon or a clam in the water to fish it. Plain water has nothing to catch.'
   },
   /*
     THE BENCH TRADES' TOOLS (#3162). Patrick's A on his report page, 22 October
@@ -2039,35 +2048,40 @@ const TOOLS = {
     accept: ['5cae1:Skyrim.esm'],
     name: 'hammer',
     where: 'A smith forges them, and a smith with none can forge their own: a hammer is the one thing at the forge that needs no hammer.',
-    broken: 'Forge yourself another, or ask another smith.'
+    broken: 'Forge yourself another, or ask another smith.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   },
   tailor: {
     give: '1b000:Thornswood-Content.esp',
     accept: ['1b000:Thornswood-Content.esp'],
     name: 'pair of shears',
     where: 'A smith forges them.',
-    broken: 'A smith can forge you another.'
+    broken: 'A smith can forge you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   },
   cook: {
     give: '319e5:Skyrim.esm',
     accept: ['319e5:Skyrim.esm'],
     name: 'wooden ladle',
     where: 'A woodwright makes them from firewood.',
-    broken: 'A woodwright can make you another.'
+    broken: 'A woodwright can make you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   },
   alchemist: {
     give: '1b001:Thornswood-Content.esp',
     accept: ['1b001:Thornswood-Content.esp'],
     name: 'alembic',
     where: 'A smith forges them.',
-    broken: 'A smith can forge you another.'
+    broken: 'A smith can forge you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   },
   enchanter: {
     give: '1b002:Thornswood-Content.esp',
     accept: ['1b002:Thornswood-Content.esp'],
     name: 'rune knife',
     where: 'A smith forges them.',
-    broken: 'A smith can forge you another.'
+    broken: 'A smith can forge you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   }
 };
 
@@ -2205,11 +2219,28 @@ function handTool(actorId, key) {
   return tool;
 }
 
+/*
+  HOW A TOOL IS USED, IN THE SAME WORDS EVERYWHERE (#7478). A tester on main,
+  28 November, picked Fisher and Tailor, was handed a crude fishing pole and
+  a pair of shears, opened the pack, and reported "fishing pole and other
+  starter items dont work". Both are MISC records: using one in the pack does
+  nothing, which is the design, because the work asks for the tool in the
+  pack. The handover said only "Keep it in your pack: the work needs it
+  there", which names neither the work nor the press, and nothing else in
+  the game said it. So the handover and the first steps both say it, from
+  the tool's own use line.
+*/
+function toolUse(key) {
+  const tool = toolFor(key);
+  if (!tool || !tool.use) { return ''; }
+  return 'It works from your pack, so there is nothing to equip or use. ' + tool.use;
+}
+
 /** The line to say when a pick hands the tool over, or null. */
 function giveTool(actorId, key) {
   const tool = handTool(actorId, key);
   if (!tool) { return null; }
-  return 'You are handed ' + aWord(tool.name) + '. Keep it in your pack: the work needs it there.';
+  return 'You are handed ' + aWord(tool.name) + '. ' + toolUse(key);
 }
 
 /**
@@ -2553,7 +2584,10 @@ const SWING_PROPERTY = 'thornswoodSwing';
   went up while it was answered (answerFlora, under mp.onActivate). Every
   branch that hands produce over, the quests' orchard and scarce water
   included, goes through one place that way, and a press that took something
-  without giving (sowing a plot) leaves the plot as it is.
+  without giving (sowing a plot) leaves the plot as it is. A crop is never
+  shown picked here: the farming block sets its look for everybody
+  (showLook, #7472), because a crop picked on one game takes no E there and
+  could not be sown again.
 
   The order is cleared at every login (the per-session hook in the chargen
   tick), so a pick from an earlier session never empties a plant again.
@@ -9197,11 +9231,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
 
   A churn is left as it is. It is worked, not emptied: the server holds it
   full, and its wait is the farmer's own (churn, cooldownLeft).
+
+  A crop is left to the farming block, which sets its look for everybody
+  (showLook there, #7472). Shown picked here it was picked on the presser's
+  game alone, and Skyrim takes no E on a picked plant, so the press that
+  sows the plot they had just emptied never reached the server.
 */
 function showsPick(refrId) {
   let baseDesc = '';
   try { baseDesc = mp.get(refrId, 'baseDesc'); } catch (e) { return false; }
   if (!baseDesc || isChurn(baseDesc)) { return false; }
+  const farming = globalThis.__thornswoodFarming;
+  if (farming && farming.ownsLook && farming.ownsLook(baseDesc)) { return false; }
   const spoils = globalThis.__thornswoodSpoils;
   if (!spoils || !spoils.kindOf) { return false; }
   let kind = '';
@@ -15963,8 +16004,8 @@ log('gamemode loaded:',
   account already in the world, on both servers. 25 seats are 25 people.
 
   WHO MAY TAKE A STAFF SEAT. Only a profile whose Discord account holds one of
-  the site's staff roles (access.dev, which folds access.admin in: Owner, Dev,
-  Gamemaster, Moderator, Loremaster), from staffRoleProfiles in allowed.json,
+  the site's staff roles (access.dev in site/config.example.json, which folds
+  access.admin in), from staffRoleProfiles in allowed.json,
   and only with a valid join pass on hand, because a profile id on its own is
   a claim (#937). The written thornswoodAdmins and thornswoodDevs lists and the
   site's hand written admins list are not Discord roles and do not count here.
@@ -20500,42 +20541,36 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     for FLOR and for TREE. That hour is the free infinite farming: walk a row of
     cabbages, come back in an hour, walk it again, for ever.
 
-  THE ONE HONEST LIMIT, AND THE NEXT PERSON WILL HIT IT, so it is written down
-  in full rather than discovered.
+  THE SERVER OWNS THE LOOK AS WELL AS THE RULE (#7472). The fork's isHarvested
+  binding (skymp5-server property_bindings, IsHarvestedBinding) writes the
+  picked flag on the plot's change form, which the world save keeps, and says
+  it to everybody near it. So every plot looks the same to everybody, through a
+  reload and a restart, and the look follows the plot: a sown plot shows
+  picked while it grows and comes back full when it is ripe. An emptied plot
+  stays full until somebody sows it, and its line says so ('nothing sown in
+  it', and 'Sow a Cabbage' for whoever E would sow it for). Patrick's answer on
+  q-7472-emptied-plot, 29 November 2026: C, "a mix of B and C".
 
-  The server owns the RULE and does not own the LOOK. There is no property
-  binding for isHarvested and none for a per-reference reloot time: the complete
-  list is in skymp5-server\cpp\addon\property_bindings\PropertyBindingFactory.cpp
-  and neither is among them. So this block can decide what a press gives and it
-  cannot touch what the plot looks like or when the engine decides to put the
-  model back. In practice that means two things, both of them visible:
+  WHY AN EMPTIED PLOT IS NOT SHOWN PICKED. Skyrim gives no E on a plant it
+  holds picked, so the press that sows it never leaves the game. Until #7472 a
+  bring-in showed the plot picked on the presser's game alone (showPicked,
+  #3080): nobody else saw it, a reload put it back, and the presser could not
+  sow what they had just emptied. Main's log for 27 November, 6:00 to 6:09 PM,
+  had 19 plots brought in and none sown after; the two sowings were on plots
+  that still looked ripe. So a crop is never shown picked per person
+  (answerFlora leaves crops to this block), and the look is set here, in
+  showLook, only for a plot that is growing.
 
-    A plot that is empty by the rule may still look ripe. Nothing was sown, the
-    cabbage model is standing there, and pressing it says the plot is empty.
+  A PICKED PLOT TAKES NO PRESS, so nothing that has to happen while a crop
+  grows can be a press on it. Spoiled food is worked in at the sowing press
+  instead (sowAt, and 'Sow a Cabbage and work in spoiled food' on the line).
 
-    A plot that was just brought in looks picked for an hour and then the engine
-    grows the model back on its own, with nothing sown in it. It looks ready and
-    it gives nothing.
-
-  The RULE still holds through all of that, which is the part that matters:
-  every press goes through activate() below, an unsown plot gives nothing, and
-  the engine never gets to run its own hand-out because the hook returns false
-  first. Nobody farms infinitely. They just see a plot that is lying to them
-  about which state it is in.
-
-  Two property bindings in the fork would close the gap entirely, isHarvested
-  and relootTime, and then the model would say what the record says. That is a
-  fork change, which is a few lines in the dev channel first: the problem, the
-  approach, what it touches, agreed between Patrick and Djinn before any code.
-  Until then every grow time is kept under the engine's own hour so the look and
-  the rule never drift further apart than that, and it is kept there by
-  arithmetic rather than by care: mergeCrops near the top of the file caps every
-  wait at CROP_GROW_MINUTES_MAX, which is the measured hour less five minutes.
-  That cap is not decoration. The generated half of the crop table carries
-  harvests.json's own grow times, which are 75 minutes for ten of the eleven and
-  135 for Wheat, computed by a rule that is documented never to go under the
-  hour. Without the cap, one run of the crops pass would have put every crop past
-  the reloot and left plots standing ripe and answering 'still growing'.
+  The engine's own reloot never touches a crop: the hook below answers every
+  crop press, so ProcessActivateNormal never sets a crop picked and never asks
+  for a reloot. Every grow time is still kept under that hour (mergeCrops caps
+  every wait at CROP_GROW_MINUTES_MAX), from when the engine's reloot was what
+  the look followed. Lifting it changes how long every crop takes, which is
+  Patrick's to say.
 
   THE ALSO-HARVESTABLE REST OF SKYRIM IS NOT THIS BLOCK'S. tools\harvests.json
   counted 181 FLOR and TREE bases in this load order and CROPS holds fifteen of
@@ -20623,9 +20658,9 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     three where the question and the answer are in the same place.
 
     Invisible to everybody. A plot's state is not something a client needs to
-    draw, because the client cannot draw it anyway (see the note above about the
-    look), and there is no update script for the same reason: a property with no
-    reader does not need a channel to reach it.
+    draw: what it looks like goes out on isHarvested (showLook), and there is
+    no update script for the same reason: a property with no reader does not
+    need a channel to reach it.
   */
   try {
     mp.makeProperty(PLOT_PROPERTY, {
@@ -20928,6 +20963,11 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (!plot || plot.fed || orchardRef(refrId)) { return null; }
     var mine = profileOf(actorId);
     if (!mine || plot.by !== mine) { return null; }
+    return spoiledCarried(actorId);
+  }
+
+  /* The spoiled food in this pack, as compostFor answers it, or null. */
+  function spoiledCarried(actorId) {
     var id = compostId();
     if (!id) { return null; }
     var inv = null;
@@ -21239,15 +21279,101 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   var claims = g.__thornswoodFarmClaims;
   if (!g.__thornswoodFarmSeeded) { g.__thornswoodFarmSeeded = loadSeeded(); }
   var seeded = g.__thornswoodFarmSeeded;
+  if (!g.__thornswoodFarmShowing) { g.__thornswoodFarmShowing = loadShowing(); }
+  var showing = g.__thornswoodFarmShowing;
 
   function saveClaims() {
     try {
-      storeWrite(claimsPath(), JSON.stringify({ at: Date.now(), claims: claims, seeded: seeded }), claimsRead);
+      storeWrite(claimsPath(), JSON.stringify({ at: Date.now(), claims: claims, seeded: seeded,
+                                                showing: showing }), claimsRead);
       return true;
     } catch (e) {
       flog('could not write the claims file, so these claims last until the next restart:', e);
       return false;
     }
+  }
+
+  /*
+    THE PLOTS SHOWN PICKED, by the plot's form by plugin (#6245), so the look
+    can come back full when the crop is ripe (#7472). No call lists references
+    by property (see release below), so the plots this block has shown picked
+    are written down here, in the same file as the claims because it is the
+    same kind of fact: a thing this block remembers across a restart. The
+    plot is the record of what is sown; this is only which plots to look at
+    again, and an entry for a plot that is no longer growing goes the next
+    time it is looked at.
+  */
+  function loadShowing() {
+    var out = {};
+    var raw = claimsRead.doc;
+    var was = (raw && typeof raw === 'object' && raw.showing && typeof raw.showing === 'object')
+      ? raw.showing : {};
+    for (var k in was) {
+      if (!Object.prototype.hasOwnProperty.call(was, k) || k === '__proto__') { continue; }
+      if (typeof k === 'string' && k.indexOf(':') > 0) { out[k] = 1; }
+    }
+    return out;
+  }
+
+  /*
+    WHAT A PLOT LOOKS LIKE, set from what is in it (#7472): picked while a
+    crop grows, full otherwise. Full is an emptied plot too, which Skyrim
+    still lets somebody press, and E on it sows it (see the note at the top).
+
+    Called after every sowing, and by the look below for every plot shown
+    picked, so a plot comes back full within LOOK_EVERY_MS of being ripe,
+    whatever the season did to its clock and whether or not the server
+    restarted in between. The engine keeps the flag in the world save and
+    says it to everybody near the plot, so nothing is sent to anybody here.
+  */
+  var LOOK_EVERY_MS = 20000;
+  // Said once per plot: a plot that will not take the look keeps its entry,
+  // because dropping it would leave the plot picked for good.
+  var lookRefused = {};
+
+  function showLook(refrId) {
+    var desc = '';
+    try { desc = String(mp.getDescFromId(refrId) || ''); } catch (e) { desc = ''; }
+    var plot = readPlot(refrId);
+    var growing = !!plot && minutesLeft(plot) > 0;
+    try {
+      mp.set(refrId, 'isHarvested', growing);
+    } catch (e) {
+      if (!lookRefused[refrId]) {
+        lookRefused[refrId] = 1;
+        flog('could not show', refrId.toString(16), growing ? 'growing' : 'full', e);
+      }
+      return;
+    }
+    delete lookRefused[refrId];
+    if (!desc) { return; }
+    if (growing === P.has(showing, desc)) { return; }
+    if (growing) { showing[desc] = 1; } else { delete showing[desc]; }
+    saveClaims();
+  }
+
+  function lookAgain() {
+    var descs = Object.keys(showing);
+    for (var i = 0; i < descs.length; i++) {
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(descs[i])) || 0; } catch (e) { id = 0; }
+      if (!id) {
+        flog('no plot', descs[i], 'in this load order, so it is no longer looked at');
+        delete showing[descs[i]];
+        saveClaims();
+        continue;
+      }
+      showLook(id);
+    }
+  }
+  if (g.__thornswoodFarmLook) { clearInterval(g.__thornswoodFarmLook); }
+  g.__thornswoodFarmLook = setInterval(function () {
+    try { lookAgain(); } catch (e) { flog('the look of the sown plots failed:', e); }
+  }, LOOK_EVERY_MS);
+  // The server runs for its own reasons; this never keeps a process up, so
+  // a harness that loads the block ends when its checks do.
+  if (g.__thornswoodFarmLook && typeof g.__thornswoodFarmLook.unref === 'function') {
+    g.__thornswoodFarmLook.unref();
   }
 
   /*
@@ -21537,6 +21663,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         return 'Sowing did not complete. Check your pack and this plot.';
       }
       if(grant.current())touchClaim(ground,mine);
+      showLook(refrId);
       return 'You sow the '+crop.name+'. It will be ready in '+minutes(Math.ceil(ms/60000))+'.';
     }
     if (!takeItem(actorId, crop.produce, 1)) {
@@ -21556,7 +21683,21 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     var mins = Math.ceil(ms / 60000);
     flog(actorId.toString(16), 'sowed', crop.name, 'at', refrId.toString(16),
          'for', mins, 'minutes');
-    return 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.';
+    /*
+      Spoiled food goes in with the seed (#7472): once sown the plot shows
+      picked, and Skyrim takes no press on a picked plant, so this press is
+      the last one the plot gets until it is ripe. The crop is sown either
+      way, and a pack or a plot that would not take the compost leaves the
+      food in the pack, which the sentence says.
+    */
+    var sown = readPlot(refrId);
+    var carried = compostFor(actorId, refrId, sown);
+    var fed = carried ? compost(actorId, refrId, sown, carried) : '';
+    showLook(refrId);
+    var after = fed ? readPlot(refrId) : null;
+    if (after && after.fed) { return 'You sow the ' + crop.name + '. ' + fed; }
+    return 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.' +
+           (fed ? ' The spoiled food would not go in, and it is still in your pack.' : '');
   }
 
   function activate(actorId, refrId, baseDesc, grant) {
@@ -22003,7 +22144,9 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       t    what is in the ground and whose farm it is, plotWords
       e    'Sow a Cabbage' when pressing it would sow it: empty, worked
            before, and this person a farmer with the shovel, the rank and
-           the crop in the pack, on ground nobody else holds; 'Work in
+           the crop in the pack, on ground nobody else holds, with 'and
+           work in spoiled food' when they carry some and it is not an
+           orchard tree (#7472, sowAt); 'Work in
            spoiled food' when it would compost it (#3526): their own
            sowing, still growing, not fed yet, spoiled food in the pack;
            else ''
@@ -22034,7 +22177,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       if (farmer && mine && ground && !toolGate(actorId, 'farmer') && !readPlot(found.refrId) &&
           !neverWorked(found.refrId) && (!held || held.by === mine) &&
           rankOk(rankStep(actorId, 'farmer'), found.base) && carriesSeed(actorId, found.base)) {
-        line.e = 'Sow ' + aOrAn(CROPS[found.base].name);
+        line.e = 'Sow ' + aOrAn(CROPS[found.base].name) +
+                 (!orchardRef(found.refrId) && spoiledCarried(actorId) ? ' and work in spoiled food' : '');
       }
       var sown = readPlot(found.refrId);
       if (farmer && sown && !toolGate(actorId, 'farmer') && minutesLeft(sown) > 0 &&
@@ -22257,6 +22401,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 
   g.__thornswoodFarming = {
     PROPERTY: PLOT_PROPERTY, release: release,
+    // For answerFlora (#7472): this block sets what a crop looks like, so a
+    // crop is never shown picked to the presser alone.
+    ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },
+    // The look of the sown plots, looked at again (#7472): the timer's work,
+    // for a harness to run without waiting on it.
+    lookAgain: lookAgain,
     activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds,
     readPlot: readPlot, claimCovering: claimCovering, groundOf: groundOf,
     farmOf: farmOf,
@@ -24101,7 +24251,7 @@ module.exports = {
 
     WHO IS STAFF is the test every staff command uses, asked of the chat
     block (__thornswoodIsStaff, which is isStaff there): the site's staff
-    roles (Owner, Dev, Gamemaster, Moderator, Loremaster, by devProfiles in
+    roles (the access.dev list in site/config.example.json, by devProfiles in
     allowed.json), the admins and the written thornswoodDevs list. And for a
     press, the staff block's own proof (unproven): a chat connection the
     voice service proved, and the launcher's pass on hand, whatever
@@ -41941,6 +42091,23 @@ return module.exports;
   }
 
   /*
+    What the tools their picks handed over are for (#7478), after the work
+    step's own words: a tester handed a fishing pole and shears found that
+    neither does anything in the pack, and nothing said what to press. The
+    sentence is the tool's own use line from the starting tools block, the
+    same one the handover says, so the two cannot drift apart. A class or a
+    profession with no tool adds nothing.
+  */
+  function toolsOf(s) {
+    var out = '';
+    [s && s.cls, s && s.prof].forEach(function (key) {
+      var tool = key ? toolFor(key) : null;
+      if (tool && tool.use) { out += ' Your ' + tool.name + ': ' + toolUse(key); }
+    });
+    return out;
+  }
+
+  /*
     The guide, for the K panel's First steps page, or null for nobody to
     show it to. s is the character block's rules state, for the picks.
   */
@@ -41961,7 +42128,8 @@ return module.exports;
     steps.push({ key: 'board', name: 'The notice board', done: !!rec.board,
                  text: 'Find the notice board in ' + townName + ' and press E on it. Jobs, notices and letters go up there.' });
     steps.push({ key: 'work', name: 'Your own work', done: !!rec.work,
-                 text: 'Do one piece of your own work: a seam, a log, a fish, a crop, a plant, a hunt, or something made at a bench.' });
+                 text: 'Do one piece of your own work: a seam, a log, a fish, a crop, a plant, a hunt, or something made at a bench.' +
+                       toolsOf(s) });
     if (cook) {
       steps.push({ key: 'back', name: 'Back to the Cook', done: false, text: 'Go back to the Cook at ' + at + ' and tell them.' });
     }
@@ -50226,7 +50394,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   /*
     Staff, for the moderator commands (#412): the dev tier. The site's
     devProfiles are its access.dev roles, which are the Discord staff roles
-    (Owner, Dev, Gamemaster, Moderator, Loremaster; #605), and isDev already
+    (listed in site/config.example.json; #605), and isDev already
     folds in the admins and the written thornswoodDevs list.
   */
   function isStaff(profileId) {
@@ -66927,8 +67095,8 @@ module.exports = {
   so there is a record outside the game that a hot reload cannot lose.
 
   WHO MAY. The staff roles: handle() passes isStaff, which is isDev, which is
-  the site's access.dev roles (Owner, Dev, Gamemaster, Moderator, Loremaster)
-  by way of devProfiles in allowed.json, plus the admins and the written
+  the site's access.dev roles (listed in site/config.example.json) by way of
+  devProfiles in allowed.json, plus the admins and the written
   thornswoodDevs list. Anybody else is told "That one is not yours to run."
 
   WHO IS ASKING, which is the part that makes this safe to ship. The profile id

@@ -20,7 +20,7 @@
         nothing in any of them reaches 90 days, and the page says so in one
         line. bot.log's rule is in BotService.cs and is driven for real by
         tests\test-bot-service.ps1; voice and the game server's task lines are
-        run through cmd by tests\test-roll-log.ps1.
+        run through cmd by tests\test-service-log-lines.ps1.
 
   Everything runs on scratch folders with made-up ids, names and lines.
   Nothing leaves the machine and the scratch folders are removed at the end.

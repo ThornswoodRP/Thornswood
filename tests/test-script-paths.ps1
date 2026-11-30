@@ -44,7 +44,7 @@ function Yes([string]$what, [bool]$cond) {
 $notInGit = @{
     '.claude/settings.json'         = 'written by Allow-Claude.ps1 on the machine it runs on'
     '.git'                          = 'the repository itself'
-    'version.json'                  = 'the releases clone''s feed; the scripts that name it are pointed at that clone'
+    'version.json'                  = 'a channel''s feed, received into this machine''s working copy of the feed store (Feed-Store.ps1, #907); the scripts that name it are pointed at that folder'
     'local'                         = 'what one machine keeps and git ignores; Audit-Mods.ps1 writes mod-audit.json there'
     'out'                           = 'the build output, which git ignores; Build-Launcher and Update-ShipRoot build under it'
     'out/dist'                      = 'the release output, under out, which git ignores (docs/guide/settled-design.md, "Settled design, not up for a quiet rewrite")'

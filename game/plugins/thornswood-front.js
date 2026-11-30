@@ -970,6 +970,25 @@
       menuAgain = null;
       return;
     }
+    /*
+      Or this is a pick after a return, and its connection is open (#7473).
+      Saying the pick to the client is for its first login only (AuthService
+      takes one while it waits for it); after a return relogAs opens the
+      connection as the profile picked (storage.authGameData), so an open
+      connection after relogAs is the choice taken. The world may come by a
+      move with no load (cameBack says why), and creation is all menus, so
+      neither of the two above would end it.
+    */
+    if (menuAgain && relogAt) {
+      let up = false;
+      try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
+      if (up) {
+        log('menu: connected again as profile', menuChosenId, 'so the choice is done');
+        menuChosenId = 0;
+        menuAgain = null;
+        return;
+      }
+    }
     if (now - menuChosenAt > MENU_SAY_FOR) {
       if (!menuGiveUpTold) {
         menuGiveUpTold = true;
@@ -4482,7 +4501,13 @@
           let off = false;
           try { off = !!r.isDisabled(); } catch (e) { off = false; }
           if (off) { continue; }
-          w.out.push([r.getPositionX(), r.getPositionY(), r.getPositionZ(), b.getFormID()]);
+          /* Its scale too: a flame drawn at half size burns half as far
+             (#7467, fireNearest). */
+          const scale = r.getScale();
+          if (!Number.isFinite(scale) || scale <= 0) {
+            throw new Error('a fire has an invalid reference scale');
+          }
+          w.out.push([r.getPositionX(), r.getPositionY(), r.getPositionZ(), b.getFormID(), scale]);
         } catch (e) {
           if (onThrew) { onThrew(e); }
         }
@@ -5080,9 +5105,23 @@
 
   // Runtime ids of the 'craft' rows: warmth only, never the catch (#2259).
   const fireCraft = {};
-  // The nearest lit fire that is not a crafting station, set by fireDistance.
+  // The nearest lit fire that is not a crafting station, set by fireDistance,
+  // as that flame's own size measures it (see fireNearest).
   let fireFlame = -1;
 
+  /*
+    A FLAME BURNS AS FAR AS IT IS DRAWN (#7467). FIRE_INSIDE is the coals of
+    a campfire drawn at its own size. The same flame effects are placed
+    smaller on braziers and lanterns: in the Palace of the Kings the two
+    braziers either side of the Windhelm throne carry FXfireWithEmbersLight
+    at scale 0.49, its centre 87 and 95 units from the throne's spot (read
+    out of Skyrim.esm and every plugin of the load order on 29 Nov), so
+    walking up to the throne, sitting on it or getting up counted as standing
+    in the coals of a flame half that size, and set people alight. So the
+    catch divides the distance by the reference's scale: 44 units from a
+    half size flame is its coals, as 90 is a whole one's. Warmth (best) stays
+    the plain distance.
+  */
   /** The nearest spot in reach, or `best`; fireFlame gets the nearest that is no station. */
   function fireNearest(px, py, pz, spots, best) {
     for (let i = 0; i < spots.length; i++) {
@@ -5092,7 +5131,8 @@
       const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (dist > FIRE_REACH) { continue; }
       if (best < 0 || dist < best) { best = dist; }
-      if (!fireCraft[spots[i][3]] && (fireFlame < 0 || dist < fireFlame)) { fireFlame = dist; }
+      const flame = dist / spots[i][4];
+      if (!fireCraft[spots[i][3]] && (fireFlame < 0 || flame < fireFlame)) { fireFlame = flame; }
     }
     return best;
   }
@@ -9486,33 +9526,46 @@
   let tokenAt = 0;
 
   /*
-    BACK IN THE WORLD AFTER LEAVING IT (#4615).
+    BACK IN THE WORLD AFTER LEAVING IT (#4615, #7473).
 
     Every way out of the world (the idle check, the server ending the session,
     a refused connection, Change character, the server going down) clears
     __thornswoodInWorld and quits to the main menu. Only the first arrival
     above set it again, so after a return the world was up and the flag still
     said it was not: the idle check never started again, the choice went on
-    being said to the client for ninety seconds, and so did everything else
-    that asks whether the world is there.
+    being said to the client for ninety seconds, and a second Change
+    character was refused at once with "you left the world", because the
+    change character block reads the same flag.
 
-    What says a world came back is the load: skymp5-client loads the world
-    with a save of its own once it takes a pick (remoteServer.ts, while the
-    flag is down), so a load while the flag is down is an arrival like the
-    first. It is recorded on loadGame, and the flag goes up on the first
-    update after it with a character, no menu, and the game connected. Not
-    the main menu: update does not run there (the Papyrus VM's OnUpdate sends
-    it, and the main menu has none), which is why the menu code runs on tick.
-    The connection is asked because a leave's own last frames still have the
-    old world with a character and no menu, and arriving in them would tell
-    skymp5-client it is already in a game, so the pick would load no world
-    (alreadyInAGame). Every leave closes the connection before it quits, and
-    a pick opens it again (relogAs) before the world loads. The first cut of
-    this waited for the main menu in update and so never fired (#4615).
+    WHAT SAYS A WORLD CAME BACK is the connection a pick opened again, with
+    a character and no menu. Every leave closes the connection before it
+    quits and backToChoice clears relogAt, so the only way to be connected
+    again is relogAs, which a pick at the choice runs and which sets relogAt.
+    So the leave's own last frames, which still have the old world with a
+    character and no menu, are never taken for an arrival: the connection is
+    already closed in them and no pick has been made.
+
+    NOT THE LOAD. Until #7473 this waited for a loadGame while the flag was
+    down, on the reading that update does not run at the main menu, so
+    skymp5-client always places a returning character by loading a save of
+    its own (remoteServer.ts, its tick path). That is true of the main menu
+    a game starts at, and not of the one this file quits to: there the
+    update event goes on (25 Nov, main, after the server ended a session:
+    "input: 0 keys in 5s, browser focus yes, menu yes [Main Menu, Fader
+    Menu]" from the update pulse, 22:38:49), so the client's update path
+    wins and moves the character there with moveRefrToPosition, with no
+    load ("saves: 1 save(s), 0 from loadGame", and the choice gave up at
+    90 s with the character already in the creation hall). On 27 Nov on main
+    both Change characters went that way: the server let the new character
+    in within 11 s, the choice said the world never loaded, and every later
+    Change character said "you left the world". The connection is the same
+    whichever path places the character.
 
     The page is not loaded again, unlike the first arrival: it outlived the
     world on purpose, with its chat moved to whoever was picked (pickedAgain),
     so only what the first arrival does for the world itself is done again.
+    loadedOutOfWorld stays for keepSayingChoice, where a load after a pick is
+    the client taking a pick at the first login (#7098).
   */
   let loadedOutOfWorld = 0;
   sp.on('loadGame', guard('world load', () => {
@@ -9521,11 +9574,10 @@
     if (!here) { loadedOutOfWorld = Date.now(); }
   }));
   function cameBack(now) {
-    if (!loadedOutOfWorld) { return false; }
+    if (!relogAt) { return false; }
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
-    // The first arrival counted it.
-    if (here) { loadedOutOfWorld = 0; return false; }
+    if (here) { return false; }
     let up = false;
     try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
     if (!up || gameMenuOpen()) { return false; }
@@ -9536,8 +9588,7 @@
     // The old connection's last report can match the first sample in this
     // world. The server still needs the new session's place and fire.
     placeSaid = '';
-    log('back in the world as profile', PROFILE, Math.round((now - loadedOutOfWorld) / 1000) + 's after it loaded');
-    loadedOutOfWorld = 0;
+    log('back in the world as profile', PROFILE, Math.round((now - relogAt) / 1000) + 's after the pick connected again');
     if (choiceUp()) { menuGone(); }
     setMenuPhase(9);
     return true;
