@@ -523,11 +523,13 @@ function seat(pids) {
 async function partOne() {
   console.log('1. an answer and the next offer read together:');
   const L = gamePage('Lydia', 3001);
-  const M = gamePage('Mjoll', 3002);
-  const both = [L, M];
-  await seat([L.pid, M.pid]);
+  await seat([3001, 3002]);
   L.configure(false);
   await until(() => L.peer() > 0, 10000);
+  // Mjoll's page, and so her socket, only once Lydia has joined, so Lydia
+  // has the lower peer id by the order of the steps.
+  const M = gamePage('Mjoll', 3002);
+  const both = [L, M];
   M.configure(false);
   await until(() => M.peer() > 0, 10000);
   yes('they connect with both microphones shut', await until(() => !!link(L, M), 10000));
