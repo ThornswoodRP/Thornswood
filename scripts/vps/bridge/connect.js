@@ -93,9 +93,9 @@
   has written its last packet: no end of standard input, no signal, no exit
   event, and its "disconnected by user" was still in the pipe, unread.
   Measured 30 Nov 2026 on GitHub's Windows runner, Windows' ssh through this
-  and bridge.js to Windows' sshd: of 13 sessions, sshd got the disconnect in
+  and bridge.js to Windows' sshd: of 19 sessions, sshd got the disconnect in
   2, and bridge.js, seeing the WebSocket go with no close frame, held the
-  other 11 for RESUME_MS. That is what filled the box's 8 slots with One's
+  other 17 for RESUME_MS. That is what filled the box's 8 slots with One's
   finished reads on 26 Nov. So the process ssh starts only starts this
   file again as a second process, on ssh's own standard input, output and
   error, and waits for it. ssh's end reaches the first and never the
@@ -103,7 +103,9 @@
   standard input end and closes the WebSocket with a close frame, so the
   bridge ends the session at once. SIGHUP and SIGTERM to the first go on to
   the second, which says what it said before, and the first ends with the
-  second's exit code.
+  second's exit code. Measured the same way, 14 sessions of 14 ended at the
+  bridge within 30 ms of ssh, and each ssh took 80 to 110 ms longer, the
+  second process's start.
 */
 // The process ssh starts, and ends (see THE PROCESS SSH ENDS above). It
 // loads nothing else, so the second starts as soon as it can.
