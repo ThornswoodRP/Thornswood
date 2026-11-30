@@ -34,6 +34,8 @@ Every recipe, by rank and with its id: [tailor-haberdasher](../../lists/tailor-h
 
 ## Where this is
 
-The server gates crafts, not tempers. Master Weaver's weather half
-is read, and so is its hidden armour (see [Tailor](../tailor.md)).
+The server gates crafts. The armour table is shut for everybody, and a
+temper is refused, so a tailor tempers nothing; a garment is mended with
+a Sewing Kit (see [Durability](../../durability.md)). Master Weaver's
+weather half is read, and so is its hidden armour (see [Tailor](../tailor.md)).
 The race locks on rows that reach the server are enforced.

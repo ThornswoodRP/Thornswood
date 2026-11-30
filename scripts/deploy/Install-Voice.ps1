@@ -622,6 +622,12 @@ function StartIt {
                 } else { 'the task runs as LOCAL SERVICE, Limited, as NT TASK\$TaskName' }
             }
             RemoveStrayTasks
+            # A root that had the old roller keeps nothing that runs it: this
+            # task runs voice under server-log.js (#2166), and nothing has run
+            # roll-log.ps1 since 17 Oct 2026 (#4193), as the server's install
+            # takes it out of the server's root.
+            `$oldRoller = Join-Path '$Root' 'roll-log.ps1'
+            if (Test-Path -LiteralPath `$oldRoller) { Remove-Item -LiteralPath `$oldRoller -Force; 'took away roll-log.ps1, which nothing runs since 17 Oct 2026' }
         }
     }
     # Rolled whatever its size rather than deleted, so the run before this

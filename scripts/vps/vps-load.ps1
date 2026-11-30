@@ -9,8 +9,8 @@
   WHY THIS EXISTS. The website, the game server, the voice service and the bot
   all run on one five core box (MOVING-THE-SERVER.md in the ops repo), and until this nothing
   kept a number for any of them. Check-Load.ps1 takes a reading while somebody
-  sits and watches it, and Watch-Services.ps1 knocks on seven ports and
-  restarts whatever does not answer. Neither writes anything down. So the
+  sits and watches it, and Watch-Services.ps1 knocks on each service's port
+  and restarts whatever does not answer. Neither writes anything down. So the
   choice between a bigger box and splitting the services apart rested on one
   reading taken on 15 September, and in the To Do List's words "nothing today
   would tell you which one is the problem".
@@ -101,15 +101,24 @@ function Num($x, [int]$digits) {
   return ([math]::Round([double]$x, $digits)).ToString($inv)
 }
 
-# The same seven the watchdog looks after, in the same order.
+# Every service the watchdog looks after (Watch-Services.ps1's checks), in
+# its order: MongoDB first, though the watchdog looks at it only once
+# Install-Mongo.ps1 has put it on, since a service that is not there leaves
+# its columns empty as one that is down does. Until #4864 this list was kept
+# by hand and fell behind, and the ssh bridge, the tunnel and MongoDB were
+# never recorded. tests\test-4864-load-every-watched-service.ps1 holds the
+# two lists together.
 $services = @(
+  @{ Name = 'mongo';    Port = 27017 },
   @{ Name = 'caddy';    Exe  = 'caddy.exe' },
   @{ Name = 'website';  Port = 3001 },
   @{ Name = 'game';     Port = 3000 },
   @{ Name = 'voice';    Port = 7778 },
   @{ Name = 'bot';      Exe  = 'python.exe'; Service = 'ThornswoodBot' },
   @{ Name = 'devgame';  Port = 7788 },
-  @{ Name = 'devvoice'; Port = 7789 }
+  @{ Name = 'devvoice'; Port = 7789 },
+  @{ Name = 'bridge';   Port = 7790 },
+  @{ Name = 'tunnel';   Port = 20241 }
 )
 foreach ($pair in ($Ports -split ',')) {
   $bits = $pair -split '='

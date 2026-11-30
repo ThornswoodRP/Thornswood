@@ -60,7 +60,7 @@ function press(opts) {
   const fn = new Function(
     'mine', 'actorId', 'building', 'held', 'claims', 'holdsDeed', 'holderOf',
     'nameOf', 'save', 'pushAll', 'plog', 'notify', 'say', 'mp',
-    'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID',
+    'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil',
     block + '\nreturn { moved: false, claims: claims };');
 
   const out = fn(
@@ -84,7 +84,9 @@ function press(opts) {
     function () { return 'Its master key is in your pack.'; },
     // Word to the holder whose deed was presented (#2680): recorded, not sent here.
     function (kind, b, holder, actor, by) { words.push({ kind: kind, b: b, holder: holder, by: by }); return 'kept'; },
-    { kept: 'kept for them' });
+    { kept: 'kept for them' },
+    // The weekly upkeep the building keeps in the next hands (#4564): the property block's own rule.
+    function (c) { return (c && c.upkeep && c.upkeep.until) || ((c && c.at) || 0) + 7 * 86400000; });
 
   return { claim: claims[HOUSE], said: said, logs: logs, issued: issued, words: words };
 }
@@ -100,6 +102,8 @@ if (block !== null) {
     yes('S1 carrying the deed to the door takes the property',
         r.claim && r.claim.by === BOB);
     yes('S1 and the new holder is named on the claim', r.claim.name === 'Bob');
+    yes('S1 and the building keeps its upkeep time, so a deed does not mend it (#4564)',
+        r.claim.upkeep && r.claim.upkeep.until === 1 + 7 * 86400000);
     yes('S1 and they are told it is theirs',
         r.said.length > 0 && r.said[0].indexOf('It is yours now') !== -1);
     yes('S1 and told whose it was, because that is the story',
