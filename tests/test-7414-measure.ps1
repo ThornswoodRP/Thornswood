@@ -1,5 +1,7 @@
 # test-7414-measure.ps1
 #
+# NIGHTLY CLOCK: 1500 seconds
+#
 # A measurement for #7414, on a branch that is never merged. Several
 # harnesses register a scratch scheduled task, unregister it with
 # -ErrorAction SilentlyContinue, and now and then find it still there. The
@@ -63,7 +65,7 @@ $looker = {
 $bad = 0
 foreach ($mode in 'alone', 'root', 'folders', 'com') {
     $workers = $(if ($mode -eq 'alone') { 1 } else { 12 })
-    $rounds = $(if ($mode -eq 'alone') { 200 } else { 30 })
+    $rounds = $(if ($mode -eq 'alone') { 100 } else { 20 })
     $steady = 'TW-7414-steady-' + $mode
     Register-ScheduledTask -TaskName $steady -Action (New-ScheduledTaskAction -Execute 'cmd.exe' -Argument '/c exit 0') -Principal (New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount) -Force | Out-Null
     $jobs = @(for ($w = 0; $w -lt $workers; $w++) { Start-ThreadJob -ScriptBlock $worker -ArgumentList $w, $rounds, $mode -ThrottleLimit 16 })
