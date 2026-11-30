@@ -60,7 +60,7 @@ function child(exitCode) {
   // A harness that counts its own way to a copy's port or ready line gives
   // the copy a clock all the same (#5831, #5882).
   const counted = [];
-  const clock = /(for \(let \w+ = 0; \w+ < \d+[^)]*\)\s*\{?[^}]{0,240}?|until\([^;]{0,160}?)(saidPort\(|\(ready\|NOT READY\))/;
+  const clock = /(for \(let \w+ = 0; \w+ < \d+[^)]*\)\s*\{?[^}]{0,240}?|while \([^)]*Date\.now\(\)[^{;]{0,160}?|until\([^;]{0,160}?)(saidPort\(|\(ready\|NOT READY\))/;
   for (const dir of ['tests', path.join('site', 'tests')]) {
     for (const f of fs.readdirSync(path.join(ROOT, dir)).filter((n) => /\.js$/.test(n))) {
       if (clock.test(fs.readFileSync(path.join(ROOT, dir, f), 'utf8'))) counted.push(path.join(dir, f));
