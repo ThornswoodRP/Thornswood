@@ -57,27 +57,28 @@ namespace Thornswood
                 text += "  Kept to the last " + Days + " days on this PC: removed " + string.Join(" and ", said.ToArray()) +
                     " older than that.";
             if (music > 0)
-                text += "  Removed what the old menu music player left in Profile (" + OldMusicBrowser + ", " + OldMusicPage +
+                text += "  Removed what the old menu music browser left in Profile (" + OldMusicBrowser + ", " + OldMusicPage +
                     "): the theme plays from the launcher itself, and nothing reads them.";
             LauncherLog.Text(LauncherLog.Stamp(now) + text + Environment.NewLine);
         }
 
         /// <summary>
-        /// The browser profile folder the old menu music player made, beside
+        /// The browser profile folder the old menu music made, beside
         /// Profile\Music. Until #3207 (PR #3427) the theme played in a hidden
         /// WebView2 that kept its own profile here, so none of voice's.
         /// </summary>
         public const string OldMusicBrowser = "MusicBrowser";
 
         /// <summary>
-        /// The page that old player loaded, written into Profile\Music beside
+        /// The page that hidden browser loaded, written into Profile\Music beside
         /// the track at every start of the music.
         /// </summary>
         public const string OldMusicPage = "menu-music-host.html";
 
         /// <summary>
-        /// Takes away the old menu music player's browser folder and page
-        /// (#4814), and returns how many of the two it removed. The player that
+        /// Takes away the old menu music's browser folder and page
+        /// (#4814), and returns how many of the two it removed. The hidden
+        /// browser that
         /// made them went with #3207 and nothing reads them since, and nothing
         /// else ever removed them, so an install that ran an older launcher
         /// kept a whole browser profile it never uses. Once they are gone

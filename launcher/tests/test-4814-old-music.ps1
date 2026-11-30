@@ -109,7 +109,7 @@ namespace Thornswood
             LocalKeep.Tidy(DateTime.Now);
             string log = Read(Paths.LogFile);
             Yes("the start's Tidy takes them", !Directory.Exists(browser) && !File.Exists(page));
-            Yes("  and says so once in launcher.log", Count(log, "Removed what the old menu music player left in Profile (MusicBrowser, menu-music-host.html)") == 1);
+            Yes("  and says so once in launcher.log", Count(log, "Removed what the old menu music browser left in Profile (MusicBrowser, menu-music-host.html)") == 1);
             LocalKeep.Tidy(DateTime.Now);
             Yes("the next start says nothing more", Read(Paths.LogFile) == log);
 
