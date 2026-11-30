@@ -278,7 +278,7 @@ folder here is named below, under the heading it belongs to.
   --revision <n>` takes the list of mods from a new revision and keeps every
   reading, so a new mod comes in unread. `New-NexusRevision.ps1` makes and
   publishes no revision with a mod that has no reading or whose page says no,
-  and `tests\test-collection-permissions.js` fails on a page not read or a
+  and `scripts\tests\test-collection-permissions.js` fails on a page not read or a
   plugin from a mod the record does not list. The pages answer a cloud
   session with a 403, so they are read in a browser on One.
 - `truehud-recent-loot.md`: where TrueHUD reads its recent loot settings,
