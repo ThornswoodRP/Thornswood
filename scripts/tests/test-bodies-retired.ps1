@@ -147,9 +147,9 @@ Yes 'and no longer wants the files that step left' ($all -notmatch 'cbp\.dll' -a
 Yes 'and its release note no longer promises new bodies' ($all -notmatch '(?i)new bodies for everyone')
 
 $callers = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'scripts') -Recurse -File -Include '*.ps1', '*.cmd' |
-             # This harness lives under scripts too (scripts\tests, #6144) and names
-             # Add-Bodies in its own strings; it reads the script, it does not run it.
-             Where-Object { $_.Name -ne 'Add-Bodies.ps1' -and $_.Name -ne 'New-ScriptIndex.ps1' -and $_.FullName -ne $PSCommandPath } |
+             # The harnesses beside the scripts (scripts\tests, #6144), this one
+             # among them, name Add-Bodies to read it; they do not run it.
+             Where-Object { $_.Name -ne 'Add-Bodies.ps1' -and $_.Name -ne 'New-ScriptIndex.ps1' -and $_.FullName -notmatch '[\\/]scripts[\\/]tests[\\/]' } |
              Where-Object {
                  $body = [IO.File]::ReadAllText($_.FullName, $Utf8)
                  # A call, not a mention in a comment. Remove-FomodLeftovers.ps1
