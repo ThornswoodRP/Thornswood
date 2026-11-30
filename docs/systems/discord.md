@@ -297,7 +297,7 @@ Category mode: open.
 
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
-| #lawspeakers-log | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: this forum is for IC documents, namely laws and lore |
+| #lawspeakers-saga | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | was #lawspeakers-log in In Character; topic: this forum is for IC documents, namely laws and lore |
 | #character-introductions | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: Who are you playing? One post each. |
 | #tales | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: What happened out there. One post per story. |
 | #rp-appreciation | text | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: Somebody played a blinder. Say so. |
@@ -738,6 +738,6 @@ Categories retired by the plan, removed by `-Prune` once empty: Help, The Holds,
 
 Channel names the build no longer wants, removed by `-Prune`: tech-help, looking-for-group, off-topic, downloads, links-and-credits, Small Table, The Longhouse, Away, screenshots, clips, bot-commands, The Bannered Mare, The Road, test-these, test-tasks-archive, tickets-and-applications, tickets, seats.
 
-Channels never deleted by anything in the build: Kingdom of Skyrim, announcements, council, council-decisions, dev-test-findings, dev-test-results, dev-test-tasks, general-chat, gm, gm voice, gm-chat, gm-discipline, gm-rules, gm-scene-summaries, gm-suggestions, help voice, jukebox, kingdom-announcements, known-issues, lawspeakers-log, news, play-testing, playtester voice, server-progression-and-economy, skyrim-court, staff-announcements, staff-news, staff-updates, suggestions, support, test-findings, test-results, test-tasks, ticket-log, travelers-questions, updates, welcome-travelers.
+Channels never deleted by anything in the build: Kingdom of Skyrim, announcements, council, council-decisions, dev-test-findings, dev-test-results, dev-test-tasks, general-chat, gm, gm voice, gm-chat, gm-discipline, gm-rules, gm-scene-summaries, gm-suggestions, help voice, jukebox, kingdom-announcements, known-issues, lawspeakers-log, lawspeakers-saga, news, play-testing, playtester voice, server-progression-and-economy, skyrim-court, staff-announcements, staff-news, staff-updates, suggestions, support, test-findings, test-results, test-tasks, ticket-log, travelers-questions, updates, welcome-travelers.
 
 Roles never deleted: every Jarl, Citizen and office role, and every faction's Leader, member and Officer role.

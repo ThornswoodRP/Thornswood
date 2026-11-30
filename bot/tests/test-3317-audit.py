@@ -481,7 +481,7 @@ yes('the audit prints each post of a read forum in full, with author and edit ti
     and got[2:5] == ['    | JARL', '    | ', '    | A Jarl is the chieftain.'])
 yes('and leaves the forums the plan does not mark read alone',
     not [w for w in got if 'tales' in w] and any(w.endswith('Old laws"  12  https://discord.com/channels/1/12') for w in got))
-yes('the plan marks #lawspeakers-log read', 'lawspeakers-log' in B.read_forums())
+yes('the plan marks #lawspeakers-saga read', 'lawspeakers-saga' in B.read_forums())
 
 yes('nothing in any run asked Discord for anything', WRITES == [])
 
