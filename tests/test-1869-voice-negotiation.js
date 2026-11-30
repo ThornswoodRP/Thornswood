@@ -369,7 +369,10 @@ function rtcFor(page) {
     if (this.onnegotiationneeded) this.onnegotiationneeded({});
   };
   PC.prototype.changed = function () { this.fired = false; setTimeout(() => this.check(), 0); };
-  PC.prototype.addTrack = function () { this.senders++; this.media++; this.changed(); return {}; };
+  // A sender, as the page uses one: what it carries, and replaceTrack, which
+  // changes that with no new negotiation (push to talk, #4638).
+  PC.prototype.addTrack = function (t) { this.senders++; this.media++; this.changed();
+    return { track: t, replaceTrack: function (x) { this.track = x; return Promise.resolve(); } }; };
   PC.prototype.addTransceiver = function () { this.media++; this.changed(); return {}; };
   PC.prototype.gather = function () {
     const self = this, u = self.ufrag;
