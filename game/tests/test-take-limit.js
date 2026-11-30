@@ -439,8 +439,8 @@ yes('the block publishes the take limit', !!(s.limit && typeof s.limit.take === 
   clock += 25 * HOUR;
   const bad = boot({ accounts: function () { throw new Error('door list broke'); } });
   yes('T14 a door list that throws: the take is still counted on the character',
-      bad.take(BOB, ALICE, ORE, 1) === undefined && bad.take(BOB, ALICE, ORE, 1) === undefined &&
-      bad.take(BOB, ALICE, ORE, 1) === undefined && bad.take(BOB, ALICE, ORE, 1) === false);
+      bad.take(BOB, ALICE, ORE, 1) === undefined && bad.take(BOB, ALICE, SWORD, 1) === undefined &&
+      bad.take(BOB, ALICE, HELM, 1) === undefined && bad.take(BOB, ALICE, GOLD, 1) === false);
   yes('T14 and nothing reached the engine as a throw', bad.errors.length === 0);
 }
 
