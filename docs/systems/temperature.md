@@ -256,6 +256,10 @@ weather.
 Standing in the coals deals about 7 health a second. That is the flame,
 not the meter. You can read Burning and also be on fire.
 
+A forge's own fire burns like any other flame (#7483). Its heat for the
+smith is where the smith stands, which only warms: using a forge, a
+smelter or a cooking spit never sets you alight.
+
 Being on fire supplies the same 34 warmth as a normal fire at your feet,
 even after you leave the coals or catch fire from someone else. It uses the
 stronger of that heat and a nearby fire, rather than adding both. The target

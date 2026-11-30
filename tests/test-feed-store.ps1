@@ -83,16 +83,13 @@ function Threw([scriptblock]$b) { try { & $b | Out-Null; return '' } catch { ret
 # itself has said it is listening, and $port gets the port it said. A child
 # that closes its output first has stopped. $err is the task already
 # draining the child's errors. Answers '' once the line has come, otherwise
-# why it did not.
+# why it did not. It keeps no clock of its own (#7874): the harness's clock
+# stops a child that never speaks.
 function Wait-OwnLine($proc, $err, [string]$mark, [ref]$port, [string]$what) {
-    $deadline = [DateTime]::UtcNow.AddSeconds(20)
     $seen = New-Object 'System.Collections.Generic.List[string]'
     $line = '^' + [regex]::Escape($mark) + ' listening on \S+:(\d+)$'
     while ($true) {
-        $left = [int][Math]::Max(0, ($deadline - [DateTime]::UtcNow).TotalMilliseconds)
-        $read = $proc.StandardOutput.ReadLineAsync()
-        if (-not $read.Wait($left)) { return ('{0} did not say it was listening within 20 seconds: {1}' -f $what, ($seen -join ' ')) }
-        $got = $read.Result
+        $got = $proc.StandardOutput.ReadLine()
         if ($null -eq $got) {
             [void]$proc.WaitForExit(5000)
             $said = ''

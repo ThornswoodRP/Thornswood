@@ -1565,7 +1565,7 @@
                       "script":  "scripts/ops/Chargen-Log.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" }",
+                      "anchor":  "Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" $farLine }",
                       "does":  "reads files, settings, logs or status",
                       "class":  "read-status",
                       "reason":  "reads files, settings, logs or status only"
@@ -1574,7 +1574,7 @@
                       "script":  "scripts/ops/Check-Chargen.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$text = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261",
+                      "anchor":  "$text = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" $farLine } 2\u003e\u00261",
                       "does":  "reads files, settings, logs or status",
                       "class":  "read-status",
                       "reason":  "reads files, settings, logs or status only"
@@ -1583,7 +1583,7 @@
                       "script":  "scripts/ops/Check-Roster.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261",
+                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" $farLine } 2\u003e\u00261",
                       "does":  "reads files, settings, logs or status",
                       "class":  "read-status",
                       "reason":  "reads files, settings, logs or status only"
@@ -1988,7 +1988,7 @@
                       "script":  "scripts/vps/Check-LiveGamemode.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$answer = (Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261) -join \u0027\u0027",
+                      "anchor":  "$answer = (Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" $farLine } 2\u003e\u00261) -join \u0027\u0027",
                       "does":  "reads files, settings, logs or status",
                       "class":  "read-status",
                       "reason":  "reads files, settings, logs or status only"
@@ -2069,7 +2069,7 @@
                       "script":  "scripts/vps/Check-Site.ps1",
                       "scope":  "Remote",
                       "via":  "Invoke-ThornswoodRemote",
-                      "anchor":  "try { return (Invoke-ThornswoodRemote -Target \"$User@$Vps\" -SshArgs $ssh -Script $script) }",
+                      "anchor":  "function Remote($script) { return (Invoke-ThornswoodRemote -Target \"$User@$Vps\" -SshArgs $ssh -Script $script) }",
                       "does":  "sends a script or file for its caller",
                       "class":  "transport",
                       "reason":  "carries what its caller hands it; each caller is mapped"
@@ -2078,7 +2078,7 @@
                       "script":  "scripts/vps/Check-Site.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "Remote @\"",
+                      "anchor":  "try { $answer = @(Remote $farText) }",
                       "does":  "runs a node probe from TEMP",
                       "class":  "read-status",
                       "reason":  "writes only its own temp file"
@@ -2087,7 +2087,7 @@
                       "script":  "scripts/vps/Fetch-Backups.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$listing = Invoke-ThornswoodNative { \u0026 ssh @ssh $target \"pwsh -NoProfile -EncodedCommand $e\" } 2\u003e\u00261",
+                      "anchor":  "$listing = Invoke-ThornswoodNative { \u0026 ssh @ssh $target $farLine } 2\u003e\u00261",
                       "does":  "reads files, settings, logs or status",
                       "class":  "read-status",
                       "reason":  "reads files, settings, logs or status only"
@@ -2105,7 +2105,7 @@
                       "script":  "scripts/vps/Fetch-Backups.ps1",
                       "scope":  "Send-OffBoxMark",
                       "via":  "ssh",
-                      "anchor":  "$said = @(Invoke-ThornswoodNative { \u0026 ssh @ssh $target \"pwsh -NoProfile -EncodedCommand $enc\" }",
+                      "anchor":  "$said = @(Invoke-ThornswoodNative { \u0026 ssh @ssh $target $farLine }",
                       "does":  "writes the newest checked copy\u0027s name into C:\\Thornswood-Watch\\offbox.txt, which the SYSTEM watchdog reads (#2755)",
                       "class":  "admin",
                       "reason":  "writes into the watchdog\u0027s locked folder, outside the gate verbs"
@@ -2114,10 +2114,10 @@
                       "script":  "scripts/vps/Forecast-Storage.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Invoke-ThornswoodRemote",
-                      "anchor":  "`$null = \u0026 schtasks /delete /tn \u0027$Task\u0027 /f 2\u003e\u00261",
+                      "anchor":  "try { Unregister-ScheduledTask -TaskName \u0027$Task\u0027 -TaskPath \u0027\\\u0027 -Confirm:`$false -ErrorAction Stop }",
                       "does":  "takes the Thornswood Disk History task off (-Remove)",
                       "class":  "admin",
-                      "reason":  "sends schtasks /delete"
+                      "reason":  "sends Unregister-ScheduledTask"
                   },
                   {
                       "script":  "scripts/vps/Forecast-Storage.ps1",
@@ -2141,7 +2141,7 @@
                       "script":  "scripts/vps/Get-Logs.ps1",
                       "scope":  "Read-Box",
                       "via":  "ssh",
-                      "anchor":  "$said = @(Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes $target \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261)",
+                      "anchor":  "$said = @(Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes $target $farLine } 2\u003e\u00261)",
                       "does":  "reads logs",
                       "class":  "read-status",
                       "reason":  "read only"
@@ -2177,7 +2177,7 @@
                       "script":  "scripts/vps/Harden-VPS.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$said = (@(Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261 | ForEach-Object { [string]$_ }) -join \u0027 \u0027)",
+                      "anchor":  "$said = (@(Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" $farLine } 2\u003e\u00261 | ForEach-Object { [string]$_ }) -join \u0027 \u0027)",
                       "does":  "cancels a pending hardening step",
                       "class":  "admin",
                       "reason":  "hardening"
@@ -2429,7 +2429,7 @@
                       "script":  "scripts/vps/Set-SshScope.ps1",
                       "scope":  "Invoke-Encoded",
                       "via":  "ssh",
-                      "anchor":  "$out = Clean @(Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261)",
+                      "anchor":  "$out = Clean @(Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" $farLine } 2\u003e\u00261)",
                       "does":  "cancels the ssh scope put back task, or reads the port 22 rules back",
                       "class":  "admin",
                       "reason":  "unregisters a SYSTEM task"
@@ -2447,7 +2447,7 @@
                       "script":  "scripts/vps/Set-TimeWait.ps1",
                       "scope":  "Invoke-Encoded",
                       "via":  "ssh",
-                      "anchor":  "$out = Clean @(Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261)",
+                      "anchor":  "$out = Clean @(Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" $farLine } 2\u003e\u00261)",
                       "does":  "reads when the box last started, or the startup tasks, the bot and the ports after the restart",
                       "class":  "read-status",
                       "reason":  "reads files, settings, logs or status only"
@@ -2501,7 +2501,7 @@
                       "script":  "scripts/vps/Show-BotLog.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $e\" } 2\u003e\u00261",
+                      "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh @ssh \"$User@$Vps\" $farLine } 2\u003e\u00261",
                       "does":  "reads the bot log",
                       "class":  "read-status",
                       "reason":  "read only"
@@ -2582,10 +2582,10 @@
                       "script":  "scripts/vps/Keep-RunnerLogs.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "`$null = \u0026 schtasks /delete /tn \u0027$Task\u0027 /f 2\u003e\u00261",
+                      "anchor":  "try { Unregister-ScheduledTask -TaskName \u0027$Task\u0027 -TaskPath \u0027\\\u0027 -Confirm:`$false -ErrorAction Stop }",
                       "does":  "install-time or outside-the-gate work",
                       "class":  "admin",
-                      "reason":  "sends schtasks /delete"
+                      "reason":  "sends Unregister-ScheduledTask"
                   },
                   {
                       "script":  "scripts/vps/Keep-RunnerLogs.ps1",
@@ -2618,10 +2618,10 @@
                       "script":  "scripts/vps/Watch-Load.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "`$null = \u0026 schtasks /delete /tn \u0027$Task\u0027 /f 2\u003e\u00261",
+                      "anchor":  "try { Unregister-ScheduledTask -TaskName \u0027$Task\u0027 -TaskPath \u0027\\\u0027 -Confirm:`$false -ErrorAction Stop }",
                       "does":  "install-time or outside-the-gate work",
                       "class":  "admin",
-                      "reason":  "sends schtasks /delete"
+                      "reason":  "sends Unregister-ScheduledTask"
                   },
                   {
                       "script":  "scripts/vps/Watch-Load.ps1",
@@ -2663,16 +2663,16 @@
                       "script":  "scripts/vps/Watch-Services.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "`$null = \u0026 schtasks /delete /tn \u0027$Task\u0027 /f 2\u003e\u00261",
+                      "anchor":  "try { Unregister-ScheduledTask -TaskName \u0027$Task\u0027 -TaskPath \u0027\\\u0027 -Confirm:`$false -ErrorAction Stop }",
                       "does":  "install-time or outside-the-gate work",
                       "class":  "admin",
-                      "reason":  "sends schtasks /delete"
+                      "reason":  "sends Unregister-ScheduledTask"
                   },
                   {
                       "script":  "scripts/vps/Watch-Services.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
-                      "anchor":  "$out = $url | Invoke-ThornswoodNative { $input | \u0026 ssh @ssh \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $e\" } 2\u003e\u00261",
+                      "anchor":  "$out = $url | Invoke-ThornswoodNative { $input | \u0026 ssh @ssh \"$User@$Vps\" $farLine } 2\u003e\u00261",
                       "does":  "writes the watch script into its locked folder",
                       "class":  "admin",
                       "reason":  "install of a SYSTEM task script"
