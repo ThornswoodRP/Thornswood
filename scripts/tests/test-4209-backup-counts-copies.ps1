@@ -119,10 +119,14 @@ function Get-ThornswoodOnBoxHoldScript { param($Run) '' }
     function Run([string]$says) {
         $out = Join-Path $work ('out-' + [Guid]::NewGuid().ToString('N'))
         $env:TS4209_SAYS = $says
+        # The run opens the copy with Restore-Backup.ps1, which writes the
+        # decrypted zip to %TEMP%. Windows always has one; a Linux runner does
+        # not, so the run is given one in this harness's own folder.
+        $temp = $env:TEMP; $env:TEMP = Join-Path $work 'temp'
         try {
             $o = @(& $pwsh -NoProfile -File (Join-Path $vps 'Backup-Server.ps1') -NoPause -Out $out -KeyFile $keyFile 2>&1 | ForEach-Object { "$_" })
             return [pscustomobject]@{ Code = $LASTEXITCODE; Said = ($o -join "`n"); Got = @(Get-ChildItem -LiteralPath $out -Filter *.enc -ErrorAction SilentlyContinue).Count }
-        } finally { Remove-Item Env:TS4209_SAYS -ErrorAction SilentlyContinue }
+        } finally { Remove-Item Env:TS4209_SAYS -ErrorAction SilentlyContinue; $env:TEMP = $temp }
     }
     $r = Run ('took      game\world   1422 file(s)|NOT TAKEN C:\Thornswood-Server\world\changeForms\3f.json   The process cannot access the file because it is being used by another process.|' + $sha + '|zip       2.1 MB, encrypted')
     Yes "4. a NOT TAKEN line ends 1 (exit $($r.Code)), after the zip is brought down ($($r.Got))" ($r.Code -eq 1 -and $r.Got -eq 1)

@@ -93,9 +93,14 @@ function Get-ThornswoodOnBoxHoldScript { param($Run) '' }
         # A script with no -KeyFile (main before #4853) is run without it, so
         # what it does with the copy shows, not a refused parameter.
         $more = $(if ($takesKey) { @('-KeyFile', $keyFile) } else { @() })
-        $o = @(& $pwsh -NoProfile -File (Join-Path $vps 'Backup-Server.ps1') -NoPause -Out $out @more 2>&1 | ForEach-Object { "$_" })
+        # The run opens the copy with Restore-Backup.ps1, which writes the
+        # decrypted zip to %TEMP%. Windows always has one; a Linux runner does
+        # not, so the run is given one in this harness's own folder.
+        $temp = $env:TEMP; $env:TEMP = Join-Path $work 'temp'
+        try { $o = @(& $pwsh -NoProfile -File (Join-Path $vps 'Backup-Server.ps1') -NoPause -Out $out @more 2>&1 | ForEach-Object { "$_" }); $code = $LASTEXITCODE }
+        finally { $env:TEMP = $temp }
         return [pscustomobject]@{
-            Code = $LASTEXITCODE; Said = ($o -join "`n"); Asked = (Test-Path -LiteralPath $asked)
+            Code = $code; Said = ($o -join "`n"); Asked = (Test-Path -LiteralPath $asked)
             Got = @(Get-ChildItem -LiteralPath $out -Filter '*.enc' -File -ErrorAction SilentlyContinue)
         }
     }
