@@ -108,7 +108,8 @@ function tokenFor(pid) {
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -120,10 +121,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -412,7 +410,12 @@ function socketFor(page) {
     Object.defineProperty(self, 'readyState', { get: () => real.readyState });
     real.onopen = () => { if (self.onopen) self.onopen({}); };
     real.onmessage = (ev) => {
-      if (page.held) { page.held.push(() => { if (self.onmessage) self.onmessage({ data: ev.data }); }); return; }
+      if (page.held) {
+        const f = () => { if (self.onmessage) self.onmessage({ data: ev.data }); };
+        f.data = String(ev.data);
+        page.held.push(f);
+        return;
+      }
       if (self.onmessage) self.onmessage({ data: ev.data });
     };
     real.onclose = () => { if (self.onclose) self.onclose({}); };
@@ -520,19 +523,26 @@ function seat(pids) {
 // ----------------------------------------------------------------- part 1 --
 /*
   The moment that left a pair waiting. Lydia (the lower peer id, so the
-  impolite one) offers when her microphone opens. Mjoll's opens in the same
-  moment, so Mjoll answers Lydia's offer and at once offers her own. Lydia
-  is busy and reads both together: she is still applying the answer when
-  the new offer comes in.
+  impolite one) offers when her microphone opens. Mjoll answers it, and her
+  own microphone opens straight after, so she offers her own. Lydia is busy
+  and reads both together: she is still applying the answer when the new
+  offer comes in.
+
+  Each step waits on the one before it, so the order is the harness's and
+  not the clock's: Lydia holds what arrives from her offer on, Mjoll's
+  microphone opens only once she has answered, and Lydia reads the answer
+  and the offer in one go only once both are sent.
 */
 async function partOne() {
   console.log('1. an answer and the next offer read together:');
   const L = gamePage('Lydia', 3001);
-  const M = gamePage('Mjoll', 3002);
-  const both = [L, M];
-  await seat([L.pid, M.pid]);
+  await seat([3001, 3002]);
   L.configure(false);
   await until(() => L.peer() > 0, 10000);
+  // Mjoll's page, and so her socket, only once Lydia has joined, so Lydia
+  // has the lower peer id by the order of the steps.
+  const M = gamePage('Mjoll', 3002);
+  const both = [L, M];
   M.configure(false);
   await until(() => M.peer() > 0, 10000);
   yes('they connect with both microphones shut', await until(() => !!link(L, M), 10000));
@@ -542,13 +552,25 @@ async function partOne() {
   L.hold();
   L.open();
   await until(() => toM().signalingState === 'have-local-offer', 5000);
-  // Mjoll reads Lydia's offer and opens her microphone in the same moment.
-  M.open();
-  yes('Mjoll answers Lydia and offers her own microphone straight after',
+  const offered = descOf(toM().localDescription);
+  // Mjoll answers Lydia's offer with her microphone still shut.
+  yes('Mjoll answers Lydia\'s offer',
       await until(() => {
-        const pc = toL(), r = descOf(pc.currentRemoteDescription), l = descOf(pc.localDescription);
-        return pc.signalingState === 'have-local-offer' && !!l && l.send && !!r && r.pc === toM().uid && r.send;
+        const pc = toL(), r = descOf(pc.currentRemoteDescription);
+        return pc.signalingState === 'stable' && !!r && r.pc === offered.pc && r.v === offered.v;
       }, 5000));
+  // Then her microphone opens, and she offers it.
+  M.open();
+  yes('and offers her own microphone straight after',
+      await until(() => {
+        const pc = toL(), l = descOf(pc.localDescription);
+        return pc.signalingState === 'have-local-offer' && !!l && l.send;
+      }, 5000));
+  // Both reach Lydia before she reads anything: the offer was sent after
+  // the answer on the same socket, so once it is held the answer is too.
+  yes('and Lydia holds the answer and the offer, unread',
+      await until(() => (L.held || []).some((f) => /"offer"/.test(f.data)), 5000) &&
+      L.held.some((f) => /"answer"/.test(f.data)));
   L.release();
   yes('Lydia takes Mjoll\'s offer once her answer is in, and both settle',
       await until(() => toL().signalingState === 'stable' && toM().signalingState === 'stable', 5000));
