@@ -55,30 +55,21 @@ $am = Join-Path $repo 'launcher\tests\test-app-manifest.ps1'
 $rc = Join-Path $repo 'scripts\tests\test-2157-reconfigure.ps1'
 $am2 = Join-Path $repo 'launcher\tests\test-app-manifest-study.ps1'
 [IO.File]::WriteAllText($am2, [IO.File]::ReadAllText($am).Replace('msbuild $projPath -nologo', 'msbuild $projPath --disable-build-servers -nologo'))
-# What in the toolchain names vctip, telemetry or an opt-in: the strings in
-# cl, link and their dlls, wide and narrow.
-$bin = Split-Path -Parent (@(Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC' -Recurse -Filter cl.exe | Where-Object { $_.FullName -match 'Hostx64\\x64' })[0].FullName)
-Write-Host "bin $bin"
-foreach ($f in 'cl.exe', 'link.exe', 'c1xx.dll', 'c2.dll', 'vctip.exe', 'mspdbcore.dll', 'tbbmalloc.dll', 'msvcdis140.dll') {
-    $path = Join-Path $bin $f
-    if (-not (Test-Path $path)) { Write-Host "  no $f"; continue }
-    $b = [IO.File]::ReadAllBytes($path)
-    $found = [Collections.Generic.HashSet[string]]::new()
-    foreach ($enc in [Text.Encoding]::ASCII, [Text.Encoding]::Unicode) {
-        $txt = $enc.GetString($b)
-        foreach ($m in [regex]::Matches($txt, '[\x20-\x7e]{5,}')) { if ($m.Value -match '(?i)vctip|sqm|optin|telemetr|_skip|nocollect|sendtelem') { $null = $found.Add($m.Value.Substring(0, [Math]::Min(160, $m.Value.Length))) } }
-    }
-    Write-Host ("  $f : " + $found.Count + ' strings')
-    foreach ($x in ($found | Select-Object -First 40)) { Write-Host "     $x" }
-}
-# The user's own switch too, beside the machine's.
-foreach ($v in '17.0', '18.0') { $k = "HKCU:\SOFTWARE\Microsoft\VSCommon\$v\SQM"; Write-Host ("before: $k OptIn=" + (Get-ItemProperty -LiteralPath $k -Name OptIn -ErrorAction SilentlyContinue).OptIn); $null = New-Item -Path $k -Force; Set-ItemProperty -LiteralPath $k -Name OptIn -Value 0 -Type DWord }
-foreach ($v in '17.0', '18.0') { foreach ($w in 'SOFTWARE\Microsoft', 'SOFTWARE\WOW6432Node\Microsoft') { $k = "HKLM:\$w\VSCommon\$v\SQM"; $null = New-Item -Path $k -Force; Set-ItemProperty -LiteralPath $k -Name OptIn -Value 0 -Type DWord } }
-$null = New-Item -Path 'HKLM:\SOFTWARE\Policies\Microsoft\VisualStudio\SQM' -Force
-Set-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\Policies\Microsoft\VisualStudio\SQM' -Name OptIn -Value 0 -Type DWord
-Run '2157, every OptIn 0, the user''s too' $rc @{}
-$v = @(Get-CimInstance Win32_Process -Filter "Name='vctip.exe'")
-Write-Host ('vctip now: ' + $v.Count)
+$vt = @(Get-ChildItem 'C:\Program Files\Microsoft Visual Studio\18\Enterprise\VC\Tools\MSVC' -Recurse -Filter VCTIP.EXE | Where-Object { $_.FullName -match 'Hostx64\\x64' -and $_.FullName -match '14\.52' })[0].FullName
+Write-Host "vctip $vt"
+Write-Host '--- its usage'
+& $vt -? 2>&1 | ForEach-Object { Write-Host "  $_" }
+& $vt -unstable:info 2>&1 | ForEach-Object { Write-Host "  info: $_" }
+Get-ChildItem (Split-Path -Parent $vt) -Filter 'VCTIP*' | ForEach-Object { Write-Host ('  file ' + $_.Name) }
+$cfg = Join-Path (Split-Path -Parent $vt) 'VCTIP.config'
+if (Test-Path $cfg) { Get-Content $cfg | ForEach-Object { Write-Host "  config: $_" } }
+& $vt -unstable:mark 2>&1 | ForEach-Object { Write-Host "  mark: $_" }
+& $vt -unstable:info 2>&1 | ForEach-Object { Write-Host "  info: $_" }
+Get-ChildItem 'HKCU:\Software\Microsoft\VSCommon' -Recurse -ErrorAction SilentlyContinue | Where-Object { $_.Name -match 'vctip' } | ForEach-Object { Write-Host ('  key ' + $_.Name + ' ' + (($_.Property | ForEach-Object { $_ + '=' + $_ }) -join ' ')) }
+Run '2157, VCTIP marked unstable' $rc @{}
+Run 'app-manifest with --disable-build-servers, VCTIP marked unstable' $am2 @{}
+& $vt -unstable:clear 2>&1 | ForEach-Object { Write-Host "  clear: $_" }
+Run '2157, VCTIP cleared again' $rc @{}
 Unregister-Event -SourceIdentifier st6056 -ErrorAction SilentlyContinue
 Write-Host '1 passed, 0 failed'
 exit 0
