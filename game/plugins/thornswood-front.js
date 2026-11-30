@@ -4398,7 +4398,7 @@
    * have spent some of. Given no `began` it starts the clock itself and
    * takes at least one reference. True once the walk is finished.
    */
-  function walkCellSlice(cell, w, want, onThrew, began, waters) {
+  function walkCellSlice(cell, w, want, onThrew, began, waters, stationFires) {
     const from = began || sliceNow();
     // A slice of our own always gets something done; a shared one that is
     // already spent does nothing, and the next frame's slice is all walk.
@@ -4472,7 +4472,31 @@
           if (!Number.isFinite(scale) || scale <= 0) {
             throw new Error('a fire has an invalid reference scale');
           }
-          w.out.push([r.getPositionX(), r.getPositionY(), r.getPositionZ(), b.getFormID(), scale]);
+          const x = r.getPositionX(), y = r.getPositionY(), z = r.getPositionZ();
+          w.out.push([x, y, z, b.getFormID(), scale]);
+          /* The fire a forge's model draws, away from the smith's spot
+             (#7483, FIRE_BASES): placed and turned with the reference, the
+             same turn as placedWaterAt (degrees from Papyrus; a positive
+             turn about z takes +x to -y), and marked 1 so the catch counts
+             it as a flame and not as the station. */
+          const at = stationFires && stationFires[baseId];
+          if (at) {
+            const ax = (r.getAngleX() % 360) * Math.PI / 180;
+            const ay = (r.getAngleY() % 360) * Math.PI / 180;
+            const az = (r.getAngleZ() % 360) * Math.PI / 180;
+            const sx = Math.sin(ax), cx = Math.cos(ax), sy = Math.sin(ay), cy = Math.cos(ay);
+            const sz = Math.sin(az), cz = Math.cos(az);
+            const u = [cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz];
+            const v = [cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz];
+            const n = [-sy, sx * cy, cx * cy];
+            const fire = [x, y, z].map(function (p, k) {
+              return p + scale * (at[0] * u[k] + at[1] * v[k] + at[2] * n[k]);
+            });
+            if (!fire.every(Number.isFinite)) {
+              throw new Error('a forge has an invalid reference turn');
+            }
+            w.out.push([fire[0], fire[1], fire[2], baseId, scale * at[3], 1]);
+          }
         } catch (e) {
           if (onThrew) { onThrew(e); }
         }
@@ -4525,6 +4549,18 @@
     in the coals, and the Whiterun forge gave a bad burn within seconds of
     sitting down at it. game/tests/test-temp.js fails if these marks and the
     table's kinds drift apart, so a rebuild cannot quietly undo it.
+
+    A FORGE'S OWN FIRE BURNS (#7483). The forge markers' models draw the
+    whole forge, and its fire is not at the smith's spot: the forge's fire
+    in BlacksmithForgeMarker.nif, BlacksmithForgeMarkerWR.nif and
+    BlackSmithingSkyforgeMarker.nif burns about 177 units in front of the
+    marker, and the standalone BlacksmithForge01.nif's at its own origin
+    (read out of Skyrim's meshes on the box, 30 Nov). A row's fourth element
+    is that fire, x, y, z in the model and its size beside a campfire flame,
+    fires.json's "fire" (STATION_FIRES in scripts/dev/Build-FireTable.js
+    says how each was measured).
+    The walk places it with the reference's turn and scale, and it burns
+    like any flame; the smith's spot stays warmth only.
   */
   const FIRE_BASES = [
     ['Skyrim.esm', 0x13b40],   // FXFire01
@@ -4536,7 +4572,7 @@
     ['Skyrim.esm', 0x35f4a],   // FireplaceWood01Burning
     ['Skyrim.esm', 0x42521],   // bwcStatuePuzzleFlame
     ['Skyrim.esm', 0x4318b],   // FXfireWithEmbersLogs01
-    ['Skyrim.esm', 0x48748, 'craft'],   // CraftingBlacksmithForgeSTATIC
+    ['Skyrim.esm', 0x48748, 'craft', [0, -10.1, 0, 0.47]],   // CraftingBlacksmithForgeSTATIC
     ['Skyrim.esm', 0x4c5ce],   // GiantCampfire01BurningSnow01
     ['Skyrim.esm', 0x4c5cf],   // GiantCampfire01BurningSnow01B
     ['Skyrim.esm', 0x51577],   // GiantCampfire01Burning
@@ -4547,11 +4583,11 @@
     ['Skyrim.esm', 0xa9230],   // Campfire01LandBurning_Heavy_SN
     ['Skyrim.esm', 0xaa71c],   // FXfireWithEmbers02Toggle
     ['Skyrim.esm', 0xb6c08],   // Campfire01LandBurningPineForest01
-    ['Skyrim.esm', 0xbbcf1, 'craft'],   // CraftingBlackSmithForgeSkyforge
-    ['Skyrim.esm', 0xbf9e1, 'craft'],   // CraftingBlackSmithForgeWR
+    ['Skyrim.esm', 0xbbcf1, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingBlackSmithForgeSkyforge
+    ['Skyrim.esm', 0xbf9e1, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingBlackSmithForgeWR
     ['Skyrim.esm', 0xc2bf1],   // Campfire01LandBurningCoastalBeach01
     ['Skyrim.esm', 0xc6918],   // Campfire01LandBurningFallForestDirt01
-    ['Skyrim.esm', 0xcae0b, 'craft'],   // CraftingBlackSmithForge
+    ['Skyrim.esm', 0xcae0b, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingBlackSmithForge
     ['Skyrim.esm', 0xcbb23],   // Campfire01LandBurningFrozenMarshDirtSlope01
     ['Skyrim.esm', 0xcbb2f],   // Campfire01LandBurningRocks01
     ['Skyrim.esm', 0xcd823],   // FXfireWithEmbers01_lite
@@ -4590,10 +4626,10 @@
     ['Embers XD.esp', 0x19f73f],   // FXfireWithEmbersLight02
     ['Embers XD.esp', 0x19f741],   // FXfireWithEmbers01_brazier
     // #608 near a forge: these editor ids do not begin with the old craft prefixes.
-    ['North Keep.esp', 0x21152, 'craft'],   // CraftingNKPBlackSmithForge
-    ['Dawnguard.esm', 0xf812, 'craft'],   // DLC1DawnguardCraftingBlackSmithForge
+    ['North Keep.esp', 0x21152, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingNKPBlackSmithForge
+    ['Dawnguard.esm', 0xf812, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // DLC1DawnguardCraftingBlackSmithForge
     ['Dragonborn.esm', 0x3cf6e, 'craft'],   // DLC2CraftingBlackSmithForge
-    ['Dragonborn.esm', 0x2b074, 'craft'],   // DLC2CraftingBlackSmithSkaalForge
+    ['Dragonborn.esm', 0x2b074, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // DLC2CraftingBlackSmithSkaalForge
     ['Thornswood-Content.esp', 0x1547e, 'craft'],   // ThornswoodCraftingCharcoalKilnMarker
   ];
   // The plugins the list spans, for the log line when they are resolved.
@@ -4895,7 +4931,12 @@
         // place it can be read.
         if (base) {
           const id = base.getFormID();
-          if (id) { fireIdOut.push(id); if (FIRE_BASES[fireIdAt - 1][2] === 'craft') { fireCraft[id] = true; } }
+          if (id) {
+            const row = FIRE_BASES[fireIdAt - 1];
+            fireIdOut.push(id);
+            if (row[2] === 'craft') { fireCraft[id] = true; }
+            if (row[3]) { fireStation[id] = row[3]; }
+          }
         }
       } catch (e) {
         if (!fireWhy) { fireWhy = String((e && e.message) || e); }
@@ -5017,7 +5058,7 @@
     const done = walkCellSlice(cell, w, walkWant, function (e) {
       fireThrew++;
       if (!fireWhy) { fireWhy = String((e && e.message) || e); }
-    }, began, waterBox);
+    }, began, waterBox, fireStation);
     fireWalked = w.walked;
     if (!done) { return; }
 
@@ -5070,6 +5111,8 @@
 
   // Runtime ids of the 'craft' rows: warmth only, never the catch (#2259).
   const fireCraft = {};
+  // Runtime ids of the forges whose model draws a fire, and where (#7483).
+  const fireStation = {};
   // The nearest lit fire that is not a crafting station, set by fireDistance,
   // as that flame's own size measures it (see fireNearest).
   let fireFlame = -1;
@@ -5097,7 +5140,9 @@
       if (dist > FIRE_REACH) { continue; }
       if (best < 0 || dist < best) { best = dist; }
       const flame = dist / spots[i][4];
-      if (!fireCraft[spots[i][3]] && (fireFlame < 0 || flame < fireFlame)) { fireFlame = flame; }
+      // A station's own spot never catches; the fire its model draws does (#7483).
+      const station = fireCraft[spots[i][3]] && spots[i][5] !== 1;
+      if (!station && (fireFlame < 0 || flame < fireFlame)) { fireFlame = flame; }
     }
     return best;
   }
@@ -5108,9 +5153,9 @@
       USING A FORGE (OR SMELTER, OR COOKING SPIT) IS STANDING IN THE HEAT.
 
       The craft markers in FIRE_BASES are furniture. Activating one seats you
-      on that reference; the visual flames may sit a little off the marker, or
-      Embers may have swapped the FX for a base we do not list. Either way the
-      person at the anvil is in the forge. #608: chilly in a burning forge,
+      on that reference; a forge's flames are drawn 177 units in front of
+      the marker (#7483), and Embers may have swapped the FX for a base we do
+      not list. Either way the person at the anvil is in the forge's heat. #608: chilly in a burning forge,
       and it never set anybody on fire. getFurnitureReference is the engine's
       own answer for which station you are at.
     */
