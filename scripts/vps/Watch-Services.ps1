@@ -1358,8 +1358,8 @@ try {
   'FAILED    the test message: ' + `$(if (`$code) { 'HTTP ' + `$code } else { `$_.Exception.GetType().Name })
 }
 "@
-  $e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($put))
-  $out = $url | Invoke-ThornswoodNative { $input | & ssh @ssh "$User@$Vps" "pwsh -NoProfile -EncodedCommand $e" } 2>&1
+  $farLine = Get-ThornswoodFarCommand -Script $put
+  $out = $url | Invoke-ThornswoodNative { $input | & ssh @ssh "$User@$Vps" $farLine } 2>&1
   $url = $null
   $failed = Show-BoxLines @($out)
   Write-Host ''
