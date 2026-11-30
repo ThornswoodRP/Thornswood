@@ -3073,6 +3073,61 @@
   }));
 
 
+  /*
+    WHO IS FIGHTING YOU, AND WHERE IT CAME FROM (#7482). A tester on Main
+    on 28 Nov 2026 met Falmer and other enemies near Helgen, and the server
+    held none there: no Falmer stands in Tamriel in the NPC catalogue, kept
+    or cut, and the server's own NPCs near that road were two bandits and a
+    snow fox. So the enemy was made by something in the tester's game, and
+    nothing said what. One line the first time each actor turns on this
+    character: its ref, base, name, race, cell, worldspace and position,
+    and the server's form for it when the server is the one drawing it.
+    "made here" means no server form holds it, so the game or a mod made or
+    kept it on this machine alone. Once per actor, so a long fight is one
+    line and the log stays small enough to arrive whole.
+  */
+  const enemiesSeen = new Set();
+  function serverFormOf(localId) {
+    try {
+      const view = sp.storage.view;
+      const views = (view && typeof view === 'object' && typeof view.getFormViews === 'function')
+        ? view.getFormViews() : null;
+      if (!views) { return -1; }
+      const n = views.getFormViewsArrayLength();
+      for (let i = 0; i < n; i++) {
+        const v = views.getNthFormView(i);
+        if (v && v.getLocalRefrId() === localId) { return v.getRemoteRefrId(); }
+      }
+      return 0;
+    } catch (e) {
+      return -1;
+    }
+  }
+  function formHex(form) {
+    return form ? (form.getFormID() >>> 0).toString(16) : 'none';
+  }
+  sp.on('combatState', guard('enemy on you', (e) => {
+    if (!e || !e.isCombat || !e.actor || !e.target) { return; }
+    const pc = sp.Game.getPlayer();
+    if (!pc || e.target.getFormID() !== pc.getFormID()) { return; }
+    const ac = sp.Actor.from(e.actor);
+    if (!ac) { return; }
+    const id = ac.getFormID() >>> 0;
+    if (enemiesSeen.has(id)) { return; }
+    enemiesSeen.add(id);
+    const base = ac.getBaseObject();
+    const race = ac.getRace();
+    const server = serverFormOf(id);
+    log('enemy on you: ref ' + id.toString(16) +
+        ' base ' + formHex(base) + ' "' + (base ? base.getName() : '') + '"' +
+        ' race ' + formHex(race) + ' "' + (race ? race.getName() : '') + '"' +
+        ' cell ' + formHex(ac.getParentCell()) + ' world ' + formHex(ac.getWorldSpace()) +
+        ' at ' + Math.round(ac.getPositionX()) + ',' + Math.round(ac.getPositionY()) + ',' +
+        Math.round(ac.getPositionZ()) + '; ' +
+        (server > 0 ? 'server form ' + (server >>> 0).toString(16)
+          : server === 0 ? 'made here, no server form holds it' : 'server forms not readable'));
+  }));
+
   sp.on('activate', guard('activate', (e) => {
     // Declared here, once, for the whole handler. It used to be declared
     // further down, after the door block, and a const is not usable
