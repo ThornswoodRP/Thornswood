@@ -416,10 +416,10 @@ jobs:
           # counts its processor time. The summary says what the box's cores
           # did meanwhile. Beside four other builds on 21 Oct 2026 the 550
           # took 2110 s one at a time, 1112 s two at a time, 887 s at three and
-          # 765 s at six, every one passing. Since 22 Oct two builds run at
-          # once, not four (records\build-runners.json says why), and each
-          # runs its share of the cores, three of six, whatever the box is
-          # doing; past that, up to six, only into cores the box has free, so
+          # 765 s at six, every one passing. From 22 Oct until builds left
+          # the box on 31 Oct (#5119, #7528) two ran there at once, not four
+          # (#2994). Each build runs its share of the machine's cores whatever
+          # else it is doing; past that, up to six, only into cores it has free, so
           # a build alone uses the idle ones and two side by side share them
           # rather than one grabbing them (#3106's build got under one core
           # beside one at six, and ran out of time). A harness that writes
