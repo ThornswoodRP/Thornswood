@@ -566,7 +566,7 @@
         bulwark: 'Nothing at a bench. A Bulwark holds the line, and each rank gives one more maneuver on the maneuver key.',
         berserker: 'Nothing at a bench. A Berserker breaks the line, and each rank gives one more maneuver on the maneuver key.'
       },
-      climb: 'A kill counts on your half: anything that is not a person, brought down by you. A chicken is 1 piece of work, a bear 4, a giant 8 and a dragon 16. A person killed by a person counts for nothing, and no other profession is credited for a kill.',
+      climb: 'A kill counts on your half: anything that is not a person, brought down by you. A chicken is 1 piece of work, a bear 4, a giant 8 and a dragon 16. A person killed by a person counts for nothing, and so do a block, a hit taken and the armour you wear. No other profession is credited for a kill.',
       where: 'A warrior needs no materials of their own. A Smith makes the arms and armour, and a Tailor the clothes under them.',
       sister: 'Your sister half stays at Novice, and its Novice maneuver opens only when a Master of it takes you on.'
     },
@@ -614,6 +614,43 @@
   };
   // The class whose work an input rests on, as a person says it.
   var GUIDE_WHO = { miner: 'Miner', hunter: 'Hunter', gatherer: 'Gatherer', farmer: 'Farmer', fisher: 'Fisher', woodworker: 'Woodworker' };
+
+  /*
+    WHAT MOVES A BAR (#7469). The lines over the Skill tree said how far each
+    class, half and school was from its next rank, and never what moves it.
+    A Bulwark on main blocked with a shield in heavy armour through a fight
+    with another person and watched the Bulwark bar stay where it was while
+    the Gatherer bar climbed: the half is picked as "Shields, heavy armour,
+    holding the line", and it climbs only on a kill of something that is not
+    a person (the server's onDeath, docs/systems/professions/warrior.md). So
+    under each line is the sentence that says what counts toward it: a
+    class's from CLASS_CLIMB, a half's or a school's from its profession's
+    climb above, the words the profession guide already shows. A key this
+    page has no sentence for, or whose sentence needs a ladder number the
+    guides file has not brought yet, draws none.
+  */
+  var CLASS_CLIMB = {
+    hunter: 'Each animal body you dress is one piece of work, whatever you take from it.',
+    fisher: 'Each catch is one piece of work, and so is setting or emptying a fish trap. A catch of nothing is none.',
+    gatherer: 'Each plant or material you pick is one piece of work.',
+    miner: 'Each swing that takes ore from a seam is one piece of work, however much it gives.',
+    farmer: 'Each crop you sow and each crop you bring in is one piece of work.'
+  };
+  function climbOf(key) {
+    if (Object.prototype.hasOwnProperty.call(CLASS_CLIMB, key)) return CLASS_CLIMB[key];
+    var rows = DATA.profession.rows;
+    for (var i = 0; i < rows.length; i++) {
+      var subs = rows[i].subs || [];
+      for (var j = 0; j < subs.length; j++) {
+        if (subs[j].key !== key) continue;
+        var g = GUIDE_TEXT[rows[i].key];
+        var said = (g && g.climb) ? guideFill(g.climb) : '';
+        // A ladder number the guides file has not brought yet is no sentence.
+        return /\{\w+\}/.test(said) ? '' : said;
+      }
+    }
+    return '';
+  }
   // What each maneuver does, from the table on docs/systems/professions/warrior.md.
   var GUIDE_MANEUVER = {
     Set: 'a block costs half the stamina for 8 seconds',
@@ -781,6 +818,7 @@
     'border:1px solid rgba(198,170,109,.45);background:rgba(0,0,0,.35)}',
     '#ts-skills .prow .pfill{height:100%;background:#c6aa6d}',
     '#ts-skills .prow .pbar.done .pfill{background:#7fb877}',
+    '#ts-skills .progress .phow{margin:0 0 6px 168px;max-width:512px;font-size:12px;line-height:1.45;color:rgba(217,207,180,.7)}',
     '#ts-skills .plus{width:26px;height:26px;border:1px solid rgba(198,170,109,.55);color:#e9d19b;display:grid;place-items:center;',
     'font-size:18px;line-height:1;background:rgba(0,0,0,.25);cursor:pointer}',
     '#ts-skills .plus.off{opacity:.25;pointer-events:none}',
@@ -1612,7 +1650,7 @@
       }
       else if (p.left !== undefined && p.left !== null) left = Number(p.left);
       if (left === null || !isFinite(left)) continue;
-      out.push({ k: labelOf(k), next: next, bar: bar,
+      out.push({ k: labelOf(k), next: next, bar: bar, how: climbOf(k),
                  t: left > 0 ? next + ' in ' + left + ' more' + (p.unit ? ' ' + p.unit : '') : next + ' earned' });
     }
     return out;
@@ -3731,6 +3769,8 @@
         progRows.push(pv);
         progBars.push(bar);
         pw.appendChild(prow);
+        // What moves it (#7469), under the line: see CLASS_CLIMB.
+        if (p.how) pw.appendChild(el('div', 'phow', p.how));
       });
       elBody.appendChild(pw);
       progKey = progWords(prog);
