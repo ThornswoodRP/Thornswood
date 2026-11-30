@@ -1973,9 +1973,9 @@
         word === '/companyterms' ||
         word === '/office' || word === '/evict' || word === '/dropbox' ||
         word === '/rent' || word === '/sleephere' || word === '/upkeep' || word === '/notice' || word === '/job' ||
-        word === '/storage' || word === '/storagelook' || word === '/giveup' ||
         word === '/board' || word === '/take' ||
         word === '/haul' || word === '/world' ||
+        word === '/storage' || word === '/storagelook' || word === '/giveup' ||
         word === '/letter-post-v1' || word === '/letter' || word === '/deliver' ||
         word === '/dropjob' || word === '/unpin') {
       if (!actorId) {

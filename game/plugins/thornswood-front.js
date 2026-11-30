@@ -6085,7 +6085,6 @@
   const MOLD_RECIPE = 0x15496;   // COBJ ThornswoodRecipeKeyMold, the blank's recipe
   const MOLD_ITEM = 0x15495;     // MISC, the Key Mold itself
   const DOOR_TYPE = 29;          // a DOOR base, the same test the activate handler makes
-  const CONTAINER_TYPE = 28;     // a CONT base: a chest, a barrel, a sack, a wardrobe (#7471)
   let moldAt = 0;
   let moldBase = -1;       // -1 not asked yet, 0 not in this build, else the Key Mold's runtime id
   let moldDoor = '';       // the door the line is up for, its form id in hex
@@ -6312,6 +6311,7 @@
     reasons the mold line gives.
   */
   const LOCK_EVERY = 320;
+  const CONTAINER_TYPE = 28;     // a CONT base: a chest, a barrel, a sack, a wardrobe (#7471)
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
   const LOCK_CSS =

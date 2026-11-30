@@ -341,8 +341,7 @@ inDir(function () { rel = W.release({ profile: function (n) { return n === BOB.p
 yes('G3 a deleted character\'s storage opens for anybody', rel && rel.counts.storage === 1 && !W.storageHolder(INN_DESC));
 
 // ------------------------------------------------- H. the property page and the front plugin
-const pieces = ['function drawGiveUp(card, line, what) {', 'function officeButton(text, line, twice) {',
-                'function resetOfficeArm() {', 'function officeSay(line) {'].map(function (f) { return liftFrom(skills, f, '  '); });
+const pieces = ['function drawGiveUp(card, line, what) {'].map(function (f) { return liftFrom(skills, f, '  '); });
 yes('H1 the property page has Give it up on what you hold', pieces.every(Boolean) &&
     /drawGiveUp\(card, '\/giveup farm', 'your farm'\)/.test(skills) &&
     /drawGiveUp\(card, '\/giveup storage ' \+ String\(r\.s \|\| ''\)/.test(skills) &&
@@ -353,10 +352,9 @@ if (pieces.every(Boolean)) {
              appendChild: function (k) { this.kids.push(k); return k; } };
   }
   const sent = [];
-  const draw = new Function('el', 'window', 'setTimeout',
-    'var officeArmed = null, OFFICE_ARM_MS = 4000, status = "", statusKind = ""; function drawFoot() {}\n' +
-    pieces.join('\n') + '\nreturn drawGiveUp;')(
-    node, { thornswoodNet: { say: function (s) { sent.push(s); } } }, function () { });
+  const draw = new Function('el', 'window',
+    'var GIVE_UP_ARM_MS = 5000, giveUpArmed = null;\n' + pieces.join('\n') + '\nreturn drawGiveUp;')(
+    node, { thornswoodNet: { say: function (s) { sent.push(s); } } });
   const card = node('div', 'card');
   draw(card, '/giveup property ' + HOUSE, 'Breezehome, Whiterun');
   const b = card.kids[0].kids[0];

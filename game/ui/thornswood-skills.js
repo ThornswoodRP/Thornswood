@@ -2589,9 +2589,28 @@
     '/giveup storage <container>'; the server checks it is yours and draws
     the page again.
   */
+  var GIVE_UP_ARM_MS = 5000;
+  var giveUpArmed = null;   // { line, until } while the first press waits for the second
   function drawGiveUp(card, line, what) {
     var row = el('div', 'guest');
-    row.appendChild(officeButton('Give it up', line, 'Press again to give up ' + what));
+    var armed = !!(giveUpArmed && giveUpArmed.line === line && Date.now() < giveUpArmed.until);
+    var b = el('span', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to give up ' + what : 'Give it up');
+    b.title = 'Give up ' + what + ': it is anybody\'s to claim after';
+    b.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var again = !!(giveUpArmed && giveUpArmed.line === line && Date.now() < giveUpArmed.until);
+      if (!again) {
+        giveUpArmed = { line: line, until: Date.now() + GIVE_UP_ARM_MS };
+        b.className = 'act armed';
+        b.textContent = 'Press again to give up ' + what;
+        return;
+      }
+      giveUpArmed = null;
+      b.className = 'act';
+      b.textContent = 'Give it up';
+      if (window.thornswoodNet && window.thornswoodNet.say) window.thornswoodNet.say(line);
+    };
+    row.appendChild(b);
     card.appendChild(row);
   }
 

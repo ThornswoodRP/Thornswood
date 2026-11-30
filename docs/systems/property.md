@@ -517,13 +517,6 @@ transfer. All of these numbers are staff data.
 
 Claims, deeds, the 14 day lapse, locks, molds, keys, master keys,
 stewards, eviction, rent, upkeep, the hold's drop box and furniture are in the server.
-Storage and giving a claim up (#7471) are the property block's storage
-section: `storage` in the register, keyed by the container's form by
-plugin, with `storageLine`, `storageClaim`, `storageOpened` (asked by
-`onActivate` before anything else answers a container), `giveUpCmd` and
-`unclaimFor`, which the staff block's `/unclaim` calls. A farm given up is
-`giveUp` in the farming block. `tests/test-7471-storage-claims.js` drives
-it.
 Upkeep is `upkeep.until` on each claim in the register, and `upkeepCmd`,
 `landUpkeep` and `upkeepTick` in the property block (#4564). The register
 is `private/property.json`, with the rent still owed by somebody who no longer holds the place
@@ -664,3 +657,13 @@ there keeps the default and is logged. The words wait in the register,
 `private/property.json`, under `word`, so a restart keeps them and a
 wipe moves them aside. A word that has gone out is kept only while the
 limits count it. `game\tests\test-2680-holder-word.js` drives all of it.
+
+### Storage and giving a claim up
+
+Storage and giving a claim up (#7471) are the property block's storage
+section: `storage` in the register, keyed by the container's form by
+plugin, with `storageLine`, `storageClaim`, `storageOpened` (asked by
+`onActivate` before anything else answers a container), `giveUpCmd` and
+`unclaimFor`, which the staff block's `/unclaim` calls. A farm given up is
+`giveUp` in the farming block. `tests/test-7471-storage-claims.js` drives
+it.
