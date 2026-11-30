@@ -140,6 +140,25 @@ function Invoke-ReleaseAssetTransfer {
     }
 }
 
+# The sign-in. Save-ReleaseAsset takes GH_TOKEN, then GITHUB_TOKEN, then asks
+# gh auth token, inside each transfer's deadline. The gate hands its harness
+# jobs no token, and GitHub's Windows images carry gh, so until #7917 every
+# Release file here started that machine's gh: five of the six processes the
+# Windows gate counted for this harness. In the stalled GitHub cases that start
+# was inside the one-second budget, so on a share whose four cores were 92%
+# busy the client could reach the stalled socket after the budget was gone.
+# A stand-in answers at once, as a machine with no sign-in does, and the
+# tokens a developer's own shell may hold are put aside for the run.
+function gh {
+    $script:ghAsked++
+    if (($args -join ' ') -ne 'auth token') { throw "the stand-in gh was asked: $args" }
+}
+$keptTokens = @{}
+foreach ($n in 'GH_TOKEN', 'GITHUB_TOKEN') {
+    $keptTokens[$n] = [Environment]::GetEnvironmentVariable($n)
+    [Environment]::SetEnvironmentVariable($n, $null)
+}
+
 try {
     $f = Get-FeedAssetFile "$site/feed-dev/assets/$ownSha" $ownSha (Join-Path $tmp 'own') '' $site
     Yes '1. the bytes the site sends itself are read as before' ((Sha ([IO.File]::ReadAllBytes($f))) -eq $ownSha)
@@ -228,6 +247,7 @@ try {
         $script:ghAsked -gt 0 -and (Get-Command gh).CommandType -eq 'Function')
 }
 finally {
+    foreach ($n in $keptTokens.Keys) { [Environment]::SetEnvironmentVariable($n, $keptTokens[$n]) }
     $listener.Stop()
     Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
