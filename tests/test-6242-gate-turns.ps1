@@ -37,12 +37,8 @@ function Yes([string]$what, [bool]$cond) {
     else { $script:fail++; Write-Host "FAIL  $what" }
 }
 
-if (-not $IsWindows) {
-    Write-Host 'SKIP  the gate broker''s pipes carry an access list of Windows accounts, which only Windows has'
-    Write-Host ''
-    Write-Host '0 passed, 0 failed'
-    exit 0
-}
+. (Join-Path $Here 'Windows.ps1')
+if (-not $OnWindows) { Write-Host 'NOT RUN  a verb''s turns through the gate broker happen only on Windows: its pipes carry an access list of Windows accounts'; exit 0 }
 
 $pwsh = (Get-Process -Id $PID).Path
 $git = (Get-Command git -ErrorAction Stop).Source
@@ -184,7 +180,7 @@ try {
 }
 catch { Yes ('the run itself: ' + $_.Exception.Message) $false }
 finally {
-    if ($broker -and -not $broker.HasExited) { & "$env:SystemRoot\System32\taskkill.exe" /T /F /PID $broker.Id 2>&1 | Out-Null }
+    if ($broker -and -not $broker.HasExited) { & (Get-WindowsPath 'System32\taskkill.exe') /T /F /PID $broker.Id 2>&1 | Out-Null }
     Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
     if ($script:fail) { foreach ($r in Get-ChildItem -LiteralPath (Join-Path $root 'runs') -Directory -ErrorAction SilentlyContinue) { Write-Host ('--- run ' + $r.Name); Get-Content -LiteralPath (Join-Path $r.FullName 'output.txt') -ErrorAction SilentlyContinue | Write-Host } }
     if ($script:fail -and (Test-Path -LiteralPath (Join-Path $root 'log\gate.log'))) { Write-Host '--- gate.log'; Get-Content -LiteralPath (Join-Path $root 'log\gate.log') | Write-Host }

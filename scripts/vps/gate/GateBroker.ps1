@@ -555,8 +555,8 @@ while ($Shared.Line.TryTake([ref]$left)) {
         $w.WriteLine('@END 65')
         $w.Flush()
         $p.WaitForPipeDrain()
-    } catch { }
-    Log 'REFUSED a caller in line: the gate stopped before its turn came'
+        Log 'REFUSED a caller in line: the gate stopped before its turn came'
+    } catch { Log ('REFUSED a caller in line: the gate stopped before its turn came, and the caller could not be told so: ' + $_.Exception.Message) }
     $p.Dispose()
 }
 if (-not $readRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromMinutes(20))) { Log 'the read lane still ran a read 20 minutes after the hand over, so it ends with the broker' }
