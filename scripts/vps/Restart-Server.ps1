@@ -12,7 +12,10 @@
 
   It refuses while people are online unless you say -Now, because a restart
   reads from a chair as the world freezing and then everything carrying on.
-  Check first, then decide, rather than finding out afterwards.
+  Check first, then decide, rather than finding out afterwards. It refuses
+  too when it cannot tell who is online, as when the server does not answer
+  for online.json or answers with no count: that is when people may be on
+  without anybody knowing (#4856).
 
   The game and dev servers' restart is said in Discord first (#5784): with
   nobody on, Request-Restart.ps1 says it (#updates for the live server,
@@ -98,19 +101,30 @@ if ($it.Svc) { Say "  service $($it.Svc)" 'DarkGray' } else { Say "  task $($it.
 # ------------------------------------------------------------- who is on ----
 if (-not $Now -and $it.Port -gt 0) {
   Head 'Who is online'
+  # Who is online is a number the server says, or it is not known. Not known
+  # stops it like people online would, because it is the case where they may
+  # be (#4856): the server busy, slow or out of reach from here. A count with
+  # no number in it is not known either, rather than read as nobody.
   $n = -1
+  $unknown = ''
   try {
     $r = Invoke-WebRequest -Uri ("http://{0}:{1}/online.json" -f $Vps, $it.Port) `
                            -TimeoutSec 15 -UseBasicParsing
-    $n = [int](($r.Content | ConvertFrom-Json).now)
+    $said = ($r.Content | ConvertFrom-Json).now
+    if (($said -is [int] -or $said -is [long]) -and $said -ge 0) { $n = [int]$said }
+    else { $unknown = 'online.json gave no count of who is on' }
   } catch {
-    Say '  could not read online.json, so this is treated as unknown' 'Yellow'
+    $unknown = 'online.json could not be read (' + $_.Exception.Message + ')'
+  }
+  if ($n -lt 0) {
+    Say "  $unknown" 'Yellow'
+    Die "Who is online is not known, so nothing was restarted: anybody on would be dropped. Check the server is up and answering, then run this again, or pass -Now if you know nobody is on or it is too broken to wait."
   }
   if ($n -gt 0) {
     Say "  $n online." 'Yellow'
     Die "They would be dropped. Warn them with Request-Restart.ps1, or pass -Now."
   }
-  elseif ($n -eq 0) { Say '  nobody is online' 'Green' }
+  Say '  nobody is online' 'Green'
 }
 
 # ------------------------------------------------------------- said first ---

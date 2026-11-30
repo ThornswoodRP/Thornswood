@@ -163,6 +163,8 @@ let refs = world();
 let online = PEOPLE.map(function (p) { return p.a; });
 const logged = [];
 
+// The fires the server measures from (#4940); fireAt below sets them.
+const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const store = {};
   const g = {};
@@ -177,11 +179,11 @@ function needsRig() {
     set: function (id, key, v) { if (key === 'thornswoodNeeds') { store[id] = JSON.parse(JSON.stringify(v)); } }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   const timers = [];
   const api = fn(g, fake, FakeDate, { log: function () { } },
                  function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { },
-                 function (n, f) { return f; }, function () { }, function () { }, idOf);
+                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS);
   api.store = store;
   api.tick = (timers.filter(function (t) { return t.ms === 20000; })[0] || {}).f;
   return api;
@@ -256,7 +258,13 @@ if (!beds || !beds.placeOf) { done(); } else {
 }
 
 // ================================================ V. what a bed is worth
-function fireAt(p, away) { needs.place(p.a, '', '-', '0', '1', '0', away === null ? '-' : String(away)); }
+// A fire this far from where they stand, or none, and the client's /place,
+// at which the server measures it (#4940).
+function fireAt(p, away) {
+  const r = refs[p.a];
+  FIRE_SPOTS.items = away === null ? {} : { [r.worldOrCellDesc]: [[r.pos[0] + away, r.pos[1], r.pos[2], 1, 0]] };
+  needs.place(p.a, '', '-', '0', '1', '0');
+}
 function verdict(p, ref) { return inDir(function () { return beds.verdict(p.a, p.pid, ref); }); }
 {
   fireAt(EVE, null);

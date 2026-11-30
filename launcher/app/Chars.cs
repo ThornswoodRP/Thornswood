@@ -87,15 +87,16 @@ namespace Thornswood
 
         /// <summary>
         /// The slot the site gives a character staff have killed for good
-        /// (#1010): out of the numbered slots, shown dead, never played.
+        /// (#1010): out of the numbered slots, shown dead, played on only in
+        /// the Soul Cairn (#7475).
         /// </summary>
         const int DeadSlot = -1;
 
         // The site's last answer for this account, and the spare in it.
         static List<Row> held = new List<Row>();
         static int spareId;
-        // How many slots the menu draws: two, or three for a Patreon tier or
-        // a Gamemaster (the site's slotsFor). 0 until the site has answered.
+        // How many slots the menu draws: two, three for a Gamemaster, or what
+        // a Patreon tier gives (the site's slotsFor). 0 until the site has answered.
         static int slotCount;
         static readonly object heldGate = new object();
 
@@ -473,8 +474,9 @@ namespace Thornswood
                 bool isGone = false;
                 try { isGone = !isDead && Roster.Gone(r.Id, r.Played); } catch { isGone = false; }
                 if (isGone) sb.Append(",\"gone\":true");
-                // Staff killed it for good, or banned it by itself (#1010):
-                // the menu shows it and will not play it.
+                // Staff killed it for good (#1010): the menu offers it as Go
+                // to the Soul Cairn (#7475). Banned by itself: the menu shows
+                // it and will not play it.
                 if (isDead) sb.Append(",\"pk\":true");
                 bool isBarred = false;
                 try { isBarred = !isDead && Roster.Barred(r.Id); } catch { isBarred = false; }

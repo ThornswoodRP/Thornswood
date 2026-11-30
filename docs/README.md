@@ -13,6 +13,7 @@ and the long form of each, are in the Developer Guide's pages under
 | [ICONS.md](ICONS.md) | Which icon file is which: Main launcher badge, Dev launcher monogram, site favicon. |
 | [PATREON.md](PATREON.md) | Every word pasted into Thornswood's Patreon page: the blurb, the tiers, and connecting the tiers to their Discord roles. |
 | [GAMEMODE.md](GAMEMODE.md) | How game/gamemode.js is laid out, where its data lives, how it is deployed and which tests cover it. |
+| [SAVED-FORM-IDS.md](SAVED-FORM-IDS.md) | Every property the gamemode saves and what it keeps of a form id: a descriptor by plugin, never a raw id that moves with the load order. |
 | [GAMEMODE-SOURCE.md](GAMEMODE-SOURCE.md) | How gamemode.js becomes sources, data and a bundled artifact (#2181, Patrick decision D): measurements, loader limits, stages, and Build-Gamemode. |
 | [GAMEMODE-COVERAGE.md](GAMEMODE-COVERAGE.md) | Which test drives each gamemode event handler, plugin, money function and chat word, and the gaps that were filled. |
 | [DECIDED.md](DECIDED.md) | What was decided against and the settled rules of the game, each with the link where it was decided. Read before filing an idea. |

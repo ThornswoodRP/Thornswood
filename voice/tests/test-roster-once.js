@@ -10,8 +10,9 @@
 // took 20 s to get back in and 400 never did. Now the joins and leaves one
 // turn of the event loop handles share one roster (sendRoster).
 //
-// This runs voice/voice-server.js from a temp folder on a port the system
-// hands out, with real join tokens from a stand-in site that says yes, and
+// This runs voice/voice-server.js from a temp folder on port 0, so the
+// system gives it a port as it binds and it says which (#7364), with real
+// join tokens from a stand-in site that says yes, and
 // measures on the wire:
 //
 //   PEOPLE people in the world (a stand-in position feed, since only they
@@ -41,7 +42,6 @@
 // fails the counts). Read only. Nothing outside the temp folder is touched.
 const fs = require('fs');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 const path = require('path');
 
@@ -84,30 +84,22 @@ function siteThatSaysYes() {
   });
 }
 
-function freePort() {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-
 let svc = null;
 /* Starts the service in this process, from a temp folder holding a copy of
-   it, and waits for its own "listening on ...:port" line, as
-   voice/tests/test-most.js does. Its log lines, which all start "[voice]", are kept
-   in svc.log instead of printed, as they were from the child before. */
+   it, on port 0, and takes its port from its own "listening on ...:port"
+   line, as voice/tests/test-most.js does. Its log lines, which all start
+   "[voice]", are kept in svc.log instead of printed, as they were from the
+   child before. */
 async function service(site) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-roster-'));
   fs.copyFileSync(SERVER, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(__dirname, '..', 'headlines.js'), path.join(dir, 'headlines.js'));
-  const port = await freePort();
   Object.assign(process.env, {
-    THORNSWOOD_VOICE_PORT: String(port), THORNSWOOD_VOICE_BIND: '127.0.0.1', THORNSWOOD_SITE: site,
+    THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1', THORNSWOOD_SITE: site,
     THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
   });
   delete process.env.THORNSWOOD_VOICE_MOST;
-  svc = { dir: dir, port: port, log: '' };
+  svc = { dir: dir, port: 0, log: '' };
   let up = null;
   const heard = new Promise((ok) => { up = ok; });
   const keep = (to) => function () {
@@ -115,21 +107,20 @@ async function service(site) {
     if (!/^\[voice\]/.test(line)) { to.apply(console, arguments); return; }
     svc.log += line + '\n';
     const m = /^\[voice\] listening on \S+:(\d+)/.exec(line);
-    if (m && Number(m[1]) === port) up();
+    if (m && svc.port === 0) { svc.port = Number(m[1]); up(); }
   };
   console.log = keep(console.log);
   console.error = keep(console.error);
   console.warn = keep(console.warn);
-  // A port taken between freePort and the service's listen is an 'error' on
-  // its server with nothing listening for it, so it comes here.
+  // An 'error' on the service's server, with nothing listening for it,
+  // comes here.
   let stopped = null;
   const failed = new Promise((ok, bad) => { stopped = bad; });
-  const why = (err) => stopped(new Error((err && err.code === 'EADDRINUSE' ? 'something else already holds port ' + port + ', so ' : '') +
-                                         'the voice service stopped before it was listening: ' + (err && err.stack || err) +
+  const why = (err) => stopped(new Error('the voice service stopped before it was listening: ' + (err && err.stack || err) +
                                          '\nIt printed:\n' + svc.log));
   process.once('uncaughtException', why);
   let late = null;
-  const slow = new Promise((ok, bad) => { late = setTimeout(() => bad(new Error('the voice service did not say it was listening on ' + port +
+  const slow = new Promise((ok, bad) => { late = setTimeout(() => bad(new Error('the voice service did not say it was listening' +
                                                                               ' within fifteen seconds. It printed:\n' + svc.log)), 15000); });
   try {
     svc.stop = require(path.join(dir, 'voice-server.js')).stop;

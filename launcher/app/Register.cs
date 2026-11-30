@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using Microsoft.Win32;
@@ -211,6 +212,45 @@ namespace Thornswood
         {
             try { Registry.CurrentUser.DeleteSubKeyTree(Root + "\\" + KeyName(), false); }
             catch (Exception ex) { Swallow.Note("Register.Forget", ex); }
+        }
+
+        /// <summary>
+        /// The install folder of every Thornswood entry Ensure wrote under
+        /// hive, one per install folder (KeyName), for the install window to
+        /// find the install already on this PC (#4751). Those entries are what
+        /// outlives Velopack's folder when its Setup.exe runs again, which
+        /// takes the record of where Thornswood is with it. Apart from the
+        /// window so a test can point it at a scratch key.
+        /// </summary>
+        public static List<string> Installs(RegistryKey hive, string under)
+        {
+            var found = new List<string>();
+            using (RegistryKey u = hive.OpenSubKey(under))
+            {
+                if (u == null) return found;
+                foreach (string name in u.GetSubKeyNames())
+                {
+                    if (name != "Thornswood" && !name.StartsWith("Thornswood-", StringComparison.Ordinal)) continue;
+                    using (RegistryKey k = u.OpenSubKey(name))
+                    {
+                        string at = k == null ? null : k.GetValue("InstallLocation") as string;
+                        if (!string.IsNullOrEmpty(at)) found.Add(at);
+                    }
+                }
+            }
+            return found;
+        }
+
+        /// <summary>
+        /// Installs, in this account's Installed apps. Only Windows has them:
+        /// elsewhere .NET's Registry is a stand-in whose CurrentUser is null,
+        /// so there is none to read (the install window made headless on
+        /// Linux, #4751).
+        /// </summary>
+        public static List<string> Installs()
+        {
+            if (!OperatingSystem.IsWindows()) return new List<string>();
+            return Installs(Registry.CurrentUser, Root);
         }
     }
 }

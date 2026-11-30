@@ -289,8 +289,10 @@ g, named = build()
 named['Playtester'].position, named['Patreon'].position = \
     named['Patreon'].position, named['Playtester'].position
 n, out = run(g)
+# The Patreon tiers sit between Patreon and Playtester since 30 Nov, so the
+# role the plan has straight under Patreon is the top tier.
 yes('a role below one the plan puts under it is said',
-    'role Patreon sits below Playtester; the plan has it above' in out)
+    'role Patreon sits below Sweetroll Thief; the plan has it above' in out)
 yes('every staff role is above every seat and every other role',
     max(i for i, r in enumerate(B.ROLES) if r[0] in B.STAFF) <
     min(i for i, r in enumerate(B.ROLES) if r[0] not in B.STAFF))
@@ -479,7 +481,7 @@ yes('the audit prints each post of a read forum in full, with author and edit ti
     and got[2:5] == ['    | JARL', '    | ', '    | A Jarl is the chieftain.'])
 yes('and leaves the forums the plan does not mark read alone',
     not [w for w in got if 'tales' in w] and any(w.endswith('Old laws"  12  https://discord.com/channels/1/12') for w in got))
-yes('the plan marks #lawspeakers-log read', 'lawspeakers-log' in B.read_forums())
+yes('the plan marks #lawspeakers-saga read', 'lawspeakers-saga' in B.read_forums())
 
 yes('nothing in any run asked Discord for anything', WRITES == [])
 

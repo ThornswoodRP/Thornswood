@@ -44,8 +44,15 @@
 # only through that branch, so a submodule entry here would not see it.
 #
 # The launcher is C# in launcher/app/Thornswood.csproj, an SDK project whose
-# libraries are PackageReference lines from nuget.org (#4823): Avalonia, and
-# Concentus, SharpSRTP and BouncyCastle for voice. Moving one means rewriting
+# libraries are PackageReference lines from nuget.org (#4823): Avalonia,
+# Avalonia.Desktop and Avalonia.Themes.Fluent for its window, with
+# Avalonia.BuildServices held out of the build (ExcludeAssets all); NLayer,
+# the menu theme's MP3 decoder; System.Security.Cryptography.ProtectedData
+# for the keys the launcher keeps on the PC; Concentus, SharpSRTP and
+# BouncyCastle.Cryptography for voice; and Velopack, which installs and
+# updates the launcher and carries the game files
+# (tests\test-7410-launcher-libraries-named.js holds this list to the
+# project). Moving one means rewriting
 # its section of THIRD-PARTY.md, the credits page and its text in
 # installer/licences in the same pull request.
 #
