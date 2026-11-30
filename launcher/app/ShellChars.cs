@@ -40,6 +40,9 @@ namespace Thornswood
 
         static async Task StartPlayAsync()
         {
+            // The terms recheck first (#4921, ShellTerms.cs): nothing here
+            // starts while a changed page may still be asked about.
+            if (termsChecking) { Log(TermsHeldLine); return; }
             // Before anything else, including Discord: a shared Skyrim is not
             // an install this supports any more. OwnGameRequired says why and
             // offers the folder when it can be made. See ShellOwnGame.cs.
