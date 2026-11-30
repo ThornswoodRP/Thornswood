@@ -6,8 +6,9 @@
 // no processor. This starts many fresh copies side by side and times, for
 // each: the copy itself, the first read of every copied file, when the
 // copy's JavaScript first ran, its slow requires, and when it said it was
-// listening. It runs that with Windows Defender's real-time scan on, then
-// off, to tell whether the wait is the scan of the just-written files.
+// listening. Copies started straight after they are written are set beside
+// copies whose files were written a minute before, to tell whether the wait
+// is in reading files that were just written. It changes no setting.
 const { spawn, spawnSync } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
@@ -24,11 +25,8 @@ function ps(cmd) {
   return ((r.stdout || '') + (r.stderr || '')).trim();
 }
 
-function one(kind) {
-  return new Promise((ok) => {
-    const row = { kind, copy: 0, read: 0, js: -1, listen: -1, reqs: [], said: '' };
-    let a = Date.now();
-    const dir = fs.mkdtempSync(path.join(TEMP, 'ts-5882-'));
+function make() {
+  const dir = fs.mkdtempSync(path.join(TEMP, 'ts-5882-'));
     siteFiles.copy(dir, path.join(__dirname, '..', 'site', 'server.js'));
     fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
     fs.writeFileSync(path.join(dir, 'config.json'), JSON.stringify({
@@ -37,7 +35,15 @@ function one(kind) {
       botKey: crypto.randomBytes(16).toString('hex'), admins: ['111111111111111111'],
       secret: crypto.randomBytes(32).toString('hex'), gameCheckPort: 1, onlineFile: path.join(dir, 'online.json')
     }));
-    row.copy = Date.now() - a;
+  return dir;
+}
+
+function one(kind, made) {
+  return new Promise((ok) => {
+    const row = { kind, copy: 0, read: 0, js: -1, listen: -1, reqs: [], said: '' };
+    let a = Date.now();
+    const dir = made || make();
+    row.copy = made ? 0 : Date.now() - a;
     if (kind === 'read first') {
       a = Date.now();
       for (const rel of siteFiles.files(path.join(dir, 'server.js'))) fs.readFileSync(path.join(dir, rel));
@@ -77,11 +83,16 @@ function q(xs, p) { const s = xs.slice().sort((x, y) => x - y); return s.length 
 
 async function phase(name, workers, rounds) {
   const rows = [];
+  const old = Array.from({ length: workers * rounds / 3 }, () => make());
+  await new Promise((ok) => setTimeout(ok, 60000));
   await Promise.all(Array.from({ length: workers }, async (_, w) => {
-    for (let r = 0; r < rounds; r++) rows.push(await one(r % 2 ? 'read first' : 'straight'));
+    for (let r = 0; r < rounds; r++) {
+      const k = r % 3;
+      rows.push(await (k === 2 ? one('written a minute before', old.pop()) : one(k ? 'read first' : 'straight')));
+    }
   }));
   console.log('\n== ' + name + ': ' + rows.length + ' copies, ' + workers + ' side by side');
-  for (const kind of ['straight', 'read first']) {
+  for (const kind of ['straight', 'read first', 'written a minute before']) {
     const k = rows.filter((x) => x.kind === kind);
     const col = (f) => k.map(f).filter((v) => v >= 0);
     console.log('  ' + kind + ' (' + k.length + '):');
@@ -104,15 +115,9 @@ async function phase(name, workers, rounds) {
     console.log('exclusions: ' + ps('(Get-MpPreference).ExclusionPath -join "; "'));
     console.log('temp: ' + TEMP + ', processors: ' + os.cpus().length);
   }
-  const W = 6, R = 12;
-  const on = await phase('real-time scan as the runner has it', W, R);
-  let off = [];
-  if (WIN) {
-    console.log('\nturning real-time scanning off: ' + ps('Set-MpPreference -DisableRealtimeMonitoring $true; (Get-MpComputerStatus).RealTimeProtectionEnabled'));
-    off = await phase('real-time scan off', W, R);
-    console.log('\nturning it back on: ' + ps('Set-MpPreference -DisableRealtimeMonitoring $false; (Get-MpComputerStatus).RealTimeProtectionEnabled'));
-  }
-  const never = on.concat(off).filter((x) => x.listen < 0).length;
+  const a = await phase('first round', 6, 12);
+  const b = await phase('second round', 6, 12);
+  const never = a.concat(b).filter((x) => x.listen < 0).length;
   console.log('\n' + (never ? 0 : 1) + ' passed, ' + (never ? 1 : 0) + ' failed');
   process.exitCode = never ? 1 : 0;
 })();
