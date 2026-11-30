@@ -1077,8 +1077,7 @@ function noteCameIn(actorId, pressedDesc) {
 function ensureProperties() {
   try {
     // Seen by its owner, the same as the character property the K panel
-    // reads: an old trade left here by migrate() is still on their screen
-    // (issue #509). Neighbours see nothing. makeProperty cannot change a
+    // reads (issue #509). Neighbours see nothing. makeProperty cannot change a
     // property already made, so this takes a real restart, not a hot reload.
     mp.makeProperty(CHARGEN_PROPERTY, {
       isVisibleByOwner: true,
@@ -4921,9 +4920,10 @@ globalThis.__thornswoodChargen = {
   obviously not new, the person makes a face anyway, the upload is refused, the
   dump stays empty, and tomorrow the engine opens it again. For ever.
 
-  The returning branch in the tick has been logging the evidence the whole
-  time: "already has a character carrying 4 things, not in the hall, NO FACE,
-  so creation is skipped for them".
+  The branch in the tick that skipped creation for older characters (gone
+  since the wipe, #7487) logged the evidence: "already has a character
+  carrying 4 things, not in the hall, NO FACE, so creation is skipped for
+  them".
 
   So: no face on file, no closing. The menu the engine opened stays open, the
   person makes a face once, it is accepted because the flag was still set, and
@@ -5146,8 +5146,8 @@ function beginAppearance(actorId) {
   }
 
   setChargen(actorId, state);
-  // Persist the stage first, so the supplied clothes cannot make a new
-  // character look like a returning character on the next creation tick.
+  // Persist the stage first, so the next creation tick finds the record and
+  // does not hand out the clothes a second time.
   const persisted = chargenOf(actorId);
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
@@ -5369,115 +5369,13 @@ function chargenTick() {
       try { pidNew = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pidNew = 0; }
 
       /*
-        Somebody who already exists, decided by what they own.
-
-        The check below this used to come first, on the stated grounds that a
-        choice waiting from the launcher is proof the character was made
-        seconds ago. It is not. The launcher posts a choice whenever it has a
-        trade and a town recorded for a slot, and it has those for every
-        character it has ever made, so a character who has been played for
-        hours arrives here looking brand new. What follows is creation run a
-        second time on somebody who already finished it: another full starter
-        kit tipped into a pack that already had one, every piece of it equipped
-        over what they were already wearing, and a trip back to the town they
-        started in.
-
-        A pack with things in it is proof in the other direction, because
-        nobody arrives owning something unless they have played.
-
-        EXCEPT GOLD, AND THAT SENTENCE USED TO READ "it cannot be wrong,
-        because nothing hands anybody anything before this point". It stopped
-        being true on 21 September, the same evening the starting purse was
-        added, and it took creation down for everybody.
-
-        The purse loop runs over everybody online a few lines above this one.
-        A brand new character arrived, was handed forty gold, and on THE SAME
-        TICK this read their pack, found one entry in it, and concluded they
-        had played before. Creation was skipped, they were stamped done, and
-        closeRaceMenu shut the menu Spawn had correctly opened for them. Three
-        sessions in a row on the live server:
-
-          15:19:54  chargen ff000058 profile 744947683 already has a character
-                    carrying 1 thing, in the hall, no face, so creation is
-                    skipped for them
-
-        In the hall, no face, and told they had done this before. Djinn
-        described it from the other side: the menu never opens after naming and
-        you are stuck in the room.
-
-        So gold does not count. The question this is asking is whether somebody
-        has PLAYED, and gold the server handed out unprompted is the one thing
-        in a pack that is no evidence of that. The purse also moved below the
-        chargen loop, so it cannot reach the same tick's decision at all; this
-        is the half that does not depend on the order being right.
+        No creation record is a character that has not been made yet. Every
+        character on both servers has been made through creation since the
+        wipe of 29 November 2026, so there is no older one to tell apart by
+        its pack or where it stands (#7487).
       */
-      const goldId = (globalThis.__thornswoodSpoils
-                      && globalThis.__thornswoodSpoils.GOLD) || 0x0000000F;
-      let owns = 0;
-      try {
-        const inv = mp.get(actorId, 'inventory');
-        const entries = (inv && inv.entries) || [];
-        for (let i = 0; i < entries.length; i++) {
-          if (entries[i] && entries[i].baseId !== goldId) { owns++; }
-        }
-      } catch (e) { owns = 0; }
-
-      /*
-        New or returning is decided by two physical facts, in this order, and
-        by nothing inferred.
-
-        FIRST, THINGS IN THE PACK MEAN RETURNING, wherever they are standing.
-        Nothing hands anybody anything before this point, so nobody arrives
-        owning something unless they have played. This is the proof that
-        cannot be wrong and it goes first. 7ffe41a demoted it and that was a
-        mistake, below.
-
-        SECOND, WITH AN EMPTY PACK, STANDING IN UNBOUND'S HALL MEANS NEW. The
-        hall is where the server's start point puts a brand new actor and
-        nowhere else; nobody logs out there and nobody wakes up there twice.
-        Anywhere else with an empty pack is somebody returning, most often a
-        legacy character from before creation existed.
-
-        WHY NOT THE APPEARANCE. 7ffe41a made "has a face" mean "returning", to
-        stop played characters being re-created in whatever inn they had last
-        chosen. That fixed the inn and broke the hall: on 20 September at
-        11:52:26 profile 1043928337, brand new, was logged as already having a
-        character and stamped done in the hall with no teleport and no way
-        out. SkyMP opens the race menu on spawn, before this tick ever sees
-        the actor, and confirming a face takes less than the ten second settle,
-        so a new character has an appearance by the time anyone asks. A face
-        is not evidence of anything either. Neither is a launcher choice: the
-        launcher posts one for every slot it has ever made and the voice
-        service keeps them a week, sixty five were waiting that morning.
-
-        A location read that throws counts as not in the hall. Re-creating a
-        person is the worse of the two mistakes, so the doubt goes that way.
-      */
-      let inHall = false;
-      try {
-        inHall = mp.get(actorId, 'worldOrCellDesc') === HALL.desc;
-      } catch (e) { inHall = false; }
-
-      const returning = owns > 0 || !inHall;
-      if (returning) {
-        log('chargen', actorId.toString(16), 'profile', pidNew,
-            'already has a character' +
-            (owns > 0 ? ' carrying ' + owns + (owns === 1 ? ' thing' : ' things')
-                      : ' and is carrying nothing') +
-            (inHall ? ', in the hall' : ', not in the hall') +
-            (appearance ? ', face on' : ', no face') +
-            ', so creation is skipped for them');
-        setChargen(actorId, { stage: 'done', at: now, legacy: true });
-        closeRaceMenu(actorId);
-        // Issue #416, once (tellOnce): why the race menu shut, if it was up.
-        tellOnce(actorId, 'back', 'Welcome back to Thornswood. This character is already made.');
-        continue;
-      }
-
-      // Genuinely new: an empty pack, standing in the hall.
       log('chargen', actorId.toString(16), 'profile', pidNew,
-          'is new, in the hall with nothing' +
-          (appearance ? ', face already on' : ''));
+          'is new' + (appearance ? ', face already on' : ''));
       beginAppearance(actorId);
       continue;
     }
@@ -5489,16 +5387,6 @@ function chargenTick() {
       emote wheel's lute, flute, drum or Sing, which the needs block sees
       (#1631); instruments themselves are woodwright craft.
     */
-
-    // 'arriving' was the kit top-up after the teleport. There are no kits, so
-    // anybody still marked arriving from before 20 September is simply done.
-    if (state.stage === 'arriving') {
-      state.stage = 'done';
-      setChargen(actorId, state);
-      closeRaceMenu(actorId);
-      log('chargen', actorId.toString(16), 'was marked arriving from before the kits went; closed');
-      continue;
-    }
 
     /*
       Standing in the hall with the panel to fill in.
@@ -16936,8 +16824,8 @@ log('gamemode loaded:',
   home in the rulebook as Class or Profession. Patrick decided on 26
   September 2026: they are RP-only. You may roleplay as one; you do not pick
   them as a class or a profession, and they grant no class or profession
-  privileges. RP_ONLY names them so migrate and the harnesses can tell a
-  retired trade from an unknown one. Gatherer and Tailor stay.
+  privileges. RP_ONLY names them so the harnesses can tell a retired trade
+  from an unknown one. Gatherer and Tailor stay.
 */
 (function () {
   'use strict';
@@ -16956,9 +16844,8 @@ log('gamemode loaded:',
 
   /*
     Old chargen trades that are not Class or Profession. Roleplay only:
-    no pick, no verb, no craft half, no instrument privilege. migrate()
-    clears them off a character so they re-pick from CLASSES / PROFESSIONS.
-    Do not add them back to either table.
+    no pick, no verb, no craft half, no instrument privilege. Do not add
+    them back to either table.
   */
   var RP_ONLY = {
     bard:     { name: 'Bard' },
@@ -18269,16 +18156,7 @@ log('gamemode loaded:',
     var k = classFor(key) || key;
     var s = clone(state);
     var pieces = (typeof n === 'number' && n > 0) ? Math.floor(n) : 1;
-    /*
-      A class taken before a class had standing.
-
-      pickClass writes ranks[cls] now, and every character who chose one
-      before it did has the class and no rank under it. They would work a
-      seam forever and never be counted, silently, which is the worst shape
-      a bug like this takes. Their standing starts here, at novice, the same
-      place everybody else's did.
-    */
-    if (!rankOf(s, k) && s.cls === k) { s.ranks[k] = 'novice'; }
+    // pickClass writes the class's novice standing with the class itself.
     if (!rankOf(s, k)) { return no('no standing in that'); }
 
     var out = { ok: true, state: s, raised: null, also: [] };
@@ -22360,8 +22238,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     grepping the ten produce descriptors over this file finds them nowhere but
     the crop table, so no kit, no station and no other verb can hand one over.
     Worse, every Farmer who picked the class before this release is in that state
-    already, because they have a character property so migrate() never runs for
-    them and the pick they made is long past. This release blocks the engine's
+    already, because the pick they made is long past. This release blocks the engine's
     own free pick on every crop base in Skyrim, so without a way back it would
     have taken farming away from the people who already chose it.
 
@@ -40158,16 +40035,12 @@ return module.exports;
   window.thornswoodSkills.setData through executeJavaScript, and a panel that
   mounts after the first write asks for it again with /pick refresh.
 
-  THE OLD KEYS. Characters made through the launcher carry state.class (the
-  trade), state.half and state.gathering on thornswoodChargen, in the
-  launcher's own names: tank, brawler, harm, mend, dinner, dessert, armour,
-  weapons, weapon, apparel, robes, common. The rulebook's names are the ones
-  on the public page and the ones the rules use, so the launcher's are mapped
-  on first sight and never written back. Five old trades are RP-only (see
-  RP_ONLY in the progression block): bard, merchant, priest, scholar, thief.
-  A character carrying one does not keep Class or Profession privileges;
-  migrate clears the old class key and starts them with nothing chosen, so
-  they pick again from the real tables. Gatherer and Tailor stay.
+  A CHARACTER WITH NO RECORD STARTS FRESH, with nothing chosen, and picks
+  from the real tables. Every character on both servers was made through
+  creation since the wipe of 29 November 2026, so nothing is carried from
+  the launcher's old chargen keys (#7487). mapHalf still reads the
+  launcher's half names (tank, brawler, harm, mend and the rest) where a
+  person types one.
 */
 (function () {
   'use strict';
@@ -41241,57 +41114,18 @@ return module.exports;
     return s;
   }
 
-  /*
-    First sight of an actor with no character state: build one from the old
-    chargen fields if they are there. Each old key is applied through the
-    rules, so an old value the rules refuse is simply not carried, and the
-    log says which.
-  */
-  function migrate(actorId, preview) {
+  // First sight of an actor with no character state: a fresh one.
+  function fresh(actorId, preview) {
     var s = P.fresh();
-    var old = null;
-    try { old = mp.get(actorId, 'thornswoodChargen'); } catch (e) { old = null; }
-    if (old && typeof old === 'object') {
-      var trade = String(old['class'] || '').toLowerCase();
-      var half = mapHalf(old.half);
-      var gathering = String(old.gathering || '').toLowerCase();
-      var r;
-      if (gathering) {
-        r = P.pickClass(s, gathering);
-        if (r.ok) { s = r.state; } else { clog('migrate', actorId.toString(16), 'old class', gathering, 'refused:', r.why); }
-      }
-      if (trade && P.has(P.TABLE.professions, trade)) {
-        if (trade === 'mage') {
-          clog('migrate', actorId.toString(16), 'was a mage under the old keys; schools were never recorded, so they will be asked for');
-        } else if (half) {
-          r = P.pickProfession(s, trade, half);
-          if (r.ok) { s = r.state; } else { clog('migrate', actorId.toString(16), 'old trade', trade, half, 'refused:', r.why); }
-        } else {
-          clog('migrate', actorId.toString(16), 'old trade', trade, 'had no half recorded, so it will be asked for');
-        }
-      } else if (trade && P.has(P.TABLE.rpOnly, trade)) {
-        /*
-          RP-only: not a Class, not a Profession. Clear the old key so no
-          leftover privilege (bard instruments, etc.) reads it, and leave
-          the progression state empty so they re-pick like somebody new.
-        */
-        if (!preview) {
-          clog('migrate', actorId.toString(16), 'old trade', trade, 'is RP-only; cleared, they must pick a class and profession');
-          try { old['class'] = ''; mp.set(actorId, 'thornswoodChargen', old); } catch (eClear) { }
-        }
-      } else if (trade) {
-        clog('migrate', actorId.toString(16), 'old trade', trade, 'has no home in the rulebook; left on the old property, nothing chosen here');
-      }
-    }
     return preview ? s : writeState(actorId, s);
   }
 
   function stateOf(actorId) {
-    return readState(actorId) || migrate(actorId);
+    return readState(actorId) || fresh(actorId);
   }
 
   function previewState(actorId) {
-    return readState(actorId) || migrate(actorId, true);
+    return readState(actorId) || fresh(actorId, true);
   }
 
   // ------------------------------------------------- gates, work, spells --
@@ -42406,14 +42240,14 @@ return module.exports;
       IT IS NO LONGER THE ONLY DOOR, and that is the correction of 20 September.
       Being the only one meant two groups of Farmers could never farm: anybody
       who picked the class on an earlier build, because they have a character
-      property so migrate() never runs for them and their pick is long past, and
+      property and their pick is long past, and
       anybody who lost the nine crops they were handed, because nothing else in
       the server can give them one. Both of them now ask at a plot: offerSeed in
       the farming block hands seed to a Farmer whose pack holds no produce of any
       crop, at /plant, no more often than TUNING.farming.seedAgainHours. It is
-      still never handed out from a read, which is what migrate() would have
-      been: migrate runs inside stateOf, which every gate and every press calls,
-      and handing out inventory from a read is how a pack quietly fills up.
+      still never handed out from a read: stateOf, which every gate and every
+      press calls, writes at most a fresh character with nothing chosen, and
+      handing out inventory from a read is how a pack quietly fills up.
     */
     if (about === 'class' && st.cls === 'farmer') {
       var farming = g.__thornswoodFarming;
@@ -42606,7 +42440,7 @@ return module.exports;
       return writeState(actorId, next, false, true);
     },
     writeSucceeded: function (actorId) { return writeResults[actorId] === true; },
-    forPanel: forPanel, mapHalf: mapHalf, migrate: migrate, command: command,
+    forPanel: forPanel, mapHalf: mapHalf, command: command,
     beginCreation: beginCreation, arrival: arrival, updateOwnerScript: updateOwnerScript,
     gate: gate, gateHalf: gateHalf, credit: credit,
     grantSpell: grantSpell, grantKnown: grantKnown, nameOf: nameOf, raiseLines: raiseLines,
@@ -46082,7 +45916,7 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
       (the character block's own test: an object with v 1), or a state with
       no tree yet.
   It reads the record straight off the actor and never calls stateOf, which
-  would migrate, and so write, a character the moment somebody equips. A
+  would write a fresh character the moment somebody equips. A
   missing tree is not Might 0: that would strip a weapon from somebody whose
   character simply is not in yet. Once the character is in, the gate
   applies.
@@ -69968,13 +69802,10 @@ module.exports = {
       }
     }
     var from = P.rankOf(s, key);
-    // creditWork migrates a legacy class without standing to novice itself.
-    var legacyClass = !from && kind === 'class';
-    if (legacyClass) { from = 'novice'; }
     var rung = P.TABLE.ranks.indexOf(from);
     if (rung < 0) { return refuse('That progression rank cannot be read. Nothing was advanced.'); }
     if (from === 'master') { return refuse('That rank is already Master.'); }
-    var need = legacyClass ? P.TUNING.workPerRank.advanced : P.workNeeded(s, key);
+    var need = P.workNeeded(s, key);
     var done = P.workDone(s, key);
     if (!Number.isFinite(need) || need <= 0 || !Number.isFinite(done) || done < 0) {
       return refuse('That work count cannot be read. Nothing was advanced.');
@@ -70778,8 +70609,9 @@ catch(error) { log('Shared resource stock could not start: '+error); }
     var vitals = read(actor, 'percentages');
     staff.tell(pid, 'Health: ' + field(vitals, 'health', 100, '%') + '; Magicka: ' +
       field(vitals, 'magicka', 100, '%') + '; Stamina: ' + field(vitals, 'stamina', 100, '%') + '.');
-    // Needs.read supplies defaults and stateOf can migrate. Read the saved
-    // properties themselves so missing or invalid values remain unavailable.
+    // Needs.read supplies defaults and stateOf writes a fresh character. Read
+    // the saved properties themselves so missing or invalid values remain
+    // unavailable.
     var needs = read(actor, 'thornswoodNeeds');
     staff.tell(pid, 'Needs (last recorded): Food: ' + field(needs, 'food', 1, '/100') +
       '; Drink: ' + field(needs, 'drink', 1, '/100') + '; Rest: ' + field(needs, 'rest', 1, '/100') +
