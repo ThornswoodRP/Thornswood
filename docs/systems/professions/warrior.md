@@ -18,6 +18,10 @@ themselves. A fall or a fire is not a fight.
 
 A person killing a person counts for nothing. See [Death](../death.md).
 
+A block, a hit taken and the armour you wear count for nothing either.
+The Bulwark is the half of shields and heavy armour, but it climbs on
+kills like the Berserker. The K panel says so under each bar.
+
 No other profession is credited for a kill. Killing is not a way to
 become a tailor.
 
