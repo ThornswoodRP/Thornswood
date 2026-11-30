@@ -578,6 +578,7 @@ namespace Thornswood
             AutoDisplayOnce();
             StartPing();
             StartGallery();
+            WirePlayPauses();
             // Always: config.json cannot switch the check off (#937), and Play
             // reads CHECKING until GitHub has answered or could not be asked.
             ThreadPool.QueueUserWorkItem(delegate { CheckUpdatesBackground(false); });
@@ -1265,7 +1266,7 @@ namespace Thornswood
             Action decide = delegate
             {
                 if (gone) return;
-                bool seen = win.IsVisible && page.IsVisible && win.WindowState != WindowState.Minimized && !playing;
+                bool seen = win.IsVisible && page.IsVisible && win.WindowState != WindowState.Minimized && !playing && !videoPaused;
                 if (seen) seenNow.Set(); else seenNow.Reset();
             };
 
@@ -2264,14 +2265,17 @@ namespace Thornswood
 
         /// <summary>
         /// Runs the Play spotlight rotation only when the Play page is up, the
-        /// window is not minimised and no game is running.
+        /// window is not minimised and no game is running, and never while the
+        /// person paused it or has the pointer or keyboard focus on it (#4133,
+        /// ShellPlayPause.cs).
         /// </summary>
         static void GalleryDecide()
         {
             if (galleryTimer == null || galleryShots == null) return;
             bool seen = win.IsVisible && pages != null && pages[PagePlay] != null &&
                         pages[PagePlay].IsVisible &&
-                        win.WindowState != WindowState.Minimized && !playing;
+                        win.WindowState != WindowState.Minimized && !playing &&
+                        !galleryPaused && !GalleryHeld();
             if (seen) { if (!galleryTimer.IsEnabled) galleryTimer.Start(); }
             else { if (galleryTimer.IsEnabled) galleryTimer.Stop(); }
         }
