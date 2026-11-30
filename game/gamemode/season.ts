@@ -31,6 +31,19 @@
   Nothing here follows the game's months, and nothing here bans rain
   in winter.
 
+  The season and the roll are the province's: Tamriel's map and
+  Solstheim (#4319). A worldspace with coordinates of its own, which
+  the wake code already knows (ownWorldOf, #1909), is not on that map:
+  Blackreach, the Soul Cairn and the Boneyard, Sovngarde, Apocrypha,
+  the Forgotten Vale, the arena's floors and the caves the game lays out
+  as worldspaces. There the server forces no sky, so the game's own
+  weather for that worldspace stays, the season does not shift the
+  outdoor target, winter does not cool faster, and a chest there is not
+  cold storage by its climate or its height (winter's every chest
+  anywhere, Patrick's B of 26 Oct on the spoilage page, still holds).
+  Until #4319 those got the roll of whichever hold capital their own
+  numbers fell nearest on the mainland's map.
+
   Crops: spring and summer, every rank. Autumn, novice and advanced.
   An expert crop waits. Winter, no rank. The plot stays sown. The crop
   clock does not run, even on a warm day. A plot that waited finishes
@@ -72,6 +85,10 @@
     FalkreathHoldLocation: true
   };
   var HIGH = 6000;
+  var SOLSTHEIM = '800:dragonborn.esm';
+  // The climate of a worldspace with coordinates of its own (#4319): no
+  // roll, no season. Never a key of SNOWY or MILD.
+  var OWN_SKY = 'own sky';
   var SKY_PROPERTY = 'thornswoodSky';
   var pushed = {};
 
@@ -367,15 +384,30 @@
     return next;
   }
 
+  /*
+    A WORLDSPACE WITH COORDINATES OF ITS OWN KEEPS ITS OWN SKY (#4319).
+    The wake code's table (ownWorldOf, DATA.ownWorlds, #1909) says which
+    worldspaces are not laid out in Tamriel's coordinates. Solstheim is
+    one of them, and it keeps its own climate and the province's season,
+    as it did. Every other one is OWN_SKY.
+  */
+  function ownSky(cell) {
+    cell = String(cell || '');
+    if (!cell || cell.toLowerCase() === SOLSTHEIM) { return false; }
+    return typeof ownWorldOf === 'function' && ownWorldOf(cell) !== undefined;
+  }
+
   function climateOf(actorId, n) {
-    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
     var cell = '';
     var pos = null;
     try {
       cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
       pos = mp.get(actorId, 'pos');
     } catch (e) { cell = ''; }
-    if (cell.toLowerCase() === '800:dragonborn.esm') { return 'DLC2SolstheimLocation'; }
+    // Its own numbers mean nothing on the mainland's map, height included.
+    if (ownSky(cell)) { return OWN_SKY; }
+    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
+    if (cell.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
     var outdoors = false;
     try {
       outdoors = (typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has)
@@ -459,6 +491,12 @@
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
     var climate = climateOf(actorId, n);
+    if (climate === OWN_SKY) {
+      // No forced sky: the game's own weather for that worldspace, which
+      // the client reports and the meter reads like any other (#4319).
+      pushSky(actorId, '');
+      return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
+    }
     var roll = ensureRoll(climate, Date.now());
     var place = n.place || '';
     var sky = n.sky || '';
@@ -499,6 +537,9 @@
     odds: adjusted,
     ensureRoll: ensureRoll,
     climateOf: climateOf,
+    // Whether the season reaches where this actor or container stands:
+    // false in a worldspace with coordinates of its own (#4319).
+    seasonHere: function (id) { return climateOf(id, null) !== OWN_SKY; },
     // A snowy climate, and the height of the high mountains: cold storage
     // for food is a chest in one (#3163, the spoilage block).
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },

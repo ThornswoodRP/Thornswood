@@ -88,6 +88,9 @@ const DATA = table('DATA');
 const STATIONS = {"saltQuarry":"dde4ef:Thornswood-Content.esp","charcoalKiln":"1547e:Thornswood-Content.esp","beehive":"dbf8b3:Thornswood-Content.esp"};
 const ITEMS = {"saltPile":"34cdf:Skyrim.esm","fireSalts":"3ad5e:Skyrim.esm","frostSalts":"3ad5f:Skyrim.esm","voidSalts":"3ad60:Skyrim.esm","firewood":"6f993:Skyrim.esm","charcoal":"33760:Skyrim.esm","charcoalT1":"15481:Thornswood-Content.esp","charcoalT2":"15482:Thornswood-Content.esp","charcoalT3":"15484:Thornswood-Content.esp","charcoalT4":"15485:Thornswood-Content.esp","butter":"353c:HearthFires.esm","milk":"3534:HearthFires.esm","chickenEgg":"23d77:Skyrim.esm","honeycomb":"b08c5:Skyrim.esm"};
 const WATERS = table('WATERS');
+// Where every lit fire of the load order stands, by the cell or worldspace
+// the server names (#4722, #4940); see the fire in the needs block.
+const FIRE_SPOTS = table('FIRE_SPOTS');
 const WELLS = table('WELLS');
 const WEATHER = table('WEATHER');
 const WARMTH = table('WARMTH');
@@ -19006,6 +19009,19 @@ log('gamemode loaded:',
   Nothing here follows the game's months, and nothing here bans rain
   in winter.
 
+  The season and the roll are the province's: Tamriel's map and
+  Solstheim (#4319). A worldspace with coordinates of its own, which
+  the wake code already knows (ownWorldOf, #1909), is not on that map:
+  Blackreach, the Soul Cairn and the Boneyard, Sovngarde, Apocrypha,
+  the Forgotten Vale, the arena's floors and the caves the game lays out
+  as worldspaces. There the server forces no sky, so the game's own
+  weather for that worldspace stays, the season does not shift the
+  outdoor target, winter does not cool faster, and a chest there is not
+  cold storage by its climate or its height (winter's every chest
+  anywhere, Patrick's B of 26 Oct on the spoilage page, still holds).
+  Until #4319 those got the roll of whichever hold capital their own
+  numbers fell nearest on the mainland's map.
+
   Crops: spring and summer, every rank. Autumn, novice and advanced.
   An expert crop waits. Winter, no rank. The plot stays sown. The crop
   clock does not run, even on a warm day. A plot that waited finishes
@@ -19047,6 +19063,10 @@ log('gamemode loaded:',
     FalkreathHoldLocation: true
   };
   var HIGH = 6000;
+  var SOLSTHEIM = '800:dragonborn.esm';
+  // The climate of a worldspace with coordinates of its own (#4319): no
+  // roll, no season. Never a key of SNOWY or MILD.
+  var OWN_SKY = 'own sky';
   var SKY_PROPERTY = 'thornswoodSky';
   var pushed = {};
 
@@ -19342,15 +19362,30 @@ log('gamemode loaded:',
     return next;
   }
 
+  /*
+    A WORLDSPACE WITH COORDINATES OF ITS OWN KEEPS ITS OWN SKY (#4319).
+    The wake code's table (ownWorldOf, DATA.ownWorlds, #1909) says which
+    worldspaces are not laid out in Tamriel's coordinates. Solstheim is
+    one of them, and it keeps its own climate and the province's season,
+    as it did. Every other one is OWN_SKY.
+  */
+  function ownSky(cell) {
+    cell = String(cell || '');
+    if (!cell || cell.toLowerCase() === SOLSTHEIM) { return false; }
+    return typeof ownWorldOf === 'function' && ownWorldOf(cell) !== undefined;
+  }
+
   function climateOf(actorId, n) {
-    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
     var cell = '';
     var pos = null;
     try {
       cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
       pos = mp.get(actorId, 'pos');
     } catch (e) { cell = ''; }
-    if (cell.toLowerCase() === '800:dragonborn.esm') { return 'DLC2SolstheimLocation'; }
+    // Its own numbers mean nothing on the mainland's map, height included.
+    if (ownSky(cell)) { return OWN_SKY; }
+    if (n && n.place !== 'indoors' && !n.roof && Number(n.high) > HIGH) { return 'mountains'; }
+    if (cell.toLowerCase() === SOLSTHEIM) { return 'DLC2SolstheimLocation'; }
     var outdoors = false;
     try {
       outdoors = (typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has)
@@ -19434,6 +19469,12 @@ log('gamemode loaded:',
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
     var climate = climateOf(actorId, n);
+    if (climate === OWN_SKY) {
+      // No forced sky: the game's own weather for that worldspace, which
+      // the client reports and the meter reads like any other (#4319).
+      pushSky(actorId, '');
+      return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
+    }
     var roll = ensureRoll(climate, Date.now());
     var place = n.place || '';
     var sky = n.sky || '';
@@ -19474,6 +19515,9 @@ log('gamemode loaded:',
     odds: adjusted,
     ensureRoll: ensureRoll,
     climateOf: climateOf,
+    // Whether the season reaches where this actor or container stands:
+    // false in a worldspace with coordinates of its own (#4319).
+    seasonHere: function (id) { return climateOf(id, null) !== OWN_SKY; },
     // A snowy climate, and the height of the high mountains: cold storage
     // for food is a chest in one (#3163, the spoilage block).
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },
@@ -49609,11 +49653,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     */
     /*
       NOT A COMMAND ANYBODY TYPES. The client reports where somebody is
-      standing, as far as temperature cares: fire, indoors, rain, snow, water.
-      The server cannot know any of it, the same way it cannot see the axe
-      fall at a chopping block, so it is told. Registered in WORDS so the
-      dispatcher answers it, and kept out of PLAYER_WORDS so /help never
-      invites anybody to type it.
+      standing, as far as temperature cares: indoors, rain, snow, water. The
+      server cannot see the weather or the water around them, the same way it
+      cannot see the axe fall at a chopping block, so it is told. Registered
+      in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
+      /help never invites anybody to type it. The fire is the server's own
+      measure (#4940): the client's fire distance, the line's last field, is
+      not passed on, so a typed one changes nothing.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
@@ -49623,7 +49669,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         // existed sends the word alone and simply has no wind.
         try {
           pl.place(actorId, String(parts[1] || ''), parts[2], parts[3],
-                   parts[4], parts[5], parts[6]);
+                   parts[4], parts[5]);
         } catch (e) { }
       }
       return true;
@@ -49632,16 +49678,22 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     /*
       The client saying it is on fire, so the server can pass it on.
 
-      Not something anybody types, the same as /place: the server cannot see a
-      fire and the client cannot see who is standing next to it, so each end
-      reports the half it can. Kept out of PLAYER_WORDS for the same reason,
-      and typing it by hand sets you alight, which is its own answer.
+      Not something anybody types, the same as /place, and kept out of
+      PLAYER_WORDS for the same reason. Anybody can type it all the same, so
+      the server takes "I am alight" only where it can show the fire: in a
+      flame's coals where it has them, or inside a catch it gave them
+      (reportBurning in the needs block, #4722). A typed /burn 1 anywhere
+      else sets nobody alight, warms nobody and times no burn. /burn 0 is
+      always taken: it only ever puts a fire out.
     */
     if (word === '/burn') {
       var bn = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
-      if (bn && bn.setBurning && actorId) {
-        try { bn.setBurning(actorId, String(parts[1] || '') === '1'); } catch (e) { }
+      var burnOn = String(parts[1] || '') === '1';
+      var burnTaken = false;
+      if (bn && bn.reportBurning && actorId) {
+        try { burnTaken = bn.reportBurning(actorId, burnOn); } catch (e) { log('/burn could not be judged:', e); }
       }
+      if (!burnTaken) { return true; }
       /*
         AND THE SAME TWO REPORTS TIME THE FIRE, so a fire that dealt 30 or
         more is a bad burn afterwards (#1383). See burning() in the injury
@@ -54247,7 +54299,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   day. Every day is a whole day of the place, never a share of one.
 
   COLD STORAGE. A chest in a snowy climate (Winterhold, the Pale, and the
-  high mountains, out of the season block) is cold: its days still turn,
+  high mountains, out of the season block; never in a worldspace with
+  coordinates of its own, #4319) is cold: its days still turn,
   so nothing is owed when the food leaves it, but none of them come off
   the food. And every chest anywhere is cold in the winter week of the
   season block's year: a day that turned in winter comes off nothing in a
@@ -54934,6 +54987,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     try { outdoors = !!(typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has && WORLDSPACES.has(cell)); }
     catch (e) { outdoors = false; }
     var z = pos ? Number(typeof pos.length === 'number' ? pos[2] : pos.z) : 0;
+    // A worldspace with coordinates of its own has no mountains on the
+    // mainland's map, and its height is its own (#4319).
+    if (S.seasonHere && !S.seasonHere(containerId)) { return false; }
     return outdoors && S.high && z > S.high;
   }
 
@@ -56300,10 +56356,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       spread to other people if they ade close enough".
 
       The client tells the server it is burning, the server looks for anybody
-      standing close enough in the same cell, and their client catches. That
-      is the only way round it works: the server cannot see a fire and the
-      client cannot see where everybody else is standing, so each one does the
-      half it can.
+      standing close enough in the same cell, and their client catches. The
+      server believes the report only where it can show the fire, in the
+      coals or inside a catch it gave (reportBurning, #4722): the client
+      draws the flames and the damage, and the server knows where everybody
+      stands and where every fire is.
 
         spread   how close, in game units. About two paces, which is close
                  enough to be a choice rather than an ambush.
@@ -57388,7 +57445,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       warmthTarget: function (n, onFire) { return warmthTarget(actorId, n, savedOnly, onFire ? NEEDS.fire.at : 0); },
       burningFrom: fireEnd ? burnStarts[actorId] : 0,
       burningUntil: fireEnd,
-      outdoorCooling: outdoorCooling
+      outdoorCooling: function (n) { return outdoorCooling(actorId, n); }
     };
   }
 
@@ -57438,14 +57495,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     blizzard is the worst thing to wear at a smelter and there is no outfit
     that wins everywhere. That is NEEDS.wear.heat.
   */
-  function underSeason(n) {
+  /*
+    Out under the province's sky. A worldspace with coordinates of its own
+    (Blackreach, the Soul Cairn, Sovngarde and the rest) has no season
+    (#4319): the season block's seasonHere says which.
+  */
+  function underSeason(actorId, n) {
     if (!n || n.place === 'indoors' || n.roof) { return false; }
-    return n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
-           n.place === 'water' || n.place === 'shallow';
+    if (!(n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
+          n.place === 'water' || n.place === 'shallow')) { return false; }
+    var S = g.__thornswoodSeason;
+    return !(S && S.seasonHere) || S.seasonHere(actorId);
   }
 
-  function outdoorSeason(n) {
-    if (!underSeason(n)) { return 0; }
+  function outdoorSeason(actorId, n) {
+    if (!underSeason(actorId, n)) { return 0; }
     var S = g.__thornswoodSeason;
     if (!S || !S.outdoorShift) { return 0; }
     return Number(S.outdoorShift(Date.now())) || 0;
@@ -57456,8 +57520,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     places the season shifts the target (#3144): 1.25 in winter out under the
     sky, 1 everywhere and every season else.
   */
-  function outdoorCooling(n) {
-    if (!underSeason(n)) { return 1; }
+  function outdoorCooling(actorId, n) {
+    if (!underSeason(actorId, n)) { return 1; }
     var S = g.__thornswoodSeason;
     if (!S || !S.coolingShare) { return 1; }
     var share = Number(S.coolingShare(Date.now()));
@@ -57494,7 +57558,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var raw = NEEDS.place[n.place];
     if (typeof raw !== 'number') { raw = NEEDS.comfort; }
     raw = wetPlaceWorth(n, raw);
-    raw = raw + outdoorSeason(n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
+    raw = raw + outdoorSeason(actorId, n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
     if (raw < 0) { raw = 0; }
     if (raw > 100) { raw = 100; }
     if (raw === NEEDS.comfort) { return mealWarmed(n, raw); }
@@ -58676,16 +58740,115 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
+    ---------------------------------------------- the fire, measured here
+
+    THE SERVER MEASURES THE FIRE ITSELF (#4722, #4940). The client used to say
+    how far the nearest fire was at the end of its /place line, and that it
+    was alight with /burn 1, and the server took both as given. Anybody could
+    type either: a typed fire distance of 0 was a fire's warmth anywhere, a
+    boil of the river water they carried, a dye steeped and a seat that rested
+    like a campfire's, and a typed /burn 1 set everybody standing near them
+    alight with nothing burning them. The server had no way to check, because
+    the flames are movable statics and the engine loads no static into its
+    world.
+
+    FIRE_SPOTS is every placed lit fire of the load order (Build-FireTable.js
+    reads them out of the plugins with the same rows the client looks for),
+    under the cell or worldspace worldOrCellDesc names. So the distance is
+    worked out here from where the server has the person, the same way the
+    client works it out from where it draws them: the nearest spot within
+    reach, flame or working heat; and the coals, a flame's own distance over
+    its scale at INSIDE or less, the same catch the client burns somebody by.
+    The fire field of /place is not read.
+
+    A cell's spots are put in squares of FIRE_SQUARE units the first time it
+    is asked about, so a measure in Tamriel looks at the spots of the nine
+    squares around the person and not at every fire in Skyrim.
+  */
+  var FIRE_SQUARE = 1024;
+  var fireSquares = {};   // place -> { 'x|y': [spots] }
+  var fireSquaresOfItems = null;   // the FIRE_SPOTS.items those squares were made from
+  var coalsAt = {};       // actorId -> when the server last measured them in the coals
+
+  function fireSquaresOf(where) {
+    var items = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.items) || null;
+    if (items !== fireSquaresOfItems) { fireSquares = {}; fireSquaresOfItems = items; }
+    if (Object.prototype.hasOwnProperty.call(fireSquares, where)) { return fireSquares[where]; }
+    var out = {};
+    var list = (items && Object.prototype.hasOwnProperty.call(items, where)) ? items[where] : [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      var k = Math.floor(s[0] / FIRE_SQUARE) + '|' + Math.floor(s[1] / FIRE_SQUARE);
+      (out[k] = out[k] || []).push(s);
+    }
+    fireSquares[where] = out;
+    return out;
+  }
+
+  /*
+    How far the nearest lit fire is from where the server has this person,
+    or -1 with none in reach; and whether they stand in a flame's coals.
+  */
+  function fireHere(actorId) {
+    var none = { away: -1, coals: false };
+    var where = '', pos = null;
+    try {
+      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return none; }
+    if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return none; }
+    var reach = NEEDS.fire.reach || 1;
+    var inside = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.inside) || 0;
+    var squares = fireSquaresOf(where);
+    var gx = Math.floor(pos[0] / FIRE_SQUARE), gy = Math.floor(pos[1] / FIRE_SQUARE);
+    var best = -1, coals = false;
+    for (var x = gx - 1; x <= gx + 1; x++) {
+      for (var y = gy - 1; y <= gy + 1; y++) {
+        var here = squares[x + '|' + y];
+        if (!here) { continue; }
+        for (var i = 0; i < here.length; i++) {
+          var s = here[i];
+          var dx = s[0] - pos[0], dy = s[1] - pos[1], dz = s[2] - pos[2];
+          var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (d > reach) { continue; }
+          if (best < 0 || d < best) { best = d; }
+          // A working heat warms and never catches (#2259).
+          if (s[4] === 0 && d / (s[3] || 1) <= inside) { coals = true; }
+        }
+      }
+    }
+    if (coals) { coalsAt[actorId] = Date.now(); }
+    return { away: best, coals: coals };
+  }
+
+  /*
+    THE FIRE MOVES WITH THE PERSON, SETTLED FIRST like a place (#3136): the
+    time spent at the old distance is banked before the new one is written.
+    Asked on every /place line, which the client sends as anything about
+    where somebody stands changes, and on every tick, so walking away from a
+    fire takes its warmth away whatever the client says. Answers the record,
+    written when the distance changed.
+  */
+  function measureFire(actorId, n) {
+    var away = fireHere(actorId).away;
+    if (n.fire === away) { return false; }
+    n.fire = away;
+    write(actorId, n);
+    return true;
+  }
+
+  /*
     Where somebody is standing, as far as temperature cares.
 
-    The SERVER CANNOT KNOW THIS. Whether it is snowing on you, whether you are
-    in the water and whether there is a fire in front of you are all facts
-    about the machine drawing the world, so the client reports them the same
-    way it reports each fall of an axe. An unknown word is comfortable rather
-    than refused: a client from before this existed says nothing at all and its
-    owner simply has no weather.
+    Whether it is snowing on you, whether you are in the water and whether
+    there is a roof over you are facts about the machine drawing the world,
+    so the client reports them the same way it reports each fall of an axe.
+    An unknown word is comfortable rather than refused: a client from before
+    this existed says nothing at all and its owner simply has no weather. The
+    fire is the server's own measure (fireHere, above); the client's last
+    field, its own fire distance, is not read.
   */
-  function place(actorId, kind, skyHex, night, roof, height, fireAway) {
+  function place(actorId, kind, skyHex, night, roof, height) {
     kind = String(kind || '').toLowerCase();
     if (kind && typeof NEEDS.place[kind] !== 'number') { return ''; }
     /*
@@ -58702,11 +58865,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var hasRoof = String(roof) === '1';
     var high = Number(height);
     if (!isFinite(high)) { high = 0; }
-    // '-' or nothing means no fire in reach, which is not the same as a fire
-    // at zero units.
-    var away = (fireAway === undefined || fireAway === null || fireAway === '-')
-      ? -1 : Number(fireAway);
-    if (!isFinite(away)) { away = -1; }
+    var away = fireHere(actorId).away;
     try {
       var Ssn = g.__thornswoodSeason;
       if (Ssn && Ssn.skyAdjust) {
@@ -58730,8 +58889,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     n.high = high;
     n.fire = away;
     write(actorId, n);
-    // A boil under way finishes, or is lost, on what the client just said
-    // about the fire (#1382).
+    // A boil under way finishes, or is lost, on the fire as measured now
+    // (#1382).
     boilSay(actorId, n);
     // Nothing said for the change itself. Walking indoors is not news; the
     // band crossing that follows it is, and the tick says that.
@@ -59459,6 +59618,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         delete here[h];
       }
     }
+    // And what the server saw of their fire goes with them (#4722).
+    [coalsAt, caughtUntil, burnRefusedSaid].forEach(function (book) {
+      for (var b in book) {
+        if (Object.prototype.hasOwnProperty.call(book, b) && online.indexOf(Number(b)) === -1) { delete book[b]; }
+      }
+    });
     bardSeen(online);
     for (var i = 0; i < online.length; i++) {
       var who = online[i];
@@ -59482,6 +59647,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
             }
           }
         } catch (eSky) { }
+        // And the fire, measured from where they stand now (#4940), so
+        // walking away from one cools them whatever their client says.
+        if (measureFire(who, n)) { boilSay(who, n); }
         // The ale help running out changes the character, not a band (#1382).
         if (n.aleHelpUntil && Date.now() >= n.aleHelpUntil) {
           n.aleHelpUntil = 0;
@@ -59930,7 +60098,48 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (bankHeat) { pushEffects(actorId); }
   }
 
-  /** The client says it started or stopped burning. */
+  /*
+    WHO THE SERVER CAN SHOW IS BURNING (#4722). /burn 1 is the client saying
+    it is alight, and anybody can type it: it used to set the sender burning
+    on the server, which set everybody standing near them alight every beat
+    while it was said, with nothing burning the sender at all. A fire starts
+    one of two ways and the server sees both: standing in a flame's coals,
+    which fireHere measures from where the server has them, and catching it
+    from somebody, which catchFire below hands out. So a report is believed
+    while either is so: in the coals now, or measured there within three of
+    the burn's beats (the same time a fire is let go without a report, which
+    covers the client's report coming a beat after the step out of the
+    coals), or inside a catch the server gave them. Any other report is not
+    a fire, and changes nothing: no warmth, no burn timed on the body, and
+    nobody caught from it. The refusal is logged once a minute a person.
+  */
+  var caughtUntil = {};      // actorId -> when the last catch the server gave runs out
+  var burnRefusedSaid = {};  // actorId -> when a refused report was last logged
+
+  function burnShown(actorId) {
+    var now = Date.now();
+    if (fireHere(actorId).coals) { return true; }
+    if (now - (coalsAt[actorId] || 0) <= NEEDS.burn.every * 3) { return true; }
+    return (caughtUntil[actorId] || 0) >= now;
+  }
+
+  /* A /burn line from the client: answers whether it was taken. */
+  function reportBurning(actorId, on) {
+    if (!on) { setBurning(actorId, false); return true; }
+    if (!burnShown(actorId)) {
+      var now = Date.now();
+      if (now - (burnRefusedSaid[actorId] || 0) >= 60000) {
+        burnRefusedSaid[actorId] = now;
+        nlog('a /burn 1 from', Number(actorId).toString(16),
+             'is not a fire the server can see: no flame\'s coals where it has them and no catch, so it is not taken');
+      }
+      return false;
+    }
+    setBurning(actorId, true);
+    return true;
+  }
+
+  /** Mark somebody burning or not, once the server has decided they are. */
   function setBurning(actorId, on) {
     var identity = on ? burnIdentity(actorId) : '';
     if (on && identity) {
@@ -59956,6 +60165,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /** Tell one person's client to catch fire for a while. */
   function catchFire(actorId, ms, why, from) {
     if (from) { burnCaught[actorId] = { from: from, at: Date.now() }; }
+    // The catch is the server's own, so the reports it brings are believed
+    // until it runs out, with one beat for the last of them to arrive.
+    caughtUntil[actorId] = Math.max(caughtUntil[actorId] || 0,
+                                    Date.now() + (Number(ms) || NEEDS.burn.catches) + NEEDS.burn.every);
     try {
       mp.set(actorId, BURN_PROPERTY, {
         ms: Number(ms) || NEEDS.burn.catches,
@@ -60158,7 +60371,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     textView: textView,
     ate: ate, resting: resting, worked: worked, bard: bard,
     place: place, tooTiredToCraft: tooTiredToCraft, craftRefusal: craftRefusal,
-    setBurning: setBurning, catchFire: catchFire, clearBurning: clearBurning,
+    setBurning: setBurning, reportBurning: reportBurning, burnShown: burnShown,
+    fireHere: fireHere, catchFire: catchFire, clearBurning: clearBurning,
     fresh: fresh, clamp: clamp,
     // The bard the server sees playing (#1631).
     playing: playing, bardSeen: bardSeen,
