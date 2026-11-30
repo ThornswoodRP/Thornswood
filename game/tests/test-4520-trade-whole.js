@@ -136,7 +136,7 @@ function tradeWorld(company) {
   const sayThrows = {};
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',
-    require('../../tests/fixtures/ordinary-quest-items') + TRADE)(
+    require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + TRADE)(
     require, g, mp, { log: function (s) { logged.push(String(s)); } }, function () { return 1; }, function () { },
     function (n, f) { return f; },
     function (id, line) {

@@ -106,7 +106,7 @@
   const UI_URL = (function () {
     try {
       var root = process.cwd().replace(/\\/g, '/').replace(/\/+$/, '');
-      return encodeURI('file:///' + root + '/' + UI_PATH);
+      return encodeURI('file:///' + root + '/' + UI_PATH).replace(/#/g, '%23').replace(/\?/g, '%3F');
     } catch (e) {
       return 'file:///' + UI_PATH;
     }
@@ -821,6 +821,22 @@
   const INTRO_FILE = 'Data/Platform/thornswood-intro.txt';
   const chooseAtMenu = !!((client.gameData || {}).chooseAtMenu);
   let menuPhase = 0;
+  /*
+    Every move of menuPhase goes through here, so skymp5-client knows when the
+    choice is held (#4616). Its BrowserService hid the page for the main menu,
+    where the choice is, again when the HUD closed on the way back to it, and
+    took the mouse off it on Escape and F6; this block used to put it back
+    four times a second. Now BrowserService reads __thornswoodChoiceHeld on
+    the shared globalThis and leaves the page alone while it is true: from
+    the start, and from a session ended back to the menu (backToChoice), until
+    a pick goes in or the world is up (9). Set before the choice is shown, so
+    the main menu that opens behind a session ended is already covered.
+  */
+  function setMenuPhase(p) {
+    menuPhase = p;
+    globalThis.__thornswoodChoiceHeld = chooseAtMenu && p !== 9;
+  }
+  setMenuPhase(0);
   let menuAt = 0;
   const loadedAt = Date.now();
   // The scroll setting as it stood when this start began, read once below.
@@ -1106,7 +1122,7 @@
     if (menuPhase === 0) {
       // 100 ms, was 600 (Djinn, 25 September: the still before the loop was up too long).
       if (now - loadedAt < 100) { return; }
-      if (!menuAgain && chosenOnDisk()) { menuPhase = 9; log('menu: a choice is already on disk for this session'); return; }
+      if (!menuAgain && chosenOnDisk()) { setMenuPhase(9); log('menu: a choice is already on disk for this session'); return; }
       // Read once, here, because menuWatch below needs it on every tick and
       // the page is not always the one that told us (menuWhere only reads it
       // when the page came up without the choice already drawn).
@@ -1116,10 +1132,10 @@
         sp.browser.setFocused(true);
       } catch (e) {
         log('menu: no browser backend:', e);
-        menuPhase = 9;
+        setMenuPhase(9);
         return;
       }
-      menuPhase = 1; menuAt = now; menuAsked = 0;
+      setMenuPhase(1); menuAt = now; menuAsked = 0;
       log('menu: showing the page and asking where it is');
       return;
     }
@@ -1136,7 +1152,7 @@
       if (now - menuAt > 5000 && !menuLoaded) {
         menuLoaded = true;
         log('menu: the page did not answer in five seconds, loading ours');
-        try { sp.browser.loadUrl(UI_URL); } catch (e) { }
+        try { sp.browser.loadUrl(UI_URL); sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { }
         menuAt = now;
       }
       return;
@@ -1162,32 +1178,8 @@
           menuReloads++;
           log('menu: the page went silent for six seconds, loading it again (' + menuReloads + ' of 3)');
           try { sp.browser.loadUrl(UI_URL); sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { }
-          menuPhase = 1; menuAt = now; menuAsked = 0; menuBeatAt = 0; menuLoaded = true;
+          setMenuPhase(1); menuAt = now; menuAsked = 0; menuBeatAt = 0; menuLoaded = true;
           return;
-        }
-      }
-
-      /*
-        Held up and held focused, four times a second, until the choice is
-        made. skymp5-client's BrowserService hides the browser for every
-        menu it calls bad, the main menu among them, and shows it again
-        only when none is open, which at the main menu is never; and its
-        Escape handler and login path both drop focus.
-      */
-      if (now - menuAt > 250) {
-        menuAt = now;
-        let vis = true, foc = true;
-        try { vis = !!sp.browser.isVisible(); } catch (e) { }
-        try { foc = !!sp.browser.isFocused(); } catch (e) { }
-        if (!vis) {
-          // NirnLab hiding also drops its real focus, while SkyrimPlatform's
-          // getter still reports the requested focus. Restore both together.
-          try { sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { }
-          if (!menuHidTold) { menuHidTold = true; log('menu: something hid the browser while the choice was up; shown again'); }
-        }
-        if (!foc) {
-          try { sp.browser.setFocused(true); } catch (e) { }
-          if (!menuBlurTold) { menuBlurTold = true; log('menu: something took the mouse off the page while the choice was up; taken back'); }
         }
       }
     }
@@ -1208,12 +1200,13 @@
       if (!menuLoaded) {
         menuLoaded = true;
         log('menu: the browser is on', href, 'and not our page; loading ours');
-        try { sp.browser.loadUrl(UI_URL); } catch (e) { }
+        try { sp.browser.loadUrl(UI_URL); sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { }
       }
       return;
     }
     if (has === 'select') {
-      menuPhase = 2; menuAt = Date.now(); menuBeatAt = Date.now();
+      try { sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { log('menu: could not show the browser:', e); }
+      setMenuPhase(2); menuAt = Date.now(); menuBeatAt = Date.now();
       log('menu: the page is ours and the choice is up');
       return;
     }
@@ -1228,7 +1221,7 @@
         log('menu: no character list on disk and no profile in the settings; the client will wait and then say so');
       }
       try { sp.browser.setFocused(false); } catch (e) { }
-      menuPhase = 9;
+      setMenuPhase(9);
       return;
     }
     try { if (readText(INTRO_FILE).trim() === 'off') { list.intro = false; } } catch (e) { }
@@ -1255,11 +1248,10 @@
     list.front = true;
     if (has !== 'list' || menuAgain) { T.js('window.THORNSWOOD_SELECT=' + JSON.stringify(list) + ';'); }
     inject('thornswood-select.js');
-    menuPhase = 2; menuAt = Date.now(); menuBeatAt = Date.now();
+    try { sp.browser.setVisible(true); sp.browser.setFocused(true); } catch (e) { log('menu: could not show the browser:', e); }
+    setMenuPhase(2); menuAt = Date.now(); menuBeatAt = Date.now();
     log('menu: the page is ours without the choice; put it in,', list.characters.length, 'character(s) listed');
   }
-  let menuHidTold = false;
-  let menuBlurTold = false;
   let menuBeatAt = 0;
   let menuReloads = 0;
   let menuGaveUp = false;
@@ -1272,7 +1264,7 @@
     } catch (e) {
       log('menu: could not write the choice for the launcher:', e);
     }
-    menuPhase = 9;
+    setMenuPhase(9);
     T.claimFocus('select', false);
     try { sp.browser.setFocused(false); } catch (e) { }
     // The page repeats its pick every two seconds until this says it heard,
@@ -1730,7 +1722,7 @@
          'for(var i=0;i<ids.length;i++){var n=document.getElementById(ids[i]);if(n&&n.parentNode){n.parentNode.removeChild(n);}}' +
          'window.thornswoodSelect=undefined;window.THORNSWOOD_SELECT=undefined;}catch(e){}');
     menuAgain = again;
-    menuPhase = 0; menuAt = Date.now(); menuAsked = 0; menuLoaded = false;
+    setMenuPhase(0); menuAt = Date.now(); menuAsked = 0; menuLoaded = false;
     menuBeatAt = 0; menuReloads = 0; menuGaveUp = false; menuChosenId = 0;
     relogAt = 0;
   }
@@ -9031,6 +9023,19 @@
     block), and when the page closes it: Step back, Escape, or the server
     after a ride that went. The driver is kept as his local form id, never
     as a form, and asked for in the frame it is used.
+
+    IN THE UPDATE FRAME, NEVER IN THE MESSAGE (#4581). 'ride:wants' is a
+    browserMessage, which Skyrim Platform hands over as a tick task with no
+    Papyrus VM, so a game call there throws "can't be called in this
+    context". The reach check made two (Game.getPlayer, Game.getFormEx), its
+    catch read the throw as out of reach, and the panel was dropped on every
+    press: the box's session logs from 27 to 29 November say "the ride panel
+    is not opened: driver 250bbf6d is out of reach (unreadable: Error:
+    'Game.getFormEx' can't be called in this context)" after each "the server
+    sent the ride panel", while the server had measured him 43 to 197 apart.
+    So the message only marks the panel waiting, and the update handler
+    below, where game calls work, opens it once he is in reach and no menu
+    is up, or says why not.
   */
   const RIDE_REACH = 400;
   let rideDriver = 0;
@@ -9050,19 +9055,19 @@
     } catch (err) { return false; }
   }
 
-  // except: the menu that is closing right now, which is not in the way.
+  // Called from the update frame only (see IN THE UPDATE FRAME above).
   // What the panel waited on is said once a wait (#4581): no press on a
   // driver from 15 to 27 November opened it, and the log said nothing after
   // "asked the server where driver ... goes".
   let rideWaitSaid = '';
-  function rideOpenIfFree(except) {
+  function rideOpenIfFree() {
     if (rideState !== 'waiting') { return; }
     if (!rideInReach()) {
       rideState = '';
       say('the ride panel is not opened: driver ' + (rideDriver >>> 0).toString(16) + ' is out of reach (' + rideApart() + ')');
       return;
     }
-    const busy = busyMenuOpenNow(except);
+    const busy = busyMenuOpenNow('');
     if (busy) {
       if (rideWaitSaid !== busy) { rideWaitSaid = busy; say('the ride panel waits for the ' + busy + ' to close'); }
       return;
@@ -9152,12 +9157,9 @@
     T.js('try{window.thornswoodRide&&window.thornswoodRide.close();}catch(e){}');
   }));
 
-  sp.on('menuClose', guard('ride panel opens', (e) => {
-    rideOpenIfFree(e && e.name ? e.name : '');
-  }));
-
   sp.on('update', guard('ride distance', () => {
     if (!rideState) { return; }
+    if (rideState === 'waiting') { rideOpenIfFree(); return; }
     const now = Date.now();
     if (now - rideWatchAt < 250) { return; }
     rideWatchAt = now;
@@ -9485,7 +9487,7 @@
     log('back in the world as profile', PROFILE, Math.round((now - loadedOutOfWorld) / 1000) + 's after it loaded');
     loadedOutOfWorld = 0;
     if (choiceUp()) { menuGone(); }
-    menuPhase = 9;
+    setMenuPhase(9);
     return true;
   }
 
@@ -9523,7 +9525,7 @@
       // not the same moment and is not a moment this file can be sure of.
       // A choice still up here was never made: see menuGone.
       if (choiceUp()) { menuGone(); }
-      menuPhase = 9;
+      setMenuPhase(9);
       phase = 1; at = now;
       try {
         sp.browser.loadUrl(UI_URL);
@@ -10417,7 +10419,7 @@
     // The ride panel (#1635): see THE RIDE PANEL WAITS above.
     if (what === 'ride:wants') {
       say('the server sent the ride panel for driver ' + (rideDriver >>> 0).toString(16));
-      rideState = 'waiting'; rideOpenIfFree(''); return;
+      rideState = 'waiting'; return;
     }
     if (what === 'ride:opened') { rideState = 'up'; T.claimFocus('ride', true); return; }
     if (what === 'ride:closed') {

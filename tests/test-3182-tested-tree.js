@@ -406,6 +406,7 @@ async function ask(o, tree) { const g = github(o); return T.find({ tree: tree ||
   // only where named here, each with why it is not a check of a build.
   const ALLOWED = {
     'tests/test-5181-promote-main.ps1': 'reads promote-main.yml\'s text for the run id its Deployment names; promote-main.yml is started by hand on main and is no check of a build (#5181)',
+    'tests/test-7548-promote-on-dev.ps1': 'sets GITHUB_EVENT_PATH for promote-on-dev.yml\'s step, run in a scratch process over a stand-in gh; promote-on-dev.yml runs after the box runs a Dev release and is no check of a build (#7548)',
     'scripts/dev/Run-Gate.ps1': 'the gate step: the event chooses only how much of the gate runs (#3114), and a build that ran less than all of it keeps no note, held above',
     'tests/test-3114-run-gate.ps1': 'sets those names for Run-Gate.ps1 in scratch processes, to hold what it does on each event',
     'scripts/release/Sign-OnRunner.ps1': 'signs in the release workflows only, never in a check of a build: it reads the ref to refuse signing on any branch but main (#3930)',

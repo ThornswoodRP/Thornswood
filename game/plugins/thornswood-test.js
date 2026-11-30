@@ -139,11 +139,15 @@ let crosshairBed = '';     // the bed under the crosshair now, or ''
 let crosshairDriver = '';  // the carriage or ferry driver under it, or ''
 let faceAsked = '';        // what a face step wants stood before
 let faceRef = '';          // the reference it names, "<id>:<plugin>", for a driver
+let faceOther = false;     // "other": pass over what an earlier face step stood before
+const facedIds = [];       // every reference a face step has stood before, by form id
 let faceDone = null;       // { ok, note } once the update has done it
 let faceTry = null;        // the bed and the spots beside it still to try
 let cellName = '';         // the name of the cell the character is in
 let gearAsk = null;        // an equip or sheathe step's work for update
 let gearDone = null;       // { ok, note } once update has done it
+let stacksAsk = null;      // a stacks step's forms, for update to read
+let stacksDone = null;     // { ok, note } once update has read them
 const moves = [];          // { t, z, sprint, drawn } a frame, for watch steps
 function isBed(ref) {
   const T = globalThis.Thornswood;
@@ -193,7 +197,18 @@ const FACE_KINDS = {
   seat: { types: [40], is: isSeat, standOnRef: true, aim: function (h) { return Math.min(60, h * 0.6); } },
   bed: { types: [40], is: function (r) { return isBed(r); }, standOnRef: true, aim: function (h) { return Math.min(60, h * 0.6); } },
   door: { types: [29], is: function () { return true; }, standOnRef: false, aim: function () { return 100; } },
-  vein: { types: [40, 24], is: function (r) { const b = r.getBaseObject(); return !!b && /vein/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } }
+  vein: { types: [40, 24], is: function (r) { const b = r.getBaseObject(); return !!b && /vein/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } },
+  // A smith's forge is furniture named for it; the run turns to one to open
+  // its recipes for the news pictures.
+  forge: { types: [40], is: function (r) { const b = r.getBaseObject(); return !!b && /forge/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } },
+  // A notice board is the server's own reference of the content plugin's
+  // board (BOARD_BASE_DESC in the gamemode), stood in the open where it may
+  // be in the cell beside the character's, so it is looked for around the
+  // character rather than in its cell.
+  board: { find: function (pc) {
+    const base = sp.Game.getFormFromFile(0x593b, 'Thornswood-Content.esp');
+    return base ? sp.Game.findClosestReferenceOfTypeFromRef(base, pc, 4000) : null;
+  }, standOnRef: false, aim: function (h) { return h * 0.5; } }
 };
 function faceStart(what) {
   const kind = FACE_KINDS[what];
@@ -215,18 +230,30 @@ function faceStart(what) {
   }
   const px = pc.getPositionX(), py = pc.getPositionY(), pz = pc.getPositionZ();
   let best = null, bestD = Infinity, beds = 0, n = 0;
-  kind.types.forEach(function (type) {
+  if (kind.find) {
+    const ref = kind.find(pc);
+    n = ref ? 1 : 0;
+    if (ref && !(faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0)) {
+      beds = 1; best = ref;
+      bestD = Math.hypot(ref.getPositionX() - px, ref.getPositionY() - py, (ref.getPositionZ() - pz) * 2);
+    }
+  }
+  (kind.types || []).forEach(function (type) {
     const count = cell.getNumRefs(type);
     n += count;
     for (let i = 0; i < count; i++) {
       const ref = cell.getNthRef(i, type);
       if (!ref || !kind.is(ref)) { continue; }
+      // A seam the first spell of mining emptied is still a seam, so the
+      // second spell asks for another one (#4549).
+      if (faceOther && facedIds.indexOf(ref.getFormID() >>> 0) >= 0) { continue; }
       beds++;
       const d = Math.hypot(ref.getPositionX() - px, ref.getPositionY() - py, (ref.getPositionZ() - pz) * 2);
       if (d < bestD) { bestD = d; best = ref; }
     }
   });
-  if (!best) { return { ok: false, note: 'no ' + what + ' among the ' + n + (what === 'bed' ? ' furniture' : ' references looked at') + ' in this cell' }; }
+  if (!best) { return { ok: false, note: 'no ' + what + (faceOther ? ' not stood before already' : '') + ' among the ' + n + (what === 'bed' ? ' furniture' : ' references looked at') + (kind.find ? ' within 4000 units' : ' in this cell') }; }
+  facedIds.push(best.getFormID() >>> 0);
   const bx = best.getPositionX(), by = best.getPositionY(), bz = best.getPositionZ();
   const h = best.getAngleZ() * Math.PI / 180;
   // The bed's own axes on the ground: y is where its heading points
@@ -258,12 +285,14 @@ function faceStep() {
       faceTry = null;
       return { ok: true, note: 'before ' + f.what + ' ' + f.name + ' from its ' + f.spots[f.k].side + ', ' + f.beds + ' ' + f.what + '(s) in the cell, it was ' + f.off + ' units off' + (f.missed.length ? '; not from ' + f.missed.join(', ') : '') };
     }
-    f.missed.push(f.spots[f.k].side + ' (' + (on || 'nothing') + ' under the crosshair)');
+    let stood = '';
+    try { const p = sp.Game.getPlayer(); stood = ', stood at ' + Math.round(p.getPositionX()) + ',' + Math.round(p.getPositionY()) + ',' + Math.round(p.getPositionZ()) + ' for ' + Math.round(f.spots[f.k].x) + ',' + Math.round(f.spots[f.k].y) + ',' + Math.round(f.bz); } catch (e) { stood = ''; }
+    f.missed.push(f.spots[f.k].side + ' (' + (on || 'nothing') + ' under the crosshair' + stood + ')');
   }
   f.k++;
   if (f.k >= f.spots.length) {
     faceTry = null;
-    return { ok: false, note: f.what + ' ' + f.name + ' was under the crosshair from none of its sides: ' + f.missed.join(', ') };
+    return { ok: false, note: f.what + ' ' + f.name + ' at ' + Math.round(f.bx) + ',' + Math.round(f.by) + ', ' + f.off + ' units off, was under the crosshair from none of its sides: ' + f.missed.join(', ') };
   }
   const pc = sp.Game.getPlayer(), s = f.spots[f.k];
   pc.setPosition(s.x, s.y, f.bz);
@@ -321,6 +350,12 @@ function gearStep(pc, g, now) {
   }
   const form = sp.Game.getFormEx(parseInt(String(g.form), 16));
   if (!form) { return { ok: false, note: 'no form ' + g.form + ' in this load order' }; }
+  // A real unequip, so the game sends its unequip event: what #4549's "after
+  // mining" lines wait for, after the next equip.
+  if (g.do === 'unequip') {
+    if (!g.asked) { g.asked = now; pc.unequipItem(form, false, true); return null; }
+    return pc.isEquipped(form) ? null : { ok: true, note: 'unequipped ' + g.form + ' after ' + (now - g.asked) + ' ms' };
+  }
   if (!g.equippedAt) {
     if (pc.getItemCount(form) < 1) {
       if (g.give && !g.gave) {
@@ -338,6 +373,72 @@ function gearStep(pc, g, now) {
   if (!g.drawAt) { if (now - g.equippedAt < 500) { return null; } g.drawAt = now; pc.drawWeapon(); return null; }
   return pc.isWeaponDrawn() ? { ok: true, note: 'equipped ' + g.form + (g.gave ? ', given by ' + g.give : '') + ', drawn after ' + (now - g.drawAt) + ' ms' } : null;
 }
+// What the game holds for each named form, as its container changes list it
+// (#7169): the entry's count and each extra list's Count and display name.
+// Two count-1 lists with their own names, or one list of Count 2 with one
+// name, is what tells where keys and deeds of two properties fold into one
+// row.
+//
+// "add" first gives the pack items the game alone makes, with
+// TESModPlatform.addItemEx as the client does, each { form, count, name }, and
+// reads two updates later: what the game folds is what it does with two adds
+// of one record that differ only in their name. The server takes test items
+// back on its next pass, which is fine once the read is written.
+function formOf(desc) {
+  const m = /^([0-9a-f]{1,6}):(\S+\.es[mpl])$/i.exec(String(desc || ''));
+  return m ? { form: sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]) } : null;
+}
+function readStacks(pc, s, now) {
+  const adds = Array.isArray(s.add) ? s.add : [];
+  if (adds.length && !s.addedAt) {
+    for (let i = 0; i < adds.length; i++) {
+      const a = adds[i] || {};
+      const f = formOf(a.form);
+      if (!f) { return { ok: false, note: 'a stacks step names its forms as <id>:<plugin>, not ' + JSON.stringify(a.form) }; }
+      if (!f.form) { return { ok: false, note: 'no ' + a.form + ' in this load order to add' }; }
+      try {
+        sp.TESModPlatform.addItemEx(pc, f.form, Math.max(1, Math.floor(Number(a.count) || 1)), 1, null, 0, false, 0,
+          a.name ? String(a.name) : '', 0, null, 0);
+      } catch (e) { return { ok: false, note: 'addItemEx threw for ' + a.form + ': ' + e }; }
+    }
+    s.addedAt = now; s.updates = 0;
+    return null;
+  }
+  if (adds.length && ++s.updates < 2) { return null; }
+  const out = [];
+  const forms = Array.isArray(s.forms) ? s.forms : [];
+  let changes = [];
+  try { changes = sp.getExtraContainerChanges(pc.getFormID()) || []; } catch (e) { return { ok: false, note: 'getExtraContainerChanges threw: ' + e }; }
+  for (let i = 0; i < forms.length; i++) {
+    const m = /^([0-9a-f]{1,6}):(\S+\.es[mpl])$/i.exec(String(forms[i] || ''));
+    if (!m) { return { ok: false, note: 'a stacks step names its forms as <id>:<plugin>, not ' + JSON.stringify(forms[i]) }; }
+    const form = sp.Game.getFormFromFile(parseInt(m[1], 16), m[2]);
+    if (!form) { out.push({ form: forms[i], missing: true }); continue; }
+    const id = form.getFormID() >>> 0;
+    const entries = changes.filter(function (c) { return c && (c.baseId >>> 0) === id; }).map(function (c) {
+      return {
+        count: Number(c.count) || 0,
+        lists: (c.extendDataList || []).map(function (l) {
+          const o = { count: null, name: null, types: [] };
+          (l || []).forEach(function (x) {
+            if (!x) { return; }
+            o.types.push(String(x.type));
+            if (x.type === 'Count') { o.count = Number(x.count); }
+            if (x.type === 'TextDisplayData') { o.name = String(x.name || ''); }
+          });
+          return o;
+        })
+      };
+    });
+    out.push({ form: forms[i], id: id.toString(16), held: pc.getItemCount(form), entries: entries });
+  }
+  write({ t: 'stacks', label: String(s.label || ''), added: adds, forms: out });
+  return { ok: true, note: out.map(function (f) {
+    return f.missing ? f.form + ' not in this load order' :
+      f.form + ' held ' + f.held + ' in ' + f.entries.length + ' entr' + (f.entries.length === 1 ? 'y' : 'ies') + ' with ' +
+      f.entries.reduce(function (n, e) { return n + e.lists.length; }, 0) + ' extra list(s)';
+  }).join('; ') };
+}
 let lastUpdateAt = 0;
 const updateTimes = [];
 function updatesSince(t) {
@@ -351,7 +452,11 @@ sp.on('update', function () {
   if (updateTimes.length > 2000) { updateTimes.splice(0, updateTimes.length - 2000); }
   let cell = null;
   try { const pc = sp.Game.getPlayer(); cell = pc ? pc.getParentCell() : null; } catch (e) { cell = null; }
-  inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'];
+  // The world is drawn only once the Fader Menu has closed too: it opens
+  // with the loading screen and closes about 2 s after it (29 Nov, Dev: the
+  // shots taken between were black, the crosshair found no door, and E on
+  // a door did nothing).
+  inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'] && !openMenus['Fader Menu'];
   try { cellName = cell ? String(cell.getName() || '') : ''; } catch (e) { cellName = ''; log('could not read the cell name:', e); }
   crosshairBed = '';
   crosshairSeat = '';
@@ -384,6 +489,7 @@ sp.on('update', function () {
       moves.push({ t: lastUpdateAt, z: pc.getPositionZ(), sprint: !!pc.isSprinting(), drawn: !!pc.isWeaponDrawn() });
       if (moves.length > 2000) { moves.splice(0, moves.length - 2000); }
       if (gearAsk && !gearDone) { gearDone = gearStep(pc, gearAsk, lastUpdateAt); }
+      if (stacksAsk && !stacksDone) { stacksDone = readStacks(pc, stacksAsk, lastUpdateAt); }
     }
   } catch (e) { if (gearAsk && !gearDone) { gearDone = { ok: false, note: 'threw: ' + e }; } else { log('could not read how the character moves:', e); } }
 });
@@ -676,6 +782,8 @@ function failTask() {
   seatPress = null; seatExitPress = null; seatHold = null; confirmedSeatEntry = null;
   gearAsk = null;
   gearDone = null;
+  stacksAsk = null;
+  stacksDone = null;
 }
 function tasksNote() {
   return failedTasks.length ? 'test task(s) failed: ' + failedTasks.map(function (t) { return '#' + t; }).join(', ') : '';
@@ -846,7 +954,19 @@ sp.on('tick', function () {
       }
       return;
     }
+    case 'stacks': {
+      if (!stacksAsk) { stacksAsk = Object.assign({}, s); stacksDone = null; return; }
+      if (stacksDone) {
+        const done = stacksDone;
+        stacksAsk = null; stacksDone = null;
+        if (done.ok) { pass(done.note); } else { fail(done.note); }
+        return;
+      }
+      if (late) { stacksAsk = null; fail('no update came in ' + limit + ' ms to read the pack'); }
+      return;
+    }
     case 'equip':
+    case 'unequip':
     case 'sheathe': {
       if (!gearAsk) { gearAsk = Object.assign({}, s); gearDone = null; return; }
       if (gearDone) {
@@ -857,6 +977,7 @@ sp.on('tick', function () {
       }
       if (late) {
         const why = s.do === 'sheathe' ? 'the weapon was still out after ' + limit + ' ms' :
+          s.do === 'unequip' ? (gearAsk.asked ? s.form + ' was still equipped after ' + limit + ' ms' : 'no update came in ' + limit + ' ms to unequip ' + s.form) :
           gearAsk.equippedAt ? 'the weapon was not drawn in ' + limit + ' ms' :
           gearAsk.gave ? 'no ' + s.form + ' reached the pack in ' + limit + ' ms after ' + s.give : 'no ' + s.form + ' in the pack';
         gearAsk = null; gearDone = null;
@@ -886,7 +1007,7 @@ sp.on('tick', function () {
       return;
     }
     case 'face': {
-      if (!faceAsked) { faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceDone = null; return; }
+      if (!faceAsked) { faceAsked = String(s.what || ''); faceRef = String(s.ref || ''); faceOther = s.other === true; faceDone = null; return; }
       if (faceDone) {
         const done = faceDone;
         faceAsked = ''; faceDone = null;
