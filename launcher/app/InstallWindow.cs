@@ -973,6 +973,9 @@ namespace Thornswood
             string profile = Path.Combine(choice.Root, "Profile");
             string log = Path.Combine(profile, "setup-log.txt");
             string why = null;
+            // True once this run's own log is open: only then may a stop name
+            // it (InstallLog.Where, #4746).
+            bool written = false;
             try
             {
                 Directory.CreateDirectory(profile);
@@ -983,7 +986,10 @@ namespace Thornswood
                 // behind it was in no log at all (#4711). Its own file, from
                 // the moment Profile is there.
                 Paths.LogFile = Paths.LogFileFor(choice.Root);
-                lock (logLock) logFile = new StreamWriter(log, false, new UTF8Encoding(false)) { AutoFlush = true };
+                // The last run's log is kept beside this one, so a run after a
+                // stop never writes over what staff were asked for (#4746).
+                lock (logLock) logFile = InstallLog.Open(profile);
+                written = true;
                 Log("Thornswood Setup, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture));
                 Log("Install to " + choice.Root + (choice.MakeOwnGame ? ", Thornswood's own Skyrim folder on" : "") +
                     (choice.VortexGame.Length > 0 ? ", Vortex's folder " + choice.VortexGame : "") + ", from " + choice.Package);
@@ -1045,9 +1051,7 @@ namespace Thornswood
             {
                 finished = true;
                 bar.IsVisible = false;
-                txtBody.Text = why + "\n\nEverything it said is below, and saved in " + log +
-                               ", and what Windows said behind it is in " + Paths.LogFileFor(choice.Root) +
-                               ". Send staff a screenshot of this window, or those files, in the Discord.";
+                txtBody.Text = why + "\n\n" + InstallLog.Where(log, written, Paths.LogFileFor(choice.Root));
                 txtStat.Text = "";
                 btnClose.IsEnabled = true;
                 btnClose.Content = "Close";
