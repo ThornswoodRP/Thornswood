@@ -305,7 +305,8 @@ function get(port, where) {
     });
     srv.stdout.on('data', (d) => { out += d; });
     srv.stderr.on('data', (d) => { out += d; });
-    for (let i = 0; i < 200 && !siteFiles.saidPort(out) && srv.exitCode === null; i++) await new Promise((ok) => setTimeout(ok, 50));
+    // No clock of its own: the harness clock stops a copy that never speaks (#5882).
+    await siteFiles.listening(srv).catch(() => {});
     yes('a copy of the site starts', siteFiles.saidPort(out) > 0, out);
     port = siteFiles.saidPort(out);
     const body = (t) => ((/<div class="wrap" id="pagebody">([\s\S]*?)<\/div><\/div>/.exec(t) || [])[1] || '');

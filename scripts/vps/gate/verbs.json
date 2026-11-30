@@ -29,6 +29,7 @@
     "Get-Logs": {
       "script": "scripts/vps/Get-Logs.ps1",
       "reads": [
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 15,
@@ -93,6 +94,7 @@
         "scripts/release/Feed-Store.ps1",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -518,6 +520,7 @@
       "script": "scripts/vps/Check-LiveGamemode.ps1",
       "reads": [
         "scripts/deploy/GamemodeId.ps1",
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 10,
@@ -690,6 +693,7 @@
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-EngineArtifact.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -770,6 +774,7 @@
         "scripts/release/CollectionRevision.ps1",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -866,6 +871,7 @@
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-EngineArtifact.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1025,6 +1031,7 @@
         "scripts/release/CollectionRevision.ps1",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1066,6 +1073,7 @@
         "scripts/dev/Build-DoorTable.py",
         "scripts/dev/Build-WoodworkingBenches.py",
         "scripts/dev/List-ArmourMaterials.py",
+        "scripts/dev/List-CellFlags.py",
         "scripts/dev/List-CellRefs.py",
         "scripts/dev/List-KillMoveIdles.py",
         "scripts/dev/List-ModelNodes.py",
@@ -1098,7 +1106,7 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(ArmourMaterials|CellRefs|KillMoveIdles|ModelNodes|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|CellFlags|CellRefs|KillMoveIdles|ModelNodes|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
         "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
         "Server": "^(dev|main)$"
@@ -1162,6 +1170,7 @@
         "scripts/release/Get-EngineArtifact.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/Go.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1277,6 +1286,7 @@
         "scripts/release/Get-EngineArtifact.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/Go.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1524,6 +1534,7 @@
     "Check-Roster": {
       "script": "scripts/ops/Check-Roster.ps1",
       "reads": [
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 5,
@@ -1534,6 +1545,7 @@
     "Chargen-Log": {
       "script": "scripts/ops/Chargen-Log.ps1",
       "reads": [
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 5,

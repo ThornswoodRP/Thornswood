@@ -347,7 +347,7 @@ namespace Thornswood
             // line says and its Install button refuses by, so this never stops
             // what the window let through (#4681). An unreadable drive stops
             // here with its reason, since this is about to write to it.
-            List<InstallPlace.Room> rooms = InstallPlace.Rooms(InstallPlace.DriveOf(Root), InstallPlace.DriveOf(steamGame), !ownFirst && !madeOwn);
+            List<InstallPlace.Room> rooms = InstallPlace.Rooms(InstallPlace.DriveOf(Root), InstallPlace.DriveOf(steamGame), !ownFirst && !madeOwn, InstallPlace.Leftover(Root));
             Func<string, long> freeOn = d => new DriveInfo(d).AvailableFreeSpace;
             Say("  Installing to " + Root);
             foreach (InstallPlace.Room r in rooms)

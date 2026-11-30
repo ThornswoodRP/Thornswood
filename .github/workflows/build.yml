@@ -845,6 +845,14 @@ jobs:
           & python tests/test-4650-armour-materials.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the cell flag reader
+        shell: pwsh
+        run: |
+          # Issue #6712: scripts/dev/List-CellFlags.py, which names the cells
+          # whose record stops sleeping, read against small plugins it builds.
+          & python tests/test-6712-cell-flags.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Check the model node reader
         shell: pwsh
         run: |

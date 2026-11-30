@@ -30,11 +30,13 @@ What it prints, one JSON object a line:
   {"model": ..., "foundIn": [...], "read": ...}
   {"block": n, "type": ..., "name": ..., "parent": n, "at": [x, y, z],
    "inModel": [x, y, z], "scale": s, "hidden": bool, "particles": bool,
-   "shader": n}                         for every node, shape and light
+   "shader": n, "sphere": [x, y, z, r]}  for every node, shape and light
   {"block": n, "type": ..., "textures": [...]}  for every shader and texture set
 "at" is the block's own translation, "inModel" the same point with every
-parent's turn, scale and move applied (the model's root at 0, 0, 0). Nothing
-is written.
+parent's turn, scale and move applied (the model's root at 0, 0, 0).
+"sphere" is a drawn shape's bounding sphere the same way, its centre and
+radius in the model: how far a flame reaches is read there, not guessed
+(#7483). Nothing is written.
 """
 import argparse
 import io
@@ -61,6 +63,9 @@ SHAPES = {'BSTriShape', 'BSSubIndexTriShape', 'BSMeshLODTriShape', 'BSLODTriShap
           'NiTriShape', 'NiTriStrips', 'NiParticleSystem', 'NiMeshParticleSystem', 'BSStripParticleSystem',
           'NiPointLight', 'NiAmbientLight', 'NiDirectionalLight', 'NiSpotLight'}
 PARTICLES = {'NiParticleSystem', 'NiMeshParticleSystem', 'BSStripParticleSystem'}
+# The shapes that carry their bounding sphere (centre, radius) straight after
+# their NiAVObject part (nif.xml BSTriShape, stream 100).
+SPHERED = {'BSTriShape', 'BSSubIndexTriShape', 'BSMeshLODTriShape', 'BSLODTriShape', 'BSDynamicTriShape'}
 SHADERS = {'BSEffectShaderProperty', 'BSLightingShaderProperty', 'BSShaderTextureSet', 'BSWaterShaderProperty',
            'BSSkyShaderProperty'}
 
@@ -147,7 +152,7 @@ def apply(m, v):
 def nodes(b):
     """One dict a node, shape, light, shader and texture set, in block order."""
     blocks, strings = blocks_of(b)
-    parent, av, rows = {}, {}, []
+    parent, av, rows, sphere = {}, {}, [], {}
     for i, (kind, at, size) in enumerate(blocks):
         if kind in NODES or kind in SHAPES:
             name, flags, t, rot, s, end = av_object(b, at, strings)
@@ -166,6 +171,8 @@ def nodes(b):
                     if 0 <= c < len(blocks):
                         parent[c] = i
             else:
+                if kind in SPHERED:
+                    sphere[i] = struct.unpack_from('<4f', b, end)
                 # The shader a shape draws with: the first reference after its
                 # NiAVObject part that names a shader block.
                 for o in range(end, min(end + 64, at + size - 3)):
@@ -198,7 +205,12 @@ def nodes(b):
         i = row['block']
         if i in av:
             row['parent'] = parent.get(i)
-            row['inModel'] = [round(v, 1) for v in placed(i)[0]]
+            t, rot, s = placed(i)
+            row['inModel'] = [round(v, 1) for v in t]
+            if i in sphere:
+                c = apply(rot, sphere[i][:3])
+                # Where the shape is drawn: its centre and radius in the model.
+                row['sphere'] = [round(t[k] + s * c[k], 1) for k in range(3)] + [round(s * sphere[i][3], 1)]
     return rows
 
 

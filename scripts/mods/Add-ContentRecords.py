@@ -623,6 +623,31 @@ CATCH_PERCH = 0x50154A3
 CATCH_SPADETAIL = 0x50154A4
 CATCH_LONGFIN = 0x50154A5
 
+# WHAT THE POLES AND THE TRAP LOOK LIKE (#7680). Until #7680 all four were
+# stick()s, on the charcoal's mesh, so a fishing pole in the pack and on the
+# ground was a lump of charcoal. Each now wears a mesh of Skyrim's own mesh
+# archive, so still no new art ships, and none is Fishing In Skyrim's (its
+# pole asks for its author's permission, which nobody has) or Creation Club's.
+# Read on the box with scripts/dev/List-ToolRecords.py (List-GameData
+# -Lister ToolRecords, gate runs of 30 November 2026):
+#   meshes\clutter\common\fishingpole.nif  Skyrim - Meshes0.bsa  BSXFlags 0xc2,
+#     one rigid body on the CLUTTER layer, box (-10, -7, -8, 3, 168, 3)
+#   meshes\clutter\basket06.nif   BSXFlags 0xc2, CLUTTER, box (-31, -20, -1, 31, 18, 29)
+#   meshes\clutter\quest\tg06charcoalstick.nif  BSXFlags 0xc2, CLUTTER, box (-2, -2, -8, 2, 2, 8)
+# The pole is Skyrim's single fishing pole, the one its FishingPoleCollection
+# rack (STAT 0xEA65B) holds several of; no record of the five masters wears
+# it on its own. It is made as the charcoal stick is, to be carried, dropped
+# and picked up: Havok on (BSXFlags 0x2) and a body on the clutter layer.
+# Its bounds are its box rounded inward by one, as Skyrim's own records round
+# theirs: the charcoal's (-1, -1, -7, 1, 1, 7) and Basket06's
+# (-30, -19, 0, 30, 17, 28) are their boxes above, each side one in.
+# The trap is a wicker basket, Skyrim.esm's Basket MISC (Basket06, 0x9BAF8),
+# whose own bounds are taken as they are. Worth and weight stay Thornswood's.
+POLE_MODEL = 'Clutter\\Common\\FishingPole.nif'
+POLE_BOUNDS = (-9, -6, -7, 2, 167, 2)
+TRAP_MODEL = 'Clutter\\Basket06.nif'
+TRAP_BOUNDS = (-30, -19, 0, 30, 17, 28)
+
 # The three repair kits and the recipes that make them (#1384). After a gap
 # from the catches, so somebody else adding the next record after 0x50154A5
 # does not land on these.
@@ -2041,10 +2066,10 @@ def thornswood_records(clam, scrap):
         # Never listed (#2487): a key is cut by the server, named, at the forge's lock key.
         cobj(RECIPE_KEY, 'ThornswoodRecipeKey', [(IRON_INGOT, 1)], KEY, FORGE_KEYWORD,
              conditions=(NEVER_TRUE,)),
-        stick(POLE_CRUDE, 'ThornswoodMiscPoleCrude', 'Crude Fishing Pole', 25, 1.0),
-        stick(POLE_FINE, 'ThornswoodMiscPoleFine', 'Fine Fishing Pole', 80, 1.0),
-        stick(POLE_MASTER, 'ThornswoodMiscPoleMaster', 'Master Fishing Pole', 200, 1.0),
-        stick(FISH_TRAP, 'ThornswoodMiscFishTrap', 'Fish Trap', 10, 0.5),
+        misc(POLE_CRUDE, 'ThornswoodMiscPoleCrude', 'Crude Fishing Pole', POLE_MODEL, POLE_BOUNDS, 25, 1.0),
+        misc(POLE_FINE, 'ThornswoodMiscPoleFine', 'Fine Fishing Pole', POLE_MODEL, POLE_BOUNDS, 80, 1.0),
+        misc(POLE_MASTER, 'ThornswoodMiscPoleMaster', 'Master Fishing Pole', POLE_MODEL, POLE_BOUNDS, 200, 1.0),
+        misc(FISH_TRAP, 'ThornswoodMiscFishTrap', 'Fish Trap', TRAP_MODEL, TRAP_BOUNDS, 10, 0.5),
         cobj(RECIPE_POLE_CRUDE, 'ThornswoodRecipePoleCrude',
              [(FIREWOOD, 2), (LEATHER_STRIPS, 1), (TUNDRA_COTTON, 2)], POLE_CRUDE, WOODWORKING_KEYWORD),
         cobj(RECIPE_POLE_FINE, 'ThornswoodRecipePoleFine',

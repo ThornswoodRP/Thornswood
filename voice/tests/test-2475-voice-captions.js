@@ -18,16 +18,18 @@
     3. Who sees it is who could hear it: the same cell, within the reach of
        the speaker's voice mode (7, 30 or 85 metres), and never everybody
        when the speaker has no position. The speaker always sees their own.
-    4. { see: false } stops a person being sent anybody's; a personal text
-       mute stops that speaker's; staff silence stops all of the speaker's.
+    4. { see: false } stops a person being sent anybody's; a personal voice
+       mute or text mute stops that speaker's (#4605); staff silence stops
+       all of the speaker's.
     5. Three at once, then one a second.
     6. Never written to the chat log.
     7. The choices go when the person's last connection closes.
     8. The words are one line of at most 80 characters, with nothing that
        breaks a line or turns the text round.
     9. Every number is a setting staff can change without a release: the
-       tail, the burst, the refill, a reach that is never past the voice
-       reach, and whether a text mute hides captions.
+       tail, the burst, the refill and a reach that is never past the voice
+       reach. Whether a mute hides captions is not: it was decided on 18 Oct
+       (#4605), so the old THORNSWOOD_CAPTION_TEXT_MUTE=off does nothing.
 
   VOICE_SERVER points it at another copy of voice-server.js, which is how it
   was shown to fail on the code before #2475. Writes only to a temp folder,
@@ -56,7 +58,8 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -68,10 +71,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -358,6 +358,19 @@ async function on() {
     await post(svc, '/silenced', { profiles: {} });
     await sleep(1100);
 
+    // A Voice mute hides the words as a Text mute does (#4605, 18 Oct).
+    send(a, { t: 'talk', on: true });
+    yes('ON (Brand turns Aela\'s voice off)', await post(svc, '/voicemute', { by: { 102: [101] } }) === 200);
+    await fresh();
+    yes('ON a personal voice mute hides her captions from Brand',
+        seenBy(await caption(svc, a, 'Brand cannot hear me', ['Aela', 'Dagny']), ['Aela', 'Dagny']));
+    await post(svc, '/voicemute', { by: {} });
+    await sleep(1100);
+    await fresh();
+    yes('ON and once he turns her voice back on he sees them again',
+        seenBy(await caption(svc, a, 'Brand hears me again', ['Aela', 'Brand', 'Dagny']), ['Aela', 'Brand', 'Dagny']));
+    await sleep(1100);
+
     await place(svc, everyone.filter((n) => n !== 'Aela'));
     send(a, { t: 'talk', on: true });
     yes('ON a speaker with no position is seen only by themselves, never by everybody',
@@ -390,12 +403,14 @@ async function settings() {
   const svc = await service('on', {
     THORNSWOOD_CAPTION_REACH: '1000', THORNSWOOD_CAPTION_TAIL_MS: '0',
     THORNSWOOD_CAPTION_BURST: '1', THORNSWOOD_CAPTION_REFILL_MS: '60000',
+    // Read before #4605, when it let a text mute leave captions alone. The
+    // mutes are the 18 Oct decision now, so it must change nothing.
     THORNSWOOD_CAPTION_TEXT_MUTE: 'off'
   });
   try {
     const h = (await svc.health()).captions || {};
-    yes('SET /health says what each setting is',
-        h.reach === 1000 && h.tailMs === 0 && h.burst === 1 && h.refillMs === 60000 && h.textMute === false);
+    yes('SET /health says what each setting is, and no text mute switch',
+        h.reach === 1000 && h.tailMs === 0 && h.burst === 1 && h.refillMs === 60000 && !('textMute' in h));
     const a = await join(svc, 101, 'Aela');
     await join(svc, 102, 'Brand');
     const d = await join(svc, 104, 'Dagny');
@@ -406,12 +421,12 @@ async function settings() {
     send(a, { t: 'talk', on: true });
     await post(svc, '/textmute', { by: { 104: [101] } });
     await sleep(100);
-    yes('SET a reach of 1000 units holds even a yell to 14 m, and a text mute is left to the voice switch: Aela and Dagny, not Brand',
-        seenBy(await caption(svc, a, 'Close by', ['Aela', 'Dagny']), ['Aela', 'Dagny']));
+    yes('SET a reach of 1000 units holds even a yell to 14 m, and a text mute still hides her from Dagny with the old switch off: Aela only',
+        seenBy(await caption(svc, a, 'Close by', ['Aela']), ['Aela']));
     for (const s of svc.socks) { s.caps.length = 0; }
     send(a, { t: 'caption', text: 'Second' });
     await sleep(400);
-    yes('SET a burst of one with a minute to refill: the next goes nowhere', d.caps.length === 0);
+    yes('SET a burst of one with a minute to refill: the next goes nowhere', d.caps.length === 0 && svc.socks.every((s) => s.caps.length === 0));
   } finally { await svc.stop(); }
   const svc2 = await service('on', { THORNSWOOD_CAPTION_TAIL_MS: '0', THORNSWOOD_CAPTION_REACH: '99999' });
   try {
