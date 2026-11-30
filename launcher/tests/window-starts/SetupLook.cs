@@ -45,7 +45,7 @@ namespace Thornswood.Tests
         static void Check(string what, Action run)
         {
             try { run(); Console.WriteLine("PASS  " + what); }
-            catch (Exception e)
+            catch (Exception e) when (!Fatal(e))
             {
                 if (e is TargetInvocationException t && t.InnerException != null) e = t.InnerException;
                 fails++;
@@ -55,6 +55,16 @@ namespace Thornswood.Tests
                 if (why.Length > 1500) why = why.Substring(0, 1500) + "...";
                 Console.WriteLine("FAIL  " + what + " | " + why);
             }
+        }
+
+        /// <summary>
+        /// What no check reports as its own failure: the process cannot go on
+        /// after it, so it ends the run rather than becoming one FAIL line.
+        /// </summary>
+        static bool Fatal(Exception e)
+        {
+            if (e is TargetInvocationException t && t.InnerException != null) e = t.InnerException;
+            return e is OutOfMemoryException || e is StackOverflowException || e is AccessViolationException || e is AppDomainUnloadedException;
         }
 
         public static int Run()
@@ -179,13 +189,13 @@ namespace Thornswood.Tests
             return f.GetValue(w);
         }
 
-        /// <summary>The window as it is once Install is pressed: the log, the bar and the status line.</summary>
+        /// <summary>The window as it is once Install is pressed: its own ShowInstalling (#4754), then the log, the bar and the status line written to.</summary>
         static void Installing(Window w)
         {
-            ((Control)Field(w, "rootBox")).IsVisible = false;
-            ((Control)Field(w, "ownBox")).IsVisible = false;
+            MethodInfo show = winType.GetMethod("ShowInstalling", Any, null, Type.EmptyTypes, null);
+            if (show == null) throw new InvalidOperationException("InstallWindow has no ShowInstalling");
+            show.Invoke(w, null);
             var log = (TextBox)Field(w, "txtLog");
-            log.IsVisible = true;
             log.Text = string.Join("\n", Enumerable.Range(1, 40).Select(i =>
                 "Copying Data\\Thornswood-Content.esp, line " + i + " of what the install says, long enough to wrap at a large text size"));
             var bar = (ProgressBar)Field(w, "bar");
@@ -415,11 +425,38 @@ namespace Thornswood.Tests
                 // Where it is drawn: its whole rectangle through every transform
                 // between it and the box, Fluent's scaled scroll bar thumb
                 // included, not its corner moved and its size unscaled.
-                Matrix? to = c.TransformToVisual(box);
-                if (to == null) continue;
-                Rect r = new Rect(c.Bounds.Size).TransformToAABB(to.Value);
-                if (r.X < -0.5 || r.Right > room.Width + 0.5) off.Add(Name(c) + " runs off the side, " + Fmt(r) + " in " + Fmt(room));
-                if (r.Y < -0.5 || r.Bottom > room.Height + 0.5) off.Add(Name(c) + " runs off the bottom, " + Fmt(r) + " in " + Fmt(room));
+                //
+                // Inside something that clips to its bounds, below the box,
+                // what a render transform moves past the clip is never drawn:
+                // Fluent's indeterminate bar slides its two indicators through
+                // its own track that way (ProgressBarRoot, ClipToBounds), from
+                // well off its left edge. There a visual is held by its place
+                // in the layout inside the clip, without its own render
+                // transform, and the clip is held to the box like the rest.
+                // Only a clip between the two: a scroll viewer's content is
+                // its own box, and above it is what scrolls it.
+                Visual clip = null;
+                if (!ReferenceEquals(c, box))
+                    for (Visual a = c.GetVisualParent(); a != null && !ReferenceEquals(a, box); a = a.GetVisualParent())
+                        if (a.ClipToBounds && !(a is ScrollContentPresenter)) { clip = a; break; }
+                Rect r;
+                Size within;
+                if (clip != null)
+                {
+                    Matrix? up = c.GetVisualParent().TransformToVisual(clip);
+                    if (up == null) continue;
+                    r = c.Bounds.TransformToAABB(up.Value);
+                    within = clip.Bounds.Size;
+                }
+                else
+                {
+                    Matrix? to = c.TransformToVisual(box);
+                    if (to == null) continue;
+                    r = new Rect(c.Bounds.Size).TransformToAABB(to.Value);
+                    within = room;
+                }
+                if (r.X < -0.5 || r.Right > within.Width + 0.5) off.Add(Name(c) + " runs off the side, " + Fmt(r) + " in " + Fmt(within));
+                if (r.Y < -0.5 || r.Bottom > within.Height + 0.5) off.Add(Name(c) + " runs off the bottom, " + Fmt(r) + " in " + Fmt(within));
 
                 if (!(c is ScrollViewer) && !(c is ScrollContentPresenter))
                 {

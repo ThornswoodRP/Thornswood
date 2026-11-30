@@ -97,7 +97,7 @@ $script:lines = New-Object System.Collections.ArrayList
 function ssh {
     $a = @($args | ForEach-Object { [string]$_ })
     [void]$script:lines.Add(($a -join ' '))
-    $m = [regex]::Match($a[-1], '-EncodedCommand (\S+)$')
+    $m = [regex]::Match($a[-1], '-EncodedCommand (\S+)')
     if (-not $m.Success) { throw 'the fake ssh was handed no encoded command' }
     $text = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($m.Groups[1].Value))
     [void]$script:lines.Add($text)

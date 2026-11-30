@@ -164,7 +164,7 @@ Yes ('  every one is behind -NoPush, or in Send-Baseline' + $(if ($loose.Count) 
 Yes '  and Send-Baseline sends nothing under -NoPush' ($sb.Count -eq 1 -and $sb[0].Extent.Text -match 'if \(\$NoPush\) \{ return \}')
 Yes '  and Ship always gives it the working folder' ($shipSrc -match '\$pubArgs = @\{[^\r\n]*ReleaseDir = \$ReleaseDir')
 
-# ---- a repository, a releases clone and two installs, all stand-ins --------------
+# ---- a repository, the feed store and two installs, all stand-ins ---------------
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-ship-dry-' + [Guid]::NewGuid().ToString('N'))
 $repo = Join-Path $T 'Thornswood'
 $appdata = Join-Path $T 'appdata'

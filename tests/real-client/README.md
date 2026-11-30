@@ -110,7 +110,7 @@ first step that fails, after a screenshot named `fail-<step>`.
 | Step | Passes when |
 |---|---|
 | `{"do":"page","js":"<expression>"}` | the expression, run in the game's page every half second, gives true, a number other than 0 or a word. It may click things on the way, as a person would. |
-| `{"do":"wait","for":"world"}` | the character stands in a cell with no loading screen, main menu or Fader Menu up. The Fader Menu closes about 2 s after the loading screen does, and until then the world is not drawn (29 Nov, Dev: shots in that gap were black and the crosshair found nothing). |
+| `{"do":"wait","for":"world"}` | the character stands in a cell with no loading screen, main menu or Fader Menu up. The Fader Menu closes about 2 s after the loading screen does, and until then the world is not drawn (29 Nov, Dev: shots in that gap were black and the crosshair found nothing). The world is read on update, which does not run while a loading screen is up, so the wait takes it only from an update after the last of those menus opened or closed. The cell wait goes by the same. |
 | `{"do":"wait","for":"menu","menu":"InventoryMenu","open":true}` | the menu is open, or the game said it opened since the step before this one began (`"open":false`: closed). A loading screen can open and close between two of the plugin's ticks, which do not come while it is up. |
 | `{"do":"page",...,"skip":2,"skipIf":"placed"}` | as a page step, but when the page answers exactly the `skipIf` word the next 2 steps, which deal with what is not there, are skipped. |
 | `{"do":"wait",...,"skip":8}` | any wait with `skip` passes too when what it waits for does not come in its time, and the next 8 steps, which deal with it, are skipped. For what comes only sometimes, like creation. |
@@ -132,6 +132,8 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"face","what":"board"}` | as a face step, before the nearest notice board within 4000 units: the server's own reference of the content plugin's board (`BOARD_BASE_DESC` in the gamemode), which stands in the open and may be in the cell beside the character's, so it is looked for around the character and not in its cell. |
 | `{"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}` | the character stands 100 units out from the carriage or ferry driver whose placed reference that is, on the side it was on, turned to him and looking level. He is named by his reference because a driver stands outside, where the nearest person is as likely a guard. A driver not loaded near the character, or one `thornswood-front.js` does not take for a driver (its `isRideDriverRef`, the rule E on a driver goes by), fails the step. |
 | `{"do":"wait","for":"crosshair","what":"driver"}` | a driver is under the crosshair. |
+| `{"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}` | as a face step, before the nearest placed reference within 4000 units of any of those bases, a crop plot (#7472). With `"other": true` it passes over a plot an earlier face step stood before. |
+| `{"do":"watch","what":"activate","ms":2500,"form":"64b3f:Skyrim.esm","label":"..."}` | a measurement of the press since the step before (its key) on the plot the last crop face step stood before: whether this game sent the activation for it, whether the game holds it picked, what is under the crosshair, and how many of `form` are in the pack, written as a `{"t":"watch","what":"activate",...}` line. It passes either way, and fails only with no crop faced. |
 | `{"do":"wait","for":"running","ms":10000}` | the game kept sending updates for that long with no gap of a second, so the world was not paused (a menu that should leave the world running, #6408). |
 | `{"do":"wait","for":"time","ms":1500}` | that long has gone by. Only before a shot of something the game shows for a moment and gives no event for, like its message when a bed refuses. |
 | `{"do":"end"}` | always; the runner closes the game. |
@@ -151,6 +153,10 @@ inventory, #7008; the game's menu, #5197), so one part failing no longer
 stops the rest from running.
 `tests\real-client\test-tasks.json` is the list of test tasks one character
 checks alone; run it with `-Steps tests\real-client\test-tasks.json`.
+`tests\real-client\farming.json` is #7472's measurement: a Master Farmer
+with a shovel brings in a standing crop of each kind near Whiterun, then
+presses the emptied plot again to sow it, with a shot before and after
+each press and a watch line saying whether the game sent the press.
 A step with `"tidy": true` and no task puts back what the tasks made (the
 journal tasks' scratch journals are thrown away), whether they passed or
 not; it comes after every task, and if it fails the run ends there.
@@ -272,6 +278,20 @@ steps and inn trip, faces the closest free ordinary chair, bench or stool
 in that room, presses E once, observes sitting for a full minute and then
 uses one movement key to get up. Launch remains an explicitly coordinated
 real-game operation; preparing this file does not run it.
+
+## A throne's camera
+
+`throne-camera.json` is the one #7468 reading Patrick asked for (29 Nov,
+6:57 PM MT). It is not added to any automatic run. It goes to the Palace of
+the Kings in Windhelm, sits on the throne the tester sat on, reads the camera
+state and whether looking and the camera switch are enabled while seated,
+presses the view key once and stands up, then does the same on an ordinary
+chair. Its camera trace stays local, so it runs without `-Publish`.
+
+`face` with `what: seat` and `ref: "<id>:<plugin>"` stands before that placed
+reference, whatever its name: a jarl's throne is no chair, bench or stool.
+It must be loaded in the character's cell and free; no other seat is looked
+at.
 
 `face` with `what: seat` reuses the bed tooling's bounds and side checks.
 It requires a named FURN seat, excludes beds and occupied furniture, and

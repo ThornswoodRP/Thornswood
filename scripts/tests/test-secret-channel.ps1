@@ -81,7 +81,7 @@ function ssh {
     [void]$ScCalls.Add([pscustomobject]@{ Tool = 'ssh'; Args = $a; Sent = ''; Stdin = @($in | ForEach-Object { [string]$_ }) })
     # The box's C:/Windows/Temp is the scratch folder here.
     $line = $a[-1].Replace('C:/Windows/Temp/', ($ScFar.Replace('\', '/') + '/'))
-    $m = [regex]::Match($line, '-EncodedCommand (\S+)$')
+    $m = [regex]::Match($line, '-EncodedCommand (\S+)')
     if ($m.Success) {
         # A long script's runner (Send-Script.ps1, #3059) takes its copy
         # from the scratch folder too, and sweeps that folder, not the
@@ -173,7 +173,7 @@ try {
     $ScCalls.Clear()
     $out = Invoke-ThornswoodSecretRemote -Target 'tester@box.invalid' -SshArgs @('-o', 'BatchMode=yes') -Script $probe -Secret $secret
     Yes 'short: one ssh call and no scp' (@($ScCalls | Where-Object { $_.Tool -eq 'ssh' }).Count -eq 1 -and @($ScCalls | Where-Object { $_.Tool -eq 'scp' }).Count -eq 0)
-    Yes 'short: the script went as pwsh -NoProfile -EncodedCommand' ($ScCalls.Count -and $ScCalls[0].Args[-1] -match '^pwsh -NoProfile -EncodedCommand \S+$')
+    Yes 'short: the script went as pwsh -NoProfile -EncodedCommand' ($ScCalls.Count -and $ScCalls[0].Args[-1] -match '^pwsh -NoProfile -EncodedCommand \S+ -OutputFormat Text$')
     # Send-Secret.ps1 adds host key checking after the caller's own options (#450).
     Yes 'short: the ssh options and the target are passed as given, host key checking added' ($ScCalls.Count -and ($ScCalls[0].Args[0..4] -join ' ') -eq '-o BatchMode=yes -o StrictHostKeyChecking=yes tester@box.invalid')
     Yes 'short: the far side got the value whole, quotes, dollar, backtick, ampersand and accent included' ((Said $out 'HASH') -eq (Hash $secret))
@@ -191,7 +191,7 @@ try {
     $scriptText = ''
     if ($copies.Count) { $scriptText = [string]$copies[0].Sent }
     $runner = ''
-    if ($calls.Count -and $calls[0].Args[-1] -match '-EncodedCommand (\S+)$') { $runner = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])) }
+    if ($calls.Count -and $calls[0].Args[-1] -match '-EncodedCommand (\S+)') { $runner = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($Matches[1])) }
     $copy = Get-ThornswoodRemoteRunnerPath $runner
     Yes 'long: one scp and one ssh call' ($calls.Count -eq 1 -and $copies.Count -eq 1)
     Yes 'long: the command line is Send-Script.ps1''s runner, naming the copy scp made' ($copy -and $runner -eq (Get-ThornswoodRemoteRunner -Path $copy) -and $copies[0].Args[-1].EndsWith(':' + $copy.Replace('\', '/')))

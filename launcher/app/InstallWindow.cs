@@ -82,10 +82,21 @@ namespace Thornswood
         ScrollViewer whole;
         Border frame;
 
+        // The middle, between the head and the foot: the text and the cards
+        // in row 0, what the install says in row 1, the bar and the status
+        // line in row 2. ShowInstalling hands row 1 the room once Install is
+        // pressed (#4754).
+        Grid middle;
+
         // The most the middle asks for, at 100%, when the window measures how
         // tall it wants to be: a few lines of the text. Below that the window
         // scrolls as a whole rather than squeezing the middle further.
         const double MiddleAtLeast = 120;
+
+        // The same for what the install says, once it shows: eight lines or
+        // so. Below that the window scrolls as a whole, and the log, which
+        // has focus, is scrolled into sight (ShowFocused).
+        const double LogAtLeast = 140;
 
         // Once the steps are moving files, stopping half way leaves half of
         // them moved. Nothing in them waits for ever: their one question,
@@ -218,8 +229,8 @@ namespace Thornswood
         /// given, or it works out its scrolling for a height it never has and
         /// its text runs out of it unscrollable. That height is only known
         /// once this is arranged, so the child is measured again with it
-        /// there, just before it is arranged in it, and measured with it from
-        /// then on. What this asks for does not depend on it, so the window
+        /// there, just before it is arranged in it, and measured with it, or
+        /// with Most when that is more, from then on. What this asks for does not depend on it, so the window
         /// around it does not move.
         /// </summary>
         sealed class AtMost : Decorator
@@ -229,7 +240,16 @@ namespace Thornswood
 
             protected override Size MeasureOverride(Size availableSize)
             {
-                double h = Math.Min(availableSize.Height, double.IsNaN(given) ? Most : given);
+                // Never less than Most. Wherever the window scrolls as a whole
+                // each row is arranged at what it asked for, so the height it
+                // was given is only what the child wanted last time: measured
+                // with that, a child that grows is held where it was. The
+                // install log, empty when Install is pressed, was one line
+                // high, given that, and kept it whatever it then wrote (#4754).
+                // A row is never arranged below what it asked for, so a given
+                // under Most means the child wanted less, and measuring it
+                // with Most asks for the same until it grows.
+                double h = Math.Min(availableSize.Height, double.IsNaN(given) ? Most : Math.Max(given, Most));
                 Size s = base.MeasureOverride(new Size(availableSize.Width, h));
                 return new Size(s.Width, Math.Min(s.Height, Most));
             }
@@ -264,10 +284,10 @@ namespace Thornswood
             Grid.SetRow(head, 0);
             outer.Children.Add(head);
 
-            var middle = new Grid { Margin = new Thickness(36, 24, 36, 0), RowDefinitions = new RowDefinitions("*,Auto") };
-            // Everything above the progress bar scrolls. On a short screen, or
-            // once the drive warning wraps to three lines, the boxes ran off
-            // the bottom of a window that could not be scrolled.
+            middle = new Grid { Margin = new Thickness(36, 24, 36, 0), RowDefinitions = new RowDefinitions("*,Auto,Auto") };
+            // The text and the cards scroll. On a short screen, or once the
+            // drive warning wraps to three lines, the boxes ran off the bottom
+            // of a window that could not be scrolled.
             var scroll = new ScrollViewer { VerticalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 6, 0) };
             var body = new StackPanel();
 
@@ -345,21 +365,31 @@ namespace Thornswood
             ownBox = Card(ownStack, new Thickness(0, 14, 0, 0));
             body.Children.Add(ownBox);
 
-            // What the install says, shown here in place of the two boxes
-            // above once it starts.
+            // What the install says, shown in place of the two cards above
+            // once it starts, in a row of its own under the text that takes
+            // the room the window has left (ShowInstalling, #4754). It sat
+            // under the text in the same scroll viewer, 330 high whatever the
+            // window: at the usual size only its oldest lines were in sight
+            // and the line being written was below them, at the smallest size
+            // none of it was, and in a tall window it did not grow.
             txtLog = new TextBox
             {
-                Margin = new Thickness(0, 16, 0, 0), Height = 330, IsVisible = false, IsReadOnly = true,
+                Margin = new Thickness(0, 16, 0, 0), IsVisible = false, IsReadOnly = true,
                 TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Cascadia Mono, Consolas"), FontSize = S(11.5),
                 Padding = new Thickness(10, 8), Background = B("Deep"), Foreground = B("Muted"), BorderBrush = B("Line"), BorderThickness = new Thickness(1),
             };
-            body.Children.Add(txtLog);
             // A screen reader names the log by what it is, not by nothing
             // (#4693).
             AutomationProperties.SetName(txtLog, "What the install says");
 
             scroll.Content = body;
             middle.Children.Add(new AtMost { Most = S(MiddleAtLeast), Child = scroll });
+            // Measured like the text above it: the window does not grow to
+            // hold all of the log, and the log is given the height it is
+            // shown in, so it scrolls itself to its newest line.
+            var logRoom = new AtMost { Most = S(LogAtLeast), Child = txtLog };
+            Grid.SetRow(logRoom, 1);
+            middle.Children.Add(logRoom);
 
             var statStack = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) };
             // The bar has an edge in Line, so its empty track shows in a
@@ -375,7 +405,7 @@ namespace Thornswood
             // Avalonia leaves every control, Windows is told nothing changed
             // (#4693).
             AutomationProperties.SetLiveSetting(txtStat, AutomationLiveSetting.Polite);
-            Grid.SetRow(statStack, 1);
+            Grid.SetRow(statStack, 2);
             middle.Children.Add(statStack);
             Grid.SetRow(middle, 1);
             outer.Children.Add(middle);
@@ -820,18 +850,33 @@ namespace Thornswood
             btnVortexPick.IsEnabled = false;
             btnVortexForget.IsEnabled = false;
             foreach (Button b in driveButtons) b.IsEnabled = false;
+            ShowInstalling();
+
+            var t = new Thread(() => Work(choice, acceptedAt)) { IsBackground = true, Name = "Install" };
+            t.Start();
+        }
+
+        /// <summary>
+        /// The window once Install is pressed (#4754): the two cards give way
+        /// to what the install says, and it takes the room the window has
+        /// left under the text, at every window size, with its newest line in
+        /// sight. The text above asks only for its own height now, so it no
+        /// longer holds the middle's room.
+        /// </summary>
+        void ShowInstalling()
+        {
             rootBox.IsVisible = false;
             ownBox.IsVisible = false;
             txtLog.IsVisible = true;
+            middle.RowDefinitions[0].Height = GridLength.Auto;
+            middle.RowDefinitions[1].Height = new GridLength(1, GridUnitType.Star);
             bar.IsVisible = true;
             bar.IsIndeterminate = true;
             txtBody.Text = "Installing. What it is doing shows below, and Thornswood opens by itself when it is done.";
             // Install, which had focus, is off now: focus goes to what the
-            // install says, so it is never left on nothing (#4459).
+            // install says, so it is never left on nothing (#4459), and the
+            // window scrolls it into sight when it is too short for it all.
             txtLog.Focus(NavigationMethod.Tab);
-
-            var t = new Thread(() => Work(choice, acceptedAt)) { IsBackground = true, Name = "Install" };
-            t.Start();
         }
 
         void Work(InstallChoice choice, DateTime acceptedAt)

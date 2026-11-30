@@ -278,10 +278,9 @@
       "do": "wait",
       "for": "cell",
       "name": "Warmaiden",
-      "in": false,
       "timeout": 3000,
       "skip": 4,
-      "why": "the forge is outside; if /tp put the character inside, the way out is taken first"
+      "why": "the forge is outside: if /tp put the character inside, this passes and the way out is taken; outside, the wait runs out and the four steps of the way out are passed over (on 29 Nov an \"in\": false here took the character in through the door from the street, and no forge was inside)"
     },
     {
       "do": "face",

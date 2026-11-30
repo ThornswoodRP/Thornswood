@@ -14,10 +14,10 @@ burnt, plain or fine like any dish; a brew is an ale.
 
 ## Benches and the mill
 
-The oven wants Hearthcook or Confectioner from novice. The mill wants
-Hearthcook from novice, so a Confectioner does not mill their own
-flour unless this half is theirs or a master has taught it. Flour is
-what every dessert asks for. A novice confectioner buys it.
+The oven wants Hearthcook or Confectioner from novice. The mill's one
+row, flour, is your novice work, so the mill opens for you and for a
+Confectioner as your sister half. Flour is what every dessert asks
+for, and a confectioner may mill their own.
 
 The cookpot opens only for somebody who can make a meal there: a
 Hearthcook, or a Confectioner for the novice meals. Anybody else is

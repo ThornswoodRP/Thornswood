@@ -67,10 +67,10 @@ The count is the last word, and only when it is a number with a name in front of
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `/heal` | Playtesters, staff and admins, on Dev and Main | Restores your current health, magicka and stamina |
-| `/heal for <person>` | Admins for another character; the self-only permission still permits your own named character | Restores the named online character's vitals |
+| `/heal` | Playtesters, staff and admins, on Dev and Main | Restores your current health, magicka and stamina, stands you up if you are down, and clears your wounds and diseases |
+| `/heal for <person>` | Admins for another character; the self-only permission still permits your own named character | The same for the named online character |
 
-Healing does not undo death, change progression, repair equipment or remove injury decisions. It uses the current character's actual vitals and records a successful change. An invalid command or a refused write never reports a successful heal.
+Healing stands somebody down back up and clears every cut, bite, burn and break, a crooked heal, every disease and a hangover (#7705). It does not undo death, change progression, repair equipment or remove an agreed loss (a hand, an eye, a scar). It uses the current character's actual vitals and records a successful change. An invalid command or a refused write never reports a successful heal.
 
 ## At somebody else
 
