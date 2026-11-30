@@ -80,7 +80,7 @@ function boot(w, prior) {
       },
       get(id, key) {
         if (!id && key === 'onlinePlayers') return w.online.slice();
-        if (key === 'profileId') return id === A ? PID : id === B ? w.targetProfile : 0;
+        if (key === 'profileId') return id === A ? PID : id === B ? w.targetProfile : (w.profiles && w.profiles[id]) || 0;
         if (key === 'appearance') return { name: id === A ? 'Staff' : 'Bjorn' };
         if (w.getFault) throw new Error('injected unreadable location');
         if (key === 'worldOrCellDesc') return w.where[id].desc;
@@ -488,6 +488,63 @@ try {
     w.fault = ''; const three = boot(w);
     assert.equal(three.box.__thornswoodStaffState.frozen[TARGET], undefined);
     assert.equal(three.box.__thornswoodStaff.silencedFor(TARGET), 30);
+  });
+  // #4640: a freeze and a silence are on the person, across the account's characters.
+  const C = 0xff000303, ALT = 2003;
+  const sameAccount = (...ids) => pid => ids.includes(Number(pid)) ? ids.slice() : null;
+  test('a silence on one character covers every character of the account, and lifts from any of them', () => {
+    const w = fresh(), one = boot(w);
+    one.box.__thornswoodAccountProfiles = sameAccount(TARGET, ALT);
+    assert.match(one.command('/silence ' + TARGET + ' 30m'), /Silenced .* on all their characters/);
+    assert.equal(one.box.__thornswoodStaff.silencedFor(ALT), 30);
+    const said = one.posts[one.posts.length - 1].profiles;
+    assert.equal(said[ALT], said[TARGET], 'the voice service holds back the other character too');
+    assert.equal(JSON.parse(fs.readFileSync(w.file, 'utf8')).silenced[ALT], undefined, 'nothing new is saved');
+    assert.match(one.command('/unsilence ' + ALT), /can speak again/);
+    assert.equal(JSON.parse(fs.readFileSync(w.file, 'utf8')).silenced[TARGET], undefined);
+    assert.equal(one.box.__thornswoodStaff.silencedFor(TARGET), 0);
+    assert.deepEqual(one.posts[one.posts.length - 1].profiles, {});
+  });
+  test('an account the door list does not know keeps the silence on the one character', () => {
+    const w = fresh(), one = boot(w);
+    one.command('/silence ' + TARGET + ' 30m');
+    assert.equal(one.box.__thornswoodStaff.silencedFor(ALT), 0);
+    assert.equal(one.posts[one.posts.length - 1].profiles[ALT], undefined);
+  });
+  test('while one character is frozen, another character of the account is sent back to it', () => {
+    const w = fresh(), one = boot(w);
+    one.box.__thornswoodAccountProfiles = sameAccount(TARGET, ALT);
+    assert.match(one.command('/freeze ' + TARGET), /Their other characters cannot play/);
+    w.online = [A, C]; w.profiles = { [C]: ALT };
+    one.box.__thornswoodStaff.banSweep();
+    const line = one.sessionEvents.find(x => x[0] === 'line' && x[1] === ALT);
+    assert.ok(line && /frozen another of your characters/.test(line[2]), 'the other character is told why its session ends');
+    assert.ok(!one.sessionEvents.some(x => x[0] === 'line' && x[1] === PID), 'staff are not touched');
+    one.timers.filter(t => !t.every).forEach(t => t.fn());
+    assert.ok(one.kicked.length >= 1);
+    assert.match(one.command('/unfreeze ' + ALT), /can move again/);
+    assert.equal(JSON.parse(fs.readFileSync(w.file, 'utf8')).frozen[TARGET], undefined);
+    const before = one.sessionEvents.length;
+    one.box.__thornswoodStaff.banSweep();
+    assert.equal(one.sessionEvents.length, before, 'once let go, the other character plays again');
+  });
+  test('the frozen character itself stays in the world, held where it stands', () => {
+    const w = fresh(), one = boot(w);
+    one.box.__thornswoodAccountProfiles = sameAccount(TARGET, ALT);
+    one.command('/freeze ' + TARGET);
+    one.box.__thornswoodStaff.banSweep();
+    assert.ok(!one.sessionEvents.some(x => x[0] === 'line' && x[1] === TARGET));
+  });
+  test('staff cannot restrain or release themselves through another of their own characters', () => {
+    const w = fresh(), one = boot(w);
+    one.box.__thornswoodAccountProfiles = sameAccount(PID, TARGET);
+    assert.match(one.command('/freeze ' + TARGET), /That is you/);
+    assert.match(one.command('/silence ' + TARGET + ' 30m'), /That is you/);
+    one.box.__thornswoodAccountProfiles = () => null;
+    one.command('/silence ' + TARGET + ' 30m');
+    one.box.__thornswoodAccountProfiles = sameAccount(PID, TARGET);
+    assert.match(one.command('/unsilence ' + TARGET), /That is you/);
+    assert.equal(one.box.__thornswoodStaff.silencedFor(TARGET), 30);
   });
 } finally {
   const resolved = path.resolve(TEMP);

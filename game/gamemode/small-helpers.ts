@@ -423,6 +423,79 @@ try { (function () {
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
         }).join('; ') || 'nothing ran'));
+    netLines(secs);
+  }
+
+  /*
+    WHAT EACH CONNECTION DID, one "net:" line a person a minute (#5053).
+
+    "The dev server lags, worst at the Whiterun market" was measured on 26 Nov
+    2026 from every source the box holds, and none of them showed it: the
+    server was 5 to 7% of one core with its loop p99 at 8 ms, and testers'
+    games drew the market as fast as anywhere outdoors. Nothing on the server
+    or in the games said what a connection did, so lag between the server and
+    one person could be neither shown nor ruled out. The engine's transport
+    knows (mp.getConnectionStats, fork PR #202), and this says it beside where
+    the person stood:
+
+      ping       the transport's last, average and lowest round trip
+      sent       bytes a second to this person over the minute, on the wire,
+                 resends included; resent, the part sent again
+      received   bytes a second from them
+      waiting    messages queued to send right now, and sent but not yet
+                 acknowledged; a queue that grows is the server sending
+                 faster than the link takes it
+      loss       the packets lost since they connected
+      and "held back by congestion control" when the transport is slowing
+      itself down for this link.
+
+    READ IT AS the same person in the market and elsewhere: a ping, a queue
+    or a rate that rises only in the market is the server's traffic there,
+    and one that is high everywhere is the person's link. Reads only.
+  */
+  const netWas = {};
+  function netLines(secs) {
+    let people = [];
+    try { people = mp.get(0, 'onlinePlayers') || []; } catch (e) { people = []; }
+    if (!people.length) { return; }
+    if (typeof mp.getConnectionStats !== 'function') {
+      log('net: not measured; this engine has no getConnectionStats');
+      return;
+    }
+    const seen = {};
+    const kib = function (bytes) { return (bytes / secs / 1024).toFixed(1); };
+    for (let i = 0; i < people.length; i++) {
+      const actor = people[i];
+      let user = -1, s = null;
+      try { user = mp.getUserByActor(actor); } catch (e) { user = -1; }
+      if (typeof user !== 'number' || user < 0) { continue; }
+      try { s = mp.getConnectionStats(user); } catch (e) { s = null; }
+      if (!s || typeof s !== 'object') { continue; }
+      const key = user + ':' + actor;
+      seen[key] = true;
+      const was = netWas[key];
+      netWas[key] = { sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived };
+      let rates = 'its first minute';
+      if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
+        rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
+                kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
+                kib(s.bytesReceived - was.got) + ' KiB/s';
+      }
+      let cell, at = '?';
+      try { cell = String(mp.get(actor, 'worldOrCellDesc') || '?'); } catch (e) { cell = '?'; }
+      try {
+        const pos = mp.get(actor, 'pos');
+        if (pos && pos.length >= 2) { at = Math.round(pos[0]) + ',' + Math.round(pos[1]); }
+      } catch (e) { at = '?'; }
+      log('net: ' + (actor >>> 0).toString(16) + ' in ' + cell + ' at ' + at + ': ping ' + s.lastPingMs +
+          'ms (average ' + s.averagePingMs + ', lowest ' + s.lowestPingMs + '), ' + rates + ', ' +
+          s.messagesWaiting + ' waiting to send, ' + s.messagesToResend + ' unacknowledged, loss ' +
+          (Number(s.packetLoss || 0) * 100).toFixed(1) + '%' +
+          (s.limitedByCongestion ? ', held back by congestion control' : ''));
+    }
+    for (const k in netWas) {
+      if (Object.prototype.hasOwnProperty.call(netWas, k) && !seen[k]) { delete netWas[k]; }
+    }
   }
 
   g.__thornswoodServerBeat = { timer: setInterval(function () {
@@ -438,6 +511,128 @@ function idOf(descriptor) {
     return 0;
   }
 }
+
+// ==== thornswood form ids by plugin ====
+/*
+  A FORM ID THAT IS SAVED IS SAVED BY PLUGIN (#6245).
+
+  A runtime form id carries its plugin's place in the load order in its top
+  byte (0xFE and a 12 bit slot for a light plugin), so a number saved in a
+  property points at another record, or none, once a plugin is added in
+  front of its own or taken out. What a property keeps, and what an owner's
+  script is handed in one, is the descriptor ("3a4b:Skyrim.esm"), the way the
+  engine keeps the ids inside a saved form (#6237, StableIds in the fork). An
+  id the server made (0xFF000000 and up: a character, a dropped item, a
+  placed piece of furniture, a brewed bottle) has no plugin, and its
+  descriptor is its low hex alone, which idOf turns back into the same id.
+  docs/SAVED-FORM-IDS.md lists every property and what it keeps, and
+  tests/test-6245-saved-form-ids.js holds it to that.
+*/
+
+/** The descriptor a saved value keeps for a runtime form id, or '' for none. */
+function descOfForm(id) {
+  var n = Number(id) >>> 0;
+  if (!n) { return ''; }
+  try {
+    return String(mp.getDescFromId(n) || '');
+  } catch (e) {
+    return '';
+  }
+}
+
+/*
+  The same, as one word of a chat command a page sends back: a plugin name
+  can hold spaces ("Populated Cities Towns Villages Legendary.esp"), so the
+  descriptor goes through encodeURIComponent and comes back through
+  idOfWord.
+*/
+function descWord(id) {
+  var d = descOfForm(id);
+  return d ? encodeURIComponent(d) : '';
+}
+
+/*
+  A PANEL'S VIEW IS A PROPERTY TOO, so the rows of a pack it lists keep
+  their item as a descWord, put there as the view is written, and the word
+  a page sends back is this load order's hex again before the panel's own
+  parser reads it (hexOfWord). The panels themselves go on working in this
+  load order's ids, which are right for as long as the server runs.
+*/
+function rowsByWord(rows, field) {
+  field = field || 'base';
+  if (!Array.isArray(rows)) { return rows; }
+  return rows.map(function (r) {
+    if (!r || typeof r !== 'object') { return r; }
+    var o = {};
+    for (var k in r) { if (Object.prototype.hasOwnProperty.call(r, k)) { o[k] = r[k]; } }
+    var raw = r[field];
+    var n = typeof raw === 'number' ? raw : (/^[0-9a-f]{1,8}$/i.test(String(raw || '')) ? parseInt(raw, 16) : 0);
+    o[field] = n > 0 ? descWord(n) : '';
+    return o;
+  });
+}
+
+/** A descWord a page sent back, as the hex of this load order's id, or ''. */
+function hexOfWord(word) {
+  var id = idOfWord(word);
+  return id ? id.toString(16) : '';
+}
+
+/** The runtime form id a descWord names, or 0. */
+function idOfWord(word) {
+  var d = '';
+  try { d = decodeURIComponent(String(word || '')); } catch (e) { return 0; }
+  if (!/^[0-9a-f]{1,8}(:.+)?$/i.test(d)) { return 0; }
+  return Number(idOf(d)) >>> 0;
+}
+
+/*
+  The functions an owner's or a neighbour's script turns a descriptor into
+  this game's form id with, written into the script as their source. The id
+  is worked out from the plugin's place in this game's load order
+  (Game.getModByName, and Game.getLightModByName for a light plugin), the
+  way the game numbers its forms, so a reference in a cell nobody has loaded
+  gets its id all the same, as the raw id it replaces did. A form the server
+  made keeps the server's own id. 0 when this game has no such plugin.
+*/
+function clientIdOfDesc() {
+  return 'function (sp, d) {' +
+    ' d = String(d || "");' +
+    ' var c = d.indexOf(":");' +
+    ' var n = parseInt(c < 0 ? d : d.slice(0, c), 16);' +
+    ' if (!(n > 0) || n > 0xffffff) { return 0; }' +
+    ' if (c < 0) { return (0xff000000 + n) >>> 0; }' +
+    ' var file = d.slice(c + 1);' +
+    ' try {' +
+    '  var m = sp.Game.getModByName(file);' +
+    '  if (m >= 0 && m < 0xff) { return ((m << 24) | n) >>> 0; }' +
+    '  var l = sp.Game.getLightModByName(file);' +
+    '  if (l >= 0 && l < 0xfff && n <= 0xfff) { return (0xfe000000 | (l << 12) | n) >>> 0; }' +
+    ' } catch (e) { /* a game without the lookup names no plugin form, as below */ }' +
+    ' return 0;' +
+    ' }';
+}
+
+/* The form a descriptor names in the client's game, or null. */
+function clientFormOfDesc() {
+  return 'function (sp, d) {' +
+    ' var id = (' + clientIdOfDesc() + ')(sp, d);' +
+    ' if (!id) { return null; }' +
+    ' try { return sp.Game.getFormEx(id); } catch (e) { return null; }' +
+    ' }';
+}
+
+/*
+  The hex of that id, the hex the front plugin compares with the reference
+  under the crosshair, or '' when the client has no such plugin.
+*/
+function clientHexOfDesc() {
+  return 'function (sp, d) {' +
+    ' var id = (' + clientIdOfDesc() + ')(sp, d);' +
+    ' return id ? id.toString(16) : "";' +
+    ' }';
+}
+// ==== end thornswood form ids by plugin ====
 
 /**
  * The log's copy of a line said to somebody. say() below is what puts it on

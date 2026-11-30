@@ -1011,7 +1011,7 @@ if ($DryRun) {
         (Join-Path $ReleaseDir 'published.json')
     )) {
         if (Test-Path -LiteralPath $f) {
-            $tmp = [IO.Path]::GetTempFileName()
+            $tmp = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('ship-dry-keep-' + [Guid]::NewGuid().ToString('N'))
             Copy-Item -LiteralPath $f -Destination $tmp -Force
             $dryKeep += [pscustomobject]@{ Path = $f; Copy = $tmp }
         } else {
@@ -1230,9 +1230,11 @@ function Invoke-PostShip([string]$what, [string]$leaf, [hashtable]$withArgs, [st
 
 $chan = if ($Dev) { 'dev' } else { 'main' }
 $chanArg = if ($Dev) { ' -Channel dev' } else { '' }
-# What both calls give it: the same channel, the same install, the same staging
-# folder, one half each. The remirror works its own clone out from the channel,
-# so nothing here passes it one.
+# One call, -Only Remirror, keyed off the channel. Since #907 there is no clone:
+# the remirror puts this machine's working copy of the feed, received from the
+# VPS (Feed-Store.ps1), on the site, so nothing here passes it a folder. -Root
+# and -DistRoot go along only because Publish-PostShip.ps1 still declares them;
+# it uses neither (#7619).
 $postArgs = @{ Channel = $chan; Root = $Root; DistRoot = $DistRoot; NoPause = $true }
 
 if (-not $DryRun) {

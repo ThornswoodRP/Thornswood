@@ -83,8 +83,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   `outside work`, which carries the work of somebody outside the team: it
   merges only when Patrick says so for that person (8 Nov 2026), whoever
   opened the pull request that carries it. One that changes what runs on the
-  box (a workflow, the deploy gate, a verb list, or a file a verb runs or
-  reads, as the verb lists name them) is left off unless it is Patrick's,
+  box (a workflow, the deploy gate, a verb list, a file a verb runs or
+  reads, as the verb lists name them, or a script that changes the box over
+  ssh itself, as `records/remote-commands.json` maps it, #7443) is left off
+  unless it is Patrick's,
   and a Claude session's branch (`claude/...`) is not his for this, though
   GitHub names him as its author: it merges on his Main card in the Hermes
   app, which Bramble opens (Patrick, 15 Nov 2026). Nobody turns auto-merge
@@ -305,7 +307,7 @@ The short form of the rules. The same decisions, with the dates they were made, 
   rules too (#5183). All
   ~410 of them (tests/, bot, and voice), and a look for stray pull requests
   and branches run every night on GitHub's runner (.github/workflows/nightly.yml,
-  03:00 Mountain); a failure there opens an issue on the board, "Nightly
+  9:00 AM UTC, which is 2:00 AM Mountain in winter and 3:00 AM in summer); a failure there opens an issue on the board, "Nightly
   checks failed", and whoever broke it fixes it next. The harnesses run in
   shares, a job each on a runner of its own with 45 minutes of its own
   (`scripts\dev\Nightly-Harnesses.ps1`, #2357); a share that runs out of

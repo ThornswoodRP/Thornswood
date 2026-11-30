@@ -7,7 +7,10 @@
 // panel sends. A short pack is refused with the server's line and the panel
 // stays; a ride that goes closes it; walking away closes it. The mod's own
 // conversation opens on the same press, and the panel waits for it rather
-// than taking the keyboard from it.
+// than taking the keyboard from it. Its game calls (where the driver is)
+// are made in the update frame only: the stubs here throw "can't be called
+// in this context" anywhere else, as Skyrim Platform does in a
+// browserMessage, which dropped the panel on every press until #4581.
 //
 // And Patrick's fare answers on #1394 (4 Oct): 40 is only the crossing
 // between the mainland and Solstheim, a ferry between stops on Solstheim is
@@ -42,13 +45,15 @@ function clean(s) { return String(s).indexOf(EM) < 0 && !BANNED.test(String(s));
 const GOLD = 0x0000000F;
 const VIEW = 'thornswoodRideView';
 const block = slice(gm, '// ==== thornswood carriages ====', '// ==== end thornswood carriages ====');
-const takeSrc = slice(gm, '  function takeGold(actorId, amount) {', '\n  }\n');
+// The fare takes through packFirst since #5908: payFare, goldCut and landFare, over a pack first that lands at once.
+const takeSrc = ['  function payFare(actorId, hold, amount, reason) {', '  function goldCut(amount, refusal) {',
+                 '  function landFare(row, landed) {'].map(function (f) { return slice(gm, f, '\n  }\n'); }).join('\n');
 const depositSrc = slice(gm, '  var LEDGER_HOLDS = [', '\n  }\n');
-yes('the carriages block, takeGold and deposit are where this expects them', !!block && !!takeSrc && !!depositSrc);
+yes('the carriages block, payFare and deposit are where this expects them', !!block && !!depositSrc &&
+    /function payFare\(/.test(takeSrc) && /function goldCut\(/.test(takeSrc) && /function landFare\(/.test(takeSrc));
 
 // ===================================================================== the server
-const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {',
-                '  function boxFare(hold, amount, reason) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
+const boxSrc = ['  function dropboxOf(hold) {', '  function boxLog(hold, row) {'].map(function (f) { return slice(gm, f, '\n  }\n'); });
 // What each hold's drop box holds of fares (#2298: a fare goes into the box as real gold, not onto the ledger).
 function fareBox(dropbox) {
   function row(k) {
@@ -67,9 +72,18 @@ function fareBox(dropbox) {
 function ledger(mp) {
   const funds = {};
   const dropbox = {};
+  const packs = 'var packs = { begin: function (actorId, cut, kind, data) {\n' +
+    '  var inv = mp.get(actorId, "inventory");\n' +
+    '  var out = cut(JSON.parse(JSON.stringify(inv.entries)));\n' +
+    '  if (typeof out === "string") { return { why: out }; }\n' +
+    '  mp.set(actorId, "inventory", { entries: out.entries });\n' +
+    '  var line = landFare({ kind: kind, data: data, human: { profileId: 0 } }, true);\n' +
+    '  save();\n' +
+    '  return { line: line };\n' +
+    '} };';
   const fn = new Function('mp', 'funds', 'save', 'plog', 'GOLD_ID', 'dropbox', 'BOX_LOG_KEEP',
-    takeSrc + '\n' + depositSrc + '\n' + boxSrc.join('\n') +
-    '\nreturn { takeGold: takeGold, deposit: deposit, boxFare: boxFare, LEDGER_HOLDS: LEDGER_HOLDS };');
+    takeSrc + '\n' + depositSrc + '\n' + boxSrc.join('\n') + '\n' + packs +
+    '\nreturn { payFare: payFare, deposit: deposit, LEDGER_HOLDS: LEDGER_HOLDS };');
   const api = fn(mp, funds, function () { }, function () { }, GOLD, dropbox, 500);
   api.ledger = funds;
   api.funds = fareBox(dropbox);
@@ -112,7 +126,7 @@ function rig() {
   const box = { mp: mp, console: { log: function () { } }, Date: { now: function () { return clock; } } };
   box.globalThis = box;
   box.__thornswoodStaffState = { frozen: {} };
-  box.__thornswoodProperty = { takeGold: L.takeGold, deposit: L.deposit, boxFare: L.boxFare };
+  box.__thornswoodProperty = { payFare: L.payFare, deposit: L.deposit };
   vm.runInNewContext(block, box);
   return { forms: forms, views: views, made: made, L: L, C: box.__thornswoodCarriages };
 }
@@ -423,13 +437,14 @@ function pageRig() {
   const msgA = front.indexOf("    if (what === 'ride:wants')");
   const msgB = front.indexOf('\n', front.indexOf("    if (what === 'ride:ready')"));
   const msgs = msgA >= 0 && msgB > msgA ? front.slice(msgA, msgB) : null;
-  yes('the panel\'s state, its three hooks and its four messages are where this expects them', !!state && !!hooks && !!msgs);
+  yes('the panel\'s state, its two hooks and its four messages are where this expects them', !!state && !!hooks && !!msgs);
   const sm = /const SELF_OPENING_MENUS = (\[[\s\S]*?\]);/.exec(front);
   if (state && hooks && msgs && sm) {
-    const g = { now: 1000, menus: [], js: [], claims: {}, handlers: {}, me: [0, 0, 0], him: [100, 0, 0], loaded: true };
+    const g = { now: 1000, menus: [], js: [], claims: {}, handlers: {}, me: [0, 0, 0], him: [100, 0, 0], loaded: true, said: [] };
     const box = {
       Date: { now: function () { return g.now; } }, Math: Math,
       guard: function (n, fn) { return fn; },
+      say: function (t) { g.said.push(t); },
       SELF_OPENING_MENUS: new Function('return ' + sm[1])(),
       busyMenuOpenNow: function (except) {
         for (let i = 0; i < g.menus.length; i++) { if (g.menus[i] !== except) { return g.menus[i]; } }
@@ -440,10 +455,14 @@ function pageRig() {
         on: function (ev, fn) { (g.handlers[ev] = g.handlers[ev] || []).push(fn); },
         Game: {
           getPlayer: function () {
+            if (!g.inUpdate) { throw new Error("'Game.getPlayer' can't be called in this context"); }
             return { getPositionX: function () { return g.me[0]; }, getPositionY: function () { return g.me[1]; },
                      getPositionZ: function () { return g.me[2]; } };
           },
-          getFormEx: function (id) { return id === 0x1234 && g.loaded ? { id: id } : null; }
+          getFormEx: function (id) {
+            if (!g.inUpdate) { throw new Error("'Game.getFormEx' can't be called in this context"); }
+            return id === 0x1234 && g.loaded ? { id: id } : null;
+          }
         },
         ObjectReference: {
           from: function (f) {
@@ -457,7 +476,12 @@ function pageRig() {
     vm.runInContext(state + '\n' + hooks + '\nfunction onMessage(what) {\n' + msgs + '\n}\n' +
       'globalThis.__ride = { msg: onMessage, set driver(v) { rideDriver = v; }, get state() { return rideState; } };', box);
     const R = box.__ride;
-    function fire(ev, arg) { (g.handlers[ev] || []).forEach(function (fn) { fn(arg); }); }
+    // Skyrim Platform answers a game call outside the update frame with
+    // "can't be called in this context" (#4581), and so do these stubs.
+    function fire(ev, arg) {
+      g.inUpdate = ev === 'update';
+      try { (g.handlers[ev] || []).forEach(function (fn) { fn(arg); }); } finally { g.inUpdate = false; }
+    }
     const OPEN = 'try{window.thornswoodRide&&window.thornswoodRide.open();}catch(e){}';
     const CLOSE = 'try{window.thornswoodRide&&window.thornswoodRide.close();}catch(e){}';
     function opens() { return g.js.filter(function (s) { return s === OPEN; }).length; }
@@ -467,11 +491,24 @@ function pageRig() {
     // The mod's conversation came up on the press, before the server answered.
     g.menus = ['Dialogue Menu'];
     R.msg('ride:wants');
+    yes('the server\'s view only marks the panel waiting: no game call in the message (#4581)', opens() === 0 && R.state === 'waiting' &&
+      !g.claims.ride && g.said.length === 1);
+    fire('update');
     yes('while the mod\'s conversation is open, the panel waits and takes nothing', opens() === 0 && R.state === 'waiting' &&
       !g.claims.ride);
-    fire('menuClose', { name: 'Dialogue Menu' });
-    yes('and opens when the conversation closes', opens() === 1);
+    // What the panel waited on is said (#4581), once a wait.
+    yes('the log says the server sent the panel, and what it waits for (' + g.said.join(' | ') + ')',
+      g.said.indexOf('the server sent the ride panel for driver 1234') === 0 &&
+      g.said.indexOf('the ride panel waits for the Dialogue Menu to close') === 1 && g.said.length === 2);
+    fire('update');
+    fire('menuClose', { name: 'Cursor Menu' });
+    fire('update');
+    yes('  and says the wait once, however many frames and menus pass meanwhile', g.said.length === 2 && opens() === 0);
     g.menus = [];
+    fire('menuClose', { name: 'Dialogue Menu' });
+    yes('  the menu closing makes no game call either', opens() === 0 && R.state === 'waiting');
+    fire('update');
+    yes('and opens on the next frame once the conversation has closed', opens() === 1);
     R.msg('ride:opened');
     yes('the open panel takes the keyboard', g.claims.ride === true && R.state === 'up');
     // The conversation opening after the server answered.
@@ -480,10 +517,11 @@ function pageRig() {
     yes('a conversation that opens over the panel closes it', closes() === 1 && R.state === 'waiting');
     R.msg('ride:closed');
     yes('and the keyboard goes back to the game while the panel waits', g.claims.ride === false && R.state === 'waiting');
-    fire('menuClose', { name: 'Cursor Menu' });
-    yes('another menu closing while the conversation is up does not open it', opens() === 1);
-    fire('menuClose', { name: 'Dialogue Menu' });
+    fire('update');
+    yes('a frame while the conversation is up does not open it', opens() === 1);
     g.menus = [];
+    fire('menuClose', { name: 'Dialogue Menu' });
+    fire('update');
     yes('the conversation closing opens it again', opens() === 2);
     R.msg('ride:opened');
     // Walking away.
@@ -497,24 +535,34 @@ function pageRig() {
     yes('walking out of his reach closes it', closes() === 2 && R.state === '');
     R.msg('ride:closed');
     fire('menuClose', { name: 'Dialogue Menu' });
+    fire('update');
     yes('and nothing opens it again until the next press', opens() === 2 && !g.claims.ride);
     // The view arriving with no menu up.
     g.me = [0, 0, 0];
     R.msg('ride:wants');
-    yes('with no menu up it opens at once', opens() === 3);
+    fire('update');
+    yes('with no menu up it opens on the first frame', opens() === 3);
     R.msg('ride:opened');
     R.msg('ride:closed');
     yes('Step back or Escape ends it for good', R.state === '' && g.claims.ride === false);
     fire('menuClose', { name: 'Dialogue Menu' });
+    fire('update');
     yes('so a menu closing afterwards does not bring it back', opens() === 3);
     // The view arriving out of reach, or with the driver gone.
     g.me = [900, 0, 0];
     R.msg('ride:wants');
+    fire('update');
     yes('a view that arrives once you have walked off opens nothing', opens() === 3 && R.state === '');
+    yes('  and the log says he was out of reach, and how far (' + g.said[g.said.length - 1] + ')',
+      g.said[g.said.length - 1] === 'the ride panel is not opened: driver 1234 is out of reach (800 apart, reach 400)');
     g.me = [0, 0, 0];
     g.loaded = false;
     R.msg('ride:wants');
+    fire('update');
     yes('nor one for a driver this game no longer has', opens() === 3 && R.state === '');
+    yes('  and the log says he is not loaded (' + g.said[g.said.length - 1] + ')',
+      g.said[g.said.length - 1] === 'the ride panel is not opened: driver 1234 is out of reach (he is not loaded)');
+    yes('no game call was ever made outside the update frame', !g.said.some(function (t) { return /in this context/.test(t); }));
   }
 }
 

@@ -19,8 +19,8 @@
   account already in the world, on both servers. 25 seats are 25 people.
 
   WHO MAY TAKE A STAFF SEAT. Only a profile whose Discord account holds one of
-  the site's staff roles (access.dev, which folds access.admin in: Owner, Dev,
-  Gamemaster, Moderator, Loremaster), from staffRoleProfiles in allowed.json,
+  the site's staff roles (access.dev in site/config.example.json, which folds
+  access.admin in), from staffRoleProfiles in allowed.json,
   and only with a valid join pass on hand, because a profile id on its own is
   a claim (#937). The written thornswoodAdmins and thornswoodDevs lists and the
   site's hand written admins list are not Discord roles and do not count here.
@@ -36,6 +36,18 @@
   line has it held for them (GRANT_MS to arrive) and is told to come in, and
   their menu joins by itself. A staff role with a pass is given a staff seat
   at once, ahead of the line.
+
+  THE PRIORITY LINE (#7568). Patrick, 29 Nov: the Talos Worshiper and
+  Thalmor Boot-Licker Patreon tiers have a priority line. A place whose
+  account holds one (priorityProfiles in allowed.json, proved by a join pass
+  like a staff role) goes in behind every other such place and ahead of
+  everybody else, so they are seated first; within each, the order is still
+  who asked first. It is read once, when the place is made.
+
+  THE FRONT OF IT (#7593). Patrick, 29 Nov: the Sweetroll Thief tier, the
+  top one, goes to the front of the priority line: behind every other
+  Sweetroll Thief place and ahead of the other priority places
+  (frontProfiles in allowed.json, proved the same way).
 
   A PLACE GOES WITH THE CONNECTION. Patrick, 29 Sep: "they shouldn't need to
   check in while waiting in the queue ... just have it automatically lose a
@@ -328,6 +340,28 @@
   }
 
   /*
+    A new place in the line (THE PRIORITY LINE and THE FRONT OF IT above):
+    behind every place of the same rank or higher, ahead of the rest. pri is
+    the rank: 2 the front, 1 the priority line, none for everybody else, who
+    go at the end. Says its place, from 1.
+  */
+  function placeInLine(entry, how) {
+    var rank = 0;
+    try {
+      if (how.holdsFront && how.holdsFront(entry.p)) { rank = 2; }
+      else if (how.holdsPriority && how.holdsPriority(entry.p)) { rank = 1; }
+    } catch (e) { rank = 0; }
+    if (rank) { entry.pri = rank; }
+    var at = 0;
+    while (at < state.line.length && (state.line[at].pri || 0) >= rank) { at++; }
+    state.line.splice(at, 0, entry);
+    return at + 1;
+  }
+  function placeSaid(entry, place) {
+    return state.line.length + ' in line' + (entry.pri ? ', ' + place + ' of them on the priority line for a Patreon tier' : '');
+  }
+
+  /*
     One "/line" from the menu, under the profile the relay says sent it. A
     first ask goes to the end of the line; a later one only says they are
     still there. Somebody a seat is held for is told again to come in, so a
@@ -394,8 +428,9 @@
     // it is not put at the end of the line meanwhile.
     if (noPassYet) { how.line(pid, { pass: true }); return 'no pass'; }
     if (how.requirePass && !hasOne) { how.line(pid, { pass: true }); return 'no pass'; }
-    state.line.push({ p: pid, since: now, seen: now, said: 0, saidAt: 0 });
-    how.log('[thornswood] line: profile ' + pid + ' is waiting at the menu, ' + state.line.length + ' in line');
+    var asked = { p: pid, since: now, seen: now, said: 0, saidAt: 0 };
+    var place = placeInLine(asked, how);
+    how.log('[thornswood] line: profile ' + pid + ' is waiting at the menu, ' + placeSaid(asked, place));
     return 'joined';
   }
 
@@ -488,9 +523,10 @@
       how.end(pid, actorId);
     }
     if (lineIndex(pid) < 0 && !state.held[pid]) {
-      state.line.push({ p: pid, since: now, seen: now, said: 0, saidAt: 0, idle: true });
+      var idleEntry = { p: pid, since: now, seen: now, said: 0, saidAt: 0, idle: true };
+      var outAt = placeInLine(idleEntry, how);
       how.log('[thornswood] line: profile ' + pid + ' was moved out for being idle and waits at the menu, ' +
-              state.line.length + ' in line');
+              placeSaid(idleEntry, outAt));
     }
     how.line(pid, { afk: 'out' });
     return had ? 'seat freed' : 'in line';
@@ -523,6 +559,16 @@
     var f = g.__thornswoodHoldsStaffRole;
     return typeof f === 'function' ? !!f(pid) : false;
   }
+  /* A Patreon tier on the priority line (#7568), as the site knows it; see the door block. */
+  function holdsPriority(pid) {
+    var f = g.__thornswoodHoldsPriority;
+    return typeof f === 'function' ? !!f(pid) : false;
+  }
+  /* The tier at the front of the priority line (#7593); see the door block. */
+  function holdsFront(pid) {
+    var f = g.__thornswoodHoldsFront;
+    return typeof f === 'function' ? !!f(pid) : false;
+  }
   function hasPass(pid, now) {
     var seen = g.__thornswoodPassSeen;
     var p = seen && seen.passes ? seen.passes[pid] : null;
@@ -548,7 +594,7 @@
     return {
       cap: capOf(s), staffSeats: staffSeatsOf(s), requirePass: requirePass,
       relayOk: !poll || !poll.failAt || poll.okAt >= poll.failAt,
-      holdsStaffRole: holdsStaffRole, hasPass: hasPass, accountOf: accountOf,
+      holdsStaffRole: holdsStaffRole, holdsPriority: holdsPriority, holdsFront: holdsFront, hasPass: hasPass, accountOf: accountOf,
       tell: function (p, text) { if (say) { say(p, text); } },
       // The chat commands block posts it to the menu page (__thornswoodSayLine).
       line: function (p, what) { var f = g.__thornswoodSayLine; if (typeof f === 'function') { f(p, what); } },

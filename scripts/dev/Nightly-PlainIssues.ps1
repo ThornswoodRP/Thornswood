@@ -2,7 +2,7 @@
   Nightly-PlainIssues.ps1
 
   Names every issue and issue comment made in the last day that is not
-  written plain. Run by .github/workflows/nightly.yml in its step "Issues
+  written plain. Pull requests and their comments are not read. Run by .github/workflows/nightly.yml in its step "Issues
   and comments written plain", with GH_TOKEN and REPO set:
 
       .\scripts\dev\Nightly-PlainIssues.ps1 -Run
@@ -36,7 +36,11 @@
       first line is "Test task:" or "Roadmap:" keeps its own shape and is
       not measured. A stranger's report and a bot's text are not measured,
       and neither is a staff notice (an issue labelled "notice: staff",
-      #5187): its body is the notice, up to 1800 characters.
+      #5187): its body is the notice, up to 1800 characters. The body of a
+      notice for everybody (labelled "notice: updates", "notice:
+      announcements", "notice: discord" or "notice: event", #7523) is what
+      the bot says in Discord, with the Discord link and channel links it
+      needs, so only its title is held to these rules.
   Nothing made before $Floor is read: that is the re-file's work (#3692).
 
   The token is the workflow's own GITHUB_TOKEN (issues: read). Nothing here
@@ -117,7 +121,9 @@ function Test-Team {
 }
 
 # The issues and comments made since $Since (and never before $Floor) that
-# break a rule. Pull requests are left out: only an issue's text is re-filed.
+# break a rule. Pull requests are left out, and so are the comments on them:
+# only an issue's text is re-filed. GitHub's issues/comments lists both, and a
+# pull request's comment is the one whose page is /pull/<number> (#4310).
 function Find-NotPlain {
     param([DateTime]$Now = [DateTime]::UtcNow, [double]$Hours = 26)
     $since = $Now.AddHours(-$Hours)
@@ -125,12 +131,16 @@ function Find-NotPlain {
     $stamp = $since.ToString('yyyy-MM-ddTHH:mm:ssZ')
     $isNew = { param($i) ([DateTime]$i.created_at).ToUniversalTime() -ge $since }
     $issues = @(Get-PlainPages ('issues?state=all&since=' + $stamp) | Where-Object { -not $_.pull_request -and (& $isNew $_) })
-    $comments = @(Get-PlainPages ('issues/comments?since=' + $stamp) | Where-Object { & $isNew $_ })
+    $comments = @(Get-PlainPages ('issues/comments?since=' + $stamp) | Where-Object { ([string]$_.html_url) -notmatch '/pull/\d+#' -and (& $isNew $_) })
     $found = @()
     foreach ($i in $issues) {
-        $b = @(Test-Plain -Text ([string]$i.title + "`n" + [string]$i.body) -Team $false)
+        $labels = @($i.labels | ForEach-Object { if ($_ -is [string]) { $_ } else { [string]$_.name } })
+        # A notice for everybody (#7523) is Discord's text, links and all:
+        # only its title is read.
+        $said = @($labels | Where-Object { $_ -in 'notice: updates', 'notice: announcements', 'notice: discord', 'notice: event' }).Count -gt 0
+        $b = @(Test-Plain -Text ([string]$i.title + $(if ($said) { '' } else { "`n" + [string]$i.body })) -Team $false)
         # The title is one line; only the body is held to the length.
-        $notice = @($i.labels | ForEach-Object { if ($_ -is [string]) { $_ } else { [string]$_.name } }) -contains 'notice: staff'
+        $notice = $said -or ($labels -contains 'notice: staff')
         $len = @(Test-Plain -Text ([string]$i.body) -Team ((Test-Team $i) -and -not $notice))
         $all = @($b + @($len | Where-Object { $_ -like 'longer*' }) | Select-Object -Unique)
         if ($all.Count) { $found += [pscustomobject]@{ Kind = 'issue'; Number = [int]$i.number; Where = ('issue #' + $i.number); Rules = $all } }

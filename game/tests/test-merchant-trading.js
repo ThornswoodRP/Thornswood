@@ -40,15 +40,18 @@ function worldOf(native) {
   const inv = { 10: { 15: 40, 100: 8, 101: 2 } };
   const records = new Map();
   const live=new Map(),saved=new Map();
+  // A runtime form id is 0xff000000 and its local hex, and its formDesc is that hex alone (#2870);
+  // the small ids here stand for their own local hex.
+  const local=id=>(id>0xff000000?id-0xff000000:id).toString(16);
   return {
     actors, inv, records,
     // A character is a runtime form (formDesc its local hex alone, #2870); a merchant is placed.
-    actor(id) { return actors[id] ? {desc:id.toString(16)+(actors[id].profileId>0?'':':Skyrim.esm'),lifeGeneration:0,runtimeIdentity:'100',isDead:false,isDisabled:false,...actors[id]} : null; },
+    actor(id) { return actors[id] ? {desc:local(id)+(actors[id].profileId>0?'':':Skyrim.esm'),lifeGeneration:0,runtimeIdentity:'100',isDead:false,isDisabled:false,...actors[id]} : null; },
     carry(id, baseId) { return (inv[id] && inv[id][baseId]) || 0; },
     save() { for (const [id,receipt] of live) saved.set(id,receipt); },
     transfer: {
       available() { return native.on; }, validate() {return true;},
-      identity(id) { const a=actors[id]; return a && a.profileId>0 ? {desc:id.toString(16),profileId:a.profileId} : null; },
+      identity(id) { const a=actors[id]; return a && a.profileId>0 ? {desc:local(id),profileId:a.profileId} : null; },
       resolve(desc) { return parseInt(desc.split(':')[0],16); },
       inventory(id) { return {entries:Object.entries(inv[id]).filter(([,count])=>count>0).map(([baseId,count])=>({baseId:Number(baseId),count}))}; },
       receipt(id) { return live.get(id) || "null"; }, saved(id) { return saved.get(id) || "null"; },
@@ -57,7 +60,7 @@ function worldOf(native) {
         if (native.fail === 'refuse') return false;
         if (receipt!==(live.get(id) || "null") || JSON.stringify(this.inventory(id))!==JSON.stringify(expected) || profile!==actors[id].profileId) return false;
         inv[id]={}; for(const row of next.entries) inv[id][row.baseId]=(inv[id][row.baseId] || 0)+row.count;
-        live.set(id,JSON.stringify({actor:id.toString(16)+(actors[id].profileId>0?'':':Skyrim.esm'),profile,sequence}));
+        live.set(id,JSON.stringify({actor:local(id)+(actors[id].profileId>0?'':':Skyrim.esm'),profile,sequence}));
         if (native.fail!=='stuck') saved.set(id,live.get(id));
         return true;
       }
@@ -155,10 +158,10 @@ const wrongShelf=service({on:true},250,undefined,prices,roleConfig('Smith'));
 const foreignStock={baseId:101,count:2,name:'Iron Ingot'};
 wrongShelf.purses.commit(1,{...wrongShelf.purses.read(1),stock:[foreignStock]});
 assert.equal(open(wrongShelf.api).view.offers[0].stock,0,'a matching name cannot advertise a different native item');
-assert.equal(open(wrongShelf.api).view.offers[0].baseId,null);
+assert.equal('baseId' in open(wrongShelf.api).view.offers[0],false,'the view keeps no form id (#6245)');
 wrongShelf.purses.commit(1,{...wrongShelf.purses.read(1),stock:[foreignStock,{baseId:100,count:1,name:'Iron Ingot'}]});
 const correctShelf=open(wrongShelf.api).view.offers[0];
-assert.equal(correctShelf.stock,1);assert.equal(correctShelf.baseId,100,'the shelf exposes only the resolved permitted item');
+assert.equal(correctShelf.stock,1,'the shelf exposes only the resolved permitted item');
 assert.match(roleAction(wrongShelf,'buy').text,/Bought 1/);
 assert.deepEqual(wrongShelf.purses.read(1).stock,[foreignStock],'off-table retained goods remain untouched');
 const saleOnly=roleConfig('Smith');saleOnly.roleTables.Smith.buy=[];saleOnly.roleTables.Smith.supply=[];

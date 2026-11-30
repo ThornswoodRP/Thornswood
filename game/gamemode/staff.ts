@@ -5,12 +5,14 @@
   had nothing to press but a Discord role the game never read.
 
     /kick <person> [why]          ends their session, a few seconds after telling them
-    /freeze <person> [why]        holds them where they stand, across a reconnect
+    /freeze <person> [why]        holds them where they stand, across a reconnect;
+                                  their other characters cannot play meanwhile
     /unfreeze <person>            lets them go
     /bring <person>               moves them to you
     /goto <person>                moves you to them (/goto <place> is still the place teleport)
     /silence <person> [length] [why]   minutes or /ban's length forms; a day at most, 30 minutes unless said
     /unsilence <person>           lets them speak again
+                                  (a silence covers all their characters on this server, #4640)
     /warn <person> <why>          tells them, in their chat, that staff have warned them
     /give <person> <item> [count]         puts it in their pack
     /spawn <creature> [count] on <person> and /spawnat <person> <creature> [count]
@@ -66,8 +68,8 @@
   so there is a record outside the game that a hot reload cannot lose.
 
   WHO MAY. The staff roles: handle() passes isStaff, which is isDev, which is
-  the site's access.dev roles (Owner, Dev, Gamemaster, Moderator, Loremaster)
-  by way of devProfiles in allowed.json, plus the admins and the written
+  the site's access.dev roles (listed in site/config.example.json) by way of
+  devProfiles in allowed.json, plus the admins and the written
   thornswoodDevs list. Anybody else is told "That one is not yours to run."
 
   WHO IS ASKING, which is the part that makes this safe to ship. The profile id
@@ -102,8 +104,9 @@
   var SPAWN_AWAY = 150;             // units from the person, so it is beside them
   var REFUSED = 'That one is not yours to run.';
   // What a silenced person cannot say through the game server. Plain lines,
-  // /me, /do, /w, /s and /ooc are held back by the voice service itself.
-  var SILENCED_WORDS = ['/ooc', '/o', '/roll', '/r'];
+  // /me, /do, /w, /s and /ooc are said by the voice service, which holds
+  // them back itself, and never reach this server (#4238).
+  var SILENCED_WORDS = ['/roll', '/r'];
   var KICK_AFTER_MS = 4000;         // long enough to read the line first
   var FREEZE_EVERY_MS = 1000;
   var FREEZE_SLACK = 64;            // units, a little under a metre
@@ -527,12 +530,39 @@
     return true;
   }
 
+  // ------------------------------------------------- the whole person --
+  /*
+    A FREEZE AND A SILENCE ARE ON THE PERSON (#4640). They are kept against
+    the character staff named, and each character on an account has its own
+    profile, so a frozen or silenced person used to come back on another
+    character free. The door list's account map (__thornswoodAccountProfiles,
+    door.ts) names every character of the account on this server, so a
+    restraint on one of them reaches the rest when it is read. Nothing more is
+    saved. An account the door list does not know yet stands alone.
+  */
+  function kinOf(pid) {
+    var n = Number(pid) || 0, all = null;
+    try { all = typeof g.__thornswoodAccountProfiles === 'function' ? g.__thornswoodAccountProfiles(n) : null; }
+    catch (e) { all = null; }
+    if (!Array.isArray(all)) { return []; }
+    return all.map(Number).filter(function (p) { return p > 0 && p !== n; });
+  }
+  // The profiles whose entry in book covers pid: its own, then its account's.
+  function coveringOf(book, pid) {
+    var n = Number(pid) || 0;
+    return [n].concat(kinOf(n)).filter(function (p) { return Object.prototype.hasOwnProperty.call(book, p); });
+  }
+  // The person named and the one asking are the same person on two characters.
+  function samePerson(pid, other) {
+    return Number(pid) === Number(other) || kinOf(pid).indexOf(Number(other)) !== -1;
+  }
+
   // ------------------------------------------------------------ silence --
   function silencedFor(pid) {
-    var s = state.silenced[pid];
-    if (!s) { return 0; }
-    if (Date.now() >= s.until) { return 0; }
-    return Math.max(1, Math.ceil((s.until - Date.now()) / 60000));
+    var now = Date.now(), until = 0;
+    coveringOf(state.silenced, pid).forEach(function (k) { until = Math.max(until, state.silenced[k].until); });
+    if (now >= until) { return 0; }
+    return Math.max(1, Math.ceil((until - now) / 60000));
   }
 
   /* The whole list to the voice service, which holds back their lines. */
@@ -547,9 +577,15 @@
       // confirmed list until the private authority can be read again.
       if (!restraintsReady) { return; }
     }
+    // Each silence is said for every character of the person's account, so
+    // the voice service holds back whichever one they play (#4640).
+    var hold = function (p, until) { if (!list[p] || list[p] < until) { list[p] = until; } };
     for (var k in state.silenced) {
       if (!Object.prototype.hasOwnProperty.call(state.silenced, k)) { continue; }
-      if (state.silenced[k].until > now) { list[k] = state.silenced[k].until; }
+      var until = state.silenced[k].until;
+      if (until <= now) { continue; }
+      hold(Number(k), until);
+      kinOf(k).forEach(function (p) { hold(p, until); });
     }
     var body = JSON.stringify({ profiles: list });
     try {
@@ -935,7 +971,21 @@
     endLater(pid, actorId, told);
   }
 
-  /* Anybody banned or dead for good who is online, whoever did it and wherever. */
+  /* Another character of somebody frozen (#4640): the freeze holds the
+     person where staff froze them, so only that character can be played. */
+  function endFrozenKin(pid, actorId, now) {
+    if (state.ending[pid] && now - state.ending[pid] < 60000) { return; }
+    state.ending[pid] = now;
+    var told = 'Staff have frozen another of your characters in place. Your session is being ended. ' +
+               'Come back on that character and wait there; somebody will talk to you.';
+    tell(pid, told);
+    log('staff: ending the session of profile ' + pid + ', whose account has a frozen character (' +
+        coveringOf(state.frozen, pid).join(', ') + ')');
+    endLater(pid, actorId, told);
+  }
+
+  /* Anybody banned, dead for good, or on another character of somebody frozen
+     who is online, whoever did it and wherever. */
   function banSweep() {
     var now = Date.now();
     var bans = bansNow(now);
@@ -945,6 +995,7 @@
       var pid = profileOf(all[i]);
       if (pid && dead[pid]) { endPk(pid, all[i], now); }
       else if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
+      else if (pid && !state.frozen[pid] && coveringOf(state.frozen, pid).length) { endFrozenKin(pid, all[i], now); }
     }
   }
 
@@ -1228,9 +1279,10 @@
     // yourself is refused the way /silence and /freeze refuse it.
     if (word === '/unsilence') {
       if (!them.pid) { tell(pid, them.why); return true; }
-      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
-      if (!state.silenced[them.pid]) { tell(pid, them.name + ' is not silenced.'); return true; }
-      if (!requireRestraintSave(pid, function (doc) { delete doc.silenced[them.pid]; })) { return true; }
+      if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
+      var hushed = coveringOf(state.silenced, them.pid);
+      if (!hushed.length) { tell(pid, them.name + ' is not silenced.'); return true; }
+      if (!requireRestraintSave(pid, function (doc) { hushed.forEach(function (k) { delete doc.silenced[k]; }); })) { return true; }
       pushSilenced();
       tell(them.pid, 'Staff have let you speak again.');
       tell(pid, them.name + ' can speak again.');
@@ -1239,9 +1291,10 @@
     }
     if (word === '/unfreeze') {
       if (!them.pid) { tell(pid, them.why); return true; }
-      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
-      if (!state.frozen[them.pid]) { tell(pid, them.name + ' is not frozen.'); return true; }
-      if (!requireRestraintSave(pid, function (doc) { delete doc.frozen[them.pid]; })) { return true; }
+      if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
+      var held = coveringOf(state.frozen, them.pid);
+      if (!held.length) { tell(pid, them.name + ' is not frozen.'); return true; }
+      if (!requireRestraintSave(pid, function (doc) { held.forEach(function (k) { delete doc.frozen[k]; }); })) { return true; }
       tell(them.pid, 'Staff have let you go. You can move again.');
       tell(pid, them.name + ' can move again.');
       record('unfreeze', pid, me, them.pid, them.name, '', 0);
@@ -1249,7 +1302,7 @@
     }
     if (word === '/silence') {
       if (!them.pid) { tell(pid, them.why); return true; }
-      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
+      if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
       var mins = SILENCE_DEFAULT_MIN;
       var rest = them.rest || [];
       if (rest.length) {
@@ -1269,7 +1322,7 @@
       tell(them.pid, 'Staff have silenced you for ' + mins + ' minutes' +
                      (reason ? ': ' + reason + '.' : '.') +
                      ' Your voice, what you type, the words above your head, and the speaking mark stop until then. Your name stays.');
-      tell(pid, 'Silenced ' + them.name + ' for ' + mins + ' minutes. /unsilence ' +
+      tell(pid, 'Silenced ' + them.name + ' for ' + mins + ' minutes, on all their characters. /unsilence ' +
                 them.name + ' ends it sooner.');
       record('silence', pid, me, them.pid, them.name, reason, mins);
       return true;
@@ -1317,7 +1370,7 @@
       return true;
     }
     if (word === '/freeze') {
-      if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
+      if (samePerson(pid, them.pid)) { tell(pid, 'That is you.'); return true; }
       if (state.frozen[them.pid] && state.frozen[them.pid].pending) {
         tell(pid, 'That frozen character has unresolved movement. Check the problem and explicitly /unfreeze ' + them.pid + ' first.'); return true;
       }
@@ -1327,7 +1380,7 @@
       if (!requireRestraintSave(pid, function (doc) { doc.frozen[them.pid] = spot; })) { return true; }
       tell(them.pid, 'Staff have frozen you in place' + (reason ? ': ' + reason + '.' : '.') +
                      ' Wait here and somebody will talk to you.');
-      tell(pid, 'Froze ' + them.name + '. /unfreeze ' + them.name + ' lets them go.');
+      tell(pid, 'Froze ' + them.name + '. Their other characters cannot play until /unfreeze ' + them.name + ' lets them go.');
       record('freeze', pid, me, them.pid, them.name, reason, 0);
       return true;
     }

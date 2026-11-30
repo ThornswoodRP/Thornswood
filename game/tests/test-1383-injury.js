@@ -6,7 +6,7 @@
 // half warmth, the cures (a potion of cure disease, the temple shrine, rest
 // and warmth for a chill, the healing spells by rank), the costs the needs
 // block now reads, the bench refused while a disease is bad or an arm is
-// broken, the wound kept through a death, and /hurt for staff.
+// broken, the temple wake clearing soft wounds, and /hurt for staff.
 //
 // It drives the REAL injury and disease block and the REAL needs block out of
 // gamemode.js over one fake mp and one fake clock, the way test-temp.js does.
@@ -376,7 +376,8 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('a body does not bleed', r.damage.length === 0);
     r.set(me, 'dead', false);
     r.H.died(me);
-    yes('a death stops the bleed and keeps the cut', r.H.bleedRate(r.rec(me)) === 0 && !!woundOf(r, me, 'cut'));
+    yes('a death clears the cut and stops the bleed (#6616)', r.H.bleedRate(r.rec(me)) === 0 && !woundOf(r, me, 'cut') &&
+      r.rec(me).show.indexOf('Open cut') === -1);
 
     // The fever roll, in a rig of its own so nobody else's wound takes the dice.
     const r2 = rig();
@@ -662,9 +663,15 @@ if (NEEDS_SRC && HURT_SRC && P) {
     const deathBody = death >= 0 ? src.slice(death, src.indexOf("mp.onRespawn = guard('onRespawn'", death)) : '';
     yes('mp.onDeath tells the injury block of a person\'s death, after the people only test',
       deathBody.indexOf('hurt.died(actorId)') > deathBody.indexOf('if (!(pid > 0)) { return; }'));
-    const hitAt = src.indexOf("mp['onPapyrusEvent:OnHit'] = guard(");
-    yes('the one OnHit handler hands a hit to the injury block', hitAt >= 0 &&
-      /hurt\.hit\(targetId, aggressor, source\)/.test(src.slice(hitAt, hitAt + 1500)));
+    const hitBody = slice("mp['onPapyrusEvent:OnHit'] = guard(", '\n});');
+    const hitCalls = [];
+    if (hitBody) {
+      const hitApi = {};
+      const hitGlobals = { __thornswoodHurt: { hit: (...args) => hitCalls.push(args) } };
+      new Function('mp', 'guard', 'globalThis', 'log', hitBody)(hitApi, (_name, handler) => handler, hitGlobals, () => {});
+      hitApi['onPapyrusEvent:OnHit'](11, 22, 33);
+    }
+    yes('the one OnHit handler hands a hit to the injury block', JSON.stringify(hitCalls) === '[[11,22,33]]');
     yes('there is one OnSpellCast handler in the file', (src.match(/mp\['onPapyrusEvent:OnSpellCast'\] =/g) || []).length === 1);
     yes('one OnHit handler, still', (src.match(/mp\['onPapyrusEvent:OnHit'\] =/g) || []).length === 1);
     const bless = slice('function bless(actorId, baseDesc) {', '\n}\n');

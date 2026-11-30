@@ -64,19 +64,21 @@
 //              since its door has no site) and takes the office over the
 //              relay as the Office page does (/office hold). It goes through
 //              Falkreath Barracks down into the jail, presses E on a cell
-//              door, and the line there offers it the cell's lock. It
-//              unlocks the cell, locks it and unlocks it again (/unlock,
-//              /lock, as the lock key sends them): each is answered, the law
-//              register on disk (private/law.json) says so, and the line
-//              follows. It leaves the cell unlocked, which is not how the
-//              game ships it, so the restart has something to keep;
+//              door, and the line there offers it the cell's lock. It turns
+//              the cell both ways (/lock and /unlock, as the lock key sends
+//              them): each is answered, the law register on disk
+//              (private/law.json) says so, and the line follows. It leaves
+//              the cell in the opposite of how the game ships it (locked when
+//              JAIL_SHUT does not list it, unlocked when it does), so the
+//              restart has something to keep;
 //   saved      the world on disk holds the character with that name;
 //   restart    the server is stopped and started again and loads again;
 //   loads back a second bot logs in as the same profile and is sent the same
 //              character: its name, where it stood, and no race menu;
 //   kept       it is still in the jail, still the guard, and the cell door
-//              offers it Lock: the office and the cell as the guard left it
-//              came back, not as the game ships it.
+//              offers the opposite of how the game ships it: the office and
+//              the cell as the guard left it came back, not as the game ships
+//              it.
 //              It walks up and out of the barracks, opens the stables' door
 //              again and the line there offers Unlock: the claim and its
 //              lock came back with the restart.
@@ -213,10 +215,10 @@ const TRADING = /^Trading with .+ in Falkreath\. Purse \d+\./;
 const LEDGER = ['merchant-ledger.json', 'merchant-ledger.initialized'];
 // Falkreath Jail (game/data/jails.json), reached through Falkreath Barracks:
 // the barracks' outside door stands in Tamriel, its door down leads into the
-// jail, and the jail's one cell door is shipped locked (JAIL_SHUT). Each
-// door's 'to' in game/data/doors.json is the other half it comes out at.
-// The pass's character is a Guard of Falkreath, by the role written into
-// the copy's allowed.json (guardRole).
+// jail, and the jail's cell door starts as JAIL_SHUT says (unlocked by default
+// since #7102). Each door's 'to' in game/data/doors.json is the other half it
+// comes out at. The pass's character is a Guard of Falkreath, by the role
+// written into the copy's allowed.json (guardRole).
 const JAIL = { hold: 'falkreath', role: 'Guard of Falkreath', barracks: 0xef325, jail: 0xef324,
                outside: 0xef443, out: 0xef3a2, down: 0xef3a1, up: 0xef43a, cell: 0xef434 };
 
@@ -279,9 +281,11 @@ function stablesIn(root) {
   return { name: String(names[STABLES.building] || STABLES.building) };
 }
 
-// What the copy's own tables say of Falkreath Jail: {} when its cell door
-// is still that hold's, still shipped locked, and the doors the pass walks
-// through still lead into and out of the jail; else { why }.
+// What the copy's own tables say of Falkreath Jail: { startsLocked } when its
+// cell door is still that hold's and the doors the pass walks through still
+// lead into and out of the jail; else { why }. startsLocked reads JAIL_SHUT
+// so the pass works whether authored default locks are present or cleared
+// (#7102) and always leaves the cell in the opposite state before restart.
 function jailIn(root) {
   const dir = path.join(root, 'gamemode-tables');
   let jailDoor = null, shut = null, byDoor = null;
@@ -292,18 +296,18 @@ function jailIn(root) {
   } catch (e) { return { why: 'the copy\'s gamemode-tables has no readable JAIL_DOOR.json, JAIL_SHUT.json and BUILDING_BY_DOOR.json (' + e.message + ')' }; }
   const desc = (id) => id.toString(16) + ':Skyrim.esm';
   const cell = desc(JAIL.cell);
-  const shutHas = Array.isArray(shut) ? shut.indexOf(cell) !== -1 : Object.prototype.hasOwnProperty.call(shut || {}, cell);
-  if (jailDoor[cell] !== JAIL.hold || !shutHas) {
-    return { why: 'the copy\'s tables no longer give cell door ' + cell + ' to ' + JAIL.hold + '\'s jail, shipped locked, ' +
+  if (jailDoor[cell] !== JAIL.hold) {
+    return { why: 'the copy\'s tables no longer give cell door ' + cell + ' to ' + JAIL.hold + '\'s jail, ' +
                   'so the pass\'s cell has to be picked again' };
   }
+  const shutHas = Array.isArray(shut) ? shut.indexOf(cell) !== -1 : Object.prototype.hasOwnProperty.call(shut || {}, cell);
   const wrong = [[JAIL.outside, JAIL.barracks], [JAIL.out, JAIL.barracks], [JAIL.up, JAIL.barracks], [JAIL.down, JAIL.jail]]
     .filter(([d, b]) => byDoor[desc(d)] !== desc(b));
   if (wrong.length) {
     return { why: 'the copy\'s tables no longer give ' + wrong.map(([d, b]) => desc(d) + ' to ' + desc(b)).join(' and ') +
                   ', so the pass\'s way into Falkreath Jail has to be picked again' };
   }
-  return {};
+  return { startsLocked: shutHas };
 }
 
 // The law register's word on the cell (private/law.json, the property
@@ -802,9 +806,10 @@ async function pass(opts) {
       await through(first, me.idx, JAIL.outside, JAIL.barracks, 'the barracks\' outside door');
       await through(first, me.idx, JAIL.down, JAIL.jail, 'the door down into the jail');
       const line = await atCell(first, me.idx);
-      if (line.x !== 'unlock' || line.n !== 'the cell') {
+      const firstX = jail.startsLocked ? 'unlock' : 'lock';
+      if (line.x !== firstX || line.n !== 'the cell') {
         throw new Error('the line at the cell door offers ' + JSON.stringify(line.x) + ' at ' + JSON.stringify(line.n) +
-                        ', not unlock at the cell, to a guard of the hold');
+                        ', not ' + firstX + ' at the cell, to a guard of the hold');
       }
       const turn = async (word, answer, on, x) => {
         const from = relay.heard.length;
@@ -817,11 +822,19 @@ async function pass(opts) {
           stepMs, 'the line at the cell door offering ' + x);
         return a;
       };
-      await turn('/unlock', 'You unlock the cell.', false, 'lock');
-      const locked = await turn('/lock', 'You lock the cell.', true, 'unlock');
-      await turn('/unlock', 'You unlock the cell.', false, 'lock');
-      say('jail', true, 'it holds ' + JAIL.role + ' (' + held.slice(0, 60) + '), went down into Falkreath Jail, and the cell door ' +
-        'unlocked, locked (' + locked.slice(0, 60) + ') and unlocked again for it, the law register and the line at the door following each');
+      if (jail.startsLocked) {
+        await turn('/unlock', 'You unlock the cell.', false, 'lock');
+        const locked = await turn('/lock', 'You lock the cell.', true, 'unlock');
+        await turn('/unlock', 'You unlock the cell.', false, 'lock');
+        say('jail', true, 'it holds ' + JAIL.role + ' (' + held.slice(0, 60) + '), went down into Falkreath Jail, and the cell door ' +
+          'unlocked, locked (' + locked.slice(0, 60) + ') and unlocked again for it, the law register and the line at the door following each');
+      } else {
+        const locked = await turn('/lock', 'You lock the cell.', true, 'unlock');
+        await turn('/unlock', 'You unlock the cell.', false, 'lock');
+        await turn('/lock', 'You lock the cell.', true, 'unlock');
+        say('jail', true, 'it holds ' + JAIL.role + ' (' + held.slice(0, 60) + '), went down into Falkreath Jail, and the cell door ' +
+          'locked (' + locked.slice(0, 60) + '), unlocked and locked again for it, the law register and the line at the door following each');
+      }
     } catch (e) { say('jail', false, e.message + told(heardAt)); return result(); }
     relay.close();
 
@@ -875,16 +888,19 @@ async function pass(opts) {
     try {
       const idx = second.character.idx;
       const cell = await atCell(second, idx);
-      if (cell.x !== 'lock') {
-        throw new Error('after the restart the line at the cell door offers ' + JSON.stringify(cell.x) + ', not lock, so ' +
-                        (cell.x === 'unlock' ? 'the cell is as the game ships it and the guard\'s turn of it was lost'
+      const wantX = jail.startsLocked ? 'lock' : 'unlock';
+      const shipX = jail.startsLocked ? 'unlock' : 'lock';
+      if (cell.x !== wantX) {
+        throw new Error('after the restart the line at the cell door offers ' + JSON.stringify(cell.x) + ', not ' + wantX + ', so ' +
+                        (cell.x === shipX ? 'the cell is as the game ships it and the guard\'s turn of it was lost'
                           : 'the guard\'s office was lost'));
       }
       await through(second, idx, JAIL.up, JAIL.barracks, 'the door up out of the jail');
       await through(second, idx, JAIL.out, 0x3c, 'the barracks\' door out');
       const line = await press(second, idx, STABLES.outside, STABLES.cell, 'the stables\' outside door');
+      const wantLabel = wantX === 'lock' ? 'Lock' : 'Unlock';
       say('kept', line.x === 'unlock', line.x === 'unlock'
-        ? 'after the restart the cell door still offers its guard Lock, and the stables\' door still offers Unlock at ' + line.n +
+        ? 'after the restart the cell door still offers its guard ' + wantLabel + ', and the stables\' door still offers Unlock at ' + line.n +
           ': the office, the cell as it was left, the claim and its lock came back'
         : 'after the restart the line at the stables\' door offers ' + JSON.stringify(line.x) + ', not unlock, so the claim or its lock was lost');
     } catch (e) { say('kept', false, e.message); }

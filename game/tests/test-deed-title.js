@@ -33,9 +33,7 @@ function yes(what, cond) {
   else { fail++; console.log('FAIL  ' + what); }
 }
 
-// Since #502 the act also asks mayHold: a jail is its hold's Jarl's alone.
-const START = '    if (mine && held && held.by !== mine && holdsDeed(actorId, building) &&\n' +
-              '        mayHold(actorId, mine, building)) {';
+const START = '    if (mine && held && held.by !== mine && holdsDeed(actorId, building)) {';
 const END = '\n    }\n';
 const a = src.indexOf(START);
 const b = a < 0 ? -1 : src.indexOf(END, a);
@@ -61,8 +59,8 @@ function press(opts) {
 
   const fn = new Function(
     'mine', 'actorId', 'building', 'held', 'claims', 'holdsDeed', 'holderOf',
-    'nameOf', 'save', 'pushAll', 'plog', 'notify', 'say', 'mp', 'mayHold',
-    'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID',
+    'nameOf', 'save', 'pushAll', 'plog', 'notify', 'say', 'mp',
+    'issueMaster', 'masterHandedLine', 'recordWord', 'WORD_SAID', 'upkeepUntil',
     block + '\nreturn { moved: false, claims: claims };');
 
   const out = fn(
@@ -75,7 +73,6 @@ function press(opts) {
     function (id, m) { said.push(m); },
     function (id, m) { said.push(m); },
     { get: function () { return { name: opts.who || 'Somebody' }; } },
-    function () { return opts.mayHold !== false; },
     // The master key (#2254): the new holder is handed their own. 0 is a
     // server whose plugin has no master key record yet.
     function (to, b, held) {
@@ -87,7 +84,9 @@ function press(opts) {
     function () { return 'Its master key is in your pack.'; },
     // Word to the holder whose deed was presented (#2680): recorded, not sent here.
     function (kind, b, holder, actor, by) { words.push({ kind: kind, b: b, holder: holder, by: by }); return 'kept'; },
-    { kept: 'kept for them' });
+    { kept: 'kept for them' },
+    // The weekly upkeep the building keeps in the next hands (#4564): the property block's own rule.
+    function (c) { return (c && c.upkeep && c.upkeep.until) || ((c && c.at) || 0) + 7 * 86400000; });
 
   return { claim: claims[HOUSE], said: said, logs: logs, issued: issued, words: words };
 }
@@ -103,6 +102,8 @@ if (block !== null) {
     yes('S1 carrying the deed to the door takes the property',
         r.claim && r.claim.by === BOB);
     yes('S1 and the new holder is named on the claim', r.claim.name === 'Bob');
+    yes('S1 and the building keeps its upkeep time, so a deed does not mend it (#4564)',
+        r.claim.upkeep && r.claim.upkeep.until === 1 + 7 * 86400000);
     yes('S1 and they are told it is theirs',
         r.said.length > 0 && r.said[0].indexOf('It is yours now') !== -1);
     yes('S1 and told whose it was, because that is the story',
@@ -112,13 +113,12 @@ if (block !== null) {
         r.words[0].holder === ALICE && r.words[0].by === BOB);
   }
 
-  // S1j: A JAIL'S DEED IS PAPER (#502). Patrick, 12 Oct: a jail is claimed
-  //      by the Jarl of its hold alone, so its deed in anybody else's hand
-  //      claims nothing at its door.
+  // S1j: Ordinary title is independent of an office (#7071); actual guard
+  //      cell permissions remain in the separate jail-cell controls.
   {
-    const r = press({ mine: BOB, who: 'Bob', hasDeed: true, held: alicesHouse, mayHold: false });
-    yes('S1j a jail\'s deed presented by somebody who may not hold it takes nothing',
-        r.claim && r.claim.by === ALICE && r.said.length === 0);
+    const r = press({ mine: BOB, who: 'Bob', hasDeed: true, held: alicesHouse });
+    yes('S1j a valid ordinary deed is honored without a Jarl office',
+        r.claim && r.claim.by === BOB && r.said.length > 0);
   }
 
   // S1b (#2254): the new holder is handed a master key of their own, and the

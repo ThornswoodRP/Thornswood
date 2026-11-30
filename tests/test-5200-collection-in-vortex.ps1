@@ -99,16 +99,22 @@ Yes 'the card''s button, the missing-mods box and the Diagnostics cards are Open
 Yes 'nothing else opens the collection''s page or link' (-not ([regex]::IsMatch((Code ($update + $play + $packs + $watch + $sf)), 'ProcessStartInfo\((CollectionLink\(\)|url|nxm|page)\)')))
 
 # ---- a revision already installed (#5546) -------------------------------------
-$installed = $open.IndexOf('if (mine > 0)')
+$installed = $open.IndexOf('if (mine > 0 || Checks.CollectionStateLocked)')
 $back = if ($installed -ge 0) { $open.IndexOf('return;', $installed) } else { -1 }
 $branch = if ($back -gt $installed) { $open.Substring($installed, $back - $installed) } else { '' }
 Yes 'OpenCollection reads the installed revision first' ($open.Contains('int mine = Checks.CollectionRevision(cfg);') -and $installed -ge 0 -and
     $installed -lt $open.IndexOf('new ProcessStartInfo(nxm)') -and $installed -lt $open.IndexOf('new ProcessStartInfo(page)'))
 Yes 'with one installed it starts Vortex itself and returns, with no link and no page' ($branch.Contains('string exe = Checks.VortexExe(command);') -and
     $branch.Contains('new ProcessStartInfo(exe)') -and -not $branch.Contains('nxm') -and -not $branch.Contains('page'))
-Yes 'and says to press Update on the collection Vortex has' ($branch.Contains('Log(UpdateInVortexLine(mine));') -and
+Yes 'and says to press Update on the collection Vortex has' ($branch.Contains(': UpdateInVortexLine(mine));') -and
     (Method $shell 'static string UpdateInVortexLine(int mine)').Contains('open Collections and press Update'))
 $words = Code (Method $shell 'static string CollectionButtonText(int revision = -1)')
+# Vortex open (29 Nov): the revision read is the one Vortex had when it
+# opened, so the button goes to Vortex, never to a download of the revision,
+# and OpenCollection takes the Vortex branch for it.
+Yes 'while Vortex is open the button says Open Vortex, before any revision link' ($words.Contains('if (Checks.CollectionStateLocked) return "Open Vortex";') -and
+    $words.IndexOf('Checks.CollectionStateLocked') -lt $words.IndexOf('"Open revision "'))
+Yes 'and OpenCollection starts Vortex for it, with no link and no page' ($branch.Contains('Checks.CollectionStateLocked') -and $branch.Contains('new ProcessStartInfo(exe)'))
 Yes 'the button says Update in Vortex for an older revision and Open Vortex for another' ($words.Contains('if (mine > 0) return wants > mine ? "Update in Vortex" : "Open Vortex";') -and
     $words.IndexOf('if (mine > 0)') -lt $words.IndexOf('"Open revision "'))
 $bar = Method $shell 'static void ShowCollectionBar(int revision = -1)'
@@ -146,12 +152,13 @@ Yes 'the Fix button is still a plain Fix' ($shell.Contains('btnFix.Click += dele
 if (-not $OnWindows) {
     Write-Host 'SKIP  Checks.CollectionNxmUrl and Checks.NxmStartsVortex compiled and run: the build''s compiler (the Build Tools'' csc, against .NET Framework 4.8.1) is only on Windows; their source was read above'
 } else {
-    $slug = Method $checks 'public static string CollectionSlug(Config cfg)'
+    $slug = (Method $checks 'public static string CollectionSlug(Config cfg)') + "`n" + (Method $checks 'static string SlugIn(string url)') + "`n" + (Method $checks 'public static bool IsSlug(string s)')
     $fixture = @'
 using System;
 using System.IO;
 namespace Thornswood {
- public class Config { public string CollectionUrl; }
+ public class Config { public string CollectionUrl; public const string Collection = "https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf"; }
+ public static class Updater { public static string ServerCollectionSlug = ""; }
  public static class CollectionNxmFixture {
   __METHODS__
   static string At(string url, int revision) { return CollectionNxmUrl(new Config { CollectionUrl = url }, revision); }
@@ -170,6 +177,10 @@ namespace Thornswood {
     { CollectionNxmUrl(null, 6), "" },
    };
    for (int i = 0; i < want.GetLength(0); i++) if (want[i, 0] != want[i, 1]) return "link case " + i + ": " + want[i, 0];
+   // A dev install hands Vortex the Dev collection's revision (#7193).
+   Updater.ServerCollectionSlug = "dv1abc";
+   if (At(c, 2) != "nxm://skyrimspecialedition/collections/dv1abc/revisions/2") return "dev link case: " + At(c, 2);
+   Updater.ServerCollectionSlug = "";
    object[,] vortex = {
     { "\"C:\\Program Files\\Black Tree Gaming Ltd\\Vortex\\Vortex.exe\" -d \"%1\"", true },
     { "C:\\Vortex\\Vortex.exe -d \"%1\"", true },

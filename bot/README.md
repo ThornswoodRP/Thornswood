@@ -25,7 +25,11 @@ pwsh scripts/vps/Box-Run.ps1 -Line 'Apply-Discord'
 
 `-Check` says what it would change, and `-Audit` reads the live server
 against the plan, with who changed channels, permissions and roles in
-Discord's audit log over the last week. `-Record` writes the plan as the
+Discord's audit log over the last week. It also lists every forum post
+with its pictures and link, and prints in full the posts of each forum the
+plan marks `read=True` (#lawspeakers-saga), each message with its author and
+when it was last edited, so the laws written there are read off the server
+and nobody pastes them. `-Record` writes the plan as the
 record and asks Discord nothing: once, when there is no record and `-Audit`
 says the live server is the plan. It never writes over a record.
 
@@ -141,13 +145,15 @@ and a `<Hold> Court` voice room. A hold's Citizen role opens its category.
 ### The ping buttons
 
 `#welcome` has the bot's two ping buttons (`bot_pings.py`, moved there from
-under the holds on 12 Nov 2026), so every Member can press them. News Pings
-is pinged when the bot posts a change to the live server in `#news`, and
-Updates Pings when it warns of a live game server restart in `#updates`.
-Staff who took a role are pinged on the staff side as well: News Pings for a
-dev release in `#staff-news`, Updates Pings for a dev server restart in
-`#staff-updates` (Patrick, 15 Nov 2026). Pressing one again takes the role
-off.
+under the holds on 12 Nov 2026), so every Member can press them. Updates
+Pings is pinged when the bot posts a change to the live server in `#updates`,
+and Announcements Pings when it warns of a live game server restart in
+`#announcements`. Staff who took a role are pinged on the staff side as well:
+Updates Pings for a dev release in `#staff-news`, Announcements Pings for a
+dev server restart in `#staff-updates` (Patrick, 15 Nov 2026). Pressing one
+again takes the role off. Patrick renamed the channels and the roles on 28 Nov
+2026: `#updates` was called news and `#announcements` was called updates, and the bot
+renamed News Pings and Updates Pings to match, so each kept its holders.
 
 ### The factions
 
@@ -488,10 +494,10 @@ legacy confirmed receipts and cleanup when the source session expires stay
 in place. Malformed source data cannot prove expiry. The local watcher
 regression is `bot\tests\test-4943-trouble-receipts.py`.
 
-`#staff-news` (the staff `#news` until #3317, then staff-announcements
-until 15 Nov 2026; dev releases are posted here, the staff side of `#news`),
-`#council-decisions`, `#staff-updates` (dev server restarts, the staff side of
-`#updates`, and the watchdog), `#staff-general`,
+`#staff-news` (the staff news channel until #3317, then staff-announcements
+until 15 Nov 2026; dev releases are posted here, the staff side of
+`#updates`), `#council-decisions`, `#staff-updates` (dev server restarts, the
+staff side of `#announcements`, and the watchdog), `#staff-general`,
 `#council`, `#ticket-log` and a Staff Room. Invisible to everybody else, and
 `#council` and `#ticket-log` are the council's only. `#dev-test-tasks` (a
 forum the bot keeps, see Testing above) and `#dev-test-findings` are in the
@@ -504,6 +510,25 @@ closes the issue, and the label `notice: take back` takes it out again
 (#5187). That is how `scripts\ops\Say-Staff.ps1` posts from a machine with
 no ssh to the box. The issue is public, so a notice that must stay with
 staff goes over ssh.
+
+A notice for everybody is the same, labelled `notice: updates` or
+`notice: announcements` (#7523): the bot posts it in that channel with no
+sender in front and no pings, adds `notice: pin` to pin its first message,
+and `notice: take back` deletes what it became. A line holding only
+`<!-- next message -->` starts another message, each under 2,000
+characters, and a message may start with one site picture,
+`![its description](https://thornswood.net/news-<name>.png)` as
+docs/NEWS-PICTURES.md names them: the bot sends it as a file carrying that
+description, which screen readers read out, and waits until the site serves
+it. This is how the team posts a changelog, a flyer with its text or a
+pinned guide without pasting it by hand. Labelled `notice: discord`
+instead, the body's first line is `Where:` and the link of a channel or forum
+post of the server (right click, Copy Link), and the notice goes there: a
+flyer's text goes in the post the flyer is in. Labelled `notice: event`,
+the body's first four lines are `Name:`, `Starts:` and `Ends:` (times with
+their offset, like `2026-11-29T14:00-07:00`) and `Where:`, and the rest is
+what the event says: the bot makes it a Discord Event, which shows at the top
+of the server with a countdown.
 
 Three staff channels of before (dev notes, deploys and reports) are gone, and
 like the old bug forum the builder keeps their names so that a prune cannot
@@ -546,7 +571,7 @@ two different servers stitched together.
 | Business Owner | Owns a business book in the game. Support gives it |
 | Member | Reacted to the rules in `#rules`, which the bot gives it for. Reads Start Here, Tickets, Information, the Roleplay Guide and Applications |
 | Banned | What the site keys a ban off. No permissions, not hoisted |
-| News Pings, Updates Pings | Made by the bot, never here, and handed out by its buttons in `#welcome`. They are in the builder's list for their place in the order and nothing else |
+| Updates Pings, Announcements Pings | Made by the bot, never here, and handed out by its buttons in `#welcome`. They are in the builder's list for their place in the order and nothing else |
 
 The council is Owner, Co-Owner and the six leads. It talks and posts in
 every read only channel and sees every staff space. "Everybody on staff" in
@@ -848,11 +873,12 @@ Since #5187 a release's news is posted when the release is deployed. The box's
 deploy agent leaves each deployed Release's notes in
 `C:\Thornswood-Deploys\for-bot`, and the bot posts each release once: a
 merge's release in #staff-news (`dev-channel.txt`), a main release
-in #news (`news-channel.txt`, by id). Notes that say nothing people would
+in #updates (`news-channel.txt`, by id; the channel was called news until 28
+Nov 2026). Notes that say nothing people would
 notice are not posted. What follows is how a Ship posts, which still holds
 for a release the agent does not deploy.
 
-The build makes a webhook in `#news` and saves it to `news-webhook.txt` beside
+The build makes a webhook in `#updates` and saves it to `news-webhook.txt` beside
 these files. `Ship.ps1` calls `Publish-Discord.ps1` at the end of every
 release, which reads the newest entry out of `version.json` and posts it.
 

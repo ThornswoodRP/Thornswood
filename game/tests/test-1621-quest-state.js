@@ -253,6 +253,31 @@ w.svc.walkAway(2, 'ebony');
 yes('an expired cooldown is retained as history without blocking the next offer',
     forms[2].props[PROP].cool.ebony <= clock.now);
 
+// ------------------------------- the waits are the person's (#4843) -----
+// Characters 20 and 21 are one account (profiles 120 and 121, the door list
+// says so); 22 is on an account of its own.
+{
+  ranks['20:miner'] = 'master'; ranks['21:miner'] = 'master'; ranks['22:miner'] = 'master';
+  const getBefore = w.ctx.mp.get;
+  w.ctx.mp.get = function (id, key) { return key === 'profileId' ? 100 + id : getBefore(id, key); };
+  w.ctx.mp.getActorsByProfileId = function (pid) { return [pid - 100]; };
+  w.ctx.__thornswoodAccountProfiles = function (pid) { return pid === 122 ? [122] : [120, 121]; };
+  yes('one character of an account takes the ebony quest', w.svc.offer(20, 'ebony').ok === true);
+  yes('ANOTHER CHARACTER OF THE SAME ACCOUNT cannot take it while it is open (#4843)', w.svc.offer(21, 'ebony').why === 'open');
+  yes('someone on another account still can', w.svc.offer(22, 'ebony').ok === true);
+  w.svc.walkAway(22, 'ebony'); w.svc.walkAway(20, 'ebony');
+  const cool = JSON.parse(JSON.stringify(forms[20].props[PROP]));
+  cool.cool.ebony = clock.now + HOUR; forms[20].props[PROP] = cool;
+  yes('the wait one character earned holds for the account\'s other character too', w.svc.offer(21, 'ebony').why === 'cooldown');
+  const board = w.svc.describe(21, 9000).find(function (row) { return row.id === 'ebony'; });
+  yes('and the board shows it waiting there', !board || board.state === 'cooldown' && board.canTake === false);
+  const saved = forms[20].props[PROP];
+  forms[20].props[PROP] = { v: 1, open: {}, cool: 'unreadable' };
+  yes('an account character whose quests do not read refuses the offer', w.svc.offer(21, 'ebony').why === 'unread');
+  forms[20].props[PROP] = saved;
+  w.ctx.mp.get = getBefore; delete w.ctx.mp.getActorsByProfileId; delete w.ctx.__thornswoodAccountProfiles;
+}
+
 // ------------------------------------------------ the gem they named -----
 yes('a ruby quest', w.svc.offer(3, 'gem', { gem: 'Ruby' }).ok === true);
 w = restart();
@@ -648,11 +673,12 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const timers=[],writes=[];let runtime='100';
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\nconst SWING_QUIET',start);
-  const ctx={mp:{set:(...args)=>writes.push(args),getActorRuntimeIdentity:()=>runtime},
+  const ctx={mp:{set:(...args)=>writes.push(args),getActorRuntimeIdentity:()=>runtime,
+    getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'},
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
   ctx.swing(90,'old',null,{alive:()=>{ctx.swing(90,'new',null,{});return true;}});
   timers[0].fn();
   yes('a cleanup validation callback cannot erase a newer swing',writes.at(-1)[2].anim==='new');
@@ -718,11 +744,11 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   const start=gm.indexOf('function swing(actorId, anim, lands, opts) {');
   const finish=gm.indexOf('\nconst SWING_QUIET',start);
   const ctx={mp:{set:(...args)=>{writes.push(args);if(publish && args[2].end){publish=false;ctx.swing(95,'new',null,{});}},
-    getActorRuntimeIdentity:()=> '100'},
+    getActorRuntimeIdentity:()=> '100',getDescFromId:id=>(id>>>0).toString(16)+':Skyrim.esm'},
     setTimeout:(fn,ms)=>{timers.push({fn,ms});return timers.length;},clearTimeout(){},
     guard:(label,fn)=>fn,SWING_PROPERTY:'swing',SWING_STOP:'stop',SWING_FREE:'free',
     SWING_MS:2500,SWING_LAND_MS:900,SWING_QUIET:{},SWING_IN_AIR:{},SWING_CLEAR:{},log(){}};
-  vm.createContext(ctx);vm.runInContext(gm.slice(start,finish),ctx);
+  vm.createContext(ctx);vm.runInContext(require('../../tests/fixtures/form-desc-helpers')+gm.slice(start,finish),ctx);
   publish=true;ctx.swingEnd(95,1);
   const before=writes.length;
   timers.filter(t=>t.ms===1500).forEach(t=>t.fn());

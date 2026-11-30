@@ -70,8 +70,7 @@ function label(k) {
   return S.titles[k] || k;
 }
 /* The level the server sent for this page, against who the server says we are.
-   'staff' is the access.dev roles (Owner, Dev, Gamemaster, Moderator,
-   Loremaster), which is who the gallery doors behind /uploads let in (#742).
+   'staff' is the access.dev roles (site/config.example.json), which is who the gallery doors behind /uploads let in (#742).
    The server's dev already folds admin in; admin is named here as well so the
    page does not quietly depend on that being true at the other end. */
 function maySee(k) {
@@ -156,6 +155,16 @@ document.addEventListener('click', function (e) {
   var a = e.target.closest ? e.target.closest('a') : null;
   if (!a || a.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey) return;
   var href = a.getAttribute('href') || '';
+  /* The skip link (#4368). In the page, not by the address: a #main there
+     is a popstate, which go() takes as a page change and draws again. So
+     focus goes where a tab change puts it, the page's heading, which a
+     screen reader reads out, and to main itself on a page that has none. */
+  if (href === '#main') {
+    e.preventDefault();
+    var h = el('page').querySelector('h1');
+    (h || document.querySelector('main')).focus();
+    return;
+  }
   if (!/^\//.test(href) || /^\/(file|up|api|auth)\//.test(href)) return;
   var clean = href.split('?')[0].replace(/\/+$/, '').toLowerCase() || '/';
   if (!ROUTES[clean]) return;
