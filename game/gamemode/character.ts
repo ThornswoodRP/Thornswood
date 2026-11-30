@@ -494,6 +494,8 @@
         rows.push({ name: W.placeOf(b), mine: true, locked: !!held.locked, rent: rent,
                     before: Object.prototype.hasOwnProperty.call(before, b) ? before[b] : 0,
                     master: !!(W.holdsMasterKey && W.holdsMasterKey(actorId, b)),
+                    // Its weekly upkeep (#4564): when it falls due, missed, and a mending under way.
+                    upkeep: W.upkeepOf ? W.upkeepOf(b) : null,
                     keyed: W.holdsKey(actorId, b), b: b,
                     sleep: (B && B.guestsOf) ? B.guestsOf(b) : [] });
       }
@@ -504,6 +506,12 @@
       if (farm) {
         rows.push({ name: 'Your farm', mine: true, farm: true,
                     days: farm.days, reach: farm.reach });
+      }
+      // And the storage you claimed (#7471): a chest of your own somewhere, with the
+      // days it has left and its form for Give it up. See STORAGE in the property block.
+      var stores = W.storageOf ? W.storageOf(profileId) : [];
+      for (var si = 0; si < stores.length; si++) {
+        rows.push({ name: stores[si].name, mine: true, storage: true, s: stores[si].s, days: stores[si].days });
       }
       // A master key somebody handed you, while it still works (#2254): it
       // opens the door and turns the lock, so its row says both.
@@ -1704,7 +1712,8 @@
     if (them === actorId) { return 'That is you.'; }
     var ms = stateOf(actorId);
     var ls = stateOf(them);
-    var name = personName(them);
+    // Each as the other knows them: Stranger until they are friends (#7476).
+    var name = soc.nameSeenBy(actorId, them);
     var mine = mastered(ms);
     if (!mine.length) { return 'Only a Master takes anybody on, and you are not a Master of any half or school yet.'; }
     if (!half) {
@@ -1729,7 +1738,7 @@
     var pid = soc.profileOf ? soc.profileOf(them) : 0;
     var o = (soc.offers && pid) ? soc.offers[pid] : null;
     if (o) { o.master = actorId; o.half = half; }
-    var me = personName(actorId);
+    var me = soc.nameInLine(them, actorId, true);
     var asked = (r.kind === 'sister')
       ? me + ' offers to take you on in ' + nameOf(half) + ', your sister half, so it can climb past novice. ' +
         'It costs nothing and it is not one of your two outside trades.'
@@ -1964,9 +1973,10 @@
         word === '/unlock' || word === '/mold' || word === '/moldhere' || word === '/doorlook' || word === '/key' ||
         word === '/companyterms' ||
         word === '/office' || word === '/evict' || word === '/dropbox' ||
-        word === '/rent' || word === '/sleephere' || word === '/notice' || word === '/job' ||
+        word === '/rent' || word === '/sleephere' || word === '/upkeep' || word === '/notice' || word === '/job' ||
         word === '/board' || word === '/take' ||
         word === '/haul' || word === '/world' ||
+        word === '/storage' || word === '/storagelook' || word === '/giveup' ||
         word === '/letter-post-v1' || word === '/letter' || word === '/deliver' ||
         word === '/dropjob' || word === '/unpin') {
       if (!actorId) {

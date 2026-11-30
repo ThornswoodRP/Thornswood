@@ -243,8 +243,9 @@
       '    var pc = sp.Game.getPlayer();',
       '    if (!pc) { return; }',
       '    st.thornswoodTakeAt = v.at;',
+      '    var formOf = ' + clientFormOfDesc() + ';',
       '    for (var i = 0; i < v.ids.length; i++) {',
-      '      var spell = sp.Spell.from(sp.Game.getFormEx(v.ids[i]));',
+      '      var spell = sp.Spell.from(formOf(sp, v.ids[i]));',
       '      if (spell && pc.hasSpell(spell)) { pc.removeSpell(spell); }',
       '    }',
       '  } catch (e) { }',
@@ -320,10 +321,12 @@
     var s = C.stateOf(actorId);
     var take = [], names = [];
     for (var i = 0; i < ids.length; i++) {
-      if (!ids[i] || take.indexOf(ids[i]) !== -1) { continue; }
+      if (!ids[i]) { continue; }
       var desc = descOfId(ids[i]);
-      var kind = desc ? spellKind(ids[i]) : null;
-      if (desc && offBook(s, desc, kind)) { take.push(ids[i]); names.push(kind.name); }
+      if (!desc || take.indexOf(desc) !== -1) { continue; }
+      var kind = spellKind(ids[i]);
+      // The order names each spell by its plugin, never the raw id (#6245).
+      if (offBook(s, desc, kind)) { take.push(desc); names.push(kind.name); }
     }
     if (!take.length) { return; }
     try { mp.set(actorId, TAKE_PROPERTY, { ids: take, at: now() }); } catch (e) { clog(hex(actorId), 'could not order', names.join(', '), 'taken back:', e); return; }

@@ -25,12 +25,13 @@ function lift(name) {
  const match=source.match(new RegExp('^(  |    )function '+name+'\\([^\\n]*\\)[\\s\\S]*?^\\1\\}','m'));
  assert(match,name);return match[0];
 }
-for(const name of ['packList','packTake','packGive','carrying','moveById','saleById','swap'])vm.runInContext(lift(name),ctx);
+// A load takes through packFirst since #5908: loadOut refuses a quest item before the pack is read.
+for(const name of ['packList','loadOut','packGive','carrying','moveById','saleById','swap'])vm.runInContext(lift(name),ctx);
 for(const id of ids) {
  assert.equal(ctx.moveById(1,2,[[15,7],[id,1]]),false);
  assert.equal(ctx.saleById(1,2,[{id,c:1}],5,5),false);
  assert.match(ctx.swap({offerA:[{id:15,c:7}],offerB:[{id,c:1}]}),/Quest items/);
- assert.throws(()=>ctx.packTake(1,id,0,1),/Quest items/);
+ assert.match(ctx.loadOut('ship-load',1,'ship-1',id,0,1).why,/Quest items/);
  assert.throws(()=>ctx.packGive(1,{baseId:id,count:1}),/Quest items/);
 }
 assert.equal(writes,0);assert.equal(reads,0,'final transfer guards refuse before reading or mutating packs');

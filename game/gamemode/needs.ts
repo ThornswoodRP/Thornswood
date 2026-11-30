@@ -228,10 +228,11 @@
       spread to other people if they ade close enough".
 
       The client tells the server it is burning, the server looks for anybody
-      standing close enough in the same cell, and their client catches. That
-      is the only way round it works: the server cannot see a fire and the
-      client cannot see where everybody else is standing, so each one does the
-      half it can.
+      standing close enough in the same cell, and their client catches. The
+      server believes the report only where it can show the fire, in the
+      coals or inside a catch it gave (reportBurning, #4722): the client
+      draws the flames and the damage, and the server knows where everybody
+      stands and where every fire is.
 
         spread   how close, in game units. About two paces, which is close
                  enough to be a choice rather than an ambush.
@@ -519,15 +520,21 @@
     // row unless WATERS names it otherwise.
     waterClass: { river: 'river', still: 'standing', marsh: 'standing', puddle: 'standing',
                   deep: 'sea', ice: 'ice' },
-    // What drinking takes first: the worst you are carrying, never a guess in
-    // your favour.
-    waterOrder: ['standing', 'sea', 'river', 'ice', 'well', 'boiled'],
-    unboiled: ['standing', 'sea', 'river'],
     // drink.md: "Boiling is a cook fire, a minute at it." Leaving the fire
     // before the minute is up, as the client reports it, loses the boil.
     boilSeconds: 60,
-    // An empty wine bottle fills; a bottle of water is what it fills into.
-    waterItems: { empty: 'f2012:Skyrim.esm', full: '13f598:WindhelmSSE.esp' },
+    /*
+      An empty wine bottle fills; what it fills into says where the water
+      came from (#4790). full is Glacier Water, clean: a well's, a boil's or
+      an inn's. river is the content plugin's River Water, which the water
+      bucket fills and a boil turns into full. Each is a record of its own,
+      so the bottle carries where it came from through a trade, a sale, a
+      drop or a chest, and a drink is judged by the bottle drunk. Before
+      #4790 every filled bottle was Glacier Water and the server counted
+      sources on the person who filled it, a count that stayed behind when
+      a bottle left their pack.
+    */
+    waterItems: { empty: 'f2012:Skyrim.esm', full: '13f598:WindhelmSSE.esp', river: '18040:Thornswood-Content.esp' },
     /*
       THE WELLS (Patrick, 12 Oct 2026): activating a well with an empty bottle
       fills it, at the game's own activation range. Every placed vanilla well
@@ -944,9 +951,9 @@
       mealFeast: !!v.mealFeast,
       // When a burnt meal's slow stamina ends (#2906).
       burntUntil: Number(v.burntUntil) || 0,
-      // Water carried, by where it came from, a boil under way, and the
-      // wells this person has filled at lately (#1382).
-      water: waterHeld(v.water),
+      // A boil under way, and the wells this person has filled at lately
+      // (#1382). Where carried water came from is the bottle's own record
+      // (#4790, NEEDS.waterItems), never a count here.
       boilFrom: (typeof v.boilFrom === 'number') ? v.boilFrom : null,
       boilFire: !!v.boilFire,
       wellAt: wellsUsed(v.wellAt)
@@ -1310,7 +1317,7 @@
       warmthTarget: function (n, onFire) { return warmthTarget(actorId, n, savedOnly, onFire ? NEEDS.fire.at : 0); },
       burningFrom: fireEnd ? burnStarts[actorId] : 0,
       burningUntil: fireEnd,
-      outdoorCooling: outdoorCooling
+      outdoorCooling: function (n) { return outdoorCooling(actorId, n); }
     };
   }
 
@@ -1360,14 +1367,21 @@
     blizzard is the worst thing to wear at a smelter and there is no outfit
     that wins everywhere. That is NEEDS.wear.heat.
   */
-  function underSeason(n) {
+  /*
+    Out under the province's sky. A worldspace with coordinates of its own
+    (Blackreach, the Soul Cairn, Sovngarde and the rest) has no season
+    (#4319): the season block's seasonHere says which.
+  */
+  function underSeason(actorId, n) {
     if (!n || n.place === 'indoors' || n.roof) { return false; }
-    return n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
-           n.place === 'water' || n.place === 'shallow';
+    if (!(n.place === 'outdoors' || n.place === 'rain' || n.place === 'snow' ||
+          n.place === 'water' || n.place === 'shallow')) { return false; }
+    var S = g.__thornswoodSeason;
+    return !(S && S.seasonHere) || S.seasonHere(actorId);
   }
 
-  function outdoorSeason(n) {
-    if (!underSeason(n)) { return 0; }
+  function outdoorSeason(actorId, n) {
+    if (!underSeason(actorId, n)) { return 0; }
     var S = g.__thornswoodSeason;
     if (!S || !S.outdoorShift) { return 0; }
     return Number(S.outdoorShift(Date.now())) || 0;
@@ -1378,8 +1392,8 @@
     places the season shifts the target (#3144): 1.25 in winter out under the
     sky, 1 everywhere and every season else.
   */
-  function outdoorCooling(n) {
-    if (!underSeason(n)) { return 1; }
+  function outdoorCooling(actorId, n) {
+    if (!underSeason(actorId, n)) { return 1; }
     var S = g.__thornswoodSeason;
     if (!S || !S.coolingShare) { return 1; }
     var share = Number(S.coolingShare(Date.now()));
@@ -1416,7 +1430,7 @@
     var raw = NEEDS.place[n.place];
     if (typeof raw !== 'number') { raw = NEEDS.comfort; }
     raw = wetPlaceWorth(n, raw);
-    raw = raw + outdoorSeason(n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
+    raw = raw + outdoorSeason(actorId, n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
     if (raw < 0) { raw = 0; }
     if (raw > 100) { raw = 100; }
     if (raw === NEEDS.comfort) { return mealWarmed(n, raw); }
@@ -1990,7 +2004,7 @@
 
   function consumed(actorId, baseId) {
     if (!baseId) { return ''; }
-    if (isWaterItem(baseId)) { return drankWater(actorId); }
+    if (isWaterItem(baseId)) { return drankWater(actorId, baseId); }
     var kind = foodKind(baseId);
     var group = foodGroup(baseId);
     if (group === 'ale' || group === 'drink' || group === 'potion') { kind = group; }
@@ -2598,16 +2612,115 @@
   }
 
   /*
+    ---------------------------------------------- the fire, measured here
+
+    THE SERVER MEASURES THE FIRE ITSELF (#4722, #4940). The client used to say
+    how far the nearest fire was at the end of its /place line, and that it
+    was alight with /burn 1, and the server took both as given. Anybody could
+    type either: a typed fire distance of 0 was a fire's warmth anywhere, a
+    boil of the river water they carried, a dye steeped and a seat that rested
+    like a campfire's, and a typed /burn 1 set everybody standing near them
+    alight with nothing burning them. The server had no way to check, because
+    the flames are movable statics and the engine loads no static into its
+    world.
+
+    FIRE_SPOTS is every placed lit fire of the load order (Build-FireTable.js
+    reads them out of the plugins with the same rows the client looks for),
+    under the cell or worldspace worldOrCellDesc names. So the distance is
+    worked out here from where the server has the person, the same way the
+    client works it out from where it draws them: the nearest spot within
+    reach, flame or working heat; and the coals, a flame's own distance over
+    its scale at INSIDE or less, the same catch the client burns somebody by.
+    The fire field of /place is not read.
+
+    A cell's spots are put in squares of FIRE_SQUARE units the first time it
+    is asked about, so a measure in Tamriel looks at the spots of the nine
+    squares around the person and not at every fire in Skyrim.
+  */
+  var FIRE_SQUARE = 1024;
+  var fireSquares = {};   // place -> { 'x|y': [spots] }
+  var fireSquaresOfItems = null;   // the FIRE_SPOTS.items those squares were made from
+  var coalsAt = {};       // actorId -> when the server last measured them in the coals
+
+  function fireSquaresOf(where) {
+    var items = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.items) || null;
+    if (items !== fireSquaresOfItems) { fireSquares = {}; fireSquaresOfItems = items; }
+    if (Object.prototype.hasOwnProperty.call(fireSquares, where)) { return fireSquares[where]; }
+    var out = {};
+    var list = (items && Object.prototype.hasOwnProperty.call(items, where)) ? items[where] : [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      var k = Math.floor(s[0] / FIRE_SQUARE) + '|' + Math.floor(s[1] / FIRE_SQUARE);
+      (out[k] = out[k] || []).push(s);
+    }
+    fireSquares[where] = out;
+    return out;
+  }
+
+  /*
+    How far the nearest lit fire is from where the server has this person,
+    or -1 with none in reach; and whether they stand in a flame's coals.
+  */
+  function fireHere(actorId) {
+    var none = { away: -1, coals: false };
+    var where = '', pos = null;
+    try {
+      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return none; }
+    if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return none; }
+    var reach = NEEDS.fire.reach || 1;
+    var inside = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.inside) || 0;
+    var squares = fireSquaresOf(where);
+    var gx = Math.floor(pos[0] / FIRE_SQUARE), gy = Math.floor(pos[1] / FIRE_SQUARE);
+    var best = -1, coals = false;
+    for (var x = gx - 1; x <= gx + 1; x++) {
+      for (var y = gy - 1; y <= gy + 1; y++) {
+        var here = squares[x + '|' + y];
+        if (!here) { continue; }
+        for (var i = 0; i < here.length; i++) {
+          var s = here[i];
+          var dx = s[0] - pos[0], dy = s[1] - pos[1], dz = s[2] - pos[2];
+          var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (d > reach) { continue; }
+          if (best < 0 || d < best) { best = d; }
+          // A working heat warms and never catches (#2259).
+          if (s[4] === 0 && d / (s[3] || 1) <= inside) { coals = true; }
+        }
+      }
+    }
+    if (coals) { coalsAt[actorId] = Date.now(); }
+    return { away: best, coals: coals };
+  }
+
+  /*
+    THE FIRE MOVES WITH THE PERSON, SETTLED FIRST like a place (#3136): the
+    time spent at the old distance is banked before the new one is written.
+    Asked on every /place line, which the client sends as anything about
+    where somebody stands changes, and on every tick, so walking away from a
+    fire takes its warmth away whatever the client says. Answers the record,
+    written when the distance changed.
+  */
+  function measureFire(actorId, n) {
+    var away = fireHere(actorId).away;
+    if (n.fire === away) { return false; }
+    n.fire = away;
+    write(actorId, n);
+    return true;
+  }
+
+  /*
     Where somebody is standing, as far as temperature cares.
 
-    The SERVER CANNOT KNOW THIS. Whether it is snowing on you, whether you are
-    in the water and whether there is a fire in front of you are all facts
-    about the machine drawing the world, so the client reports them the same
-    way it reports each fall of an axe. An unknown word is comfortable rather
-    than refused: a client from before this existed says nothing at all and its
-    owner simply has no weather.
+    Whether it is snowing on you, whether you are in the water and whether
+    there is a roof over you are facts about the machine drawing the world,
+    so the client reports them the same way it reports each fall of an axe.
+    An unknown word is comfortable rather than refused: a client from before
+    this existed says nothing at all and its owner simply has no weather. The
+    fire is the server's own measure (fireHere, above); the client's last
+    field, its own fire distance, is not read.
   */
-  function place(actorId, kind, skyHex, night, roof, height, fireAway) {
+  function place(actorId, kind, skyHex, night, roof, height) {
     kind = String(kind || '').toLowerCase();
     if (kind && typeof NEEDS.place[kind] !== 'number') { return ''; }
     /*
@@ -2624,11 +2737,7 @@
     var hasRoof = String(roof) === '1';
     var high = Number(height);
     if (!isFinite(high)) { high = 0; }
-    // '-' or nothing means no fire in reach, which is not the same as a fire
-    // at zero units.
-    var away = (fireAway === undefined || fireAway === null || fireAway === '-')
-      ? -1 : Number(fireAway);
-    if (!isFinite(away)) { away = -1; }
+    var away = fireHere(actorId).away;
     try {
       var Ssn = g.__thornswoodSeason;
       if (Ssn && Ssn.skyAdjust) {
@@ -2652,8 +2761,8 @@
     n.high = high;
     n.fire = away;
     write(actorId, n);
-    // A boil under way finishes, or is lost, on what the client just said
-    // about the fire (#1382).
+    // A boil under way finishes, or is lost, on the fire as measured now
+    // (#1382).
     boilSay(actorId, n);
     // Nothing said for the change itself. Walking indoors is not news; the
     // band crossing that follows it is, and the tick says that.
@@ -2695,17 +2804,6 @@
   */
   function waterOwn(o, k) { return !!o && Object.prototype.hasOwnProperty.call(o, k); }
 
-  function waterHeld(v) {
-    var out = {};
-    if (!v || typeof v !== 'object') { return out; }
-    for (var k in NEEDS.waterSource) {
-      if (!waterOwn(NEEDS.waterSource, k) || !waterOwn(v, k)) { continue; }
-      var c = Math.floor(Number(v[k]) || 0);
-      if (c > 0) { out[k] = c; }
-    }
-    return out;
-  }
-
   function wellsUsed(v) {
     var out = {};
     if (!v || typeof v !== 'object') { return out; }
@@ -2722,20 +2820,69 @@
       waterIds = {};
       try { waterIds.empty = idOf(NEEDS.waterItems.empty) || 0; } catch (e) { waterIds.empty = 0; }
       try { waterIds.full = idOf(NEEDS.waterItems.full) || 0; } catch (e) { waterIds.full = 0; }
+      try { waterIds.river = idOf(NEEDS.waterItems.river) || 0; } catch (e) { waterIds.river = 0; }
     }
     return waterIds[which] || 0;
   }
-  function isWaterItem(baseId) { return !!baseId && baseId === waterId('full'); }
+  function isWaterItem(baseId) { return !!baseId && (baseId === waterId('full') || baseId === waterId('river')); }
 
   function nearFire(n) {
     var d = Number(n && n.fire);
     return isFinite(d) && d >= 0 && d < (NEEDS.fire.reach || 1);
   }
 
-  function unboiledHeld(n) {
-    var c = 0;
-    for (var i = 0; i < NEEDS.unboiled.length; i++) { c += (n.water && n.water[NEEDS.unboiled[i]]) || 0; }
+  function packEntries(actorId) {
+    var inv = null;
+    try { inv = mp.get(actorId, 'inventory'); } catch (e) { inv = null; }
+    return (inv && Array.isArray(inv.entries)) ? inv.entries : null;
+  }
+
+  // The bottles of river water in the pack, by their record (#4790).
+  function riverHeld(actorId) {
+    var river = waterId('river'), entries = packEntries(actorId) || [], c = 0;
+    if (!river) { return 0; }
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i] && entries[i].baseId === river) { c += Math.max(0, Number(entries[i].count) || 0); }
+    }
     return c;
+  }
+
+  /*
+    A FINISHED BOIL (#4790): every bottle of river water in the pack becomes
+    Glacier Water, in one write of the pack, but keep: the one a drink is
+    taking as the boil finishes stays river water for the engine to take
+    off after the drink (MpActor::OnEquip takes it by its record). Answers
+    how many were boiled, the kept one among them.
+  */
+  function boilCarried(actorId, keep) {
+    var river = waterId('river'), full = waterId('full');
+    var entries = packEntries(actorId);
+    if (!river || !full || !entries) { return 0; }
+    var held = 0, out = [];
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e && e.baseId === river) { held += Math.max(0, Number(e.count) || 0); continue; }
+      out.push(e);
+    }
+    var left = Math.min(held, Math.max(0, keep || 0));
+    var moved = held - left;
+    if (!held) { return 0; }
+    if (moved > 0) {
+      var plain = null;
+      for (var j = 0; j < out.length; j++) {
+        var o = out[j];
+        if (o && o.baseId === full && Object.keys(o).every(function (k) { return k === 'baseId' || k === 'count'; })) {
+          plain = o; break;
+        }
+      }
+      if (plain) { plain.count = (Number(plain.count) || 0) + moved; } else { out.push({ baseId: full, count: moved }); }
+    }
+    if (left > 0) { out.push({ baseId: river, count: left }); }
+    try { mp.set(actorId, 'inventory', { entries: out }); } catch (e2) {
+      log('needs: could not boil the water of', Number(actorId).toString(16) + ':', e2);
+      return 0;
+    }
+    return held;
   }
 
   /*
@@ -2749,38 +2896,37 @@
       return 'You have drawn from this well today. Try another well, or wait ' +
              left + (left === 1 ? ' minute.' : ' minutes.');
     }
-    var refused = fillBottle(actorId);
+    var refused = fillBottle(actorId, NEEDS.waterItems.full);
     if (refused !== null) { return refused; }
-    n.water.well = (n.water.well || 0) + 1;
     n.wellAt[wellKey] = Date.now();
     write(actorId, n);
     return 'You fill a bottle at the well. The water is clean.';
   }
 
   /*
-    An empty bottle swapped for a full one. Answers null when it filled, else
-    what to tell them, '' when the bottles are not known at all.
+    An empty bottle swapped for a full one, of the record fullDesc (#4790).
+    Answers null when it filled, else what to tell them, '' when the bottles
+    are not known at all.
   */
-  function fillBottle(actorId) {
-    var empty = waterId('empty'), full = waterId('full');
+  function fillBottle(actorId, fullDesc) {
+    var empty = waterId('empty'), full = 0;
+    try { full = idOf(fullDesc) || 0; } catch (e) { full = 0; }
     if (!empty || !full) { return ''; }
     if (typeof takeItemById !== 'function' || !takeItemById(actorId, empty, 1)) {
       return 'You need an empty bottle to draw water.';
     }
-    if (typeof addItem !== 'function' || !addItem(actorId, NEEDS.waterItems.full, 1)) {
+    if (typeof addItem !== 'function' || !addItem(actorId, fullDesc, 1)) {
       if (typeof addItem === 'function') { addItem(actorId, NEEDS.waterItems.empty, 1); }
       return 'The bottle would not fill.';
     }
     return null;
   }
 
-  // At the water bucket by a river or a lake (#1382): river water, to boil.
+  // At the water bucket by a river or a lake (#1382): a bottle of River
+  // Water, to boil (#4790).
   function fillAtRiver(actorId) {
-    var n = settle(actorId);
-    var refused = fillBottle(actorId);
+    var refused = fillBottle(actorId, NEEDS.waterItems.river);
     if (refused !== null) { return refused; }
-    n.water.river = (n.water.river || 0) + 1;
-    write(actorId, n);
     return 'You fill a bottle from the water. Boil it before you drink it.';
   }
 
@@ -2799,7 +2945,7 @@
     }
     if (benchKeyword && benchKeyword === NEEDS.cookKeyword) {
       var n = settle(actorId);
-      if (!unboiledHeld(n) || typeof n.boilFrom === 'number') { return ''; }
+      if (!riverHeld(actorId) || typeof n.boilFrom === 'number') { return ''; }
       n.boilFrom = Date.now();
       n.boilFire = nearFire(n);
       write(actorId, n);
@@ -2809,8 +2955,10 @@
   }
 
   // A boil under way: done after a minute at the fire, lost if they left it.
-  // Writes and answers a line when something changed, or ''.
-  function boilCheck(actorId, n) {
+  // Writes and answers a line when something changed, or ''. keep is the
+  // bottle of river water a drink is taking, left for the engine (boilCarried);
+  // done.boiled says whether the boil finished.
+  function boilCheck(actorId, n, keep, done) {
     if (typeof n.boilFrom !== 'number') { return ''; }
     if (n.boilFire && !nearFire(n)) {
       n.boilFrom = null;
@@ -2819,27 +2967,27 @@
       return 'You left the fire, and the water did not boil.';
     }
     if (Date.now() - n.boilFrom < NEEDS.boilSeconds * 1000) { return ''; }
-    var moved = unboiledHeld(n);
-    for (var i = 0; i < NEEDS.unboiled.length; i++) { delete n.water[NEEDS.unboiled[i]]; }
-    if (moved) { n.water.boiled = (n.water.boiled || 0) + moved; }
+    var moved = boilCarried(actorId, keep);
     n.boilFrom = null;
     n.boilFire = false;
     write(actorId, n);
-    // A hair dye's steep can have spent the last unboiled bottle first
-    // (#2675): with nothing boiled there is nothing to say.
+    if (done) { done.boiled = true; }
+    // The river water can have gone from the pack before the minute was up
+    // (drunk, handed on or dropped): with nothing boiled there is nothing to
+    // say.
     return moved ? 'The water has boiled. It is safe to drink.' : '';
   }
 
   /*
     EVERYTHING AT THE FIRE, in one order, wherever it is settled from (#2675):
-    a hair dye steeping there first, then the boil. The steep spends its
-    bottle through spendWater, which writes the record, so the boil reads the
-    record again rather than writing back the one it was handed. Answers the
-    lines and the record as it now is. boilSay and a drink both come here, so
-    a drink before the next place report cannot boil the bottle a finished
-    steep was about to take.
+    a hair dye steeping there first, then the boil. The steep takes a bottle
+    of Glacier Water from the pack as its recipe says, and the boil reads the
+    pack after it. Answers the lines, the record as it now is and whether a
+    boil finished. boilSay and a drink both come here, so a drink before the
+    next place report settles the fire first; keep is a drink's bottle of
+    river water (boilCheck).
   */
-  function fireSettle(actorId, n) {
+  function fireSettle(actorId, n, keep) {
     var lines = [];
     var D = g.__thornswoodHairDye;
     if (D && D.fireCheck) {
@@ -2847,9 +2995,10 @@
       try { dyeLine = D.fireCheck(actorId, nearFire(n)) || ''; } catch (eDye) { log('the hair dye steep threw:', eDye); }
       if (dyeLine) { lines.push(dyeLine); n = settle(actorId); }
     }
-    var line = boilCheck(actorId, n);
+    var done = { boiled: false };
+    var line = boilCheck(actorId, n, keep, done);
     if (line) { lines.push(line); }
-    return { lines: lines, n: n };
+    return { lines: lines, n: n, boiled: done.boiled };
   }
 
   function boilSay(actorId, n) {
@@ -2860,44 +3009,20 @@
     return lines.join(' ');
   }
 
-  /*
-    ONE BOTTLE OUT OF THE LEDGER, by the rule a drink uses: the worst source
-    carried first, never a guess in anybody's favour. Answers the source, or
-    'safe' for a bottle the ledger never counted (an inn's). A drink and a
-    hair dye's steep (#2675) both spend through here, so the count of bottles
-    by source stays the count of bottles carried.
-  */
-  function spendBottle(n) {
-    for (var i = 0; i < NEEDS.waterOrder.length; i++) {
-      var src = NEEDS.waterOrder[i];
-      if (n.water[src] > 0) {
-        n.water[src]--;
-        if (!n.water[src]) { delete n.water[src]; }
-        return src;
-      }
-    }
-    return 'safe';
-  }
-
-  /* Bottles of water used up by something other than a drink (#2675). */
-  function spendWater(actorId, count) {
-    var n = settle(actorId);
-    var k = Math.max(0, Math.floor(Number(count) || 0));
-    var spent = [];
-    for (var i = 0; i < k; i++) { spent.push(spendBottle(n)); }
-    if (k) { write(actorId, n); }
-    return spent;
-  }
-
   /* Whether the client last said a fire is in reach, without settling (#2675). */
   function fireNear(actorId) { return nearFire(read(actorId)); }
 
-  function drankWater(actorId) {
-    var atFire = fireSettle(actorId, settle(actorId));
-    var n = atFire.n;
+  /*
+    A BOTTLE DRUNK, judged by its own record (#4790): River Water is the
+    river's row unless a boil finished as it went down, Glacier Water is
+    clean. The fire is settled first, with the river bottle being drunk kept
+    for the engine to take off.
+  */
+  function drankWater(actorId, baseId) {
+    var river = !!baseId && baseId === waterId('river');
+    var atFire = fireSettle(actorId, settle(actorId), river ? 1 : 0);
     var first = atFire.lines.join(' ');
-    var src = spendBottle(n);
-    if (src !== 'safe') { write(actorId, n); }
+    var src = river && !atFire.boiled ? 'river' : 'safe';
     var row = NEEDS.waterSource[src];
     var line = ate(actorId, 'drink', row.thirst);
     if (row.fouled) {
@@ -3365,6 +3490,12 @@
         delete here[h];
       }
     }
+    // And what the server saw of their fire goes with them (#4722).
+    [coalsAt, caughtUntil, burnRefusedSaid].forEach(function (book) {
+      for (var b in book) {
+        if (Object.prototype.hasOwnProperty.call(book, b) && online.indexOf(Number(b)) === -1) { delete book[b]; }
+      }
+    });
     bardSeen(online);
     for (var i = 0; i < online.length; i++) {
       var who = online[i];
@@ -3388,6 +3519,9 @@
             }
           }
         } catch (eSky) { }
+        // And the fire, measured from where they stand now (#4940), so
+        // walking away from one cools them whatever their client says.
+        if (measureFire(who, n)) { boilSay(who, n); }
         // The ale help running out changes the character, not a band (#1382).
         if (n.aleHelpUntil && Date.now() >= n.aleHelpUntil) {
           n.aleHelpUntil = 0;
@@ -3836,7 +3970,48 @@
     if (bankHeat) { pushEffects(actorId); }
   }
 
-  /** The client says it started or stopped burning. */
+  /*
+    WHO THE SERVER CAN SHOW IS BURNING (#4722). /burn 1 is the client saying
+    it is alight, and anybody can type it: it used to set the sender burning
+    on the server, which set everybody standing near them alight every beat
+    while it was said, with nothing burning the sender at all. A fire starts
+    one of two ways and the server sees both: standing in a flame's coals,
+    which fireHere measures from where the server has them, and catching it
+    from somebody, which catchFire below hands out. So a report is believed
+    while either is so: in the coals now, or measured there within three of
+    the burn's beats (the same time a fire is let go without a report, which
+    covers the client's report coming a beat after the step out of the
+    coals), or inside a catch the server gave them. Any other report is not
+    a fire, and changes nothing: no warmth, no burn timed on the body, and
+    nobody caught from it. The refusal is logged once a minute a person.
+  */
+  var caughtUntil = {};      // actorId -> when the last catch the server gave runs out
+  var burnRefusedSaid = {};  // actorId -> when a refused report was last logged
+
+  function burnShown(actorId) {
+    var now = Date.now();
+    if (fireHere(actorId).coals) { return true; }
+    if (now - (coalsAt[actorId] || 0) <= NEEDS.burn.every * 3) { return true; }
+    return (caughtUntil[actorId] || 0) >= now;
+  }
+
+  /* A /burn line from the client: answers whether it was taken. */
+  function reportBurning(actorId, on) {
+    if (!on) { setBurning(actorId, false); return true; }
+    if (!burnShown(actorId)) {
+      var now = Date.now();
+      if (now - (burnRefusedSaid[actorId] || 0) >= 60000) {
+        burnRefusedSaid[actorId] = now;
+        nlog('a /burn 1 from', Number(actorId).toString(16),
+             'is not a fire the server can see: no flame\'s coals where it has them and no catch, so it is not taken');
+      }
+      return false;
+    }
+    setBurning(actorId, true);
+    return true;
+  }
+
+  /** Mark somebody burning or not, once the server has decided they are. */
   function setBurning(actorId, on) {
     var identity = on ? burnIdentity(actorId) : '';
     if (on && identity) {
@@ -3862,6 +4037,10 @@
   /** Tell one person's client to catch fire for a while. */
   function catchFire(actorId, ms, why, from) {
     if (from) { burnCaught[actorId] = { from: from, at: Date.now() }; }
+    // The catch is the server's own, so the reports it brings are believed
+    // until it runs out, with one beat for the last of them to arrive.
+    caughtUntil[actorId] = Math.max(caughtUntil[actorId] || 0,
+                                    Date.now() + (Number(ms) || NEEDS.burn.catches) + NEEDS.burn.every);
     try {
       mp.set(actorId, BURN_PROPERTY, {
         ms: Number(ms) || NEEDS.burn.catches,
@@ -4048,9 +4227,8 @@
     eaten: eaten,
     // Water at a well and over a cooking fire, from mp.onActivate (#1382).
     activatedWater: activatedWater, drankWater: drankWater,
-    // A bottle used up by a hair dye's steep, and the fire it steeps at (#2675).
-    spendWater: spendWater, fireNear: fireNear,
-    waterItem: function () { return NEEDS.waterItems.full; },
+    // The fire a hair dye steeps at (#2675).
+    fireNear: fireNear,
     // The potion window (#1382), asked by mp.onEatItem before the engine applies it.
     potionScale: potionScale,
     // What the engine applies of a swallowed record: 0 for a food whose own
@@ -4065,7 +4243,8 @@
     textView: textView,
     ate: ate, resting: resting, worked: worked, bard: bard,
     place: place, tooTiredToCraft: tooTiredToCraft, craftRefusal: craftRefusal,
-    setBurning: setBurning, catchFire: catchFire, clearBurning: clearBurning,
+    setBurning: setBurning, reportBurning: reportBurning, burnShown: burnShown,
+    fireHere: fireHere, catchFire: catchFire, clearBurning: clearBurning,
     fresh: fresh, clamp: clamp,
     // The bard the server sees playing (#1631).
     playing: playing, bardSeen: bardSeen,

@@ -66,7 +66,7 @@ foreach ($n in 'world', 'private\characters.json', 'private\property.json', 'pri
                'private\dungeon-rewards-ledger.json', 'private\dungeon-rewards-ledger.initialized', 'private\deleted-characters.json',
                'private\deleted-characters.taken.json', 'private\deleted-characters.taking.json',
                'private\contracts.json', 'private\hold-economy.json', 'private\orchard-plots.json',
-               'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json') {
+               'private\orchard-plots.json.initialized', 'private\thalmor-patrol-slots.json', 'private\cargo-pack-debits.json') {
     Yes "  it moves $n" ($Moves -contains $n)
 }
 Yes '  and leaves the mod menu choices and the merchant ledger' (-not ($Moves -contains 'private\mod-settings.json') -and -not ($Moves -contains 'private\merchant-ledger.json'))

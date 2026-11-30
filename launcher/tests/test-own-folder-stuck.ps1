@@ -36,6 +36,9 @@
        notwithstanding: behind, and brought up to date when it can be.
     5. a folder current with Vortex is not called behind because WhyNot
        has something to say about it.
+    7. when Vortex keeps the folder and the mods on one other drive
+       (OwnGame.DriveToFollow), the issue is Fix's: it moves Thornswood
+       there (InstallMove); a launcher that cannot move gets case 1.
     6. from the source, everywhere: Scan does not judge the animation and
        body files while the folder is stuck (Upkeep.Look); the quick path of
        a bring-up-to-date also asks that Vortex deploys into the folder the
@@ -126,10 +129,10 @@ using System.IO;
 namespace Thornswood
 {
     class Config { }
-    static class IssueKind { public const string Behind = "behind-vortex"; public const string VortexInto = "vortex-into-thornswood"; }
+    static class IssueKind { public const string Behind = "behind-vortex"; public const string VortexInto = "vortex-into-thornswood"; public const string MoveDrive = "move-to-vortex-drive"; }
     class Issue
     {
-        public string Kind = "", Problem, WhatWill, Text;
+        public string Kind = "", Problem, WhatWill, Text, MoveTo;
         public bool Fixable, Blocking;
         public static Issue Of(string kind, string problem, string fixDoes, string whatWill, bool blocking)
         {
@@ -138,12 +141,19 @@ namespace Thornswood
         }
     }
     static class Failure { public static string Why(string where, Exception ex) { return ex.Message; } }
+    static class Swallow { public static void Note(string where, Exception ex) { } }
+    static class Paths { public static string Root = @"C:\Thornswood"; }
+    static class InstallMove
+    {
+        public static bool CanMove = true;
+        public static string Target(string drive) { return drive + @"\Thornswood"; }
+    }
 
     static class OwnGame
     {
         public static bool Active = true;
         // What the stand-ins answer: made.txt, Vortex's folder, WhyNot.
-        public static string Into = "", Made = "", Refusal;
+        public static string Into = "", Made = "", Refusal, Drive = "";
         public static long Stamp, Deployment;
         public static int WhyAsked;
         const int Rules = 18;
@@ -154,6 +164,7 @@ namespace Thornswood
         static bool KindsDue() { return false; }
         static long DeploymentStamp(string src) { return Stamp; }
         public static string RefusedSource(Config cfg) { return null; }
+        public static string DriveToFollow(Config cfg, string src) { return Drive; }
 
 __OWN__
     }
@@ -174,7 +185,7 @@ __FOLDER__
         static void Set(string made, string into, long deployment, long stamp, string refusal)
         {
             OwnGame.Made = made; OwnGame.Into = into; OwnGame.Deployment = deployment; OwnGame.Stamp = stamp;
-            OwnGame.Refusal = refusal; OwnGame.WhyAsked = 0;
+            OwnGame.Refusal = refusal; OwnGame.WhyAsked = 0; OwnGame.Drive = ""; InstallMove.CanMove = true;
         }
 
         static int Main()
@@ -228,6 +239,23 @@ __FOLDER__
             l = new List<Issue>();
             Yes("5. a folder current with Vortex is not called behind because WhyNot has something to say",
                 !OwnGame.Behind(cfg, out src, out cannot) && !Folder(cfg, l, out stuck) && l.Count == 0);
+
+            // 7. the tester's case, where moving Thornswood is the way out.
+            Set(C, D, 100, 200, Apart);
+            OwnGame.Drive = "D:";
+            l = new List<Issue>();
+            seen = Folder(cfg, l, out stuck);
+            i = l.Count == 1 ? l[0] : null;
+            Yes("7. Vortex keeps it all on D: and Thornswood is on C:: one issue, Fix's, that moves Thornswood to D:",
+                seen && stuck && i != null && i.Kind == IssueKind.MoveDrive && i.Fixable && i.Blocking && i.MoveTo == @"D:\Thornswood");
+            Yes("7. it names both folders and says Fix moves Thornswood and makes the folder there",
+                i != null && i.Problem.Contains("Vortex deploys into " + D + " now") && i.Problem.Contains(C) &&
+                i.Text.Contains("Fix moves Thornswood to " + @"D:\Thornswood") && i.Text.Contains("makes its own Skyrim folder there"));
+            InstallMove.CanMove = false;
+            l = new List<Issue>();
+            Folder(cfg, l, out stuck);
+            Yes("7. a launcher setup did not install, which cannot move, gets the plain issue with WhyNot's sentence",
+                l.Count == 1 && l[0].Kind == IssueKind.Behind && !l[0].Fixable && l[0].Problem.Contains(Apart));
 
             Console.WriteLine();
             return fail == 0 ? 0 : 1;

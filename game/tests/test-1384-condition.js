@@ -51,7 +51,11 @@ box.globalThis = box;
 if (block) {
   // Without mp the block stops after handing over the factory, which is all
   // this needs.
-  vm.runInNewContext(block, box);
+  vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + block, box);
+  // The form ids by plugin block reads mp by name when a view is written,
+  // after the block has looked for it.
+  box.mp = { getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
+             getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); } };
 }
 const create = box.__thornswoodDurabilityCreate;
 const KITS = box.__thornswoodDurabilityKits;
@@ -511,7 +515,7 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
   const sword = v && v.rows[0];
   yes('a row says its count, its kit, what a repair by this person comes out at, and the base to send back',
       sword.count === 2 && sword.kit === 'Weapon Kit' && sword.to === 100 && sword.can === true &&
-      sword.base === IRON_SWORD.toString(16));
+      sword.base === encodeURIComponent(IRON_SWORD.toString(16) + ':Skyrim.esm'));
   yes('a row whose kit is not carried has no button, and one already past the number has none either',
       v.rows[1].can === false && v.rows[1].worn === true && v.rows[2].can === false && v.rows[2].to === 100);
   const kits = v ? v.kits : [];
@@ -528,7 +532,7 @@ function row(baseId, cond, name) { return { baseId: baseId, cond: cond, name: na
   const rows = w.shown[0].view.rows;
   yes('for the half that makes a kit, a sound piece that kit would raise to 120% is a row too',
       rows.length === 1 && rows[0].name === 'Iron Sword' && rows[0].cond === 100 && rows[0].to === 120 && rows[0].can);
-  const said = w.api.panel(PERSON, ['mend', IRON_SWORD.toString(16), '100', 'Iron', 'Sword']);
+  const said = w.api.panel(PERSON, ['mend', encodeURIComponent(IRON_SWORD.toString(16) + ':Skyrim.esm'), '100', 'Iron', 'Sword']);
   yes('the button mends that row, says so in the chat, and draws the panel again',
       /Iron Sword is at 120% now/.test(said) && w.count(PERSON, IRON_SWORD, 'Iron Sword (120%)') === 1 &&
       w.count(PERSON, WEAPON_KIT) === 0 && w.shown.length === 2 && w.shown[1].view.rows.length === 1 &&

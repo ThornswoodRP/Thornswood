@@ -3,7 +3,7 @@
 Two lists, because they are two different jobs. The first is about being decent
 to each other. The second is about playing here.
 
-Last changed: 26 October 2026.
+Last changed: 30 November 2026.
 
 <!-- alpha -->
 Thornswood is in alpha, and the world is open by application. The application
@@ -117,8 +117,9 @@ If you go down in the world and nobody agreed to anything, you woke up in a
 temple. That happened. Move on.
 
 **Staff can end a character for good.** They do it for serious rule breaking,
-or in an event its owner agreed to. That character cannot be played again, and
-you can make a new one. Nobody else is told.
+or in an event its owner agreed to. That character goes to the Soul Cairn, the
+realm of the dead, and can be played there and nowhere else. You can make a new
+one in the slot it freed. Nobody else is told.
 
 ## 3. Fights start freely. What they cost does not
 

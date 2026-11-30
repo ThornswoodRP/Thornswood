@@ -45,7 +45,10 @@
         "scripts/release/RecordShape.ps1",
         "scripts/release/SevenZip.ps1",
         "scripts/release/Sign-Artifact.ps1",
-        "scripts/release/Where.ps1"
+        "scripts/release/Where.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Send-Secret.ps1",
+        "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 5,
       "fixed": ["-Check", "-NoPause"],
@@ -106,13 +109,14 @@
       ],
       "timeoutMinutes": 60,
       "fixed": ["-NoPause"],
-      "lists": ["Mod", "FileId", "DropPatch", "Remove", "Replicate"],
+      "lists": ["Mod", "FileId", "DropPatch", "Remove", "RemoveFile", "Replicate"],
       "params": {
         "Mod": "^[0-9]{1,9}(,[0-9]{1,9}){0,9}$",
         "FileId": "^[0-9]{1,12}(,[0-9]{1,12}){0,9}$",
         "DropPatch": "^[0-9]{1,9}:[A-Za-z0-9_][A-Za-z0-9 _.'()+&/-]{0,159}(,[0-9]{1,9}:[A-Za-z0-9_][A-Za-z0-9 _.'()+&/-]{0,159}){0,9}$",
         "Add": "^records/[A-Za-z0-9_][A-Za-z0-9_.-]{0,80}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,80}){0,3}\\.json$",
         "Remove": "^[0-9]{1,9}(,[0-9]{1,9}){0,9}$",
+        "RemoveFile": "^[0-9]{1,12}(,[0-9]{1,12}){0,9}$",
         "Replicate": "^[0-9]{1,12}(,[0-9]{1,12}){0,19}$",
         "Rule": "^records/[A-Za-z0-9_][A-Za-z0-9_.-]{0,80}(/[A-Za-z0-9_][A-Za-z0-9_.-]{0,80}){0,3}\\.json$",
         "Discard": "^[0-9]{1,4}$",

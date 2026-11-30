@@ -204,9 +204,10 @@ if (block) {
   const stand = slice(gm, '  function standingOffer(toPid) {', '\n  }\n');
   let o = null;
   try {
-    const run = new Function('profileOf', 'nameOfPerson', 'SOCIAL',
+    // nameSeenBy is the name the one asked knows the asker by (#7476).
+    const run = new Function('profileOf', 'nameOfPerson', 'nameSeenBy', 'SOCIAL',
       'var offers = {};' + off + stand + 'return { offer: offer, standingOffer: standingOffer };')(
-      function (a) { return a === 11 ? 1 : 4; }, function () { return 'Ada'; }, { offerFor: 45000 });
+      function (a) { return a === 11 ? 1 : 4; }, function () { return 'Ada'; }, function () { return 'Ada'; }, { offerFor: 45000 });
     run.offer('book', 11, 44, 'the faction The North Gate');
     o = run.standingOffer(4);
     run.offer('friend', 11, 44);

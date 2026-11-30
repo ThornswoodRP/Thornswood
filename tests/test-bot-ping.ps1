@@ -55,7 +55,7 @@ Yes 'Install-Bot.ps1 parses' (@($errs).Count -eq 0)
 $text = [IO.File]::ReadAllText($install)
 Yes 'it has -SetPing' ($text -match '\[switch\]\$SetPing')
 Yes '-SetPing sends the address with Invoke-ThornswoodSecretRemote -Secret' ($text -match 'Invoke-ThornswoodSecretRemote[^\r\n]*-Secret \$pingUrl')
-Yes '-SetPing asks for it hidden' ($text -match "if \(\`$SetPing\) \{[\s\S]{0,600}Read-Host '  Paste it' -AsSecureString")
+Yes '-SetPing asks for it hidden, through Read-ThornswoodSecret (#4346)' ($text -match "if \(\`$SetPing\) \{[\s\S]{0,600}Read-ThornswoodSecret '  Paste it'")
 Yes 'a full run keeps settings it does not write, the ping address among them, and stops on a file it cannot read (#2711)' ($text -match '`\$env2 = Read-ThornswoodJsonFile `\$f' -and $text -match 'SETTINGS NOT WRITTEN: '' \+ `\$_\.Exception\.Message')
 
 . (Join-Path $PSScriptRoot 'Windows.ps1')
@@ -90,7 +90,7 @@ function ssh {
     [void]$ScCalls.Add([pscustomobject]@{ Tool = 'ssh'; Args = $a; Sent = '' })
     # The box's C:/Windows/Temp is the scratch folder here, quoted for cmd.exe.
     $line = [regex]::Replace($a[-1], 'C:/Windows/Temp/(\S+)', { param($m) '"' + $ScFar + '\' + $m.Groups[1].Value + '"' })
-    $m = [regex]::Match($line, '-EncodedCommand (\S+)$')
+    $m = [regex]::Match($line, '-EncodedCommand (\S+)')
     if ($m.Success) {
         # A long script's runner (Send-Script.ps1, #3059) takes its copy
         # from the scratch folder too, and sweeps that folder, not the
@@ -146,7 +146,12 @@ $service = 'ThornswoodBotTest' + [Guid]::NewGuid().ToString('N').Substring(0, 8)
 function SetPing([string]$answer) {
     $ScAnswer.Value = $answer
     $ScCalls.Clear()
-    $out = @(& $install -SetPing -Vps 'box.invalid' -User 'tester' -Root ($botDir.Replace('\', '/')) -Service $service -NoPause *>&1 | ForEach-Object { "$_" })
+    # Read-ThornswoodSecret asks Read-Host at a keyboard and reads one line of
+    # standard input without one (#4346), so the answer is in both places.
+    $was = [Console]::In
+    [Console]::SetIn((New-Object IO.StringReader($answer)))
+    try { $out = @(& $install -SetPing -Vps 'box.invalid' -User 'tester' -Root ($botDir.Replace('\', '/')) -Service $service -NoPause *>&1 | ForEach-Object { "$_" }) }
+    finally { [Console]::SetIn($was) }
     return [pscustomobject]@{ Out = $out; Code = $LASTEXITCODE; Text = ($out -join "`n") }
 }
 
@@ -171,7 +176,7 @@ try {
     $all = AllSent
     Yes 'set: the address is in nothing handed to ssh or scp, plain or base64' (-not $all.Contains($key) -and -not $all.Contains($wire))
     $copied = @($ScCalls | Where-Object { $_.Tool -eq 'scp' })
-    Yes 'set: the script went by scp under Send-Script.ps1''s runner, and nothing else was copied up (#3059)' ($copied.Count -eq 1 -and $copied[0].Args[-1] -match ':C:/Windows/Temp/thornswood-remote-[0-9a-f]{32}\.ps1$' -and @($ScCalls | Where-Object { $_.Tool -eq 'ssh' -and $_.Args[-1] -match '^pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand \S+$' }).Count -eq 1)
+    Yes 'set: the script went by scp under Send-Script.ps1''s runner, and nothing else was copied up (#3059)' ($copied.Count -eq 1 -and $copied[0].Args[-1] -match ':C:/Windows/Temp/thornswood-remote-[0-9a-f]{32}\.ps1$' -and @($ScCalls | Where-Object { $_.Tool -eq 'ssh' -and $_.Args[-1] -match '^pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand \S+ -OutputFormat Text$' }).Count -eq 1)
     Yes 'set: with host key checking on' (@($ScCalls | Where-Object { $_.Tool -eq 'ssh' -and ($_.Args -join ' ') -match 'StrictHostKeyChecking=yes' }).Count -ge 1)
     Yes 'set: nothing is left in the box''s temp folder' (@(Get-ChildItem -LiteralPath $farDir -File).Count -eq 0)
     Yes 'set: bot.env.json has no byte order mark' ([IO.File]::ReadAllBytes($envFile)[0] -eq 123)

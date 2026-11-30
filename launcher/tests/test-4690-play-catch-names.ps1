@@ -123,6 +123,7 @@ namespace T4690_$n {
   static class VortexProfileState {
     public static string Why = "state.v2 is not a LevelDB: bad magic";
     public static int CollectionRevision(string dir, string slug) { throw new InvalidDataException(Why); }
+    public static int CollectionRevision(string dir, string slug, out bool open) { open = false; throw new InvalidDataException(Why); }
   }
   public static class Checks {
     $fields

@@ -442,6 +442,11 @@ namespace Thornswood
             // The folder first: the plugins, the lost files and this build's
             // own files are judged on the folder as Vortex has it now. Fix
             // carries on whether it succeeds or not, and the scan after says.
+            // Before that, Thornswood itself onto the drive Vortex uses, when
+            // its folder can follow Vortex from nowhere else (InstallMove):
+            // the launcher restarts there, so nothing after this runs now.
+            if (StartMove(rest, delegate { Begin(FixRest(afterUpdate, afterVortex)); }))
+                return;
             if (Has(rest, IssueKind.Behind) &&
                 StartOwnGame(false, true, delegate { Begin(FixRest(afterUpdate, afterVortex)); }, delegate { Begin(FixRest(afterUpdate, afterVortex)); }))
                 return;
