@@ -415,12 +415,12 @@ function parse(html) {
   J.setData(view(steward));
   yes('E13a: a permission the Roles holder lacks is a shut button on every role',
       perm('Member', 'Prices').getAttribute('disabled') !== null && perm('Member', 'Invite').getAttribute('disabled') !== null &&
-      !perm('Member', 'Roles').getAttribute('disabled') !== null && !perm('Member', 'Read').getAttribute('disabled') !== null);
+      perm('Member', 'Roles').getAttribute('disabled') === null && perm('Member', 'Read').getAttribute('disabled') === null);
   yes('E13b: and a role holding one is shut whole',
       PERMS.every(function (p) { return perm('Clerk', p).getAttribute('disabled') !== null; }));
   J.setData(view(owned));
   yes('E13c: the owner has no shut permission button',
-      buttons('perm').every(function (b) { return !b.getAttribute('disabled') !== null; }));
+      buttons('perm').every(function (b) { return b.getAttribute('disabled') === null; }));
 
   // Someone whose role holds Invite and not Roles.
   const inviter = Object.assign({}, owned, { canRoles: false, owner: false, canPrices: false, leave: true, roles: [] });
