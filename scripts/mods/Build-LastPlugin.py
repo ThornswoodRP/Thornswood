@@ -344,6 +344,7 @@ each. Exit 1 on any refusal.
 
 import argparse
 import collections
+import decimal
 import hashlib
 import io
 import json
@@ -1627,6 +1628,16 @@ def new_seam_ores(rows, hold_of, standing, by_shape, ranks, closed):
     return out
 
 
+def js_fixed(v, n):
+    """v to n decimals as scripts/dev/Measure-NewSeams.js writes a host's
+    place (Number(v.toFixed(n))): the float's exact value, a half rounded away
+    from zero. Python's round() sends a half to the even digit instead, so a
+    host standing at exactly 408.125 (a float32 holds an eighth exactly) was
+    408.13 in the table and 408.12 here, and a host that never moved stopped
+    every content build as moved (#7477, new seam 2523, 30 Nov 2026)."""
+    return float(decimal.Decimal(v).quantize(decimal.Decimal(1).scaleb(-n), rounding=decimal.ROUND_HALF_UP))
+
+
 def new_seam_places(table, plugins, win, canon, blocked):
     """The new seams' rows, each held to the load order as it was measured:
     [(row, cell gid, host entry, template entry)]. A host that moved, a cell
@@ -1663,8 +1674,8 @@ def new_seam_places(table, plugins, win, canon, blocked):
                 why = 'its host %s stands in another cell' % row['host']
             elif src.gid(struct.unpack('<I', pairs[b'NAME'])[0]) != ref_key(row['hostBase']):
                 why = 'its host %s is no longer %s' % (row['host'], row['hostBase'])
-            elif at is None or [round(v, 2) for v in at[:3]] + [round(v, 5) for v in at[3:]] + [round(scale, 4)] \
-                    != [float(v) for v in row['hostAt']]:
+            elif at is None or [js_fixed(v, 2) for v in at[:3]] + [js_fixed(v, 5) for v in at[3:]] \
+                    + [js_fixed(scale, 4)] != [float(v) for v in row['hostAt']]:
                 why = 'its host %s no longer stands where it was measured' % row['host']
         if why:
             raise SystemExit('STOP. %s: %s. Measure them again (scripts/dev/Measure-NewSeams.js --out '
