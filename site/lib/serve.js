@@ -2667,8 +2667,16 @@ async function handle(req, res) {
       sent, since every push carries the server's whole book. A profile id
       that is a character on both servers (made before the lists were apart)
       is two characters with two names, and the menu of each server reads
-      its own: /api/play/roster answers from books[channel]. who stays the
+      its own: /api/play/roster answers from books[channel]. who is the
       merged view staff pages name a profile by.
+
+      who is built from the books on every push (#5506), so it holds a
+      character only while some server's book does. Until then it only took
+      rows in, and a character a wipe, a reset or a restore replaced kept its
+      name, race, trade, town and last place here for ever, though the game
+      server deletes what it set aside after 30 days (privacy page, "Your
+      character"). Where both books hold a number, the server pushing now
+      names it, as before.
     */
     if (!store.books || typeof store.books !== 'object' || Array.isArray(store.books)) store.books = {};
     const book = {};
@@ -2677,16 +2685,22 @@ async function handle(req, res) {
       if (!/^\d+$/.test(pid) || refused.has(pid)) continue;
       const row = who[pid];
       if (!row || typeof row !== 'object') continue;
-      store.who[pid] = {
+      book[pid] = {
         name: String(row.name || '').slice(0, 64), race: String(row.race || '').slice(0, 32),
         female: !!row.female, trade: String(row.trade || '').slice(0, 32),
         town: String(row.town || '').slice(0, 32), where: String(row.where || '').slice(0, 80),
         at: Number(row.at) || Date.now()
       };
-      book[pid] = store.who[pid];
       n++;
     }
     store.books[srv] = book;
+    const merged = {};
+    for (const s of Object.keys(store.books)) {
+      const b = store.books[s];
+      if (s === srv || !b || typeof b !== 'object' || Array.isArray(b)) continue;
+      for (const pid of Object.keys(b)) merged[pid] = b[pid];
+    }
+    store.who = Object.assign(merged, book);
     store.at = Date.now();
     // Said, not answered ok (#4379), the economy's way below.
     if (!putJson(ROSTER, store)) return sendJson(res, 500, { error: 'could not save' });
