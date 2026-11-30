@@ -1396,6 +1396,15 @@ foreach ($scan in @(1,23,36)) {
       news.scanShot === true && faced.indexOf('forge') >= 0 && faced.indexOf('board') >= 0 &&
       ['news-door-prompt', 'news-forge-menu', 'news-forge-recipe-1', 'news-board-panel'].every(function (n) { return shots.indexOf(n) >= 0; }));
 }
+// A door is stood before within reach of its own spot, not 45 units clear
+// of its bounds: a mine's door with its rock frame put all four spots in the
+// cliff (#4549, 29 Nov).
+{
+  yes('a door is faced from 90 units off its own spot, not off its bounds',
+      /door: \{[^\n]*reach: 45 \}/.test(PLUGIN) && /const halfW = kind\.reach \|\| /.test(PLUGIN) && /halfL = kind\.reach \|\| /.test(PLUGIN));
+  yes('  and where the character stands is tried too when it is within reach',
+      /\.concat\(kind\.reach && Math\.hypot\(bx - px, by - py\) <= 2 \* \(kind\.reach \+ 45\) \? \[\{ side: 'where it stood', x: px, y: py \}\] : \[\]\)\.sort\(/.test(PLUGIN));
+}
 // The second spell of mining needs a seam the first did not empty: a face
 // step with "other" passes over every reference a face step stood before.
 {

@@ -196,7 +196,12 @@ const EYE_HEIGHT = 115;
 const FACE_KINDS = {
   seat: { types: [40], is: isSeat, standOnRef: true, aim: function (h) { return Math.min(60, h * 0.6); } },
   bed: { types: [40], is: function (r) { return isBed(r); }, standOnRef: true, aim: function (h) { return Math.min(60, h * 0.6); } },
-  door: { types: [29], is: function () { return true; }, standOnRef: false, aim: function () { return 100; } },
+  // A door is stood before within reach of its own spot, not off its
+  // bounds: a mine's load door ("Passage", 2de23) is about 1200 units across
+  // with its rock frame, so the spots 45 units clear of that were all in the
+  // cliff, and the game left the character where it stood for each (#4549,
+  // 29 Nov). Where the character already stands is tried too.
+  door: { types: [29], is: function () { return true; }, standOnRef: false, aim: function () { return 100; }, reach: 45 },
   vein: { types: [40, 24], is: function (r) { const b = r.getBaseObject(); return !!b && /vein/i.test(String(b.getName() || '')); }, standOnRef: false, aim: function (h) { return h * 0.5; } },
   // A smith's forge is furniture named for it; the run turns to one to open
   // its recipes for the news pictures.
@@ -259,7 +264,7 @@ function faceStart(what) {
   // The bed's own axes on the ground: y is where its heading points
   // (0 is north, clockwise), x is to its right.
   const ax = { x: Math.cos(h), y: -Math.sin(h) }, ay = { x: Math.sin(h), y: Math.cos(h) };
-  const halfW = (Number(best.getWidth()) || 100) / 2, halfL = (Number(best.getLength()) || 200) / 2;
+  const halfW = kind.reach || (Number(best.getWidth()) || 100) / 2, halfL = kind.reach || (Number(best.getLength()) || 200) / 2;
   const floor = kind.standOnRef ? bz : pz;
   const top = floor + kind.aim(Number(best.getHeight()) || 100) + (kind.standOnRef ? 0 : bz - floor);
   const spots = [
@@ -267,7 +272,7 @@ function faceStart(what) {
     { side: 'left', x: bx - ax.x * (halfW + 45), y: by - ax.y * (halfW + 45) },
     { side: 'foot', x: bx - ay.x * (halfL + 45), y: by - ay.y * (halfL + 45) },
     { side: 'head', x: bx + ay.x * (halfL + 45), y: by + ay.y * (halfL + 45) }
-  ].sort(function (p, q) { return Math.hypot(p.x - px, p.y - py) - Math.hypot(q.x - px, q.y - py); });
+  ].concat(kind.reach && Math.hypot(bx - px, by - py) <= 2 * (kind.reach + 45) ? [{ side: 'where it stood', x: px, y: py }] : []).sort(function (p, q) { return Math.hypot(p.x - px, p.y - py) - Math.hypot(q.x - px, q.y - py); });
   try { sp.Game.forceFirstPerson(); } catch (e) { log('could not go to first person:', e); }
   faceTry = { what: what, bed: best, name: refName(best), beds: beds, off: Math.round(bestD), bx: bx, by: by, bz: floor, top: top, spots: spots, k: -1, at: 0, missed: [] };
   return null;
