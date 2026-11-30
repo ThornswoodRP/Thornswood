@@ -348,6 +348,43 @@ try {
     $null = @(Stop-ThornswoodProcessHeld $held)
     Yes '  and once it has exited, the same move goes through' (Move-ThornswoodPath $d ($d + '-moved'))
 
+    # 4d. #6900 measurement: a process waiting in a synchronous read of a
+    # pipe it opened for reading only, a mask the handle list does not pass
+    # over. Printed, not checked, until it has been measured on Windows.
+    $pipeCs = Join-Path $work 'pipe-wait.ps1'
+    [IO.File]::WriteAllText($pipeCs, @'
+param([string]$ready)
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class PipeWait {
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateNamedPipe(string n, uint open, uint mode, uint max, uint outb, uint inb, uint t, IntPtr sec);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFile(string n, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr template);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool ReadFile(IntPtr h, byte[] b, uint n, out uint read, IntPtr o);
+  public static IntPtr Server, Client;
+  public static string Open() {
+    string name = @"\\.\pipe\tw-6900-" + Guid.NewGuid().ToString("N");
+    Server = CreateNamedPipe(name, 3, 0, 1, 4096, 4096, 0, IntPtr.Zero);
+    Client = CreateFile(name, 0x80000000, 0, IntPtr.Zero, 3, 0, IntPtr.Zero);
+    return name + " " + Client.ToInt64().ToString("X") + " " + Marshal.GetLastWin32Error();
+  }
+  public static void Wait() { byte[] b = new byte[16]; uint r; ReadFile(Client, b, 16, out r, IntPtr.Zero); }
+}
+"@
+[IO.File]::WriteAllText($ready, [PipeWait]::Open())
+[PipeWait]::Wait()
+'@)
+    $pr = Join-Path $work 'pipe-ready.txt'
+    $pw = Start-Process -FilePath (Get-Process -Id $PID).Path -ArgumentList @('-NoProfile', '-File', ('"' + $pipeCs + '"'), ('"' + $pr + '"')) -PassThru -WindowStyle Hidden
+    $started += $pw
+    $until = (Get-Date).AddSeconds(60)
+    while (-not (Test-Path -LiteralPath $pr) -and (Get-Date) -lt $until) { [Threading.Thread]::Sleep(50) }
+    [Threading.Thread]::Sleep(500)
+    Write-Host ('NOTE  #6900 pipe waiter pid ' + $pw.Id + ': ' + $(if (Test-Path -LiteralPath $pr) { [IO.File]::ReadAllText($pr) } else { 'never ready' }))
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    $look = [ThornswoodHandles]::Under($work)
+    Write-Host ('NOTE  #6900 the handle list over ' + $work + ' took ' + $sw.ElapsedMilliseconds + ' ms: ' + $look)
+    Stop-Process -Id $pw.Id -Force -EA SilentlyContinue
+
     # 5. never this process, never an id with nothing running.
     $gone = Start-Process -FilePath $node.Source -ArgumentList @('-e', '0') -PassThru -WindowStyle Hidden
     $null = $gone.WaitForExit(30000)

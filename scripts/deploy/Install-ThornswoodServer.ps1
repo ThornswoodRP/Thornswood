@@ -902,16 +902,25 @@ public static class ThornswoodHandles {
   [DllImport("kernel32.dll", SetLastError = true)] static extern bool DuplicateHandle(IntPtr sp, IntPtr sh, IntPtr tp, out IntPtr th, uint access, bool inherit, uint opt);
   [DllImport("kernel32.dll")] static extern uint GetFileType(IntPtr h);
   [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetFinalPathNameByHandle(IntPtr h, StringBuilder sb, uint len, uint flags);
-  static string found;
+  // Where one look has got to (#6900): the handle it is on and the call it
+  // is in, so a look that did not finish says what it was waiting for.
+  class Spot { public volatile int Step; public volatile int Pid; public IntPtr Handle; public volatile uint Access; public volatile int Type; public volatile string Found; }
+  static readonly string[] Steps = { "listing every handle", "OpenProcess", "DuplicateHandle", "GetFileType", "GetFinalPathNameByHandle", "CloseHandle" };
   public static string Under(string path) {
-    found = null;
-    Thread t = new Thread(delegate() { found = Look(path); });
+    Spot s = new Spot();
+    Thread t = new Thread(delegate() { s.Found = Look(path, s); });
     t.IsBackground = true;
     t.Start();
-    if (!t.Join(20000)) return "the handle list did not finish in 20 seconds";
-    return found;
+    if (!t.Join(20000)) return "the handle list did not finish in 20 seconds" + Stuck(s);
+    return s.Found;
   }
-  static string Look(string path) {
+  static string Stuck(Spot s) {
+    int step = s.Step;
+    if (step == 0) return ", still listing every handle";
+    return ", waiting in " + Steps[step] + " on pid " + s.Pid + " " + Name(s.Pid) + ", handle 0x" + s.Handle.ToInt64().ToString("X") +
+      " (access 0x" + s.Access.ToString("X") + ", object type " + s.Type + ")";
+  }
+  static string Look(string path, Spot s) {
     string under = path.TrimEnd('\\');
     int len = 1 << 22, ret, st;
     IntPtr buf;
@@ -937,18 +946,23 @@ public static class ThornswoodHandles {
         if (pid <= 4) continue;
         // The masks a synchronous pipe is opened with: reading its path can wait for ever.
         if (e.Access == 0x0012019F || e.Access == 0x00120189 || e.Access == 0x00100000 || e.Access == 0x0016019F) continue;
+        s.Pid = pid; s.Handle = e.Handle; s.Access = e.Access; s.Type = e.Type;
         IntPtr p;
         if (!procs.TryGetValue(pid, out p)) {
+          s.Step = 1;
           p = OpenProcess(0x40, false, pid);
           procs[pid] = p;
           if (p == IntPtr.Zero) unopened.Add(pid);
         }
         if (p == IntPtr.Zero) continue;
         IntPtr d;
+        s.Step = 2;
         if (!DuplicateHandle(p, e.Handle, me, out d, 0, false, 2)) continue;
         try {
+          s.Step = 3;
           if (GetFileType(d) != 1) continue;
           StringBuilder sb = new StringBuilder(1024);
+          s.Step = 4;
           uint n = GetFinalPathNameByHandle(d, sb, 1024, 0);
           if (n == 0 || n >= 1024) continue;
           string at = sb.ToString();
@@ -956,7 +970,7 @@ public static class ThornswoodHandles {
           if (!at.Equals(under, StringComparison.OrdinalIgnoreCase) && !at.StartsWith(under + @"\", StringComparison.OrdinalIgnoreCase)) continue;
           if (!held.ContainsKey(pid)) held[pid] = new List<string>();
           held[pid].Add(at + " (access 0x" + e.Access.ToString("X") + ")");
-        } finally { CloseHandle(d); }
+        } finally { s.Step = 5; CloseHandle(d); }
       }
     } finally {
       foreach (IntPtr p in procs.Values) if (p != IntPtr.Zero) CloseHandle(p);
@@ -1154,7 +1168,8 @@ function Get-ThornswoodFileHolders([string]$Path, $Procs) {
 # cannot open). Read only: each handle is copied into this process, its path
 # read, and the copy closed. A handle whose path cannot be read without
 # waiting (a pipe with a read pending) is passed over by its access mask, and
-# the whole look is given 20 seconds and says so if it ran out.
+# the whole look is given 20 seconds and, if it ran out, says the call it was
+# in and the handle it was on (#6900).
 function Get-ThornswoodPathHandles([string]$Path) {
   if ($ThornswoodTypesWhy) { return 'the handles could not be listed: ' + $ThornswoodTypesWhy }
   # Without the debug privilege an administrator cannot open the services'
