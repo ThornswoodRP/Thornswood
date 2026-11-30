@@ -148,6 +148,38 @@ jobs:
           node scripts/dev/Tested-Tree.js --tree $tree --commit $env:GITHUB_SHA --repo $env:GITHUB_REPOSITORY
           exit 0
 
+  # THE LANDED PRIVACY DATE (#6537). The privacy page's "Last changed" line
+  # and its rows in site/public/page-versions.json give the UTC day its
+  # wording reached main (#5021), which is the date of the commit that
+  # landed, not of its tree. A pull request's checks and the merge queue's
+  # run on GitHub's test merge, and a squash merge gives main the same tree
+  # in a new commit with a new date, so a wording change checked before
+  # midnight UTC and landed after it passed with yesterday's date, and the
+  # job "tested" above let main skip every check on that tree. This job
+  # waits for nothing and nothing skips it: on every main build it reads
+  # the day from the history that landed (scripts/dev/Check-PrivacyDay.js,
+  # the code site/tests/test-page-changed.js uses on the gate) and fails
+  # when the page or its rows say another day. It needs the page's whole
+  # first-parent history, without the old file contents of everything
+  # else. A pull request's build has no such job (Build-PrWorkflow.js):
+  # its commit is not the one that lands. tests/test-6537-landed-privacy.js
+  # holds it.
+  landed:
+    name: Privacy date on the landed commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code and its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+      - name: The privacy page gives the day its wording reached main
+        run: node scripts/dev/Check-PrivacyDay.js
+
   # THE GATE, IN FIVE SHARES (31 Oct 2026). Every gate harness, split over
   # five of GitHub's hosted Windows runners at once, beside the launcher job.
   # Since #5119 no build runs on the box, and every pull request ran the
@@ -380,6 +412,13 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      # eslint for the lint harness and the bot's libraries in a venv of
+      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
+      - name: Install what some harnesses need
+        shell: pwsh
+        run: |
+          ./scripts/dev/Install-HarnessTools.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -507,6 +546,13 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      # eslint for the lint harness and the bot's libraries in a venv of
+      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
+      - name: Install what some harnesses need
+        shell: pwsh
+        run: |
+          ./scripts/dev/Install-HarnessTools.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -811,6 +857,14 @@ jobs:
           # Issue #4650: scripts/dev/List-ArmourMaterials.py read against the
           # small masters it builds.
           & python tests/test-4650-armour-materials.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the cell flag reader
+        shell: pwsh
+        run: |
+          # Issue #6712: scripts/dev/List-CellFlags.py, which names the cells
+          # whose record stops sleeping, read against small plugins it builds.
+          & python tests/test-6712-cell-flags.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check the model node reader

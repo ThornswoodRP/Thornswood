@@ -261,6 +261,13 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      # eslint for the lint harness and the bot's libraries in a venv of
+      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
+      - name: Install what some harnesses need
+        shell: pwsh
+        run: |
+          ./scripts/dev/Install-HarnessTools.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -388,6 +395,13 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      # eslint for the lint harness and the bot's libraries in a venv of
+      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
+      - name: Install what some harnesses need
+        shell: pwsh
+        run: |
+          ./scripts/dev/Install-HarnessTools.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -693,6 +707,14 @@ jobs:
           # Issue #4650: scripts/dev/List-ArmourMaterials.py read against the
           # small masters it builds.
           & python tests/test-4650-armour-materials.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the cell flag reader
+        shell: pwsh
+        run: |
+          # Issue #6712: scripts/dev/List-CellFlags.py, which names the cells
+          # whose record stops sleeping, read against small plugins it builds.
+          & python tests/test-6712-cell-flags.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Check the model node reader

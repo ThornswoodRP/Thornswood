@@ -1,6 +1,0 @@
-# Made by `flutter create .` and the build; only main.dart and pubspec.yaml
-# are ours (the build script passes -t main.dart).
-*
-!.gitignore
-!pubspec.yaml
-!main.dart

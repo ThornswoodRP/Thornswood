@@ -123,7 +123,6 @@ function jpg(w, h, turn) {
   return Buffer.concat(parts);
 }
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let PORT = 0;
 function ask(method, where, headers, body) {
   return new Promise((done) => {
@@ -168,7 +167,8 @@ const shownOf = (name) => (readJson('gallery.json') || []).find((x) => x.name ==
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
   try {
-    for (let i = 0; i < 100 && !siteFiles.saidPort(out) && srv.exitCode === null; i++) await wait(50);
+    // Until it says its port or stops, with no clock of its own (#5882).
+    try { await siteFiles.listening(srv); } catch (e) { /* it stopped first, and out says why */ }
     if (!siteFiles.saidPort(out)) throw new Error('the scratch site never came up:\n' + out);
     PORT = siteFiles.saidPort(out);
 

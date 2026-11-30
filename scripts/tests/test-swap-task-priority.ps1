@@ -69,6 +69,7 @@ Yes ('every start of the task comes straight after TaskShape (' + $starts.Count 
 if ($fn.Count -ne 1) { Done }
 
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')
 if (-not $OnWindows) { Write-Host 'SKIP  the task part needs Windows and its Task Scheduler'; Done }
 Import-Module ScheduledTasks -ErrorAction SilentlyContinue
 if (-not (Get-Module ScheduledTasks)) { Write-Host 'SKIP  the ScheduledTasks module did not load'; Done }
@@ -94,7 +95,7 @@ try {
         $after.Settings.Priority -eq 7 -and $after.Actions[0].Arguments -eq $before.Actions[0].Arguments -and $after.Settings.RestartCount -eq 999)
 
     # The installer's shape: priority 1 and node through start /high.
-    Unregister-ScheduledTask -TaskName $Task -Confirm:$false
+    Remove-ScratchTask $Task
     $a = New-ScheduledTaskAction -Execute (Get-WindowsPath 'System32\cmd.exe') -Argument '/c "start "" /b /wait /high "node.exe" dist_back/skymp5-server.js >> "server.log" 2>&1 & call exit %^errorlevel%"' -WorkingDirectory ([IO.Path]::GetTempPath())
     # Priority 1 is above what an account that is not elevated may give a
     # task: a VPS runner is refused here (#1273), the way
@@ -116,6 +117,6 @@ catch {
     Yes ('the harness ran to the end without an error: ' + $_.Exception.Message) $false
 }
 finally {
-    Unregister-ScheduledTask -TaskName $Task -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-ScratchTask $Task
 }
 Done

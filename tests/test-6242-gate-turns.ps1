@@ -1,0 +1,193 @@
+<#
+  test-6242-gate-turns.ps1
+
+      pwsh -NoProfile -File tests\test-6242-gate-turns.ps1
+
+  #6242. The gate's pipe for verbs that change the box takes every caller as
+  it comes and runs them one at a time, in the order they came, so a verb
+  asked while another runs (a content build of about six minutes after each
+  merge to main) runs after it instead of being refused after Gate.ps1's 20
+  seconds. This runs the real GateBroker.ps1 and Gate.ps1 of this checkout,
+  as this account, against a scratch repository whose verbs.json has two
+  stand-in verbs, and holds:
+
+    1. a verb that holds the lane runs, and a ping beside it says so;
+    2. two verbs asked while it runs each say they wait their turn, the
+       second that one more waits before it, and both run after it, in the
+       order they were asked, each ending 0;
+    3. a caller that goes away while it waits has nothing run for it, and
+       gate.log says so;
+    4. once the line is through, a ping says nothing runs.
+
+  Windows only: the broker's pipes carry an access list of Windows
+  accounts. Elsewhere it says SKIP and passes. It uses the gate's real pipe
+  names, which only a broker on the box holds, and writes only under the
+  system's temp folder, which it removes; the broker it starts is ended.
+#>
+[CmdletBinding()]
+param()
+$ErrorActionPreference = 'Stop'
+$Here = $PSScriptRoot
+if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
+$Repo = Split-Path -Parent $Here
+$script:pass = 0
+$script:fail = 0
+function Yes([string]$what, [bool]$cond) {
+    if ($cond) { $script:pass++; Write-Host "PASS  $what" }
+    else { $script:fail++; Write-Host "FAIL  $what" }
+}
+
+. (Join-Path $PSScriptRoot 'Windows.ps1')
+if (-not $OnWindows) { Write-Host 'NOT RUN  a verb''s turns through the gate broker happen only on Windows: its pipes carry an access list of Windows accounts'; exit 0 }
+
+$pwsh = (Get-Process -Id $PID).Path
+$git = (Get-Command git -ErrorAction Stop).Source
+$ssh = (Get-Command ssh -ErrorAction SilentlyContinue)
+$scratch = Join-Path ([IO.Path]::GetTempPath()) ('tw-6242-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+$root = Join-Path $scratch 'gate'
+$seen = Join-Path $scratch 'seen'
+$bare = Join-Path $scratch 'origin.git'
+$work = Join-Path $scratch 'work'
+$broker = $null
+$utf8 = New-Object Text.UTF8Encoding($false)
+
+# Until $test is true or $seconds pass; returns whether it came true.
+function Wait-Until([scriptblock]$test, [int]$seconds = 60) {
+    $until = (Get-Date).AddSeconds($seconds)
+    while ((Get-Date) -lt $until) { if (& $test) { return $true }; Start-Sleep -Milliseconds 100 }
+    return [bool](& $test)
+}
+# A step the rest stands on: when it fails, the run stops and says why.
+function Must([string]$what, [bool]$cond) { Yes $what $cond; if (-not $cond) { throw ('stopped at: ' + $what) } }
+function Read-Text([string]$path) { if (Test-Path -LiteralPath $path) { return [IO.File]::ReadAllText($path) } else { return '' } }
+
+# One caller through Gate.ps1, as sshd's forced command starts it, in the
+# background: each line it prints goes to <name>.out as it comes, its
+# process id to <name>.pid and its exit code to <name>.code.
+$callerBlock = {
+    param($pwsh, $gate, $line, $out)
+    $si = New-Object Diagnostics.ProcessStartInfo($pwsh)
+    foreach ($a in '-NoProfile', '-NonInteractive', '-File', $gate) { $si.ArgumentList.Add($a) }
+    $si.Environment['SSH_ORIGINAL_COMMAND'] = $line
+    $si.UseShellExecute = $false
+    $si.RedirectStandardOutput = $true
+    $si.RedirectStandardError = $true
+    $p = [Diagnostics.Process]::Start($si)
+    [IO.File]::WriteAllText($out + '.pid', [string]$p.Id)
+    $err = $p.StandardError.ReadToEndAsync()
+    while ($null -ne ($l = $p.StandardOutput.ReadLine())) { [IO.File]::AppendAllText($out, $l + "`n") }
+    $p.WaitForExit()
+    [void]$err.Wait(5000)
+    if ($err.Result) { [IO.File]::AppendAllText($out, 'STDERR ' + $err.Result + "`n") }
+    [IO.File]::WriteAllText($out + '.code', [string]$p.ExitCode)
+}
+function Start-Caller([string]$name, [string]$line) {
+    $out = Join-Path $scratch $name
+    return (Start-ThreadJob -ScriptBlock $callerBlock -ArgumentList $pwsh, (Join-Path $root 'Gate.ps1'), $line, $out)
+}
+function Out-Of([string]$name) { return (Read-Text (Join-Path $scratch $name)) }
+function Code-Of([string]$name) { $t = Read-Text (Join-Path $scratch ($name + '.code')); if ($t) { return [int]$t } else { return $null } }
+function Order { return @((Read-Text (Join-Path $seen 'order.txt')) -split "`r?`n" | Where-Object { $_ }) }
+function Ping {
+    $env:SSH_ORIGINAL_COMMAND = 'ping'
+    try { $o = @(& $pwsh -NoProfile -NonInteractive -File (Join-Path $root 'Gate.ps1') 2>&1 | ForEach-Object { "$_" }); return [pscustomobject]@{ Out = $o; Code = $LASTEXITCODE } }
+    finally { Remove-Item Env:SSH_ORIGINAL_COMMAND -ErrorAction SilentlyContinue }
+}
+
+try {
+    foreach ($d in $root, $seen, $work) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    $seenFwd = $seen.Replace('\', '/')
+    # ---- the scratch main: verbs.json and two stand-in verbs ----------------
+    # Hold runs until its <name>.go appears, as a content build holds the
+    # lane; Note runs at once. Each writes "<name> started" in order.txt.
+    $verbs = [ordered]@{
+        issue = 6242; what = 'stand-in verbs'; text = '^[a-z ]{0,40}$'
+        verbs = [ordered]@{
+            Hold = [ordered]@{ script = 'scripts/t/Hold.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
+            Note = [ordered]@{ script = 'scripts/t/Note.ps1'; reads = @(); timeoutMinutes = 5; fixed = @(); params = [ordered]@{ Name = '^[a-z]{1,10}$' } }
+        }
+    }
+    New-Item -ItemType Directory -Path (Join-Path $work 'scripts\vps\gate'), (Join-Path $work 'scripts\t') -Force | Out-Null
+    [IO.File]::WriteAllText((Join-Path $work 'scripts\vps\gate\verbs.json'), ($verbs | ConvertTo-Json -Depth 6), $utf8)
+    $started = 'Add-Content -LiteralPath ''' + $seenFwd + '/order.txt'' -Value ($Name + '' started'')'
+    [IO.File]::WriteAllText((Join-Path $work 'scripts\t\Hold.ps1'), ("param([string]`$Name)`n" + $started + "`nwhile (-not (Test-Path -LiteralPath ('" + $seenFwd + "/' + `$Name + '.go'))) { Start-Sleep -Milliseconds 100 }`nWrite-Output ('ran ' + `$Name)`n"), $utf8)
+    [IO.File]::WriteAllText((Join-Path $work 'scripts\t\Note.ps1'), ("param([string]`$Name)`n" + $started + "`nWrite-Output ('ran ' + `$Name)`n"), $utf8)
+    $g = { param([string[]]$a) & $git -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false -c core.autocrlf=false @a 2>&1 | Out-Null; if ($LASTEXITCODE) { throw ('git ' + ($a -join ' ') + ' ended ' + $LASTEXITCODE) } }
+    & $g @('init', '-q', '--bare', '-b', 'main', $bare)
+    & $g @('-C', $work, 'init', '-q', '-b', 'main')
+    & $g @('-C', $work, 'add', '-A')
+    & $g @('-C', $work, 'commit', '-qm', 'stand-in verbs')
+    & $g @('-C', $work, 'push', '-q', $bare, 'main')
+
+    # ---- the gate, as Install-Gate lays it out, for this account -------------
+    foreach ($n in 'Gate.ps1', 'GateBroker.ps1', 'GateRules.ps1') { Copy-Item -LiteralPath (Join-Path $Repo "scripts\vps\gate\$n") -Destination $root }
+    $cfg = [ordered]@{
+        git = $git; remote = ('file:///' + $bare.Replace('\', '/')); pwsh = $pwsh
+        ssh = $(if ($ssh) { $ssh.Source } else { 'ssh' })
+        deploySid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        commit = 'test-6242'
+    }
+    [IO.File]::WriteAllText((Join-Path $root 'gate.json'), ($cfg | ConvertTo-Json), $utf8)
+    $log = Join-Path $root 'log\gate.log'
+    $bsi = New-Object Diagnostics.ProcessStartInfo($pwsh)
+    foreach ($a in '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'GateBroker.ps1'), '-Root', $root) { $bsi.ArgumentList.Add($a) }
+    $bsi.UseShellExecute = $false
+    $bsi.CreateNoWindow = $true
+    $broker = [Diagnostics.Process]::Start($bsi)
+    $up = Wait-Until { (Read-Text $log) -match 'BROKER takes callers in turn' -and (Read-Text $log) -match 'BROKER read lane started' } 40
+    Must 'the broker starts, with its read lane and the lane that takes callers in turn' $up
+
+    # ---- 1. a verb holds the lane --------------------------------------------
+    [void](Start-Caller 'a' 'Hold -Name a')
+    $aRuns = Wait-Until { (Order) -contains 'a started' } 60
+    Must 'a verb that holds the lane runs' $aRuns
+    $p = Ping
+    $pinged = $p.Out -join "`n"
+    Yes '  and a ping beside it, through the read lane, says what it runs' ($p.Code -eq 0 -and $pinged -match '\| GATE RUNS Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)')
+
+    # ---- 2. two verbs asked while it runs ------------------------------------
+    [void](Start-Caller 'b' 'Note -Name b')
+    $bWaits = Wait-Until { (Out-Of 'b') -match 'waits its turn' } 40
+    Must 'the next caller is in line' $bWaits
+    [void](Start-Caller 'c' 'Note -Name c')
+    $cWaits = Wait-Until { (Out-Of 'c') -match 'waits its turn' } 40
+    Yes 'a verb asked while it runs says it waits its turn, and for what' ($bWaits -and (Out-Of 'b') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [0-9a-f-]+, since [0-9:]+ UTC\)$')
+    Yes '  and the next says one more waits before it' ($cWaits -and (Out-Of 'c') -match '(?m)^\| waits its turn: the gate runs Hold -Name a \(run [^)]+\), and 1 more wait before this one$')
+    Yes '  and neither runs while it does' ((@(Order) -join ',') -eq 'a started')
+    $p = Ping
+    Yes '  and a ping says two wait their turn' ($p.Code -eq 0 -and ($p.Out -join "`n") -match 'GATE RUNS Hold -Name a \(run [^)]+\), and 2 more wait their turn')
+
+    # ---- 3. a caller that goes away while it waits ---------------------------
+    [void](Start-Caller 'd' 'Note -Name d')
+    $dWaits = Wait-Until { (Out-Of 'd') -match 'and 2 more wait before this one' } 40
+    Must 'a third waits behind two' $dWaits
+    $dPid = [int](Read-Text (Join-Path $scratch 'd.pid'))
+    Stop-Process -Id $dPid -Force
+    [void](Wait-Until { $null -ne (Code-Of 'd') } 30)
+
+    # ---- the hold ends: the line runs in turn --------------------------------
+    [IO.File]::WriteAllText((Join-Path $seen 'a.go'), 'go')
+    $through = Wait-Until { $null -ne (Code-Of 'a') -and $null -ne (Code-Of 'b') -and $null -ne (Code-Of 'c') -and (Read-Text $log) -match 'GONE ' } 60
+    Yes 'once it ends, the line runs through' $through
+    Yes '  in the order it was asked, with nothing run for the caller that went away' ((@(Order) -join ',') -eq 'a started,b started,c started')
+    foreach ($n in 'a', 'b', 'c') { Yes "  $n ends 0 and printed its run" ((Code-Of $n) -eq 0 -and (Out-Of $n) -match "(?m)^\| ran $n$" -and (Out-Of $n) -match '(?m)^@END 0$') }
+    Yes '  and a caller that waited is told its turn came before its run starts' ((Out-Of 'b') -match '(?s)waits its turn.*\| its turn has come.*\| gate run ')
+    Yes 'gate.log says nothing was run for the caller that went away' ((Read-Text $log) -match 'GONE a caller went away while it waited its turn; nothing was run for it')
+
+    # ---- 4. nothing runs -----------------------------------------------------
+    $p = Ping
+    Yes 'once the line is through, a ping says nothing runs and nobody waits' ($p.Code -eq 0 -and ($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now$' -and ($p.Out -join "`n") -notmatch 'wait their turn')
+}
+catch { Yes ('the run itself: ' + $_.Exception.Message) $false }
+finally {
+    if ($broker -and -not $broker.HasExited) { & (Get-WindowsPath 'System32\taskkill.exe') /T /F /PID $broker.Id 2>&1 | Out-Null }
+    Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
+    if ($script:fail) { foreach ($r in Get-ChildItem -LiteralPath (Join-Path $root 'runs') -Directory -ErrorAction SilentlyContinue) { Write-Host ('--- run ' + $r.Name); Get-Content -LiteralPath (Join-Path $r.FullName 'output.txt') -ErrorAction SilentlyContinue | Write-Host } }
+    if ($script:fail -and (Test-Path -LiteralPath (Join-Path $root 'log\gate.log'))) { Write-Host '--- gate.log'; Get-Content -LiteralPath (Join-Path $root 'log\gate.log') | Write-Host }
+    if ($script:fail) { foreach ($n in 'a', 'b', 'c', 'd') { Write-Host "--- $n"; Write-Host (Out-Of $n) } }
+    Remove-Item -LiteralPath $scratch -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+Write-Host ''
+Write-Host "$script:pass passed, $script:fail failed"
+if ($script:fail) { exit 1 }
