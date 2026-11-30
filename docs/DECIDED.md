@@ -973,9 +973,10 @@ issue where the card did.
   e63a886.** (dec_zklJw_Lq1NsQrYCacyF7aA) 12 Nov 2026,
   [#4171](https://github.com/ThornswoodRP/Thornswood/issues/4171#issuecomment-6830659116).
 - **GitHub Code Quality is turned off in Thornswood-Ops, and in no other
-  repository, since it fails every commit there on billing.**
-  (dec_bZtp0Axfnkb82mxxmL4hhA) 26 Nov 2026,
-  [#7121](https://github.com/ThornswoodRP/Thornswood/issues/7121#issuecomment-7208019464).
+  repository, since its Analyze jobs fail every commit there on billing;
+  Patrick changes the setting, and Ops merges resume only at heads whose
+  checks are all green.** (dec_ueRLq25Lkc1yXeV5RH35nw) 29 Nov 2026,
+  [#7584](https://github.com/ThornswoodRP/Thornswood/issues/7584#issuecomment-7261194985).
 
 ### Runners
 

@@ -62,6 +62,7 @@ w.record(COOKPOT, 'FURN');
 w.record(LIST.item, 'MISC');
 COPPER.inputs.concat(WASH.inputs).forEach(function (x) { w.record(x.item, 'INGR'); });
 w.record('13f598:WindhelmSSE.esp', 'ALCH');
+w.record('18040:Thornswood-Content.esp', 'ALCH'); // River Water, a bottle of its own (#4790)
 const id = w.idOf;
 const POT = w.ref(0xff200070, { base: COOKPOT, cell: CITY, pos: [2000, 0, 0] });
 function makings(dye, times) { return dye.inputs.map(function (x) { return { baseId: id(x.item), count: x.count * times }; }); }
@@ -221,17 +222,18 @@ for (const state of [
     !HD.steeps[DAGNY] && held(DAGNY, COPPER) === had && dyesIn(DAGNY, COPPER) === count);
   delete HD.steeps[DAGNY]; // isolate the counterfactual on unfixed source
 }
-const river = w.prop(DAGNY, 'thornswoodNeeds');
-river.water = { river: 1 }; river.boilFrom = null;
-w.mp().set(DAGNY, 'thornswoodNeeds', river);
-const beforeBoil = held(DAGNY, COPPER);
+const RIVER = id('18040:Thornswood-Content.esp'), CLEAN = id('13f598:WindhelmSSE.esp');
+w.give(DAGNY, RIVER, 1);
+const cleanBefore = w.count(DAGNY, CLEAN);
+const beforeBoil = COPPER.inputs.filter(x => id(x.item) !== CLEAN).map(x => w.count(DAGNY, id(x.item))).join(',');
 w.activate(POT, DAGNY);
 yes('fitness: refused dye still starts the carried river-water boil',
   typeof w.prop(DAGNY, 'thornswoodNeeds').boilFrom === 'number');
 w.run(LIST.steepSeconds * 1000 + 1000);
 w.say(DAGNY, '/place indoors - 0 1 0 40'); w.run(1000);
 yes('fitness: water boils after dye refusal without spending dye ingredients',
-  w.prop(DAGNY, 'thornswoodNeeds').water.boiled === 1 && held(DAGNY, COPPER) === beforeBoil);
+  w.count(DAGNY, RIVER) === 0 && w.count(DAGNY, CLEAN) === cleanBefore + 1 &&
+  COPPER.inputs.filter(x => id(x.item) !== CLEAN).map(x => w.count(DAGNY, id(x.item))).join(',') === beforeBoil);
 fitness(100, ['break', 'arm']);
 let benchSeen;
 const craftRefusal = H.craftRefusal;

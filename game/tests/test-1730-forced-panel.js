@@ -166,7 +166,7 @@ function server(t0) {
   for (const n of NUMS) { ctx[n] = K[n]; }
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext('const firstSeen = new Map();\n' +
+  vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + 'const firstSeen = new Map();\n' +
     Object.keys(FNS).map(function (k) { return FNS[k]; }).join('\n') + HANDLE, ctx, { filename: 'gamemode.js chargen' });
   vm.runInContext(SPELLON, ctx, { filename: 'gamemode.js spellOn' });
   vm.runInContext(RULES, ctx, { filename: 'gamemode.js rules' });

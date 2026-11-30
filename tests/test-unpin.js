@@ -75,7 +75,6 @@ const PIECES = {
   storeWrite: 'function storeWrite(file, text, read) {',
   loadPart: 'function loadPart(key, fallback) {',
   save: 'function save(durable) {',
-  takeGold: 'function takeGold(actorId, amount) {',
   // A job's reward comes back to its poster on a take down (#2554), owed
   // into their pack and paid on the server's tick (#4258).
   profileOf: 'function profileOf(actorId) {',
@@ -166,6 +165,8 @@ function boot(dir, eng) {
     'var claims = {};',
     // The master key counter save() writes beside the claims (#2254).
     'var masterCut = 0;',
+    // And the key mold counter beside it (#4837).
+    'var moldCut = 0;',
     'var deedCut = 0;',
     // The holders' word save() writes beside them (#2680).
     'var wordBook = { list: [] };',

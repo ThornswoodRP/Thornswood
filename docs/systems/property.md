@@ -144,6 +144,14 @@ own list, and the key goes into the smith's pack, named for the
 building. The mold is kept for the next one. The key opens that
 building.
 
+A mold cuts keys only for the claim it was pressed for. Each mold
+carries a number on its name, "Key mold for Honeyside, Windhelm (mold
+3)", and the claim names that number and whose claim it was. When the
+claim lapses, is evicted or passes to someone with the deed, its mold
+cuts nothing more, and the next holder presses a new one. Pressing a new
+mold replaces the old one, so a lost mold stops working once a new one
+is pressed. Keys already cut still open the door.
+
 A key can be lifted, the same as any other thing in a pack. The server
 does not change which key a door wants.
 
@@ -197,7 +205,7 @@ included (Patrick, 17 Oct, #2551). Staff hold no office by being staff,
 so this is not a steward's office: it is the same Evict, Set rent and
 No rent on the Office page of K, which staff get at every door, saying
 they act as staff there. Staff are who the staff commands take (the
-Owner, Dev, Gamemaster, Moderator and Loremaster roles, and the admins),
+site's staff roles and the admins),
 and a press needs what a staff command needs: the chat proved who they
 are and the launcher's pass is on hand. Every press is one line in the
 staff log, the one the staff commands write, which the bot says in the
