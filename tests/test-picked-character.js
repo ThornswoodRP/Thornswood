@@ -94,6 +94,8 @@ const NUMS = ['CHARGEN_TICK_MS', 'SETTLE_MS', 'NUDGE_MS', 'MOVED_ENOUGH_MS', 'MO
 const K = {};
 for (const n of NUMS) { K[n] = num(n); }
 const PROP = (/\nconst CHARGEN_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
+// The login steps chargenTick runs read it (#3080), so it is the real one too.
+const PICKED = (/\nconst PICKED_PROPERTY = '([^']+)';/.exec(src) || [])[1] || null;
 const HALL_SRC = (/\nconst HALL = (\{[\s\S]*?\n\});/.exec(src) || [])[1] || null;
 let CHARGEN = null;
 {
@@ -102,7 +104,8 @@ let CHARGEN = null;
 }
 const missing = Object.keys(FNS).filter(function (k) { return !FNS[k]; })
   .concat(NUMS.filter(function (n) { return K[n] === null; }))
-  .concat(PROP ? [] : ['CHARGEN_PROPERTY']).concat(HALL_SRC ? [] : ['HALL'])
+  .concat(PROP ? [] : ['CHARGEN_PROPERTY']).concat(PICKED ? [] : ['PICKED_PROPERTY'])
+  .concat(HALL_SRC ? [] : ['HALL'])
   .concat(CHARGEN ? [] : ['CHARGEN']);
 yes('the chargen tick and everything it calls are in gamemode.js' +
     (missing.length ? ' (missing: ' + missing.join(', ') + ')' : ''), missing.length === 0);
@@ -150,13 +153,13 @@ function server() {
     log: function () { S.logs.push(Array.prototype.slice.call(arguments).join(' ')); },
   };
   const PARAMS = ['mp', 'Date', 'globalThis', 'HALL', 'SHIFT', 'PASSAGES', 'TOWN_BY_KEY',
-    'CHARGEN_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
+    'CHARGEN_PROPERTY', 'PICKED_PROPERTY', 'CHARGEN_ENABLED'].concat(NUMS).concat(Object.keys(stubs));
   const BODY = 'const firstSeen = new Map();\n' +
     Object.keys(FNS).map(function (k) { return FNS[k]; }).join('\n') +
     '\nreturn { chargenTick: chargenTick, chargenOf: chargenOf };';
   const make = Function.apply(null, PARAMS.concat([BODY]));
   S.load = function () {
-    S.mod = make.apply(null, [mp, FakeDate, g, HALL, CHARGEN.shift, CHARGEN.towns, TOWN_BY_KEY, PROP, true]
+    S.mod = make.apply(null, [mp, FakeDate, g, HALL, CHARGEN.shift, CHARGEN.towns, TOWN_BY_KEY, PROP, PICKED, true]
       .concat(NUMS.map(function (n) { return K[n]; }))
       .concat(Object.keys(stubs).map(function (k) { return stubs[k]; })));
   };
@@ -208,6 +211,9 @@ for (const c of CASES) {
 }
 
 // Patrick's session replayed: the engine made a new actor, so there is no record.
+// The dev log of 28 Sep also said where he stood and what he carried; since the
+// wipe of 29 Nov the line is only "is new", as no older character is told apart
+// by those any more (#7487), so the check reads the line as it is now.
 {
   const ME = 0xff000005;
   const S = server();
@@ -216,7 +222,11 @@ for (const c of CASES) {
   yes('the session of 28 Sep replayed (a new actor, no record, empty pack, in the hall) is new, ' +
       'as the dev log says: the character was not on the server, not misread',
       S.stage(ME) === 'appearance' &&
-      S.logs.some(function (l) { return /profile 902356861 is new, in the hall with nothing/.test(l); }));
+      S.logs.some(function (l) { return /^chargen ff000005 profile 902356861 is new$/.test(l); }));
+  yes('  and every login step ran without a fault' +
+      (S.logs.some(function (l) { return / could not /.test(l); })
+        ? ' (' + S.logs.filter(function (l) { return / could not /.test(l); }).join('; ') + ')' : ''),
+      !S.logs.some(function (l) { return / could not /.test(l); }) && S.errors.length === 0);
 }
 
 // =================================================== B. the held report
