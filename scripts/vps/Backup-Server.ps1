@@ -84,12 +84,26 @@
   outside the places the privacy page names, for as long as nobody noticed.
   A run that cannot bring the zip down now says so, and the zip goes with
   the folder: run it again.
+
+  CHECKED BEFORE IT IS CALLED TAKEN (#4853). The box says the SHA-256 of the
+  encrypted zip it made. Here scp's exit code is read, the copy that came
+  down is hashed and must match, and Restore-Backup.ps1 -CheckOnly must open
+  it with the backup passphrase on this machine (-KeyFile, the one
+  Fetch-Backups.ps1 uses). A failed or cut-off scp, or a copy that is not
+  the box's byte for byte, is deleted here and the run stops in red with
+  nothing called taken. A copy that is the box's but will not open is kept,
+  since it is the only copy, and the run stops in red saying so. Until then
+  only "is there a file" was asked, so a short file from a cut-off scp was
+  printed in green as the backup.
 #>
 [CmdletBinding()]
 param(
   [string]$Vps  = '',
   [string]$User = '',
   [string]$Out,
+  # The backup passphrase on this machine, the one Fetch-Backups.ps1 opens
+  # every copy with. The copy brought down is opened with it (#4853).
+  [string]$KeyFile = (Join-Path ([Environment]::GetFolderPath('UserProfile')) 'Documents\thornswood-backup-key.txt'),
   [switch]$NoPause
 )
 
@@ -320,6 +334,8 @@ if (-not `$pass) { 'STOP the backup passphrase is not at ' + `$keyFile + ', or i
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [IO.Compression.ZipFile]::CreateFromDirectory(`$stage, `$zip)
 Protect-ThornswoodBackupZip -Zip `$zip -Enc (`$zip + '.enc') -Pass `$pass
+# What the copy here has to be, byte for byte (#4853).
+'sha256    ' + (Get-FileHash -LiteralPath (`$zip + '.enc') -Algorithm SHA256).Hash
 'zip       ' + [math]::Round((Get-Item (`$zip + '.enc')).Length / 1MB, 1) + ' MB, encrypted'
 "@
 
@@ -352,16 +368,48 @@ try {
   if (-not ($lines | Where-Object { "$_" -match '^zip' })) {
     Die 'The server did not finish making the zip. Nothing has been brought down.'
   }
+  $want = @($lines | ForEach-Object { "$_" } | Where-Object { $_ -match '^sha256\s+[0-9A-Fa-f]{64}$' } | ForEach-Object { ($_ -split '\s+')[1].ToUpperInvariant() })
+  if ($want.Count -ne 1) {
+    Die 'The server did not say the SHA-256 of the zip it made, so a copy brought down could not be checked. Nothing has been brought down.'
+  }
 
   # ---------------------------------------------------------- bring it down ---
   Head 'Bringing it down'
   Invoke-ThornswoodNative { & scp @ssh "${User}@${Vps}:$remoteZip" "$localZip" } 2>&1 | Out-Host
+  $scpCode = $LASTEXITCODE
 }
 finally { Shut }
+# scp's own word first, then the copy itself (#4853). A copy that is not
+# the box's byte for byte is no backup, and is not left here to look like one.
+function Drop-Copy {
+  if (Test-Path -LiteralPath $localZip) { [IO.File]::Delete($localZip) }
+}
+if ($scpCode -ne 0) {
+  Drop-Copy
+  Die "scp ended with code $scpCode, so the copy did not come down whole, and what it left at $localZip is deleted. The zip on the server went with its run's folder. Run this again."
+}
 if (-not (Test-Path -LiteralPath $localZip)) { Die "scp did not leave a file at $localZip, and the zip on the server went with its run's folder. Run this again." }
+$got = (Get-FileHash -LiteralPath $localZip -Algorithm SHA256).Hash.ToUpperInvariant()
+if ($got -ne $want[0]) {
+  Drop-Copy
+  Die "The copy that came down is not the one the server made (SHA-256 $got here, $($want[0]) there), so it is deleted. The zip on the server went with its run's folder. Run this again."
+}
+Say '  it is the server''s copy byte for byte' 'DarkGray'
+
+# Opened, as Fetch-Backups.ps1 opens every copy, before it is called taken.
+$restore = Join-Path $Here 'Restore-Backup.ps1'
+if (-not (Test-Path -LiteralPath $KeyFile)) {
+  Die "$localZip came down whole, but there is no backup passphrase at $KeyFile, so it could not be opened. It is kept, since it is the only copy. Pass -KeyFile, or put the passphrase there, and open it with Restore-Backup.ps1 -CheckOnly."
+}
+$openCode = 1
+try { & $restore -Backup $localZip -KeyFile $KeyFile -CheckOnly -NoPause | Out-Host; $openCode = $LASTEXITCODE }
+catch { Say ('  ' + $_.Exception.Message) 'Red' }
+if ($openCode -ne 0) {
+  Die "$localZip came down whole but did not open (Restore-Backup.ps1 -CheckOnly, exit $openCode). It is kept, since it is the only copy. Do not trust it until you know why."
+}
 
 $mb = [math]::Round((Get-Item -LiteralPath $localZip).Length / 1MB, 1)
-Say "  $localZip   $mb MB" 'Green'
+Say "  $localZip   $mb MB, opens" 'Green'
 
 # Brought down all the same, since the rest of it is still the only copy,
 # but the run ends 1 so nobody takes it for whole (#4209).
