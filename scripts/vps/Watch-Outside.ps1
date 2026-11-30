@@ -432,7 +432,7 @@ function Check-Cert($S) {
 # Whether an address is inside one of the ranges, each an address and a
 # prefix length. The same rule as scripts\vps\vps-web-firewall.ps1's and
 # scripts\deploy\CloudflareRanges.ps1's, which
-# tests\test-2995-cloudflare-front.ps1 holds the three to. An entry that is
+# scripts\tests\test-2995-cloudflare-front.ps1 holds the three to. An entry that is
 # not an address and a prefix length is skipped, as there (#4580): a prefix
 # that is not a number from 1 to the address's size, or an IPv4 part that is
 # not four dotted numbers. A /0 here once counted every address as inside,
@@ -625,7 +625,7 @@ function Get-Checks($S) {
     @{ Name = 'game'; Say = ('The game''s name, ' + $S.GameHost + ','); What = ('where ' + $S.GameHost + ' points'); Fails = 'does not point at the box'; Recovers = 'points at the box again'; Misses = 2; Back = 2; Every = 0
        Fix = 'Every launcher and the game reach the box by this name. In the Cloudflare dashboard, DNS, Records, it is an A record to the box, DNS only (the grey cloud): the game port is UDP, which the free plan cannot proxy.' },
     @{ Name = 'ranges'; Say = 'Cloudflare''s list of its addresses'; What = 'Cloudflare''s list of its addresses'; Fails = 'has changed'; Recovers = 'matches ours again'; Misses = 1; Back = 1; Every = 1440
-       Fix = 'The VPS takes 443 only from the ranges in scripts\deploy\cloudflare-ranges.txt, and Caddy believes only those for the visitor''s address. Put Cloudflare''s list into that file and the Caddyfile''s trusted_proxies line (tests\test-2995-cloudflare-front.ps1 holds the two equal), merge it, then send the Caddyfile with Setup-Domain.ps1 and run Set-WebFirewall.ps1.' },
+       Fix = 'The VPS takes 443 only from the ranges in scripts\deploy\cloudflare-ranges.txt, and Caddy believes only those for the visitor''s address. Put Cloudflare''s list into that file and the Caddyfile''s trusted_proxies line (scripts\tests\test-2995-cloudflare-front.ps1 holds the two equal), merge it, then send the Caddyfile with Setup-Domain.ps1 and run Set-WebFirewall.ps1.' },
     @{ Name = 'domain'; Say = ('The registration of ' + $S.SiteHost); What = ('the registration of ' + $S.SiteHost); Fails = 'runs out soon'; Recovers = 'was renewed'; Misses = 1; Back = 1; Every = 1440
        Fix = 'It is registered through Cloudflare: renew it there, under Domain Registration.' },
     @{ Name = 'runner'; Say = ('The build runners, ' + $S.RunnerName + ' and the numbered ones,'); What = 'the build runners'; Fails = 'are not all online on GitHub'; Recovers = 'are all online again'; Misses = 3; Back = 2; Every = 0; Private = $true

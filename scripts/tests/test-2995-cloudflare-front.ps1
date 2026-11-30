@@ -1,7 +1,7 @@
 <#
   test-2995-cloudflare-front.ps1
 
-      pwsh -NoProfile -File .\tests\test-2995-cloudflare-front.ps1
+      pwsh -NoProfile -File .\scripts\tests\test-2995-cloudflare-front.ps1
 
   Issue #2995, Patrick's A on q-2995-syn-fix (21 Oct 2026): thornswood.net
   goes behind Cloudflare's proxy and the box takes TCP 80 and 443 only from
@@ -46,7 +46,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
-$repo = Split-Path -Parent $Here
+$repo = Split-Path -Parent (Split-Path -Parent $Here)
 function P([string[]]$parts) { return [IO.Path]::Combine([string[]](@($repo) + $parts)) }
 $RangesFile = P 'scripts', 'deploy', 'cloudflare-ranges.txt'
 $Caddyfile = P 'scripts', 'deploy', 'Caddyfile'

@@ -1,7 +1,7 @@
 <#
   test-bodies-retired.ps1
 
-      pwsh -NoProfile -File .\tests\test-bodies-retired.ps1
+      pwsh -NoProfile -File .\scripts\tests\test-bodies-retired.ps1
 
   Add-Bodies.ps1 refuses to run, and nothing still runs it.
 
@@ -34,12 +34,12 @@
 param([string]$GameRoot = 'C:\Thornswood')
 
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 $Shell = Get-BoxPowerShell
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 # The tests are in tests\, the scripts in scripts\<area> since issue #440.
-$Repo = Split-Path -Parent $Here
+$Repo = Split-Path -Parent (Split-Path -Parent $Here)
 $Bodies = Join-Path $Repo 'scripts\oneoff\Add-Bodies.ps1'
 $RunAll = Join-Path $Repo 'scripts\oneoff\Run-Everything.ps1'
 $Index = Join-Path $Repo 'scripts\oneoff\README.md'
@@ -147,7 +147,9 @@ Yes 'and no longer wants the files that step left' ($all -notmatch 'cbp\.dll' -a
 Yes 'and its release note no longer promises new bodies' ($all -notmatch '(?i)new bodies for everyone')
 
 $callers = @(Get-ChildItem -LiteralPath (Join-Path $Repo 'scripts') -Recurse -File -Include '*.ps1', '*.cmd' |
-             Where-Object { $_.Name -ne 'Add-Bodies.ps1' -and $_.Name -ne 'New-ScriptIndex.ps1' } |
+             # This harness lives under scripts too (scripts\tests, #6144) and names
+             # Add-Bodies in its own strings; it reads the script, it does not run it.
+             Where-Object { $_.Name -ne 'Add-Bodies.ps1' -and $_.Name -ne 'New-ScriptIndex.ps1' -and $_.FullName -ne $PSCommandPath } |
              Where-Object {
                  $body = [IO.File]::ReadAllText($_.FullName, $Utf8)
                  # A call, not a mention in a comment. Remove-FomodLeftovers.ps1

@@ -1,7 +1,7 @@
 <#
   test-3004-clean-dist-folders.ps1
 
-      pwsh -NoProfile -File .\tests\test-3004-clean-dist-folders.ps1
+      pwsh -NoProfile -File .\scripts\tests\test-3004-clean-dist-folders.ps1
 
   Issue #3004. Clean-Everything.ps1 -Installers, -Packs and -Stage looked only
   in $Root\_dist. Since 22 September Ship, Publish-Update and the old
@@ -27,8 +27,8 @@ param([string]$Tools)
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
-. (Join-Path $PSScriptRoot 'Windows.ps1')
-$Here = Split-Path -Parent $Here
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
+$Here = Split-Path -Parent (Split-Path -Parent $Here)
 if (-not $Tools) { $Tools = $Here }
 $realRepo = $Tools
 
