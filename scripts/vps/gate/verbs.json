@@ -1066,6 +1066,7 @@
         "scripts/dev/Build-DoorTable.py",
         "scripts/dev/Build-WoodworkingBenches.py",
         "scripts/dev/List-ArmourMaterials.py",
+        "scripts/dev/List-CellFlags.py",
         "scripts/dev/List-CellRefs.py",
         "scripts/dev/List-KillMoveIdles.py",
         "scripts/dev/List-ModelNodes.py",
@@ -1098,7 +1099,7 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(ArmourMaterials|CellRefs|KillMoveIdles|ModelNodes|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|CellFlags|CellRefs|KillMoveIdles|ModelNodes|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
         "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
         "Server": "^(dev|main)$"
