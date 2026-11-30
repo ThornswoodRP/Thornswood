@@ -364,8 +364,14 @@ at = heard(PID).length;
 send(PID, '/pick class miner');
 yes('D2 the class alone does not tick the pick step', stepDone(ME).pick === false);
 yes('D2 and the class pick hands the tool (' + heard(PID).slice(at).join(' | ') + ')', /pickaxe/i.test(heard(PID).slice(at).join(' ')));
+yes('D2 the handover says the pickaxe works from the pack and what to press (#7478)',
+    /You are handed a pickaxe\. It works from your pack, so there is nothing to equip or use\. Press E on an ore vein/.test(heard(PID).slice(at).join(' ')));
 send(PID, '/pick profession smith platewright');
 yes('D3 class and profession tick the pick step', C.stateOf(ME).cls === 'miner' && C.stateOf(ME).prof === 'smith' && stepDone(ME).pick === true);
+const workText = ((steps(ME) || []).filter(function (s) { return s.key === 'work'; })[0] || {}).text || '';
+yes('D3 the work step names both tools the picks handed and what each is for (#7478): ' + workText,
+    /Your pickaxe: It works from your pack, so there is nothing to equip or use\. Press E on an ore vein or a salt seam to mine it\./.test(workText) &&
+    /Your hammer: It works from your pack, so there is nothing to equip or use\. Every piece of your trade you make at a bench asks for it\./.test(workText));
 C.credit(ME, 'mine');
 yes('D4 one piece of work ticks the work step', rec(ME).work > 0 && stepDone(ME).work === true);
 

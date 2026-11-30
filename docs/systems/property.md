@@ -11,6 +11,8 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [Giving a claim up](#giving-a-claim-up)
+- [Storage](#storage)
 - [The deed](#the-deed)
 - [Locks and keys](#locks-and-keys)
 - [The master key](#the-master-key)
@@ -78,6 +80,53 @@ its own, and the limit counts properties only. The holder works every
 plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
+
+## Giving a claim up
+
+Patrick, 28 Nov (#7471): people give up their storage, their property
+and their farm, and staff end anybody's. On the property page of K, the
+card of each thing you hold has Give it up. It asks twice: the first
+press says what the second does, and the second gives it up. Nothing is
+typed, and you need not stand there.
+
+- A building given up ends the way an eviction ends it. Nobody holds it,
+  its doors unlock, and its deed, master key and mold stop working for
+  it. What is inside stays inside, keys already cut still open it, and
+  rent you owed on it stays yours (#3950).
+- A farm given up is ground anybody can claim. What is growing on it stays
+  in the ground.
+- Storage given up opens for anybody, with what is in it left in it.
+
+Staff end any of them from anywhere with `/unclaim` (see
+[Staff commands](../guide/staff-commands.md#claims)): `/unclaim <person>`
+says what they hold, and `property`, `farm`, `storage` or `all` after the
+name ends that part, the same way as giving it up. They are told when they
+are in the world, and each claim ended is a line in the staff log. Evict on
+the Office page still ends a building's claim at its door.
+
+## Storage
+
+Storage is a container the world already has: a chest, a barrel, a sack, a
+wardrobe (#7471). Look at one and, when it may be claimed, the line under
+the crosshair says Claim this as your storage on the lock key, X unless you
+changed it. Press it and it is yours. Nothing in it moves, and nothing is
+typed.
+
+From then on only you open it: anybody else who presses it is told it is
+claimed storage, and not whose. A bench in the building it stands in does
+not draw from it for anybody but you. Opening it keeps it, and it lapses
+like a house: 14 real days after you last opened it, it is anybody's again,
+with what is in it left in it. It is on the property page of K with the
+days it has left, and Give it up.
+
+A character claims one storage of their own, the way they claim one
+property. These are never storage:
+
+- a chest in a building somebody holds, which is the holder's already;
+- a chest in a dungeon, a cave or a sewer, which fills again for whoever
+  comes next ([Dungeon loot](dungeon-loot.md));
+- a trade ship's or a cart stop's crate, which opens its panel;
+- a chest set down as furniture, which is the building's.
 
 ## The deed
 
@@ -205,7 +254,7 @@ included (Patrick, 17 Oct, #2551). Staff hold no office by being staff,
 so this is not a steward's office: it is the same Evict, Set rent and
 No rent on the Office page of K, which staff get at every door, saying
 they act as staff there. Staff are who the staff commands take (the
-Owner, Dev, Gamemaster, Moderator and Loremaster roles, and the admins),
+site's staff roles and the admins),
 and a press needs what a staff command needs: the chat proved who they
 are and the launcher's pass is on hand. Every press is one line in the
 staff log, the one the staff commands write, which the bot says in the
@@ -287,8 +336,9 @@ The number the board panel shows as paid in is the hold's ledger, a
 record on the server of the fees paid at its board. A fee taken for a
 notice or a job is counted on the ledger and is never in the drop box.
 Nothing withdraws from the ledger except the payouts named on
-[Free Skyrim Trading Company](trading-company.md), and a letter's 15,
-which goes to its courier or back to its sender.
+[Free Skyrim Trading Company](trading-company.md), a job's reward,
+which goes to whoever took the job or back to its poster, and a
+letter's 15, which goes to its courier or back to its sender.
 See [Notice boards](noticeboards.md), [Gold](gold.md),
 [Merchant's Guild](merchants-guild.md).
 
@@ -330,7 +380,9 @@ The fire in the hearth is a fire. It warms the way any fire does on
 hotter.
 
 Chests and barrels in the building are storage. A claim does not add
-slots. The server already owns containers. When a claim ends, the
+slots. A chest somebody claimed as their own storage before the building
+was claimed stays theirs (see [Storage](#storage)), and the holder's
+bench does not draw from it. The server already owns containers. When a claim ends, the
 containers stay as they are for the next holder.
 
 A crafting bench in a building you hold draws from its chests (#3159,
@@ -573,8 +625,9 @@ in the world, and that is the last gold the book holds.
 Outhouses and pots stay unknown until the vote on
 [The body](body.md). The company payouts that
 withdraw from the ledger are built: a haul's pay to its hauler, less
-the company's tenth, or back to its poster. A withdrawal never leaves
-less on the ledger than the open letters and hauls still hold, and
+the company's tenth, or back to its poster. So is a job's reward, to
+whoever took the job or back to its poster. A withdrawal never leaves
+less on the ledger than the open letters, jobs and hauls still hold, and
 what a haul holds for somebody away. The four house parts are
 already refused. The drop box stands on the notice board's post, and
 E on it opens its own panel (#2298). Standing at the board and clicking
@@ -604,3 +657,13 @@ there keeps the default and is logged. The words wait in the register,
 `private/property.json`, under `word`, so a restart keeps them and a
 wipe moves them aside. A word that has gone out is kept only while the
 limits count it. `game\tests\test-2680-holder-word.js` drives all of it.
+
+### Storage and giving a claim up
+
+Storage and giving a claim up (#7471) are the property block's storage
+section: `storage` in the register, keyed by the container's form by
+plugin, with `storageLine`, `storageClaim`, `storageOpened` (asked by
+`onActivate` before anything else answers a container), `giveUpCmd` and
+`unclaimFor`, which the staff block's `/unclaim` calls. A farm given up is
+`giveUp` in the farming block. `tests/test-7471-storage-claims.js` drives
+it.

@@ -89,7 +89,7 @@ Yes ('  the whole line is ' + $built.Length + ' characters, under the 8,191 cmd.
 $rc = Code $remote
 $sd = Code $send
 Yes 'Remote.ps1 asks for no Windows PowerShell, for Bootstrap-VPS.ps1 or anything else' ($rc -notmatch 'NewBox' -and $rc -notmatch "(?i)'powershell'")
-Yes 'Send-Script.ps1 starts pwsh, with no switch back' ($sd.Contains("`$shell = 'pwsh'") -and $sd -notmatch '\[switch\]\$NewBox' -and $sd -notmatch "(?i)`$shell = 'powershell'")
+Yes 'Send-Script.ps1 starts pwsh, with no switch back' ($sd.Contains("return 'pwsh -NoProfile' + `$policy + ' -EncodedCommand '") -and $sd -notmatch '\[switch\]\$NewBox' -and $sd -notmatch "(?i)`$shell = 'powershell'")
 
 # ---- 5. Bootstrap-VPS ------------------------------------------------------
 $bc = Code $boot

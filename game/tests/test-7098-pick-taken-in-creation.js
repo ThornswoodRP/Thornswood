@@ -40,8 +40,9 @@ function rig() {
   const clock = { now: 1000000 };
   let load = null;
   const sp = { on(ev, f) { if (ev === 'loadGame') { load = f; } } };
+  // menuAgain and relogAt are the choice's own, above the block (#7473).
   const api = new Function('log', 'T', 'globalThis', 'sp', 'guard', 'Date',
-    front.slice(s, e + END.length) + front.slice(h0, h1 + '  }));'.length) +
+    'let menuAgain = null, relogAt = 0;\n' + front.slice(s, e + END.length) + front.slice(h0, h1 + '  }));'.length) +
     '\nreturn { say: keepSayingChoice,' +
     '  chose: function (id, at) { menuChosenId = id; menuChosenAt = at; menuSaidAt = at; },' +
     '  still: function () { return menuChosenId; } };')(

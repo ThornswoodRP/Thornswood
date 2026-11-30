@@ -89,6 +89,15 @@
     } catch (e) { return ''; }
   }
 
+  /* Whose names somebody knows, by profile (#7476): the social block's
+     knownOf, read at tick time for the same reason as partyFor. */
+  function knowsFor(profileId) {
+    try {
+      var soc = globalThis.__thornswoodSocial;
+      return (soc && soc.knownOf) ? soc.knownOf(profileId) : [];
+    } catch (e) { return []; }
+  }
+
   // Stored and cleared like the chargen timers, so a hot reload replaces
   // this feed rather than adding a second one that never stops.
   if (globalThis.__thornswoodVoiceFeed) {
@@ -136,7 +145,11 @@
             // should stop at.
             cell: String(mp.get(id, 'worldOrCellDesc') || ''),
             name: known.name,
-            party: partyFor(pid)
+            party: partyFor(pid),
+            // The profiles whose names this person knows (#7476): their
+            // friends in the world. The voice service tells them those names
+            // in the chat, and Stranger for everybody else.
+            knows: knowsFor(pid)
           });
         } catch (e) { }
       }

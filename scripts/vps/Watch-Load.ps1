@@ -14,8 +14,8 @@
   -Install puts vps-load.ps1 on the box as C:\Thornswood-Watch\load.ps1 and a
   task that runs it every five minutes as SYSTEM. Each run appends one line to
   C:\Thornswood-Watch\load.csv: the box's CPU, memory, free disk and network
-  bytes, the people on, and for each of the seven services the watchdog looks
-  after, its processor time, memory and I/O. vps-load.ps1 says what each
+  bytes, the people on, and for each service the watchdog looks after, its
+  processor time, memory and I/O. vps-load.ps1 says what each
   column is.
 
   With no switches this copies load.csv (and load.1.csv, if it has rolled)

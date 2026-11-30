@@ -191,6 +191,10 @@ const box = {
   }
 };
 box.globalThis = box;
+// The look of the sown plots (#7472) is looked at again on a timer, which no
+// check here runs.
+box.setInterval = function () { return 0; };
+box.clearInterval = function () { };
 box.__thornswoodProgression = { has: function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); },
                                 TABLE: { tuning: { farming: tuning } } };
 inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + cropCode + '\n' + farmBlock, box, { filename: 'gamemode.js farming' }); });

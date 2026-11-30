@@ -756,7 +756,10 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
   timers.filter(t=>t.ms===3500).forEach(t=>t.fn());
   yes('the newer swing keeps its cleanup lease after swing-end publication',!ctx.SWING_IN_AIR[95]);
 }
-// Accepted legacy work must survive retirement of its former interaction point.
+// Accepted work goes back to the one appointed specialist, even after a
+// restart, and to no other trader of the same trade (#7488).
+const APPOINTED=Function('return '+/var LEGACY_OFFER_REF = (\{[\s\S]*?\});/.exec(gm)[1])();
+function appointAt(w,ids,ref){const base=w.ctx.mp.getDescFromId;w.ctx.mp.getDescFromId=id=>ids.includes(id)?ref:base(id);}
 const legacyMines=[
   {id:'ebony',role:'Smith',name:'Ebony Ore',ore:EBONY.ore,cell:EBONY_CELL},
   {id:'gem',role:'Enchanter',name:'Ruby',ore:'63b42:Skyrim.esm',cell:RUBY_CELL,gem:'Ruby'},
@@ -768,13 +771,14 @@ for(const [index,source] of legacyMines.entries()) {
   yes(source.id+': legacy mine offer opens',w.svc.offer(actor,source.id,{gem:source.gem}).ok===true);
   const ask=w.svc.lineup().scarce.find(row=>row.id===source.id).ask,ref=vein(source.cell);
   for(let n=0;n<ask;n++)w.svc.mineRare(actor,ref,{name:source.name,ore:source.ore});
-  form(actor).props[PROP].retained={unchanged:true};w=restart();
-  w.ctx.__thornswoodMerchantTrade.questRole=id=>id===9100?source.role:id===9101?'Cook':null;
-  w.ctx.__thornswoodMerchantTrade.questHold=()=> 'the Rift'; // legacy mines remain any-hold
+  form(actor).props[PROP].retained={unchanged:true};w=restart();appointAt(w,[9100],APPOINTED[source.id]);
+  w.ctx.__thornswoodMerchantTrade.questRole=id=>id===9100||id===9103?source.role:id===9101?'Cook':null;
+  w.ctx.__thornswoodMerchantTrade.questHold=()=> 'the Rift'; // mine work is any-hold
   const before=JSON.stringify(forms[actor]);
-  yes(source.id+': retired and wrong-role traders cannot return the work',
-    w.svc.turnIn(actor,source.id,9000).why==='role' && w.svc.turnIn(actor,source.id,9101).why==='role' && JSON.stringify(forms[actor])===before);
-  yes(source.id+': retained role finishes the saved mine after restart',w.svc.act(actor,'return',source.id,null,9100).ok===true);
+  yes(source.id+': a roleless, a wrong-role and another trader of the trade cannot return the work',
+    w.svc.turnIn(actor,source.id,9000).why==='role' && w.svc.turnIn(actor,source.id,9101).why==='role' &&
+    w.svc.turnIn(actor,source.id,9103).why==='role' && JSON.stringify(forms[actor])===before);
+  yes(source.id+': the appointed specialist finishes the saved mine after restart',w.svc.act(actor,'return',source.id,null,9100).ok===true);
   const after=JSON.stringify(forms[actor]);
   yes(source.id+': duplicate return changes nothing and opaque state remains',
     w.svc.turnIn(actor,source.id,9100).ok===false && JSON.stringify(forms[actor])===after && form(actor).props[PROP].retained.unchanged);
@@ -787,19 +791,21 @@ for(const [index,source] of contractRows.entries()) {
   for(const ref of source.refs){npcStates[npcIds[ref]].isDead=false;npcStates[npcIds[ref]].lifeGeneration++;}
   yes(source.id+': legacy contract opens',w.svc.act(actor,'take',source.id,null,9000).ok===true);
   for(const ref of source.refs.slice(0,source.count)){const id=npcIds[ref];npcStates[id].isDead=true;w.svc.noteKill(actor,id);}
-  form(actor).props[PROP].retained={unchanged:true};w=restart();
-  w.ctx.__thornswoodMerchantTrade.questRole=id=>id===9100||id===9102?role:id===9101?'Cook':null;
-  w.ctx.__thornswoodMerchantTrade.questHold=id=>id===9102?(source.hold==='Falkreath'?'Whiterun':'Falkreath'):source.hold;
+  form(actor).props[PROP].retained={unchanged:true};w=restart();appointAt(w,[9100,9103],APPOINTED[source.id]);
+  const elsewhere=source.hold==='Falkreath'?'Whiterun':'Falkreath';
+  w.ctx.__thornswoodMerchantTrade.questRole=id=>id===9100||id===9102||id===9103?role:id===9101?'Cook':null;
+  w.ctx.__thornswoodMerchantTrade.questHold=id=>id===9102||id===9103?elsewhere:source.hold;
   const before=JSON.stringify(forms[actor]);
   const newActor=240+index;
   yes(source.id+': direct new offer also requires its appointed specialist',
     w.svc.offer(newActor,source.id,{traderRef:9102}).why==='role' && !(forms[newActor] && forms[newActor].props[PROP]));
-  yes(source.id+': wrong role, wrong hold and absent trader make no write',
+  yes(source.id+': wrong role, another trader of the trade, wrong hold and absent trader make no write',
     w.svc.act(actor,'return',source.id,null,9101).why==='role' &&
-    w.svc.act(actor,'return',source.id,null,9102).why==='hold' &&
+    w.svc.act(actor,'return',source.id,null,9102).why==='role' &&
+    w.svc.act(actor,'return',source.id,null,9103).why==='hold' &&
     w.svc.turnIn(actor,source.id,9000).why==='role' && JSON.stringify(forms[actor])===before);
   const reward=w.svc.lineup().scene.find(row=>row.id===source.id).gold;
-  yes(source.id+': retained role pays the original reward after restart',
+  yes(source.id+': the appointed specialist pays the original reward after restart',
     w.svc.act(actor,'return',source.id,null,9100).ok===true && have(actor,'f:Skyrim.esm')===reward);
   const after=JSON.stringify(forms[actor]);
   yes(source.id+': another return cannot pay twice or remove saved fields',

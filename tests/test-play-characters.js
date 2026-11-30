@@ -96,7 +96,8 @@ const none = { slots: 2, pk: () => false, revived: () => false };
   yes('a character staff killed leaves its slot', a.chars.find((c) => c.id === 1).slot === chars.DEAD);
   yes('and the one above the allowance comes down into it', a.chars.find((c) => c.id === 3).slot === 1);
   yes('and both are said', said.length === 2);
-  yes('the dead cannot be picked', chars.choose(linked, '101', 'main', 1, 1) !== null);
+  yes('the dead are picked for the Soul Cairn and stay in no slot (#7475)',
+      chars.choose(linked, '101', 'main', 1, 1) === null && a.chars.find((c) => c.id === 1).slot === chars.DEAD);
   chars.settle(linked, '101', 'main', { slots: 3, pk: () => false, revived: (id) => id === 1 });
   yes('a PK an admin undid puts it back in a free slot', a.chars.find((c) => c.id === 1).slot === 3);
   const ans = chars.answer(linked, '101', 'main', 3);

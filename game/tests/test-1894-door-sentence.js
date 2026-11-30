@@ -240,13 +240,14 @@ function asked(r) { return r.logged(/202 is not on the list yet, asking the site
       r.toldTo(101).length === 0 && r.endsTo(101).length === 0 && r.kicked.indexOf(1) < 0);
 })();
 
-// ---- banned, or dead for good: the staff block says which and why
+// ---- banned: the staff block says why; dead for good: let in
 //
-// The site leaves them off the list and sends them in the same answer; the
-// staff block's ban sweep ends the session with the ban and its reason
+// The site leaves the banned off the list and sends them in the same answer;
+// the staff block's ban sweep ends the session with the ban and its reason
 // (test-1157-session-ends.js and test-staff-bans.js run it). The door ticks
 // every two seconds and that sweep every ten, so the door would get there
-// first and tell a banned person to apply.
+// first and tell a banned person to apply. A character dead for good stays
+// on the list (#7475) and is let in, for the Soul Cairn.
 (function () {
   const r = rig({ enforce: true, profiles: [101, 202, 303, 404] });
   r.answer({ profiles: [101, 202, 303, 404] });
@@ -257,7 +258,7 @@ function asked(r) { return r.logged(/202 is not on the list yet, asking the site
   r.tick();
   r.advance(300000);
   r.refresh();
-  r.answer({ profiles: [101],
+  r.answer({ profiles: [101, 303],
              bans: [{ profiles: [202], why: 'alt accounts', until: Date.now() + 86400000, scope: 'account' },
                     { profiles: [202], why: 'an older one', until: 1, scope: 'character' },
                     { profiles: [404], why: 'spamming', until: 1, scope: 'character' }],
@@ -265,10 +266,10 @@ function asked(r) { return r.logged(/202 is not on the list yet, asking the site
   r.tick(); r.tick();
   yes('a ban that lands while they are in the world: the door says nothing and sets no kick, the staff block ends it',
       r.toldTo(202).length === 0 && r.endsTo(202).length === 0 &&
-      r.logged(/profile 202 is banned or dead for good, so the staff block ends the session/) === 1);
-  yes('a character dead for good: the same',
+      r.logged(/profile 202 is banned, so the staff block ends the session/) === 1);
+  yes('a character dead for good: on the list, so the door lets it be and says nothing',
       r.toldTo(303).length === 0 && r.endsTo(303).length === 0 &&
-      r.logged(/profile 303 is banned or dead for good/) === 1);
+      r.logged(/profile 303 is banned/) === 0);
   yes('a ban that has already run out is not one: off the list, so the door turns them away itself',
       r.toldTo(404).length === 1 && r.toldTo(404)[0] === MAIN && r.endsTo(404).length === 1);
   r.later();

@@ -80,6 +80,11 @@
     name    what a sentence calls it. aWord puts 'a' or 'an' in front of it.
     where   where to get another, said in the refusal, because 'you need a
             pickaxe' with no second sentence sends somebody to the Discord.
+    use     what to press and where, said when the tool is handed and on the
+            K panel's first steps (#7478). Every tool here works from the
+            pack, and Skyrim does nothing when one is used or equipped there,
+            so without this sentence a new character holds a tool that seems
+            to do nothing.
     broken  where to get another when the one they had just snapped, which is
             not the same sentence. Patrick, 21 September: a broken tool is
             replaced by "a smith making them", so the smith is named first and
@@ -93,14 +98,16 @@ const TOOLS = {
              '398e6:Dragonborn.esm', '206f2:Dragonborn.esm', '179c9:Dragonborn.esm'],
     name: 'pickaxe',
     where: 'A smith forges them. Nothing in the world hands one out any more: see the spoils block.',
-    broken: 'A smith can forge you another. There is nowhere else to get one now.'
+    broken: 'A smith can forge you another. There is nowhere else to get one now.',
+    use: 'Press E on an ore vein or a salt seam to mine it.'
   },
   woodworker: {
     give: '2f2f4:Skyrim.esm',
     accept: ['2f2f4:Skyrim.esm'],
     name: 'woodcutter\'s axe',
     where: 'A smith forges them. There are no longer any lying at the mills: see the spoils block.',
-    broken: 'A smith can forge you another. There is nowhere else to get one now.'
+    broken: 'A smith can forge you another. There is nowhere else to get one now.',
+    use: 'Press E on a chopping block to split firewood.'
   },
   farmer: {
     give: 'f5d05:Skyrim.esm',
@@ -108,7 +115,8 @@ const TOOLS = {
     name: 'shovel',
     where: 'Skyrim has no hoe, so a shovel is the tool, and a smith forges them. ' +
            'The ones that used to lean against every farm wall are gone: see the spoils block.',
-    broken: 'A smith can forge you another. There is nowhere else to get one now.'
+    broken: 'A smith can forge you another. There is nowhere else to get one now.',
+    use: 'Press E on an empty farm plot with seed in your pack to sow it, and again once it is ripe to bring it in.'
   },
   // fisher.md: a new fisher is handed a crude pole. Fine and master also count.
   // A fish trap is not in this list. It is not a pole.
@@ -118,7 +126,8 @@ const TOOLS = {
              '1549a:Thornswood-Content.esp'],
     name: 'crude fishing pole',
     where: 'A woodwright makes them from firewood, leather strips and tundra cotton.',
-    broken: 'A woodwright can make you another. The master pole does not take dragon bone.'
+    broken: 'A woodwright can make you another. The master pole does not take dragon bone.',
+    use: 'Press E on a salmon or a clam in the water to fish it. Plain water has nothing to catch.'
   },
   /*
     THE BENCH TRADES' TOOLS (#3162). Patrick's A on his report page, 22 October
@@ -148,35 +157,40 @@ const TOOLS = {
     accept: ['5cae1:Skyrim.esm'],
     name: 'hammer',
     where: 'A smith forges them, and a smith with none can forge their own: a hammer is the one thing at the forge that needs no hammer.',
-    broken: 'Forge yourself another, or ask another smith.'
+    broken: 'Forge yourself another, or ask another smith.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   },
   tailor: {
     give: '1b000:Thornswood-Content.esp',
     accept: ['1b000:Thornswood-Content.esp'],
     name: 'pair of shears',
     where: 'A smith forges them.',
-    broken: 'A smith can forge you another.'
+    broken: 'A smith can forge you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   },
   cook: {
     give: '319e5:Skyrim.esm',
     accept: ['319e5:Skyrim.esm'],
     name: 'wooden ladle',
     where: 'A woodwright makes them from firewood.',
-    broken: 'A woodwright can make you another.'
+    broken: 'A woodwright can make you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   },
   alchemist: {
     give: '1b001:Thornswood-Content.esp',
     accept: ['1b001:Thornswood-Content.esp'],
     name: 'alembic',
     where: 'A smith forges them.',
-    broken: 'A smith can forge you another.'
+    broken: 'A smith can forge you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   },
   enchanter: {
     give: '1b002:Thornswood-Content.esp',
     accept: ['1b002:Thornswood-Content.esp'],
     name: 'rune knife',
     where: 'A smith forges them.',
-    broken: 'A smith can forge you another.'
+    broken: 'A smith can forge you another.',
+    use: 'Every piece of your trade you make at a bench asks for it.'
   }
 };
 
@@ -314,11 +328,28 @@ function handTool(actorId, key) {
   return tool;
 }
 
+/*
+  HOW A TOOL IS USED, IN THE SAME WORDS EVERYWHERE (#7478). A tester on main,
+  28 November, picked Fisher and Tailor, was handed a crude fishing pole and
+  a pair of shears, opened the pack, and reported "fishing pole and other
+  starter items dont work". Both are MISC records: using one in the pack does
+  nothing, which is the design, because the work asks for the tool in the
+  pack. The handover said only "Keep it in your pack: the work needs it
+  there", which names neither the work nor the press, and nothing else in
+  the game said it. So the handover and the first steps both say it, from
+  the tool's own use line.
+*/
+function toolUse(key) {
+  const tool = toolFor(key);
+  if (!tool || !tool.use) { return ''; }
+  return 'It works from your pack, so there is nothing to equip or use. ' + tool.use;
+}
+
 /** The line to say when a pick hands the tool over, or null. */
 function giveTool(actorId, key) {
   const tool = handTool(actorId, key);
   if (!tool) { return null; }
-  return 'You are handed ' + aWord(tool.name) + '. Keep it in your pack: the work needs it there.';
+  return 'You are handed ' + aWord(tool.name) + '. ' + toolUse(key);
 }
 
 /**
@@ -662,7 +693,10 @@ const SWING_PROPERTY = 'thornswoodSwing';
   went up while it was answered (answerFlora, under mp.onActivate). Every
   branch that hands produce over, the quests' orchard and scarce water
   included, goes through one place that way, and a press that took something
-  without giving (sowing a plot) leaves the plot as it is.
+  without giving (sowing a plot) leaves the plot as it is. A crop is never
+  shown picked here: the farming block sets its look for everybody
+  (showLook, #7472), because a crop picked on one game takes no E there and
+  could not be sown again.
 
   The order is cleared at every login (the per-session hook in the chargen
   tick), so a pick from an earlier session never empties a plant again.
