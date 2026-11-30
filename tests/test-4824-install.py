@@ -347,7 +347,9 @@ dotnet = find_dotnet()
 if not dotnet:
     skip('the steps run against stand-in folders: no .NET SDK on this machine')
 else:
-    tmp = pathlib.Path(tempfile.mkdtemp(prefix='ts-4824-'))
+    # Resolved, so a TEMP given in its 8.3 form (C:\\Users\\RUNNER~1 on
+    # GitHub's Windows runners) is the long path the install says back (#5840).
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix='ts-4824-')).resolve()
     try:
         proj = tmp / 'runner'
         proj.mkdir()
@@ -377,6 +379,17 @@ else:
         runner = proj / 'bin' / 'runner.dll'
         appdata = tmp / 'appdata'
         env = dict(os.environ, XDG_DATA_HOME=str(appdata), DOTNET_CLI_TELEMETRY_OPTOUT='1')
+        # The install checks the load order in the person's own LocalAppData.
+        # Elsewhere XDG_DATA_HOME moves that into the fixture, which writes a
+        # plugins.txt there. On Windows it is the known folder, which no
+        # setting of this process moves, so the harness only reads whether
+        # this PC has one and never writes there (#5840): a PC where Skyrim
+        # ran has one, a fresh runner does not.
+        if os.name == 'nt':
+            load_order = (pathlib.Path(os.environ.get('LOCALAPPDATA', '')) / 'Skyrim Special Edition' / 'plugins.txt').exists()
+        else:
+            load_order = True
+        print('      the load order the install will find: ' + ('a plugins.txt' if load_order else 'none, as on a PC where Skyrim never ran'))
 
         def run(*args):
             r = subprocess.run([dotnet, str(runner)] + [str(x) for x in args], capture_output=True, text=True, env=env)
@@ -461,9 +474,10 @@ else:
               and "  [next] Game 1.6.1170  the launcher's Downgrade button fixes this" in r['lines'])
         check('the script extender and the address library are the collection\'s, next',
               '  [next] Script Extender  the collection installs this' in r['lines']
-              and '  [next] Address library  the collection installs this' in r['lines'] and r['later'] == 3,
+              and '  [next] Address library  the collection installs this' in r['lines'] and r['later'] == (3 if load_order else 4),
               r['lines'] + ['later: ' + str(r['later'])])
-        check('the multiplayer client and the load order are checked', '  [ok]   Multiplayer' in r['lines'] and '  [ok]   Load order' in r['lines'], r['lines'])
+        check('the multiplayer client and the load order are checked', '  [ok]   Multiplayer' in r['lines']
+              and ('  [ok]   Load order' if load_order else '  [next] Load order  the collection installs this') in r['lines'], r['lines'])
         check('it ends with the launcher\'s steps in the launcher\'s order, Downgrade first for a wrong build (#4496)',
               # What the first Play or the made folder builds is said after
               # the steps (#6339), so they are read from "Installed." on.
@@ -519,7 +533,13 @@ else:
         check('made: the files are written into Game', (root / 'Game' / 'Data' / 'Thornswood.esp').read_text() == 'this build')
         check('made: the folder is not parked', not any(p.name.startswith('Game-old-') for p in root.iterdir()))
         check('made: nothing goes into the Steam copy', tree(steam) == before)
-        check('made: it says the folder was updated in place', "Thornswood's own folder was updated in place." in r['lines'], r['lines'])
+        if load_order:
+            check('made: it says the folder was updated in place', "Thornswood's own folder was updated in place." in r['lines'], r['lines'])
+        else:
+            # Once the own folder is made, Vortex has deployed, so no plugin
+            # list is a broken install (#4680).
+            check('made, with no load order on this PC: that is a failed check, said, and not called installed',
+                  '  [MISS] Load order' in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
 
         # -- an old Game folder with no record: parked, nothing deleted
         root, pkg, steam, game = fixture('leftover', leftover=True)
