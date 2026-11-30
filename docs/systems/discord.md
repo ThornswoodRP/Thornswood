@@ -34,7 +34,7 @@ above every other role.
 |---|---|---|---|
 | Dev | Dev | Lead Dev | Dev |
 | Gamemasters | Gamemasters | Lead Gamemaster | Gamemaster, Trial Gamemaster |
-| Lore | Lore | Lead Loremaster | Loremaster |
+| Loremasters | Loremasters | Lead Loremaster | Loremaster |
 | Moderation | Moderation | Lead Moderator | Moderator |
 | Content | Content | Lead Content Creator | Content Creator |
 | Support | Support | Lead Support | Support |
@@ -90,10 +90,11 @@ Holders of Moderator also talk in the Gamemasters space.
 | Volkihar Clan Leader | #D9B45A | yes | nothing of its own | the build | Leads Volkihar Clan. Applied for as Faction Leader. |
 | Server Booster | #D98FB0 | yes | left to what makes it | Discord | Boosted the server. |
 | Patreon | #F96854 | yes | left to what makes it | Patreon | Supports Thornswood on Patreon; Patreon gives and takes it. |
+| Sweetroll Thief | #E3A857 | yes | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
+| Thalmor Boot-Licker | #9FBE6B | yes | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
+| Talos Worshiper | #D8B24C | yes | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
+| Milk Drinker | #BFD3DE | yes | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
 | Playtester | #C07A4E | yes | nothing of its own | the build | Plays the main build. Opens the Discord past Information. |
-| Thalmor Boot-Licker | #9FBE6B | no | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
-| Talos Worshiper | #D8B24C | no | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
-| Milk Drinker | #BFD3DE | no | nothing of its own | the build | A Patreon tier; Patreon gives and takes it. |
 | Citizen of Whiterun | #8FA9B8 | no | nothing of its own | the build |  |
 | Citizen of Solitude | #8FA9B8 | no | nothing of its own | the build |  |
 | Citizen of Windhelm | #8FA9B8 | no | nothing of its own | the build |  |
@@ -233,7 +234,6 @@ Category mode: public.
 | #choose-your-hold | text | testersread | everybody on staff, Playtester | the council | posts: the council; was #choose-your-hold in In Character; was #choose-your-hold in The Holds; topic: Press a hold below to open its channels, and again to close them. Pick as many as you like. |
 | #welcome-travelers | text | read | everybody | the council | posts: the council; was #welcome-travelers in Out of Character; was #welcome-travelers in Thornswood; topic: A card for everybody who joins, posted by the bot. React to the rules in #rules for the Member role. |
 | #travelers-questions | text | openread | everybody | everybody on staff, Playtester, Member | was #travelers-questions in Out of Character; topic: Questions before you apply, or about anything you have read so far. Ask here and staff will answer. |
-| #disboard | text | staffbump | everybody on staff, Member, Playtester | everybody on staff | was #dishboard in Start Here; was #say-hello in Start Here; topic: Disboard bumps. |
 
 ### Tickets
 
@@ -263,6 +263,7 @@ Category mode: membersread.
 | #game-rules | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py GAMERULES, with its Changelog thread; was #game-rules in Thornswood; was #game-rules in In Character; topic: How roleplay works here. Nine rules, and what we let slide. |
 | #lore | text | membersread | everybody on staff, Member, Playtester | the council, Loremaster | posts: the council; written by the build from content.py LORE, with its Changelog thread; was #lore in In Character; topic: 4E 252. What happened and who you can be. |
 | #factions | text | membersread | everybody on staff, Member, Playtester | the council | posts: the council; written by the build from content.py FACTIONS, with its Changelog thread; topic: The sixteen factions of 4E 252: who they are, where they keep, who leads them. |
+| #server-progression-and-economy | text | open | everybody on staff, Playtester | everybody on staff, Playtester | written by the build from content.py ECONOMY, with its Changelog thread; was #server-progression-and-economy in Out of Character; was #server-progression-and-economy in Thornswood; topic: How the server grows and how its economy works: what you have seen, and what you would change. Ideas go in #suggestions. |
 
 ### Applications
 
@@ -282,8 +283,8 @@ Category mode: open. It was Thornswood.
 |---|---|---|---|---|---|
 | #general-chat | text | chatread | everybody | everybody on staff, Playtester | was #general-chat in Thornswood; topic: Out of character chat for everyone. Talk Thornswood, Skyrim, or whatever's on your mind, and keep it friendly. Bug reports go in #test-findings, screenshots and clips go in #media. |
 | #media | text | open | everybody on staff, Playtester | everybody on staff, Playtester | was #media in Thornswood; topic: Screenshots and clips. Talk about one in a thread under it. |
-| #server-progression-and-economy | text | open | everybody on staff, Playtester | everybody on staff, Playtester | written by the build from content.py ECONOMY, with its Changelog thread; was #server-progression-and-economy in Thornswood; topic: How the server grows and how its economy works: what you have seen, and what you would change. Ideas go in #suggestions. |
 | #suggestions | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | was #suggestions in Help; topic: Mods and features you want. Nexus link if it's a mod, because whether it works here depends on how it's built. |
+| #disboard | text | staffbump | everybody on staff, Member, Playtester | everybody on staff | was #disboard in Start Here; was #dishboard in Start Here; was #say-hello in Start Here; topic: Disboard bumps. |
 | #jukebox | text | open | everybody on staff, Playtester | everybody on staff, Playtester | never made by the build; was #jukebox in Voice; topic: Music bot commands go here. Jockie Music plays in the voice room you are in. |
 | General | voice | open | everybody on staff, Playtester | everybody on staff, Playtester | was General in Voice |
 | AFK | voice | open | everybody on staff, Playtester | everybody on staff, Playtester | was AFK in Voice |
@@ -296,7 +297,7 @@ Category mode: open.
 
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
-| #lawspeakers-log | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: this forum is for IC documents, namely laws and lore |
+| #lawspeakers-saga | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | was #lawspeakers-log in In Character; topic: this forum is for IC documents, namely laws and lore |
 | #character-introductions | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: Who are you playing? One post each. |
 | #tales | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: What happened out there. One post per story. |
 | #rp-appreciation | text | open | everybody on staff, Playtester | everybody on staff, Playtester | topic: Somebody played a blinder. Say so. |
@@ -364,15 +365,15 @@ Category mode: space (Gamemasters).
 | GM Voice | voice | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator |  |
 | #gm | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | never made by the build |
 
-### Lore
+### Loremasters
 
-Category mode: space (Lore).
+Category mode: space (Loremasters). It was Lore.
 
 | Channel | Kind | Mode | Sees | Talks | Notes |
 |---|---|---|---|---|---|
-| #lore-announcements | text | spaceread | the council, Loremaster | the council | posts: the council; topic: Announcements for Lore. The council posts here. |
-| #lore-rules | text | spacerules | the council, Loremaster | Owner and Co-Owner, Lead Loremaster | posts: Owner and Co-Owner, Lead Loremaster; written by the build from content.py LORERULES, with its Changelog thread; topic: How Lore works. Lead Loremaster, Owner and Co-Owner post here. |
-| #lore-chat | text | space | the council, Loremaster | the council, Loremaster | topic: Talk between Lore. |
+| #lore-announcements | text | spaceread | the council, Loremaster | the council | posts: the council; topic: Announcements for Loremasters. The council posts here. |
+| #lore-rules | text | spacerules | the council, Loremaster | Owner and Co-Owner, Lead Loremaster | posts: Owner and Co-Owner, Lead Loremaster; written by the build from content.py LORERULES, with its Changelog thread; topic: How Loremasters works. Lead Loremaster, Owner and Co-Owner post here. |
+| #lore-chat | text | space | the council, Loremaster | the council, Loremaster | topic: Talk between Loremasters. |
 | Lore Voice | voice | space | the council, Loremaster | the council, Loremaster |  |
 
 ### Moderation
@@ -737,6 +738,6 @@ Categories retired by the plan, removed by `-Prune` once empty: Help, The Holds,
 
 Channel names the build no longer wants, removed by `-Prune`: tech-help, looking-for-group, off-topic, downloads, links-and-credits, Small Table, The Longhouse, Away, screenshots, clips, bot-commands, The Bannered Mare, The Road, test-these, test-tasks-archive, tickets-and-applications, tickets, seats.
 
-Channels never deleted by anything in the build: Kingdom of Skyrim, announcements, council, council-decisions, dev-test-findings, dev-test-results, dev-test-tasks, general-chat, gm, gm voice, gm-chat, gm-discipline, gm-rules, gm-scene-summaries, gm-suggestions, help voice, jukebox, kingdom-announcements, known-issues, lawspeakers-log, news, play-testing, playtester voice, server-progression-and-economy, skyrim-court, staff-announcements, staff-news, staff-updates, suggestions, support, test-findings, test-results, test-tasks, ticket-log, travelers-questions, updates, welcome-travelers.
+Channels never deleted by anything in the build: Kingdom of Skyrim, announcements, council, council-decisions, dev-test-findings, dev-test-results, dev-test-tasks, general-chat, gm, gm voice, gm-chat, gm-discipline, gm-rules, gm-scene-summaries, gm-suggestions, help voice, jukebox, kingdom-announcements, known-issues, lawspeakers-log, lawspeakers-saga, news, play-testing, playtester voice, server-progression-and-economy, skyrim-court, staff-announcements, staff-news, staff-updates, suggestions, support, test-findings, test-results, test-tasks, ticket-log, travelers-questions, updates, welcome-travelers.
 
 Roles never deleted: every Jarl, Citizen and office role, and every faction's Leader, member and Officer role.

@@ -63,7 +63,10 @@ namespace Thornswood
 
         static string CollectionKey(int revision, string problem)
         {
-            return revision + "|" + problem;
+            // Whether Vortex was open is part of the answer: the same
+            // revision read once Vortex closes is confirmed, or called behind
+            // or ahead, where it was only what Vortex had when it opened.
+            return revision + "|" + problem + (Checks.CollectionStateLocked ? "|open" : "");
         }
 
         /// <summary>

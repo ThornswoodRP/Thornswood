@@ -152,6 +152,18 @@ on the issue what was measured and what is still unknown, and ship nothing for
 it in the meantime. A cause in the engine is fixed in the fork
 (`engine\skymp`), not worked around in a plugin or the gamemode.
 
+When something used to work and stopped, the change that broke it is part
+of the cause, so the fix names it: the last build where it worked, the first
+build where it did not (a Dev or Main release, or a commit on main), and the
+pull request or commit between them that broke it, with how that was found,
+such as a log line from each build or the same steps run on each. A fix that
+cannot name that change is a fix on a guess. The fix carries a harness for
+that case, one that fails on the first bad build and passes with the fix.
+What prompted it (#7112): the creation hall face menu showed the character's
+back (#6979) because fork #170 on 17 Nov unpaused every menu, while the
+earlier report of it (#6591) was answered with a different fix and fork #188
+was a second fix on a wrong cause.
+
 The band-aids already in the tree are defects, and each one goes on the
 board. Taking one out means finding the cause it covered and fixing that in
 the same pull request. The dress asks came out with their cause, an

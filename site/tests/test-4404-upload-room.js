@@ -76,6 +76,26 @@ function signIn(port) {
 }
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch (e) { return null; } };
 const files = () => (fs.existsSync(UPDIR) ? fs.readdirSync(UPDIR) : []).filter((n) => n !== 'uploads.json' && !n.startsWith('.') && n !== 'small');
+// The site writes a log line and then answers, but the answer and the log
+// come back on two pipes, so the answer can be here before the line is
+// (#7534). A log check waits for its line: it is true once the line has
+// come, and false if it has not come within LOG_WAIT.
+const LOG_WAIT = 5000;
+let out = '';
+const waiting = [];
+function heard() {
+  for (let i = waiting.length - 1; i >= 0; i--) {
+    if (waiting[i].re.test(out)) { const w = waiting.splice(i, 1)[0]; clearTimeout(w.timer); w.done(true); }
+  }
+}
+function logSays(re) {
+  if (re.test(out)) return Promise.resolve(true);
+  return new Promise((done) => {
+    const w = { re: re, done: done };
+    w.timer = setTimeout(() => { waiting.splice(waiting.indexOf(w), 1); done(false); }, LOG_WAIT);
+    waiting.push(w);
+  });
+}
 const queued = () => readJson(PENDING) || [];
 
 /* The disk's free space, read from free.json on every call: a number of
@@ -113,7 +133,7 @@ const submit = (chunked) => send('/api/gallery/submit?name=a.png&by=Ada', 'image
 const hubUpload = () => send('/api/upload?name=log.txt&by=Ada', 'text/plain', Buffer.from('a log line\n'));
 
 (async () => {
-  let srv = null, out = '';
+  let srv = null;
   try {
     siteFiles.copy(dir, SITE_SRC);
     fs.mkdirSync(path.join(dir, 'data'), { recursive: true });
@@ -131,8 +151,8 @@ const hubUpload = () => send('/api/upload?name=log.txt&by=Ada', 'text/plain', Bu
       env: Object.assign({}, process.env, { THORNSWOOD_DOCS_PORT: '0', THORNSWOOD_GITHUB_API: 'http://127.0.0.1:1',
         THORNSWOOD_DOCS_LOCAL: '1', THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'), TS_FREE: FREE })
     });
-    srv.stdout.on('data', (d) => { out += d; });
-    srv.stderr.on('data', (d) => { out += d; });
+    srv.stdout.on('data', (d) => { out += d; heard(); });
+    srv.stderr.on('data', (d) => { out += d; heard(); });
     PORT = (await siteFiles.listening(srv)).port;
     MEMBER = await signIn(PORT);
 
@@ -143,7 +163,7 @@ const hubUpload = () => send('/api/upload?name=log.txt&by=Ada', 'text/plain', Bu
     r = await hubUpload();
     yes('and so is a hub upload (' + r.status + ')', r.status === 507 && r.json && /disk space/.test(r.json.error), r.body);
     yes('no file was kept, and nothing is queued (' + files().join(', ') + ')', files().length === 0 && queued().length === 0);
-    yes('the site\'s log says it, with the room and the floor', /"event":"disk-low"/.test(out));
+    yes('the site\'s log says it, with the room and the floor', await logSays(/"event":"disk-low"/));
     free(FLOOR + 1024 * 1024);
     r = await submit();
     yes('with room, the submission is taken (' + r.status + ')', r.status === 200 && queued().length === 1, r.body);
@@ -164,7 +184,7 @@ const hubUpload = () => send('/api/upload?name=log.txt&by=Ada', 'text/plain', Bu
     const n = files().length;
     r = await hubUpload();
     yes('is answered 500 with words to show (' + r.status + ')', r.status === 500 && r.json && /how much room/.test(r.json.error), r.body);
-    yes('no file was taken, and the log says why', files().length === n && /could not read the free space for uploads \(EIO\)/.test(out));
+    yes('no file was taken, and the log says why', files().length === n && await logSays(/could not read the free space for uploads \(EIO\)/));
     free(null);
 
     console.log('\nD. one account\'s waiting pictures:');

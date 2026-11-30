@@ -1,5 +1,6 @@
 <# #5958: exercise the actual shared runner with real Python processes.
    No Discord, repository data, package install or network is used here.
+   #5712: a failed harness's annotation carries its FAIL lines.
    #7158: a fixture's child is held by a handle from the moment it is
    ready, and is judged gone by that handle the moment the runner returns.
    Windows gives a freed process id to the next new process, and other
@@ -129,9 +130,19 @@ print('err' * 30000, file=sys.stderr)
         Yes 'the named-Python fixture really resolves multiple Applications' (@(Get-Command $name -CommandType Application).Count -gt 1)
         Yes 'a named executable selects the first Application even with duplicate PATH entries' ((Run -Executable $name) -eq 0)
     } finally { $env:PATH = $oldPath }
-    Fixture 'test-a.py' "import sys; sys.exit(7)"
+    Fixture 'test-a.py' @'
+import sys
+print('PASS  the first thing')
+print('FAIL  the door opens for the holder')
+print('      the holder has no key')
+sys.exit(7)
+'@
     Remove-Item -LiteralPath (Join-Path $scratch 'last-ran')
     Yes 'a failed harness makes the runner fail while the remaining harness still runs' ((Run) -ne 0 -and (Test-Path (Join-Path $scratch 'last-ran')) -and $output -match 'test-a.py.*exit 7')
+    # #5712: the annotation, which the checks page shows, carries its FAIL
+    # lines and the reason under them, as a gate share's does.
+    $said = [regex]::Match($output, '(?m)^::error file=[^\r\n]*test-a\.py::harness failed[^\r\n]*').Value
+    Yes ('   and its annotation carries its FAIL line with the reason under it (' + $said + ')') ($said -match '::harness failed \(exit 7\): its FAIL lines%0AFAIL  the door opens for the holder%0A    the holder has no key$')
     Yes 'missing Python fails closed' ((Run -Executable (Join-Path $scratch 'missing-python.exe')) -ne 0)
     # A cold harness may time out before executing any fixture code. This
     # actual, uninstrumented run must still fail and continue the suite.

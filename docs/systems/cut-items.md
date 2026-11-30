@@ -23,7 +23,7 @@ An item in this file is not found in the world and not made at a public bench. T
 | embassy | Not found in Skyrim. The embassy roll may craft it. |
 | thalmor | Not found. Someone on the Thalmor remnant roll may craft it. |
 
-Counts in this file: cut 3421, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 591.
+Counts in this file: cut 3428, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 591.
 
 The rules below sorted the recipe table once, before anything was cut. The recipe build (`scripts/dev/Build-RecipeTable.ps1`) reads [cut-items.json](../../game/data/cut-items.json), so the table it writes is already cut, and `scripts/dev/Write-CutItems.js` run on that table writes this page from the list it has instead of sorting the table again.
 
@@ -130,9 +130,9 @@ Not found. A person on the remnant roll may make them. Wearing them is still the
 
 Not found and not made. Held here so the reference can come back.
 
-3421 references.
+3428 references.
 
-### Aegisbane to Armored Fur Mantle - Black
+### Aegisbane to Armored Fur Mantle - White
 
 | Item | Id | Half | Why |
 | --- | --- | --- | --- |
@@ -254,12 +254,12 @@ Not found and not made. Held here so the reference can come back.
 | Armored Fur Mantle | `4e4e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Armored Fur Mantle - Black | `48e2:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Armored Fur Mantle - Black | `53b1:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+| Armored Fur Mantle - White | `48e3:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 
-### Armored Fur Mantle - White to Boiled Chitin Heavy Shield
+### Armored Fur Mantle - White to Boiled Chitin Light Armor
 
 | Item | Id | Half | Why |
 | --- | --- | --- | --- |
-| Armored Fur Mantle - White | `48e3:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Armored Fur Mantle - White | `53b2:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Armored Noble | `12:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Armored Noble | `b4:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -377,13 +377,13 @@ Not found and not made. Held here so the reference can come back.
 | Boiled Chitin Heavy Helmet | `2332a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Boiled Chitin Heavy Shield | `23304:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Boiled Chitin Heavy Shield | `2332b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Boiled Chitin Light Armor | `84f5d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+| Boiled Chitin Light Armor | `84f67:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 
-### Boiled Chitin Light Armor to Corsair Hood
+### Boiled Chitin Light Boots to Corundum Ingot
 
 | Item | Id | Half | Why |
 | --- | --- | --- | --- |
-| Boiled Chitin Light Armor | `84f5d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
-| Boiled Chitin Light Armor | `84f67:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Boiled Chitin Light Boots | `84f5c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Boiled Chitin Light Boots | `84f66:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Boiled Chitin Light Gauntlets | `84f5e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -500,14 +500,14 @@ Not found and not made. Held here so the reference can come back.
 | Corsair Armor | `84e:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Corsair Hood | `812:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Corsair Hood | `84f:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
-
-### Corundum Ingot to Dawnguard Warhammer
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Corundum Ingot | `26d4d:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Corundum Ingot. One row stays. |
 | Corundum Ingot | `272bf:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Corundum Ingot. One row stays. |
 | Corundum Ingot | `272cb:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Corundum Ingot. One row stays. |
+
+### Corundum Ingot to Deathbrand Gauntlets
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Corundum Ingot | `272d6:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Corundum Ingot. One row stays. |
 | Corundum Ingot | `272e7:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Corundum Ingot. One row stays. |
 | Corundum Ingot | `272f2:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Corundum Ingot. One row stays. |
@@ -623,15 +623,15 @@ Not found and not made. Held here so the reference can come back.
 | Dawnguard War Axe | `17eb1:Dawnguard.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dawnguard War Axe | `8f4:MoreCraftableEquipment.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Dawnguard Warhammer | `17eb2:Dawnguard.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Dawnguard Warhammer to Dragonplate Armor
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Dawnguard Warhammer | `8f5:MoreCraftableEquipment.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Deathbrand Armor | `24024:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Deathbrand Boots | `24023:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Deathbrand Gauntlets | `24025:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Deathbrand Helm to Dragonplate Helmet
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Deathbrand Helm | `24026:Dragonborn.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragon Bone | `2731d:Immersive Weapons.esp` |  | Dragon or Daedric material. Not smelted. Not found and not made. |
 | Dragon Bone | `2731e:Immersive Weapons.esp` |  | Dragon or Daedric material. Not smelted. Not found and not made. |
@@ -746,16 +746,16 @@ Not found and not made. Held here so the reference can come back.
 | Dragonhide Unarmored Robe | `3730b:Hothtrooper44_ArmorCompilation.esp` | Liverywright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonplate Armor | `dd98e:Skyrim.esm` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonplate Armor | `eb0ba:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Dragonplate Boots to Dwarven Metal Ingot
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Dragonplate Boots | `dd98d:Skyrim.esm` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonplate Boots | `eb0b9:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonplate Gauntlets | `dd98f:Skyrim.esm` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonplate Gauntlets | `eb0bb:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonplate Helmet | `dd990:Skyrim.esm` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Dragonplate Helmet to Dwarven Quarterstaff
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Dragonplate Helmet | `eb0bc:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonplate Shield | `dd991:Skyrim.esm` | Platewright | Dragon, Daedric, or Aetherium. Not found and not made. The reference stays here so it can come back for an event. |
 | Dragonplate Shield | `eb0bd:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -869,17 +869,17 @@ Not found and not made. Held here so the reference can come back.
 | Dwarven Metal Ingot | `10dd2c:Skyrim.esm` |  | Duplicate smelt or tan row for Dwarven Metal Ingot. One row stays. |
 | Dwarven Metal Ingot | `10dd2d:Skyrim.esm` |  | Duplicate smelt or tan row for Dwarven Metal Ingot. One row stays. |
 | Dwarven Metal Ingot | `10fbd9:Skyrim.esm` |  | Duplicate smelt or tan row for Dwarven Metal Ingot. One row stays. |
-
-### Dwarven Metal Ingot to Ebony Mage Light Hood
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Dwarven Metal Ingot | `272cd:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Dwarven Metal Ingot. One row stays. |
 | Dwarven Metal Ingot | `2730c:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Dwarven Metal Ingot. One row stays. |
 | Dwarven Metal Ingot | `2733b:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Dwarven Metal Ingot. One row stays. |
 | Dwarven Metal Ingot | `2cef2:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Dwarven Metal Ingot. One row stays. |
 | Dwarven Quarterstaff | `940c:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Dwarven Quarterstaff | `940d:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Dwarven Shield to Ebony Scimitar
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Dwarven Shield | `eb3c6:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dwarven Sword | `eb869:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Dwarven War Axe | `f46bb:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -992,11 +992,6 @@ Not found and not made. Held here so the reference can come back.
 | Ebony Mage Light Gloves | `2395d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ebony Mage Light Hood | `23956:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Ebony Mage Light Hood | `2395e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Ebony Mage Light Robe to Falkreath Gauntlets
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Ebony Mage Light Robe | `23954:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Ebony Mage Light Robe | `2395c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ebony Mail | `108ff4:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1004,6 +999,11 @@ Not found and not made. Held here so the reference can come back.
 | Ebony Quarterstaff | `940a:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Ebony Quarterstaff | `940b:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ebony Scimitar | `1246:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+
+### Ebony Scimitar to Falkreath Guard's Shield
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Ebony Scimitar | `24017:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ebony Shield | `eb4a7:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ebony Sword | `f46bd:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1080,6 +1080,7 @@ Not found and not made. Held here so the reference can come back.
 | Elven Sword | `f46c5:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Elven War Axe | `f46c6:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Elven Warhammer | `f46c7:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Emerald | `46dfb:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
 | Emerald Gemstone Bow | `2acb:Immersive Weapons.esp` | Woodwright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Emerald Gemstone Bow | `2ace:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Emperor's Boots | `1307:DIS_Heavy_Legion.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1115,11 +1116,6 @@ Not found and not made. Held here so the reference can come back.
 | Falkreath Crown | `d9c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Falkreath Crown | `dd1:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Falkreath Gauntlets | `d9e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
-
-### Falkreath Gauntlets to Glacial Crystal Light Armor
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Falkreath Gauntlets | `dd2:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Falkreath Guard's Armor | `10fb08:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Falkreath Guard's Armor | `8b1:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -1127,6 +1123,11 @@ Not found and not made. Held here so the reference can come back.
 | Falkreath Guard's Helmet | `8b9:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Falkreath Guard's Shield | `10fb19:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Falkreath Guard's Shield | `8c1:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+
+### Falkreath Helmet to Glacial Crystal Light Shield
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Falkreath Helmet | `d9f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Falkreath Helmet | `dd3:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Falkreath Ranger Helmet | `135:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1238,11 +1239,6 @@ Not found and not made. Held here so the reference can come back.
 | Glacial Crystal Heavy Shield | `23309:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Glacial Crystal Heavy Shield | `23330:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Glacial Crystal Light Armor | `84f62:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
-
-### Glacial Crystal Light Armor to Heavy Painted Kite Shield
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Glacial Crystal Light Armor | `84f6c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Glacial Crystal Light Boots | `84f61:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Glacial Crystal Light Boots | `84f6b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1251,6 +1247,11 @@ Not found and not made. Held here so the reference can come back.
 | Glacial Crystal Light Helmet | `84f64:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Glacial Crystal Light Helmet | `84f6e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Glacial Crystal Light Shield | `84f65:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+
+### Glacial Crystal Light Shield to Heavy Painted Round Shield
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Glacial Crystal Light Shield | `84f6f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Glass Armor | `eb7a1:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Glass Battle Staff | `c74709:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -1361,11 +1362,6 @@ Not found and not made. Held here so the reference can come back.
 | Heavy Painted Kite Shield | `63004:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Kite Shield | `63010:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Kite Shield | `63015:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Heavy Painted Kite Shield to Heavy Target Shield
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Heavy Painted Kite Shield | `6301b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Kite Shield | `6301c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Kite Shield | `63027:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1375,6 +1371,11 @@ Not found and not made. Held here so the reference can come back.
 | Heavy Painted Round Shield | `20dd8:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Heavy Painted Round Shield | `62ff8:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Round Shield | `7edbb:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Heavy Painted Round Shield to Heavy Target Shield
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Heavy Painted Round Shield | `7edc1:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Round Shield | `7edc7:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Painted Round Shield | `7edcd:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1484,11 +1485,6 @@ Not found and not made. Held here so the reference can come back.
 | Heavy Target Shield | `5915a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `5915b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `5915c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Heavy Target Shield to Horksbane
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Heavy Target Shield | `5915d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `5915e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `5915f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1499,6 +1495,11 @@ Not found and not made. Held here so the reference can come back.
 | Heavy Target Shield | `59164:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `59165:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `59166:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Heavy Target Shield to Hunter Bracers
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Heavy Target Shield | `59167:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `59168:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Heavy Target Shield | `59169:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1607,11 +1608,6 @@ Not found and not made. Held here so the reference can come back.
 | Horker Loaf | `9b5:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Horker Stew | `9eb:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Horksbane | `3a9e3:Dragonborn.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Horse Haunch to Iron Warhammer
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Horse Haunch | `a09:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Hot Blood | `22c8c:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hot Blood | `22c8d:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -1623,6 +1619,11 @@ Not found and not made. Held here so the reference can come back.
 | Hunter Boots | `388a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Hunter Bracers | `3889:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Hunter Bracers | `388c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Hunting Bow to Karliah's Armor
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Hunting Bow | `10e448:Skyrim.esm` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Ice Blade of the Monarch | `272f5:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Icebreaker | `947c:ZIA_Complete Pack.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1730,11 +1731,6 @@ Not found and not made. Held here so the reference can come back.
 | Iron Wakizashi | `c74729:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Iron War Axe | `85dc6:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Iron Warhammer | `eb85d:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Ironhand Gauntlets to Light Spiked Body Shield
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Ironhand Gauntlets | `1090f1:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Jazbay Crostata | `9b6:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Jazbay Dumpling | `9b7:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
@@ -1747,6 +1743,11 @@ Not found and not made. Held here so the reference can come back.
 | Justiciar Saber | `94185b:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Karliah's Armor | `8e1:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Karliah's Armor | `90e:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Karliah's Boots to Light Spiked Kite Shield
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Karliah's Boots | `8e0:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Karliah's Boots | `90d:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Karliah's Gloves | `8e2:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -1853,11 +1854,6 @@ Not found and not made. Held here so the reference can come back.
 | Light Spiked Body Shield | `7ed6b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Spiked Body Shield | `7ed6f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Spiked Body Shield | `7ed73:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Light Spiked Body Shield to Light Target Shield
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Light Spiked Body Shield | `7ed77:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Spiked Body Shield | `7ed7b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Spiked Body Shield | `7ed7f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1871,6 +1867,11 @@ Not found and not made. Held here so the reference can come back.
 | Light Spiked Kite Shield | `5f8f3:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Light Spiked Kite Shield | `63008:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Spiked Kite Shield | `6300d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Light Spiked Kite Shield to Light Target Shield
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Light Spiked Kite Shield | `63012:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Spiked Kite Shield | `63018:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Spiked Kite Shield | `6301f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1976,11 +1977,6 @@ Not found and not made. Held here so the reference can come back.
 | Light Target Shield | `62a7e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a7f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a80:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Light Target Shield to Mirror Boots
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Light Target Shield | `62a81:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a82:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a83:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -1995,6 +1991,11 @@ Not found and not made. Held here so the reference can come back.
 | Light Target Shield | `62a8c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a8d:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a8e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Light Target Shield to Mzual
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Light Target Shield | `62a8f:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a90:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Light Target Shield | `62a91:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2099,11 +2100,6 @@ Not found and not made. Held here so the reference can come back.
 | Mirror Bezubands | `923:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Mirror Bezubands | `927:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Mirror Boots | `922:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
-
-### Mirror Boots to Officer's Sword
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Mirror Boots | `926:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Mirror Helmet | `924:YokuWeapons.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Mirror Helmet | `928:YokuWeapons.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2119,6 +2115,11 @@ Not found and not made. Held here so the reference can come back.
 | Mournbringer | `40ea0:SkyrimSewers.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Mushroom Stew | `9c3:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Mzual | `9481:ZIA_Complete Pack.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### N'Toussain to Old Helmet
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | N'Toussain | `8a6:YokuWeapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nahkriin | `109100:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Nettlebane | `10c434:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2222,11 +2223,6 @@ Not found and not made. Held here so the reference can come back.
 | Nordic Warhammer | `3a9e2:Dragonborn.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Notched Pickaxe | `10910c:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Officer's Sword | `12ff:DIS_Heavy_Legion.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Oiled Mail Hauberk to Painted Spiked Targe
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Oiled Mail Hauberk | `338b:CommonClothes.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Oiled Mail Hauberk | `33bd:CommonClothes.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Oiled Mail and Hide Armor | `1d5ba:CommonClothes.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2243,6 +2239,11 @@ Not found and not made. Held here so the reference can come back.
 | Old Gauntlets | `5ec7:DIS_Heavy_Legion.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Old Gauntlets | `5ec8:DIS_Heavy_Legion.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Old Helmet | `5ec9:DIS_Heavy_Legion.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Old Helmet to Paladin Gauntlets
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Old Helmet | `5eca:DIS_Heavy_Legion.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Old Helmet | `6f00:DIS_Heavy_Legion.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Old Shield | `5ecb:DIS_Heavy_Legion.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2345,11 +2346,6 @@ Not found and not made. Held here so the reference can come back.
 | Painted Spiked Targe | `7ed9a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Painted Spiked Targe | `7ed9c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Painted Spiked Targe | `7ed9e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Painted Spiked Targe to Redguard Knight Light Coif
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Painted Spiked Targe | `7eda1:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Painted Spiked Targe | `7eda3:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Painted Spiked Targe | `7eda5:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2367,6 +2363,11 @@ Not found and not made. Held here so the reference can come back.
 | Paladin Boots | `22f7:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Paladin Boots | `ab6c:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Paladin Gauntlets | `22f9:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+
+### Paladin Gauntlets to Refined Malachite
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Paladin Gauntlets | `ab6a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Paladin Great Helm | `3dee:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Paladin Great Helm | `3def:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2468,11 +2469,6 @@ Not found and not made. Held here so the reference can come back.
 | Redguard Knight Light Boots | `dda:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Redguard Knight Light Coif | `da8:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Redguard Knight Light Coif | `ddc:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Redguard Knight Light Gauntlets to Riekling Dawnguard Armor
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Redguard Knight Light Gauntlets | `daa:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Redguard Knight Light Gauntlets | `dde:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Redguard Knight Light Mail | `dae:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -2491,6 +2487,11 @@ Not found and not made. Held here so the reference can come back.
 | Refined Malachite | `2731a:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Refined Malachite. One row stays. |
 | Refined Malachite | `27328:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Refined Malachite. One row stays. |
 | Refined Malachite | `27329:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Refined Malachite. One row stays. |
+
+### Refined Malachite to Riekling Footwraps Bloody
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Refined Malachite | `2732a:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Refined Malachite. One row stays. |
 | Refined Malachite | `2732b:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Refined Malachite. One row stays. |
 | Refined Malachite | `2732e:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Refined Malachite. One row stays. |
@@ -2591,11 +2592,6 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Dawnguard Armor | `bfecd:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Dawnguard Armor | `bfece:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Dawnguard Armor | `bfecf:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Riekling Dawnguard Armor to Riekling Short Spear
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Riekling Dawnguard Armor | `bfed0:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Dawnguard Armor | `bfed1:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Dawnguard Heavy Armor | `bfec6:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
@@ -2615,6 +2611,11 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Falmer Bracers | `bfe69:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Fine Armguards | `bfef0:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Footwraps Bloody | `bfef8:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
+
+### Riekling Forsworn Armour to Riekling Steel Armor
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Riekling Forsworn Armour | `69d2b:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Forsworn Armour | `bfe65:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Forsworn Boots | `69d2f:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2714,11 +2715,6 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Scaled Horn Armor | `bfe9b:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Shoes | `bfedd:Playable Rieklings.esp` | Haberdasher | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Short Spear | `bab90:Playable Rieklings.esp` | Woodwright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
-
-### Riekling Short Spear to Sapphire Gemstone Bow
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Riekling Short Spear | `bab91:Playable Rieklings.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Shrouded Armor | `bfebe:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Shrouded Armor | `bfebf:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2739,6 +2735,11 @@ Not found and not made. Held here so the reference can come back.
 | Riekling Spear Thrower | `bab8d:Playable Rieklings.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Steel Armor | `bfe9e:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Steel Armor | `bfe9f:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Riekling Steel Armor to Seadog Gauntlets
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Riekling Steel Armor | `bfea0:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Riekling Steel Armor | `bfea1:Playable Rieklings.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Riekling Steel Nordic Gauntlets | `bfea2:Playable Rieklings.esp` | Platewright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
@@ -2831,17 +2832,14 @@ Not found and not made. Held here so the reference can come back.
 | Robed Steel Armor | `ce:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Robed Steel Armor | `cf:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Robed Steel Armor | `d0:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Ruby | `46dfc:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
 | Ruby Gemstone Bow | `2acc:Immersive Weapons.esp` | Woodwright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Ruby Gemstone Bow | `2acf:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Rueful Axe | `478ea:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Rueful Axe | `478eb:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Salmon Steak | `9cd:Gourmet.esp` | Hearthcook | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
+| Sapphire | `46dfa:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
 | Sapphire Gemstone Bow | `2aca:Immersive Weapons.esp` | Woodwright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
-
-### Sapphire Gemstone Bow to Skull Double Axe
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Sapphire Gemstone Bow | `2acd:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Savior's Hide | `108ff6:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Scaled Armor | `eb84b:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2861,6 +2859,11 @@ Not found and not made. Held here so the reference can come back.
 | Seadog Feathered Tricorne | `2871:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Seadog Gauntlets | `2865:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Seadog Gauntlets | `2872:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+
+### Seadog Tricorne to Soldier's Broadsword
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Seadog Tricorne | `2866:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Seadog Tricorne | `2870:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Seeker Arrow | `49232a:Immersive Weapons.esp` | Woodwright | Extra ammunition or an extra crossbow. Plain arrows, plain bolts, and one crossbow per metal stay. |
@@ -2960,11 +2963,6 @@ Not found and not made. Held here so the reference can come back.
 | Skaal Hat | `907:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Skaal Hat | `961:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Skull Double Axe | `441015:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
-
-### Skull Double Axe to Staff of Illusory Pyres
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Skull Double Axe | `44101d:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Skyforge Steel Battleaxe | `f5e:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Skyforge Steel Dagger | `91e:MoreCraftableEquipment.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -2985,6 +2983,11 @@ Not found and not made. Held here so the reference can come back.
 | Snowberry Crostata | `9d0:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Snowberry Dumpling | `9d1:Gourmet.esp` | Confectioner | Duplicate of the same dish. The other row stays. This reference is here if the second portion is wanted back. |
 | Soldier's Broadsword | `48bb:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+
+### Soldier's Broadsword to Staff of Paralysis
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Soldier's Broadsword | `48bd:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Solitude Guard Cloak | `811:MoreCraftableEquipment_CloaksandCapes.esp` | Liverywright | Duplicate row of Solitude Guard Cloak. One row stays. This reference is here if the second copy is wanted back. |
 | Solitude Guard's Armor | `10fb0c:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -3006,6 +3009,10 @@ Not found and not made. Held here so the reference can come back.
 | Soulrender | `3aa9a:Dragonborn.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Spearblade | `216f8:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Spearblade | `216f9:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
+| Spell Tome: Conjure Boar | `bff25:Playable Rieklings.esp` |  | Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made. |
+| Spell Tome: Conjure Mounted Riekling | `bff2a:Playable Rieklings.esp` |  | Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made. |
+| Spell Tome: Conjure Riekling Melee | `bff28:Playable Rieklings.esp` |  | Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made. |
+| Spell Tome: Conjure Riekling Range | `bff29:Playable Rieklings.esp` |  | Extra Riekling spell tome off a forge, the same as the Riekling spear tomes. Making a spell tome is not forge work. Not found and not made. |
 | Spell Tome: Riekling Spear Missle | `bff27:Playable Rieklings.esp` | Woodwright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Spell Tome: Riekling Spear Spray | `bff26:Playable Rieklings.esp` | Woodwright | Extra Riekling copy of someone else's gear, or a spare piece. Not found and not made. |
 | Spellbinder Crimson Armor | `d176:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -3083,11 +3090,6 @@ Not found and not made. Held here so the reference can come back.
 | Staff of Illusions | `2a817d:Odin - Skyrim Magic Overhaul.esp` | Bladebinder | Staff whose spell is not in the college book (ODN_Ill_Simulacrum2_Spell_Simulacrum). Not found and not made. |
 | Staff of Illusory Flames | `d1e81:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Ill_TempDmg2_Spell_IllusoryFlames). Not found and not made. |
 | Staff of Illusory Pyres | `d1e9f:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Ill_TempDmg3_Spell_IllusoryPyre). Not found and not made. |
-
-### Staff of Imprisonment to Steel Cutlass
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Staff of Imprisonment | `d1e8f:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Alt_CrowdControl3_Spell_TharnsPrison). Not found and not made. |
 | Staff of Incendiary Flows | `10c70a:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Des_Fire3_Spell_IncendiaryFlow_NPC). Not found and not made. |
 | Staff of Inspiration | `17765:Dragonborn.esm` | Bladebinder | Staff whose spell is not in the college book (ODN_Ill_Rally3_Spell_Rally). Not found and not made. |
@@ -3105,6 +3107,11 @@ Not found and not made. Held here so the reference can come back.
 | Staff of Pain | `d1e9e:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Ill_PassthroughDmg3_Spell_FigmentOfPain). Not found and not made. |
 | Staff of Panic | `17b5e3:Odin - Skyrim Magic Overhaul.esp` | Bladebinder | Staff whose spell is not in the college book (ODN_Ill_Fear3_Spell_Panic). Not found and not made. |
 | Staff of Paralysis | `17763:Dragonborn.esm` | Bladebinder | Staff whose spell is not in the college book (ODN_Alt_Paralyze4_Spell_Paralyze). Not found and not made. |
+
+### Staff of Perilous Paths to Steel Ingot
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Staff of Perilous Paths | `d1e98:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Alt_CrowdControl2_Spell_PerilousPath). Not found and not made. |
 | Staff of Poisoned Chalice | `1a793f:Apocalypse - Magic of Skyrim.esp` | Bladebinder | Staff whose spell is not in the college book (WB_Res_HealCurse4_Spell_PoisonedChalice). Not found and not made. |
 | Staff of Purge Magic | `2a8185:Odin - Skyrim Magic Overhaul.esp` | Bladebinder | Staff whose spell is not in the college book (ODN_Ill_Antimage4_Spell_PurgeMagic). Not found and not made. |
@@ -3206,11 +3213,6 @@ Not found and not made. Held here so the reference can come back.
 | Steel Cuffed Boots | `dd974:Skyrim.esm` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Steel Cuffed Boots | `eb852:Skyrim.esm` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Steel Cutlass | `b74724:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Steel Cutlass to The Pale Blade
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Steel Cutlass | `c74716:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Steel Dagger | `f46ab:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Steel Fur Gauntlets | `155:cheddars_mashups.esl` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -3229,6 +3231,11 @@ Not found and not made. Held here so the reference can come back.
 | Steel Ingot | `272c5:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Steel Ingot. One row stays. |
 | Steel Ingot | `272c9:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Steel Ingot. One row stays. |
 | Steel Ingot | `272d2:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Steel Ingot. One row stays. |
+
+### Steel Ingot to Thieves Guild Gray Boots
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Steel Ingot | `272d4:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Steel Ingot. One row stays. |
 | Steel Ingot | `272dc:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Steel Ingot. One row stays. |
 | Steel Ingot | `272e2:Immersive Weapons.esp` |  | Duplicate smelt or tan row for Steel Ingot. One row stays. |
@@ -3329,11 +3336,6 @@ Not found and not made. Held here so the reference can come back.
 | The Longhammer | `109416:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | The Pale Blade | `1090e9:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | The Pale Blade | `1090ea:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### The Pale Blade to Tribunal Light Mantle White
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | The Pale Blade | `1090eb:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | The Pale Blade | `1090ec:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | The Pale Blade | `1090ed:Skyrim.esm` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -3353,6 +3355,11 @@ Not found and not made. Held here so the reference can come back.
 | Thieves Guild Gloves | `8de:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Thieves Guild Gloves | `90b:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Thieves Guild Gray Boots | `8e9:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+
+### Thieves Guild Gray Boots to Trollsbane Heavy Headdress
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Thieves Guild Gray Boots | `916:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Thieves Guild Gray Cowl | `8ec:MoreCraftableEquipment.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Thieves Guild Gray Cowl | `919:MoreCraftableEquipment.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -3452,11 +3459,6 @@ Not found and not made. Held here so the reference can come back.
 | Tribunal Light Mantle Red | `231c0:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Tribunal Light Mantle Red | `2320a:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Tribunal Light Mantle White | `231c1:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
-
-### Tribunal Light Mantle White to Wabba Jackhammer
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Tribunal Light Mantle White | `2320b:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Tribunal Light Robe Black | `23202:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Tribunal Light Robe Blue | `231b9:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
@@ -3477,6 +3479,11 @@ Not found and not made. Held here so the reference can come back.
 | Trollsbane Heavy Gauntlets | `23098:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Trollsbane Heavy Gauntlets | `230a5:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Trollsbane Heavy Headdress | `23097:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+
+### Trollsbane Heavy Headdress to Warchief Light Headdress
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Trollsbane Heavy Headdress | `2309e:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Trollsbane Heavy Helmet | `23099:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Trollsbane Heavy Helmet | `230a1:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
@@ -3575,11 +3582,6 @@ Not found and not made. Held here so the reference can come back.
 | Vvardenfell Glass Shield | `23347:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Wabba Jackhammer | `394f:Immersive Weapons.esp` | Edgewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Wabba Jackhammer | `3951:Immersive Weapons.esp` | Edgewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
-
-### Wabba Jaxe to Zephyr
-
-| Item | Id | Half | Why |
-| --- | --- | --- | --- |
 | Wabba Jaxe | `3950:Immersive Weapons.esp` | Woodwright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Wabba Jaxe | `3952:Immersive Weapons.esp` | Woodwright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Wamsu Bone Armor | `8a:cheddars_mashups.esl` | Platewright | Asks for Dragon Bone, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
@@ -3601,6 +3603,11 @@ Not found and not made. Held here so the reference can come back.
 | Warchief Light Grips | `dc7:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Warchief Light Grips | `dfb:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Warchief Light Headdress | `dc9:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
+
+### Warchief Light Headdress to Zephyr
+
+| Item | Id | Half | Why |
+| --- | --- | --- | --- |
 | Warchief Light Headdress | `dfd:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |
 | Warchief Light Stompers | `dcb:Hothtrooper44_ArmorCompilation.esp` | Platewright | Extra suit, extra weapon shape, or a named unique. One piece per material and type stays in the open book. This one does not. Not found and not made. |
 | Warchief Light Stompers | `dff:Hothtrooper44_ArmorCompilation.esp` | Platewright | Temper on the grindstone or the armour table. Repair is a kit. Not found and not made. The reference stays here so it can come back for an event. |

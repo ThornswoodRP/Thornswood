@@ -95,7 +95,10 @@ function tradeWorld(company) {
   const throwAfter = {};
   const g = {};
   // The social block's names, which is where the trade block asks for one.
-  g.__thornswoodSocial = { nameOfPerson: function (id) { return (store[id] && store[id].name) || 'somebody'; } };
+  // Everybody here knows everybody (#7476): the names a stranger is told
+  // are in game/tests/test-7476-stranger-names.js.
+  const realName = function (id) { return (store[id] && store[id].name) || 'somebody'; };
+  g.__thornswoodSocial = { nameOfPerson: realName, nameSeenBy: function (viewer, id) { return realName(id); } };
   if (company) {
     g.__thornswoodProperty = {
       inCompany: function (pid) { return company.indexOf(pid) !== -1; },
@@ -136,7 +139,7 @@ function tradeWorld(company) {
   const sayThrows = {};
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',
-    require('../../tests/fixtures/ordinary-quest-items') + TRADE)(
+    require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + TRADE)(
     require, g, mp, { log: function (s) { logged.push(String(s)); } }, function () { return 1; }, function () { },
     function (n, f) { return f; },
     function (id, line) {

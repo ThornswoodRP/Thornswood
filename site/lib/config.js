@@ -213,7 +213,7 @@ function keep(made) {
 }
 cfg.discord = Object.assign({ clientId:'', clientSecret:'', botToken:'', guildId:'', invite:'' },
                             cfg.discord || {});
-// dev, company and slots3 get their defaults below. The hold offices are not
+// dev, company and the slot lists get their defaults below. The hold offices are not
 // a list here: they are read from the roles' own names (OFFICE_ROLE, #2551).
 cfg.access  = Object.assign({ admin:[], play:[], banned:[] }, cfg.access || {});
 // The one switch (#428). Only a real true opens it: "true", 1 or a typo does not.
@@ -245,12 +245,23 @@ if (!Array.isArray(cfg.access.devBuild)) {
 if (!Array.isArray(cfg.access.company)) {
   cfg.access.company = ['Free Skyrim Trading Company'];
 }
-// Who gets a third character slot at the game's main menu. Everybody gets
-// two; a Patreon tier or a Gamemaster gets three, and so do the admin roles.
-// Decided by Patrick on 20 September. The tier names are Apply-Discord.py's.
-if (!Array.isArray(cfg.access.slots3)) {
-  cfg.access.slots3 = ['Thalmor Boot-Licker', 'Talos Worshiper', 'Milk Drinker', 'Gamemaster'];
-}
+// How many character slots a role gives at the game's main menu (#7568).
+// Everybody gets two, and a Gamemaster and the admin roles get three (Patrick,
+// 20 September). The Patreon tiers, Patrick on 29 Nov: Milk Drinker three,
+// Talos Worshiper three, Thalmor Boot-Licker four, Sweetroll Thief five
+// (#7593). slotsN names the roles that give N; a person gets the most any of
+// their roles gives (roster.js slotsFor). The tier names are Apply-Discord.py's.
+if (!Array.isArray(cfg.access.slots3)) cfg.access.slots3 = ['Milk Drinker', 'Talos Worshiper', 'Gamemaster'];
+if (!Array.isArray(cfg.access.slots4)) cfg.access.slots4 = ['Thalmor Boot-Licker'];
+if (!Array.isArray(cfg.access.slots5)) cfg.access.slots5 = ['Sweetroll Thief'];
+// Who goes ahead in the line at the menu when the world is full (#7568):
+// Talos Worshiper, Thalmor Boot-Licker and Sweetroll Thief (Patrick, 29
+// Nov). The site sends their profiles to the door as priorityProfiles, and
+// the seats block puts them in line ahead of everybody without it, in the
+// order they asked. access.front, Sweetroll Thief (#7593), goes ahead of
+// them too, as frontProfiles.
+if (!Array.isArray(cfg.access.priority)) cfg.access.priority = ['Talos Worshiper', 'Thalmor Boot-Licker', 'Sweetroll Thief'];
+if (!Array.isArray(cfg.access.front)) cfg.access.front = ['Sweetroll Thief'];
 cfg.admins  = Array.isArray(cfg.admins) ? cfg.admins.map(String) : [];
 /* With no config.json, the file a first start writes is the defaults as the
    lines above complete them: every access list filled and open false, so

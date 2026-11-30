@@ -318,8 +318,9 @@ try {
     $f = Read-Flow 'area-label.yml'
     Shape 'area-label.yml' $f 'issues: write'
     if ($f) {
-        Yes '  it runs when an issue is opened and by hand, and on nothing else' ($f.On -match 'types:\s*\[\s*opened\s*\]' -and $f.On -match '(?m)^\s+workflow_dispatch:' -and @([regex]::Matches($f.On, '(?m)^  [a-z_]+:')).Count -eq 2)
+        Yes '  it runs when an issue is opened or a label comes off, and by hand, and on nothing else' ($f.On -match 'types:\s*\[\s*opened,\s*unlabeled\s*\]' -and $f.On -match '(?m)^\s+workflow_dispatch:' -and @([regex]::Matches($f.On, '(?m)^  [a-z_]+:')).Count -eq 2)
         Yes '  only for an issue with no area label' ($f.Text -match [regex]::Escape("!contains(join(github.event.issue.labels.*.name, '|'), 'area:')"))
+        Yes '  and a label coming off counts only on an open issue, and only for an area label (#5607)' ($f.Text -match [regex]::Escape("(github.event.action != 'unlabeled' || (github.event.issue.state == 'open' && startsWith(github.event.label.name, 'area:')))"))
         Yes '  the title comes in through the environment' ($f.Text -match [regex]::Escape('TITLE: ${{ github.event.issue.title }}'))
         $cases = @(
             @{ t = 'Launcher says Steam is running when it is not'; want = 'area: Launcher' },
@@ -331,6 +332,21 @@ try {
             $r = Run-Flow $f @{ 'GET /labels/area%3A%20triage' = @{ name = 'area: triage' } } @{ EVENT = 'issues'; ISSUE = '900'; TITLE = $k.t }
             Yes ("'{0}' gets {1}" -f $k.t, $k.want) ($r.Code -eq 0 -and @($r.Writes | Where-Object { $_ -like 'POST /issues/900/labels *' -and $_ -match [regex]::Escape('"' + $k.want + '"') }).Count -eq 1 -and @($r.Writes).Count -eq 1)
         }
+        # #5607: the last area label taken off. The run reads the issue as it
+        # is now, so the event's own title and labels are not what it goes by.
+        $tri = @{ 'GET /labels/area%3A%20triage' = @{ name = 'area: triage' } }
+        $now = $tri + @{ 'GET /issues/910' = @{ number = 910; state = 'open'; title = 'Unplaceable work'; body = ''; labels = @(@{ name = 'claimed: Claude' }) } }
+        $r = Run-Flow $f $now @{ EVENT = 'issues'; ACTION = 'unlabeled'; ISSUE = '910'; TITLE = 'An old title about the launcher' }
+        Yes ("an open issue whose last area label came off gets area: triage back, from its title as it is now (exit {0})" -f $r.Code) ($r.Code -eq 0 -and @($r.Writes).Count -eq 1 -and $r.Writes[0] -like 'POST /issues/910/labels *' -and $r.Writes[0] -match '"area: triage"')
+        $now = $tri + @{ 'GET /issues/911' = @{ number = 911; state = 'open'; title = 'The bot cannot post the join card'; body = ''; labels = @() } }
+        $r = Run-Flow $f $now @{ EVENT = 'issues'; ACTION = 'unlabeled'; ISSUE = '911'; TITLE = 'The bot cannot post the join card' }
+        Yes '  and one whose title names an area gets that area' ($r.Code -eq 0 -and @($r.Writes).Count -eq 1 -and $r.Writes[0] -match '"area: Discord"')
+        $now = $tri + @{ 'GET /issues/912' = @{ number = 912; state = 'open'; title = 'Unplaceable work'; body = ''; labels = @(@{ name = 'area: Website' }) } }
+        $r = Run-Flow $f $now @{ EVENT = 'issues'; ACTION = 'unlabeled'; ISSUE = '912'; TITLE = 'Unplaceable work' }
+        Yes '  a person who swapped one area for another by the time it runs is left with theirs' ($r.Code -eq 0 -and @($r.Writes).Count -eq 0 -and $r.Out -match '#912 has an area label again \(area: Website\)')
+        $now = $tri + @{ 'GET /issues/913' = @{ number = 913; state = 'closed'; title = 'Unplaceable work'; body = ''; labels = @() } }
+        $r = Run-Flow $f $now @{ EVENT = 'issues'; ACTION = 'unlabeled'; ISSUE = '913'; TITLE = 'Unplaceable work' }
+        Yes '  and an issue closed by then is left alone' ($r.Code -eq 0 -and @($r.Writes).Count -eq 0 -and $r.Out -match '#913 is closed now')
         $r = Run-Flow $f @{ '404' = @('GET /labels/area%3A%20triage') } @{ EVENT = 'issues'; ISSUE = '901'; TITLE = 'Something nobody can place' }
         Yes 'area: triage is made when it is missing, then put on' ($r.Code -eq 0 -and $r.Writes.Count -eq 2 -and $r.Writes[0] -like 'POST /labels *' -and $r.Writes[0] -match 'area: triage' -and $r.Writes[1] -like 'POST /issues/901/labels *')
         $table = @{ 'GET /issues?state=open&per_page=100&page=1' = @(
