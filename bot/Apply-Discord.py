@@ -87,10 +87,13 @@ import types
 #                             thread until 11 Oct; forum posts need only Send)
 #   Create Private Threads    one per ticket
 #   Send Messages in Threads  writes the ticket into its thread
+#   Manage Events             a notice labelled "notice: event" makes a
+#                             Discord Event (bot_public_notices.py, #7523)
+#   Pin Messages              a notice labelled "notice: pin" in #updates or
+#                             #announcements (bot_public_notices.py, #7523)
 #
 # Left out on purpose: Administrator, Manage Server, Manage Webhooks, Manage
-# Messages, Pin Messages and Embed Links, which only the build uses or
-# nothing uses. Interaction replies and direct messages need no permission.
+# Messages and Embed Links, which only the build uses or nothing uses. Interaction replies and direct messages need no permission.
 # The bot holds Administrator as well, for good (#3317, Patrick, 22 Oct 2026),
 # so these are the record of what the running bot uses, not its role.
 RUN_BITS = (
@@ -100,10 +103,12 @@ RUN_BITS = (
     ('Attach Files',             15),
     ('Read Message History',     16),
     ('Manage Roles',             28),
+    ('Manage Events',            33),
     ('Manage Threads',           34),
     ('Create Public Threads',    35),
     ('Create Private Threads',   36),
     ('Send Messages in Threads', 38),
+    ('Pin Messages',             51),
 )
 RUN_PERMISSIONS = sum(1 << bit for _, bit in RUN_BITS)
 
@@ -285,6 +290,11 @@ COUNCIL = discord.Permissions(
     discord.Permissions(mention_everyone=True, manage_events=True,
                         create_events=True, view_audit_log=True,
                         manage_nicknames=True, manage_roles=True).value)
+# The Moderator role itself also manages channels (Patrick gave it by hand
+# on 28 Nov 2026, 12:19 PM MT, and kept it on page card
+# q-layout-mod-channels, A). Only the role: MOD stays the set the council
+# is built from, so the leads do not get Manage Channels with it.
+MODERATOR = discord.Permissions(MOD.value | discord.Permissions(manage_channels=True).value)
 # Support handles tickets: it closes and archives the private ticket threads
 # it is added to, and gives Playtester to an accepted playtest application.
 SUPPORT = discord.Permissions(manage_threads=True, manage_roles=True)
@@ -327,7 +337,7 @@ STAFF_CATEGORIES = (
     # name          space          prefix     lead                   ranks under the lead
     ('Dev',         'Dev',         'dev',     'Lead Dev',            ('Dev',)),
     ('Gamemasters', 'Gamemasters', 'gm',      'Lead Gamemaster',     ('Gamemaster', 'Trial Gamemaster')),
-    ('Lore',        'Lore',        'lore',    'Lead Loremaster',     ('Loremaster',)),
+    ('Loremasters', 'Loremasters', 'lore',    'Lead Loremaster',     ('Loremaster',)),
     ('Moderation',  'Moderation',  'mod',     'Lead Moderator',      ('Moderator',)),
     ('Content',     'Content',     'content', 'Lead Content Creator', ('Content Creator',)),
     ('Support',     'Support',     'support', 'Lead Support',        ('Support',)),
@@ -377,7 +387,7 @@ ROLES = [
     ('Gamemaster',           0x4F9BC7, True,  GM),
     ('Loremaster',           0x57B8A0, True,  NONE),    # writes the world
     ('Trial Gamemaster',     0x79BCDB, True,  GM),
-    ('Moderator',            0x6FA05A, True,  MOD),
+    ('Moderator',            0x6FA05A, True,  MODERATOR),
     ('Content Creator',      0xD2603F, True,  NONE),    # Thornswood's own content
     ('Support',              0xC9B46A, True,  SUPPORT),
 ]
@@ -401,8 +411,16 @@ ROLES.append((CLANKER, 0x00E5FF, True, NONE))
 # jail; since #3317 it is one of HOLDS as well.
 OFFICE_HOLDS = list(HOLDS)
 
+# THE HIGH KING (Patrick, 29 Nov 2026, page card q-kingdom-high-king, B): a
+# seat people apply for in #apply-for-a-seat, like a Jarl's, and the head of
+# the Kingdom of Skyrim category. Shown first in the seats of the world,
+# above the Jarls, and nobody on staff may hold it (SEATS).
+HIGH_KING = 'High King'
+ROLES.append((HIGH_KING, 0xF0D27A, True, NONE))
+
 for _h in OFFICE_HOLDS:
     ROLES.append(('Jarl of ' + _h, 0xE0C56A, True, NONE))
+JARLS = tuple('Jarl of ' + _h for _h in OFFICE_HOLDS)
 
 # THE FACTION LEADERS (#3317, Patrick, 22 Oct, page card q-3317-faction-roles,
 # A): one "<faction> Leader" role per named faction, shown in its own group
@@ -437,7 +455,7 @@ def faction_slug(faction):
 for _name in FACTION_LEADERS:
     ROLES.append((_name, 0xD9B45A, True, NONE))
 # The seats of the world: who nobody on staff may also be.
-SEATS = tuple('Jarl of ' + _h for _h in OFFICE_HOLDS) + FACTION_LEADERS
+SEATS = (HIGH_KING,) + JARLS + FACTION_LEADERS
 
 # Made by Discord and by Patreon, so only placed and grouped here (NOT_MADE
 # below): the build sets their member-list group and nothing else of theirs.
@@ -534,8 +552,10 @@ ROLES.append(('Banned', 0x4A4A4A, False, NONE))
 
 # The bottom two, under Banned on the live server. The bot makes both, so
 # they are here for their place in the order and nothing else.
-ROLES.append(('News Pings',   0x8D9682, False, NONE))
-ROLES.append(('Updates Pings', 0x8D9682, False, NONE))
+# News Pings and Updates Pings until 28 Nov 2026; the bot renamed them
+# (bot_pings.py, PING_WAS).
+ROLES.append(('Updates Pings',       0x8D9682, False, NONE))
+ROLES.append(('Announcements Pings', 0x8D9682, False, NONE))
 
 # ROLES THIS NEVER MAKES, only puts in order.
 #
@@ -546,7 +566,7 @@ ROLES.append(('Updates Pings', 0x8D9682, False, NONE))
 # whichever of the two Discord shows is a coin toss. Nor are their
 # permissions changed: the build leaves those to whatever made them. Their
 # member-list group is the plan's (#3317, keep_role).
-NOT_MADE = ('Server Booster', 'Patreon', 'News Pings', 'Updates Pings')
+NOT_MADE = ('Server Booster', 'Patreon', 'Updates Pings', 'Announcements Pings')
 
 # Who sees every hold. The gamemaster ranks and the Loremasters run things in
 # the holds, Moderators keep the talk there civil, and the council sees
@@ -663,7 +683,11 @@ def _space(cat, extra=()):
 # A staff space's voice room is "<space> Voice", but for these. Support's is
 # Support Staff, since the Support voice in that category is the public one
 # people come to for help (Patrick, 22 Oct).
-_SPACE_VOICE = {'Gamemasters': 'GM Voice', 'Support': 'Support Staff'}
+# Loremasters' is Lore Voice, its name from before the category was renamed
+# from Lore (Patrick, 29 Nov 2026, page card q-discord-loremasters, A: the
+# category had the public #lore's name).
+_SPACE_VOICE = {'Gamemasters': 'GM Voice', 'Support': 'Support Staff',
+                'Loremasters': 'Lore Voice'}
 _SPACE_VOICE_WAS = {'Support': (('Support', 'Support Voice'),)}
 
 
@@ -679,12 +703,42 @@ PLAN = [
         topic="Start here.", post=True),
    dict(kind='text',  name='start-here',  key='START',    mode='membersread',
         topic="How to actually get in and play.", post=True),
-   # Where the Disboard listing is bumped. It was #say-hello until Patrick
-   # renamed it #dishboard on 10 Nov 2026, and #disboard by 12 Nov (the audit
-   # of 12 Nov found it so). Members read it, staff bump (Patrick, 12 Nov).
-   dict(kind='text',  name='disboard',    key='BUMP',     mode='staffbump',
-        topic='Disboard bumps.',
-        was=(('Start Here', 'dishboard'), ('Start Here', 'say-hello'))),
+   # These three moved here by hand on 28 Nov 2026, 4:05 PM MT, and Patrick
+   # wants his hand edits in the plan (page card q-6961-restore-hand-edits:
+   # "I want it all put back and the plan updated we made those changes on
+   # purpose"). Each keeps its mode, so who sees and talks there is as it was.
+   # They sit as the live sidebar has them. #disboard was last, and is at
+   # the bottom of Out of Character since (q-discord-disboard, A).
+   #
+   # Where a playtester picks the holds whose categories they see, as many
+   # as they like (#7053). The bot posts the buttons. It was the top of The
+   # Holds, which went when each hold got a category of its own (#3317), then
+   # in In Character.
+   dict(kind='text', name='choose-your-hold', key='CHOOSE', mode='testersread',
+        topic="Press a hold below to open its channels, and again to close "
+              "them. Pick as many as you like.",
+        was=(('In Character', 'choose-your-hold'), ('The Holds', 'choose-your-hold'))),
+   # Where the join cards go, and what the server's system channel points at.
+   # JOIN gives the bot Attach Files here as well (JOIN_BOT_NEEDS, #2341).
+   # The bot finds it by this name (JOIN_CHANNEL), so it keeps it.
+   # Everybody reads it, so the Disboard invite, which lands here, lands
+   # somewhere a newcomer can see. Nobody talks here, Members included: it
+   # is where new people arrive, and talk is for #general-chat (Patrick,
+   # 12 Nov).
+   dict(kind='text',  name='welcome-travelers', key='JOIN', mode='read',
+        topic='A card for everybody who joins, posted by the bot. React to the '
+              'rules in <#RULES> for the Member role.',
+        was=(('Out of Character', 'welcome-travelers'),
+             ('Thornswood', 'welcome-travelers'))),
+   # Somebody who has not applied yet asks here: everybody reads it, a
+   # Member asks, Playtester and staff answer (Patrick, 16 Nov 2026: "what
+   # would we name the channel they can post in?", then
+   # "travelers-questions"). Asking takes Member, the rules accepted.
+   dict(kind='text',  name='travelers-questions', key='QUESTIONS', mode='openread',
+        extra_roles=('Member',),
+        topic='Questions before you apply, or about anything you have read so '
+              'far. Ask here and staff will answer.',
+        was=(('Out of Character', 'travelers-questions'),)),
  ]),
  # Help and reports, for anybody, under Start Here where a newcomer looks
  # (#3317, q-3317-ticket-split, A). Support answers help, Moderation reports.
@@ -694,11 +748,30 @@ PLAN = [
    dict(kind='text',  name='report-someone', key='REPORT', mode='membersread',
         topic='Something happened and it should not have. Only you and staff see it.'),
  ]),
+ # RENAMED 28 Nov 2026, before the wipe of 29 Nov (Patrick: "News needs
+ # changed to Updates, News pings to Updates pings, Updates needs changed to
+ # Announcements and Updates pings needs changed to Announcements pings").
+ # #updates became #announcements first, by hand at 4:08 PM MT that day,
+ # which opened it to everybody and let Gamemasters and Loremasters post in
+ # it; the plan has it so. #news is #updates since. Each keeps its id, so
+ # the bot still finds the release channel by news-channel.txt; it finds
+ # #announcements by this name (bot_restarts.py). The keys stay NEWS and
+ # UPDATES, which content.py and the bot use, so nothing that points at
+ # either channel by key changes. They sit in the order the live sidebar
+ # has them, #updates first; change_places renames #updates to
+ # #announcements before #news takes that name (renames_first).
  ('Information', [
-   dict(kind='announce', name='news',     key='NEWS',     mode='membersread',
-        topic='What changed, every time it changes.', post=True),
-   dict(kind='text',  name='updates',     key='UPDATES',  mode='membersread',
-        topic="Restarts and outages. Check here before asking why you can't connect."),
+   # Everybody reads it, like #announcements, so somebody who has not
+   # reacted to the rules yet sees the game changing (Patrick, page card
+   # q-layout-updates-open, A, 29 Nov 2026).
+   dict(kind='announce', name='updates',  key='NEWS',     mode='read',
+        topic='What changed, every time it changes.', post=True,
+        was=(('Information', 'news'),)),
+   dict(kind='text',  name='announcements', key='UPDATES', mode='read',
+        extra_roles=('Gamemaster', 'Loremaster'),
+        topic="Announcements, restarts and outages. Check here before asking "
+              "why you can't connect.",
+        was=(('Information', 'updates'),)),
    dict(kind='text',  name='faq',         key='FAQ',      mode='membersread',
         topic='Read this before you ask.', post=True),
  ]),
@@ -721,6 +794,17 @@ PLAN = [
    dict(kind='text',  name='factions',    key='FACTIONS', mode='membersread',
         topic='The sixteen factions of 4E 252: who they are, where they keep, '
               'who leads them.', post=True),
+   # A guide with its discussion under it: how the server grows and how its
+   # economy works. It was in Out of Character, between #media and
+   # #suggestions, and sits with the other guides since (Patrick, 29 Nov
+   # 2026, page card q-discord-progression-guide, A). Its mode is its own,
+   # so everybody still talks in it.
+   dict(kind='text',  name='server-progression-and-economy', key='ECONOMY', mode='open',
+        post=True, post_prefix='# Server progression and economy',
+        topic='How the server grows and how its economy works: what you have '
+              'seen, and what you would change. Ideas go in <#SUGGESTIONS>.',
+        was=(('Out of Character', 'server-progression-and-economy'),
+             ('Thornswood', 'server-progression-and-economy'))),
  ]),
  # Where somebody applies, before they have anything (#3317, page card
  # q-3317-ticket-split, A). One channel a kind of application, each with
@@ -731,7 +815,7 @@ PLAN = [
    dict(kind='text',  name='apply-to-playtest', key='PLAYTEST', mode='membersread',
         topic='How you get into the world. Pick the application below.'),
    dict(kind='text',  name='apply-for-a-seat',  key='SEATS',    mode='membersread',
-        topic='Jarl and Faction Leader, answered in character. Only open seats are listed.'),
+        topic='High King, Jarl and Faction Leader, answered in character. Only open seats are listed.'),
    dict(kind='text',  name='apply-for-staff',   key='JOBS',     mode='membersread',
         topic='Gamemaster, Loremaster, Moderator, Dev and Content Creator.'),
  ]),
@@ -741,25 +825,6 @@ PLAN = [
  # as #unknown (Patrick, 23 Oct, #3317), so the plan sets it now, in his words
  # with the channels named by key.
  ('Out of Character', [
-   # Where the join cards go, and what the server's system channel points at.
-   # JOIN gives the bot Attach Files here as well (JOIN_BOT_NEEDS, #2341).
-   # The bot finds it by this name (JOIN_CHANNEL), so it keeps it.
-   # Everybody reads it, so the Disboard invite, which lands here, lands
-   # somewhere a newcomer can see. Nobody talks here, Members included: it
-   # is where new people arrive, and talk is for #general-chat (Patrick,
-   # 12 Nov).
-   dict(kind='text',  name='welcome-travelers', key='JOIN', mode='read',
-        topic='A card for everybody who joins, posted by the bot. React to the '
-              'rules in <#RULES> for the Member role.',
-        was=(('Thornswood', 'welcome-travelers'),)),
-   # Somebody who has not applied yet asks here: everybody reads it, a
-   # Member asks, Playtester and staff answer (Patrick, 16 Nov 2026: "what
-   # would we name the channel they can post in?", then
-   # "travelers-questions"). Asking takes Member, the rules accepted.
-   dict(kind='text',  name='travelers-questions', key='QUESTIONS', mode='openread',
-        extra_roles=('Member',),
-        topic='Questions before you apply, or about anything you have read so '
-              'far. Ask here and staff will answer.'),
    # Everybody reads it and does not post, so somebody who has not applied
    # sees the server is alive; Playtester and staff talk (Patrick, 16 Nov
    # 2026: "once approved they can chat in general chat").
@@ -771,13 +836,18 @@ PLAN = [
    dict(kind='text',  name='media',       key='MEDIA',    mode='open',
         topic='Screenshots and clips. Talk about one in a thread under it.',
         was=(('Thornswood', 'media'),)),
-   dict(kind='text',  name='server-progression-and-economy', key='ECONOMY', mode='open',
-        post=True, post_prefix='# Server progression and economy',
-        topic='How the server grows and how its economy works: what you have '
-              'seen, and what you would change. Ideas go in <#SUGGESTIONS>.',
-        was=(('Thornswood', 'server-progression-and-economy'),)),
    dict(kind='forum', name='suggestions', key='SUGGESTIONS', mode='open',
         topic=C.SUGGEST_TOPIC, was=(('Help', 'suggestions'),)),
+   # Where the Disboard listing is bumped. It was #say-hello until Patrick
+   # renamed it #dishboard on 10 Nov 2026, and #disboard by 12 Nov (the audit
+   # of 12 Nov found it so). Members read it, staff bump (Patrick, 12 Nov).
+   # It was the last of Start Here, right under the rules a newcomer reads,
+   # and is the last text channel here since (Patrick, 29 Nov 2026, page card
+   # q-discord-disboard, A).
+   dict(kind='text',  name='disboard',    key='BUMP',     mode='staffbump',
+        topic='Disboard bumps.',
+        was=(('Start Here', 'disboard'), ('Start Here', 'dishboard'),
+             ('Start Here', 'say-hello'))),
    # Made by hand for the music bot, and found by the audit of 22 Oct
    # (#3317). Named so -Prune leaves it; never made here. It was in Voice.
    dict(kind='text',  name='jukebox',     mode='open', make=False,
@@ -799,13 +869,15 @@ PLAN = [
         topic='Drag the log in. Explain it after.', make=False),
  ]),
  ('In Character', [
-   # Where a playtester picks the holds whose categories they see, as many
-   # as they like (#7053). The bot posts the buttons. It was the top of The Holds, which went when
-   # each hold got a category of its own (#3317).
-   dict(kind='text', name='choose-your-hold', key='CHOOSE', mode='testersread',
-        topic="Press a hold below to open its channels, and again to close "
-              "them. Pick as many as you like.",
-        was=(('The Holds', 'choose-your-hold'),)),
+   # Made by The Infamous Storyteller on 28 Nov 2026 for the laws and the
+   # lore written in the world, and kept here (Patrick, 29 Nov, page card
+   # q-kingdom-lawspeakers, A). Its topic is the one it was given; its tags
+   # are set by hand and the plan leaves them alone.
+   # read: the audit prints each of its posts in full (#7523), so the
+   # Storyteller's laws can be brought into the formatted posts and the laws
+   # index from the live server, without anybody pasting them.
+   dict(kind='forum', name='lawspeakers-log', mode='open', read=True,
+        topic='this forum is for IC documents, namely laws and lore'),
    dict(kind='forum', name='character-introductions', key='CHARS', mode='open',
         topic='Who are you playing? One post each.'),
    dict(kind='forum', name='tales',       key='TALES',    mode='open',
@@ -814,6 +886,22 @@ PLAN = [
         topic='Somebody played a blinder. Say so.'),
    dict(kind='text',  name='graveyard',   key='GRAVE',    mode='open',
         topic='They had it coming. Probably.'),
+ ]),
+ # THE KINGDOM OF SKYRIM (Patrick, 29 Nov 2026: "the kingdom category is for
+ # the Kingdom court and stuff"; each hold keeps its own category). Made by
+ # hand on 28 Nov with no permissions, so anybody could see all of it. The
+ # plan keeps its three channels, by name and id, and hides all of it from
+ # everybody but staff for now (Patrick, 29 Nov 2026, 9:36 AM: "Make all of
+ # it hidden for now actually"; the High King's seat in #apply-for-a-seat
+ # stays open: "Now the apply seat not hidden"). Who reads and posts once it
+ # opens is on his page cards q-kingdom-high-king (B) and q-kingdom-stewards
+ # (A: Jarls only in the court).
+ ('Kingdom of Skyrim', [
+   dict(kind='text', name='kingdom-announcements', mode='staff',
+        topic='What the High King and the Jarls want all of Skyrim to know. In character.'),
+   dict(kind='text', name='skyrim-court', mode='staff',
+        topic='The High King and the Jarls of Skyrim. In character.'),
+   dict(kind='voice', name='Kingdom of Skyrim', mode='staff'),
  ]),
 
 ] + [
@@ -925,10 +1013,10 @@ PLAN = [
    dict(kind='text',  name='staff-updates', mode='staff', make=False,
         topic='Only what every staff member must act on: a restart, an outage, '
               'or a change to how staff work. The bot and the watchdog post here.'),
-   dict(kind='text',  name='staff-general', mode='staff',
-        topic='Nobody else can see this.'),
    dict(kind='text',  name='council',       mode='council',
         topic='The council: Owner, Co-Owner and the leads.'),
+   dict(kind='text',  name='staff-general', mode='staff',
+        topic='Nobody else can see this.'),
    # Where the bot writes closed tickets, and where it puts a whole ticket,
    # reports included, when the private thread will not open. Every kind of
    # ticket lands here, so it is the council's: the people who read every
@@ -984,7 +1072,7 @@ PLAN = [
    dict(kind='text',  name='gm',                 mode='space', space='Gamemasters',
         make=False),
  ]),
- ('Lore', _space('Lore')),
+ ('Loremasters', _space('Loremasters')),
  ('Moderation', _space('Moderation')),
  # Support's space, and the voice room people come to for help: Help Voice
  # until Patrick moved it here and named it Support on 22 Oct (#3317). It is
@@ -1022,6 +1110,28 @@ PLAN = [
  ])),
 ]
 
+# THE SIDEBAR'S ORDER, as Patrick has it on the live server (page card
+# q-6961-restore-hand-edits: "I want it all put back and the plan updated we
+# made those changes on purpose"; the audit of 29 Nov 2026 listed it): the
+# public categories down to In Character, then the staff spaces with Dev
+# after Staff, then the Kingdom of Skyrim, the factions and the holds. Each
+# block above is written where it reads best; this puts them in that order.
+SPACES_ORDER = ('Playtesters', 'Staff', 'Dev', 'Gamemasters', 'Loremasters',
+                'Moderation', 'Support', 'Content')
+
+
+def _sidebar(plan):
+    names = [c for c, _ in plan]
+    head = names[:names.index('In Character') + 1]
+    order = head + list(SPACES_ORDER) + ['Kingdom of Skyrim'] + list(FACTIONS) + list(HOLDS)
+    if sorted(order) != sorted(names):
+        raise ValueError('SPACES_ORDER and PLAN name different categories')
+    specs = dict(plan)
+    return [(c, specs[c]) for c in order]
+
+
+PLAN = _sidebar(PLAN)
+
 # Categories renamed in place (#3317), so a run renames the old one instead of
 # making a second. Help was emptied into Out of Character and Voice, Voice
 # into Out of Character and Support, and Factions into a category per faction
@@ -1030,6 +1140,7 @@ PLAN = [
 CATEGORY_WAS = {
     'Out of Character': ('Thornswood',),
     'Playtesters': ('Testing',),
+    'Loremasters': ('Lore',),
 }
 RETIRED_CATEGORIES = ('Help', 'The Holds', 'Voice', 'Factions')
 
@@ -1044,6 +1155,7 @@ CATEGORY_MODE = {
     'Roleplay Guide': 'membersread',
     'Out of Character': 'open',
     'In Character': 'open',
+    'Kingdom of Skyrim': 'staff',
     'Playtesters': 'pathfind',
     'Staff': 'staff',
 }
@@ -1125,12 +1237,17 @@ KEEP = (
     # page card q-3317-ticket-split deletes it (RETIRED).
     'ticket-log', 'staff-announcements', 'staff-news', 'playtester voice',
     'news', 'help voice', 'support', 'council', 'council-decisions',
+    # The release channel and the announcements since 28 Nov 2026, #news and
+    # #updates before.
+    'updates', 'announcements',
+    # Made by hand on 28 Nov 2026 and kept by Patrick's page cards of 29 Nov.
+    'lawspeakers-log', 'kingdom-announcements', 'skyrim-court', 'Kingdom of Skyrim',
 ) + tuple(
     # The in-world roles (#2551, Patrick, 15 Oct: the office roles go in the
     # never-delete list). Nothing in this script deletes a role today; these
     # are named so that nothing added later ever may. A role holds who is in
     # an office, and deleting one empties that office in the game as well.
-    ['Jarl of ' + _h for _h in OFFICE_HOLDS] + ['Citizen of ' + _h for _h in HOLDS] +
+    [HIGH_KING] + ['Jarl of ' + _h for _h in OFFICE_HOLDS] + ['Citizen of ' + _h for _h in HOLDS] +
     OFFICE_ROLES + list(FACTION_LEADERS) + list(FACTION_MEMBERS) + FACTION_OFFICE_ROLES
 )
 
@@ -3397,6 +3514,7 @@ ROLE_DOES['Business Owner'] = 'Owns a business book in the game. Support gives i
 # The named permission sets, so a role's line says which and the sets are
 # spelled out once.
 PERMISSION_SETS = (('Administrator', ADMIN), ('council set', COUNCIL),
+                   ('moderator set and Manage Channels', MODERATOR),
                    ('moderator set', MOD), ('gamemaster set', GM),
                    ('support set', SUPPORT), ('nothing of its own', NONE))
 
@@ -3428,7 +3546,7 @@ def _made_by(name):
         return 'Discord'
     if name == 'Patreon':
         return 'Patreon'
-    if name in ('News Pings', 'Updates Pings'):
+    if name in ('Updates Pings', 'Announcements Pings'):
         return 'the bot (bot_pings.py)'
     return 'the build'
 
@@ -3534,7 +3652,7 @@ def layout():
         r, t, p = _audience_words(mode, faction='The Companions')
         w('| %s (The Companions) | %s | %s | %s |' % (mode, r, t, p or '-'))
     for mode in ('space', 'spaceread', 'spacerules'):
-        r, t, p = _audience_words(mode, space='Lore')
+        r, t, p = _audience_words(mode, space='Loremasters')
         w('| %s (Lore) | %s | %s | %s |' % (mode, r, t, p or '-'))
     w('')
     w('## Categories and channels, in order')
@@ -3608,6 +3726,95 @@ def _with_contents(L):
         slug = re.sub(r'[^a-z0-9 -]', '', h.lower()).replace(' ', '-')
         toc.append('- [%s](#%s)' % (h, slug))
     return L[:first] + toc + [''] + L[first:]
+
+
+def _pictures(message):
+    """How many pictures a message carries."""
+    return sum(1 for f in getattr(message, 'attachments', None) or []
+               if str(getattr(f, 'content_type', '') or '').startswith('image/')
+               or str(getattr(f, 'filename', '')).lower().endswith(('.png', '.jpg', '.jpeg', '.webp', '.gif')))
+
+
+def read_forums():
+    """The forums the plan marks read=True, whose posts the audit prints."""
+    return set(c['name'] for _, chs in PLAN for c in chs
+               if c.get('kind') == 'forum' and c.get('read'))
+
+
+async def post_texts(guild, names):
+    """For the audit: every post (open and archived) of the forums named, each
+       message oldest first with its author, when it was written and last
+       edited, and its whole text, so a change is seen and read off the live
+       server. Reads only. Lines, a refusal said as a line."""
+    out = []
+    for ch in sorted(getattr(guild, 'forums', None) or [], key=lambda c: c.position):
+        if ch.name not in names:
+            continue
+        posts = list(getattr(ch, 'threads', None) or [])
+        try:
+            async for t in ch.archived_threads(limit=100):
+                if all(t.id != p.id for p in posts):
+                    posts.append(t)
+        except discord.HTTPException as e:
+            out.append('#%s: its archived posts could not be read (%s)' % (ch.name, refused(e)))
+        for t in posts:
+            out.append('#%s > "%s"  %s  %s' % (ch.name, t.name, t.id, t.jump_url))
+            try:
+                n = 0
+                async for m in t.history(limit=200, oldest_first=True):
+                    n += 1
+                    when = m.created_at.strftime('%Y-%m-%d %H:%M UTC')
+                    if m.edited_at:
+                        when += ', edited ' + m.edited_at.strftime('%Y-%m-%d %H:%M UTC')
+                    out.append('  message %d  %s  by %s  %d picture(s)  %s'
+                               % (n, m.id, m.author.display_name, _pictures(m), when))
+                    out.extend('    | ' + s for s in (m.content or '').split('\n'))
+            except discord.HTTPException as e:
+                out.append('  could not be read (%s)' % refused(e))
+    return out
+
+
+async def picture_places(guild):
+    """For the audit: each forum post (open and archived) with its id, its
+       pictures and messages among its first 50, and its link; then each text
+       channel with pictures in its last 100 messages, with the message that
+       has the most. Reads only. Lines, a refusal said as a line."""
+    out = []
+    for ch in sorted(getattr(guild, 'forums', None) or [], key=lambda c: c.position):
+        posts = list(getattr(ch, 'threads', None) or [])
+        try:
+            async for t in ch.archived_threads(limit=100):
+                if all(t.id != p.id for p in posts):
+                    posts.append(t)
+        except discord.HTTPException as e:
+            out.append('#%s: its archived posts could not be read (%s)' % (ch.name, refused(e)))
+        if not posts:
+            out.append('#%s: no posts' % ch.name)
+        for t in posts:
+            pics = msgs = 0
+            try:
+                async for m in t.history(limit=50, oldest_first=True):
+                    msgs += 1
+                    pics += _pictures(m)
+            except discord.HTTPException as e:
+                out.append('#%s > "%s": could not be read (%s)' % (ch.name, t.name, refused(e)))
+                continue
+            out.append('#%s > "%s"  %s  %d picture(s) in %d message(s)  %s'
+                       % (ch.name, t.name, t.id, pics, msgs, t.jump_url))
+    for ch in sorted(getattr(guild, 'text_channels', None) or [], key=lambda c: (c.category.position if c.category else -1, c.position)):
+        pics, best = 0, None
+        try:
+            async for m in ch.history(limit=100):
+                n = _pictures(m)
+                pics += n
+                if n and (best is None or n > best[0]):
+                    best = (n, m.jump_url)
+        except discord.HTTPException:
+            continue
+        if pics:
+            out.append('#%s  %d picture(s) in its last 100 messages, %d in one at %s'
+                       % (ch.name, pics, best[0], best[1]))
+    return out
 
 
 async def audit(guild):
@@ -3856,6 +4063,28 @@ async def audit(guild):
         off('%d categories and channels are out of the plan\'s order; a build '
             'puts them back' % len(moved))
 
+    # The sidebar as the live server has it, with each id (29 Nov 2026,
+    # Patrick on q-6961-restore-hand-edits: "I want it all put back and the
+    # plan updated"). A hand order, or a channel made or moved by hand, is
+    # written into the plan from this, and nothing else says a channel's id.
+    print('\n  The sidebar as the live server has it, top first', flush=True)
+    for w in live_sidebar(guild):
+        line(w)
+
+    # Where the pictures are (#7523): every forum post, and each text channel
+    # whose last 100 messages hold any, with links, so a post such as the one
+    # holding the Hold Hierarchy flyers can be found and written into without
+    # asking anybody for its link. Reads only.
+    print('\n  Forum posts and pictures, with links', flush=True)
+    for w in await picture_places(guild):
+        line(w)
+
+    # The posts of the forums the plan marks read (#7523), in full, so the
+    # laws written there are read off the server and nobody pastes them.
+    print('\n  The posts of %s, in full' % ', '.join('#' + n for n in sorted(read_forums())), flush=True)
+    for w in await post_texts(guild, read_forums()):
+        line(w)
+
     # Who changed what, from Discord's own audit log (#6961), so a hand edit
     # can be written into the plan and what a run undid can be put back.
     # Only said; none of it is a difference.
@@ -3908,6 +4137,31 @@ def _in_order(have, names, name_of):
     rank = dict((n, i) for i, n in enumerate(names))
     planned = sorted((c for c in have if name_of(c) in rank), key=lambda c: rank[name_of(c)])
     return planned + [c for c in have if name_of(c) not in rank]
+
+
+def live_sidebar(guild):
+    """The live server's categories and channels in the order its sidebar
+       shows them, top first, as lines of words: each category, then its
+       text channels and its voice rooms under it, each with its id. Channels
+       in no category come first, as Discord shows them."""
+    def shown(places):
+        return sorted(places, key=lambda c: (c.position, c.id))
+
+    def under(cat):
+        mine = [ch for ch in guild.channels
+                if not isinstance(ch, discord.CategoryChannel)
+                and getattr(ch, 'category', None) == cat]
+        return (shown(ch for ch in mine if not _is_voice(ch))
+                + shown(ch for ch in mine if _is_voice(ch)))
+
+    out = []
+    for ch in under(None):
+        out.append('  %s%s  %d' % ('' if _is_voice(ch) else '#', ch.name, ch.id))
+    for cat in shown(guild.categories):
+        out.append('%s  %d' % (cat.name, cat.id))
+        for ch in under(cat):
+            out.append('  %s%s  %d' % ('' if _is_voice(ch) else '#', ch.name, ch.id))
+    return out
 
 
 def order_wanted(guild):
@@ -4192,6 +4446,47 @@ def write_record(path, state):
     os.replace(tmp, path)
 
 
+def renamed_from(catname, spec, oldp, newp):
+    """The record's key for a channel the plan renamed or moved since the
+       record: the first of its was places that the record holds and the
+       plan no longer has. None when there is none, and the channel is the
+       record's under its own name.
+
+       Its own name is not enough when two channels swap names: #updates
+       became #announcements and #news became #updates (28 Nov 2026), so
+       the record's Information/updates is the channel now called
+       #announcements, and the record's Information/news is what the plan
+       calls updates now. Read by name alone, the new #updates would be
+       compared with the old one and looked for under a name nothing has
+       yet, and #news would never be renamed."""
+    for old_cat, old_name in spec.get('was') or ():
+        k = place_key(old_cat, dict(spec, name=old_name))
+        if k in oldp and k not in newp:
+            return k
+    return None
+
+
+def renames_first(catname, specs):
+    """specs, each that was renamed from a name another spec of this
+       category now has first, so a swap of two names (#updates to
+       #announcements, #news to #updates, 28 Nov 2026) renames the one
+       holding the name before the other takes it."""
+    names = set(s['name'] for s in specs)
+    first = [s for s in specs
+             if any(oc == catname and on in names and on != s['name']
+                    for oc, on in s.get('was') or ())]
+    return first + [s for s in specs if s not in first]
+
+
+def record_of(catname, spec, oldp, newp):
+    """(the record's entry for this planned channel or None, and the was
+       key it is under or None)."""
+    was = renamed_from(catname, spec, oldp, newp)
+    if was is not None:
+        return oldp[was], was
+    return oldp.get(place_key(catname, spec)), None
+
+
 def plan_changes(old, new):
     """Every part of the plan that differs between the record and now, in
        words, top of the server first. [] when the plan has not changed."""
@@ -4214,19 +4509,27 @@ def plan_changes(old, new):
     for cat in new['order']:
         if old['order'].get(cat) != new['order'][cat] and cat in old['order']:
             out.append('the order of the channels in %s' % (cat or 'no category'))
+    was_of = {}
+    for catname, specs in PLAN:
+        for spec in specs:
+            r = renamed_from(catname, spec, old['places'], new['places'])
+            if r is not None:
+                was_of[place_key(catname, spec)] = r
     for key in sorted(new['places']):
-        o, w = old['places'].get(key), new['places'][key]
+        o, w = old['places'].get(was_of.get(key, key)), new['places'][key]
         what = ('category ' + key) if w['kind'] == 'category' else '#' + key
         if o is None:
             out.append('%s is new' % what)
             continue
+        if key in was_of:
+            out.append('#%s is #%s renamed' % (key, was_of[key]))
         for name in sorted(set(o['overwrites']) | set(w['overwrites'])):
             if o['overwrites'].get(name) != w['overwrites'].get(name):
                 out.append('%s, %s: %s' % (what, name, pair_words(w['overwrites'].get(name))))
         for k in ('topic', 'kind', 'make'):
             if o.get(k) != w.get(k):
                 out.append('%s: its %s' % (what, k))
-    for key in sorted(set(old['places']) - set(new['places'])):
+    for key in sorted(set(old['places']) - set(new['places']) - set(was_of.values())):
         out.append('%s left the plan' % key)
     for key in sorted(new['posts']):
         if old['posts'].get(key) != new['posts'][key]:
@@ -4470,9 +4773,10 @@ async def change_places(guild, old, new, roles, found):
             else:
                 await change_overwrites(cat, o['overwrites'], w['overwrites'],
                                         'category ' + catname, roles)
-        for spec in specs:
+        for spec in renames_first(catname, specs):
             key = place_key(catname, spec)
-            o, w = oldp.get(key), newp[key]
+            o, was = record_of(catname, spec, oldp, newp)
+            w = newp[key]
             want = _place_name(key)
             if o is None:
                 await ensure_channel(guild, cat, spec, roles, found)
@@ -4482,6 +4786,12 @@ async def change_places(guild, old, new, roles, found):
                 if c.name == want and getattr(c, 'category', None) == cat:
                     ch = c
                     break
+            if ch is None and was is not None:
+                # Renamed by the plan since the record: found under its old
+                # name and renamed, so its id, history and posts go with it.
+                ch = await bring_back(guild, cat, spec, want)
+                if ch is False:
+                    continue
             if ch is None:
                 if spec.get('make', True) and o.get('make', True):
                     say('left', '#%s is not in %s; it was at the last run, so it was '

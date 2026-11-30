@@ -2,7 +2,7 @@
 
 What Thornswood keeps about you, why, and how to have it deleted.
 
-Last changed: 18 November 2026.
+Last changed: 29 November 2026.
 
 Thornswood is a free fan project run by a small team in their own time. It is
 not a company. This page is written plainly rather than legally, and it is
@@ -144,6 +144,9 @@ report or a ban about that session rests on:
   window's kind and process number.
 - **thornswood-loadorder.txt** and **thornswood-plugins-light.txt**: the name
   of every plugin the game loaded, including any you added yourself.
+- **thornswood-load.log**, how the game's start went, up to the moment its
+  data had loaded: how long each step took, how much processor and disk it
+  used, and the names of the parts of the game and its mods it was busy in.
 - **skyrim-platform.log**, Skyrim Platform's own log: a second copy of the
   game's lines above, every message passed between the game and its pages,
   the server it connected to, and Skyrim Platform's own lines about the

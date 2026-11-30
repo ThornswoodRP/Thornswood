@@ -114,8 +114,12 @@ plugins.
 
 Take out its line under `mods`, its plugins under `plugins`, and every
 `after` that names them. When the servers load one of its plugins, add it
-under `dropped` with why it can go. A whole mod goes or stays: taking out
+under `dropped` with why it can go. A whole file goes or stays: taking out
 some of a file's plugins is refused, because Nexus installs the whole file.
+A mod the collection carries as two files (Engine Fixes, its main file and
+its preloader) can lose one of them: take out that file's line alone, and
+the publisher takes that one entry out by its file id
+(`New-NexusRevision.ps1 -RemoveFile`, #7524).
 
 ## Moving a mod to a new file
 

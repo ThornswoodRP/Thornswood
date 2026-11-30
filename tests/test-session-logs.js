@@ -70,7 +70,7 @@ let ROWS = [];
 function sessionRows() { return ROWS; }
 
 eval([
-  grab('slogFile'), grab('writeSlogSet'), grab('slogTrim'), grab('putSessionLogs'),
+  grab('writeWhole'), grab('slogFile'), grab('writeSlogSet'), grab('slogTrim'), grab('putSessionLogs'),
   grab('retentionSay'), grab('pruneSessionLogs'), grab('serverLogGenerations'), grab('serverLogSlice')
 ].join('\n'));
 
@@ -561,7 +561,7 @@ yes('and the page gives those logs their 365 days, and says a kept session keeps
    because a body past the cap is dropped whole, every log in it. */
 const product = s => s.split('*').reduce((a, b) => a * Number(b.trim()), 1);
 const lm = /const int LogBodyMax = ([0-9 *]+);/.exec(CS);
-const bm = /body\(req, SLOG_ALL \+ ([0-9 *]+)\)/.exec(src);
+const bm = /body(?:Object)?\(req, SLOG_ALL \+ ([0-9 *]+)\)/.exec(src);
 yes('the launcher never sends a body bigger than the site reads',
     !!lm && !!bm && product(lm[1]) > 0 && product(lm[1]) <= SLOG_ALL + product(bm[1]));
 
@@ -685,7 +685,7 @@ yes('a second note for the same session is not added twice', again.length === 1)
     const notAFolder = path.join(TMP, 'not-a-folder');
     fs.writeFileSync(notAFolder, 'a file where the session-logs folder should be');
     const putInto = new Function('fs', 'path', 'crypto', 'SLOGS', 'SLOG_ONE', 'SLOG_ALL', 'SLOG_NAMES',
-      grab('slogFile') + '\n' + grab('writeSlogSet') + '\n' + grab('slogTrim') + '\n' + grab('putSessionLogs') + '\nreturn putSessionLogs;')(
+      grab('writeWhole') + '\n' + grab('slogFile') + '\n' + grab('writeSlogSet') + '\n' + grab('slogTrim') + '\n' + grab('putSessionLogs') + '\nreturn putSessionLogs;')(
       fs, path, crypto, notAFolder, SLOG_ONE, SLOG_ALL, SLOG_NAMES);
     const got = putInto('fail2736fail2736', '111', { 'launcher.log': 'a crash worth keeping\n' });
     yes('a set the folder will not take answers failed, not nothing', got === 'failed');

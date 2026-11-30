@@ -205,6 +205,31 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// The Steam copy of Skyrim the install reads, and in <paramref
+        /// name="drive"/> the drive Thornswood goes on. Thornswood's own folder
+        /// is hard links to the files of the folder Vortex deploys into
+        /// (<paramref name="vortex"/>, OwnGame.VortexFolderAtInstall), so that
+        /// folder's drive is the one, and when it is a Steam copy (<paramref
+        /// name="isSteamCopy"/>) it is also the copy the game is taken from.
+        /// With no Vortex folder found yet, the first Steam copy (<paramref
+        /// name="firstSteam"/>) and its drive, as before. Until 29 November it
+        /// was always the first Steam copy, which put Thornswood on C: for a
+        /// tester whose Vortex deploys into a copy on D:, beside an old one on
+        /// C: that Steam lists first.
+        /// </summary>
+        public static string SkyrimForInstall(string firstSteam, string vortex, Func<string, bool> isSteamCopy, out string drive)
+        {
+            firstSteam = firstSteam ?? "";
+            if (string.IsNullOrEmpty(vortex))
+            {
+                drive = DriveOf(firstSteam);
+                return firstSteam;
+            }
+            drive = DriveOf(vortex);
+            return isSteamCopy(vortex) ? vortex : firstSteam;
+        }
+
+        /// <summary>
         /// The folder the window starts on: Thornswood on the drive Skyrim is
         /// on. It is the only drive this install can play from, and it is not
         /// something a person can put right with a button afterwards: it is a

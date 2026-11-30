@@ -430,10 +430,10 @@ file carries outside code and the file does not carry that project's notice.
 <!-- engine-pin:fork -->
 The six files recorded in `records\client-build.json` correspond to
 https://github.com/ThornswoodRP/skymp, branch `thornswood/engine-changes`,
-commit `09c76fbb` (in full, `09c76fbbf4b9f4a0826ef58266ac9171672dbaf0`). That
+commit `0729e955` (in full, `0729e95534210f4c1c349023474384243ac8b8f0`). That
 is upstream skyrim-multiplayer/skymp at `2849e676` with Thornswood's changes on
 top, and every one of those changes is in
-https://github.com/ThornswoodRP/skymp/compare/2849e676...09c76fbb.
+https://github.com/ThornswoodRP/skymp/compare/2849e676...0729e955.
 <!-- /engine-pin:fork -->
 Check-Secrets.ps1 stops a release whose copy of any of the six is not the
 recorded sha256 (client-not-recorded-build), and Sync-Client.ps1 puts in the
@@ -510,6 +510,7 @@ beside the note, which lists each one with the files it is in; Setup puts the
 folder in the install folder. `tests\test-third-party.js` holds this table to
 the record.
 
+<!-- engine-pin:ports -->
 | Library | Version | Licence, as its port declares it | In |
 |---|---|---|---|
 | asio | 1.32.0 | BSL-1.0 | `SkyrimPlatformImpl.dll` |
@@ -519,7 +520,7 @@ the record.
 | cpp-httplib | 0.40.0 | MIT | `SkyrimPlatformImpl.dll` |
 | directxmath | 2026-03-12 | MIT | `SkyrimPlatformImpl.dll` |
 | directxtk | 2026-03-31 | MIT | `SkyrimPlatformImpl.dll` |
-| fmt | 11.2.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
+| fmt | 11.2.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
 | frida-gum | 16.0.19 | BSD-3-Clause AND LGPL-2.0-or-later AND LGPL-2.0-or-later WITH WxWindows-exception-3.1 AND LGPL-2.1-or-later AND MIT AND NCSA | `SkyrimPlatformImpl.dll` |
 | makeid | 1.0.3 | not declared; its text is in `makeid.txt` | `SkyrimPlatformImpl.dll` |
 | mhook | 2.5.1 | not declared; its text is in `mhook.txt` | `SkyrimPlatformImpl.dll` |
@@ -533,8 +534,9 @@ the record.
 | simdjson | 4.6.0 | (Apache-2.0 OR MIT) | `MpClientPlugin.dll` |
 | simpleini | 4.25 | MIT | `SkyrimPlatformImpl.dll` |
 | slikenet | 2021-06-07 | not declared; its text is in `slikenet.txt` | `MpClientPlugin.dll` |
-| spdlog | 1.17.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
+| spdlog | 1.17.0 | MIT | `MpClientPlugin.dll`, `SkyrimPlatform.dll`, `SkyrimPlatformImpl.dll` |
 | zlib | 1.3.1 | Zlib | `SkyrimPlatformImpl.dll` |
+<!-- /engine-pin:ports -->
 
 A port that declares no licence still has its text, and the text is what
 goes out: cef-prebuilt's is the Chromium Embedded Framework's BSD licence,
@@ -566,9 +568,11 @@ Nothing under `misc\tests` goes into a file anybody receives, and nor do
 the fork's build scripts under `misc\thornswood`. Since #3099 the fork's
 build measures it: `records\client-licences.json`, read from each client
 file's program database, names antigo in none of them.
-`MpClientPlugin.dll` takes `server_guest_lib` for its
-inventory code only, and none of the messages in those two files is in the
-recorded `MpClientPlugin.dll`. Nor is any of antigo's own (`resolved context
+`MpClientPlugin.dll` links no server library: since fork #229 it takes the
+four data types its messages carry from `server_guest_types`, and
+`tests\test-third-party.js` holds the fork's `CMakeLists.txt` to that. None of
+the messages in the two `server_guest_lib` files is in the recorded
+`MpClientPlugin.dll`. Nor is any of antigo's own (`resolved context
 with`, `stringstream error!`), while the recorded `scam_native.node` has every
 one of them. So no file anybody receives carries antigo. The LGPL asks for its
 notice, its text and a way to relink only where a copy is handed to somebody,
@@ -618,12 +622,14 @@ texts. The Tilted text is the four Tilted sections of `THIRD_PARTY_LICENSES`
 as they stand, which is all the notice there is; the others are their own
 licence files, byte for byte.
 
+<!-- engine-pin:libraries -->
 | Library | Version | Licence, as its folder or package gives it | In |
 |---|---|---|---|
 | npm-eventemitter3-5.0.1 | 5.0.1 | MIT | `skymp5-client.js` |
 | papyrus-vm | the fork's | MIT | `SkyrimPlatformImpl.dll` |
 | tilted | the fork's | not declared; its text is in `tilted.txt` | `SkyrimPlatformCEF.exe.hidden`, `SkyrimPlatformImpl.dll` |
 | viet | the fork's | MIT | `MpClientPlugin.dll`, `SkyrimPlatformImpl.dll` |
+<!-- /engine-pin:libraries -->
 
 Measured on 27 October by fork #124's own Windows build (its head
 `08a110a8`, on `ac2193e5`): the program databases show code from
@@ -702,7 +708,7 @@ at the engine pin, with webpack, and holds what it built to
 `records\front-build.json`:
 <!-- engine-pin:front -->
 67 files, 8,676,550 bytes, from commit
-`09c76fbb`, the commit the client record names.
+`0729e955`, the commit the client record names.
 Its build.js is 2,445,110
 bytes, sha256
 `781bfbb02a2ccedd982092bbf770ffe1442df78098722344b04a8ca9357af7e4`, and every
@@ -1507,15 +1513,15 @@ rewrite takes it out (#3684).
 <!-- engine-pin:servers -->
 - The game server's native module, `scam_native.node`, recorded in
   `records\server-build.json`, is AGPL-3.0. That record and the client record
-  name `09c76fbbf4b9f4a0826ef58266ac9171672dbaf0` on the public fork. The
+  name `0729e95534210f4c1c349023474384243ac8b8f0` on the public fork. The
   server module and the six client files were built from that commit, which
   is upstream at `2849e676` with every change in
-  https://github.com/ThornswoodRP/skymp/compare/2849e676...09c76fbb. Each change
+  https://github.com/ThornswoodRP/skymp/compare/2849e676...0729e955. Each change
   is a merged pull request of the fork, and the pull request here that moved
   the pin lists the ones it brought in.
   The server module's SHA256
-  is `e433f6ecabdbe4fd35c8d76c44829630b6c73c5648cd1c71607d93c9af08ca73`, built
-  2026-11-27T03:25:04Z. This is the recorded next release, not a deployment
+  is `0e24e1f777845fd597a7776584d2f11e3501fbbf2525909c62d05b26d8043792`, built
+  2026-11-29T17:52:10Z. This is the recorded next release, not a deployment
   claim. Main remains on `0714e444047a994b1013dfe4cac187aef29ad65a` until this goes
   out.
   <!-- /engine-pin:servers -->
@@ -1552,7 +1558,7 @@ Corresponding Source is the fork at the commit each record names. The six
 client files and the game server module, at the one commit both records name:
 
 <!-- engine-pin:source -->
-https://github.com/ThornswoodRP/skymp/tree/09c76fbbf4b9f4a0826ef58266ac9171672dbaf0
+https://github.com/ThornswoodRP/skymp/tree/0729e95534210f4c1c349023474384243ac8b8f0
 
 For the engine Main runs until then:
 

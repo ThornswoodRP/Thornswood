@@ -260,6 +260,7 @@ try {
     }
 } catch { Stop-Record $_.Exception.Message }
 if ($cs.Remove.Count) { $params.Remove = [string[]]@($cs.Remove | ForEach-Object { [string]$_ }) }
+if ($cs.RemoveFile.Count) { $params.RemoveFile = [string[]]@($cs.RemoveFile | ForEach-Object { [string]$_ }) }
 if ($cs.Rule.Count) {
     $params.Rule = Join-Path $Work 'rule.json'
     [IO.File]::WriteAllText($params.Rule, (ConvertTo-Json -InputObject @($cs.Rule | ForEach-Object { [ordered]@{ name = $_.name; after = @($_.after) } }) -Depth 4), $utf8)
