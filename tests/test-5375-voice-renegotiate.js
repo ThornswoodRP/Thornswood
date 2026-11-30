@@ -427,6 +427,11 @@ function closePage(page) {
   for (const pc of page.pcs) pc.close();
 }
 const live = (page) => page.pcs.filter((pc) => !pc.closed);
+/* The other peers the rosters a page was sent have named. The welcome that
+   gives the page its own id can come before the roster that names anybody
+   else, so a part waits for this to name somebody. */
+const others = (page) => page.wire.filter((m) => m.t === 'peers').map((m) => (m.peers || []).map((p) => p.peer)).flat()
+  .filter((p) => typeof p === 'number' && p !== page.peer());
 /* What a page was sent from somebody, by kind of description. */
 const sdpFrom = (page, peer, type) => page.wire.filter((m) => m.t === 'sdp' && m.from === peer && m.sdp && m.sdp.type === type);
 
@@ -451,9 +456,9 @@ async function partOne() {
   yes('the launcher is in the room', await joined(L));
   const B = gamePage('Brynjolf', 5102);
   yes('the overlay is in the room, after the launcher', await until(() => B.peer() > 0, 10000));
-  const lp = B.wire.filter((m) => m.t === 'peers').map((m) => (m.peers || []).map((p) => p.peer)).flat().filter((p) => p !== B.peer());
-  const LP = lp.length ? Math.min.apply(null, lp) : 0;
-  yes('the launcher has the lower peer id, so it offers and the overlay answers', LP > 0 && LP < B.peer());
+  yes('the launcher has the lower peer id, so it offers and the overlay answers',
+      await until(() => others(B).length === 1 && others(B)[0] < B.peer(), 10000));
+  const LP = others(B)[0] || 0;
 
   const settled = (pc) => pc && pc.signalingState === 'stable' && pc.currentRemoteDescription && pc.currentLocalDescription;
   yes('the overlay took the launcher\'s offer and answered it, its microphone still shut',
@@ -496,11 +501,11 @@ async function partTwo() {
   I.holdSignals();
   I.mic();
   yes('the overlay is in the room, after the launcher', await until(() => I.peer() > 0, 10000));
+  yes('  and the launcher has the lower peer id', await until(() => others(I).length === 1 && others(I)[0] < I.peer(), 10000));
+  const LP = others(I)[0] || 0;
   yes('its microphone is open from the start, so it offers too',
       await until(() => live(I).length === 1 && live(I)[0].signalingState === 'have-local-offer', 8000));
   const pc = live(I)[0];
-  const LP = Math.min.apply(null, I.wire.filter((m) => m.t === 'peers').map((m) => (m.peers || []).map((p) => p.peer)).flat()
-    .filter((p) => p !== I.peer()).concat([Infinity]));
   // Both offers are out. The launcher's waits here until the overlay reads
   // it. The overlay's own reaches the launcher before anything else the
   // overlay sends it, its answer included: one socket, in order.

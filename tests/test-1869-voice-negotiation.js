@@ -1137,8 +1137,8 @@ function partSeven() {
   const open = /Open\(peer, [^;\n]*, myPeer < peer\);/.test(SESSION_SRC);
   const build = /(?:^|\n)\s*if \(!rec\.Initiator\) return;\s*\n\s*try\s*\{\s*string sdp = pc\.Description\(\);\s*SendSdp\(id, "offer", sdp\);/.test(SESSION_SRC);
   yes('the launcher: the lower peer id offers, and only it', open && build && (SESSION_SRC.match(/SendSdp\([^;]*"offer"/g) || []).length === 1);
-  yes('and it never gives way to an offer that crosses its own, the impolite side',
-      /if \(type == "offer"\)\s*\{[^}]*?if \(rec\.Initiator\) return;/.test(SESSION_SRC));
+  yes('and it ignores an offer only while its own waits for an answer, the impolite side (#5375)',
+      /if \(type == "offer"\)\s*\{\s*if \(rec\.Initiator\)\s*\{[^}]*?if \(rec\.Pc\.RemoteUfrag\.Length == 0\) return;/.test(SESSION_SRC));
   yes('and it turns away signalling only from a peer it does not hold, as the roster comes first',
       /int from = \(int\)Num\(m, "from"\);\s*if \(!conns\.TryGetValue\(from, out rec\)\) return;/.test(SESSION_SRC) &&
       /if \(!conns\.TryGetValue\(\(int\)Num\(m, "from"\), out rec\)\) return;/.test(SESSION_SRC));
