@@ -179,13 +179,13 @@ namespace Thornswood.Tests
             return f.GetValue(w);
         }
 
-        /// <summary>The window as it is once Install is pressed: the log, the bar and the status line.</summary>
+        /// <summary>The window as it is once Install is pressed: its own ShowInstalling (#4754), then the log, the bar and the status line written to.</summary>
         static void Installing(Window w)
         {
-            ((Control)Field(w, "rootBox")).IsVisible = false;
-            ((Control)Field(w, "ownBox")).IsVisible = false;
+            MethodInfo show = winType.GetMethod("ShowInstalling", Any, null, Type.EmptyTypes, null);
+            if (show == null) throw new InvalidOperationException("InstallWindow has no ShowInstalling");
+            show.Invoke(w, null);
             var log = (TextBox)Field(w, "txtLog");
-            log.IsVisible = true;
             log.Text = string.Join("\n", Enumerable.Range(1, 40).Select(i =>
                 "Copying Data\\Thornswood-Content.esp, line " + i + " of what the install says, long enough to wrap at a large text size"));
             var bar = (ProgressBar)Field(w, "bar");
