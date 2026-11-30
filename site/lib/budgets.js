@@ -25,7 +25,7 @@
 */
 
 const TABLE_ROWS = 4096;
-const READ_WINDOW = 60000, READ_CAP = 120;
+const PUBLIC_API_WINDOW = 60000, PUBLIC_API_CAP = 120;
 const UPLOAD_WINDOW = 3600000, UPLOAD_FILES = 40, UPLOAD_AT_ONCE = 2;
 const UPLOAD_BYTES = 500 * 1048576;
 
@@ -57,11 +57,11 @@ function waitFor(row, window, now) {
 
 // (keys, now) -> 0 to read now, or the seconds to wait.
 function readBudget(slots = TABLE_ROWS) {
-  const rowFor = senderRows(READ_WINDOW, (start) => ({ start, count: 0 }), slots);
+  const rowFor = senderRows(PUBLIC_API_WINDOW, (start) => ({ start, count: 0 }), slots);
   return (keys, now) => {
     const row = rowFor(keys, now);
     if (!row) return 1;
-    if (row.count >= READ_CAP) return waitFor(row, READ_WINDOW, now);
+    if (row.count >= PUBLIC_API_CAP) return waitFor(row, PUBLIC_API_WINDOW, now);
     row.count++;
     return 0;
   };
