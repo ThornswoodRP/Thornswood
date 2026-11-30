@@ -274,7 +274,7 @@ function at(p, door) { W.touched(p.a, door); }
 function claim(p, door) { at(p, door); return W.claim(p.a, p.pid, to); }
 function lock(p, door) { at(p, door); W.setLock(p.a, p.pid, to, true); }
 function holder(b) { const c = W.claims()[b]; return c ? c.by : 0; }
-function shutTo(p, door) { return W.shutFor(p.a, p.pid).shut.indexOf(idOf(door)) !== -1; }
+function shutTo(p, door) { return W.shutFor(p.a, p.pid).shut.indexOf(door) !== -1; }
 
 yes('B0 a street door into each of two Halls of the Dead: ' + W_DOOR + ', ' + M_DOOR, !!W_DOOR && !!M_DOOR);
 if (!W_DOOR || !M_DOOR) { done(); } else {

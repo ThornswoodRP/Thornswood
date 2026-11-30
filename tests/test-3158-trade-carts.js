@@ -211,7 +211,8 @@ try {
           return v === undefined ? undefined : JSON.parse(JSON.stringify(v));
         },
         set: function (id, k, v) { put(id, k, v); },
-        getDescFromId: function (id) { return id === CRATE.whiterun ? '1a001:Skyrim.esm' : id === CRATE.riften ? '1a002:Skyrim.esm' : id === CRATE.other ? '1b009:Skyrim.esm' : (Number(id) >>> 0).toString(16) + ':pack-first'; },
+        getDescFromId: function (id) { return id === CRATE.whiterun ? '1a001:Skyrim.esm' : id === CRATE.riften ? '1a002:Skyrim.esm' : id === CRATE.other ? '1b009:Skyrim.esm' : (id >>> 0) >= 0xff000000 ? ((id >>> 0) - 0xff000000).toString(16) : (id >>> 0).toString(16) + ':Skyrim.esm'; },
+        getIdFromDesc: function (d) { const p = String(d).split(':'); return p.length > 1 ? parseInt(p[0], 16) : (0xff000000 + parseInt(p[0], 16)) >>> 0; },
         makeProperty: function () { }
       }
     };
@@ -244,7 +245,7 @@ try {
     const back = process.cwd();
     process.chdir(dir);
     try {
-      vm.runInContext(require('./fixtures/ordinary-quest-items') + shipsSrc + cartsSrc, box, { filename: 'gamemode.js (trade ships and carts)' });
+      vm.runInContext(require('./fixtures/ordinary-quest-items') + require('./fixtures/form-desc-helpers') + shipsSrc + cartsSrc, box, { filename: 'gamemode.js (trade ships and carts)' });
     } finally { process.chdir(back); }
     const tc = box.__thornswoodTradeCarts;
     return {
@@ -287,9 +288,9 @@ try {
       w.view(ACT.a).open === true && w.view(ACT.a).mode === 'stop' && w.view(ACT.a).stop.key === 'whiterun' && w.view(ACT.a).word === '/cart');
   yes('W2 any other container goes on as a container', w.press(ACT.a, CRATE.other, 'container') === false);
   const before = JSON.stringify(w.pack(ACT.a));
-  w.say(ACT.a, '/cart load cart-1 f 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('f:Skyrim.esm') + ' 0 10 ' + ACT.b.toString(16));
   yes('W3 coin is refused before the pack is touched (' + w.view(ACT.a).note + ')', /Coin is not cargo/.test(w.view(ACT.a).note) && JSON.stringify(w.pack(ACT.a)) === before);
-  w.say(ACT.a, '/cart load cart-1 5ace4 0 10 ' + ACT.b.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('5ace4:Skyrim.esm') + ' 0 10 ' + ACT.b.toString(16));
   const line1 = w.disk().cargo.holds['cart-1'].lines['1'];
   const loadBook = JSON.parse(fs.readFileSync(path.join(d1, 'private', 'cargo-pack-debits.json'), 'utf8'));
   // The load lands once the pack is saved (#5908): the debit's marker is its receipt, and the debit is crossed off.
@@ -369,7 +370,7 @@ try {
   // A cart whose driver is gone, brought in by staff.
   w.at(ACT.a, [50010, 0, 0]);
   w.press(ACT.a, CRATE.riften);
-  w.say(ACT.a, '/cart load cart-1 34cdf 0 2 ' + ACT.a.toString(16));
+  w.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent('34cdf:Skyrim.esm') + ' 0 2 ' + ACT.a.toString(16));
   w.say(ACT.a, '/cart drive cart-1 whiterun');
   const salt = Object.values(w.disk().cargo.holds['cart-1'].lines).filter(function (l) { return l.entry.baseId === SALT; })[0];
   yes('W26 every field of a stack goes on the cart with it', !!salt && salt.entry.health === 1.2 &&
@@ -408,7 +409,7 @@ try {
     const dir = server(name, text), held = {};
     const c = start(dir, { held: held });
     c.press(ACT.a, CRATE.whiterun);
-    c.say(ACT.a, '/cart load cart-1 5ace4 0 10 ' + ACT.b.toString(16));
+    c.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm 0 10 ' + ACT.b.toString(16));
     return { dir: dir, held: held, c: c };
   }
   {

@@ -113,9 +113,9 @@ yes('A1 and the stop\'s panel opens, with the cart and its 24 lines (' + JSON.st
     JSON.stringify(v).indexOf('cart-1') >= 0 && /"max":24/.test(JSON.stringify(v)));
 
 // ----------------------------------------------------- B. load and drive --
-v = cart(BRYNJA, 'load cart-1 f 0 10 ' + hex(ONUND));
+v = cart(BRYNJA, 'load cart-1 ' + encodeURIComponent(w.descOf(0xf)) + ' 0 10 ' + hex(ONUND));
 yes('B1 coin is refused as cargo, and nothing leaves the pack (' + v.note + ')', /Coin is not cargo/.test(v.note) && w.count(BRYNJA, GOLD) === 100);
-v = cart(BRYNJA, 'load cart-1 5ace4 0 10 ' + hex(ONUND));
+v = cart(BRYNJA, 'load cart-1 ' + encodeURIComponent(w.descOf(0x5ace4)) + ' 0 10 ' + hex(ONUND));
 const line1 = cart1().lines['1'];
 yes('B2 she loads 10 iron for Onund: out of her pack and on the cart (' + v.note + ')',
     w.count(BRYNJA, IRON) === 30 && !!line1 && line1.aboard === 10 && line1.for.profile === 1001 && line1.by.profile === 1000);

@@ -107,7 +107,7 @@
 # per-address limits and the sign-in log would see a handful of Cloudflare
 # addresses for everybody. A caller from outside the list is its own address
 # whatever headers it sends. The list is scripts\deploy\cloudflare-ranges.txt,
-# kept equal to this line by tests\test-2995-cloudflare-front.ps1.
+# kept equal to this line by scripts\tests\test-2995-cloudflare-front.ps1.
 #
 # THE TUNNEL COMES IN ON LOOPBACK (#5334). Once thornswood.net is on the
 # Cloudflare Tunnel (scripts\deploy\Install-Tunnel.ps1), Cloudflare's

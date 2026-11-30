@@ -163,10 +163,12 @@ Stock controls and merchant quests are still being implemented and verified.
 No bounty for anything (#502): Patrick, 12 October, "the whole bounty
 system should be removed in its entirety". The bounty was Skyrim's own
 crime system in each person's game, and nothing of ours added one. Once a
-game is loaded, the front plugin sets all six ignore flags (murder, assault,
-stealing, trespass, pickpocket, werewolf) on every faction that tracks
-crime, 83 of them, so a crime of any kind against a member, or against
-something the faction owns, is not a crime against it. The list is read out
+game is loaded, the front plugin sets seven flags on every faction that
+tracks crime, 83 of them: the six that ignore a crime against somebody of
+another crime faction (murder, assault, stealing, trespass, pickpocket,
+werewolf) and the one that reports no crime against the faction's own
+members. The six alone still let a theft from a hold's own people, such as
+picking up your own clothes in Belethor's, be charged (#6718). The list is read out
 of the load order by `scripts\dev\Build-CrimeTable.py` into
 `game\data\crime-factions.json`, which also lists every script that adds a
 bounty or sends somebody to jail by itself (guard dialogue, quest stages)

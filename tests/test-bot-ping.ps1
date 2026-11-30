@@ -90,7 +90,7 @@ function ssh {
     [void]$ScCalls.Add([pscustomobject]@{ Tool = 'ssh'; Args = $a; Sent = '' })
     # The box's C:/Windows/Temp is the scratch folder here, quoted for cmd.exe.
     $line = [regex]::Replace($a[-1], 'C:/Windows/Temp/(\S+)', { param($m) '"' + $ScFar + '\' + $m.Groups[1].Value + '"' })
-    $m = [regex]::Match($line, '-EncodedCommand (\S+)$')
+    $m = [regex]::Match($line, '-EncodedCommand (\S+)')
     if ($m.Success) {
         # A long script's runner (Send-Script.ps1, #3059) takes its copy
         # from the scratch folder too, and sweeps that folder, not the
@@ -176,7 +176,7 @@ try {
     $all = AllSent
     Yes 'set: the address is in nothing handed to ssh or scp, plain or base64' (-not $all.Contains($key) -and -not $all.Contains($wire))
     $copied = @($ScCalls | Where-Object { $_.Tool -eq 'scp' })
-    Yes 'set: the script went by scp under Send-Script.ps1''s runner, and nothing else was copied up (#3059)' ($copied.Count -eq 1 -and $copied[0].Args[-1] -match ':C:/Windows/Temp/thornswood-remote-[0-9a-f]{32}\.ps1$' -and @($ScCalls | Where-Object { $_.Tool -eq 'ssh' -and $_.Args[-1] -match '^pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand \S+$' }).Count -eq 1)
+    Yes 'set: the script went by scp under Send-Script.ps1''s runner, and nothing else was copied up (#3059)' ($copied.Count -eq 1 -and $copied[0].Args[-1] -match ':C:/Windows/Temp/thornswood-remote-[0-9a-f]{32}\.ps1$' -and @($ScCalls | Where-Object { $_.Tool -eq 'ssh' -and $_.Args[-1] -match '^pwsh -NoProfile -ExecutionPolicy Bypass -EncodedCommand \S+ -OutputFormat Text$' }).Count -eq 1)
     Yes 'set: with host key checking on' (@($ScCalls | Where-Object { $_.Tool -eq 'ssh' -and ($_.Args -join ' ') -match 'StrictHostKeyChecking=yes' }).Count -ge 1)
     Yes 'set: nothing is left in the box''s temp folder' (@(Get-ChildItem -LiteralPath $farDir -File).Count -eq 0)
     Yes 'set: bot.env.json has no byte order mark' ([IO.File]::ReadAllBytes($envFile)[0] -eq 123)

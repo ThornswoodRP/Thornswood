@@ -114,7 +114,7 @@ for (const desc of [...inside, ...outside]) {
   w.look(a, desc);
   const line = w.refs.get(a).thornswoodDoorLine;
   yes(desc + ': an unclaimed gate offers Claim from this leaf', line && line.x === 'claim' && line.n === 'Riften Main Gate');
-  yes(desc + ': the line covers every reciprocal gate leaf', line && [...inside, ...outside].every(d => line.d.includes(w.idOf(d).toString(16))));
+  yes(desc + ': the line covers every reciprocal gate leaf', line && [...inside, ...outside].every(d => line.d.includes(d)));
   w.command(a, '/claim');
   yes(desc + ': the real claim route records the holder', w.property.holderOf(RIFT)?.by === 501);
   yes(desc + ': the claim hands over the named deed', w.refs.get(a).inventory.entries.some(e => String(e.name).includes('Riften Main Gate')));
@@ -128,8 +128,8 @@ for (const desc of [...inside, ...outside]) {
   const w = world(), [a, b] = w.players;
   w.look(a, outside[0]); w.command(a, '/claim'); w.command(a, '/lock');
   const locks = w.property.shutFor(b, 502);
-  yes('a locked claim still governs both existing outside leaves', outside.every(d => locks.shut.includes(w.idOf(d))));
-  yes('both inside leaves remain open for safe egress', inside.every(d => w.property.wayOut(d) && locks.open.includes(w.idOf(d)) && !locks.shut.includes(w.idOf(d))));
+  yes('a locked claim still governs both existing outside leaves', outside.every(d => locks.shut.includes(d)));
+  yes('both inside leaves remain open for safe egress', inside.every(d => w.property.wayOut(d) && locks.open.includes(d) && !locks.shut.includes(d)));
   yes('Whiterun keeps its existing shared property', w.property.buildingOf('1b1f1:Skyrim.esm') === WHITE && w.property.buildingOf('1b1f3:Skyrim.esm') === WHITE);
   yes('Whiterun keeps its inside egress leaf', w.property.wayOut('1b1f3:Skyrim.esm'));
 }

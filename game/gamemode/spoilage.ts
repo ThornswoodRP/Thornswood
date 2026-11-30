@@ -58,7 +58,8 @@
   day. Every day is a whole day of the place, never a share of one.
 
   COLD STORAGE. A chest in a snowy climate (Winterhold, the Pale, and the
-  high mountains, out of the season block) is cold: its days still turn,
+  high mountains, out of the season block; never in a worldspace with
+  coordinates of its own, #4319) is cold: its days still turn,
   so nothing is owed when the food leaves it, but none of them come off
   the food. And every chest anywhere is cold in the winter week of the
   season block's year: a day that turned in winter comes off nothing in a
@@ -523,7 +524,8 @@
       var rows = preservableIn(entries).map(function (i) {
         var e = entries[i];
         var left = leftOf(e);
-        return { base: e.baseId.toString(16), left: left < 0 ? lifeOf(e.baseId) : left,
+        // The item by its plugin, never the raw id, in what the view keeps (#6245).
+        return { base: descWord(e.baseId), left: left < 0 ? lifeOf(e.baseId) : left,
                  name: bareName(e), count: Number(e.count) || 0 };
       });
       rows.sort(function (a, b) { return a.left - b.left; });
@@ -598,7 +600,7 @@
 
     /*
       WHAT THE PANEL AND THE INVENTORY KEY SEND, as the words after
-      /preserve. Nothing, the key: draw the panel. 'salt <base in hex> <days
+      /preserve. Nothing, the key: draw the panel. 'salt <base word> <days
       left> <name>' or 'smoke ...', a row's button: preserve that stack, then
       draw the panel again. Answers the line to say, or '' for none.
     */
@@ -608,7 +610,7 @@
       var how = String(words[0] || '').toLowerCase();
       if (how === 'salt' || how === 'smoke') {
         line = preserve(actorId, how, {
-          baseId: parseInt(String(words[1] || ''), 16) || 0,
+          baseId: idOfWord(words[1]),
           left: Number(words[2]),
           name: words.slice(3).join(' ')
         }).line;
@@ -744,6 +746,9 @@
     try { outdoors = !!(typeof WORLDSPACES !== 'undefined' && WORLDSPACES && WORLDSPACES.has && WORLDSPACES.has(cell)); }
     catch (e) { outdoors = false; }
     var z = pos ? Number(typeof pos.length === 'number' ? pos[2] : pos.z) : 0;
+    // A worldspace with coordinates of its own has no mountains on the
+    // mainland's map, and its height is its own (#4319).
+    if (S.seasonHere && !S.seasonHere(containerId)) { return false; }
     return outdoors && S.high && z > S.high;
   }
 

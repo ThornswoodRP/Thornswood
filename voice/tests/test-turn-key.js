@@ -33,7 +33,6 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const net = require('net');
 const vm = require('vm');
 const crypto = require('crypto');
 
@@ -67,42 +66,30 @@ function yes(what, cond) {
 }
 function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
 
-/*
-  A port of this run's own (#1703). Builds run side by side on the VPS, and
-  with a fixed number one run's requests can be answered by another run's
-  service. The system names a port nothing holds, the service is started on
-  it, and nothing is asked of the port until this service has said it is
-  listening there.
-*/
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
+    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
                                                 ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
+    function end(err, got) {
       clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -127,20 +114,20 @@ async function run(env, files) {
   }
   const clean = {};
   for (const k of Object.keys(process.env)) { if (!/^THORNSWOOD_/i.test(k)) clean[k] = process.env[k]; }
-  const port = await freePort('0.0.0.0');
-  const BASE = 'http://127.0.0.1:' + port;
   const srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
-    env: Object.assign(clean, { THORNSWOOD_VOICE_PORT: String(port), THORNSWOOD_SITE: '' }, env)
+    env: Object.assign(clean, { THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_SITE: '' }, env)
   });
   const exited = new Promise((r) => srv.once('exit', r));
   let log = '';
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
 
-  const out = { up: false, port: port, ice: null, iceText: '', iceHeaders: {}, health: null, healthText: '', log: '', dir: dir };
+  const out = { up: false, port: 0, ice: null, iceText: '', iceHeaders: {}, health: null, healthText: '', log: '', dir: dir };
+  let BASE = '';
   try {
-    await listening(srv, port);
+    out.port = await listening(srv, 0);
+    BASE = 'http://127.0.0.1:' + out.port;
     out.up = (await fetch(BASE + '/health')).ok;
   } catch (e) { console.log('      ' + e.message); }
   if (out.up) {

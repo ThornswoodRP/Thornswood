@@ -943,6 +943,7 @@ if (Test-Path -LiteralPath $rp) {
     }
     $stored = Get-ThornswoodStoredServerBuild -Record $recordPath -Target "$User@$Vps" -SshArgs $ssh
     if (-not $stored.Answered) { throw ('the box did not say what its store keeps: ' + ((@($stored.Said | Where-Object { $_ }) | Select-Object -Last 3) -join ' | ') + '. Nothing was sent and the server was not touched.') }
+    if ($stored.Unreadable) { throw ('the store on the box cannot say which server build it keeps for this record, so the box would refuse it after everything was sent: ' + $stored.Unreadable + '. Nothing was sent and the server was not touched.') }
     if ($stored.Many) { throw 'the store on the box keeps more than one server build for this record, and one record makes one zip, so the store is not what its records say. Look at C:\Thornswood-Deploys\server. Nothing was sent and the server was not touched.' }
     if (-not $stored.Name) {
       throw ('the store on the box keeps no server build of ' + $stored.Commit.Substring(0, 8) + ' with the record this commit holds' +

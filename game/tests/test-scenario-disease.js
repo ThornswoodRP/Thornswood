@@ -60,7 +60,18 @@ const boots = (RECIPES.recipes || {})[BOOTS_R];
 yes('P0 the server\'s recipe table has Leather Boots, at the forge', !!boots && boots.bench === '88105:Skyrim.esm');
 if (!boots) { t.done(); }
 
-const w = standIn.world({ name: 'disease', settings: { thornswoodDevs: [1006] } });
+const w = standIn.world({ name: 'disease', settings: { thornswoodDevs: [1006] }, tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
+// The server measures the fire (#4722, #4940): one flame at 20000, 0, 0 in the city (CITY, below),
+// far from everybody, and fireAt walks somebody to it, that far from it, or
+// back home with null, and says the client's /place as they arrive.
+const FIRE_AT = [20000, 0, 0];
+function fireAt(who, away) {
+  if (!fireAt.home) { fireAt.home = {}; }
+  if (!fireAt.home[who]) { fireAt.home[who] = w.row(who).pos.slice(); }
+  w.moveTo(who, CITY, away === null ? fireAt.home[who] : [FIRE_AT[0] + away, FIRE_AT[1], FIRE_AT[2]]);
+  w.say(who, '/place indoors - 0 1 0 -');
+}
+
 const CITY = '1691d:Skyrim.esm';                     // Windhelm
 const TEMPLE = { desc: '16785:Skyrim.esm', pos: [-1, -1510, 149.8] };   // the Temple of Talos, a temple the wake uses
 const RAW = '10211a:Skyrim.esm';                     // Mammoth Snout, raw meat by the food groups
@@ -68,10 +79,11 @@ const TART = '1a011:Thornswood-Content.esp';         // Midyear Jazbay Tart, a f
 const CURE = 'ae723:Skyrim.esm';                     // Cure Disease, the potion
 const EMPTY = 'f2012:Skyrim.esm';                    // an empty wine bottle
 const FULL = '13f598:WindhelmSSE.esp';               // a bottle of water
+const RIVER = '18040:Thornswood-Content.esp';        // a bottle of river water, unboiled (#4790)
 const RIVER_BUCKET = '18031:Thornswood-Content.esp'; // the water bucket on a river bank
 const TALOS = '100780:Skyrim.esm';                   // a shrine of Talos
 const FORGE_BASE = '1a2ad:Skyrim.esm';               // a forge
-[RAW, TART, CURE, FULL].forEach(function (d) { w.record(d, 'ALCH'); });
+[RAW, TART, CURE, FULL, RIVER].forEach(function (d) { w.record(d, 'ALCH'); });
 w.record(EMPTY, 'MISC');
 w.record(RIVER_BUCKET, 'ACTI');
 w.record(TALOS, 'ACTI');
@@ -163,15 +175,15 @@ w.moveTo(BRENNA, CITY, near(0));
 heardAt = w.heard(BRENNA).length;
 const b0 = w.activate(BUCKET, BRENNA);
 yes('B1 the water bucket by the river fills her empty bottle, with the word to boil it (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
-  b0.allowed && w.count(BRENNA, id(EMPTY)) === 0 && w.count(BRENNA, id(FULL)) === 5 &&
+  b0.allowed && w.count(BRENNA, id(EMPTY)) === 0 && w.count(BRENNA, id(RIVER)) === 1 && w.count(BRENNA, id(FULL)) === 4 &&
   w.heardSince(BRENNA, heardAt).indexOf('You fill a bottle from the water. Boil it before you drink it.') >= 0);
 heardAt = w.heard(BRENNA).length;
-eatAt(BRENNA, FULL, 0.14);
+eatAt(BRENNA, RIVER, 0.14);
 yes('B2 drunk unboiled it catches fouled water on a roll of 14%, under the river\'s 15% (' + w.heardSince(BRENNA, heardAt).join(' | ') + ', ' + ills(BRENNA).join() + ')',
   ills(BRENNA).join() === 'food,fouled' && w.heardSince(BRENNA, heardAt).some(function (l) { return /tastes of where it came from/.test(l); }));
 w.activate(BUCKET, CORVIN);
-eatAt(CORVIN, FULL, 0.13);
-yes('B3 Corvin, with his Toughness, does not catch it on 13% (' + ills(CORVIN).join() + ')', ills(CORVIN).join() === 'food' && w.count(CORVIN, id(FULL)) === 0);
+eatAt(CORVIN, RIVER, 0.13);
+yes('B3 Corvin, with his Toughness, does not catch it on 13% (' + ills(CORVIN).join() + ')', ills(CORVIN).join() === 'food' && w.count(CORVIN, id(RIVER)) === 0);
 
 // ----------------------------------------------------------- C. caught, ill --
 const food = ill(BRENNA, 'food'), fouled = ill(BRENNA, 'fouled');
@@ -263,7 +275,7 @@ yes('G3 it shows after 10 minutes, and she is told (' + w.heardSince(ALDIS, hear
   w.heardSince(ALDIS, heardAt).indexOf('A chill has settled in. A fire, a bed or getting warm again will shake it.') >= 0 &&
   shown(ALDIS).join() === 'Chilled');
 heardAt = w.heard(ALDIS).length;
-w.say(ALDIS, '/place indoors - 0 1 0 50');
+fireAt(ALDIS, 50);
 w.run(15000);
 yes('G4 a fire shakes it off (' + w.heardSince(ALDIS, heardAt).join(' | ') + ', ' + JSON.stringify(ills(ALDIS)) + ')',
   w.heardSince(ALDIS, heardAt).indexOf('The fire shakes the chill off.') >= 0 && ills(ALDIS).length === 0);

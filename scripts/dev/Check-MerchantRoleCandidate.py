@@ -107,6 +107,39 @@ def candidate_check(current, manifest, commit, retained_code):
     print('PASS role candidate derived in scratch from verified retained evidence')
 
 
+def pr_sources(roles, manifest, commit):
+    """Derive the tables from this commit's own copy of each role input it changed.
+
+    The content lay writes the retained build's copy of every input over this
+    checkout, the tracked cut list (game/data/cut-items.json) too, so the
+    exact check reads the build's inputs, not this change's. #7541 passed it
+    that way and then broke every content build: its cut list made Gold Ore
+    an excluded item that a public smelt still asks for. The rest of the
+    inputs and the records are the retained build's, held to its digests.
+    """
+    changed = [rel for rel in git('diff', '--name-only', commit, 'HEAD', '--', *roles.INPUTS)
+               .decode('utf-8').split() if rel]
+    if not changed:
+        return []
+    catalogue = json.loads(held_digest(ROOT, manifest, CATALOGUE))
+    data = []
+    for rel in roles.INPUTS:
+        if rel in changed:
+            raw = git('show', 'HEAD:' + rel)
+        elif rel in manifest['files']:
+            raw = held_digest(ROOT, manifest, rel)
+        else:
+            raw = (ROOT / rel).read_bytes()
+        data.append(json.loads(raw.decode('utf-8')))
+    try:
+        roles.derive(*data, copy.deepcopy(catalogue['records']))
+    except ValueError as error:
+        raise ValueError('This change to ' + ', '.join(changed) +
+                         ' breaks the merchant role tables the content build makes: ' + str(error)) from None
+    print('PASS the role tables derive from this commit\'s ' + ', '.join(changed))
+    return changed
+
+
 def check(allow_candidate):
     assert_unchanged('HEAD', (BUILDER,))
     roles = module_at(ROOT / BUILDER, 'candidate_roles')
@@ -117,6 +150,7 @@ def check(allow_candidate):
         if manifest['server'] != 'dev' or not isinstance(commit, str) or not re.fullmatch(r'[0-9a-f]{40}', commit):
             raise ValueError('Expected a verified retained Dev content build')
         git('merge-base', '--is-ancestor', commit, 'HEAD')
+        pr_sources(roles, manifest, commit)
         original_code = git('show', commit + ':' + BUILDER)
         if original_code != git('show', 'HEAD:' + BUILDER):
             held_digest(ROOT, manifest, CATALOGUE)

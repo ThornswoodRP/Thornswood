@@ -2,7 +2,7 @@
 
 What Thornswood keeps about you, why, and how to have it deleted.
 
-Last changed: 29 November 2026.
+Last changed: 30 November 2026.
 
 Thornswood is a free fan project run by a small team in their own time. It is
 not a company. This page is written plainly rather than legally, and it is
@@ -31,6 +31,12 @@ support tickets.
 this is how the server knows who you are and whether you are allowed in. It is
 the only identity Thornswood has: there are no passwords here and no email
 addresses.
+
+**Your name on the credits page, if you support the Patreon.** Every Patreon
+tier puts your name on the public [credits page](/credits), the name the
+Discord shows for you there, under your tier. It is read from your tier's
+role each time the page is served and is not kept anywhere else, so it goes
+when the role does.
 
 **Your application.** Applying in the Discord keeps what you wrote in a
 private ticket only you and staff can read, and on the site for staff. Your
@@ -367,7 +373,12 @@ it leaves your PC except as this page says above.
 - **Your Discord sign-in**, so you are not asked to sign in every time. The
   sign-in itself is locked so only your Windows account can read it, and your
   Discord name and picture are kept beside it in plain files, for the Discord
-  card at the top of the launcher. They are kept until you uninstall.
+  card at the top of the launcher. With them are the site's last two answers
+  about that account: whether it may join, and whether it is staff. They are
+  kept until you sign out or until you uninstall. **Sign out**, under your
+  Discord name on the launcher's Discord card, deletes all of them from this
+  PC; close the game first. It changes nothing the site keeps about your
+  account (above).
 - **The launcher's record of what it installed**, kept until you uninstall.
 
 Your characters and settings are not among them: the site keeps them with
@@ -394,7 +405,8 @@ correct it. Use a private ticket for account details rather than a public
 Discord message. Do not send a government identity document.
 
 A request covers what Thornswood keeps, not your PC: what the launcher keeps
-there is yours, and uninstalling removes it (above).
+there is yours. Sign out on the launcher removes your Discord sign-in, name
+and picture from it, and uninstalling removes all of it (above).
 
 What deletion means here: your Discord link, which PCs your account played
 from, your session records and the logs your launcher sent with them, your chat, your character, your list of

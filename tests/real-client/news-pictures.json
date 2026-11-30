@@ -1,0 +1,510 @@
+{
+  "about": "Pictures for the wipe news on Dev (29 Nov), for #5197's run: the Diagnostics page after a Scan (scanShot), a Whiterun shop door that showed locked at level 50, a forge's recipes with the charcoal and Tool Handle they need, and a notice board's panel. The steps up to the world are dev-release.json's.",
+  "scanShot": true,
+  "steps": [
+    {
+      "do": "page",
+      "why": "the choice page is up and ours",
+      "js": "!!window.thornswoodSelect && !!document.getElementById('ts-select')",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "choice-page"
+    },
+    {
+      "do": "page",
+      "why": "past the scroll the way a person goes: the sealed scroll, then Continue",
+      "timeout": 60000,
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(!i||getComputedStyle(i).display==='none')return 'no scroll';var o=i.querySelector('.open');if(o&&Number(getComputedStyle(o).opacity)>0.9){i.querySelector('.go').click();return 'continued';}var c=i.querySelector('.closed');if(c)c.click();return '';})()"
+    },
+    {
+      "do": "page",
+      "why": "the slots are drawn",
+      "js": "(function(){var i=document.querySelector('#ts-select .intro');if(i&&getComputedStyle(i).display!=='none')return '';return document.querySelectorAll('#ts-select .list > *').length;})()",
+      "timeout": 30000
+    },
+    {
+      "do": "shot",
+      "name": "slots"
+    },
+    {
+      "do": "page",
+      "why": "Play the run's own character, the slot named Adventurer that the run made (26 Nov, 8:48 AM), never the last played: at 2:08 PM on 26 Nov the run joined as Pattie, Patrick's own dev character, because the page picks the last played slot. When Adventurer is gone (forgotten at the menu at 5:59 PM on 26 Nov, so the run of 27 Nov, 12:18 PM stopped here), the run makes it again in the first empty slot, the name box holding Adventurer as it did on 26 Nov; with no slot empty it plays a character made with the name box's default name, Adventurer and a number, as Patrick allowed on Dev (29 Nov, 11:20 AM: \"it's dev, as of right now you delete any chacrther and use any existing chacrther you like\"), and never Pattie or another named character; with none of those it fails and names the slots. Until the page says it is joining",
+      "timeout": 120000,
+      "js": "(function(){var t=document.querySelector('#ts-select .status');var w=t?t.textContent:'';if(/seat|Joining|creation hall|loading|line/i.test(w))return w;var cs=document.querySelectorAll('#ts-select .slot');var names=[];for(var i=0;i<cs.length;i++){var n=cs[i].querySelector('.name');if(n&&n.textContent==='Adventurer'){cs[i].onclick();return '';}if(n)names.push(n.textContent);}for(var j=0;j<cs.length;j++){if(cs[j].classList.contains('empty')){cs[j].onclick();return '';}}for(var k=0;k<cs.length;k++){var m=cs[k].querySelector('.name');if(m&&/^Adventurer\\d+$/.test(m.textContent)&&!cs[k].classList.contains('dead')&&!cs[k].classList.contains('barred')&&!cs[k].classList.contains('gone')){cs[k].onclick();return '';}}return '!no slot holds the run\\'s own character, Adventurer, none is empty to make it in, and none holds a character made with the name box\\'s default: '+names.join(', ');})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": true,
+      "timeout": 90000,
+      "skip": 10,
+      "why": "a character this server has not got is made first: the race menu opens in the hall. A character it has goes straight to the world, and the race menu steps are skipped"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 3000,
+      "why": "the menu's camera swings round to the character's face while the menu is open and the game paused (#6979); a shot a second after it opens caught the hall door"
+    },
+    {
+      "do": "shot",
+      "name": "race-menu"
+    },
+    {
+      "do": "key",
+      "code": 19,
+      "why": "R, the race menu's Done"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": true,
+      "timeout": 5000,
+      "skip": 2,
+      "why": "the question whether the face is done, when there is one"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter takes the box's first answer"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "MessageBoxMenu",
+      "open": false,
+      "timeout": 5000,
+      "why": "the question is answered"
+    },
+    {
+      "do": "page",
+      "why": "a second and a half for the name box, which is inside the race menu and says no menu of its own",
+      "timeout": 15000,
+      "js": "(function(){var k='__ts5197name';window[k]=window[k]||Date.now();return Date.now()-window[k]>1500;})()"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter accepts the name the box holds"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "RaceSex Menu",
+      "open": false,
+      "timeout": 20000,
+      "why": "the face is done"
+    },
+    {
+      "do": "page",
+      "why": "after the face the server moves the character on to choosing and opens the K panel; until its answer comes the panel still holds the face step's view, which says not creating, so the step after this one cannot yet tell a new character from a placed one (26 Nov, 1:44 PM: it read placed 21 ms after the race menu closed and the K panel opened after)",
+      "timeout": 30000,
+      "js": "(function(){var k=window.thornswoodSkills;return !!(k&&k.isCreating&&k.isCreating()===true);})()"
+    },
+    {
+      "do": "page",
+      "why": "a character still in the hall, new or made in an earlier run, takes Starting Location, Whiterun, Review, Confirm on the K panel as a person does; one the server has placed already skips the shot and the trip to town",
+      "skip": 2,
+      "skipIf": "placed",
+      "timeout": 120000,
+      "js": "(function(){if(window.__ts5197home)return window.__ts5197home;var k=window.thornswoodSkills;if(!k||!k.isCreating)return '';var made=k.isCreating();if(made===null)return '';if(!made)return 'placed';var r=document.getElementById('ts-skills');if(!r||r.className==='gone')return '';var nav=[].slice.call(r.querySelectorAll('.nav .navrow'));function row(k){for(var i=0;i<nav.length;i++){var e=nav[i].querySelector('.k');if(e&&e.textContent===k)return nav[i];}return null;}var home=row('Starting Location'),review=row('Review');if(!home||!review)return '';var hv=home.querySelector('.v');if(hv&&/\\bneed\\b/.test(hv.className)){if(!/\\bon\\b/.test(home.className)){home.click();return '';}var cards=[].slice.call(r.querySelectorAll('.body .card'));var pick=null;for(var j=0;j<cards.length;j++){var n=cards[j].querySelector('.name');if(n&&/^Whiterun/.test(n.textContent)){pick=cards[j];break;}}if(!pick)pick=cards[0];if(pick)pick.click();return '';}if(!/\\bon\\b/.test(review.className)){review.click();return '';}var c=r.querySelector('[data-act=\"confirm\"]');if(c&&!/\\boff\\b/.test(c.className)){c.click();window.__ts5197home='confirmed '+(hv?hv.textContent:'');return window.__ts5197home;}return '';})()"
+    },
+    {
+      "do": "shot",
+      "name": "home-chosen"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 60000,
+      "why": "off to the town"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "why": "in the world, no loading screen",
+      "timeout": 300000
+    },
+    {
+      "do": "shot",
+      "name": "in-world"
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "why": "Escape, only if a step before this task left one of the game's menus open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "InventoryMenu",
+        "TweenMenu",
+        "FavoritesMenu",
+        "Journal Menu",
+        "Sleep/Wait Menu",
+        "MessageBoxMenu",
+        "MapMenu",
+        "StatsMenu",
+        "MagicMenu",
+        "ContainerMenu",
+        "Book Menu",
+        "Dialogue Menu",
+        "Console"
+      ],
+      "timeout": 10000
+    },
+    {
+      "do": "page",
+      "js": "(function(){var J=window.thornswoodJournal;if(J&&J.isOpen()){J.close();}return J&&J.isOpen()?'':'shut';})()",
+      "timeout": 5000,
+      "why": "and our journal shut, if a step before left it open"
+    },
+    {
+      "do": "page",
+      "timeout": 30000,
+      "why": "to Arnleif and Sons in Whiterun, one of the doors that showed locked at level 50 until the locks fix (#7515)",
+      "js": "(function(){if(window.__tsNewsDoorTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp arnleif',{quiet:true});window.__tsNewsDoorTp=1;return 'sent';})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 20000,
+      "skip": 1,
+      "why": "the trip; a trip in the same worldspace has no loading screen, and then the world wait is passed over"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000
+    },
+    {
+      "do": "wait",
+      "for": "cell",
+      "name": "Arnleif",
+      "in": false,
+      "timeout": 3000,
+      "skip": 5,
+      "why": "/tp prefers a building's street door; if it put the character inside, the door's five steps are passed over"
+    },
+    {
+      "do": "face",
+      "what": "door",
+      "why": "the shop's street door, the nearest one to where /tp put the character"
+    },
+    {
+      "do": "shot",
+      "name": "news-door-prompt",
+      "why": "the door's prompt says it opens, not that it is locked"
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E, through the door"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 30000
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000
+    },
+    {
+      "do": "wait",
+      "for": "cell",
+      "name": "Arnleif",
+      "timeout": 30000,
+      "why": "inside the shop"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2000,
+      "why": "the room drawn before the shot"
+    },
+    {
+      "do": "shot",
+      "name": "news-door-inside"
+    },
+    {
+      "do": "page",
+      "timeout": 30000,
+      "why": "an Edgewright at Novice (the forge asks for the profession), then to Warmaiden's in Whiterun, whose forge stands by its door",
+      "js": "(function(){if(window.__tsNewsForgeTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/setprofession smith edgewright',{quiet:true});n.say('/tp warmaiden',{quiet:true});window.__tsNewsForgeTp=1;return 'sent';})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 20000,
+      "skip": 1,
+      "why": "the trip; a trip in the same worldspace has no loading screen, and then the world wait is passed over"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000
+    },
+    {
+      "do": "wait",
+      "for": "cell",
+      "name": "Warmaiden",
+      "timeout": 3000,
+      "skip": 4,
+      "why": "the forge is outside: if /tp put the character inside, this passes and the way out is taken; outside, the wait runs out and the four steps of the way out are passed over (on 29 Nov an \"in\": false here took the character in through the door from the street, and no forge was inside)"
+    },
+    {
+      "do": "face",
+      "what": "door",
+      "why": "Warmaiden's own door, from inside"
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E, out of the door"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 30000
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000
+    },
+    {
+      "do": "face",
+      "what": "forge",
+      "why": "the nearest forge, the crosshair on it"
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E on the forge"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Crafting Menu",
+      "open": true,
+      "timeout": 15000,
+      "why": "the forge's recipes"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 2000
+    },
+    {
+      "do": "shot",
+      "name": "news-forge-menu"
+    },
+    {
+      "do": "key",
+      "code": 28,
+      "why": "Enter opens the first kind of recipe"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1000
+    },
+    {
+      "do": "shot",
+      "name": "news-forge-recipe-1",
+      "why": "the first recipe and what it needs; a war axe, battleaxe, warhammer or mace needs a Tool Handle as well as its charcoal (#6726)"
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "why": "S, the next recipe down"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1000
+    },
+    {
+      "do": "shot",
+      "name": "news-forge-recipe-2"
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "why": "S, the next recipe down"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1000
+    },
+    {
+      "do": "shot",
+      "name": "news-forge-recipe-3"
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "why": "S, the next recipe down"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1000
+    },
+    {
+      "do": "shot",
+      "name": "news-forge-recipe-4"
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "why": "S, the next recipe down"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1000
+    },
+    {
+      "do": "shot",
+      "name": "news-forge-recipe-5"
+    },
+    {
+      "do": "key",
+      "code": 31,
+      "why": "S, the next recipe down"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1000
+    },
+    {
+      "do": "shot",
+      "name": "news-forge-recipe-6"
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "why": "Escape, back out of the recipes"
+    },
+    {
+      "do": "key",
+      "code": 1,
+      "ifMenu": [
+        "Crafting Menu"
+      ],
+      "why": "and out of the forge, if it is still open"
+    },
+    {
+      "do": "wait",
+      "for": "shut",
+      "menus": [
+        "Crafting Menu"
+      ],
+      "timeout": 10000
+    },
+    {
+      "do": "page",
+      "timeout": 30000,
+      "why": "to Whiterun's start spot by the stables, near its notice board",
+      "js": "(function(){if(window.__tsNewsBoardTp){return 'sent';}var n=window.thornswoodNet;if(!n||!n.say){return '';}n.say('/tp whiterun',{quiet:true});window.__tsNewsBoardTp=1;return 'sent';})()"
+    },
+    {
+      "do": "wait",
+      "for": "menu",
+      "menu": "Loading Menu",
+      "open": true,
+      "timeout": 20000,
+      "skip": 1,
+      "why": "the trip; a trip in the same worldspace has no loading screen, and then the world wait is passed over"
+    },
+    {
+      "do": "wait",
+      "for": "world",
+      "timeout": 120000
+    },
+    {
+      "do": "face",
+      "what": "board",
+      "why": "the server's notice board for the hold, the nearest within 4000 units"
+    },
+    {
+      "do": "key",
+      "code": 18,
+      "why": "E on the board"
+    },
+    {
+      "do": "page",
+      "timeout": 15000,
+      "why": "the board's panel is open",
+      "js": "(function(){var b=window.thornswoodBoard;return !!(b&&b.isOpen&&b.isOpen());})()"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500
+    },
+    {
+      "do": "shot",
+      "name": "news-board-panel"
+    },
+    {
+      "do": "page",
+      "timeout": 10000,
+      "why": "Read on the first post, a wanted poster or a courier parcel when there is one, as a person clicks it",
+      "js": "(function(){if(window.__tsNewsBoardRead){return window.__tsNewsBoardRead;}var b=document.querySelector('[data-do=\"open\"]');if(!b){window.__tsNewsBoardRead='no post';return 'no post';}b.click();window.__tsNewsBoardRead='opened';return 'opened';})()"
+    },
+    {
+      "do": "wait",
+      "for": "time",
+      "ms": 1500
+    },
+    {
+      "do": "shot",
+      "name": "news-board-post"
+    },
+    {
+      "do": "page",
+      "timeout": 5000,
+      "why": "the panel shut",
+      "js": "(function(){var b=window.thornswoodBoard;if(b&&b.isOpen()){b.close();}return b&&b.isOpen()?'':'shut';})()"
+    },
+    {
+      "do": "end"
+    }
+  ]
+}

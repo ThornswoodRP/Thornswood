@@ -100,7 +100,6 @@ markers. Edit the source, run the builder, then `Build-Gamemode.js`.
 | `hair-dye.js` | `scripts\dev\Build-HairDyeGamemode.js`, with `data\hair-dyes.json` |
 | `trading-company.js` | `scripts\dev\Build-TradingCompanyGamemode.js`, with `data\trading-company.json` |
 | `form-id.js` | not part of the gamemode: the original of the form id helpers, which `tests\test-2870-form-id-shape.js` holds every copy to |
-| `merchant-roster-admission.js` | not part of the gamemode: only its harness, `game\tests\test-merchant-ledger-inspection.js`, requires it |
 | `quest-fishing-sources.js` | not part of the gamemode: only its harness, `game\tests\test-quest-fishing-sources.js`, requires it |
 
 ## The tables in `data`
@@ -138,6 +137,7 @@ holds the two to each other. The gamemode's own tables from that build go to
 | `cut-kept.json` | `scripts\dev\Write-CutItems.js` |
 | `merchant-traders.json` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `mine-buildings.json` | `scripts\dev\Measure-MineBuildings.py --out game\data\mine-buildings.json` |
+| `new-seams.json` | `scripts\dev\Measure-NewSeams.js --data <Data> --out game\data\new-seams.json` |
 | `NPC-SPAWNS.csv` | `scripts\dev\Build-NpcPopulation.py --write-runtime` |
 | `station-sites.json` | `scripts\dev\Build-StationSites.py` |
 

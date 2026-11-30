@@ -7,7 +7,7 @@ scripts, and the join card test that runs the art generator (#4551).
 
 Other harnesses check the retired scripts and their documentation.
 
-- `tests\test-hand-install-retired.ps1` and `tests\test-bodies-retired.ps1`
+- `tests\test-hand-install-retired.ps1` and `scripts\tests\test-bodies-retired.ps1`
   check the retired installers' refusals and table rows.
 - `tests\test-4740-mods-folder.ps1` checks the nine moved installers, and
   `tests\test-4811-dead-record-scripts.ps1` checks the two retired record scripts.

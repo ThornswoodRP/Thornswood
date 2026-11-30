@@ -118,6 +118,7 @@ LIVE = """
 69 Blades Leader
 68 Volkihar Clan Leader
 67 Playtester
+66 Sweetroll Thief
 66 Thalmor Boot-Licker
 65 Talos Worshiper
 64 Milk Drinker
@@ -329,8 +330,8 @@ def asked(g):
 
 # ---- N1 the old numbering -------------------------------------------------
 g = Guild(LIVE)
-yes('N1 the stand-in is the audit\'s server: 125 roles under the bot at 110, 17 of them at 1',
-    sum(1 for r in g.roles if 0 < r.position < 110) == 125
+yes('N1 the stand-in is the audit\'s server: 126 roles under the bot at 110, 17 of them at 1',
+    sum(1 for r in g.roles if 0 < r.position < 110) == 126
     and sum(1 for r in g.roles if r.position == 1) == 17)
 order = B.role_order(g, plan_of(g))
 old = dict((r, len(order) - i) for i, r in enumerate(order))

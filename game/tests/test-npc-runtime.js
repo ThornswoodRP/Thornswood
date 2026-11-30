@@ -77,6 +77,8 @@ const api = {
     return {nextCursor: cursor, total: 24, actorIds: [loads]};
   },
   getIdFromDesc(desc) { return desc.startsWith('1a66e:') ? 10 : 20; },
+  // A routine keeps its navmesh by plugin (#6245).
+  getDescFromId(id) { return id.toString(16) + ':Skyrim.esm'; },
   makeProperty() {},
   get(id, prop) {
     if (prop === 'locationalData') return plain(location);

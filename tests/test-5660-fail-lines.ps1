@@ -9,9 +9,11 @@
   so #5630 and #5701 waited on somebody opening the log.
   scripts\dev\Nightly-Harnesses.ps1, which every gate share and the nightly
   run through, now puts the harness's own FAIL lines into that annotation
-  (Get-FailSaid).
+  (Get-FailSaid). #5712: the bot harnesses' runner, Run-BotHarnesses.ps1,
+  did not, so Get-FailSaid is in scripts\dev\FailSaid.ps1, which both runners
+  dot-source.
 
-  A. Get-FailSaid, taken out of the script as it is written:
+  A. Get-FailSaid, taken out of FailSaid.ps1 as it is written:
     1. two FAIL lines among PASS lines: both, each on a line of its own
        (%0A), and no PASS line;
     2. 25 FAIL lines: the first 10 and a line saying 15 more;
@@ -33,6 +35,10 @@
        indented, so the annotation keeps its reason (#6059: test-4407's site
        copy said listen EADDRINUSE, and the annotation said nothing), and no
        harness prints one flush left.
+    14. both runners dot-source FailSaid.ps1 and define no Get-FailSaid of
+       their own, and Run-BotHarnesses.ps1 writes its "harness failed"
+       annotation with Get-FailSaid of the harness's output, once that output
+       is read (#5712). tests\test-5958-bot-runner.ps1 runs it on Windows.
   B. The runner against stand-in harnesses in a scratch repository: the
      ::error line it writes for a failing harness carries its FAIL lines,
      a harness that passed gets none, and a harness whose child pwsh dies
@@ -49,7 +55,10 @@ param()
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 . (Join-Path $PSScriptRoot 'Windows.ps1')
-$runner = Join-Path (Join-Path (Join-Path $repo 'scripts') 'dev') 'Nightly-Harnesses.ps1'
+$dev = Join-Path (Join-Path $repo 'scripts') 'dev'
+$runner = Join-Path $dev 'Nightly-Harnesses.ps1'
+$failSaid = Join-Path $dev 'FailSaid.ps1'
+$botRunner = Join-Path $dev 'Run-BotHarnesses.ps1'
 
 $script:pass = 0
 $script:fail = 0
@@ -65,11 +74,11 @@ function Yes([string]$what, [bool]$cond) {
 # to failing without the dying line, on every machine.
 $DIED_SAYS = '^harness failed \(exit 1\): its FAIL lines%0AFAIL  the child gave nothing back \(exit -?\d+\)%0Aand what it printed of a process dying%0AProcess terminated\. planted for 5752'
 
-# ---- A. the function, as the runner has it -------------------------------------------
-$ast = [Management.Automation.Language.Parser]::ParseFile($runner, [ref]$null, [ref]$null)
+# ---- A. the function, as the runners have it -------------------------------------------
+$ast = [Management.Automation.Language.Parser]::ParseFile($failSaid, [ref]$null, [ref]$null)
 $fn = $ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-FailSaid' }, $true)
 $caps = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.AssignmentStatementAst] -and $n.Left.Extent.Text -in '$FAIL_LINES', '$FAIL_LINE_CHARS', '$FAIL_REASON_LINES', '$DEATH_LINES', '$DEATH_SAYS' }, $false))
-Yes 'Nightly-Harnesses.ps1 has Get-FailSaid, its three caps, and what a dying process says (#5752)' ($null -ne $fn -and $caps.Count -eq 5)
+Yes 'FailSaid.ps1 has Get-FailSaid, its three caps, and what a dying process says (#5752)' ($null -ne $fn -and $caps.Count -eq 5)
 if ($null -ne $fn) {
     foreach ($c in $caps) { . ([scriptblock]::Create($c.Extent.Text)) }
     . ([scriptblock]::Create($fn.Extent.Text))
@@ -153,6 +162,28 @@ $left = @(Get-ChildItem -LiteralPath $repo -Recurse -File -Filter '*.js' -ErrorA
     Where-Object { $_.FullName -notmatch '[\\/](node_modules|\.git)[\\/]' -and $_.FullName.Substring($repo.Length) -match '[\\/]tests[\\/]' -and (Select-String -LiteralPath $_.FullName -Pattern $flush -Quiet) } |
     ForEach-Object { $_.FullName.Substring($repo.Length + 1) })
 Yes ('    and no harness prints one flush left (' + ($left -join ', ') + ')') (-not $left.Count)
+
+# ---- 14. both runners use it (#5712) ---------------------------------------------------
+function Ast-Of([string]$file) { return [Management.Automation.Language.Parser]::ParseFile($file, [ref]$null, [ref]$null) }
+function Loads-FailSaid($tree) {
+    return @($tree.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.InvocationOperator -eq 'Dot' -and $n.Extent.Text -match "'FailSaid\.ps1'" }, $true)).Count -eq 1
+}
+function Defines-FailSaid($tree) {
+    return @($tree.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Get-FailSaid' }, $true)).Count -gt 0
+}
+$night = Ast-Of $runner
+$bot = Ast-Of $botRunner
+Yes '14. Nightly-Harnesses.ps1 dot-sources FailSaid.ps1 and has no Get-FailSaid of its own' ((Loads-FailSaid $night) -and -not (Defines-FailSaid $night))
+Yes '    and so does Run-BotHarnesses.ps1' ((Loads-FailSaid $bot) -and -not (Defines-FailSaid $bot))
+$botText = [IO.File]::ReadAllText($botRunner)
+$said = @([regex]::Matches($botText, '::harness failed \(exit \{1\}\)[^\r\n]*'))
+$withLines = @($said | Where-Object { $_.Value -match '\{2\}.*Get-FailSaid \(\$out \+ "`n" \+ \$err\)' })
+Yes ('    Run-BotHarnesses.ps1 annotates a failed harness with Get-FailSaid of its stdout and stderr (' + $said.Count + ' such annotation(s))') ($withLines.Count -eq 1)
+$read = $botText.IndexOf('$readers.Wait(')
+Yes '    once both are read' ($withLines.Count -eq 1 -and $read -ge 0 -and $withLines[0].Index -gt $read)
+$bare = @($said | Where-Object { $_.Value -notmatch 'Get-FailSaid' })
+$caught = $botText.IndexOf('} catch {')
+Yes ('    and its only one without them is where the output could not be read (' + $bare.Count + ')') ($bare.Count -le 1 -and @($bare | Where-Object { $_.Index -lt $caught }).Count -eq 0)
 
 # ---- B. the runner writes it -------------------------------------------------------------
 $canRun = $OnWindows -or (Test-Path -LiteralPath '/proc/stat')

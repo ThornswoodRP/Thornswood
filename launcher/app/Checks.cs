@@ -175,7 +175,14 @@ namespace Thornswood
         static string lastCollectionWhy;
         static readonly object collectionWhyGate = new object();
 
-        /// <summary>True when reading Vortex's state.v2 failed because another process holds MANIFEST open.</summary>
+        /// <summary>
+        /// True when Vortex was open and holding its database, so the revision
+        /// CollectionRevision read is the one Vortex had when it opened, not
+        /// any change made in Vortex since (VortexProfileState.CurrentValues
+        /// says why that is all another program can read). A revision read
+        /// this way confirms a collection that matches the server's, and
+        /// never calls one behind or ahead (RevisionProblem).
+        /// </summary>
         public static bool CollectionStateLocked { get; private set; }
 
         /// <summary>Optional Vortex state.v2 directory override used by isolated tests.</summary>
@@ -216,12 +223,14 @@ namespace Thornswood
                 string dir = !string.IsNullOrEmpty(VortexStateDirForTest)
                     ? VortexStateDirForTest
                     : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vortex\\state.v2");
-                CollectionStateLocked = false;
-                return VortexProfileState.CollectionRevision(dir, slug);
+                bool open;
+                int revision = VortexProfileState.CollectionRevision(dir, slug, out open);
+                CollectionStateLocked = open;
+                return revision;
             }
             catch (Exception ex)
             {
-                CollectionStateLocked = Failure.IsInUse(ex);
+                CollectionStateLocked = false;
                 CollectionReadFailed("Checks.CollectionRevisionFromState, Vortex's state.v2", ex);
                 return 0;
             }
@@ -1101,6 +1110,10 @@ namespace Thornswood
         /// </summary>
         public static string RevisionProblem(int mine, int wants)
         {
+            // Read while Vortex was open, mine is the revision Vortex had when
+            // it opened, and an update made in Vortex since cannot be seen
+            // until it closes, so a different number is not proof of either.
+            if (CollectionStateLocked) return "";
             if (mine > 0 && wants > 0)
             {
                 if (mine < wants) return "stale";

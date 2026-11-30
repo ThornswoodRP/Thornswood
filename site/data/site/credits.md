@@ -21,6 +21,15 @@ the collection on Nexus, linked from the [Downloads](/downloads) page, and each
 mod in it links to its own page and its author. Go and endorse the ones you
 like.
 
+## Patreon supporters
+
+The server, the domain and the rest of what it costs to keep Thornswood
+running are paid for by the people on its Patreon. Patreon gives each tier
+its role in the Discord, and this page names whoever holds one, read from the
+Discord each time the page is served, so a name comes and goes with its tier.
+
+The names could not be read just now.
+
 ## Thornswood's own work
 
 Thornswood's own code (the launcher, the installer, the overlays, the
@@ -51,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`0729e955`](https://github.com/ThornswoodRP/skymp/tree/0729e95534210f4c1c349023474384243ac8b8f0).
+[`0e2f8a27`](https://github.com/ThornswoodRP/skymp/tree/0e2f8a27e8ad5f5d46c990cc4e9c4933be0d8ab6).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...0729e955)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...0e2f8a27)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
