@@ -515,7 +515,7 @@ try {
     }
     function Child([double]$seconds) {
         $host_ = (Get-Process -Id $PID).Path
-        $hidden = @{}; if ($IsWindows) { $hidden['WindowStyle'] = 'Hidden' }
+        $hidden = @{}; if ($OnWindows) { $hidden['WindowStyle'] = 'Hidden' }
         return Start-Process -FilePath $host_ -ArgumentList @('-NoProfile', '-NonInteractive', '-Command', "Start-Sleep -Milliseconds $([int]($seconds * 1000))") -PassThru @hidden
     }
     if (@(Get-Process -Name steam -ErrorAction SilentlyContinue).Count -eq 0) {
@@ -537,9 +537,9 @@ try {
         New-Item -ItemType Directory -Path $fakeDir | Out-Null
         $b = $null
         try {
-            if ($IsWindows) {
+            if ($OnWindows) {
                 $fake = Join-Path $fakeDir 'steam.exe'
-                Copy-Item -LiteralPath (Join-Path $env:SystemRoot 'System32\PING.EXE') -Destination $fake
+                Copy-Item -LiteralPath (Get-WindowsPath 'System32\PING.EXE') -Destination $fake
                 $fakeArgs = @('-n', '6', '127.0.0.1')
             } else {
                 $fake = Join-Path $fakeDir 'steam'
@@ -548,7 +548,7 @@ try {
                 $fakeArgs = @('5')
             }
             $a = Child 1
-            $hidden = @{}; if ($IsWindows) { $hidden['WindowStyle'] = 'Hidden' }
+            $hidden = @{}; if ($OnWindows) { $hidden['WindowStyle'] = 'Hidden' }
             $b = Start-Process -FilePath $fake -ArgumentList $fakeArgs -PassThru @hidden
             try {
                 $t0 = [DateTime]::UtcNow
