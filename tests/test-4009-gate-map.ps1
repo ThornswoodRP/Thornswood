@@ -60,10 +60,10 @@ try {
     # Two harnesses: one reads README.md, which every commit has, one always
     # runs. Enough lines that the map takes more than one piece.
     $traces = @(
-        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"README.md":"read"}}',
-        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{}}'
+        '{"harness":"test-a.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-a.js":"read","README.md":"read"}}',
+        '{"harness":"test-c.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"always":"another process (git.exe) opened .git in the checkout while it ran","execs":["node.exe"],"paths":{"tests/test-c.js":"read"}}'
     )
-    for ($i = 0; $i -lt 400; $i++) { $traces += ('{"harness":"test-z' + $i + '.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"docs/z' + $i + '-' + [Guid]::NewGuid().ToString('N') + '.md":"read"}}') }
+    for ($i = 0; $i -lt 400; $i++) { $traces += ('{"harness":"test-z' + $i + '.js","platform":"windows","listings":"enumerated","exit":0,"seconds":1,"skipped":false,"execs":["node.exe"],"paths":{"tests/test-z' + $i + '.js":"read","docs/z' + $i + '-' + [Guid]::NewGuid().ToString('N') + '.md":"read"}}') }
     [IO.File]::WriteAllBytes((Join-Path $maps ($key + '.traces.jsonl.gz')), (Gzip ($traces -join "`n")))
     $null = & node $affected tree $commit (Join-Path $maps ($key + '.tree.gz'))
     Set-Content -LiteralPath (Join-Path $maps 'latest.json') -Value ('{"key":"' + $key + '","commit":"' + $commit + '","read":"2026-10-27T03:00:00Z","harnesses":402}')

@@ -262,6 +262,7 @@ handled exactly:
 - **Files in no map** can be ignored. A harness can find a file only by its name or by listing a folder, and both are in its map.
 - **Whole-tree listings.** A harness that walks a tree has every folder it listed in `lists`, so any add or remove under that tree hits it.
 - **git.** A harness that asks git always runs (section 5).
+- **A lost trace.** node or pwsh opens a harness's own file to run it, so a trace that holds no read of that file lost the run, and its reads say nothing. The map then cannot clear the harness, whether it is built now or was built before this rule. Main's map of 30 Nov 2026 held six harnesses with no reads at all. Two of them read every gamemode table, so they were not counted as content checks, and a pull request that added a table ran them over the older build and they stopped on the missing file (#4722).
 
 ## 5. Who always runs, and why (measured, 556 gate harnesses)
 
