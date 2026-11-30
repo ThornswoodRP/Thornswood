@@ -368,7 +368,7 @@ def space_of(name):
 # staff role above every other role ("Staff roles are higher than any roles
 # from Patreon, in game positions, holds, server booster etc."), then the
 # seats of the world, Jarls and then faction leaders, then Server Booster and
-# Patreon, then Playtester. Each of those shows in its own group in the
+# Patreon, then the Patreon tiers, then Playtester. Each of those shows in its own group in the
 # member list; everything under Playtester keeps its colour and shows under
 # the highest group a person holds. This list is what puts the roles in
 # order on every run: a role in the wrong place here drags the real one
@@ -464,14 +464,19 @@ SEATS = (HIGH_KING,) + JARLS + FACTION_LEADERS
 ROLES.append(('Server Booster', 0xD98FB0, True,  NONE))   # boosted the server
 ROLES.append(('Patreon',        0xF96854, True,  NONE))
 
-ROLES.append(('Playtester',     0xC07A4E, True,  NONE))
-
-# The three Patreon tiers, worst name at the top. Patreon hands these out
+# The four Patreon tiers, the top tier first. Patreon hands these out
 # itself once the Discord is connected in its settings, so nothing here
-# ever assigns them.
-ROLES.append(('Thalmor Boot-Licker', 0x9FBE6B, False, NONE))
-ROLES.append(('Talos Worshiper',     0xD8B24C, False, NONE))
-ROLES.append(('Milk Drinker',        0xBFD3DE, False, NONE))
+# ever assigns them. Sweetroll Thief is the $15 tier, named by Patrick on
+# 29 Nov (#7593). Each shows in its own group in the member list, above
+# Playtester (Patrick, 30 Nov: "the patron tiers should show and they
+# should be above playtester"), and under Patreon's own role, which is
+# the Patreon bot's: a bot can only hand out the roles below its own.
+ROLES.append(('Sweetroll Thief',     0xE3A857, True,  NONE))
+ROLES.append(('Thalmor Boot-Licker', 0x9FBE6B, True,  NONE))
+ROLES.append(('Talos Worshiper',     0xD8B24C, True,  NONE))
+ROLES.append(('Milk Drinker',        0xBFD3DE, True,  NONE))
+
+ROLES.append(('Playtester',     0xC07A4E, True,  NONE))
 
 for _h in HOLDS:
     ROLES.append(('Citizen of ' + _h, 0x8FA9B8, False, NONE))
@@ -872,12 +877,15 @@ PLAN = [
    # Made by The Infamous Storyteller on 28 Nov 2026 for the laws and the
    # lore written in the world, and kept here (Patrick, 29 Nov, page card
    # q-kingdom-lawspeakers, A). Its topic is the one it was given; its tags
-   # are set by hand and the plan leaves them alone.
+   # are set by hand and the plan leaves them alone. They renamed it from
+   # #lawspeakers-log to #lawspeakers-saga on 29 Nov at 11:20 AM MT, and the
+   # plan keeps their name.
    # read: the audit prints each of its posts in full (#7523), so the
    # Storyteller's laws can be brought into the formatted posts and the laws
    # index from the live server, without anybody pasting them.
-   dict(kind='forum', name='lawspeakers-log', mode='open', read=True,
-        topic='this forum is for IC documents, namely laws and lore'),
+   dict(kind='forum', name='lawspeakers-saga', mode='open', read=True,
+        topic='this forum is for IC documents, namely laws and lore',
+        was=(('In Character', 'lawspeakers-log'),)),
    dict(kind='forum', name='character-introductions', key='CHARS', mode='open',
         topic='Who are you playing? One post each.'),
    dict(kind='forum', name='tales',       key='TALES',    mode='open',
@@ -1241,7 +1249,8 @@ KEEP = (
     # #updates before.
     'updates', 'announcements',
     # Made by hand on 28 Nov 2026 and kept by Patrick's page cards of 29 Nov.
-    'lawspeakers-log', 'kingdom-announcements', 'skyrim-court', 'Kingdom of Skyrim',
+    'lawspeakers-saga', 'lawspeakers-log', 'kingdom-announcements', 'skyrim-court',
+    'Kingdom of Skyrim',
 ) + tuple(
     # The in-world roles (#2551, Patrick, 15 Oct: the office roles go in the
     # never-delete list). Nothing in this script deletes a role today; these
@@ -3494,6 +3503,7 @@ ROLE_DOES = {
               'rules accepted. Applies, opens tickets and asks in '
               '#travelers-questions.',
     'Banned': 'Takes the site and the game away (site/server.js, access.banned).',
+    'Sweetroll Thief': 'A Patreon tier; Patreon gives and takes it.',
     'Thalmor Boot-Licker': 'A Patreon tier; Patreon gives and takes it.',
     'Talos Worshiper': 'A Patreon tier; Patreon gives and takes it.',
     'Milk Drinker': 'A Patreon tier; Patreon gives and takes it.',

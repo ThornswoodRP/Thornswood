@@ -43,9 +43,13 @@ try {
     $dep = Join-Path (Join-Path $work 'scripts') 'deploy'
     $vps = Join-Path (Join-Path $work 'scripts') 'vps'
     $null = New-Item -ItemType Directory -Force -Path $dep, $vps
-    foreach ($f in 'Rotate-ServerPassword.ps1', 'Set-Turnstile.ps1', 'SiteConfigSet.ps1', 'DocsPasswordFile.ps1') {
+    # SiteRestart.ps1 reads StopAndMove.ps1 for the text it sends, and the
+    # restart holds the watchdog with ServerHold.ps1: the real ones, since
+    # neither does anything when loaded.
+    foreach ($f in 'Rotate-ServerPassword.ps1', 'Set-Turnstile.ps1', 'SiteConfigSet.ps1', 'DocsPasswordFile.ps1', 'SiteRestart.ps1', 'StopAndMove.ps1') {
         Copy-Item -LiteralPath (Join-Path $src $f) -Destination $dep
     }
+    Copy-Item -LiteralPath (Join-Path (Join-Path (Join-Path $Repo 'scripts') 'vps') 'ServerHold.ps1') -Destination $vps
     $utf8 = New-Object Text.UTF8Encoding $false
     # What the box answers is TS4210_SAYS, lines split on |.
     [IO.File]::WriteAllText((Join-Path $vps 'Vps.ps1'), "function Get-ThornswoodVpsUser { 'x' }`nfunction Get-ThornswoodVpsAddress { '127.0.0.1' }`n", $utf8)

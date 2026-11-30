@@ -264,7 +264,7 @@ function to(pid, line) { told.push({ a: pid, line: line }); }
 function atDoor(p) { inDir(function () { W.touched(p.a, DOOR); }); }
 function claim(p) { atDoor(p); return inDir(function () { return W.claim(p.a, p.pid, to); }); }
 function lock(p, on) { atDoor(p); const s = told.length; inDir(function () { W.setLock(p.a, p.pid, to, on); }); return linesTo(p, s).join(' '); }
-function shut(p) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(idOf(DOOR)) !== -1; }); }
+function shut(p) { return inDir(function () { return W.shutFor(p.a, p.pid).shut.indexOf(DOOR) !== -1; }); }
 function cut(p) {
   const s = told.length;
   inDir(function () { W.cutKey(p.a, p.pid, to, ['/key', FORGE_REF.toString(16), 'master']); });
@@ -272,6 +272,12 @@ function cut(p) {
 }
 function label(no) { return 'Master key to Honeyside, no. ' + no; }
 function claimed() { return W.claims()[HOUSE]; }
+// A mold pressed for the claim as it stands (#4837): the claim names it, and its name carries the number.
+function pressedMold(p, no) {
+  const c = claimed();
+  c.mold = { for: c.by, no: no };
+  give(p, MOLD_DESC, 1, W.moldLabel(HOUSE, no));
+}
 
 // ---------------------------------------------------------------- the claim
 {
@@ -324,7 +330,7 @@ function claimed() { return W.claims()[HOUSE]; }
   give(ADRIAN, INGOT, 2);
   let s = cut(ADRIAN);
   yes('F1 no mold in the pack cuts nothing: "' + s + '"', /key mold/.test(s) && count(ADRIAN, INGOT) === 2);
-  give(ADRIAN, MOLD_DESC, 1, 'Key mold for Honeyside');
+  pressedMold(ADRIAN, 1);
   online = online.filter(function (a) { return a !== HULDA.a; });
   s = cut(ADRIAN);
   yes('F2 with the holder not there, nothing is cut and nothing is taken: "' + s + '"',
@@ -421,7 +427,7 @@ function claimed() { return W.claims()[HOUSE]; }
   yes('N1 a server without the record hands the deed and no master key, and the claim names none',
       count(HULDA, DEED_DESC) === 1 && masters(HULDA).length === 0 && !claimed().master);
   give(ADRIAN, INGOT, 2);
-  give(ADRIAN, MOLD_DESC, 1, 'Key mold for Honeyside');
+  pressedMold(ADRIAN, 1);
   const s = cut(ADRIAN);
   yes('N2 and a forge cuts none, taking nothing: "' + s + '"', /no master keys on this server yet/.test(s) &&
       count(ADRIAN, INGOT) === 2);

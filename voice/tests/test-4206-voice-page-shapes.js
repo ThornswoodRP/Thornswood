@@ -34,7 +34,6 @@ const fs = require('fs');
 const crypto = require('crypto');
 const os = require('os');
 const path = require('path');
-const net = require('net');
 const { spawn } = require('child_process');
 
 const REPO_DIR = path.join(__dirname, '..', '..');
@@ -63,25 +62,23 @@ function tokenFor(pid) {
   return body + '.' + crypto.createHmac('sha256', KEY).update(body).digest('base64')
     .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
-    const said = (d) => { out += d; const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m && Number(m[1]) === port) { end(null); } };
+    const said = (d) => { out += d; const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); } };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port + ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
+    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') + ' within fifteen seconds. It printed:\n' + out)), 15000);
+    function end(err, got) {
       clearTimeout(late);
       srv.stdout.removeListener('data', said); srv.stderr.removeListener('data', more); srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said); srv.stderr.on('data', more); srv.on('exit', gone);
   });
@@ -93,20 +90,19 @@ let PORT = 0, srv = null, srvLog = '', exited = null;
 const sockets = [];
 async function up() {
   if (srv && exited === null) return;
-  PORT = await freePort('0.0.0.0');
   exited = null;
   srvLog = '';
   srv = spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(PORT), THORNSWOOD_SITE: '',
+      THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_SITE: '',
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'), THORNSWOOD_CAPTIONS: 'on'
     })
   });
   srv.stdout.on('data', (d) => { srvLog += d; });
   srv.stderr.on('data', (d) => { srvLog += d; });
   srv.on('exit', (code) => { exited = code; });
-  await listening(srv, PORT);
+  PORT = await listening(srv, 0);
 }
 // Still running, and still answering a new socket on its port.
 async function stillUp() {

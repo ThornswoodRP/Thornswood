@@ -167,7 +167,8 @@
   function write(id, bound, hold) {
     stamp = Math.max(stamp + 1, Date.now());
     delete wornWas[id];
-    mp.set(id, CUFF_PROPERTY, { bound: !!bound, hold: hold, at: stamp, item: cuffsId() });
+    // The pair by its plugin, never the raw id (#6245).
+    mp.set(id, CUFF_PROPERTY, { bound: !!bound, hold: hold, at: stamp, item: CUFFS_DESC });
   }
 
   /*
@@ -322,7 +323,7 @@
     if (was === undefined || was || !on) { return; }
     if (used(actorId)) {
       stamp = Math.max(stamp + 1, Date.now());
-      try { mp.set(actorId, USE_PROPERTY, { at: stamp, item: b }); } catch (e) { clog('could not hand back the pair of', hex(actorId) + ':', e); }
+      try { mp.set(actorId, USE_PROPERTY, { at: stamp, item: CUFFS_DESC }); } catch (e) { clog('could not hand back the pair of', hex(actorId) + ':', e); }
     }
   }
 
@@ -415,7 +416,7 @@
       '  step("look at the cuffed record", function () {',
       '    var pc = sp.Game.getPlayer();',
       '    if (!pc) { return; }',
-      '    var cuffs = v.item ? sp.Game.getFormEx(v.item) : null;',
+      '    var cuffs = v.item ? (' + clientFormOfDesc() + ')(sp, v.item) : null;',
       '    var cell = pc.getParentCell();',
       '    var where = cell ? cell.getFormID() : 0;',
       '    if (st.thornswoodCuffAt !== v.at) {',
@@ -454,7 +455,7 @@
       '  st.thornswoodCuffUseAt = v.at;',
       '  step("take back off the pair that was used", function () {',
       '    var pc = sp.Game.getPlayer();',
-      '    var cuffs = v.item ? sp.Game.getFormEx(v.item) : null;',
+      '    var cuffs = v.item ? (' + clientFormOfDesc() + ')(sp, v.item) : null;',
       '    if (pc && cuffs && pc.isEquipped(cuffs)) { pc.unequipItem(cuffs, false, true); }',
       '  });',
       '})();'

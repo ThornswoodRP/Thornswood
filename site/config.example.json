@@ -63,10 +63,23 @@
       "Dev"
     ],
     "slots3": [
-      "Thalmor Boot-Licker",
-      "Talos Worshiper",
       "Milk Drinker",
+      "Talos Worshiper",
       "Gamemaster"
+    ],
+    "slots4": [
+      "Thalmor Boot-Licker"
+    ],
+    "slots5": [
+      "Sweetroll Thief"
+    ],
+    "priority": [
+      "Talos Worshiper",
+      "Thalmor Boot-Licker",
+      "Sweetroll Thief"
+    ],
+    "front": [
+      "Sweetroll Thief"
     ],
     "company": [
       "Free Skyrim Trading Company"

@@ -44,12 +44,17 @@ Skyrim the way it was.
 3. Install the collection in Vortex. The link is on the Downloads page and on
    the launcher's Diagnostics page, and it opens the revision the server was
    built against. Install that revision, not a newer one Nexus may show first.
+   No Vortex yet? Download it from [its page on Nexus Mods](https://www.nexusmods.com/site/mods/1)
+   and install it. Open Vortex, log in to Nexus Mods in it with the same
+   account, and let it handle Nexus download links when it offers to. Then
+   press **Add to Vortex** on the collection's page, and Nexus hands the
+   collection to Vortex.
    Not optional: without it you have a launcher and no mods, and the server
    turns you away when you press Play. Some of the collection's mods are
    marked adult, so first turn on adult content in your Nexus Mods settings,
    or Nexus shows the collection as hidden. On a free account Vortex opens
    each file's page on Nexus and you press **Slow download** there, once for
-   each file: 120 files, from 111 mods.
+   each file: 119 files, from 111 mods.
 4. Press **Connect Discord** at the bottom of the launcher's left sidebar,
    above Settings. Your browser opens, you say yes, and it closes itself. You
    never do this again.

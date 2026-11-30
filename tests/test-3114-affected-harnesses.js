@@ -42,6 +42,12 @@
 //      harness's and that of each code file it requires (test-merchant-role-
 //      stage.js names the tables only through tests/gamemode-tables.js);
 //      a data file it requires is not read for names.
+//   9. a trace that holds no read of the harness's own file lost its run
+//      (#4722: main's map of 30 Nov held six harnesses with no reads at
+//      all): a map built from one always runs it, and an entry like that in
+//      a map built before is read the same way, so it is a content check,
+//      and over a build of other inputs it is held back when its text
+//      names the tables.
 'use strict';
 const path = require('path');
 const REPO = path.join(__dirname, '..');
@@ -195,7 +201,7 @@ try {
   yes('  says it is of Windows', m.platform === 'windows');
   yes('  and, its traces having no word of enumerations, takes every folder opened as listed', m.listings === undefined);
   const gz2 = path.join(dir, 'enum.jsonl.gz');
-  fs.writeFileSync(gz2, zlib.gzipSync(line({ harness: 'test-e.ps1', listings: 'enumerated', paths: { 'tests': 'read', 'scripts': 'list' } }) + '\n'));
+  fs.writeFileSync(gz2, zlib.gzipSync(line({ harness: 'test-e.ps1', listings: 'enumerated', paths: { 'tests': 'read', 'tests/test-e.ps1': 'read', 'scripts': 'list' } }) + '\n'));
   const m2 = A.build(gz2, REPO, 'c'.repeat(40));
   yes('  a map from traces that saw the enumerations says so, and lists only what was listed', m2.listings === 'enumerated' && m2.harnesses['test-e.ps1'].lists.join(' ') === 'scripts');
   const wm = { format: 1, commit: BASE, platform: 'windows', harnesses: { 'test-list.ps1': map.harnesses['test-list.ps1'], 'test-food.js': map.harnesses['test-food.js'] } };
@@ -252,7 +258,11 @@ try {
     '    runs-on: windows-latest', '    timeout-minutes: 60', '    steps:',
     '      - uses: actions/checkout@x # v7', '      # why the checks run', '      - name: Scan', '        run: |', '          .\\scripts\\dev\\Check-Secrets.ps1',
     '      - name: Run the gate harnesses', '        id: gate', '        run: |', '          .\\scripts\\dev\\Run-Gate.ps1 -Throttle 6',
-    '      - name: Lint', '        run: echo lint', '      - name: Write down the tree', '        run: echo note', ''].join('\n');
+    '      - name: Lint', '        run: echo lint', '      - name: Write down the tree', '        run: echo note',
+    '  gate-linux:', '    name: Gate harnesses on Linux', '    needs: tested', '    runs-on: ubuntu-latest', '    steps:',
+    '      - uses: actions/checkout@x # v7', '      - name: Set up Node', '        run: echo node 22',
+    '      - name: Run the gate harnesses', '        id: gate', '        run: |', '          pwsh ./scripts/dev/Run-Gate.ps1 -Throttle 4 -Linux',
+    '      - name: Keep the report', '        run: echo keep', ''].join('\n');
   const PR = WF.replace('name: Build check', 'name: Build check (pull requests)');
   const sh = (a, b) => A.gateShape([a, b === undefined ? PR : b]);
   const base = sh(WF);
@@ -266,6 +276,7 @@ try {
     ['the gate job\'s condition and needs', WF.replace("    if: ${{ !cancelled() }}", "    if: ${{ !cancelled() && 1 }}").replace('    needs: tested\n', '    needs: [tested, other]\n')],
     ['a step after the gate', WF.replace('        run: echo note', '        if: runner.environment == \'github-hosted\'\n        run: echo note')],
     ['a new job beside the gate job', WF.replace('  gate:\n', '  launcher:\n    runs-on: windows-latest\n  gate:\n')],
+    ['a step after the Linux shares\' gate step (#5674)', WF.replace('        run: echo keep', '        run: echo keep it all')],
   ]) { yes('  a change to ' + what + ' keeps it', sh(text) === base); }
   for (const [what, text] of [
     ['the gate step', WF.replace('-Throttle 6', '-Throttle 4')],
@@ -274,9 +285,13 @@ try {
     ['the gate job\'s runner', WF.replace('runs-on: windows-latest', 'runs-on: windows-2025')],
     ['the permissions', WF.replace('  contents: read', '  contents: read\n  actions: read')],
     ['an env for every job', WF.replace('concurrency:', 'env:\n  X: 1\nconcurrency:')],
+    ['the Linux shares\' gate step (#5674)', WF.replace('-Throttle 4 -Linux', '-Throttle 2 -Linux')],
+    ['a step before the Linux shares\' gate step', WF.replace('echo node 22', 'echo node 24')],
+    ['the Linux shares\' runner', WF.replace('    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@x # v7\n      - name: Set up Node', '    runs-on: ubuntu-24.04-arm\n    steps:\n      - uses: actions/checkout@x # v7\n      - name: Set up Node')],
   ]) { yes('  a change to ' + what + ' changes it', sh(text) !== base); }
   yes('  so does one to the pull request workflow alone', sh(WF, PR.replace('-Throttle 6', '-Throttle 5')) !== base);
-  yes('  a workflow with no gate step has none', sh(WF.replace('        id: gate\n', '')) === null && sh(WF, null) === null);
+  yes('  a workflow with no gate step has none', sh(WF.split('        id: gate\n').join('')) === null && sh(WF, null) === null);
+  yes('  nor one whose Windows or Linux gate job has lost its gate step (#5674)', sh(WF.replace('        id: gate\n', '')) === null && sh(WF.replace(/(  gate-linux:[\s\S]*?)        id: gate\n/, '$1')) === null);
 
   const files = baseFiles.concat(['tests/test-1306-pr-workflow.js']);
   const m2 = JSON.parse(JSON.stringify(map));
@@ -362,6 +377,38 @@ try {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
   const same = A.staleChecks(cmap, [tables], base, base, ['game/gamemode-tables/NEW_TABLE.json'], ['scripts/dev']);
   yes('  and with no input changed nothing is held', same.run.length === 0 && same.changed === 0);
+}
+
+// 9. a trace that lost the harness's run (#4722)
+{
+  const fs9 = require('fs'), os9 = require('os'), zlib9 = require('zlib');
+  const d9 = fs9.mkdtempSync(path.join(os9.tmpdir(), 'affected-lost-'));
+  try {
+    const gz = path.join(d9, 'traces.jsonl.gz');
+    const one = (o) => JSON.stringify(Object.assign({ platform: 'windows', exit: 0, seconds: 0.5, skipped: false, execs: ['node.exe'], paths: {} }, o));
+    fs9.writeFileSync(gz, zlib9.gzipSync([
+      one({ harness: 'game/tests/test-lost.js', paths: {} }),
+      one({ harness: 'game/tests/test-kept.js', paths: { 'game/tests/test-kept.js': 'read', 'game/gamemode.js': 'read' } }),
+      one({ harness: 'test-root.js', paths: { 'tests/test-root.js': 'read' } }),
+    ].join('\n') + '\n'));
+    const m9 = A.build(gz, REPO, 'c'.repeat(40)).harnesses;
+    yes('a trace with no read of the harness\'s own file always runs it (' + (m9['game/tests/test-lost.js'].always || 'mapped') + ')',
+        /no read of its own file/.test(m9['game/tests/test-lost.js'].always || ''));
+    yes('  one that read its own file is held to its reads, in a folder or in tests', !m9['game/tests/test-kept.js'].always && !m9['test-root.js'].always);
+  } finally { fs9.rmSync(d9, { recursive: true, force: true }); }
+  // A map built before, holding an entry with no reads (test-1713-bench-table.js on 30 Nov).
+  const bench = 'game/tests/test-1713-bench-table.js', food = 'test-food.js';
+  const old9 = { format: 1, commit: BASE, harnesses: {} };
+  old9.harnesses[bench] = { seconds: 0.6, reads: [], lists: [] };
+  old9.harnesses[food] = { reads: ['game/data/food.json', 'tests/test-food.js'], lists: [] };
+  const r9 = A.select({ map: old9, gate: [bench, food], base: BASE, changes: [{ status: 'M', path: 'docs/a.md' }], baseFiles: baseFiles, headFiles: baseFiles });
+  yes('  such an entry in a map built before runs on any change (' + (r9.why[bench] || 'left out') + ')', r9.run.indexOf(bench) >= 0 && /no read of its own file/.test(r9.why[bench]) && r9.run.indexOf(food) < 0);
+  const c9 = A.contentChecks(old9, [bench, food], baseFiles, ['game/gamemode-tables/FIRE_SPOTS.json']);
+  yes('  so it is a content check', c9.run.indexOf(bench) >= 0);
+  const tree9 = (o) => new Map(Object.entries(Object.assign({ 'game/gamemode.js': '100644 1', 'scripts/dev/Build-X.js': '100644 3' }, o || {})));
+  const s9 = A.staleChecks(old9, [bench, food], tree9(), tree9({ 'scripts/dev/Build-X.js': '100644 4' }), ['game/gamemode-tables/FIRE_SPOTS.json'], ['scripts/dev']);
+  yes('  and over a build of other inputs it is held back, since it reads the tables (' + (s9.why[bench] || 'not held') + ')',
+      s9.run.indexOf(bench) >= 0 && /names game\/gamemode-tables, which the build writes/.test(s9.why[bench]));
 }
 
 console.log(pass + ' passed, ' + fail + ' failed');

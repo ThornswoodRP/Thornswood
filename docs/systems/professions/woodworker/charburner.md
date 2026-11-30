@@ -1,7 +1,9 @@
 # Charburner
 
-The kiln is your bench from novice. The book shows its recipes and
-which ones reach the server.
+The kiln is your bench from novice. It opens for a Woodwright too,
+from novice: their own Splint row is there, and as your sister half
+they may make your novice rows, Poor Charcoal and the Tool Handle.
+The book shows its recipes and which ones reach the server.
 
 The full table: [lists/woodworker-charburner.md](../../lists/woodworker-charburner.md).
 

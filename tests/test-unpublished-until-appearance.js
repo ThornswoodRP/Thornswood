@@ -406,6 +406,8 @@ function stuck(at) {
       !((store[0xff000001].thornswoodNear || {}).w || {})['ff000099']);
 
   store[0xff000099].appearance = { name: '' };
+  // A friend, so the row says the name they have (#7476).
+  g.__thornswoodSocial.addFriend(0xff000001, 0xff000099);
   g.__thornswoodSocial.nearTick();
   const shown = ((store[0xff000001].thornswoodNear || {}).w || {})['ff000099'];
   yes('after a face is stored they are on the list', !!shown);

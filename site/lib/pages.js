@@ -9,8 +9,8 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { fillCreditsCommits, fillLoreLine, fillPage, pageHtml,
-  pageMarkdown, readLines, roadmapBoard };
+module.exports = { fillCreditsCommits, fillCreditsSupporters, fillLoreLine, fillPage,
+  noComments, pageHtml, pageMarkdown, readLines, roadmapBoard, supporterRoles };
 
 const fs     = require('fs');
 const path   = require('path');
@@ -371,10 +371,25 @@ function pageMarkdown(name) {
 // status lines. The file's own comment says its rules, and
 // site\tests\test-3147-lines.js holds them, so nothing here checks a line again.
 // ==== thornswood lines ====
+/* The text with its HTML comments out (#5641). One pass of the pattern
+   below can leave a new "<!--" behind: taking "<!--x-->" out of
+   "<!<!--x-->--" joins the two halves into one. So the pass runs until
+   nothing changes, and an opener left with no "-->" after it hides the rest
+   of the text, as it does where the file is shown, so a note left open is
+   never read as a line. The harnesses strip with this one too
+   (tests/html-comments.js); Go.ps1 and tests/test-3656-public-words.py
+   carry the same steps, and tests/test-5641-comment-strips.js holds them
+   to it. */
+function noComments(text) {
+  let out = String(text == null ? '' : text), was;
+  do { was = out; out = out.replace(/<!--[\s\S]*?-->/g, ''); } while (out !== was);
+  const open = out.indexOf('<!--');
+  return open < 0 ? out : out.slice(0, open);
+}
 function parseLines(md) {
   const out = { hints: [], lore: [] };
   let list = null, last = null;
-  String(md == null ? '' : md).replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).forEach(function (l) {
+  noComments(md).split(/\r?\n/).forEach(function (l) {
     const head = /^##\s+(.*?)\s*$/.exec(l);
     if (head) {
       list = /^hints$/i.test(head[1]) ? 'hints' : /^lore lines$/i.test(head[1]) ? 'lore' : null;
@@ -483,6 +498,57 @@ function fillCreditsCommits(md, deployed, feeds) {
   return out;
 }
 // ==== end thornswood credits fill ====
+
+/*
+  THE PATREON SUPPORTERS ON THE CREDITS PAGE (#7592). The Patreon page says
+  every tier puts your name on the credits page, and Thalmor Boot-Licker
+  and Sweetroll Thief (#7593) put it under its own heading (docs/PATREON.md). Patreon gives each tier
+  its Discord role, so the names are whoever holds those roles, read when
+  the page is served (members.js, supportersByRole), and a name comes and
+  goes with its tier. Each entry below is one heading, top tier first; a
+  person with more than one tier is under the highest. A heading nobody is
+  under is left out.
+
+  The page's hand text, "The names could not be read just now.", is what
+  goes out when the member list cannot be read (null), so the page never
+  says nobody supports it when it simply did not ask. Each name is escaped
+  for markdown, so a name with * or [ in it is that name and not formatting.
+*/
+// ==== thornswood credits supporters ====
+const SUPPORTER_TIERS = [
+  { heading: 'Sweetroll Thief', roles: ['Sweetroll Thief'] },
+  { heading: 'Thalmor Boot-Licker', roles: ['Thalmor Boot-Licker'] },
+  { heading: 'Talos Worshiper and Milk Drinker', roles: ['Talos Worshiper', 'Milk Drinker'] }
+];
+function fillCreditsSupporters(md, byRole) {
+  const out = String(md);
+  if (!byRole || typeof byRole !== 'object') return out;
+  const esc = function (n) {
+    return String(n).replace(/\s+/g, ' ').trim().replace(/[\\`*_{}\[\]()#+\-.!|<>~&"'=:]/g, '\\$&');
+  };
+  const parts = [];
+  for (const t of SUPPORTER_TIERS) {
+    const seen = new Set();
+    const names = [];
+    for (const r of t.roles) {
+      for (const n of (Array.isArray(byRole[r]) ? byRole[r] : [])) {
+        const e = esc(n);
+        if (e && !seen.has(e)) { seen.add(e); names.push(e); }
+      }
+    }
+    if (!names.length) continue;
+    names.sort(function (a, b) { return a.toLowerCase().localeCompare(b.toLowerCase()); });
+    parts.push('### ' + t.heading + '\n\n' + names.join(', '));
+  }
+  const said = parts.length ? parts.join('\n\n') : 'Nobody is on the Patreon yet.';
+  return out.replace(/The names could not be read just now\./, function () { return said; });
+}
+// Every tier role, top tier first, for supportersByRole to sort people by.
+function supporterRoles() {
+  return SUPPORTER_TIERS.reduce(function (a, t) { return a.concat(t.roles); }, []);
+}
+Object.assign(module.exports, { SUPPORTER_TIERS });
+// ==== end thornswood credits supporters ====
 
 Object.assign(module.exports, { AGE_PAGES, BLURB, DOCS, escAttr, LEVEL,
   MD_PAGES, PUBLIC_EDGE_SECONDS, PUBLIC_PAGES });

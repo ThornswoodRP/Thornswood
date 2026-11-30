@@ -96,6 +96,28 @@ const RUNS_IN = [
 ];
 
 function lower(p) { return p.toLowerCase(); }
+// A harness reads its own file before anything else it does: node or pwsh
+// opens it to run it. A trace that holds no read of it lost the harness's
+// process, so its reads are not what it read, and the map cannot clear it.
+// Main's map traced on 30 Nov 2026 held six harnesses with no reads at all,
+// test-1713-bench-table.js and test-quest-harvest-sources.js among them:
+// each reads every gamemode table, and with nothing to show it read one
+// they were no content checks, so a pull request that added a table ran
+// them over the older build without it, and they stopped on the missing
+// file (#4722, PR #7804). Read where a map is built, and where one built
+// before this is read, so the map already kept says it too.
+function ownPath(name) { return lower(name.indexOf('/') >= 0 ? name : 'tests/' + name); }
+function lostTrace(name, reads) {
+  const own = ownPath(name);
+  return reads.some(r => lower(r) === own) ? '' : 'the trace holds no read of its own file, so the tracer lost its run';
+}
+// The map's entry for a harness, with always set for a lost trace.
+function entryOf(map, name) {
+  const h = map && map.harnesses ? map.harnesses[name] : null;
+  if (!h || h.always) { return h; }
+  const lost = lostTrace(name, h.reads || []);
+  return lost ? { always: lost, seconds: h.seconds } : h;
+}
 
 // ---- the gate's shape in the build workflows (#3874) ------------------------
 
@@ -108,16 +130,20 @@ function lower(p) { return p.toLowerCase(); }
 // On 26 and 27 Oct 2026 three of five changes to build.yml (2dd37857,
 // 49f4dae9, ebdb9d0c) were all outside it, and each one sent every pull
 // request to the whole gate (611 harnesses) until a main build traced again.
-// A workflow that cannot be read this way (no gate step found) has no shape,
-// and a change to it runs the whole gate as before.
+// A workflow that cannot be read this way (no gate step found, or a gate job
+// without its gate step) has no shape, and a change to it runs the whole
+// gate as before.
 // The box's fallback job, launcher-vps, went with #4983. The gate step left
 // the launcher job for a job of its own, "gate", run in shares, on 31 Oct 2026.
-const GATE_JOBS = ['gate'];
+// "gate-linux" runs the gate's Linux shares through its own gate step the
+// same way, so it is part of the shape too (#5674): until it was, a change to
+// how the Linux shares run ran only the harnesses that read build.yml.
+const GATE_JOBS = ['gate', 'gate-linux'];
 const WORKFLOWS = ['.github/workflows/build.yml', '.github/workflows/build-pr.yml'];
 function gatePart(text) {
   const lines = String(text).split('\r\n').join('\n').split('\n').map(l => l.replace(/\s+$/, '')).filter(l => l && !/^\s*#/.test(l));
   const out = [];
-  let inJobs = false, sawGate = false;
+  let inJobs = false, sawGate = false, lost = false;
   for (let i = 0; i < lines.length;) {
     const l = lines[i];
     if (/^\S/.test(l)) {
@@ -140,12 +166,14 @@ function gatePart(text) {
         let k = g + 1;
         while (k < body.length && !/^      - /.test(body[k])) { k++; }
         body = body.slice(0, k);
+      } else {
+        lost = true;
       }
       out.push(...body);
     }
     i = j;
   }
-  return sawGate ? out.join('\n') + '\n' : null;
+  return sawGate && !lost ? out.join('\n') + '\n' : null;
 }
 // texts: the two workflows' text, in WORKFLOWS order. null when either has
 // no gate part.
@@ -211,6 +239,7 @@ function build(from, root, commitArg) {
       reads.push(p);
     }
     if (t.exit !== 0 && !why) { why = 'did not pass when traced (exit ' + t.exit + ')'; }
+    if (!why) { why = lostTrace(t.harness, reads); }
     if (!onWindows) {
       if ((t.windowsPaths || []).length && !why) { why = 'looks for a Windows path (' + t.windowsPaths[0] + ')'; }
       if (t.blind && !why) { why = 'set up an io_uring, whose file work strace does not see'; }
@@ -309,7 +338,7 @@ function select(opts) {
     }
   }
   for (const n of gate) {
-    const h = map.harnesses[n];
+    const h = entryOf(map, n);
     if (!h) { out.run.push(n); out.why[n] = 'not in the read map (new to the gate)'; continue; }
     if (h.always) { out.run.push(n); out.why[n] = 'always: ' + h.always; continue; }
     let hit = null;
@@ -525,7 +554,7 @@ function staleChecks(map, gate, base, head, writes, inputs) {
     .filter(d => d && !files.some(f => lower(f).startsWith(lower(d) + '/')));
   const marks = writes.map(w => (path.extname(w) ? path.basename(w) : w)).concat(folders);
   for (const n of checks.run) {
-    const h = map && map.harnesses ? map.harnesses[n] : null;
+    const h = entryOf(map, n);
     if (h && !h.always) {
       if (reach.run.indexOf(n) >= 0) { out.run.push(n); out.why[n] = checks.why[n] + ', and ' + reach.why[n]; }
       continue;

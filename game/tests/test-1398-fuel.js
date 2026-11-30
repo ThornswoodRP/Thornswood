@@ -442,7 +442,10 @@ const WARMTH = JSON.parse(require('../../tests/gamemode-tables.js').lineOf(gm, '
 const WEATHER = JSON.parse(require('../../tests/gamemode-tables.js').lineOf(gm, 'WEATHER')[1]);
 const WATERS = JSON.parse(require('../../tests/gamemode-tables.js').lineOf(gm, 'WATERS')[1]);
 
-function needsRig(states) {
+// FIRE_SPOTS: the fires the server measures from (#4940), by default one
+// flame in cell:X.esm at 0, 0, 0.
+function needsRig(states, spots) {
+  const FIRE_SPOTS = { reach: 300, inside: 90, items: spots || { 'cell:X.esm': [[0, 0, 0, 1, 0]] } };
   const store = {}, cells = {}, pos = {}, worn = {};
   const ids = {};
   let next = 0x10;
@@ -467,11 +470,11 @@ function needsRig(states) {
   const api = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    'idOf', 'WARMTH', 'WEATHER', 'WATERS',
+    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS',
     needsSrc + '\nreturn globalThis.__thornswoodNeeds;')(
     g, mp, { now: function () { return 1700000000000; } }, { log: function () { } },
     function () { return 0; }, function () { }, function (n, f) { return f; }, function () { }, function () { },
-    Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS);
+    Math, Number, String, Object, isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS);
   api.at = function (id, cell, xyz) { cells[id] = cell; pos[id] = xyz; if (!store[id]) { store[id] = {}; } };
   api.wear = function (id, entries) {
     worn[id] = entries.map(function (e) { return Object.assign({ baseId: idOf(e.desc), worn: true }, e.name ? { name: e.name } : {}, e.ench ? { enchantmentId: 7 } : {}); });
@@ -488,37 +491,46 @@ if (needsSrc && P) {
   attempt('Master Carver\'s fire', function () {
     const N = needsRig({});
     yes('the master fire is 48 and reaches no further than any other', N.NEEDS.fire.master === 48 && N.NEEDS.fire.at === 34 && N.NEEDS.fire.reach === 300);
+    // The fire is measured from where the server has them (#4940), so each
+    // stands at the distance the check names; it is taken at their /place.
     N.at(A, 'cell:X.esm', [0, 0, 0]);
-    N.place(A, 'indoors', '-', '0', '1', '0', '0');
+    N.place(A, 'indoors', '-', '0', '1', '0');
     yes('an ordinary fire at your feet is 34', N.view(A).fireWorth === 34);
 
     const M = needsRig({ [A]: carver });
     M.at(A, 'cell:X.esm', [0, 0, 0]);
-    M.place(A, 'indoors', '-', '0', '1', '0', '0');
+    M.place(A, 'indoors', '-', '0', '1', '0');
     yes('a Master Carver at their own fire gets 48', M.view(A).fireWorth === 48);
-    M.place(A, 'indoors', '-', '0', '1', '0', '150');
+    M.at(A, 'cell:X.esm', [150, 0, 0]);
+    M.place(A, 'indoors', '-', '0', '1', '0');
     yes('half way to 300 it is 24', M.view(A).fireWorth === 24);
-    M.place(A, 'indoors', '-', '0', '1', '0', '300');
+    M.at(A, 'cell:X.esm', [300, 0, 0]);
+    M.place(A, 'indoors', '-', '0', '1', '0');
     yes('and at 300 it is nothing', M.view(A).fireWorth === 0);
 
-    const S = needsRig({ [A]: carver, [B]: novice });
+    // A flame 50 from the master and one at the other's feet.
+    const TWO = { 'cell:X.esm': [[50, 0, 0, 1, 0], [100, 0, 0, 1, 0]] };
+    const S = needsRig({ [A]: carver, [B]: novice }, TWO);
     S.at(A, 'cell:X.esm', [0, 0, 0]);
     S.at(B, 'cell:X.esm', [100, 0, 0]);
-    S.place(A, 'indoors', '-', '0', '1', '0', '50');
-    S.place(B, 'indoors', '-', '0', '1', '0', '0');
+    S.place(A, 'indoors', '-', '0', '1', '0');
+    S.place(B, 'indoors', '-', '0', '1', '0');
     yes('somebody at the fire a Master Carver is working gets 48', S.view(B).fireWorth === 48);
     S.at(B, 'cell:Y.esm', [100, 0, 0]);
     yes('not in another cell', S.view(B).fireWorth === 34);
     S.at(B, 'cell:X.esm', [1000, 0, 0]);
     yes('not 1000 units from the master', S.view(B).fireWorth === 34);
-    S.at(B, 'cell:X.esm', [100, 0, 0]);
-    S.place(A, 'indoors', '-', '0', '1', '0', '-');
+    // The master walks off to where there is no fire, and the other, still
+    // at theirs, stands beside them.
+    S.at(A, 'cell:X.esm', [3000, 0, 0]);
+    S.place(A, 'indoors', '-', '0', '1', '0');
+    S.at(B, 'cell:X.esm', [3000, 100, 0]);
     yes('not when the master is at no fire', S.view(B).fireWorth === 34);
-    const T = needsRig({ [A]: novice, [B]: novice });
-    T.at(A, 'cell:X.esm', [0, 0, 0]);
+    const T = needsRig({ [A]: novice, [B]: novice }, TWO);
+    T.at(A, 'cell:X.esm', [50, 0, 0]);
     T.at(B, 'cell:X.esm', [100, 0, 0]);
-    T.place(A, 'indoors', '-', '0', '1', '0', '0');
-    T.place(B, 'indoors', '-', '0', '1', '0', '0');
+    T.place(A, 'indoors', '-', '0', '1', '0');
+    T.place(B, 'indoors', '-', '0', '1', '0');
     yes('a novice charburner\'s fire is 34', T.view(B).fireWorth === 34);
   });
 

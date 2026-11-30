@@ -4,7 +4,10 @@
 const fs = require('fs'), path = require('path');
 const standIn = require('../../tests/stand-in-server');
 const t = standIn.checks(), yes = t.yes;
-const w = standIn.world({ name: '6479-fire-warmth', settings: { thornswoodServer: 'main' } });
+// Each of the five stands in a flame's coals, which is what the server needs
+// to see before it takes their /burn 1 (#4722).
+const w = standIn.world({ name: '6479-fire-warmth', settings: { thornswoodServer: 'main' },
+  tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '3c:Skyrim.esm': [0, 1, 2, 3, 4].map(i => [i * 1000, 0, 0, 1, 0]) } } } });
 const actors = Array.from({ length: 5 }, (_, i) => w.person(0xff006490 + i, {
   profileId: 1000 + i, name: 'Brenna ' + i, cell: '3c:Skyrim.esm', pos: [i * 1000, 0, 0]
 }));
@@ -19,7 +22,12 @@ if (w.loaded()) {
   // relay runs. This also models an event-loop stall without replaying timers.
   box.Date.now = () => now;
   const raw = actor => w.prop(actor, 'thornswoodNeeds');
+  // Each one's flame, and a step out of its reach (#4722): the server takes
+  // a /burn 1 only from somebody it measures in the coals.
+  const home = actor => [actors.indexOf(actor) * 1000, 0, 0];
+  const stepOut = actor => w.moveTo(actor, '3c:Skyrim.esm', [actors.indexOf(actor) * 1000, 5000, 0]);
   function reset(actor, temp = 20, fire = -1) {
+    w.moveTo(actor, '3c:Skyrim.esm', home(actor));
     N.clearBurning(actor);
     const n = N.settle(actor);
     Object.assign(n, { at: now, temp, place: 'indoors', roof: true, night: false, fire, sky: '', high: 0,
@@ -54,6 +62,9 @@ if (w.loaded()) {
   yes('a sustained reported fire covers exactly half the remaining gap in thirty seconds', close(raw(a).temp, half));
   view = panel(a);
   yes('Read again returns the current saved temperature and the active target', view.temp === Math.round(half) && view.tempTarget === 92 && view.burning === true);
+  // They step out of the fire, which the client says with a /place, and it
+  // goes out after them.
+  stepOut(a); say(a, '/place indoors - 0 1 0 -');
   now += 2000; say(a, '/burn 0');
   const stopped = approach(half, 92, 2000);
   yes('the real stop report settles the final burning interval before ending heat', close(raw(a).temp, stopped));
@@ -62,24 +73,24 @@ if (w.loaded()) {
   now += 3000; N.settle(a);
   yes('time after fire stops uses the existing ambient curve', close(raw(a).temp, approach(stopped, 58, 3000)));
 
-  const b = actors[1]; reset(b); say(b, '/burn 1');
+  const b = actors[1]; reset(b); say(b, '/burn 1'); stepOut(b);
   now += 10000; N.settle(b);
   const expired = approach(approach(20, 92, 6000), 58, 4000);
   yes('a delayed settle splits exactly six seconds of fire from the remaining ambient interval', close(raw(b).temp, expired));
   view = panel(b);
   yes('a silent fire expires without leaving a warming target or Body label', view.tempTarget === 58 && view.burning === false);
-  reset(b, 80); say(b, '/burn 1'); now += 10000; N.settle(b);
+  reset(b, 80); say(b, '/burn 1'); stepOut(b); now += 10000; N.settle(b);
   yes('expiry can change warming to the original ninety-second cooling curve within one delayed settle',
     close(raw(b).temp, approach(approach(80, 92, 6000), 58, 4000)));
-  reset(b); say(b, '/burn 1'); now += 6000; N.settle(b);
+  reset(b); say(b, '/burn 1'); stepOut(b); now += 6000; N.settle(b);
   yes('settling exactly at expiry includes the full burning interval and no later heat', close(raw(b).temp, approach(20, 92, 6000)) && panel(b).burning === false);
 
   const c = actors[2]; reset(c, 20, 0); say(c, '/burn 1');
   yes('burning at a known fire uses the stronger contribution instead of adding two fires', panel(c).tempTarget === 92);
   say(c, '/burn 0');
   yes('ending a body fire does not remove the known nearby fire', panel(c).tempTarget === 92);
-  say(c, '/place indoors - 0 1 0 -');
-  yes('the real place report still removes nearby-fire warmth independently', panel(c).tempTarget === 58);
+  stepOut(c); say(c, '/place indoors - 0 1 0 -');
+  yes('the real place report still removes nearby-fire warmth independently, once they step away', panel(c).tempTarget === 58);
 
   const d = actors[3]; reset(d); now += 30000; N.settle(d);
   yes('with no fire the original thirty-second warming half-gap is unchanged', close(raw(d).temp, 39));

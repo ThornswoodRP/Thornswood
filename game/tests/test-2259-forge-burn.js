@@ -33,15 +33,21 @@ if (at >= 0) {
   const run = new Function('FIRE_REACH', 'FIRE_INSIDE', 'fireCraft',
     'let fireFlame = -1;' + body + '; return function (px, py, pz, spots, best) { fireFlame = -1; const d = fireNearest(px, py, pz, spots, best); return [d, fireFlame]; };');
   const near = run(300, 90, { 777: true });
-  let r = near(0, 0, 0, [[10, 0, 0, 777]], -1);
+  let r = near(0, 0, 0, [[10, 0, 0, 777, 1]], -1);
   yes('at a forge: warm (distance 10)', r[0] === 10);
   yes('at a forge: not in the fire', r[1] === -1);
-  r = near(0, 0, 0, [[0, 0, 0, 777]], 0);
+  r = near(0, 0, 0, [[0, 0, 0, 777, 1]], 0);
   yes('seated at a forge: warm at 0, still not alight', r[0] === 0 && r[1] === -1);
-  r = near(0, 0, 0, [[10, 0, 0, 777], [50, 0, 0, 555]], -1);
+  r = near(0, 0, 0, [[10, 0, 0, 777, 1], [50, 0, 0, 555, 1]], -1);
   yes('a campfire beside the forge still burns (50)', r[0] === 10 && r[1] === 50);
-  r = near(0, 0, 0, [[400, 0, 0, 555]], -1);
+  r = near(0, 0, 0, [[400, 0, 0, 555, 1]], -1);
   yes('a fire out of reach is nothing', r[0] === -1 && r[1] === -1);
+  // #7467: a flame placed at half size is in its coals at half the distance.
+  r = near(0, 0, 0, [[87, 0, 0, 555, 0.49]], -1);
+  yes('beside a half size brazier flame 87 away: warm at 87, its coals are 44 away, so not alight',
+      r[0] === 87 && r[1] > 90);
+  r = near(0, 0, 0, [[40, 0, 0, 555, 0.49]], -1);
+  yes('in the same flame 40 away: alight', r[0] === 40 && r[1] <= 90);
 }
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;

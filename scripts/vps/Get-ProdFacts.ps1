@@ -38,7 +38,10 @@ function ConvertTo-TaskFact($Task) {
         user     = [string]$Task.Principal.UserId
         runLevel = [string]$Task.Principal.RunLevel
         state    = [string]$Task.State
-        triggers = @(@($Task.Triggers) | ForEach-Object { ([string]$_.CimClass.CimClassName) -replace '^MSFT_Task|Trigger$', '' })
+        # A task with no trigger has $null for its triggers, and @($null) is a
+        # list of one, so a pipe over it named one blank trigger (#4822). A
+        # foreach over $null runs no times.
+        triggers = @(foreach ($t in $Task.Triggers) { ([string]$t.CimClass.CimClassName) -replace '^MSFT_Task|Trigger$', '' })
         execute  = if ($act) { [string]$act.Execute } else { '' }
         argsSha256 = if ($act) { Get-ArgHash ([string]$act.Arguments) } else { '' }
     }

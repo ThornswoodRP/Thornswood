@@ -401,7 +401,16 @@
     }
     var back = backSpot(actorId, here);
     var dest, how, templeName = '';
-    if (back) {
+    // The dead for good stay in the Soul Cairn (#7475): back a few steps only
+    // when those steps are in it, else where the dead arrive.
+    var cairn = g.__thornswoodSoulCairn;
+    var bound = !!(cairn && cairn.holds(pid));
+    if (bound && back && !cairn.inIt(back.desc)) { back = null; }
+    if (bound && !back) {
+      dest = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice() };
+      how = 'soul cairn';
+      templeName = 'where the dead arrive in the Soul Cairn';
+    } else if (back) {
       dest = { desc: back.desc, pos: back.pos.slice(), rot: (back.rot || [0, 0, 0]).slice() };
       how = 'trail';
     } else {

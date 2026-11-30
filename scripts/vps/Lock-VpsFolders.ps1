@@ -242,6 +242,9 @@ foreach ($f in $folders) {
             if (Test-Path -LiteralPath $p) { $parts += @{ P = $p; Only = ($sub -eq 'private'); W = @() } }
         }
     }
+    # A folder is locked only when every part of it is: one part that could
+    # not be locked makes the whole folder one that failed, counted once.
+    $partFailed = $false
     foreach ($x in $parts) {
         $going = @(Explicit $x.P | Where-Object { $broad -contains $_.IdentityReference.Value -or ($x.Only -and $keepers -notcontains $_.IdentityReference.Value) })
         $inherits = -not (Get-Acl -LiteralPath $x.P).AreAccessRulesProtected
@@ -252,7 +255,7 @@ foreach ($f in $folders) {
             continue
         }
         try { Lock $x.P $x.Only @($x.W); Say ('locked ' + $x.P) }
-        catch { Say ('COULD NOT LOCK ' + $x.P + ': ' + $_.Exception.Message); $refused++ }
+        catch { Say ('COULD NOT LOCK ' + $x.P + ': ' + $_.Exception.Message); $partFailed = $true }
     }
     if (-not $isVoice -and -not $isBackup -and -not $isSvc -and -not $isLeft) {
         # The gamemode's staff log, which the bot reads by its rule on for-bot (#2321).
@@ -265,7 +268,10 @@ foreach ($f in $folders) {
             }
         }
     }
-    if (-not $WhatIf) { foreach ($x in $parts) { Show $x.P }; $done++ }
+    if (-not $WhatIf) {
+        foreach ($x in $parts) { Show $x.P }
+        if ($partFailed) { $refused++ } else { $done++ }
+    }
 }
 Say ''
 if ($WhatIf) { Say ('WHATIF: nothing was changed. ' + $folders.Count + ' folder(s) looked at, ' + $refused + ' refused.') }

@@ -41,11 +41,13 @@ namespace Thornswood
             try { have = Checks.CollectionRevision(cfg); }
             catch (Exception ex) { Swallow.Note("Shell.CollectionStatusCard", ex); }
             int wants = Updater.ServerCollectionRevision;
+            // Vortex open: what it had when it opened, which confirms the
+            // server's revision and leaves any other to be read once it closes.
+            if (Checks.CollectionStateLocked && (have <= 0 || (wants > 0 && have != wants)))
+                return CollectionCard("Your mods: not confirmed while Vortex is open", VortexOpenNote(have));
             if (have <= 0)
                 return CollectionCard("Your mods: not confirmed",
-                    Checks.CollectionStateLocked
-                        ? "Vortex is open and holding its database file, so the launcher cannot confirm which revision of the Thornswood collection Vortex has installed. Close Vortex so the launcher can read it, or open the collection if you have not installed it yet."
-                        : "The launcher could not read which revision of the Thornswood collection " +
+                    "The launcher could not read which revision of the Thornswood collection " +
                           "Vortex has installed, so it cannot confirm your mods. If you have not " +
                           "installed the collection, or are not sure, open it and let Vortex install " +
                           "or update it.");
