@@ -102,8 +102,10 @@ $GhVersion = '2.89.0'
 $GhSha = 'F3326F6406C98C99701B257D77E2B040EEDF83D0176C2C2E9809AA339CEB467E'
 $RepoRoot = Split-Path -Parent (Split-Path -Parent $Here)
 
+# The box's answer as lines, the empty ones left out. A warning ssh prints
+# stays in, so one that starts is seen (#1043, #4385).
 function Clean($lines) {
-    @($lines | ForEach-Object { "$_".Trim() } | Where-Object { $_ -and $_ -notmatch 'post-quantum|store now, decrypt later|openssh\.com/pq\.html' })
+    @($lines | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
 }
 
 # gh, with a JSON body on its standard input when there is one.
@@ -383,7 +385,7 @@ $content = @{}
 foreach ($f in $Files) {
     # The blob's own bytes: Start-Process writes git's output to the file as
     # it comes, where a PowerShell pipe would decode and re-encode it.
-    $tmp = [IO.Path]::GetTempFileName()
+    $tmp = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') ('gate-blob-' + [Guid]::NewGuid().ToString('N'))
     try {
         $p = Start-Process -FilePath (Get-Command git).Source -ArgumentList @('-C', "`"$RepoRoot`"", 'cat-file', 'blob', "HEAD:$f") -NoNewWindow -Wait -PassThru -RedirectStandardOutput $tmp
         if ($p.ExitCode -ne 0) { Die "HEAD has no $f. Nothing was changed." }

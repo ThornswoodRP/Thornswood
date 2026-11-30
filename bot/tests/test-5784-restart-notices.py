@@ -10,7 +10,7 @@ It holds:
   - the files are read in the agent's shape; no folder is no notice, a file
     that does not read or is not a notice is left out;
   - a "coming" is posted once, ahead, with the time it goes down as Discord's
-    own timestamp; the live server's in #updates with the Updates Pings
+    own timestamp; the live server's in #announcements with the Announcements Pings
     role's mention, a dev one in #staff-updates (staff-channel.txt's id),
     never in #staff-news among the dev release posts, with the same mention
     for the staff who took the role; one whose
@@ -22,7 +22,8 @@ It holds:
   - a post that fails is tried again next pass;
   - the record keeps the newest 200;
   - the loop is started with the others, reads the agent's folder, and
-    #updates is the Information category's channel or UPDATES_CHANNEL_ID.
+    #announcements is the Information category's channel or ANNOUNCEMENTS_CHANNEL_ID
+    (#updates until Patrick renamed it on 28 Nov 2026).
 
 The real bot module is imported. Never connects to anything.
 """
@@ -109,10 +110,10 @@ finally:
 # ---- coming, then back -----------------------------------------------------
 state, w = {}, World()
 done = run(state, w, [notice('main', 'main-1')])
-yes('a live server restart is posted ahead, in #updates', done == [('main-1', 'coming')]
+yes('a live server restart is posted ahead, in #announcements', done == [('main-1', 'coming')]
     and w.posts[0][:3] == ('main', 'main-1', 'coming'))
 text = w.posts[0][3]
-yes('  it pings Updates Pings and gives the time as Discord\'s timestamp',
+yes('  it pings Announcements Pings and gives the time as Discord\'s timestamp',
     text.startswith('@pings ') and ('<t:%d:t>' % (NOW + 300)) in text and ('<t:%d:R>' % (NOW + 300)) in text)
 yes('  it says why and that nobody has to log out', 'for an update' in text and 'do not need to log out' in text)
 run(state, w, [notice('main', 'main-1')])
@@ -169,11 +170,13 @@ yes('the loop is started with the others', 'asyncio.create_task(watch_restarts()
 yes('it reads the folder the agent writes', bot.restart_docs.__defaults__ == (None,) and bot.NEWS_DIR in (
     r'C:\Thornswood-Deploys\for-bot', os.environ.get('THORNSWOOD_NEWS_DIR')))
 yes('it looks often enough for dev\'s one-minute lead', bot.RESTART_EVERY <= 30)
-yes('#updates is the Information category\'s, as Apply-Discord.py plans it',
-    "('Information', [" in open(os.path.join(HERE, 'Apply-Discord.py'), encoding='utf-8').read()
-    and "name='updates'" in open(os.path.join(HERE, 'Apply-Discord.py'), encoding='utf-8').read()
-    and bot.UPDATES_CATEGORY == 'information' and bot.UPDATES_NAME == 'updates')
-yes('the ping role is the one the button in #welcome hands out', ('updates', bot.UPDATES_PING_ROLE, 'Updates pings') in bot.PINGS)
+with open(os.path.join(HERE, 'Apply-Discord.py'), encoding='utf-8') as _f:
+    _plan = _f.read()
+yes('#announcements is the Information category\'s, as Apply-Discord.py plans it',
+    "('Information', [" in _plan and "name='announcements'" in _plan
+    and bot.ANNOUNCEMENTS_CATEGORY == 'information' and bot.ANNOUNCEMENTS_NAME == 'announcements')
+yes('the ping role is the one the button in #welcome hands out',
+    ('announcements', bot.ANNOUNCEMENTS_PING_ROLE, 'Announcements pings') in bot.PINGS)
 
 # ---- the dev channel is #staff-updates -------------------------------------
 # Patrick, 15 Nov 2026: the dev restart of 12:42 PM and its "back up" went to
@@ -193,7 +196,7 @@ class Role:
         self.name, self.mention = name, '<@&%d>' % i
 
 
-ROLES = [Role('News Pings', 7), Role('Updates Pings', 8)]
+ROLES = [Role('Updates Pings', 7), Role('Announcements Pings', 8)]
 
 
 class Chan:
@@ -228,7 +231,7 @@ yes('a dev restart and its back up are said in #staff-updates, staff-channel.txt
     list(fake.chans) == [STAFF_UPDATES] and len(fake.chans[STAFF_UPDATES].said) == 2
     and fake.chans[STAFF_UPDATES].said[1] == 'The dev server is back up after the restart.')
 said, allowed = fake.chans[STAFF_UPDATES].said, fake.chans[STAFF_UPDATES].allowed
-yes('  its coming pings Updates Pings, the staff side of #updates, and only that role',
+yes('  its coming pings Announcements Pings, the staff side of #announcements, and only that role',
     said[0].startswith('<@&8> The dev server restarts') and allowed[0].roles == [ROLES[1]]
     and allowed[0].everyone is False and allowed[0].users is False)
 yes('  its back up pings nobody', '<@&' not in said[1] and allowed[1].roles is False)

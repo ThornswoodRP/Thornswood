@@ -63,7 +63,30 @@ namespace Thornswood
     {
         public const string Site = "https://thornswood.net";
 
-        public static string Folder = @"C:\Thornswood\Profile";
+        /// <summary>
+        /// This install's Profile folder, where the sign-in is kept. Set by
+        /// Shell.Run the moment Paths knows it, before anything asks whether
+        /// this copy is linked.
+        ///
+        /// It used to start as C:\Thornswood\Profile and was set only when the
+        /// window's controls were bound, and the ticket read first was kept
+        /// for the whole session. Since #5960 (13 Nov) the launcher asks
+        /// Linked before that, to fetch the person's settings
+        /// (YourSettings.TakeLauncher), so an install anywhere but
+        /// C:\Thornswood looked for its ticket in a folder that was not its
+        /// own, found none, and said Not linked for the whole session, every
+        /// session: Connect Discord again at each start. A tester whose Fix
+        /// moved Thornswood to D: on 29 Nov had to reconnect twice.
+        ///
+        /// So there is no folder until it is set, nothing is read or kept
+        /// before then, and setting it drops whatever was read from another.
+        /// </summary>
+        public static string Folder
+        {
+            get { return folder; }
+            set { folder = value; ticket = null; name = null; avatar = null; RanOut = null; }
+        }
+        static string folder;
         const string TicketName = "discord.txt", NameName = "discord-name.txt",
                      AvatarName = "discord-avatar.txt", DevName = "dev-allowed.txt";
         static string TicketFile { get { return Path.Combine(Folder, TicketName); } }
@@ -102,6 +125,9 @@ namespace Thornswood
         {
             get
             {
+                // No folder yet is no answer yet: nothing is read, so nothing
+                // read from the wrong place is kept (Folder says why).
+                if (folder == null) return null;
                 if (ticket == null)
                 {
                     // Encrypted on the disk since 1.0.197. Unprotect hands an
@@ -160,6 +186,7 @@ namespace Thornswood
         {
             get
             {
+                if (folder == null) return "";
                 if (name == null)
                 {
                     try { name = File.Exists(NameFile) ? File.ReadAllText(NameFile).Trim() : ""; }
@@ -191,6 +218,7 @@ namespace Thornswood
         {
             get
             {
+                if (folder == null) return "";
                 if (avatar == null)
                 {
                     try
@@ -884,6 +912,12 @@ namespace Thornswood
                     new string[] { "thornswood-input.log",       Path.Combine(plat, "thornswood-input.log") },
                     new string[] { "thornswood-loadorder.txt",   Path.Combine(plat, "thornswood-loadorder.txt") },
                     new string[] { "thornswood-plugins-light.txt", Path.Combine(plat, "thornswood-plugins-light.txt") },
+                    // How the game's start went, from SkyrimPlatform's load to
+                    // the game's data load (#6200, the start trace): those
+                    // lines are at the head of skyrim-platform.log, which is
+                    // sent only by its tail, so the trace keeps them in a
+                    // small file of their own as well.
+                    new string[] { "thornswood-load.log",        Path.Combine(plat, "thornswood-load.log") },
                     // Skyrim Platform's own log: the browser, the native calls
                     // the plugins make, and any script that threw. The game
                     // starts it afresh each run, so it is this session's. Last,

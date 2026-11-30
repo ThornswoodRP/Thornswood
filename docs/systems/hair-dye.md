@@ -32,15 +32,14 @@ using one is anybody's.
   and the steep keeps the boil's rule that walking away from the fire loses
   it. The loom is the Tailor's own bench but has no fire, so a dye steeps at
   the cooking spot. `steepAt` moves it if staff ever decide otherwise.
-- **The bottle of water.** The bottle a dye takes comes out of the server's
-  count of where your water came from, by the rule a drink uses: the worst
-  water carried first. So a dye takes an unboiled bottle before a boiled one,
-  and the count never names a bottle you no longer carry.
-- **A dye and a boil on one press.** Carrying a dye's inputs and unboiled
-  water, one press at the fire starts both. When the dye is done it takes
-  its one bottle first, and the boil then turns whatever unboiled water is
-  left into boiled. If the dye took the last unboiled bottle, the boil has
-  nothing to do and says nothing.
+- **The bottle of water.** A dye takes a bottle of Glacier Water, the
+  clean water a well or a boil gives, as its inputs say. River Water is a
+  bottle of its own (#4790) and does not count until it is boiled.
+- **A dye and a boil on one press.** Carrying a dye's inputs and River
+  Water, one press at the fire starts both. When the dye is done it takes
+  its bottle of Glacier Water first, and the boil then turns the River
+  Water still carried into Glacier Water. If no River Water is left by
+  then, the boil has nothing to do and says nothing.
 - **What it is carried as.** One vanilla misc record, the Bowl
   (`98626:Skyrim.esm`), with the dye's name on the entry, the way a deed is
   a named entry. Nothing else in the game reads that record, and the server
@@ -63,7 +62,7 @@ using one is anybody's.
   they press Accept. You have to stand within `reach` of them when you offer
   and again when they accept. Either way the dye is used up.
 - **Hair, beard and brows.** The game gives a character one hair colour, so a
-  dye colours all three.
+  dye colours all three. The new colour shows on your own screen at once.
 - **No fading.** A colour stays until somebody dyes or washes it.
 
 ## The list
@@ -75,10 +74,10 @@ using one is anybody's.
 | `steepAt` | The bench keyword a dye steeps at. |
 | `reach` | How close, in game units, you stand to dye somebody else's hair (above 0, at most 2000). Ships as 300. |
 | `who` | Who may steep: `anyone` true, or `halves`, each half at the lowest rank that may (novice, advanced, expert or master), the same shape as the benches. Ships as the Tailor's two halves, `haberdasher` and `liverywright`, each from novice. |
-| `dyes` | Each dye: `id`, `name` (what the entry is called), `colour` (#rrggbb, lower case) or `wash: true`, `strength` (above 0, at most 1), `wander` (0 to 64), and `inputs` (each a record and a count). |
+| `dyes` | Each dye: `id`, `name` (what the entry is called), `colour` (`#rrggbb`, lower case) or `wash: true`, `strength` (above 0, at most 1), `wander` (0 to 64), and `inputs` (each a record and a count). |
 
 A list with any problem is refused whole, never half used: a key nobody
-reads, a colour that is not #rrggbb, two dyes with one id or name, an input
+reads, a colour that is not `#rrggbb`, two dyes with one id or name, an input
 named twice, or a dye that can never be made because an earlier dye takes
 less of the same things.
 
@@ -94,9 +93,10 @@ less of the same things.
 - The Hair dye page of K: `game/ui/thornswood-skills.js`. Dye hair under Near
   you and the offer's words: `game/ui/thornswood-party.js`. The look prompt's
   "Dye their hair": `game/plugins/thornswood-front.js`.
-- Not in yet: your own hair keeps its old colour on your screen until the
-  next load, because the engine does not redraw hair whose colour changed
-  (#2867, a fork change). The colour is on your character from the moment
-  it is dyed.
+- The redraw on your own screen: the engine fork's client calls the game's
+  `UpdateHairColor` whenever it applies your appearance
+  (`skymp5-client/src/sync/appearance.ts` in ThornswoodRP/skymp, #2867), so
+  the new colour shows the moment it is dyed, with no load. The gamemode and
+  the front plugin have no hair colour code of their own.
 - Every dye written puts one line in the server log: `hair dye:`, who did it,
   whose hair, which dye, and the colour before and after.

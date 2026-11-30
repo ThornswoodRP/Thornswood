@@ -1,14 +1,15 @@
 <#
 .SYNOPSIS
-  Makes the next revision of the Thornswood collection on Nexus Mods (slug 7essxf), as a draft, from the revision published now with mods moved to a new Nexus file (-Mod), added (-Add), given new installer answers (-Answers), given fresh reference tags (-RefreshTag), given the list of files they install (-Replicate) or taken out (-Remove), plugins given a new load rule (-Rule) or their light flag set or cleared (-SetLight, -ClearLight); and publishes a checked draft (-Publish) or discards one (-Discard) (#2914).
+  Makes the next revision of the Thornswood collection on Nexus Mods (slug 7essxf), as a draft, from the revision published now with mods moved to a new Nexus file (-Mod), added (-Add), given new installer answers (-Answers), given fresh reference tags (-RefreshTag), given the list of files they install (-Replicate) or taken out (-Remove, or one entry by its file with -RemoveFile), plugins given a new load rule (-Rule) or their light flag set or cleared (-SetLight, -ClearLight); and publishes a checked draft (-Publish) or discards one (-Discard) (#2914).
 
 .DESCRIPTION
   Makes the next revision of the Thornswood collection on Nexus Mods (slug
   7essxf), as a draft, from the revision published now with mods moved to a
   new Nexus file (-Mod), added (-Add), given new installer answers (-Answers),
   given fresh reference tags (-RefreshTag), given the list of files they
-  install (-Replicate) or taken out (-Remove), plugins given a new load rule
-  (-Rule) or their light flag set or cleared (-SetLight, -ClearLight); and publishes a checked draft
+  install (-Replicate) or taken out (-Remove, or one entry by its file with
+  -RemoveFile), plugins given a new load rule (-Rule) or their light flag
+  set or cleared (-SetLight, -ClearLight); and publishes a checked draft
   (-Publish) or discards one (-Discard) (#2914).
 
       .\scripts\release\New-NexusRevision.ps1 -Mod 192762 -FileId <new file id> -Archive <the archive uploaded> -WhatIf
@@ -17,6 +18,7 @@
       .\scripts\release\New-NexusRevision.ps1 -Add <mods to add>.json -WhatIf
       pwsh scripts/release/New-NexusRevision.ps1 -Rule <plugin rules>.json -WhatIf
       pwsh scripts/release/New-NexusRevision.ps1 -Remove 24104 -WhatIf
+      pwsh scripts/release/New-NexusRevision.ps1 -RemoveFile 725261 -WhatIf
       pwsh scripts/release/New-NexusRevision.ps1 -Answers <installer answers>.json -WhatIf
       pwsh scripts/release/New-NexusRevision.ps1 -SetLight RaceMenu.esp,XPMSE.esp -Replicate 743640,469854 -Layout <the -Record folder> -WhatIf
       pwsh scripts/release/New-NexusRevision.ps1 -Replicate 536557,244865 -WhatIf
@@ -135,6 +137,12 @@
   says they are not needed.
   Why: until 27 October a mod could only leave the collection in Vortex on
   One, and Atlas Map Markers SE had to leave (Patrick, 27 October).
+  -RemoveFile takes one entry out by the Nexus file id it installs, for a
+  mod the revision carries more than once, which -Remove refuses by its
+  number alone; the same checks hold it. Why: Engine Fixes is two entries,
+  its main file and its SKSE64 preloader, and the preloader had to leave
+  (#7524: it loaded two plugins into every start of the game, with SKSE or
+  without, and SKSE preloads them itself now).
 
   A DRAFT WAITING. Nexus keeps one draft at a time, so a real run refuses
   while there is one. -WhatIf builds on the draft instead, so the revision
@@ -301,6 +309,11 @@
   Mods to take out of the revision, by their numbers on the website, as
   TAKING A MOD OUT above says.
 
+.PARAMETER RemoveFile
+  Entries to take out of the revision, by the Nexus file id each installs,
+  for a mod the revision carries more than once, as TAKING A MOD OUT above
+  says.
+
 .PARAMETER SetLight
   Plugins the revision gives the ESL flag, as LIGHT FLAGS above says.
 
@@ -327,6 +340,14 @@
 .PARAMETER Publish
   Publishes this revision number, which has to be the draft. Nothing else is
   done in that run.
+
+.PARAMETER CategoryFrom
+  With -Publish, for a collection that has no category: the collection whose
+  category it is given first, since Nexus publishes no revision of a
+  collection without one (#7193). The Dev collection made on 27 Nov 2026 had
+  none: -Slug <its slug> -Publish 1 -CategoryFrom 7essxf. A collection with
+  an empty summary or description, which Nexus refuses too ("Collection
+  metadata is missing"), takes the draft's own with no parameter.
 
 .PARAMETER Discard
   Throws this revision number away, which has to be the draft, as DISCARDING
@@ -372,6 +393,7 @@ param(
   [string]$Answers,
   [string]$Rule,
   [string[]]$Remove = @(),
+  [string[]]$RemoveFile = @(),
   [string[]]$RefreshTag = @(),
   [string[]]$Replicate = @(),
   [string[]]$SetLight = @(),
@@ -382,6 +404,7 @@ param(
   [string]$Slug = '7essxf',
   [string]$Game = 'skyrimspecialedition',
   [int]$Publish = 0,
+  [string]$CategoryFrom = '',
   [int]$Discard = 0,
   [string]$Permissions,
   [string]$CollectionRecord,
@@ -565,10 +588,17 @@ $Replicate = @($Replicate | ForEach-Object { ([string]$_).Split(',') } | ForEach
 if ($replicateRequested -and (-not $Replicate.Count -or @($Replicate | Where-Object { $_ -notmatch '^[1-9][0-9]{0,11}$' }).Count -or @($Replicate | Select-Object -Unique).Count -ne $Replicate.Count)) {
   Die '-Replicate needs a nonempty list of distinct positive Nexus file ids.'
 }
+$removeFileRequested = $PSBoundParameters.ContainsKey('RemoveFile')
+$RemoveFile = @($RemoveFile | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+if ($removeFileRequested -and (-not $RemoveFile.Count -or @($RemoveFile | Where-Object { $_ -notmatch '^[1-9][0-9]{0,11}$' }).Count -or @($RemoveFile | Select-Object -Unique).Count -ne $RemoveFile.Count)) {
+  Die '-RemoveFile needs a nonempty list of distinct positive Nexus file ids.'
+}
+if ($CategoryFrom -and -not $Publish) { Die '-CategoryFrom goes with -Publish: it gives a collection with no category one before its draft is published.' }
+if ($CategoryFrom -and $CategoryFrom -notmatch '^[a-z0-9]+$') { Die ('-CategoryFrom ' + $CategoryFrom + ' is not a collection slug.') }
 [void](Step { Read-NexusKey })
 Say ('  key from ' + $script:NexusKeyFrom) 'DarkGray'
 
-$q = '{ collection(slug: "' + $Slug + '", domainName: "' + $Game + '") { id name latestPublishedRevision { id revisionNumber } draftRevisionNumber } }'
+$q = '{ collection(slug: "' + $Slug + '", domainName: "' + $Game + '") { id name summary description category { id name } latestPublishedRevision { id revisionNumber } draftRevisionNumber } }'
 $col = Get-NexusField (Step { Invoke-NexusGraph $q $null ('Reading collection ' + $Slug) }) 'collection'
 $colId = [string](Get-NexusField $col 'id')
 if (-not $colId) { Die ('Nexus has no collection ' + $Slug + ' on ' + $Game + '.') }
@@ -579,7 +609,7 @@ Say ('  "' + (Get-NexusField $col 'name') + '", id ' + $colId + ', revision ' + 
 
 # --------------------------------------------------------------- publish ---
 if ($Publish) {
-  if ($Discard -or $Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Publish publishes a draft that is already there, so it takes no -Discard, -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
+  if ($Discard -or $Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Publish publishes a draft that is already there, so it takes no -Discard, -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
   $rq = '{ collectionRevision(slug: "' + $Slug + '", revision: ' + $Publish + ', domainName: "' + $Game + '") { id revisionNumber status downloadLink } }'
   $rev = Get-NexusField (Step { Invoke-NexusGraph $rq $null ('Reading revision ' + $Publish) }) 'collectionRevision'
   $revId = [string](Get-NexusField $rev 'id')
@@ -588,6 +618,18 @@ if ($Publish) {
   Say ('  revision ' + $Publish + ' is ' + $status + ' (id ' + $revId + ')')
   if ($status -ne 'draft') { Die ('Revision ' + $Publish + ' is ' + $status + ', not a draft, so there is nothing to publish.') }
   if ($Publish -le $latest) { Die ('Revision ' + $Publish + ' is not after the published revision ' + $latest + '.') }
+  # Nexus publishes no revision of a collection without a category (#7193).
+  $giveCat = 0; $giveCatName = ''
+  if (-not (Get-NexusField $col 'category')) {
+    if (-not $CategoryFrom) { Die ('Collection ' + $Slug + ' has no category, and Nexus publishes no revision of a collection without one. Run this again with -CategoryFrom <the collection whose category it takes>, such as -CategoryFrom 7essxf.') }
+    $cq = '{ collection(slug: "' + $CategoryFrom + '", domainName: "' + $Game + '") { id name category { id name } } }'
+    $cc = Get-NexusField (Get-NexusField (Step { Invoke-NexusGraph $cq $null ('Reading collection ' + $CategoryFrom) }) 'collection') 'category'
+    $giveCat = if ($cc) { [int](Get-NexusField $cc 'id') } else { 0 }
+    $giveCatName = if ($cc) { [string](Get-NexusField $cc 'name') } else { '' }
+    if ($giveCat -lt 1) { Die ('Collection ' + $CategoryFrom + ' has no category either, so ' + $Slug + ' cannot take one from it.') }
+    Say ('  ' + $Slug + ' has no category; it takes ' + $CategoryFrom + '''s, "' + $giveCatName + '" (' + $giveCat + ')')
+  }
+  elseif ($CategoryFrom) { Say ('  ' + $Slug + ' has a category already, so -CategoryFrom ' + $CategoryFrom + ' changes nothing') 'Yellow' }
   # The draft's own collection.json, the one Vortex installs, held to what
   # each mod's page allows before it goes public (#3649).
   $pnode = Get-Command node -ErrorAction SilentlyContinue
@@ -606,12 +648,27 @@ if ($Publish) {
   $pjson = Join-Path (Join-Path $pscratch 'x') 'collection.json'
   if ($pr.Code -ne 0 -or -not (Test-Path -LiteralPath $pjson)) { Die ('Revision ' + $Publish + '''s archive holds no collection.json 7-Zip could take out: ' + $pr.Err.Trim()) }
   Test-ModPermissions $pnode.Source $pjson ('revision ' + $Publish)
+  # Nor of one with an empty summary or description ("Collection metadata is
+  # missing", #7193): a collection with none takes the draft's own.
+  $details = [ordered]@{}
+  if ($giveCat) { $details.category_id = $giveCat }
+  $dinfo = (Step { ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($pjson)) ('revision ' + $Publish + '''s collection.json') }).info
+  if (-not ([string](Get-NexusField $col 'summary')).Trim()) { $details.summary = [string]$dinfo.summary }
+  if (-not ([string](Get-NexusField $col 'description')).Trim()) { $details.description = [string]$dinfo.description }
+  if (($details.Contains('summary') -and -not $details.summary.Trim()) -or ($details.Contains('description') -and -not $details.description.Trim())) { Die ('Collection ' + $Slug + ' has an empty summary or description, and revision ' + $Publish + ' carries none to give it, so Nexus would not publish it.') }
+  foreach ($k in @('summary', 'description')) { if ($details.Contains($k)) { Say ('  ' + $Slug + ' has no ' + $k + '; it takes revision ' + $Publish + '''s (' + $details[$k].Length + ' characters)') } }
   $mut = 'mutation publishRevision($revisionId: ID!) { publishRevision(revisionId: $revisionId) { success } }'
   if ($WhatIf) {
+    if ($details.Count) { Say ('  would send PATCH /v3/collections/' + $colId + '  {' + ((@($details.Keys) | ForEach-Object { '"' + $_ + '"' }) -join ',') + '}' + $(if ($giveCat) { ', category_id ' + $giveCat } else { '' })) 'Yellow' }
     Say ('  would send the GraphQL mutation publishRevision(revisionId: "' + $revId + '")') 'Yellow'
     Write-Host ''; Say 'Nothing was written.' 'Green'
     if (-not $NoPause) { [void](Read-Host 'Enter to close') }
     exit 0
+  }
+  if ($details.Count) {
+    $named = (@($details.Keys) | ForEach-Object { $_ -replace '_id$', '' }) -join ', '
+    Step { Edit-NexusCollection $colId $details ('Giving ' + $Slug + ' its ' + $named) }
+    $script:Done.Add($Slug + ' given its ' + $named + $(if ($giveCat) { ' (' + $CategoryFrom + '''s category "' + $giveCatName + '")' } else { '' }))
   }
   $res = Step { Invoke-NexusGraph $mut ([ordered]@{ revisionId = $revId }) ('Publishing revision ' + $Publish) }
   if ((Get-NexusField (Get-NexusField $res 'publishRevision') 'success') -ne $true) { Die ('Nexus answered the publish of revision ' + $Publish + ' without saying it succeeded. Look at the collection''s page before running this again.') }
@@ -628,7 +685,7 @@ if ($Publish) {
 
 # --------------------------------------------------------------- discard ---
 if ($Discard) {
-  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Discard throws away a draft that is already there, so it takes no -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
+  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $From -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $SetLight.Count -or $ClearLight.Count -or $RefreshTag.Count -or $Replicate.Count) { Die '-Discard throws away a draft that is already there, so it takes no -Mod, -FileId, -Archive, -DropPatch, -Add, -Answers, -Rule, -Remove, -RemoveFile, -SetLight, -ClearLight, -RefreshTag, -Replicate or -From.' }
   $rq = '{ collectionRevision(slug: "' + $Slug + '", revision: ' + $Discard + ', domainName: "' + $Game + '") { id revisionNumber status } }'
   $rev = Get-NexusField (Step { Invoke-NexusGraph $rq $null ('Reading revision ' + $Discard) }) 'collectionRevision'
   $revId = [string](Get-NexusField $rev 'id')
@@ -701,7 +758,7 @@ function Get-NexusFileExpression([string]$M, [string]$Fid) {
 }
 
 # ------------------------------------------------------- refused up front ---
-if (-not $Mod.Count -and -not $Add -and -not $Answers -and -not $Rule -and -not $Remove.Count -and -not $SetLight.Count -and -not $ClearLight.Count -and -not $RefreshTag.Count -and -not $Replicate.Count) { Die 'Say which mods move to a new file with -Mod, -FileId and -Archive, which are added with -Add, which kept files get new installer answers with -Answers, which get the list of files they install with -Replicate, which get fresh reference tags with -RefreshTag, which are taken out with -Remove, which plugins get a new rule with -Rule, which plugins get or lose the light flag with -SetLight and -ClearLight, or publish a draft with -Publish, or discard one with -Discard.' }
+if (-not $Mod.Count -and -not $Add -and -not $Answers -and -not $Rule -and -not $Remove.Count -and -not $RemoveFile.Count -and -not $SetLight.Count -and -not $ClearLight.Count -and -not $RefreshTag.Count -and -not $Replicate.Count) { Die 'Say which mods move to a new file with -Mod, -FileId and -Archive, which are added with -Add, which kept files get new installer answers with -Answers, which get the list of files they install with -Replicate, which get fresh reference tags with -RefreshTag, which are taken out with -Remove (or -RemoveFile, one entry by its file), which plugins get a new rule with -Rule, which plugins get or lose the light flag with -SetLight and -ClearLight, or publish a draft with -Publish, or discard one with -Discard.' }
 $Mod = @($Mod | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 $FileId = @($FileId | ForEach-Object { ([string]$_).Split(',') } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 if ($Mod.Count -ne $FileId.Count -or $Mod.Count -ne $Archive.Count) { Die ('-Mod, -FileId and -Archive go together, one of each for every mod: ' + $Mod.Count + ', ' + $FileId.Count + ' and ' + $Archive.Count + ' were given.') }
@@ -717,7 +774,7 @@ foreach ($m in $Remove) {
 # A tag repair retains every published file and is never mixed with a move.
 
 if ($RefreshTag.Count) {
-  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $Add -or $Answers -or $Rule -or $Remove.Count -or $SetLight.Count -or $ClearLight.Count -or $Replicate.Count) { Die '-RefreshTag repairs identities alone; it takes no file, installer, plugin or rule changes.' }
+  if ($Mod.Count -or $FileId.Count -or $Archive.Count -or $DropPatch.Count -or $Add -or $Answers -or $Rule -or $Remove.Count -or $RemoveFile.Count -or $SetLight.Count -or $ClearLight.Count -or $Replicate.Count) { Die '-RefreshTag repairs identities alone; it takes no file, installer, plugin or rule changes.' }
   foreach ($m in $RefreshTag) {
     if ($m -notmatch '^[1-9][0-9]{0,8}$' -or @($RefreshTag | Where-Object { $_ -eq $m }).Count -ne 1) { Die '-RefreshTag needs distinct positive Nexus mod numbers.' }
   }
@@ -875,6 +932,7 @@ foreach ($rf in $Replicate) {
   foreach ($e in @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.type -eq 'nexus' -and [string]$_.source.fileId -eq $rf })) {
     $m = [string]$e.source.modId
     if ($Mod -contains $m -or $Remove -contains $m -or @($answerSet | Where-Object { [string]$_.modId -eq $m }).Count) { Die ('File ' + $rf + ' is named in -Replicate and its mod ' + $m + ' in -Mod, -Remove or -Answers.') }
+    if ($RemoveFile -contains $rf) { Die ('File ' + $rf + ' is named in -Replicate and in -RemoveFile.') }
   }
 }
 foreach ($m in $RefreshTag) { $swaps.Add([ordered]@{ refreshTag = $true; modId = $m }) }
@@ -1022,9 +1080,12 @@ foreach ($a in $answerSet) {
 # the archive's own copy: the archive downloaded and held to the revision, its
 # installer run with the answers the entry carries (THE FILES A PATCHED MOD
 # INSTALLS; for a mod taken out that carries no list, TAKING A MOD OUT).
-function Get-EntryFiles($e) {
+# -Remove reads a dinput entry too (#7524, Engine Fixes' preloader): its
+# list only says which plugins it brings, which nexus-collection.js finds
+# under its Data folder, and is never written into the revision.
+function Get-EntryFiles($e, [switch]$ForRemove) {
   $type = if ($e.details -and $e.details.PSObject.Properties['type']) { [string]$e.details.type } else { '' }
-  if ($type) { Die ($e.name + ' is mod type "' + $type + '", which Install-NexusRevision.ps1 does not lay out, so its files cannot be checked.') }
+  if ($type -and -not ($ForRemove -and $type -eq 'dinput')) { Die ($e.name + ' is mod type "' + $type + '", which Install-NexusRevision.ps1 does not lay out, so its files cannot be checked.') }
   $fid = [string]$e.source.fileId
   $got = Step { Get-NexusFileArchive $Game $fid (Join-Path $scratch 'replicate') }
   if ($got.Size -ne [long]$e.source.fileSize -or $got.Md5Hex -ne [string]$e.source.md5) { Die ('The download of ' + $e.name + ' is ' + $got.Size + ' bytes, md5 ' + $got.Md5Hex + ', and revision ' + $BaseRevision + ' says ' + $e.source.fileSize + ' bytes, md5 ' + $e.source.md5 + '.') }
@@ -1040,10 +1101,22 @@ function Get-EntryFiles($e) {
 
 # Each mod taken out, with its file name on Nexus (TAKING A MOD OUT). An entry
 # that is not there once is left to nexus-collection.js to refuse, by name.
-if ($Remove.Count) { Head 'The mods taken out' }
-foreach ($m in $Remove) {
+# -RemoveFile names one entry of a mod by the file it installs, for a mod the
+# revision carries twice (#7524: Engine Fixes' preloader and its main file).
+$removals = @(@($Remove | ForEach-Object { [pscustomobject]@{ ModId = $_; FileId = $null } }))
+foreach ($rf in $RemoveFile) {
+  $fh = @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.type -eq 'nexus' -and [string]$_.source.fileId -eq $rf })
+  if ($fh.Count -ne 1) { Die ('Revision ' + $BaseRevision + ' has ' + $fh.Count + ' entries for Nexus file ' + $rf + ', so there is no one entry to take out.') }
+  $fm = [string]$fh[0].source.modId
+  if ($Mod -contains $fm -or $Remove -contains $fm) { Die ('File ' + $rf + ' is named in -RemoveFile and its mod ' + $fm + ' in -Mod or -Remove.') }
+  $removals += [pscustomobject]@{ ModId = $fm; FileId = $rf }
+}
+if ($removals.Count) { Head 'The mods taken out' }
+foreach ($rmv in $removals) {
+  $m = $rmv.ModId
   $rm = [ordered]@{ remove = $true; modId = $m }
-  $hits = @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.type -eq 'nexus' -and [string]$_.source.modId -eq $m })
+  if ($null -ne $rmv.FileId) { $rm.fileId = $rmv.FileId }
+  $hits = @($baseCol.mods | Where-Object { $_.source -and [string]$_.source.type -eq 'nexus' -and [string]$_.source.modId -eq $m -and ($null -eq $rmv.FileId -or [string]$_.source.fileId -eq $rmv.FileId) })
   if ($hits.Count -eq 1) {
     $rm.fileExpression = Get-NexusFileExpression $m ([string]$hits[0].source.fileId)
     Say ('  mod ' + $m + ' (' + $hits[0].name + '): file ' + $hits[0].source.fileId + ', "' + $rm.fileExpression + '" on Nexus')
@@ -1052,7 +1125,7 @@ foreach ($m in $Remove) {
     # reads one (#4511: MCM Recorder carried no list).
     $e = $hits[0]
     if (-not ($e.PSObject.Properties['hashes'] -and @($e.hashes).Count) -and -not ($e.PSObject.Properties['patches'] -and $e.patches)) {
-      $ef = Get-EntryFiles $e
+      $ef = Get-EntryFiles $e -ForRemove
       $rm.hashes = [object[]]@($ef.Hashes)
       $pl = @($ef.Hashes | Where-Object { [string]$_.path -match '^[^\\/]+\.es[mpl]$' } | ForEach-Object { [string]$_.path })
       Say ('    it carries no list of its files; its ' + $ef.Installer + ' installer puts ' + @($ef.Hashes).Count + ' in its folder, plugins: ' + $(if ($pl.Count) { $pl -join ', ' } else { 'none' })) 'DarkGray'
@@ -1109,9 +1182,17 @@ if ($lights.Count) {
   # The record is held to its shape and to the revision this starts from
   # (#4279): one that is missing, or of another revision, would only say
   # "does not name it" or "NOT the bytes" about a plugin it was never about.
+  # The records keep the main collection's numbers; the Dev collection's
+  # revision n is the records' n + its offset (#7193).
+  $recOffset = 0
+  if (Test-Path -LiteralPath $CollectionRecord) {
+    $offRec = Step { ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($CollectionRecord)) $CollectionRecord }
+    if ($offRec.PSObject.Properties['dev'] -and $offRec.dev -and [string]$offRec.dev.collection -eq $Slug) { $recOffset = [int]$offRec.dev.offset }
+  }
+  $baseRec = $BaseRevision + $recOffset
   $plugRec = Step { Read-ThornswoodRecord -Path $PluginRecord -Kind collection-plugins }
   $plugRev = Get-ThornswoodRecordProp $plugRec 'revision'
-  if (-not (Test-ThornswoodWhole $plugRev 1) -or [int64]$plugRev -ne $BaseRevision) { Die ($PluginRecord + ' is the plugins of collection revision ' + $plugRev + ', and this starts from revision ' + $BaseRevision + ', so the light flags made here cannot be held to the bytes One deploys. Record revision ' + $BaseRevision + ' with scripts\mods\New-CollectionPluginRecord.ps1 first.') }
+  if (-not (Test-ThornswoodWhole $plugRev 1) -or [int64]$plugRev -ne $baseRec) { Die ($PluginRecord + ' is the plugins of collection revision ' + $plugRev + ', and this starts from revision ' + $baseRec + $(if ($recOffset) { ' (' + $Slug + '''s ' + $BaseRevision + ')' } else { '' }) + ', so the light flags made here cannot be held to the bytes One deploys. Record revision ' + $baseRec + ' with scripts\mods\New-CollectionPluginRecord.ps1 first.') }
   foreach ($p in @($plugRec.plugins)) { $onOne[([string]$p.name).ToLowerInvariant()] = [string]$p.sha256 }
   $baseCol = Step { ConvertFrom-Json ([IO.File]::ReadAllText($baseJson)) }
   if (Test-Path -LiteralPath $staged) { Remove-Item -LiteralPath $staged -Recurse -Force }
@@ -1202,7 +1283,7 @@ foreach ($d in $dropped) {
 # RaceMenuMorphsCBBE.esp, which revision 6 installs off its list). The same
 # record gives each plugin's masters, from its header, which -Remove needs
 # and collection.json does not say (TAKING A MOD OUT, #4191).
-if ($adds.Count -or $rules.Count -or $Remove.Count) {
+if ($adds.Count -or $rules.Count -or $removals.Count) {
   $recordFile = $CollectionRecord
   $unlisted = @()
   $masters = $null
@@ -1218,13 +1299,13 @@ if ($adds.Count -or $rules.Count -or $Remove.Count) {
         }
         if ($masterFlags.Count) { $swaps.Add([ordered]@{ masterFlags = $masterFlags }) }
       }
-      if ($Remove.Count) {
+      if ($removals.Count) {
         $masters = [ordered]@{}
         foreach ($p in @($rec.plugins | Where-Object { $_ -and $_.name })) { $masters[[string]$p.name] = [string[]]@(@($p.masters) | Where-Object { $_ } | ForEach-Object { [string]$_ }) }
         Say ('  the plugins'' masters, by the record: ' + $masters.Count + ' plugin' + $(if ($masters.Count -ne 1) { 's' } else { '' })) 'DarkGray'
       }
     }
-    else { Say ('  the record follows revision ' + $rec.revision + ' of ' + $rec.collection + ', not this one, so no plugin installed off the list is known' + $(if ($Remove.Count) { ', and no plugin''s masters' } else { '' })) 'DarkGray' }
+    else { Say ('  the record follows revision ' + $rec.revision + ' of ' + $rec.collection + ', not this one, so no plugin installed off the list is known' + $(if ($removals.Count) { ', and no plugin''s masters' } else { '' })) 'DarkGray' }
   }
   if ($unlisted.Count) { $swaps.Add([ordered]@{ unlisted = [string[]]$unlisted }) }
   if ($null -ne $masters) { $swaps.Add([ordered]@{ masters = $masters }) }
@@ -1236,8 +1317,16 @@ if ($adds.Count -or $rules.Count -or $Remove.Count) {
 # mods this revision installs, and stops when one is not.
 if (-not (Test-Path -LiteralPath $PageRecord)) { Die ('There is no page record at ' + $PageRecord + ', so the revision would go out with the text of the one before it. Nothing was built.') }
 $pageDoc = Step { ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($PageRecord)) $PageRecord }
-$swaps.Add([ordered]@{ page = $pageDoc })
-Say ('  the page''s text, from ' + $PageRecord) 'DarkGray'
+# The Dev collection's revisions go out with Dev's own name and summary, the
+# page record's "dev"; records\collection.json's "dev" says which collection
+# that is (#7193).
+$toDev = $false
+if (Test-Path -LiteralPath $CollectionRecord) {
+  $devRec = Step { ConvertFrom-ThornswoodJson ([IO.File]::ReadAllText($CollectionRecord)) $CollectionRecord }
+  $toDev = [bool]($devRec.PSObject.Properties['dev'] -and $devRec.dev -and [string]$devRec.dev.collection -eq $Slug)
+}
+$swaps.Add([ordered]@{ page = $pageDoc; dev = $toDev })
+Say ('  the page''s text, from ' + $PageRecord + $(if ($toDev) { ', with the Dev collection''s name and summary' } else { '' })) 'DarkGray'
 $swapsJson = Join-Path $scratch 'swaps.json'
 $payloadJson = Join-Path $scratch 'payload.json'
 # Deep enough for an added mod's choices: steps, groups, choices.
@@ -1279,7 +1368,11 @@ if ($WhatIf) {
 
 Head 'Uploading'
 $said = { param($line) Say ('  ' + $line) }
-$up = Step { Send-NexusUpload $facts $said $WaitSeconds }
+# This script takes no -UploadId: a revision's archive is built again on each
+# run, so an earlier upload cannot be held to it, and a stop names no switch
+# (#4495).
+$up = Step { Send-NexusUpload $facts $said $WaitSeconds { param($id) $script:Done.Add('upload ' + $id + ', started and not available yet, attached to nothing') } 'A run of the same command again sends the archive as a new upload, and upload {0} stays on Nexus attached to nothing.' }
+$script:Done.Clear()
 $script:Done.Add('upload ' + $up + ' is processed and available, attached to nothing')
 $body = '{"upload_id":' + (ConvertTo-Json $up) + ',"collection_data":' + $payloadText + '}'
 $made = Get-NexusField (Step { Invoke-NexusApi 'POST' ('/v3/collections/' + $colId + '/revisions') $body ('Making revision ' + $newRev) }) 'data'

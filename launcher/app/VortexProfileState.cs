@@ -168,14 +168,64 @@ namespace Thornswood
         }
         static Dictionary<string, Value> CurrentValues(string stateDir, Func<string, bool> include)
         {
+            bool open;
+            return CurrentValues(stateDir, include, false, out open);
+        }
+
+        // Vortex open (#7484 measured it): Vortex's database is LevelDB, and
+        // the build current Vortex loads (Nexus-Mods/duckdb-level-pivot, on
+        // vcpkg's google/leveldb) opens every file it writes with no sharing
+        // at all: util/env_windows.cc, NewWritableFile and NewAppendableFile,
+        // share_mode = 0 // Exclusive access. Those are the MANIFEST and the
+        // current .log, so while Vortex runs no other program can open them,
+        // whatever sharing it asks for. The tables it only reads it opens
+        // with FILE_SHARE_READ, so they stay readable.
+        //
+        // LevelDB writes the last session's log into a table every time it
+        // opens (db/db_impl.cc, RecoverLogFile: reuse_logs is off), so the
+        // tables hold all of Vortex's state as it was when Vortex opened, and
+        // later writes too once they pass 4 MB. Only what Vortex changed since
+        // it opened is out of reach, and it reaches the tables the next time
+        // Vortex opens.
+        //
+        // With asOpened, a held MANIFEST reads that: every table and every
+        // log that opens, newest sequence first as always. A file that is
+        // held is one LevelDB is writing right now (the current log, or a
+        // table a compaction is building), whose rows are still in the files
+        // it was made from, so it is left out. A file that went away between
+        // the listing and the read is not left out: it throws, because a
+        // compaction moved its rows into a table the listing may not have
+        // had, and the next read takes a new listing. open says the answer
+        // is the one Vortex had when it opened.
+        static Dictionary<string, Value> CurrentValues(string stateDir, Func<string, bool> include, bool asOpened, out bool open)
+        {
+            open = false;
             if (!File.Exists(Path.Combine(stateDir, "CURRENT"))) return new Dictionary<string, Value>(StringComparer.Ordinal);
             string current = Encoding.ASCII.GetString(Read(Path.Combine(stateDir, "CURRENT")));
             if (!current.EndsWith("\n", StringComparison.Ordinal)) throw new InvalidDataException("Incomplete current manifest pointer");
             string manifest = current.Trim();
             if (!System.Text.RegularExpressions.Regex.IsMatch(manifest, "^MANIFEST-[0-9]+$")) throw new InvalidDataException("Invalid manifest name");
+            byte[] manifestFile = asOpened ? ReadUnlessHeld(Path.Combine(stateDir, manifest)) : Read(Path.Combine(stateDir, manifest));
+            var values = new Dictionary<string, Value>(StringComparer.Ordinal);
+            if (manifestFile == null) {
+                open = true;
+                var tables = new List<string>(Directory.GetFiles(stateDir, "*.ldb"));
+                tables.AddRange(Directory.GetFiles(stateDir, "*.sst"));
+                foreach (string path in tables) {
+                    byte[] table = ReadUnlessHeld(path);
+                    if (table != null) Table(values, table, include);
+                }
+                foreach (string path in Directory.GetFiles(stateDir, "*.log")) {
+                    ulong number;
+                    if (!ulong.TryParse(Path.GetFileNameWithoutExtension(path), out number)) continue;
+                    byte[] written = ReadUnlessHeld(path);
+                    if (written != null) Log(values, written, include);
+                }
+                return values;
+            }
             var files = new HashSet<ulong>(); ulong log = 0, previousLog = 0;
             bool hasLog = false, hasNextFile = false, hasSequence = false;
-            foreach (byte[] record in Records(Read(Path.Combine(stateDir, manifest)))) {
+            foreach (byte[] record in Records(manifestFile)) {
                 int at = 0;
                 while (at < record.Length) {
                     ulong tag = Var(record, ref at);
@@ -191,40 +241,60 @@ namespace Thornswood
                 }
             }
             if (!hasLog || !hasNextFile || !hasSequence) throw new InvalidDataException("Incomplete manifest metadata");
-            var values = new Dictionary<string, Value>(StringComparer.Ordinal);
             foreach (ulong number in files) {
                 string path = Path.Combine(stateDir, number.ToString("D6") + ".ldb");
                 if (!File.Exists(path)) path = Path.Combine(stateDir, number.ToString("D6") + ".sst");
-                byte[] file = Read(path);
-                if (file.Length < 48 || BitConverter.ToUInt64(file, file.Length - 8) != 0xdb4775248b80fb57UL) throw new InvalidDataException("Invalid table footer");
-                int at = file.Length - 48; Var(file, ref at); Var(file, ref at);
-                ulong offset = Var(file, ref at), size = Var(file, ref at);
-                foreach (Entry index in Entries(Block(file, offset, size))) {
-                    at = 0; offset = Var(index.Data, ref at); size = Var(index.Data, ref at);
-                    foreach (Entry row in Entries(Block(file, offset, size))) {
-                        if (row.Key.Length < 8) throw new InvalidDataException("Invalid internal key");
-                        ulong tag = BitConverter.ToUInt64(row.Key, row.Key.Length - 8); at = 0;
-                        Keep(values, Slice(row.Key, ref at, row.Key.Length - 8), row.Data, tag >> 8, (int)(tag & 255), include);
-                    }
-                }
+                Table(values, Read(path), include);
             }
             foreach (string path in Directory.GetFiles(stateDir, "*.log")) {
                 ulong number;
                 if (!ulong.TryParse(Path.GetFileNameWithoutExtension(path), out number) || (number < log && number != previousLog)) continue;
-                foreach (byte[] batch in Records(Read(path))) {
-                    if (batch.Length < 12) throw new InvalidDataException("Invalid write batch");
-                    ulong sequence = BitConverter.ToUInt64(batch, 0); uint count = BitConverter.ToUInt32(batch, 8); int at = 12;
-                    for (uint i = 0; i < count; i++) {
-                        if (at >= batch.Length) throw new InvalidDataException("Truncated write batch");
-                        int kind = batch[at++]; byte[] key = Bytes(batch, ref at);
-                        byte[] data = kind == 1 ? Bytes(batch, ref at) : new byte[0];
-                        if (kind != 0 && kind != 1) throw new InvalidDataException("Unknown write kind");
-                        Keep(values, key, data, checked(sequence + i), kind, include);
-                    }
-                    if (at != batch.Length) throw new InvalidDataException("Write batch trailing bytes");
-                }
+                Log(values, Read(path), include);
             }
             return values;
+        }
+        static void Table(Dictionary<string, Value> values, byte[] file, Func<string, bool> include) {
+            if (file.Length < 48 || BitConverter.ToUInt64(file, file.Length - 8) != 0xdb4775248b80fb57UL) throw new InvalidDataException("Invalid table footer");
+            int at = file.Length - 48; Var(file, ref at); Var(file, ref at);
+            ulong offset = Var(file, ref at), size = Var(file, ref at);
+            foreach (Entry index in Entries(Block(file, offset, size))) {
+                at = 0; offset = Var(index.Data, ref at); size = Var(index.Data, ref at);
+                foreach (Entry row in Entries(Block(file, offset, size))) {
+                    if (row.Key.Length < 8) throw new InvalidDataException("Invalid internal key");
+                    ulong tag = BitConverter.ToUInt64(row.Key, row.Key.Length - 8); at = 0;
+                    Keep(values, Slice(row.Key, ref at, row.Key.Length - 8), row.Data, tag >> 8, (int)(tag & 255), include);
+                }
+            }
+        }
+        static void Log(Dictionary<string, Value> values, byte[] file, Func<string, bool> include) {
+            foreach (byte[] batch in Records(file)) {
+                if (batch.Length < 12) throw new InvalidDataException("Invalid write batch");
+                ulong sequence = BitConverter.ToUInt64(batch, 0); uint count = BitConverter.ToUInt32(batch, 8); int at = 12;
+                for (uint i = 0; i < count; i++) {
+                    if (at >= batch.Length) throw new InvalidDataException("Truncated write batch");
+                    int kind = batch[at++]; byte[] key = Bytes(batch, ref at);
+                    byte[] data = kind == 1 ? Bytes(batch, ref at) : new byte[0];
+                    if (kind != 0 && kind != 1) throw new InvalidDataException("Unknown write kind");
+                    Keep(values, key, data, checked(sequence + i), kind, include);
+                }
+                if (at != batch.Length) throw new InvalidDataException("Write batch trailing bytes");
+            }
+        }
+        // The file's bytes, or null when another program holds it open with no
+        // sharing. Windows refuses that open with its sharing or lock
+        // violation (32, 33). .NET on Linux and macOS keeps FileShare with a
+        // lock (flock) and refuses it with EWOULDBLOCK (11 on Linux, 35 on
+        // macOS), which is how the harnesses hold a file the way Vortex does.
+        // Every other failure throws as Read does.
+        static byte[] ReadUnlessHeld(string path) {
+            try { return Read(path); }
+            catch (IOException ex) {
+                if (ex is FileNotFoundException || ex is DirectoryNotFoundException) throw;
+                bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
+                int code = ex.HResult & 0xFFFF;
+                if (windows ? code == 32 || code == 33 : ex.HResult == 11 || ex.HResult == 35) return null;
+                throw;
+            }
         }
         public sealed class DuplicateProfileException : InvalidOperationException
         {
@@ -343,6 +413,16 @@ namespace Thornswood
         {
             if (string.IsNullOrEmpty(slug)) return 0;
             return Installed(CurrentValues(stateDir, CollectionKey), slug);
+        }
+        // The same revision for the launcher, which also reads it while Vortex
+        // is open: then it is the revision Vortex had when it opened, and
+        // open says so (see CurrentValues). The publishing scripts keep the
+        // overload above, which stops when Vortex holds the database.
+        public static int CollectionRevision(string stateDir, string slug, out bool open)
+        {
+            open = false;
+            if (string.IsNullOrEmpty(slug)) return 0;
+            return Installed(CurrentValues(stateDir, CollectionKey, true, out open), slug);
         }
         // The newest revision Vortex knows of for a slug: the newestVersion it
         // records against the tied mod, any cached revision of the slug, and

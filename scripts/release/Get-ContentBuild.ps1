@@ -167,16 +167,6 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
     # chain (#6195: builds before 6d2cf9d carry gamemode code), and laying it
     # would put that file back as it was.
     if ($null -ne $Only) {
-        # New previews still use the verified bytes of an older content build.
-        # Fresh builds already name the tables under game/data (#6296).
-        foreach ($name in 'FISHING-SPOTS.csv', 'HANGING-GAME-SPOTS.csv', 'HUNTING-SPOTS.csv') {
-            $fromPath = "docs/$name"
-            $toPath = "game/data/$name"
-            if ($Only -ccontains $toPath -and $got.Contains($fromPath) -and -not $got.Contains($toPath)) {
-                $got[$toPath] = $got[$fromPath]
-                $want[$toPath] = $want[$fromPath]
-            }
-        }
         $left = @($got.Keys | Where-Object { $n = $_; -not @($Only | Where-Object { $n -ceq $_ -or $n.StartsWith($_ + '/') }).Count })
         foreach ($n in $left) { $got.Remove($n) }
         if ($left.Count) { Write-Host ("left $($left.Count) file(s) of the build that this checkout's chain does not write: " + (@($left | Select-Object -First 5) -join ', ') + $(if ($left.Count -gt 5) { ', ...' } else { '' })) }
@@ -231,7 +221,7 @@ if ($Newest) {
     # plugin, the catalogue built in the order before the chain, and every
     # path the chain writes.
     $writes = Get-ThornswoodBuiltPaths -Repo $Repo
-    $work = Join-Path ([IO.Path]::GetTempPath()) ('content-newest-' + [Guid]::NewGuid().ToString('n'))
+    $work = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('content-newest-' + [Guid]::NewGuid().ToString('n'))
     New-Item -ItemType Directory -Path $work | Out-Null
     try {
         if ($ArtifactDir) { foreach ($n in 'content.zip', 'content-build.json') { Copy-Item -LiteralPath (Join-Path $ArtifactDir $n) -Destination (Join-Path $work $n) }; $from = "the folder $ArtifactDir" }
@@ -336,7 +326,7 @@ Say-Output 'found=yes'
 if (-not $Take) { exit 0 }
 
 # ---- take it ---------------------------------------------------------------
-$work = Join-Path ([IO.Path]::GetTempPath()) ('content-take-' + [Guid]::NewGuid().ToString('n'))
+$work = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ('content-take-' + [Guid]::NewGuid().ToString('n'))
 New-Item -ItemType Directory -Path $work | Out-Null
 try {
     foreach ($a in @($zipAsset[0], $recAsset[0])) {

@@ -1,4 +1,4 @@
-"""
+r"""
 The Thornswood bot. This one stays running, unlike Apply-Discord.py which sets
 the server up once and exits.
 
@@ -194,6 +194,7 @@ import bot_roadmap  # noqa: E402,F401
 import bot_notices  # noqa: E402,F401
 import bot_news  # noqa: E402,F401
 import bot_restarts  # noqa: E402,F401
+import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401
 import bot_moderation  # noqa: E402,F401

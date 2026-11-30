@@ -79,7 +79,7 @@ Say "  $($papyrusZip.Name)" 'Green'
 $7z = Find-SevenZip
 if (-not $7z) { Die '7-Zip is not installed, and the Unbound archive is a .7z.' }
 
-$work = Join-Path $env:TEMP 'SkyrimUnbound-install'
+$work = & (Join-Path (Join-Path (Split-Path -Parent $PSScriptRoot) 'release') 'Get-ScratchDir.ps1') 'SkyrimUnbound-install'
 if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 $null = New-Item -ItemType Directory -Force -Path "$work\unbound", "$work\papyrus"
 
@@ -212,13 +212,9 @@ Say "  $($plugLines.Count) lines in plugins.txt, $($loLines.Count) in loadorder.
 # config.json, so setting it before shipping is what gets it to everyone.
 if ($Password) {
     Head 'Server password'
-    $ss = Read-Host '  Server password (it is not shown; nothing clears it)' -AsSecureString
-    $newPassword = ''
-    if ($ss -and $ss.Length -gt 0) {
-        $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss)
-        try { $newPassword = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) }
-        finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
-    }
+    # Read-ThornswoodSecret, which also takes the value piped in with no keyboard (#4346).
+    . (Join-Path $PSScriptRoot '..\vps\Send-Secret.ps1')
+    $newPassword = Read-ThornswoodSecret '  Server password (it is not shown; nothing clears it)'
     $cfgPath = Join-Path $Root 'config.json'
     if (-not (Test-Path $cfgPath)) { Die "No config.json at $cfgPath." }
 

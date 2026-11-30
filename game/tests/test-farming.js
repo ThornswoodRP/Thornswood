@@ -40,6 +40,11 @@ function log() { /* quiet */ }
 
 var mp = {
   makeProperty: function () { },
+  // A form by its plugin (#6245): the reverse of idOf above.
+  getDescFromId: function (id) {
+    for (var d in ids) { if (ids[d] === id) { return d; } }
+    return (id >>> 0).toString(16) + ':Skyrim.esm';
+  },
   get: function (id, key) {
     if (Object.prototype.hasOwnProperty.call(actors, id)) {
       var a = actors[id];
@@ -138,7 +143,7 @@ process.on('exit', function () {
   try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { }
 });
 
-eval(cropCode + '\n' + farmCode);
+eval(require('../../tests/fixtures/form-desc-helpers') + cropCode + '\n' + farmCode);
 var F = globalThis.__thornswoodFarming;
 
 // ------------------------------------------------------------- the fixtures --

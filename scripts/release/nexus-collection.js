@@ -174,6 +174,9 @@
 // mod modId out of the revision, with the plugins it puts in Data:
 //   { "remove": true, "modId": "24104",
 //     "fileExpression": "Atlas Map Markers SE-24104-1-0-1594000000" }
+// A mod the revision carries more than once has the one entry named by the
+// Nexus file it installs (-RemoveFile, #7524), and only that entry goes:
+//   { "remove": true, "modId": "17230", "fileId": "725261", "fileExpression": "..." }
 // fileExpression is the entry's file name on Nexus without its extension,
 // which New-NexusRevision.ps1 reads from the v1 file record as it does for a
 // moved entry; a mod rule may name the entry by that alone.
@@ -368,7 +371,7 @@ function setMasterFlags(collection, swaps) {
   MASTER_FLAGS.set(collection, flags);
 }
 // An entry that only says something about the revision changes nothing by itself.
-function onlyContext(sw) { return !!sw && typeof sw === 'object' && Object.keys(sw).length > 0 && Object.keys(sw).every(k => k === 'unlisted' || k === 'masters' || k === 'masterFlags' || k === 'page'); }
+function onlyContext(sw) { return !!sw && typeof sw === 'object' && Object.keys(sw).length > 0 && Object.keys(sw).every(k => k === 'unlisted' || k === 'masters' || k === 'masterFlags' || k === 'page' || k === 'dev'); }
 
 function setUnlisted(collection, swaps) {
   const set = new Set();
@@ -880,8 +883,15 @@ function applyRule(collection, ru, lines) {
 
 function applyRemove(collection, rm, lines) {
   if (!/^\d+$/.test(String(rm.modId))) stop('A mod to take out has no mod number.');
-  const hits = collection.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.modId) === String(rm.modId));
-  if (hits.length !== 1) stop('The revision has ' + hits.length + ' entries for Nexus mod ' + rm.modId + ', so there is no one entry to take out. ' + entriesNext(hits, 'Nothing was taken out: -Remove takes a mod the revision carries, by the number in its page\'s address.', 'Take it out in Vortex on One.'));
+  // A fileId picks one entry of a mod the revision carries more than once
+  // (-RemoveFile, #7524: Engine Fixes' preloader and its main file).
+  const byFile = rm.fileId !== undefined;
+  if (byFile && !/^\d+$/.test(String(rm.fileId))) stop('The entry to take out of mod ' + rm.modId + ' has no file id.');
+  const hits = collection.mods.filter(m => m.source && m.source.type === 'nexus' && String(m.source.modId) === String(rm.modId) && (!byFile || String(m.source.fileId) === String(rm.fileId)));
+  if (hits.length !== 1) {
+    if (byFile) stop('The revision has ' + hits.length + ' entries for Nexus file ' + rm.fileId + ' of mod ' + rm.modId + ', so there is no one entry to take out. ' + entriesNext(hits, 'Nothing was taken out: -RemoveFile takes a file the revision installs, by its Nexus file id.', 'Nothing was taken out.'));
+    stop('The revision has ' + hits.length + ' entries for Nexus mod ' + rm.modId + ', so there is no one entry to take out. ' + entriesNext(hits, 'Nothing was taken out: -Remove takes a mod the revision carries, by the number in its page\'s address.', 'Name the one to take out by its Nexus file id with -RemoveFile.'));
+  }
   const e = hits[0];
   if (e.patches && Object.keys(e.patches).length) stop(e.name + ' carries patches, whose folder is in the archive. Take it out in Vortex on One.');
   // A mod rule may name the entry by its file name on Nexus alone, which
@@ -899,10 +909,19 @@ function applyRemove(collection, rm, lines) {
     if (bad) stop('The files read from ' + e.name + '\'s archive have ' + bad + '.');
   }
   const filesOf = (m) => (m === e && !own) ? rm.hashes : (Array.isArray(m.hashes) ? m.hashes : []);
+  // A dinput entry's paths are from the game folder, not Data (Engine
+  // Fixes' preloader, #7524), so its plugins are the files at the top of
+  // its Data folder and a file at its own top is not one.
   const pluginsOf = (m) => {
     const out = [];
+    const root = m && m.details && m.details.type === 'dinput';
     for (const h of filesOf(m)) {
-      const p = String(h.path || '');
+      let p = String(h.path || '');
+      if (root) {
+        const d = /^data[\\/](.+)$/i.exec(p);
+        if (!d) continue;
+        p = d[1];
+      }
       if (/^[^\\/]+\.es[mpl]$/i.test(p) && out.indexOf(p.toLowerCase()) < 0) out.push(p.toLowerCase());
     }
     return out;
@@ -967,9 +986,49 @@ function applyPage(collection, swaps) {
   collection.info.summary = text.summary;
   collection.info.description = text.description;
   collection.info.installInstructions = text.installInstructions;
+  // The collection's name and summary for its channel (#7193): Dev has a
+  // collection of its own, so its revisions go out named as Dev's, and a
+  // revision copied to main's collection goes out named as main's again.
+  if (text.name) collection.info.name = text.name;
+  if (entries[0].dev === true) {
+    if (!text.dev) stop('The page is sent to the Dev collection, and records/collection-page.json gives no "dev" name and summary for it.');
+    collection.info.name = text.dev.name;
+    collection.info.summary = text.dev.summary;
+  }
+}
+
+// A published revision copied into another collection (#7193): the same
+// archive and every entry as it is, with only the page's text, name and
+// summary for the collection it goes to. Anything else in info that would
+// change stops it.
+function copyRevision(collection, page, channel) {
+  if (!collection || !collection.info || !Array.isArray(collection.mods)) stop('collection.json has no info and mods, so it is not a collection Vortex wrote.');
+  if (channel !== 'main' && channel !== 'dev') stop('The channel a copy goes to is main or dev, not ' + channel + '.');
+  const before = JSON.stringify(Object.assign({}, collection, { info: null }));
+  const info = Object.assign({}, collection.info);
+  applyPage(collection, [{ page: page, dev: channel === 'dev' }]);
+  if (JSON.stringify(Object.assign({}, collection, { info: null })) !== before) stop('The copy changed more than the page.');
+  for (const k of Object.keys(Object.assign({}, info, collection.info))) {
+    if (['name', 'summary', 'description', 'installInstructions'].indexOf(k) >= 0) continue;
+    if (JSON.stringify(info[k]) !== JSON.stringify(collection.info[k])) stop('The copy changed info.' + k + ', which only the page may change.');
+  }
+  return collection;
 }
 
 function main(argv) {
+  if (argv[0] === '--copy') {
+    if (argv.length !== 6) stop('usage: nexus-collection.js --copy <collection.json> <page.json> <main|dev> <out collection.json> <out payload.json>');
+    let collection, page;
+    try { collection = JSON.parse(fs.readFileSync(argv[1], 'utf8')); }
+    catch (e) { stop(argv[1] + ' is not JSON this can read: ' + e.message); }
+    try { page = JSON.parse(fs.readFileSync(argv[2], 'utf8').replace(/^\ufeff/, '')); }
+    catch (e) { stop(argv[2] + ' is not JSON this can read: ' + e.message); }
+    copyRevision(collection, page, argv[3]);
+    fs.writeFileSync(argv[4], JSON.stringify(collection, undefined, 2));
+    fs.writeFileSync(argv[5], JSON.stringify(payloadOf(collection)));
+    process.stdout.write('copy\tname\t' + collection.info.name + '\n');
+    return;
+  }
   if (argv[0] === '--check-tags') {
     if (argv.length !== 4) stop('usage: nexus-collection.js --check-tags <published folder> <draft folder> <mod numbers>');
     const path = require('path');
@@ -1010,4 +1069,4 @@ if (require.main === module) {
     process.exitCode = 1;
   }
 }
-module.exports = { payloadOf, applySwaps, applyAdd, applyPatch, applyReplicate, applyRule, applyRemove, applyPage, checkRefreshedTags, checkReplicated, checkRepairFiles, filterInfo, toV3CollectionPayload };
+module.exports = { payloadOf, copyRevision, applySwaps, applyAdd, applyPatch, applyReplicate, applyRule, applyRemove, applyPage, checkRefreshedTags, checkReplicated, checkRepairFiles, filterInfo, toV3CollectionPayload };

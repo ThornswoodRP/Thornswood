@@ -44,8 +44,11 @@
 
   Which roles mean what (#3317). Each -Access is one list, written whole:
   pass every role name the list should hold, not just the new one. The lists
-  are the site's cfg.access ones: admin, play, dev, devBuild, banned, company
-  and slots3. Lists not named keep what they hold.
+  are the site's cfg.access ones: admin, play, dev, devBuild, banned, company,
+  slots3, slots4 and slots5 (the roles that give that many character slots,
+  #7568), priority (the roles ahead in the line when the world is full) and
+  front (the roles ahead of those, #7593). Lists not named keep what they
+  hold.
 
     .\Set-DiscordLogin.ps1 -NoSecrets -Access 'company=Free Skyrim Trading Company'
 
@@ -115,12 +118,7 @@ function Remote($script) {
   return Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script $script
 }
 
-function AskSecret($what) {
-  $ss = Read-Host $what -AsSecureString
-  if (-not $ss -or $ss.Length -eq 0) { return '' }
-  [Runtime.InteropServices.Marshal]::PtrToStringAuto(
-    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss))
-}
+function AskSecret($what) { Read-ThornswoodSecret $what }
 
 if ($NewPatreon) {
   Write-Host ''
@@ -274,7 +272,7 @@ if ($Patreon -and $Patreon -ne 'none') {
 
 # The access lists, checked here so nothing odd leaves this machine: a list
 # the site has, and role names in plain words.
-$accessLists = 'admin', 'play', 'dev', 'devBuild', 'banned', 'company', 'slots3'
+$accessLists = 'admin', 'play', 'dev', 'devBuild', 'banned', 'company', 'slots3', 'slots4', 'slots5', 'priority', 'front'
 $acc = @{}
 foreach ($a in @($Access | Where-Object { "$_".Trim() })) {
   if ("$a" -notmatch '^\s*([A-Za-z0-9]+)\s*=(.*)$' -or $accessLists -cnotcontains $Matches[1]) {

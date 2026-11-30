@@ -524,7 +524,7 @@ const builder = lift('lockScript');
 const everyM = /var LOCK_EVERY_MS = (\d+);/.exec(gm);
 yes('C0 the lock script is in the gamemode', !!builder && !!everyM);
 if (builder && everyM) {
-  const body = new Function('LOCK_EVERY_MS', builder + '\nreturn lockScript();')(Number(everyM[1]));
+  const body = new Function('LOCK_EVERY_MS', require('../../tests/fixtures/form-desc-helpers') + builder + '\nreturn lockScript();')(Number(everyM[1]));
   const A = 0x111;
   const seen = [];
   const sp = {

@@ -85,6 +85,7 @@ function world(opts) {
   E.cell[YOU] = HOUSE; E.pos[YOU] = [100, 80, 0];
   E.profile[ME] = 7; E.profile[YOU] = 8;
   E.mp = {
+    getDescFromId: function (id) { return (id >>> 0).toString(16) + ':Skyrim.esm'; },
     get: function (id, key) {
       if (key === 'worldOrCellDesc') { return E.cell[id]; }
       if (key === 'pos') { return E.pos[id]; }
@@ -112,6 +113,7 @@ function world(opts) {
     }
   };
   const body = [
+    require('../../tests/fixtures/form-desc-helpers'),
     'var BENCH_BY_BASE = {}; BENCH_BY_BASE[' + JSON.stringify(FORGE_BASE) + '] = ' + JSON.stringify(FORGE_BASE) + ';',
     "var BENCH_PROPERTY = 'thornswoodBench';",
     naming.prop,
