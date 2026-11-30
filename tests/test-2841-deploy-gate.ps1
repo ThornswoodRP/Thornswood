@@ -474,7 +474,10 @@ Yes '  the read lane''s pipe has one instance, and the one that runs a verb at a
 Yes '  and its access list denies nothing, NETWORK above all' ($brokerCode -notmatch 'AccessControlType\]::Deny' -and $brokerCode -notmatch "'S-1-5-2'")
 Yes '  and allows SYSTEM and the deploy account alone' (
     $brokerCode.Contains("SecurityIdentifier('S-1-5-18')") -and $brokerCode.Contains('[string]$Cfg.deploySid') -and
-    @([regex]::Matches($brokerCode, 'AccessControlType\]::Allow')).Count -eq 2)
+    @([regex]::Matches($brokerCode, 'AccessControlType\]::Allow')).Count -eq 3 -and
+    # The third: the broker's own account, when that is not SYSTEM, so it can
+    # make the next instance (#6242); on the box it is SYSTEM, so none.
+    $brokerCode.Contains("if (`$self.Value -ne 'S-1-5-18') { `$sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule(`$self, [IO.Pipes.PipeAccessRights]::FullControl"))
 $pipeBlock = [regex]::Match($broker, "(?s)\`$GatePipeCode = @'.*?\nfunction New-GatePipe.*?\n\}\r?\n").Value
 Yes '  and the pipe is made in one block a harness can run' ($pipeBlock.Length -gt 0)
 if (-not $OnWindows) {

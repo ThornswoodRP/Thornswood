@@ -174,6 +174,13 @@ function New-GatePipe([string]$Name = 'thornswood-gate', [uint32]$Instances = 1,
     $sec = New-Object IO.Pipes.PipeSecurity
     $sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-5-18')), [IO.Pipes.PipeAccessRights]::FullControl, [Security.AccessControl.AccessControlType]::Allow)))
     $sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule((New-Object Security.Principal.SecurityIdentifier([string]$Cfg.deploySid)), [IO.Pipes.PipeAccessRights]::ReadWrite, [Security.AccessControl.AccessControlType]::Allow)))
+    # The account that makes the pipe's next instance needs
+    # FILE_CREATE_PIPE_INSTANCE on it. On the box that is SYSTEM, above. A
+    # broker run as another account (tests\test-6242-gate-turns.ps1 runs the
+    # real one as the runner's) holds the same right for itself, or its
+    # second instance is refused; it lets no other account in.
+    $self = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    if ($self.Value -ne 'S-1-5-18') { $sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule($self, [IO.Pipes.PipeAccessRights]::FullControl, [Security.AccessControl.AccessControlType]::Allow))) }
     $handle = New-Object Microsoft.Win32.SafeHandles.SafePipeHandle([ThornswoodGate.Pipe]::Create($Name, $sec.GetSecurityDescriptorBinaryForm(), $Instances, $First), $true)
     return (New-Object IO.Pipes.NamedPipeServerStream([IO.Pipes.PipeDirection]::InOut, $true, $false, $handle))
 }
