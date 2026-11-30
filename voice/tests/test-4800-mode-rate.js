@@ -264,4 +264,4 @@ function finish() {
       after.length === 1 && after[0].mode === 'yell', JSON.stringify(after));
 
   finish();
-})().catch((e) => { fail++; console.log('FAIL  ' + (e && e.stack || e)); finish(); });
+})().catch((e) => { fail++; console.log('FAIL  the harness itself threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); finish(); });
