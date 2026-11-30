@@ -67,9 +67,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A pull request's newer push replaces its older scan, which nobody reads
+# again. A push to main is never cancelled: each saves the overlay database
+# the pull requests read, and on 29 Nov 40 of 54 main scans in 24 hours were
+# cancelled by the next merge, 22 of them mid-run (about 134 job-minutes
+# thrown away), so main's database was seldom the current one.
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   analyze:
     name: CodeQL (${{ matrix.language }})
