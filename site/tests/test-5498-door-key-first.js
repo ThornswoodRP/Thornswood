@@ -137,7 +137,7 @@ const SMALL = {
     }
   } catch (e) {
     fail++;
-    console.log('FAIL  ' + (e && e.stack || e));
+    console.log('FAIL  the harness threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      '));
   } finally {
     if (srv.exitCode === null && srv.signalCode === null) { await new Promise((ok) => { srv.once('exit', ok); srv.kill(); }); }
     fs.rmSync(sdir, { recursive: true, force: true });

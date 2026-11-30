@@ -338,7 +338,7 @@ if (PUSH && ASK && FRESH) {
   const T0 = 1790000000000;
   async function call(pth, obj, now) {
     const res = {};
-    await ROUTE(pth, pth.toLowerCase(), { method: 'POST' }, res, JSON.stringify(obj), { botKey: 'k' }, store, LINKED, now || T0,
+    await ROUTE(pth, pth.toLowerCase(), { method: 'POST', headers: { 'x-thornswood-key': obj.key } }, res, JSON.stringify(obj), { botKey: 'k' }, store, LINKED, now || T0,
                 require('../site/lib/characters'));
     return res;
   }
