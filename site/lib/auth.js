@@ -417,13 +417,14 @@ const allowed = (key, w) =>
 /*
   The launcher's ticket at a gallery door (#7023). It goes in a header,
   Authorization: Ticket <ticket>, so it is in no address: an address lands in
-  logs, proxies and history. The ?ticket= query is still read, only when no
+  logs, proxies and history. Bearer is read the same way, because the
+  launcher half (#4701, pull request 7024) sends the standard scheme. The ?ticket= query is still read, only when no
   such header came, until every launcher on Main sends the header; then the
   query goes. A header that is not a good ticket is not topped up from the
   query.
 */
 function ticketHeader(req) {
-  const m = /^Ticket[ \t]+(\S+)$/i.exec(String((req && req.headers && req.headers.authorization) || '').trim());
+  const m = /^(?:Ticket|Bearer)[ \t]+(\S+)$/i.exec(String((req && req.headers && req.headers.authorization) || '').trim());
   return m ? m[1] : null;
 }
 

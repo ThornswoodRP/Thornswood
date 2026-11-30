@@ -280,7 +280,7 @@ leaves the queue and is public at `/shot`, and `/up` closes behind it.
 Every staff row above goes through one gate, `galleryStaff` in `lib\auth.js`,
 and takes either of two things (#743). The hub's `twa` cookie is one, which is
 what the Gallery page sends. A signed launcher ticket in a header,
-`Authorization: Ticket <the ticket>`, is the other (#7023; every gallery door
+`Authorization: Ticket <the ticket>` (or `Bearer`), is the other (#7023; every gallery door
 reads it there, `/up/<name>` too, and reads `?ticket=` only when no such
 header came, until every launcher on Main sends the header), read and re-checked against Discord the
 way `/api/gallery/submit` and `/api/gallery/report` read theirs, with `st.dev`

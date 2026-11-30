@@ -15,8 +15,8 @@
      code and nonce once. A second ask, a wrong nonce (which spends the
      code), a code older than 60 seconds and a made-up code are one answer,
      400 why 'code'.
-  3. The gallery doors take the ticket in an Authorization: Ticket header,
-     /up/<name> too. A header that is not a good ticket is not topped up
+  3. The gallery doors take the ticket in an Authorization header, under
+     Ticket or Bearer, /up/<name> too. A header that is not a good ticket is not topped up
      from ?ticket=.
   4. Nothing the site wrote, on its output or in its folder, holds a code or
      a ticket.
@@ -267,6 +267,10 @@ const exchange = (code, nonce) => ask('POST', '/api/launcher/exchange', {}, { co
     yes('the query alone is still read until the cutover', r.status === 200);
     r = await ask('GET', '/api/gallery/pending', { Authorization: 'ticket  ' + staff });
     yes('the word Ticket is read in any case, with any run of spaces', r.status === 200);
+    r = await ask('GET', '/api/gallery/pending', { Authorization: 'Bearer ' + staff });
+    yes('and Bearer, the scheme the launcher half sends, is read the same way', r.status === 200);
+    r = await ask('GET', '/api/gallery/pending', { Authorization: 'Basic ' + staff });
+    yes('another scheme is no ticket', r.status === 403 && json(r).error === 'staff only');
     r = await ask('GET', '/up/a-shot.png', header(staff));
     yes('/up/<name> shows a waiting picture to a staff ticket in the header', r.status === 200);
     r = await ask('GET', '/up/a-shot.png', header(player));
