@@ -42,7 +42,8 @@
        Gate.ps1, against stand-in pipes where they are files (not Windows,
        where a real broker may hold the names), takes a line to the second
        pipe only when the read lane hands it on, never prints @CHANGE, and
-       names what the busy lane runs when it does not take the line.
+       says the broker takes no callers when that pipe takes none in 20
+       seconds (it takes every caller in turn since #6242).
   Nothing connects anywhere and nothing outside the temp folder is touched.
 #>
 [CmdletBinding()]
@@ -464,7 +465,12 @@ $brokerCode = ($broker -replace '(?s)<#.*?#>', '')
 # The pipe keeps other machines out with PIPE_REJECT_REMOTE_CLIENTS and
 # denies nothing: a NETWORK deny also shut out thornswood-deploy, whose ssh
 # key login is a network logon (30 Oct, the first ping through the gate).
-Yes 'the pipe refuses other machines itself (PIPE_REJECT_REMOTE_CLIENTS), takes one connection at a time, and nothing else may take its name first' ($brokerCode -match 'RejectRemote = 0x8' -and $brokerCode -match 'FirstInstance \| Overlapped, RejectRemote, 1,')
+Yes 'the pipe refuses other machines itself (PIPE_REJECT_REMOTE_CLIENTS), and nothing else may take its name first' ($brokerCode -match 'RejectRemote = 0x8' -and $brokerCode -match '\(first \? FirstInstance : 0u\) \| Overlapped, RejectRemote, instances,')
+# Its callers in turn (#6242): the lane that takes them makes the next
+# instance before it hands one on; tests\test-6242-gate-turns.ps1 runs it.
+Yes '  the read lane''s pipe has one instance, and the one that runs a verb at a time an instance for each caller in line, its first made first' (
+    $brokerCode.Contains('$pipe = New-GatePipe $PipeName') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $true') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $false') -and
+    $brokerCode.IndexOf('$next = New-GatePipe $PipeName 255 $false') -lt $brokerCode.IndexOf('$Shared.Line.Add('))
 Yes '  and its access list denies nothing, NETWORK above all' ($brokerCode -notmatch 'AccessControlType\]::Deny' -and $brokerCode -notmatch "'S-1-5-2'")
 Yes '  and allows SYSTEM and the deploy account alone' (
     $brokerCode.Contains("SecurityIdentifier('S-1-5-18')") -and $brokerCode.Contains('[string]$Cfg.deploySid') -and
@@ -1009,14 +1015,15 @@ if ($OnWindows) {
     Yes 'a verb the read lane hands on goes to the other pipe, the same line, and ends with that verb''s code' (
         $a.Code -eq 3 -and $gotRead -eq (& $b64 'Deploy-Docs') -and $gotChange -eq (& $b64 'Deploy-Docs') -and
         ($a.Out -join ';') -eq '| gate run r2: Deploy-Docs;| deployed;@END 3')
-    # The other lane busy past 20 seconds: refused, naming what it runs.
+    # That lane takes every caller and runs them in turn (#6242), so it
+    # takes none in 20 seconds only when the broker takes no callers at all.
     $readJob = Start-ThreadJob -ScriptBlock $serve -ArgumentList 'thornswood-gate-read', @('@CHANGE Build-Content -Server dev (run r1, since 23:50:48 UTC)')
     Start-Sleep -Milliseconds 500
     $a = Ask-Gate 'Deploy-Docs'
     [void](Receive-Job $readJob -Wait -AutoRemoveJob)
     $said = $a.Out -join ';'
-    Yes '  and when that lane does not take it in 20 seconds, the refusal names what it runs' ($a.Code -eq 65 -and $said.StartsWith('@REFUSED the gate did not take this verb within 20 seconds') -and
-        $said.Contains('it is running Build-Content -Server dev (run r1, since 23:50:48 UTC)') -and $said.EndsWith('@END 65') -and $said -notmatch '@CHANGE')
+    Yes '  and when that lane takes no caller in 20 seconds, the refusal says the broker takes none, not that it is busy' ($a.Code -eq 65 -and $said.StartsWith('@REFUSED the gate broker took no caller in 20 seconds on its pipe for verbs that change the box') -and
+        $said -notmatch 'is running|@CHANGE' -and $said.EndsWith('@END 65'))
     # No read lane at all: refused as before, in the words Renew-BoxKey.ps1
     # takes as proof that the key logged in.
     $a = Ask-Gate 'ping'
