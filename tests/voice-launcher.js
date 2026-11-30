@@ -178,10 +178,11 @@ function start(opts) {
 // ------------------------------------------------------------ the service
 /*
   The real voice service for a launcher to join: voice\voice-server.js copied
-  into a temp folder and started on a port of this run's own (#1703), with a
-  stand-in for the site that says every ticket owns its profile, so the
-  service mints each join token itself, on its own clock (#1867, #1963).
-  Nothing is asked of the port until the service has said it listens there.
+  into a temp folder and started on port 0, so the system gives it a port of
+  its own as it binds and nothing can take that port first (#1703, #7364),
+  with a stand-in for the site that says every ticket owns its profile, so
+  the service mints each join token itself, on its own clock (#1867, #1963).
+  Nothing is asked of it until the service has said which port it took.
 
     const svc = await VL.service({ env: { THORNSWOOD_TURN_URL: ... } });
     svc.base            the https address a launcher is configured with; the
@@ -192,14 +193,6 @@ function start(opts) {
     svc.log()           what it printed
     await svc.stop()
 */
-function freePort() {
-  return new Promise((ok, bad) => {
-    const s = require('net').createServer();
-    s.on('error', bad);
-    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-
 function siteThatSaysYes() {
   return new Promise((ok) => {
     const site = require('http').createServer((req, res) => {
@@ -220,12 +213,11 @@ async function service(opts) {
   fs.copyFileSync(server, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(REPO, 'voice', 'headlines.js'), path.join(dir, 'headlines.js'));
   const site = await siteThatSaysYes();
-  const port = await freePort();
   let out = '';
   const srv = cp.spawn(process.execPath, ['voice-server.js'], {
     cwd: dir,
     env: Object.assign({}, process.env, {
-      THORNSWOOD_VOICE_PORT: String(port),
+      THORNSWOOD_VOICE_PORT: '0',
       THORNSWOOD_VOICE_BIND: '127.0.0.1',
       THORNSWOOD_SITE: site.url,
       THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
@@ -233,12 +225,11 @@ async function service(opts) {
   });
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
-  await new Promise((ok, bad) => {
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port + ' within fifteen seconds. It printed:\n' + out)), 15000);
-    const look = () => { const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m && Number(m[1]) === port) { end(null); } };
-    const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
-                                         'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    function end(err) { clearTimeout(late); srv.stdout.removeListener('data', look); srv.removeListener('exit', gone); if (err) { bad(err); } else { ok(); } }
+  const port = await new Promise((ok, bad) => {
+    const late = setTimeout(() => end(new Error('the voice service did not say it was listening within fifteen seconds. It printed:\n' + out)), 15000);
+    const look = () => { const m = /\[voice\] listening on \S+:(\d+)/.exec(out); if (m) { end(null, Number(m[1])); } };
+    const gone = (code) => end(new Error('the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
+    function end(err, got) { clearTimeout(late); srv.stdout.removeListener('data', look); srv.removeListener('exit', gone); if (err) { bad(err); } else { ok(got); } }
     srv.stdout.on('data', look);
     srv.on('exit', gone);
     look();

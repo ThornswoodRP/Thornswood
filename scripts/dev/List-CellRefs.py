@@ -42,6 +42,9 @@ fork's WorldState::AttachEspmRecord) and so skips it when it starts
 disabled, or leaves it to the game on each machine. A fire that does not
 burn for anybody is told apart this way, from the plugins and not from
 memory: off from the start, waiting on a parent, or kept by the server.
+A reference a later plugin deletes bare, with no base or place of its own,
+keeps the ones the plugin before gave it, and "placedBy" names that plugin,
+so a deleted fire is listed as deleted instead of missing.
 """
 import argparse
 import importlib.util
@@ -184,6 +187,15 @@ def walk_refs(plugins, keep):
             k = pl.key(fid)
             r = ref_record(pl, p, size, flags)
             r['world'] = w
+            # A plugin that deletes a reference may write it bare, with no
+            # NAME and no DATA. It is still that reference, where the plugin
+            # before put it, so it keeps that base and place and is listed
+            # (deleted) instead of falling out of reach (#7483).
+            if k in refs:
+                for f in ('base', 'pos'):
+                    if r[f] is None and refs[k][f] is not None:
+                        r[f] = refs[k][f]
+                        r['placedBy'] = refs[k].get('placedBy') or refs[k]['by']
             if k in refs or keep(k, w, r):
                 refs[k] = r
         pl.walk(visit, tops={b'WRLD', b'CELL'})
@@ -201,6 +213,8 @@ def describe(world, k, r):
         out['deleted'] = True
     if r['flags'] & DISABLED:
         out['disabled'] = True
+    if r.get('placedBy'):
+        out['placedBy'] = r['placedBy']
     return out
 
 

@@ -197,7 +197,7 @@ is written as typed.
 | `/afk active`, `here`, `out` | The front plugin | Whether somebody is at the game | `gamemode.js:word === '/afk'` |
 | `/face done`, `/racedown`, `/racemenu` | The front plugin | The race menu closed (`/racedown` when the game is quitting with a face half made), or is up | `gamemode.js:if (word === '/face') {`, and the closes in `game/gamemode/character-creation.ts` |
 | `/modset` | The front plugin | Mod settings menu values that changed | `gamemode.js:if (word === '/modset') {` |
-| `/place`, `/burn` | The front plugin | Where you stand for warmth, and being on fire, which is also timed for a burn wound | `gamemode.js:if (word === '/place') {`, `gamemode.js:word === '/burn'` |
+| `/place`, `/burn` | The front plugin | Where you stand for warmth, and being on fire, which is also timed for a burn wound. The fire is the server's own measure: the fire distance at the end of `/place` is not read, and `/burn 1` is taken only from someone the server sees in a flame's coals or gave a catch (#4722, #4940) | `gamemode.js:if (word === '/place') {`, `gamemode.js:word === '/burn'` |
 | `/chopped` | The front plugin | A fall of the axe at a chopping block | `gamemode.js:if (word === '/chopped') {` |
 | `/loadorder`, `/loadorderlight` | The front plugin | The client's load order, and its light plugins in light index order (#1715) | `gamemode.js:word === '/loadorder'`, and `game/gamemode/load-order-refusal.ts` |
 | `/tspicks <n>` | The front plugin | Lockpicks that broke | `gamemode.js:word === '/tspicks'` |

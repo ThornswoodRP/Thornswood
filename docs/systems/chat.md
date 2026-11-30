@@ -10,6 +10,12 @@ While disconnected, chat keeps the newest 20 waiting lines. If another
 line removes the oldest one, a warning says it was removed and the new
 one is queued. It does not repeat the contents of either line.
 
+A waiting line goes when chat is back only if it was said in the last
+30 seconds; an older one is not sent, and a warning says how many were
+not. Changing character drops the lines still waiting from the character
+you left, so nothing typed or pressed as one goes out as another, and a
+warning says how many. Neither repeats the contents of a line.
+
 How a line is said, out of character, and the dice are typed, and the
 help names them. There are no buttons for them on the chat box.
 Decided by Patrick on 4 Oct (#1639): "Allow those commands and don't

@@ -989,46 +989,6 @@
         "Survey": "switch"
       }
     },
-    "Move-World-Dev": {
-      "script": "scripts/ops/Move-World.ps1",
-      "reads": [
-        "records/mongodb.json",
-        "scripts/deploy/Mongo.ps1",
-        "scripts/deploy/ServerReadyWait.ps1",
-        "scripts/deploy/StopAndMove.ps1",
-        "scripts/deploy/World.ps1",
-        "scripts/vps/Send-Script.ps1",
-        "scripts/vps/ServerHold.ps1",
-        "scripts/vps/Vps.ps1",
-        "scripts/vps/world.js"
-      ],
-      "timeoutMinutes": 40,
-      "afterDeploy": ["dev"],
-      "fixed": ["-Server", "dev", "-Yes", "-NoPause"],
-      "params": {
-        "Survey": "switch"
-      }
-    },
-    "Move-World-Main": {
-      "script": "scripts/ops/Move-World.ps1",
-      "reads": [
-        "records/mongodb.json",
-        "scripts/deploy/Mongo.ps1",
-        "scripts/deploy/ServerReadyWait.ps1",
-        "scripts/deploy/StopAndMove.ps1",
-        "scripts/deploy/World.ps1",
-        "scripts/vps/Send-Script.ps1",
-        "scripts/vps/ServerHold.ps1",
-        "scripts/vps/Vps.ps1",
-        "scripts/vps/world.js"
-      ],
-      "timeoutMinutes": 40,
-      "build": true,
-      "fixed": ["-Server", "main", "-Yes", "-NoPause"],
-      "params": {
-        "Survey": "switch"
-      }
-    },
     "Build-Content": {
       "script": "scripts/mods/Build-ContentOnBox.ps1",
       "reads": [
@@ -1108,6 +1068,7 @@
         "scripts/dev/List-ArmourMaterials.py",
         "scripts/dev/List-CellRefs.py",
         "scripts/dev/List-KillMoveIdles.py",
+        "scripts/dev/List-ModelNodes.py",
         "scripts/dev/List-ToolRecords.py",
         "scripts/dev/bsa.py",
         "scripts/dev/claim_sites.py",
@@ -1137,8 +1098,9 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(ArmourMaterials|CellRefs|KillMoveIdles|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|CellRefs|KillMoveIdles|ModelNodes|ToolRecords)$",
         "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
+        "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
         "Server": "^(dev|main)$"
       }
     },

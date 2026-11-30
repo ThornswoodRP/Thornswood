@@ -50,14 +50,14 @@
        scp, and everything printed, is searched for both tokens, plain and
        base64.
 
-    pwsh -File tests\test-5334-tunnel.ps1
+    pwsh -File scripts\tests\test-5334-tunnel.ps1
 #>
 [CmdletBinding()]
 param()
 $env:THORNSWOOD_HARNESS = '1'
 
 $ErrorActionPreference = 'Stop'
-$Root = Split-Path -Parent $PSScriptRoot
+$Root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $Script = Join-Path $Root 'scripts\deploy\Install-Tunnel.ps1'
 $Shipped = Join-Path $Root 'records\cloudflare-tunnel.json'
 
@@ -80,7 +80,7 @@ function Done {
 # vps.json's name, whose DNS-only A record is the box's address. It is not
 # written here either (test-vps-defaults).
 $boxName = [string](Get-ThornswoodVpsAddress)
-. (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
 $thisShell = (Get-Process -Id $PID).Path
 $boxShell = Get-BoxPowerShell
 

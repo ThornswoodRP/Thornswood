@@ -1,7 +1,7 @@
 <#
   test-3807-inbound-rules.ps1
 
-      pwsh -NoProfile -File .\tests\test-3807-inbound-rules.ps1
+      pwsh -NoProfile -File .\scripts\tests\test-3807-inbound-rules.ps1
 
   Issue #3807. The box kept inbound Allow rules nothing used, "Allow WinRM
   HTTPS" (TCP 5986 from any address) among them, because no script owned a
@@ -39,7 +39,7 @@ param()
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
-$repo = Split-Path -Parent $Here
+$repo = Split-Path -Parent (Split-Path -Parent $Here)
 function P([string[]]$parts) { return [IO.Path]::Combine([string[]](@($repo) + $parts)) }
 $RecordFile = P 'records', 'prod-parity.json'
 $Box = P 'scripts', 'vps', 'vps-inbound-rules.ps1'

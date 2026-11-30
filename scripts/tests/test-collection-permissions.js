@@ -1,6 +1,6 @@
 // test-collection-permissions.js
 //
-//     node tests\test-collection-permissions.js
+//     node scripts\tests\test-collection-permissions.js
 //
 // Issue #3649: what each collection mod's own Nexus page says about being put
 // in a collection, in records\collection-permissions.json, and the check that
@@ -37,7 +37,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const ROOT = path.join(__dirname, '..');
+const ROOT = path.join(__dirname, '..', '..');
 const cp = require(path.join(ROOT, 'scripts', 'release', 'collection-permissions.js'));
 const PLUGINS = path.join(ROOT, 'records', 'collection-plugins.json');
 const OURS = [192001, 192762];   // Thornswood Content and the Thornswood Client Runtime

@@ -7,10 +7,17 @@
   #4899. The profession pages said who owns rows at a bench, not who it opens
   for. A bench opens for somebody craftAnswer allows one of its rows
   (benchGate, #3080), and craftAnswer lets the sister half make a half's
-  novice rows. So the kiln opened for a Woodwright, the grain mill and the
-  cookpot for a Confectioner, the tanning rack for a novice Liverywright and
-  an Edgewright, while the pages said otherwise; and the skyforge's Edgewright
-  and Woodwright rows were cut, so it opens for a Platewright alone.
+  novice rows. So the kiln opened for a Woodwright, the cookpot for a
+  Confectioner, the tanning rack for a novice Liverywright and an Edgewright,
+  while the pages said otherwise; and the skyforge's Edgewright and Woodwright
+  rows were cut, so it opens for a Platewright alone.
+
+  #7737. The grain mill's one row, flour, is ranked by its wheat, advanced
+  farm work, so it opens for a Hearthcook at advanced and not for the sister
+  half. It read novice in the tables of 16 Nov only because it was then the
+  Hearthcook's cheapest open row, the one NOVICE_MUST_BE_REACHABLE in
+  scripts/dev/Build-RecipeTable.ps1 moves to novice; the empty bottle from
+  milk (#6835) is as cheap and sorts first, and it is novice already.
 
     A  benchGate still opens a bench for a row craftAnswer allows, and the
        sister half at novice is one of the cases craftAnswer allows;
@@ -136,12 +143,16 @@ const P = (f) => flat(read('docs/systems/professions/' + f));
 const cook = P('cook.md'), conf = P('cook/confectioner.md'), hc = P('cook/hearthcook.md');
 const char = P('woodworker/charburner.md'), wood = P('woodworker/woodwright.md');
 const tailor = P('tailor.md'), smith = P('smith.md');
-yes('C  the cook page no longer says the mill is Hearthcook only', !/grain mill is Hearthcook only/i.test(cook));
-yes('C  and says the cookpot and mill open for a Confectioner as the sister half',
-  /The cookpot and the grain mill are the Hearthcook's, from novice, and both open for a Confectioner too, as the sister half/.test(cook));
-yes('C  the Confectioner page no longer says the mill is not theirs', !/The mill is not\./.test(conf) && /The mill and the cookpot are the Hearthcook's, and both open for you as your sister half/.test(conf));
-yes('C  the Hearthcook page no longer says a Confectioner does not mill their own flour',
-  !/does not mill their own/.test(hc) && /the mill opens for you and for a Confectioner as your sister half/.test(hc));
+yes('C  the cook page says the cookpot opens for a Confectioner as the sister half',
+  /The cookpot is the Hearthcook's, from novice, and opens for a Confectioner too, as the sister half/.test(cook));
+yes('C  and the grain mill for a Hearthcook at advanced, flour being advanced work',
+  /The grain mill opens for a Hearthcook at advanced and for nobody else\. Its one row, flour, is Hearthcook advanced work, because wheat is advanced farm work/.test(cook) &&
+  !/flour, is Hearthcook novice work/.test(cook));
+yes('C  the Confectioner page says the mill is not theirs and the cookpot opens as the sister half',
+  /Flour is Hearthcook advanced work at the mill/.test(conf) && /The mill is not: it opens for a Hearthcook at advanced\./.test(conf) &&
+  /The cookpot is the Hearthcook's, and it opens for you as your sister half/.test(conf) && !/mills wheat they buy/.test(conf));
+yes('C  the Hearthcook page says the mill opens from advanced and not for a Confectioner',
+  /the mill opens for you from advanced and not for a Confectioner/.test(hc) && !/a confectioner may mill their own/.test(hc));
 yes('C  the Charburner page says the kiln opens for a Woodwright too', /The kiln is your bench from novice\. It opens for a Woodwright too, from novice/.test(char));
 yes('C  the Woodwright page says the skyforge is not theirs and the kiln opens for them',
   /The skyforge is not: its Woodwright row was cut, and it opens for a Platewright at advanced\./.test(wood) &&
