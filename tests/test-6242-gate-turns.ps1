@@ -180,7 +180,7 @@ try {
 
     # ---- 4. nothing runs -----------------------------------------------------
     $p = Ping
-    Yes 'once the line is through, a ping says nothing runs and nobody waits' ($p.Code -eq 0 -and ($p.Out -join "`n") -match '\| GATE RUNS nothing that changes the box now$' -and ($p.Out -join "`n") -notmatch 'wait their turn')
+    Yes 'once the line is through, a ping says nothing runs and nobody waits' ($p.Code -eq 0 -and ($p.Out -join "`n") -match '(?m)^\| GATE RUNS nothing that changes the box now$' -and ($p.Out -join "`n") -notmatch 'wait their turn')
 }
 catch { Yes ('the run itself: ' + $_.Exception.Message) $false }
 finally {
