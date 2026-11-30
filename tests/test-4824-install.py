@@ -347,8 +347,8 @@ dotnet = find_dotnet()
 if not dotnet:
     skip('the steps run against stand-in folders: no .NET SDK on this machine')
 else:
-    # Resolved, so a TEMP given in its 8.3 form (C:\\Users\\RUNNER~1 on
-    # GitHub's Windows runners) is the long path the install says back (#5840).
+    # Resolved, so a TEMP given in its 8.3 short form, as GitHub's Windows
+    # runners give it, is the long path the install says back (#5840).
     tmp = pathlib.Path(tempfile.mkdtemp(prefix='ts-4824-')).resolve()
     try:
         proj = tmp / 'runner'
