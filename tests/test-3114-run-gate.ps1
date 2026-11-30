@@ -428,8 +428,13 @@ exit 0
     $right = Get-LoadOrderName ($masters + @('A.esp', 'B.esp'))
     Set-Content -LiteralPath $table -Value (@{source = "fixture of $wrong"} | ConvertTo-Json)
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
-    Yes ('#4452 the pick rejects a same-count reorder without a rebuild: ' + $r.Text) (
-        $r.Code -eq 1 -and -not $r.Plan -and $r.Text -match 'game/data/hunts\.json' -and $r.Text.Contains($right) -and $r.Text.Contains($wrong))
+    # The refusal is a workflow error line. Its words are shown here without
+    # the ::error:: in front, so this harness passing puts no error on the
+    # job that runs it (#7762).
+    $refusal = @($r.Text -split "`n" | Where-Object { $_ -match '^::error::.*game/data/hunts\.json' }) | Select-Object -First 1
+    $said = if ($refusal) { $refusal.Substring('::error::'.Length) } else { '(no error line)' }
+    Yes ('#4452 the pick rejects a same-count reorder without a rebuild, as an error line: ' + $said) (
+        $r.Code -eq 1 -and -not $r.Plan -and $refusal -and $refusal.Contains($right) -and $refusal.Contains($wrong))
     Set-Content -LiteralPath $table -Value (@{source = "fixture of $right"} | ConvertTo-Json)
     $bytes = [IO.File]::ReadAllText($table)
     $r = Invoke-Gate 'pull_request' 'github-hosted' -extra @('-Pick', '2')
