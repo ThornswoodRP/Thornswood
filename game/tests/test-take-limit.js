@@ -14,6 +14,10 @@
 // register, a clock turned by hand and a temp folder, so the counts can be
 // read back after a pretend restart.
 //
+// The count is per person (#4839, Patrick's A on 30 November): a person's
+// other characters share one count, and the owner's other characters are
+// held to the limit in the owner's house and at the owner's body.
+//
 // Read only, apart from its own temp folder.
 const fs = require('fs');
 const os = require('os');
@@ -73,6 +77,9 @@ const ALICE = 0xff000058;      // the taker, profile 101
 const BOB = 0xff000060;        // another person, online, profile 202
 const CAROL = 0xff000070;      // another person, offline, profile 303
 const DAVE = 0xff000080;       // a second taker, profile 404
+const ALICE2 = 0xff000090;     // Alice's second character, profile 102, same account
+const ALICE3 = 0xff0000a0;     // Alice's third character, profile 103, same account
+const BOB2 = 0xff0000b0;       // Bob's second character, profile 203, same account as Bob
 const BANDIT = 0x0001a2b3;     // an NPC's body, profile -1
 const WORLD_CHEST = 0x000a1b2c;  // a chest in a building nobody holds
 const BOB_CHEST = 0x000b0b0b;    // a chest in Bob's house
@@ -106,6 +113,9 @@ function makeRefs() {
   refs[BOB] = { profileId: 202, appearance: { name: 'Bob' }, worldOrCellDesc: TUNDRA, inventory: stuff() };
   refs[CAROL] = { profileId: 303, appearance: { name: 'Carol' }, worldOrCellDesc: TUNDRA, inventory: stuff() };
   refs[DAVE] = { profileId: 404, appearance: { name: 'Dave' }, worldOrCellDesc: TUNDRA, inventory: { entries: [] } };
+  refs[ALICE2] = { profileId: 102, appearance: { name: 'Alma' }, worldOrCellDesc: TUNDRA, inventory: { entries: [] } };
+  refs[ALICE3] = { profileId: 103, appearance: { name: 'Anja' }, worldOrCellDesc: TUNDRA, inventory: { entries: [] } };
+  refs[BOB2] = { profileId: 203, appearance: { name: 'Brand' }, worldOrCellDesc: BREEZEHOME, inventory: { entries: [] } };
   refs[BANDIT] = { profileId: -1, appearance: null, worldOrCellDesc: TUNDRA, inventory: stuff() };
   // A container answers no profile id at all.
   refs[WORLD_CHEST] = { worldOrCellDesc: DRAGONSREACH, inventory: stuff() };
@@ -132,6 +142,16 @@ const privDir = path.join(box, 'private');
 fs.mkdirSync(dataDir);
 fs.writeFileSync(path.join(box, 'server-settings.json'),
   JSON.stringify({ port: 7787, dataDir: dataDir, privDir: privDir }));
+
+// The door list's account map, as door.ts hands it out: every character of
+// the account, the asker included, or null for a profile it names no account
+// for. Dave (404) and Carol (303) are on no list.
+const ACCOUNTS = { 101: 'a', 102: 'a', 103: 'a', 202: 'b', 203: 'b' };
+const KIN = { a: [101, 102, 103], b: [202, 203] };
+function accountProfiles(pid) {
+  const acct = ACCOUNTS[Number(pid)];
+  return acct ? KIN[acct].slice() : null;
+}
 
 let clock = Date.UTC(2026, 8, 28, 12, 0, 0);
 const HOUR = 3600000;
@@ -163,6 +183,9 @@ function boot(opts) {
   };
   sandbox.globalThis = sandbox;
   if (!opts.noProperty) { sandbox.__thornswoodProperty = property; }
+  if (opts.accounts !== false) {
+    sandbox.__thornswoodAccountProfiles = opts.accounts || accountProfiles;
+  }
   const was = process.cwd();
   process.chdir(box);
   try {
@@ -338,6 +361,87 @@ yes('the block publishes the take limit', !!(s.limit && typeof s.limit.take === 
   for (let i = 0; i < 5; i++) { ok = ok && r.take(BOB, ALICE, GOLD, 100) === undefined; }
   yes('T10 a source whose owner cannot be read is let through', ok);
   yes('T10 and nothing reached the engine as a throw', r.errors.length === 0);
+}
+
+// T11: the count is per person. Alice's three characters share one count.
+{
+  clock += 25 * HOUR;
+  const r = boot();
+  // An hour apart, so each character's row has its own window.
+  const a = r.take(BOB, ALICE, ORE, 1);
+  clock += HOUR;
+  const b = r.take(BOB, ALICE2, SWORD, 1);
+  clock += HOUR;
+  const c = r.take(BOB, ALICE3, HELM, 1);
+  yes('T11 one take each by Alice\'s three characters from Bob\'s body go through',
+      a === undefined && b === undefined && c === undefined);
+  const d = r.take(BOB, ALICE2, GOLD, 1);
+  yes('T11 a fourth by any of them is refused', d === false && r.take(BOB, ALICE, GOLD, 1) === false &&
+      r.take(BOB, ALICE3, GOLD, 1) === false);
+  const said = (r.said[0] || { text: '' }).text;
+  yes('T11 and the line says the other characters counted, and the hours until the oldest take runs out (got "' + said + '")',
+      said.indexOf('You have already taken 3 things from this body, counting your other characters.') === 0 &&
+      /in 22 hours\.$/.test(said) && plain(said));
+  const l = r.lines.filter(function (x) { return x.indexOf('take refused:') === 0; })[0] || '';
+  yes('T11 and the log names how many were by the account\'s other characters (got "' + l + '")',
+      l.indexOf('(the limit of 3 takes, 2 of them by other characters of the account)') !== -1);
+  yes('T11 Dave, on no account, still has his own three',
+      r.take(BOB, DAVE, ORE, 1) === undefined && r.take(BOB, DAVE, SWORD, 1) === undefined &&
+      r.take(BOB, DAVE, HELM, 1) === undefined && r.take(BOB, DAVE, GOLD, 1) === false);
+  const kept = JSON.parse(fs.readFileSync(path.join(privDir, 'take-limit.json'), 'utf8')).counts;
+  const bob = (BOB >>> 0).toString(16);
+  yes('T11 each take is kept on the character that made it',
+      kept['101|' + bob] && kept['101|' + bob].n === 1 && kept['102|' + bob] && kept['102|' + bob].n === 1 &&
+      kept['103|' + bob] && kept['103|' + bob].n === 1);
+  yes('T11 and a different source is a fresh count for the person',
+      r.take(BOB_CHEST, ALICE3, ORE, 1) === undefined);
+}
+
+// T12: the shared count survives a restart, and frees up as the oldest
+//      character's takes run out.
+{
+  clock += 2 * HOUR;
+  const r = boot();
+  yes('T12 after a restart Alice\'s second character is still refused at Bob\'s body',
+      r.take(BOB, ALICE2, GOLD, 1) === false);
+  clock += 20 * HOUR + 1;
+  const r2 = boot();
+  yes('T12 a day after the first character\'s take, the person has one take back',
+      r2.take(BOB, ALICE3, GOLD, 1) === undefined);
+  yes('T12 and only one: the next is refused', r2.take(BOB, ALICE, GOLD, 1) === false);
+}
+
+// T13: the owner's other characters are held to the limit in the owner's
+//      house and at the owner's body; only the owning character is free.
+{
+  clock += 25 * HOUR;
+  const r = boot();
+  let own = true;
+  for (let i = 0; i < 5; i++) { own = own && r.take(BOB_CHEST, BOB, ARROW, 20) === undefined; }
+  yes('T13 Bob himself takes freely from a chest in his house', own);
+  yes('T13 Bob\'s second character may take only a quarter of a stack there',
+      r.take(BOB_CHEST, BOB2, ARROW, 6) === false && r.take(BOB_CHEST, BOB2, ARROW, 5) === undefined);
+  yes('T13 and only three things', r.take(BOB_CHEST, BOB2, ORE, 1) === undefined &&
+      r.take(BOB_CHEST, BOB2, SWORD, 1) === undefined && r.take(BOB_CHEST, BOB2, HELM, 1) === false);
+  yes('T13 Bob\'s second character is held to three at Bob\'s body too',
+      r.take(BOB, BOB2, ORE, 1) === undefined && r.take(BOB, BOB2, SWORD, 1) === undefined &&
+      r.take(BOB, BOB2, HELM, 1) === undefined && r.take(BOB, BOB2, GOLD, 1) === false);
+}
+
+// T14: with no door list, or one that throws, each character stands alone,
+//      and nothing reaches the engine as a throw.
+{
+  clock += 25 * HOUR;
+  const none = boot({ accounts: false });
+  yes('T14 no door list: Alice\'s second character has her own three after Alice\'s three',
+      none.take(BOB, ALICE, ORE, 1) === undefined && none.take(BOB, ALICE, SWORD, 1) === undefined &&
+      none.take(BOB, ALICE, HELM, 1) === undefined && none.take(BOB, ALICE2, ORE, 1) === undefined);
+  clock += 25 * HOUR;
+  const bad = boot({ accounts: function () { throw new Error('door list broke'); } });
+  yes('T14 a door list that throws: the take is still counted on the character',
+      bad.take(BOB, ALICE, ORE, 1) === undefined && bad.take(BOB, ALICE, ORE, 1) === undefined &&
+      bad.take(BOB, ALICE, ORE, 1) === undefined && bad.take(BOB, ALICE, ORE, 1) === false);
+  yes('T14 and nothing reached the engine as a throw', bad.errors.length === 0);
 }
 
 try { fs.rmSync(box, { recursive: true, force: true }); } catch (e) { }
