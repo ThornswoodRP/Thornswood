@@ -574,6 +574,12 @@
                                TextTrimming="CharacterEllipsis" MaxWidth="120"/>
                     <Button x:Name="ButtonDiscord" Theme="{StaticResource Link}"
                             Content="Connect Discord" HorizontalAlignment="Left" Margin="0,2,0,0"/>
+                    <!-- Takes this PC's sign-in, name and picture off it (#4794).
+                         Shown only while linked (Shell.RefreshDiscord). -->
+                    <Button x:Name="ButtonDiscordOut" Theme="{StaticResource Link}" IsVisible="False"
+                            Content="Sign out" HorizontalAlignment="Left" Margin="0,2,0,0"
+                            ToolTip.Tip="Removes your Discord sign-in, name and picture from this PC"
+                            AutomationProperties.Name="Sign out of Discord on this PC"/>
                   </StackPanel>
                 </StackPanel>
               </StackPanel>
