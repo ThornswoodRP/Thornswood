@@ -93,10 +93,10 @@
   has written its last packet: no end of standard input, no signal, no exit
   event, and its "disconnected by user" was still in the pipe, unread.
   Measured 30 Nov 2026 on GitHub's Windows runner, Windows' ssh through this
-  and bridge.js to Windows' sshd: in 7 sessions of 8 sshd never got the
-  disconnect, and bridge.js, seeing the WebSocket go with no close frame,
-  held every one for RESUME_MS. That is what filled the box's 8 slots with
-  One's finished reads on 26 Nov. So the process ssh starts only starts this
+  and bridge.js to Windows' sshd: of 13 sessions, sshd got the disconnect in
+  2, and bridge.js, seeing the WebSocket go with no close frame, held the
+  other 11 for RESUME_MS. That is what filled the box's 8 slots with One's
+  finished reads on 26 Nov. So the process ssh starts only starts this
   file again as a second process, on ssh's own standard input, output and
   error, and waits for it. ssh's end reaches the first and never the
   second, which reads ssh's last bytes out of the pipe, sends them, sees
@@ -105,15 +105,8 @@
   the second, which says what it said before, and the first ends with the
   second's exit code.
 */
-const net = require('net');
-const tls = require('tls');
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const crypto = require('crypto');
-const { OP, accept, encode, Reader, Carry } = require('./ws.js');
-
-// The process ssh starts, and ends (see THE PROCESS SSH ENDS above).
+// The process ssh starts, and ends (see THE PROCESS SSH ENDS above). It
+// loads nothing else, so the second starts as soon as it can.
 const CARRIER = '--carrier';
 if (!process.argv.includes(CARRIER)) {
   const carrier = require('child_process').spawn(process.execPath, [__filename, CARRIER], { stdio: ['inherit', 'inherit', 'inherit', 'ipc'], windowsHide: true });
@@ -128,6 +121,15 @@ if (!process.argv.includes(CARRIER)) {
   });
   return;
 }
+
+const net = require('net');
+const tls = require('tls');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+const { OP, accept, encode, Reader, Carry } = require('./ws.js');
+
 
 // Everything that could keep node running: the sockets this opened and its
 // timers. done lets go of all of it and of standard input and sets the code,
