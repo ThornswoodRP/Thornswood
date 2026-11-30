@@ -463,6 +463,10 @@ link, and the old line goes.
   de5d8a7 put it.** (dec_XuhmDTtASmgVepVFfF_6ow, dec_tHNyH0-Ed1tGiDcdeADQBg)
   11 Nov 2026,
   [#4405](https://github.com/ThornswoodRP/Thornswood/issues/4405#issuecomment-6810088357).
+- **The site makes the 800 and 1600 pixel copies of a gallery picture
+  itself, with an image library added for it, in place of the sender
+  making them.** (dec_T4uQfzcFpRYf_7AZnvcxpw) 30 Nov 2026,
+  [#7898](https://github.com/ThornswoodRP/Thornswood/issues/7898#issuecomment-7292237637).
 
 ## How work moves
 
