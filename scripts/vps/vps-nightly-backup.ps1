@@ -67,6 +67,14 @@
   is made and never pushes a whole copy out (#4205). Nothing else is deleted,
   ever, including anything a person put in that folder by hand.
 
+  A -Plain run is never one of them (#4848). Its zip is not encrypted, so it
+  goes in the plain folder under the backup folder, as
+  thornswood-plain-<stamp>.zip, where retention and Fetch-Backups.ps1 never
+  look, and it never takes a daily or weekly place. It is for working out
+  what is wrong now, so that folder holds the newest one only: a -Plain run
+  deletes the plain copies an earlier one left there, with their marks, and
+  nothing else.
+
   Restoring one is RESTORING.md in the ops repo, which is also how you check that any of
   this works. A backup nobody has restored is a guess.
 #>
@@ -97,7 +105,8 @@ param(
   # for existing tasks; it no longer discards larger recordings.
   [int]$MaxUploadsMB  = 300,
   # Take the copy but do not encrypt it. For working out what is wrong, never
-  # for a backup that is kept.
+  # for a backup that is kept: it goes in <Out>\plain, apart from the kept
+  # copies (#4848).
   [switch]$Plain
 )
 
@@ -186,6 +195,11 @@ if (-not $ownedStage.StartsWith($stageRoot, [StringComparison]::OrdinalIgnoreCas
 $stage = Join-Path $ownedStage 'payload'
 $zip = Join-Path $ownedStage 'archive.zip'
 $archive = Join-Path $Out ("thornswood-$stamp.zip")
+# Where a -Plain run's zip goes: a folder of its own under Out, under a name
+# of its own, so retention below and the fetch on the other machine, which
+# list Out itself for thornswood-<stamp>.zip(.enc), never see it (#4848).
+$plainDir = Join-Path $Out 'plain'
+$plainCopy = Join-Path $plainDir ("thornswood-plain-$stamp.zip")
 $stageOwned = $false
 $cap = $MaxFileMB * 1MB
 $took = 0
@@ -499,10 +513,20 @@ Note "  zipped    $([IO.Path]::GetFileName($zip))  $zipMB MB"
 
 # -------------------------------------------------------------- encrypt ----
 if ($Plain) {
-  # File.Move refuses an existing destination. Never overwrite an earlier run
-  # or let failure cleanup remove an archive that this run did not create.
-  [IO.File]::Move($zip, $archive)
-  Note '  NOT ENCRYPTED, -Plain was passed. This does not belong anywhere but here.'
+  # Not the kept copies' name or folder (#4848): there it was counted as a
+  # daily or a weekly, pushed an encrypted copy out, and was brought down
+  # with the rest. The plain folder holds only the newest plain copy; the
+  # ones an earlier -Plain run left, and their .incomplete marks, are
+  # deleted, by their own names only.
+  if (-not (Test-Path -LiteralPath $plainDir)) { [void](New-Item -ItemType Directory -Path $plainDir -Force) }
+  foreach ($old in @(Get-ChildItem -LiteralPath $plainDir -File | Where-Object { $_.Name -match '^thornswood-plain-\d{8}-\d{6}\.zip(\.incomplete)?$' })) {
+    Remove-Item -LiteralPath $old.FullName -Force -ErrorAction Stop
+    Note "  deleted   plain\$($old.Name), an earlier -Plain run's"
+  }
+  # File.Move refuses an existing destination, so failure cleanup never
+  # removes a copy that this run did not create.
+  [IO.File]::Move($zip, $plainCopy)
+  Note "  NOT ENCRYPTED, -Plain was passed: plain\$([IO.Path]::GetFileName($plainCopy)). It is not one of the kept copies and does not belong anywhere but here."
 } else {
   $enc = $archive + '.enc'
   $partial = $enc + '.' + [Guid]::NewGuid().ToString('N') + '.partial'
@@ -560,8 +584,9 @@ if ($Plain) {
 # ------------------------------------------------------------ marked ----
 # A copy made without the game servers is marked now, as it is made (#4205),
 # so retention below never counts it as a daily or a weekly; the run still
-# ends non-zero at the end, as before.
-$made = $(if ($Plain) { $archive } else { $archive + '.enc' })
+# ends non-zero at the end, as before. A plain copy is never counted (#4848);
+# its mark only says what it lacks, and goes with it.
+$made = $(if ($Plain) { $plainCopy } else { $archive + '.enc' })
 if ($serversNotTaken) { Set-Content -LiteralPath ($made + '.incomplete') -Value ('made without the game servers: ' + $serversNotTaken) -Encoding UTF8; Note ('  marked    ' + [IO.Path]::GetFileName($made) + ' as made without the game servers') }
 
 # ------------------------------------------------------------ retention ----

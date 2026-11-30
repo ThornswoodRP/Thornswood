@@ -183,16 +183,15 @@ public sealed class BackupFaultStream : Stream {
         # collisions without timing races or touching an existing real backup.
         $collisionSource = [IO.File]::ReadAllText($nightly).Replace("`$stamp = Get-Date -Format 'yyyyMMdd-HHmmss'", "`$stamp = '20261004-120000'")
         $collisionScript = Put 'collision.ps1' $collisionSource
-        foreach ($plainCase in @($false, $true)) {
-            $collisionOut = Join-Path $root ("collision-$plainCase")
-            $suffix = if ($plainCase) { '.zip' } else { '.zip.enc' }
-            $sentinel = Put ("collision-$plainCase\thornswood-20261004-120000$suffix") 'previous backup must survive'
-            $before = (Get-FileHash -LiteralPath $sentinel).Hash
-            $params = $common + @('-Out', $collisionOut, '-KeyFile', $key)
-            if ($plainCase) { $params += '-Plain' }
-            $code = Run $collisionScript $params
-            Yes "publication collision (Plain=$plainCase) preserves the earlier archive" ($code -ne 0 -and (Test-Path -LiteralPath $sentinel) -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and @(Get-ChildItem -LiteralPath $collisionOut -Filter '*.partial').Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp -Filter 'thornswood-backup-*').Count -eq 0)
-        }
+        $collisionOut = Join-Path $root 'collision'
+        $sentinel = Put 'collision\thornswood-20261004-120000.zip.enc' 'previous backup must survive'
+        $before = (Get-FileHash -LiteralPath $sentinel).Hash
+        $code = Run $collisionScript ($common + @('-Out', $collisionOut, '-KeyFile', $key))
+        Yes 'publication collision preserves the earlier archive' ($code -ne 0 -and (Test-Path -LiteralPath $sentinel) -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and @(Get-ChildItem -LiteralPath $collisionOut -Filter '*.partial').Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp -Filter 'thornswood-backup-*').Count -eq 0)
+        # A -Plain run in the same second goes in plain\, never over or beside
+        # the kept copy, and leaves that copy as it was (#4848).
+        $code = Run $collisionScript ($common + @('-Out', $collisionOut, '-KeyFile', $key, '-Plain'))
+        Yes 'a -Plain run in the same second leaves the kept copy and writes only to plain\' ($code -eq 0 -and (Get-FileHash -LiteralPath $sentinel).Hash -eq $before -and (Test-Path -LiteralPath (Join-Path $collisionOut 'plain\thornswood-plain-20261004-120000.zip')) -and @(Get-ChildItem -LiteralPath $collisionOut -Filter 'thornswood-*.zip' -File).Count -eq 0 -and @(Get-ChildItem -LiteralPath $isolatedTemp -Filter 'thornswood-backup-*').Count -eq 0)
     } finally { $env:TEMP = $originalTemp }
 } finally {
     $resolved = [IO.Path]::GetFullPath($root)
