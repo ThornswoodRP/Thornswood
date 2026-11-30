@@ -29,7 +29,8 @@
      every other key; off Linux it refuses and writes nothing.
   E  scripts/dev/cloud-environment-setup.sh, the text of the environment's
      setup script, which every session of the environment runs, the project
-     chat too (#3085): it is stored LF, names the clone in one place, and
+     chat too (#3085): it is stored LF, names the clone in one place,
+     installs the .NET 10 SDK the launcher builds with (#7537), and
      runs Setup-CloudSession.sh --register only when the clone is there. A
      session with no clone gets through it with exit 0, one with the clone
      runs the register line, and one whose clone lacks the script stops.
@@ -236,7 +237,7 @@ else {
     // exits without reading can end before echo writes, and under
     // set -o pipefail echo's SIGPIPE then ends the script 141 (seen on a busy
     // machine on 22 Oct 2026, #3114).
-    ['pwsh', 'curl', 'dpkg', 'apt-get', 'npm', 'sha256sum', 'install', 'ln', 'ls',
+    ['pwsh', 'dotnet', 'curl', 'dpkg', 'apt-get', 'npm', 'sha256sum', 'install', 'ln', 'ls',
       'chromium', 'lighthouse', 'linkinator', 'osv-scanner'].forEach(function (n) {
       fs.writeFileSync(path.join(ebin, n), '#!/bin/sh\n' + (n === 'sha256sum' ? 'cat > /dev/null\n' : '') + 'echo "' + n + ' $*" >> \'' + ecalls + '\'\nexit 0\n');
       fs.chmodSync(path.join(ebin, n), 0o755);
@@ -254,6 +255,10 @@ else {
     yes('E5 with no clone (the project chat) the setup script exits 0 (' + r.status + ': ' + r.stderr.trim().split('\n').pop() + ')',
       r.status === 0 && r.stdout.indexOf('No Thornswood clone in this session') >= 0);
     yes('E6 having run every step before the clone\'s', /^npm install -g /m.test(ecalled()) && /^osv-scanner --version$/m.test(ecalled()));
+    // #7537: the launcher's .NET 10 SDK, from Ubuntu's own packages, on a
+    // machine whose dotnet lists no 10.0 SDK (the stand-in lists none).
+    yes('E6b it installs the .NET 10 SDK the launcher builds with, and says its version',
+      /^apt-get install -y dotnet-sdk-10\.0$/m.test(ecalled()) && /^dotnet --list-sdks$/m.test(ecalled()) && /^dotnet --version$/m.test(ecalled()));
 
     const fake = path.join(tmp, 'clone');
     fs.mkdirSync(path.join(fake, '.git'), { recursive: true });
