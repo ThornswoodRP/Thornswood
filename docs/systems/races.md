@@ -57,7 +57,9 @@ The riekling smith makes the fur and chief armour. Decided by Patrick on
 
 A material is a smithing tier. Any smith of the right half and rank makes
 it. Elven, Orcish, Nordic Carved, Ancient Nord and Nord Hero stay open.
-Imperial armour that is legion issue stays open. Colovian is a province's
+Imperial armour, legion issue included, locks to no race, but it is not
+open either: only the embassy roll may craft it ([Embassy](embassy.md)).
+Colovian is a province's
 dress and does lock. Nord Mail locks. Nordic does not.
 
 Thalmor robes are a faction, not a people. Forsworn gear is a tribe's kit,
