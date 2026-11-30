@@ -493,7 +493,10 @@ Everything goes to the dev server first.
   (`scripts\deploy\Deploy-Server.ps1:refuses unless the box's server-build.json is the record the commit holds`, issue #1089).
 
 Ship does not carry `gamemode.js`. `.\scripts\vps\Check-LiveGamemode.ps1` says
-whether the live server runs the file in this repository, by hash.
+whether the live server runs the file in this repository, by hash. When they
+differ it reads the server's `thornswood-build.json` for the commit it was
+deployed from and asks git which side is newer, and it names the deploy steps
+only when this checkout is (issue #4829).
 
 ## Tests that read it
 
