@@ -6909,7 +6909,7 @@
     if (!row) { return null; }
     // Their name now when they are in the world (#1695): a friend on a new character keeps the profile.
     var a = soc.actorForProfile ? soc.actorForProfile(pid) : 0;
-    var name = a ? soc.nameOfPerson(a) : String((row && row.name) || '');
+    var name = a ? soc.nameOfPerson(a) : String(row.name || '');
     name = name.trim().slice(0, 60);
     return name ? { pid: pid, name: name } : null;
   }
