@@ -70,10 +70,16 @@ function Fit([string]$t, [string]$sealDir) {
     return $t
 }
 function Run-Box([string]$t, [string]$stdin = '') {
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($t))
+    # The script goes in a file of its own, run with -File, as the box's
+    # runner reads a long one from the file scp put there (Send-Script.ps1).
+    # On pwsh's command line as -EncodedCommand, -FromCloudflare's last call
+    # was 36,371 characters, past the 32,767 Windows starts a process with,
+    # and Start threw "The filename or extension is too long" (#7771).
+    $file = Join-Path $work ('box-' + [Guid]::NewGuid().ToString('N') + '.ps1')
+    [IO.File]::WriteAllText($file, $t, (New-Object Text.UTF8Encoding($true)))
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $boxShell
-    $psi.Arguments = '-NoProfile -NonInteractive -EncodedCommand ' + $enc
+    $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $file + '"'
     $psi.UseShellExecute = $false
     $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true
