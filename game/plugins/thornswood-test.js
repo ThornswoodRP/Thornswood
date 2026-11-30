@@ -285,12 +285,14 @@ function faceStep() {
       faceTry = null;
       return { ok: true, note: 'before ' + f.what + ' ' + f.name + ' from its ' + f.spots[f.k].side + ', ' + f.beds + ' ' + f.what + '(s) in the cell, it was ' + f.off + ' units off' + (f.missed.length ? '; not from ' + f.missed.join(', ') : '') };
     }
-    f.missed.push(f.spots[f.k].side + ' (' + (on || 'nothing') + ' under the crosshair)');
+    let stood = '';
+    try { const p = sp.Game.getPlayer(); stood = ', stood at ' + Math.round(p.getPositionX()) + ',' + Math.round(p.getPositionY()) + ',' + Math.round(p.getPositionZ()) + ' for ' + Math.round(f.spots[f.k].x) + ',' + Math.round(f.spots[f.k].y) + ',' + Math.round(f.bz); } catch (e) { stood = ''; }
+    f.missed.push(f.spots[f.k].side + ' (' + (on || 'nothing') + ' under the crosshair' + stood + ')');
   }
   f.k++;
   if (f.k >= f.spots.length) {
     faceTry = null;
-    return { ok: false, note: f.what + ' ' + f.name + ' was under the crosshair from none of its sides: ' + f.missed.join(', ') };
+    return { ok: false, note: f.what + ' ' + f.name + ' at ' + Math.round(f.bx) + ',' + Math.round(f.by) + ', ' + f.off + ' units off, was under the crosshair from none of its sides: ' + f.missed.join(', ') };
   }
   const pc = sp.Game.getPlayer(), s = f.spots[f.k];
   pc.setPosition(s.x, s.y, f.bz);
@@ -450,7 +452,11 @@ sp.on('update', function () {
   if (updateTimes.length > 2000) { updateTimes.splice(0, updateTimes.length - 2000); }
   let cell = null;
   try { const pc = sp.Game.getPlayer(); cell = pc ? pc.getParentCell() : null; } catch (e) { cell = null; }
-  inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'];
+  // The world is drawn only once the Fader Menu has closed too: it opens
+  // with the loading screen and closes about 2 s after it (29 Nov, Dev: the
+  // shots taken between were black, the crosshair found no door, and E on
+  // a door did nothing).
+  inWorld = !!cell && !openMenus['Loading Menu'] && !openMenus['Main Menu'] && !openMenus['Fader Menu'];
   try { cellName = cell ? String(cell.getName() || '') : ''; } catch (e) { cellName = ''; log('could not read the cell name:', e); }
   crosshairBed = '';
   crosshairSeat = '';
