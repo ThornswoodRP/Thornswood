@@ -72141,6 +72141,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
+    // How fast it wanders, and how fast it chases or flees: its race's walk
+    // and run, from the engine (#7312). Until 30 Nov 2026 every NPC moved at
+    // 60 in every mode and every game played a walk, so a chase was a walk.
+    if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
+      throw new Error('Invalid NPC movement speeds');
     if(s.isDead || s.isDisabled || s.immobile) {
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
@@ -72153,10 +72158,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // An ambush stepping out of its alcove onto the floor beside it, in a
       // straight line at walking pace (#2067). It joins the cast on arrival.
       if(s.cellOrWorld!==a.cell) throw new Error('Ambush moved to another cell before reaching the floor');
-      const from=s.pos.slice(),d=distance(from,a.approach),step=Math.min(d,60*elapsed/1000);
+      const from=s.pos.slice(),d=distance(from,a.approach),step=Math.min(d,s.walkSpeed*elapsed/1000);
       const pos=d>0.001 ? from.map((v,j)=>v+(a.approach[j]-v)*step/d) : a.approach.slice();
       const delta=pos.map((v,j)=>v-from[j]);
-      nativeCall('updateNpcMovement',a.id,pos,step>0 ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot,step>0 ? 60 : 0);
+      nativeCall('updateNpcMovement',a.id,pos,step>0 ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot,step>0 ? s.walkSpeed : 0);
       if(step>0) moved++;
       a.pos=pos;
       if(step>=d) a.approach=null;
@@ -72256,14 +72261,19 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     if(!targetState) {
       if(a.target) {a.path=[];a.dwell=0;}
+      // The fight or the flight is over: the weapon goes away in every game
+      // (#7312). Nothing else puts it away, and every move carries it, so
+      // until 30 Nov 2026 an NPC wandered with it out after its first fight.
+      if(a.mode!=='ambient') nativeCall('sheatheNpcWeapon',a.id);
       a.mode='ambient';a.target=0;
       if(!a.path.length && at>=a.dwell) ambient(a);
     }
     let pos=a.pos.slice(),speed=0;
+    const pace=a.mode==='ambient' ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
-      const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,60*elapsed/1000);
-      if(d>0.001 && step>0) {pos=pos.map((v,j)=>v+(point[j]-v)*step/d);speed=60;}
+      const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
+      if(d>0.001 && step>0) {pos=pos.map((v,j)=>v+(point[j]-v)*step/d);speed=pace;}
       if(d<=0.001 || step>=d) {a.path.shift();if(!a.path.length && a.mode==='ambient') a.dwell=at+2000+(a.id%5)*1000;}
     }
     // Overlapping floors can contain the same point. Retain the current
