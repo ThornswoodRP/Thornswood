@@ -55,7 +55,7 @@ $got = LeftOut $voice $addr
 Yes '2. the voice line loses the address and the profile number' (-not $got.Contains($addr) -and -not ($got -match 'profile\s+\d'))
 Yes '2.   and keeps the rest of the line as it was' ($got -eq '2026-11-30 09:12:01  Voice: on for (the server):7778 as profile (number left out)')
 $url = 'Server check: http://' + $addr.ToUpperInvariant() + ':7779/online.json did not answer'
-Yes '2. the server check''s URL loses the address, whatever its case' (LeftOut $url $addr) -eq 'Server check: http://(the server):7779/online.json did not answer'
+Yes '2. the server check''s URL loses the address, whatever its case' ((LeftOut $url $addr) -eq 'Server check: http://(the server):7779/online.json did not answer')
 $two = 'Auto join wrote profile 5 instead of profile 7. Could not check profile 12 in with thornswood.net'
 Yes '2. every profile number in a line goes' ((LeftOut $two $addr) -eq 'Auto join wrote profile (number left out) instead of profile (number left out). Could not check profile (number left out) in with thornswood.net')
 $plain = "2026-11-30 09:12:00  Launcher 1.3.140 started`r`nMicrophone: Headset`r`n"
