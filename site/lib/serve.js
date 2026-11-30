@@ -15,9 +15,9 @@ const path   = require('path');
 const crypto = require('crypto');
 const { FILES, PUBLIC, ROOT, UP } = require('./base');
 const { andList, cfg, forMode, notAcceptedYet } = require('./config');
-const { BLURB, DOCS, escAttr, fillCreditsCommits, fillLoreLine,
+const { AGE_PAGES, BLURB, DOCS, escAttr, fillCreditsCommits, fillCreditsSupporters, fillLoreLine,
   fillPage, LEVEL, MD_PAGES, pageHtml, pageMarkdown, PUBLIC_EDGE_SECONDS,
-  PUBLIC_PAGES, readLines, roadmapBoard } = require('./pages');
+  PUBLIC_PAGES, readLines, roadmapBoard, supporterRoles } = require('./pages');
 const { assetLocation, feedFile, feedSettings, feedView, nativePublished, nativeTag, newestSetup, releaseAsset, releaseCopy,
   releaseList, setupChannel } = require('./feed');
 const { creditsFacts, findPageVersion, PAGES, pageSha256, PUBLIC_ORIGIN,
@@ -36,7 +36,7 @@ const { ageGateBody, ageStated, downloadServed, downloadsBody, downloadsFacts,
 const { deleteUpload, GALLERY, GALLERY_ALLOW, GALLERY_CAP, GALLERY_HOLD_DAYS,
   GALLERY_WAITING_EACH, GPENDING, GREPORTS, KIND, listUploads, pendingCopies, pictureSize,
   receiveUpload, shotSrcset, SMALL_CAP, SMALL_KINDS, SMALL_WIDTHS, smallCopy,
-  smallFile, srcsetWidths, submissionName, UP_SMALL, uploadRemoved, UPMETA,
+  smallFile, srcsetWidths, submissionName, UP_SMALL, UPLOAD_CAP, uploadRemoved, UPMETA,
   withGalleryPending } = require('./uploads');
 const { accountBanned, accountOf, activeBans, banMinutes, banUntilText,
   characterBar, dropBan, findDead, heldBroken, modLog, PK, pkActive,
@@ -47,7 +47,7 @@ const { ADMIN, ADMIN_DAYS, allowed, COOKIE, cookies, discordReady, endSignIn,
   standCache, standingCached, standingLate, standingsForDoor, SUBMIT_DOORS,
   SUBMIT_WAIT_MS, who, within } = require('./auth');
 const { ATTEMPT, ATTEMPT_MS, attemptCookie, attemptsSpent, body, BodyFailed, bodyObject,
-  crossSite, cspFor, isFile, keyInAddress, origin, passBodyFailure,
+  crossSite, cspFor, isFile, keyInAddress, noneMatch, origin, passBodyFailure,
   PERMISSIONS_POLICY, rangeReply, secureHere, send, sendJson, setCookie,
   streamFile, TYPES } = require('./http');
 const { LINKED, post } = require('./discord');
@@ -64,7 +64,7 @@ const { copyKeptChat, dropKeptChat, freshGalleryReports, isObjectLike,
   sessionWindow, stalePending } = require('./retention');
 const { applyTrouble, noteTrouble, readTrouble, TROUBLE_RULES } = require('./trouble');
 const { chatSlice, DEPLOYS_DIR, readDeploys, serverLogSlice, sessionRow } = require('./serverlogs');
-const { changeOffice, departed, officesForDoor, standing } = require('./members');
+const { changeOffice, departed, officesForDoor, standing, supportersByRole } = require('./members');
 const chars = require('./characters');
 const yourSettings = require('./your-settings');
 const { SETTINGS } = yourSettings;
@@ -634,21 +634,28 @@ async function handle(req, res) {
       }
       // A written page goes out with its words in it. After the invite link
       // above, so nothing anybody typed is mistaken for DISCORD_URL.
-      if (MD_PAGES.indexOf(route) >= 0) {
+      if (AGE_PAGES.indexOf(route) >= 0 && !ageStated(req)) {
+        // The gate in place of the page (#4330, #5624), with no page under
+        // it for the script to swap. Its title is publicDiscovery's, below.
+        html = fillPage(html, ageGateBody() + '<noscript><p>Confirming needs JavaScript. The ' +
+          '<a href="/rules">rules</a> and <a href="/help">Help</a> read without it.</p></noscript>');
+      } else if (MD_PAGES.indexOf(route) >= 0) {
         let md = pageMarkdown(route.slice(1));
         if (md !== null && route === '/credits') {
           const facts = creditsFacts();
           md = fillCreditsCommits(md, facts.deployed, facts.feeds);
+          // The Patreon supporters, by their tier's role (#7592). A list that
+          // cannot be read leaves the page's own words in place.
+          let byRole = null;
+          try { byRole = await supportersByRole(supporterRoles()); } catch (e) { byRole = null; }
+          md = fillCreditsSupporters(md, byRole);
         }
         if (md === null) return send(res, 404, notFoundPage(), TYPES['.html']);
         html = fillPage(html, singlePageHeading(pageHtml(md), blurb[0]));
       } else if (route === '/downloads') {
-        // The page goes out whole, the gate or the steps, by the browser's
-        // age statement (#4330, downloads.js), so its script swaps nothing.
-        // Its title is publicDiscovery's, below, from BLURB.
-        html = fillPage(html, ageStated(req) ? downloadsBody(downloadsFacts())
-          : ageGateBody() + '<noscript><p>Confirming needs JavaScript. <a href="/join">How to join</a> ' +
-            'and <a href="/help">Help</a> read without it.</p></noscript>');
+        // The steps, for a browser that gave its age statement (#4330). Its
+        // title is publicDiscovery's, below, from BLURB.
+        html = fillPage(html, downloadsBody(downloadsFacts()));
       } else if (route !== '/') {
         // The remaining public pages draw themselves after an API fetch. Do not
         // paint the home landing while that request is in flight.
@@ -672,9 +679,9 @@ async function handle(req, res) {
          nothing that does not carry it, so a page that says who is asking
          can never be kept at the edge. A merge's new page is out everywhere
          within that time of the agent putting it in. */
-      if (route === '/downloads') {
-        /* Except /downloads, which does say something about who is asking:
-           whether this browser gave its age statement (#4330). It is never
+      if (AGE_PAGES.indexOf(route) >= 0) {
+        /* Except the gated pages, which do say something about who is asking:
+           whether this browser gave its age statement (#4330, #5624). Each is never
            marked for Cloudflare, so the cache rule passes it through every
            time and nobody is sent the page somebody else's cookie chose.
            private keeps it out of any other shared cache, and Vary names
@@ -736,9 +743,7 @@ async function handle(req, res) {
        compresses has had it (Cloudflare marks it W/), and it is still this
        answer, so both match. */
     const tag = '"' + crypto.createHash('sha256').update(answer).digest('hex').slice(0, 16) + '"';
-    const asked = String(req.headers['if-none-match'] || '').split(',')
-      .map((t) => t.trim().replace(/^W\//, ''));
-    if (asked.indexOf(tag) >= 0) {
+    if (noneMatch(req.headers['if-none-match'], tag)) {
       res.writeHead(304, { 'etag': tag, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
       return res.end();
     }
@@ -1245,7 +1250,7 @@ async function handle(req, res) {
       if (!/\.css$/i.test(name) &&
           rangeReply(req, res, file, fs.statSync(file).size, { 'content-type': type, 'cache-control': cache }, head)) return;
       const etag = '"' + (version || crypto.createHash('sha256').update(publicAssetBody(name)).digest('hex').slice(0, 16)) + '"';
-      if (String(req.headers['if-none-match'] || '') === etag) {
+      if (noneMatch(req.headers['if-none-match'], etag)) {
         res.writeHead(304, {
           'etag': etag,
           'cache-control': cache,
@@ -1347,7 +1352,8 @@ async function handle(req, res) {
     // feed's minLauncher reads it, the update fields alone (feedView, #1050).
     const view = feedView(feedVer[1], file);
     const vtag = view.tag;
-    if (String(req.headers['if-none-match'] || '') === vtag) {
+    // Weak and listed tags match too (noneMatch, #4923).
+    if (noneMatch(req.headers['if-none-match'], vtag)) {
       res.writeHead(304, {
         'etag': vtag,
         'cache-control': 'no-cache',
@@ -1370,7 +1376,7 @@ async function handle(req, res) {
   if (feedWatch && req.method === 'GET') {
     const channel = feedWatch[1];
     if (!feedFile(channel)) return send(res, 404, 'no such file', 'text/plain');
-    const have = String(req.headers['if-none-match'] || '');
+    const have = req.headers['if-none-match'];
     const WAIT_MS = 50000;
     const started = Date.now();
     const tick = () => {
@@ -1387,7 +1393,9 @@ async function handle(req, res) {
       }
       // The tag version.json answers with, split or whole (feedView, #1050).
       const tag = view.tag;
-      if (!have || have !== tag) {
+      // The same weak comparison as version.json's 304 (#4923): a launcher
+      // whose tag a proxy marked W/ waits, as one with the strong tag does.
+      if (!noneMatch(have, tag)) {
         if (res.headersSent) return;
         res.writeHead(200, {
           'content-type': 'application/json; charset=utf-8',
@@ -1553,7 +1561,7 @@ async function handle(req, res) {
   if (p === '/api/upload' && req.method === 'POST') {
     if (!w.member) return sendJson(res, 401, { error: 'sign in first' });
     const asked = (url.searchParams.get('name') || 'file').split(/[\\/]/).pop();
-    return receiveUpload(req, res, asked, 200 * 1024 * 1024, null, (name) => {
+    return receiveUpload(req, res, asked, UPLOAD_CAP, null, (name) => {
       const meta = jsonFile(UPMETA, {});
       meta[name] = {
         orig: asked,
@@ -1934,6 +1942,50 @@ async function handle(req, res) {
       return sendJson(res, 404, { error: 'That picture is not waiting for staff or on the gallery.' });
     }
 
+    /* The removed mark goes on first (#7373), the way expirePending marks
+       before it takes a name off the queue. Then every way a Delete can stop
+       part way leaves the name where a second Delete or the hourly sweep
+       finds it: marked, or on a list. It used to be written last, after the
+       lists, so a Delete whose unlink failed and whose note then would not
+       save left the file on disk, on no list and unmarked: refused by a
+       second Delete (#4401) and passed over by pruneRemovedUploads, which
+       takes only marked files. A marked file is never served (/up/<name>
+       refuses it), so a list that then will not save shows the picture as
+       gone, which is what staff asked for, and asking again finishes it.
+       Only a submission's own file is marked or deleted (#4401): never the
+       notes file or the small folder, even for a name a list holds. */
+    if (!Array.isArray(reports)) return notSaved('the reports');
+    const kept = reports.filter((r) => String(r.name) !== name);
+    const itsReports = reports.filter((r) => String(r.name) === name);
+    const hasFile = submissionName(name) && fs.existsSync(path.join(UP, name));
+    const now = Date.now();
+    let meta = null, heldUntil = 0;
+    if (hasFile) {
+      if (!notes || typeof notes !== 'object' || Array.isArray(notes)) {
+        retentionSay('gallery', { event: 'note-read-failed', file: name });
+        return sendJson(res, 500, { ok: false, name: name,
+          error: 'The site could not read its notes on uploads, so nothing was removed. Try again in a minute.' });
+      }
+      meta = new Map(Object.entries(notes));
+      const oldNote = meta.get(name) || {};
+      heldUntil = Number(oldNote.heldUntil) || 0;
+      /* The file (#2352, option C). Deleted, unless the submission had an
+         open report against it: then it is taken down after a report, and
+         its file stays on the site's disk, unshown, for GALLERY_HOLD_DAYS
+         with those reports beside it on uploads.json, and
+         pruneRemovedUploads deletes it once that time is up. The only copy
+         of those reports stays in the open list until this note is saved. */
+      const hold = itsReports.length > 0 && !heldUntil;
+      if (hold) heldUntil = now + GALLERY_HOLD_DAYS * 86400000;
+      if (hold || !(Number(oldNote.removed) > 0)) {
+        meta.set(name, hold
+          ? { ...oldNote, removed: Number(oldNote.removed) || now, heldUntil: heldUntil, heldReports: itsReports.slice(-20) }
+          : { ...oldNote, removed: now });
+        if (!putJson(UPMETA, Object.fromEntries(meta))) return notSaved('its note');
+        recordRemoval('hidden');
+      }
+    }
+
     const leftGal = gallery.filter((x) => String(x.name) !== name);
     const removedGal = gallery.length - leftGal.length;
     if (removedGal && !putJson(GALLERY, leftGal)) return notSaved('the gallery');
@@ -1946,25 +1998,15 @@ async function handle(req, res) {
 
     // Drop open reports against this name too, so the reports list does not
     // keep asking about a picture that is already gone.
-    if (!Array.isArray(reports)) return notSaved('the reports');
-    const kept = reports.filter((r) => String(r.name) !== name);
-    const itsReports = reports.filter((r) => String(r.name) === name);
+    if (kept.length !== reports.length && !putJson(GREPORTS, kept)) return notSaved('the reports');
+    if (kept.length !== reports.length) recordRemoval('reports');
 
-    /*
-      The file (#2352, option C). Deleted, unless the submission had an open
-      report against it: then it is taken down after a report, and its file
-      stays on the site's disk, unshown, for GALLERY_HOLD_DAYS with those
-      reports beside it on uploads.json, and pruneRemovedUploads deletes it
-      once that time is up. deleteFile from a client is no longer read: the
-      hub asked it as a second question and the launcher never sent it, so
-      the same removal kept or deleted the file depending on the button.
-      Either way the file is marked removed while it is on disk, which
-      /up/<name> refuses, so the site does not serve it on a new request.
-      A delete that fails is said, never answered ok: the entry is still off
-      both lists, the file is marked removed so it is not served, the answer
-      and the site's log say it is still there, and the retention timer
-      deletes it once it can.
-    */
+    /* deleteFile from a client is no longer read: the hub asked it as a
+       second question and the launcher never sent it, so the same removal
+       kept or deleted the file depending on the button. A delete that fails
+       is said, never answered ok: the entry is off both lists, the file is
+       marked removed so it is not served, the answer and the site's log say
+       it is still there, and the retention timer deletes it once it can. */
     const answer = {
       ok: true,
       name: name,
@@ -1973,36 +2015,6 @@ async function handle(req, res) {
       removedPending: removedPend,
       fileDeleted: false
     };
-    // The file only when it is a submission's own (#4401): never the notes
-    // file or the small folder, even for a name a list holds.
-    const hasFile = submissionName(name) && fs.existsSync(path.join(UP, name));
-    const now = Date.now();
-    const savedMeta = hasFile ? jsonFile(UPMETA, fs.existsSync(UPMETA) ? null : {}) : {};
-    const noteNotSaved = () => {
-      retentionSay('gallery', { event: 'note-write-failed', file: name });
-      answer.ok = false;
-      answer.fileKept = !answer.fileDeleted;
-      answer.error = 'Taken off the gallery, but the site could not record that, so ' +
-                     (answer.fileDeleted ? 'its note is still listed.' : 'its file is still on the site. Try again.');
-      return sendJson(res, 500, answer);
-    };
-    if (!savedMeta || typeof savedMeta !== 'object' || Array.isArray(savedMeta)) return noteNotSaved();
-    const meta = new Map(Object.entries(savedMeta));
-    const oldNote = meta.get(name) || {};
-    const wasRemoved = Number(oldNote.removed) > 0;
-    let heldUntil = Number(oldNote.heldUntil) || 0;
-    if (hasFile && itsReports.length && !heldUntil) {
-      heldUntil = now + GALLERY_HOLD_DAYS * 86400000;
-      meta.set(name, { ...oldNote, removed: Number(oldNote.removed) || now,
-        heldUntil: heldUntil, heldReports: itsReports.slice(-20) });
-      // The only copy of these reports stays in the open list until their
-      // retention receipt is saved beside the file.
-      if (!putJson(UPMETA, Object.fromEntries(meta))) return noteNotSaved();
-      recordRemoval('hidden');
-    }
-    if (kept.length !== reports.length && !putJson(GREPORTS, kept)) return notSaved('the reports');
-    if (kept.length !== reports.length) recordRemoval('reports');
-
     if (hasFile && heldUntil > now) {
       answer.heldForReport = true;
       answer.heldUntil = heldUntil;
@@ -2010,21 +2022,23 @@ async function handle(req, res) {
     }
     if (hasFile) {
       const gone = deleteUpload(name);
-      if (gone.ok) {
-        meta.delete(name);
-        answer.fileDeleted = true;
-        recordRemoval('file');
-      } else {
-        meta.set(name, { ...oldNote, removed: Number(oldNote.removed) || now });
-      }
-      if (!putJson(UPMETA, Object.fromEntries(meta))) return noteNotSaved();
-      if (!wasRemoved) recordRemoval('hidden');
       if (!gone.ok) {
         answer.ok = false;
         answer.fileKept = true;
         answer.code = gone.code;
         answer.error = 'Taken off the gallery, but its file could not be deleted (' + gone.code +
                        '). It is no longer shown anywhere, and the site deletes it within the hour once it can.';
+        return sendJson(res, 500, answer);
+      }
+      answer.fileDeleted = true;
+      recordRemoval('file');
+      // The file is gone; a note that will not drop is the sweep's, which
+      // finds a marked name with no file and takes the note off.
+      meta.delete(name);
+      if (!putJson(UPMETA, Object.fromEntries(meta))) {
+        retentionSay('gallery', { event: 'note-write-failed', file: name });
+        answer.ok = false;
+        answer.error = 'Taken off the gallery and its file deleted, but the site could not record that, so its note is still listed.';
         return sendJson(res, 500, answer);
       }
     }
@@ -2816,7 +2830,7 @@ async function handle(req, res) {
                   'September. The address form goes once no door says this.');
     }
     const linked = jsonFile(LINKED, {});
-    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], devRoleProfiles: [], companyProfiles: [], people: [], lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
+    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
     const seen = new Set();
     const seenDev = new Set();
     const seenAdmin = new Set();
@@ -2827,6 +2841,8 @@ async function handle(req, res) {
     const leaderAccounts = new Map();
     const seenDevRole = new Set();
     const seenCompany = new Set();
+    const seenPriority = new Set();
+    const seenFront = new Set();
     const seenFailed = new Set();
     /* Each door lets in only its own server's characters (#6906): the ids on
        that server's list in linked.json and its spare, never the account's
@@ -2891,7 +2907,17 @@ async function handle(req, res) {
       if (st.company) {
         for (const n of profiles) if (!seenCompany.has(n)) { seenCompany.add(n); out.companyProfiles.push(n); }
       }
-      out.people.push({ id: String(d), name: st.name || row.name || '', profiles });
+      // The Patreon tiers that go ahead in the line at the menu (#7568).
+      if (st.priority) {
+        for (const n of profiles) if (!seenPriority.has(n)) { seenPriority.add(n); out.priorityProfiles.push(n); }
+      }
+      // The tier at the front of that line (#7593).
+      if (st.front) {
+        for (const n of profiles) if (!seenFront.has(n)) { seenFront.add(n); out.frontProfiles.push(n); }
+      }
+      // retired: the characters this server's list forgot, which the game
+      // reads for the starting purse paid once per account (#4670).
+      out.people.push({ id: String(d), name: st.name || row.name || '', profiles, retired: chars.retiredIds(row, doorSrv) });
     }
     /* THE HOLD OFFICES (#2551), by profile, for every account let in above
        (out.people), read from its roles: the game reads every office through
@@ -2941,6 +2967,9 @@ async function handle(req, res) {
       for (const k of ['businessOwnerProfiles', 'devRoleProfiles', 'companyProfiles']) {
         out[k] = out[k].filter((n) => !barred.has(Number(n)));
       }
+      // Off the priority line too (#7568).
+      out.priorityProfiles = out.priorityProfiles.filter((n) => !barred.has(Number(n)));
+      out.frontProfiles = out.frontProfiles.filter((n) => !barred.has(Number(n)));
       for (const role of Object.keys(out.factionLeaderProfiles)) {
         out.factionLeaderProfiles[role] = out.factionLeaderProfiles[role].filter((n) => !barred.has(Number(n)));
         if (!out.factionLeaderProfiles[role].length) delete out.factionLeaderProfiles[role];

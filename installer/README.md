@@ -91,6 +91,7 @@ is gone, or says another workflow than they give.
 | `launcher/tests/test-4712-accepted-note-stops.ps1` | A note of what was accepted that cannot be written stops setup before its steps start, naming the file, the reason and what to do: the real InstallAgreements, compiled with Failure, with the note's name taken by a folder in a scratch install, and the install window noting it before it makes the steps | Pull request and nightly |
 | `launcher/tests/test-downgrade-copy-order.js` | A Skyrim on the wrong build is not a failed install: InstallSteps counts it as next and sends the person to the launcher's Downgrade button | Nightly only |
 | `launcher/tests/test-move.ps1` | The new launcher takes an older launcher's handover (InstallPlace.TakeHandover) only on its first start after Velopack's setup, before the install window would ask | Pull request and nightly |
+| `launcher/tests/test-move-to-vortex-drive.ps1` | Fix's move of Thornswood onto the drive Vortex uses: the real InstallMove, built with stand-ins for the install's steps, picks a free folder there, copies the person's settings, sign-in and own mods but not the own folder's records, writes the record of where Thornswood is only when the steps pass, takes the new folder away when they fail, and tidies the old one; and the install window starts on the drive of the folder Vortex deploys into (InstallPlace.SkyrimForInstall) | Pull request and nightly |
 | `launcher/tests/test-own-folder-first.ps1` | Runs the real InstallSteps on a pretend Steam copy and package: with the own folder chosen nothing is written into the Steam copy and the files wait in `Profile\Payload`; not chosen, they go into the Steam copy with their list | Pull request and nightly |
 | `launcher/tests/test-prior-acceptance.ps1` | The terms, privacy policy and rules are asked again of an install made before they were recorded, with the pages and words InstallAgreements.cs and the install window use | Pull request and nightly |
 | `launcher/tests/test-skyrim-pin.ps1` | The install reads the size of the server's SkyrimSE.exe from `records\skyrim-files.json`, the record the launcher's checks use, and keeps no copy | Pull request and nightly |
@@ -120,6 +121,7 @@ These name an install file or this read me without testing the install.
 - `test-3682-github-front.js`: names InstallWindow.cs to say where the install's log is written; it checks only that the crash form names that log.
 - `site/tests/test-4496-install-steps-order.js`: reads InstallSteps.cs's closing lines for the order of the steps after the installer, and checks that the join, Downloads and help pages give them in that order; it tests those pages, not the install.
 - `test-4449-comments-now.js`: reads InstallSteps.cs's comment on config.json to check it no longer says the file holds a server password; it tests that comment, not the install.
+- `scripts/tests/test-set-collection.ps1`: reads InstallSteps.cs to check that a new install takes the feed's collectionUrl from its setup package, so Set-Collection says who gets the address; it tests that script, not the install.
 
 
 ## Why the install is in the launcher

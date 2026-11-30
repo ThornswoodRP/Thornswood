@@ -50,7 +50,7 @@ TICKET_DESKS = [
     ('get-help',          ('help',)),
     ('report-someone',    ('report',)),
     ('apply-to-playtest', ('playtest',)),
-    ('apply-for-a-seat',  ('jarl', 'faction')),
+    ('apply-for-a-seat',  ('highking', 'jarl', 'faction')),
     ('apply-for-staff',   ('gamemaster', 'loremaster', 'moderator', 'dev', 'creator', 'support')),
 ]
 # Every channel a ticket thread can be off.

@@ -284,10 +284,19 @@
         row.master = { for: Number(c.master.for), no: Number(c.master.no) };
       }
       if (Number.isSafeInteger(c.deed) && c.deed > 0) { row.deed = c.deed; }
+      // The key mold pressed for this holding (#4837): whose and which number.
+      if (c.mold && typeof c.mold === 'object' && Number(c.mold.for) > 0 &&
+          Number.isSafeInteger(Number(c.mold.no)) && Number(c.mold.no) > 0) {
+        row.mold = { for: Number(c.mold.for), no: Number(c.mold.no) };
+      }
       // A steward's grant (#6894): who granted it and when, or it is the holder's own claim.
       if (c.granted && typeof c.granted === 'object' && Number(c.granted.by) > 0) {
         row.granted = { by: Number(c.granted.by), name: String(c.granted.name || 'somebody'),
                         at: Number(c.granted.at) || at };
+      }
+      // How long the place is kept up for (#4564): one time, or the week from the claim.
+      if (c.upkeep && typeof c.upkeep === 'object' && Number(c.upkeep.until) > 0) {
+        row.upkeep = { until: Number(c.upkeep.until) };
       }
 
       out[k] = row;
@@ -302,7 +311,7 @@
     try {
       var text = JSON.stringify({ claims: claims, arrears: arrears,
         funds: funds, notices: notices, boards: boards, steps: steps,
-        masters: masterCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
+        masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
         owing: owing }, null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
@@ -323,6 +332,7 @@
   var deedCut = loadDeedCut();
   var arrears = loadArrears();
   var masterCut = loadMasterCut();
+  var moldCut = loadMoldCut();
   var wordBook = loadWord();
   // Read with the rest, before anything can save, so no write leaves them out (#4901).
   var debits = loadDebits();
@@ -478,6 +488,18 @@
     the counter was can never hand out a number already in somebody's pack.
     See MASTER KEYS in locks and keys.
   */
+  /* The key mold counter (#4837), the same shape as the master key's. */
+  function loadMoldCut() {
+    var raw = registerRead.doc;
+    var top = Number.isSafeInteger(raw && raw.molds) && raw.molds > 0 ? raw.molds : 0;
+    for (var b in claims) {
+      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      var m = claims[b] && claims[b].mold;
+      if (m && m.no > top) { top = m.no; }
+    }
+    return top;
+  }
+
   function loadMasterCut() {
     var top = 0;
     var raw = registerRead.doc;
@@ -575,7 +597,7 @@
     The office roles this profile's account holds, as the door read them:
     { jarl, court, steward, guard }, each a list of holds. Only for a profile
     the pass has proved, unless onRecord: a record the server already holds
-    (who held a jail claim, whose record is still good), never a press.
+    (who holds an office, whose record is still good), never a press.
   */
   function rolesOfProfile(profileId, onRecord) {
     var out = { jarl: [], court: [], steward: [], guard: [] };
@@ -1010,11 +1032,10 @@
   function cellLists(profileId, shut, open) {
     for (var d in JAIL_DOOR) {
       if (!Object.prototype.hasOwnProperty.call(JAIL_DOOR, d)) { continue; }
-      var id = idOf(d);
-      if (!id) { continue; }
-      if (isGuard(profileId, JAIL_DOOR[d])) { open.push(id); continue; }
+      if (!idOf(d)) { continue; }
+      if (isGuard(profileId, JAIL_DOOR[d])) { open.push(String(d)); continue; }
       if (!Object.prototype.hasOwnProperty.call(law.cells, d)) { continue; }
-      (law.cells[d] === true ? shut : open).push(id);
+      (law.cells[d] === true ? shut : open).push(String(d));
     }
   }
 
@@ -1387,8 +1408,10 @@
                      owed: 0, since: Number(held.rent.since) || now2 };
       }
       // Keep the field and deed number with the building when it changes hands.
+      // And its upkeep (#4564): a place in disrepair is still in disrepair in the next hands.
       claims[building] = { by: mine, name: who2, at: now2, touched: now2,
-                           locked: !!held.locked, ground: held.ground };
+                           locked: !!held.locked, ground: held.ground,
+                           upkeep: { until: upkeepUntil(held) } };
       if (held.deed) { claims[building].deed = held.deed; }
       if (keepRent) { claims[building].rent = keepRent; }
       save();
@@ -1435,6 +1458,8 @@
         say(actorId, lateLine);
       }
     }
+    // The holder is told when the place asks for its weekly upkeep (#4564).
+    if (mine && held.by === mine) { upkeepAtDoor(actorId, building, held); }
     if (mine && held.by === mine && (Date.now() - held.touched) > 3600000) {
       // Once an hour at most. A door is opened a great many times and the
       // register does not need writing on every one of them.
@@ -1517,8 +1542,8 @@
       line.x = cellLocked(cellDoor) ? 'unlock' : 'lock';
       line.n = 'the cell';
       line.left = DOOR_MEMORY_MS - since;
-      var cid = idOf(cellDoor);
-      if (cid) { line.d.push((cid >>> 0).toString(16)); }
+      // By plugin (#6245): the owner's script finds each in its own game.
+      line.d.push(cellDoor);
     } else if (building) {
       var held = holderOf(building);
       if (!held) {
@@ -1532,8 +1557,7 @@
         line.left = DOOR_MEMORY_MS - since;
         var doors = doorsOf(building);
         for (var i = 0; i < doors.length; i++) {
-          var id = idOf(doors[i]);
-          if (id) { line.d.push((id >>> 0).toString(16)); }
+          if (doors[i]) { line.d.push(String(doors[i])); }
         }
       }
     }
@@ -1557,9 +1581,12 @@
       '    if (!v || typeof v !== "object") { return; }',
       '    var was = globalThis.thornswoodDoorLine;',
       '    if (was && was.stamp === v.at) { return; }',
+      // The doors come by plugin (#6245); the front plugin compares hex.
+      '    var hexOf = ' + clientHexOfDesc() + ';',
+      '    var d = Array.isArray(v.d) ? v.d.map(function (x) { return hexOf(ctx.sp, x); }).filter(Boolean) : [];',
       '    globalThis.thornswoodDoorLine = { stamp: v.at, seen: Date.now(),',
       '      left: Number(v.left) || 0, x: String(v.x || ""), n: String(v.n || ""),',
-      '      d: Array.isArray(v.d) ? v.d.map(String) : [] };',
+      '      d: d };',
       '  } catch (e) { }',
       '})();'
     ].join('\n');
@@ -1678,7 +1705,8 @@
       return true;
     }
     claims[building] = { by: profileId, name: who, at: now, touched: now,
-                         locked: false, ground: ground, deed: deed };
+                         locked: false, ground: ground, deed: deed,
+                         upkeep: { until: now + UPKEEP_WEEK_MS } };
     deedCut = deed;
     if (!save()) {
       delete claims[building];
@@ -1711,8 +1739,9 @@
     claim is refused while the character holds a building it did not get by
     a steward's grant. A farm is no property claim: plots are farming's, and
     a field on a held property answers to the house (claimCovering), so
-    its holder works every plot on it. A jail is held by its Jarl's office,
-    not as their own property, and does not count. A deed carried through
+    its holder works every plot on it. A jail building is an ordinary
+    property since #7071 and counts like any other: no office holds it
+    (#4836), and its cells stay the hold's guards'. A deed carried through
     the door is no claim either: whoever presents it holds the place, and a
     grant does not go with the deed, so the place counts for its new holder.
     Claims made before the rule stay until they lapse or are evicted.
@@ -1721,7 +1750,7 @@
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || jailOfBuilding(b) || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -1754,17 +1783,7 @@
       toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
       return true;
     }
-    var accordGrant = globalThis.__thornswoodEmbassy;
-    if (accordGrant && accordGrant.holds(building)) {
-      toProfile(profileId, accordGrant.CLAIM_REFUSED);
-      return true;
-    }
     var whoName = personName(them);
-    if (!mayHold(them, pid, building)) {
-      var jailTown = HOLD_TOWN[jailOfBuilding(building)];
-      toProfile(profileId, nameOf(building) + ' is ' + jailTown + '\'s jail. Only the Jarl of ' + jailTown + ' holds it.');
-      return true;
-    }
     var held = holderOf(building);
     if (held) {
       toProfile(profileId, nameOf(building) + ' is held by ' + held.name + '. End that claim first to grant it.');
@@ -1780,7 +1799,8 @@
     var by = personName(actorId);
     claims[building] = { by: pid, name: whoName, at: now, touched: now, locked: false,
                          ground: groundHere(actorId), deed: deed,
-                         granted: { by: profileId, name: by, at: now } };
+                         granted: { by: profileId, name: by, at: now },
+                         upkeep: { until: now + UPKEEP_WEEK_MS } };
     deedCut = deed;
     if (!save()) {
       delete claims[building];
@@ -1922,17 +1942,26 @@
       // and expensive. Failing that way round is the right one: a door that
       // is not locked is a house anybody can walk into.
       '    var sp = ctx.sp;',
+      // The lists come by plugin (#6245), as this game's form ids once per
+      // stamp, so the heartbeat works no harder than it did on raw ids.
+      '    var idOfDesc = ' + clientIdOfDesc() + ';',
+      '    var asIds = function (list) { return Array.isArray(list) ? list.map(function (d) { return idOfDesc(sp, d); }).filter(Boolean) : []; };',
+      '    var lists = (st && st.thornswoodLockLists && st.thornswoodLockLists.at === v.at) ? st.thornswoodLockLists : null;',
+      '    if (!lists) {',
+      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own) };',
+      '      if (st) { st.thornswoodLockLists = lists; }',
+      '    }',
       // Only undo locks this script put on an unlocked ordinary claim door.
       // The jail list and a lock already present in the game are not ours.
-      '    var claimShut = Array.isArray(v.claimShut) ? new Set(v.claimShut) : null;',
+      '    var claimShut = Array.isArray(v.claimShut) ? new Set(lists.claimShut) : null;',
       '    var applied = st && claimShut ? (st.thornswoodClaimLocks || (st.thornswoodClaimLocks = {})) : null;',
       // Remember which form ids property wants shut (#615), published for
       // anything on the client that asks whether a door is property's to hold.
       '    var shutMap = {};',
-      '    for (var i = 0; i < v.shut.length; i++) {',
-      '      shutMap[v.shut[i]] = true;',
+      '    for (var i = 0; i < lists.shut.length; i++) {',
+      '      shutMap[lists.shut[i]] = true;',
       '      try {',
-      '        var r = sp.ObjectReference.from(sp.Game.getFormEx(v.shut[i]));',
+      '        var r = sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i]));',
       // A door in a cell nobody has loaded does not resolve, and there is
       // nothing to lock until it does. The tick below comes back to it.
       // ONLY A DOOR IN THE WRONG STATE IS TOUCHED (#963). lock() fires the
@@ -1945,13 +1974,13 @@
       '        if (r) { var was = null; try { was = r.isLocked(); } catch (e2) { }',
       '          if (was !== true) {',
       '            r.lock(true, false);',
-      '            if (was === false && applied && claimShut.has(v.shut[i])) { applied[v.shut[i]] = true; }',
+      '            if (was === false && applied && claimShut.has(lists.shut[i])) { applied[lists.shut[i]] = true; }',
       '          } }',
       '      } catch (e) { }',
       '    }',
       // A claim removed from the register no longer contributes an open
       // entry. Restore the lock we applied once its reference is available.
-      '    var open = (v.open || []).slice();',
+      '    var open = lists.open.slice();',
       '    var explicitOpen = applied ? new Set(open) : null;',
       '    if (applied) {',
       '      Object.keys(applied).forEach(function (key) {',
@@ -1981,8 +2010,8 @@
       // The buildings this character holds (#6883): the front plugin makes
       // them and what is in them theirs, and gives back any no longer held.
       '    try {',
-      '      globalThis.__thornswoodPropertyOwn = v.own || [];',
-      '      if (typeof globalThis.__thornswoodOwnCells === "function") { globalThis.__thornswoodOwnCells(v.own || []); }',
+      '      globalThis.__thornswoodPropertyOwn = lists.own;',
+      '      if (typeof globalThis.__thornswoodOwnCells === "function") { globalThis.__thornswoodOwnCells(lists.own); }',
       // The plugin's hook is guard()ed and logs its own failure; this only
       // keeps the doors above locked if the hand over itself throws.
       '    } catch (e) { /* the doors above are already done */ }',
@@ -2091,19 +2120,58 @@
   function placeOf(building) {
     var hold = holdOfBuilding(building);
     var place = nameOf(building);
-    if (hold && Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) { place += ', ' + HOLD_TOWN[hold]; }
+    // The shipped town gate titles already name the town. Preserve the
+    // wording on their keys when the hold table starts mapping them.
+    var townGate = building === 'gate:whiterun-main' || building === 'gate:riften-main';
+    if (!townGate && hold && Object.prototype.hasOwnProperty.call(HOLD_TOWN, hold)) { place += ', ' + HOLD_TOWN[hold]; }
     if (Object.prototype.hasOwnProperty.call(LABEL_NO, building)) { place += ', no. ' + LABEL_NO[building]; }
     return place;
   }
 
   function keyLabel(building) { return 'Key to ' + placeOf(building); }
-  function moldLabel(building) { return 'Key mold for ' + placeOf(building); }
+  /*
+    A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR (#4837).
+
+    Keys came off any mold whose name was the building's, so a mold kept
+    after a lapse, an eviction or a hand over of the deed went on cutting
+    keys to the next holder's house, and a fresh mold did not stop it. A
+    mold's name is the only thing that is its own, so it carries a number,
+    the way a master key does (#2254): each mold is pressed with the next
+    number of a counter that only goes up (molds in property.json), and the
+    claim names that number and the profile it was pressed for
+    (claim.mold). A key comes off a mold only while its number is the
+    claim's and that profile still holds the building. A claim that ends
+    takes its mold record with it, a new holder's claim starts with none,
+    and a new mold replaces the one before. Keys already cut still open, as
+    designed.
+  */
+  function moldLabel(building, no) { return 'Key mold for ' + placeOf(building) + ' (mold ' + no + ')'; }
+
+  /* The mold that cuts keys to this building now, or null. */
+  function liveMold(building) {
+    var held = holderOf(building);
+    if (!held || !held.mold || !(held.mold.no > 0)) { return null; }
+    if (held.mold.for !== held.by) { return null; }
+    return held.mold;
+  }
+
+  /* The next mold for this building is pressed: it replaces the one before. */
+  function pressedMold(building, no) {
+    var held = holderOf(building);
+    if (no > moldCut) { moldCut = no; }
+    if (!held) { save(); return; }
+    held.mold = { for: held.by, no: no };
+    save();
+  }
   // A transfer keeps the deed number. Lapse and eviction end its use. Old
   // unnumbered deeds still work for a claim issued before numbers were added.
   function deedLabel(building, deed) { return 'Deed to ' + placeOf(building) + (deed ? ' (deed ' + deed + ')' : ''); }
 
   function holdsKey(actorId, building) { return holdsNamed(actorId, KEY, keyLabel(building)); }
-  function holdsMold(actorId, building) { return holdsNamed(actorId, MOLD, moldLabel(building)); }
+  function holdsMold(actorId, building) {
+    var m = liveMold(building);
+    return !!m && holdsNamed(actorId, MOLD, moldLabel(building, m.no));
+  }
   function holdsDeed(actorId, building) {
     var held = holderOf(building);
     return !!held && holdsNamed(actorId, DEED, deedLabel(building, held.deed));
@@ -2133,6 +2201,14 @@
   // compares the actual inventory and receipt; a publication exception is
   // classified by readback, never assumed to mean the write was refused.
   function handMold(actorId, profileId, owner, building) {
+    var no = moldCut + 1;
+    var handed = handMoldNumbered(actorId, profileId, owner, building, no);
+    // A mold that may be in a pack keeps its number, so no number is used twice.
+    if (handed.ok || handed.uncertain) { pressedMold(building, no); }
+    return handed;
+  }
+
+  function handMoldNumbered(actorId, profileId, owner, building, no) {
     var merchants = globalThis.__thornswoodMerchantTrade;
     var untouched = 'The mold could not be handed over. Your blank was not spent.';
     var unknown = 'The mold handover could not be confirmed. Ask staff to check it before trying again.';
@@ -2207,7 +2283,7 @@
           debit = blankMoldAfter(source.inventory);
           if (!debit) { return {ok:false,why:untouched}; }
           named = JSON.parse(JSON.stringify(self ? debit : target.inventory));
-          named.entries.push({baseId:idOf(MOLD),count:1,name:moldLabel(building)});
+          named.entries.push({baseId:idOf(MOLD),count:1,name:moldLabel(building, no)});
           if (mp.validateInventoryTransaction(debit) !== true || mp.validateInventoryTransaction(named) !== true) {
             return {ok:false,why:untouched};
           }
@@ -2293,12 +2369,11 @@
       var doors = doorsOf(b);
       var pass = mayPass(actorId, profileId, b);
       for (var i = 0; i < doors.length; i++) {
-        var id = idOf(doors[i]);
         // A cell door stands in the jail building and is a way out of it, so
         // a claim on the jail would open it for everybody. It is the cell
-        // lock's, below (#502).
-        if (!id || jailHoldOf(doors[i])) { continue; }
-        (pass || wayOut(doors[i]) ? open : shut).push(id);
+        // lock's, below (#502). Each door by its plugin (#6245).
+        if (!idOf(doors[i]) || jailHoldOf(doors[i])) { continue; }
+        (pass || wayOut(doors[i]) ? open : shut).push(String(doors[i]));
       }
     }
     var claimShut = shut.slice();
@@ -2313,8 +2388,7 @@
     for (var h in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, h)) { continue; }
       if (profileId && claims[h] && claims[h].by === profileId) {
-        var cid = idOf(h);
-        if (cid) { own.push(cid); }
+        if (idOf(h)) { own.push(String(h)); }
       }
     }
     return { shut: shut, open: open, own: own, claimShut: claimShut };
@@ -2535,7 +2609,9 @@
         toProfile(profileId, stamped.why || 'The mold could not be handed over. Your blank was not spent.');
         return true;
       }
-    } else if (!giveNamed(owner.actorId, MOLD, moldLabel(building))) {
+    } else if (giveNamed(owner.actorId, MOLD, moldLabel(building, moldCut + 1))) {
+      pressedMold(building, moldCut + 1);
+    } else {
       toProfile(profileId, 'The mold could not be handed over. Say so in the dev channel.');
       return true;
     }
@@ -2773,6 +2849,12 @@
                              'the one you mean, so press a blank key mold into its door first.');
         return true;
       }
+    }
+    if (!building && carriesEndedMold(actorId)) {
+      toProfile(profileId, 'That mold was pressed for a claim that has ended or been replaced, ' +
+                           'so it cuts no keys. A new mold is pressed into the door with ' +
+                           'whoever holds the place standing there.');
+      return true;
     }
     if (!building) {
       toProfile(profileId, 'A key comes off a key mold that has been pressed into a door, and ' +
@@ -3076,23 +3158,43 @@
     return null;
   }
 
-  /** The building whose mold is in this pack, or null. One at a time is enough. */
+  /**
+    The building whose live mold is in this pack, or null. One at a time is
+    enough. Only a mold the building's claim names now counts (#4837).
+  */
   function moldInHand(actorId) {
     var baseId = idOf(MOLD);
     if (!baseId) { return null; }
     var inv = null;
     try { inv = mp.get(actorId, 'inventory'); } catch (e) { return null; }
     var entries = (inv && inv.entries) || [];
+    var live = {};
+    for (var b in claims) {
+      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      var m = liveMold(b);
+      if (m) { live[moldLabel(b, m.no)] = b; }
+    }
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
       if (!e || !(e.count > 0) || e.baseId !== baseId) { continue; }
       var label = String(e.name || '');
-      for (var b in BUILDING_NAME) {
-        if (!Object.prototype.hasOwnProperty.call(BUILDING_NAME, b)) { continue; }
-        if (label === moldLabel(b)) { return b; }
-      }
+      if (Object.prototype.hasOwnProperty.call(live, label)) { return live[label]; }
     }
     return null;
+  }
+
+  /** Does this pack carry a pressed mold that cuts nothing now (#4837). */
+  function carriesEndedMold(actorId) {
+    var baseId = idOf(MOLD);
+    if (!baseId) { return false; }
+    var inv = null;
+    try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
+    var entries = (inv && inv.entries) || [];
+    for (var i = 0; i < entries.length; i++) {
+      var e = entries[i];
+      if (e && e.count > 0 && e.baseId === baseId && e.name) { return true; }
+    }
+    return false;
   }
 
   /** Is this a smith. Both halves, because both of them work a forge. */
@@ -3141,14 +3243,15 @@
     try { w = mp.get(actorId, BENCH_PROPERTY); } catch (e) { w = null; }
     if (!w || typeof w !== 'object') { return 0; }
     if ((Date.now() - (Number(w.at) || 0)) > DOOR_MEMORY_MS) { return 0; }
-    return String(w.bench || '') === FORGE ? (Number(w.ref) || 0) : 0;
+    return String(w.bench || '') === FORGE ? (w.ref ? (idOf(String(w.ref)) >>> 0) : 0) : 0;
   }
 
   /** The bench they just pressed, which and what kind, written down the way a door is. */
   function touchedBench(actorId, baseDesc, refrId) {
     if (!Object.prototype.hasOwnProperty.call(BENCH_BY_BASE, baseDesc)) { return; }
     try {
-      mp.set(actorId, BENCH_PROPERTY, { bench: BENCH_BY_BASE[baseDesc], ref: Number(refrId) || 0, at: Date.now() });
+      // The bench by its plugin, never the raw id (#6245).
+      mp.set(actorId, BENCH_PROPERTY, { bench: BENCH_BY_BASE[baseDesc], ref: descOfForm(refrId), at: Date.now() });
     } catch (e) { }
     nameBenchStock(actorId, Number(refrId) || 0);
   }
@@ -3967,28 +4070,51 @@
     as real gold, by itself (Patrick, 12 Oct). One running row per hold, put
     in by the hold rather than by a person, so nobody but its officers sees
     it; each fare is its own line in the record.
+
+    THE FARE TAKES THROUGH packFirst (#5908). It used to come out of the
+    pack with a plain inventory write and go into the box at once. The box
+    is written now and the pack is saved with the character later, so a
+    server that stopped between the two came back with the gold in the pack
+    as it was saved and in the box too. Now the debit is written down first,
+    the pack and its marker are written together, and the fare goes into the
+    box only once the engine says the pack was saved without it (landFare).
+    A pack that was not saved with the fare out of it keeps the gold, and
+    nothing goes into the box.
   */
-  function boxFare(hold, amount, reason) {
+  function payFare(actorId, hold, amount, reason) {
     var key = String(hold || '').toLowerCase();
     var n = Number(amount);
-    if (LEDGER_HOLDS.indexOf(key) < 0) { return false; }
-    if (!Number.isInteger(n) || n <= 0) { return false; }
+    if (!Number.isInteger(n) || n <= 0) { return { why: 'There is no fare for that ride. Nothing was taken.' }; }
+    return packs.begin(actorId, goldCut(n, 'You do not have ' + n + ' gold in one purse. Nothing was taken.'), 'fare',
+                       { hold: key, n: n, reason: String(reason || '') });
+  }
+
+  /* A fare into its hold's box, once its take out of the pack is saved (#5908). Says nothing to the rider. */
+  function landFare(row, landed) {
+    var key = row.data.hold, n = row.data.n, reason = row.data.reason;
+    if (!landed) {
+      plog('a fare of', n, 'gold was not saved out of profile', row.human.profileId + '\'s pack, so it stays there:', reason);
+      return '';
+    }
+    if (LEDGER_HOLDS.indexOf(key) < 0) {
+      plog(n, 'gold of fare was paid and', key, 'has no drop box for it:', reason);
+      return '';
+    }
     var d = dropboxOf(key);
-    var row = null;
+    var item = null;
     for (var i = 0; i < d.items.length; i++) {
-      if (d.items[i].kind === 'fare') { row = d.items[i]; break; }
+      if (d.items[i].kind === 'fare') { item = d.items[i]; break; }
     }
-    if (!row) {
-      row = { n: d.next++, by: 0, name: 'Carriage and ferry fares', kind: 'fare', baseId: GOLD_ID,
-              count: 0, what: 'Gold', at: Date.now() };
-      d.items.push(row);
+    if (!item) {
+      item = { n: d.next++, by: 0, name: 'Carriage and ferry fares', kind: 'fare', baseId: GOLD_ID,
+               count: 0, what: 'Gold', at: Date.now() };
+      d.items.push(item);
     }
-    row.count = (Number(row.count) || 0) + n;
-    boxLog(key, { act: 'in', n: row.n, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
-                  what: 'Gold', count: n, note: String(reason || '') });
-    save();
-    plog(n, 'gold of fare into', key + '\'s drop box:', String(reason || ''));
-    return true;
+    item.count = (Number(item.count) || 0) + n;
+    boxLog(key, { act: 'in', n: item.n, who: 0, whoName: 'A fare', by: 0, byName: 'Carriage and ferry fares',
+                  what: 'Gold', count: n, note: reason });
+    plog(n, 'gold of fare into', key + '\'s drop box:', reason);
+    return '';
   }
 
   /*
@@ -4316,6 +4442,274 @@
     redrawPanel(actorId);
     return true;
   }
+
+  /*
+    ----------------------------------------------------------------- upkeep
+
+    A HELD PLACE IS KEPT UP EVERY WEEK, IN GOODS OR LABOUR (#4564). Patrick,
+    22 Oct: upkeep is weekly, and missing it does not take the claim away
+    but brings a penalty, the way an unkept home falls into disrepair. His
+    answers of 13 Nov say what it is and what it costs: the same for every
+    building, 2 Firewood out of the pack or one minute of mending inside it,
+    and while a week is missed its beds rest everybody at 50 an hour, the
+    holder too, instead of the holder's 80. Locks, chests, the claim, the
+    lapse and the rent are untouched by it. Rent is gold a steward asks for;
+    upkeep is the place itself, and nobody is owed it.
+
+    THE CLOCK IS ONE TIME ON THE CLAIM, upkeep.until: the place is kept up
+    until then. A claim or a steward's grant starts a week of it. Meeting the
+    upkeep adds a week from that time, or from now when the week was missed,
+    so missed weeks are not owed and paying early keeps the same weekday. It
+    asks for the next week only in the last UPKEEP_ASK_DAYS before it falls
+    due, or once it has; until then there is nothing to meet. A deed that
+    changes hands keeps the time, so handing a place in disrepair to another
+    character does not mend it.
+
+    WHERE IT IS MET. Inside the place, by its holder, from the property page
+    of K: Keep it up with 2 Firewood, or Mend for a minute. The wood leaves
+    the pack the way every take out of a pack does (#4901): the debit is
+    written first, the pack and its marker together, and the week is counted
+    only once the engine says the pack was saved without the wood
+    (landUpkeep). The mending is a minute spent inside: leaving the building,
+    leaving the world or the place changing hands before the minute is up
+    ends it with nothing counted, and starting again starts the minute again.
+    A mending is not written to the register, so a restart ends it the same
+    way, and nothing was counted.
+
+    THE BEDS ASK upkeepMissed (bedVerdict), on every lie down and every bed
+    tick, so the rate changes under somebody already asleep when the week
+    falls due or is met.
+  */
+  var UPKEEP_WEEK_MS = 7 * 86400000;
+  // INVENTED: three days is a weekend and a day either side, for somebody who plays once a week.
+  var UPKEEP_ASK_DAYS = 3;
+  var UPKEEP_WOOD = '6f993:Skyrim.esm';   // Firewood, the record game/data/items.json names
+  var UPKEEP_WOOD_COUNT = 2;
+  var UPKEEP_MEND_MS = 60000;
+  var UPKEEP_EVERY_MS = 5000;
+  if (!g.__thornswoodUpkeepState) { g.__thornswoodUpkeepState = { mending: {}, told: {} }; }
+  var upkeepState = g.__thornswoodUpkeepState;
+
+  /* The time a claim is kept up until: its own, or the week from when it was made. */
+  function upkeepUntil(c) {
+    if (c && c.upkeep && Number(c.upkeep.until) > 0) { return Number(c.upkeep.until); }
+    return (Number(c && c.at) || Date.now()) + UPKEEP_WEEK_MS;
+  }
+
+  /* A week missed: the place is in disrepair until it is met. */
+  function upkeepMissed(c) {
+    return !!c && Date.now() >= upkeepUntil(c);
+  }
+
+  /* The place is asking for its next week: it falls due within UPKEEP_ASK_DAYS, or has. */
+  function upkeepAsks(c) {
+    return !!c && (upkeepUntil(c) - Date.now()) <= UPKEEP_ASK_DAYS * 86400000;
+  }
+
+  /* The week met, on the claim, from its time or from now when it was missed. */
+  function upkeepMet(c) {
+    c.upkeep = { until: Math.max(upkeepUntil(c), Date.now()) + UPKEEP_WEEK_MS };
+    return c.upkeep.until;
+  }
+
+  /* A time the way a person reads it: how many days and hours from now. */
+  function upkeepSpan(ms) {
+    var h = Math.max(0, Math.round(ms / 3600000));
+    if (h < 1) { return 'less than an hour'; }
+    if (h < 24) { return h + (h === 1 ? ' hour' : ' hours'); }
+    var d = Math.round(h / 24);
+    return d + (d === 1 ? ' day' : ' days');
+  }
+  function upkeepIn(ms) {
+    return ms < 3600000 ? 'within the hour' : 'in ' + upkeepSpan(ms);
+  }
+
+  /*
+    What the property page of K is told about a place's upkeep, for its
+    holder. Whole hours left and not a clock, so the page is drawn again
+    once an hour at most for it (NOTHING REDRAWS FOR NOTHING, in the panel).
+  */
+  function upkeepOf(building) {
+    var c = holderOf(building);
+    if (!c) { return null; }
+    var m = bedHas(upkeepState.mending, String(c.by)) ? upkeepState.mending[String(c.by)] : null;
+    return { missed: upkeepMissed(c), asks: upkeepAsks(c),
+             hours: Math.max(0, Math.floor((upkeepUntil(c) - Date.now()) / 3600000)),
+             wood: UPKEEP_WOOD_COUNT, mendSeconds: UPKEEP_MEND_MS / 1000,
+             mending: !!(m && m.building === building) };
+  }
+
+  /* A sentence about a place's upkeep, for its holder at the door and on /upkeep. */
+  function upkeepLine(building, c) {
+    var name = nameOf(building);
+    if (upkeepMissed(c)) {
+      return name + ' has fallen into disrepair: its upkeep was not met, so its beds rest you at 50 instead of 80 ' +
+             'until it is. Inside, Keep it up on the property page of K takes ' + UPKEEP_WOOD_COUNT +
+             ' Firewood, or Mend takes a minute of work.';
+    }
+    if (upkeepAsks(c)) {
+      return name + '\'s upkeep for the week falls due ' + upkeepIn(upkeepUntil(c) - Date.now()) +
+             '. Inside, Keep it up on the property page of K takes ' + UPKEEP_WOOD_COUNT +
+             ' Firewood, or Mend takes a minute of work.';
+    }
+    return name + ' is kept up for ' + upkeepSpan(upkeepUntil(c) - Date.now()) + ' more.';
+  }
+
+  /*
+    The holder at one of their own doors is told once an hour at most while
+    the place asks for its upkeep or has fallen into disrepair. A door is
+    opened many times and a line each time would be noise.
+  */
+  function upkeepAtDoor(actorId, building, held) {
+    if (!held || !upkeepAsks(held)) { return; }
+    var key = String(held.by) + ':' + building;
+    var last = Number(upkeepState.told[key]) || 0;
+    if (Date.now() - last < 3600000) { return; }
+    upkeepState.told[key] = Date.now();
+    var line = upkeepLine(building, held);
+    try { notify(actorId, line); } catch (e) { plog('could not show the upkeep line:', e); }
+    try { say(actorId, line); } catch (e2) { plog('could not say the upkeep line:', e2); }
+  }
+
+  /* The building this person stands inside and holds, or the refusal. */
+  function upkeepWhere(actorId, profileId, building) {
+    var cell = '';
+    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+    var b = String(building || '') || cell;
+    var held = (b && isBuilding(b)) ? holderOf(b) : null;
+    if (!held || !profileId || held.by !== profileId) {
+      return { why: (b && isBuilding(b)) ? 'Only whoever holds ' + nameOf(b) + ' keeps it up.'
+                                         : 'That is not a building you hold.' };
+    }
+    if (cell !== b) { return { why: 'Go inside ' + nameOf(b) + ' to keep it up.' }; }
+    if (!upkeepAsks(held)) { return { why: upkeepLine(b, held) + ' There is nothing to meet yet.' }; }
+    return { building: b, held: held };
+  }
+
+  /*
+    /upkeep wood <building>, /upkeep mend <building>, from the property page
+    of K (Keep it up and Mend), never typed. A bare /upkeep says where the
+    place you stand in is.
+  */
+  function upkeepCmd(parts, actorId, profileId, toProfile) {
+    var how = String((parts && parts[1]) || '').toLowerCase();
+    var building = (parts && parts.length > 2) ? parts.slice(2).join(' ') : '';
+    if (how !== 'wood' && how !== 'mend') {
+      var cell = '';
+      try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; }
+      var c = isBuilding(cell) ? holderOf(cell) : null;
+      toProfile(profileId, c && c.by === profileId ? upkeepLine(cell, c)
+                                                    : 'Stand inside a building you hold to see its upkeep.');
+      return true;
+    }
+    var w = upkeepWhere(actorId, profileId, building);
+    if (w.why) { toProfile(profileId, w.why); redrawPanel(actorId); return true; }
+    if (how === 'mend') {
+      upkeepState.mending[String(profileId)] = { building: w.building, actor: actorId, at: Date.now() };
+      plog(w.held.name, 'began mending', nameOf(w.building));
+      toProfile(profileId, 'You set to mending ' + nameOf(w.building) + '. Stay inside for a minute and the week is kept up.');
+      redrawPanel(actorId);
+      return true;
+    }
+    var woodId = idOf(UPKEEP_WOOD);
+    var r = packs.begin(actorId, function (entries) {
+      var have = 0;
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i] && entries[i].baseId === woodId) { have += Number(entries[i].count) || 0; }
+      }
+      if (have < UPKEEP_WOOD_COUNT) {
+        return 'Keeping ' + nameOf(w.building) + ' up takes ' + UPKEEP_WOOD_COUNT + ' Firewood, and you have ' +
+               (have ? have : 'none') + '. A woodwright splits it at a chopping block, or Mend takes a minute of work instead.';
+      }
+      var left = UPKEEP_WOOD_COUNT;
+      for (var j = entries.length - 1; j >= 0 && left > 0; j--) {
+        var e = entries[j];
+        if (!e || e.baseId !== woodId) { continue; }
+        var take = Math.min(left, Number(e.count) || 0);
+        e.count = (Number(e.count) || 0) - take;
+        left -= take;
+        if (e.count <= 0) { entries.splice(j, 1); }
+      }
+      return { entries: entries, taken: [{ baseId: woodId, count: UPKEEP_WOOD_COUNT }] };
+    }, 'upkeep', { building: w.building });
+    if (r.why) { toProfile(profileId, r.why); redrawPanel(actorId); return true; }
+    toProfile(profileId, r.line || ('The ' + UPKEEP_WOOD_COUNT + ' Firewood go into keeping ' + nameOf(w.building) +
+                                    ' up once your pack is saved, in a moment.'));
+    redrawPanel(actorId);
+    return true;
+  }
+
+  /* The wood is out of the pack and saved (#4901): the week is met. Answers the holder's line. */
+  function landUpkeep(row, landed) {
+    var building = String(row.data.building || '');
+    if (!landed) {
+      return 'Your pack was not saved without the Firewood, so it is still in your pack and ' + nameOf(building) +
+             '\'s upkeep is not met.';
+    }
+    /*
+      The wood went into the building, so its upkeep is the building's: a
+      deed presented between the take and its save keeps the week it paid
+      for, as a deed keeps the time (upkeep.until) in the next hands.
+    */
+    var c = Object.prototype.hasOwnProperty.call(claims, building) ? claims[building] : null;
+    if (!c) {
+      plog('upkeep wood for', nameOf(building), 'landed after its claim ended, so it keeps nothing up');
+      return 'Nobody holds ' + nameOf(building) + ' now, so the Firewood kept nothing up.';
+    }
+    var until = upkeepMet(c);
+    plog(c.name, 'kept up', nameOf(building), 'with', UPKEEP_WOOD_COUNT, 'Firewood, until', new Date(until).toISOString());
+    var actor = onlineActorOf(c.by);
+    if (actor) { redrawPanel(actor); }
+    return 'The ' + UPKEEP_WOOD_COUNT + ' Firewood keep ' + nameOf(building) + ' up for the next ' +
+           upkeepSpan(until - Date.now()) + '.';
+  }
+
+  /* Every mending under way: ended when the mender left, finished when the minute is up. */
+  function upkeepTick() {
+    var now = Date.now();
+    for (var pid in upkeepState.mending) {
+      if (!bedHas(upkeepState.mending, pid)) { continue; }
+      var m = upkeepState.mending[pid];
+      var actor = onlineActorOf(Number(pid));
+      var cell = '';
+      if (actor) { try { cell = String(mp.get(actor, 'worldOrCellDesc') || ''); } catch (e) { cell = ''; } }
+      var c = holderOf(m.building);
+      if (!actor || actor !== m.actor || cell !== m.building || !c || c.by !== Number(pid)) {
+        delete upkeepState.mending[pid];
+        plog('mending', nameOf(m.building), 'ended before the minute was up');
+        if (actor) {
+          tellBed(actor, !c || c.by !== Number(pid)
+            ? nameOf(m.building) + ' is no longer yours, so the mending stops.'
+            : 'You left ' + nameOf(m.building) + ' before the minute was up, so the mending did not count. Mend again to start it over.');
+          redrawPanel(actor);
+        }
+        continue;
+      }
+      if (now - m.at < UPKEEP_MEND_MS) { continue; }
+      delete upkeepState.mending[pid];
+      // The wood met the week while the minute ran: the minute counts for nothing more.
+      if (!upkeepAsks(c)) {
+        tellBed(actor, upkeepLine(m.building, c));
+        redrawPanel(actor);
+        continue;
+      }
+      var was = c.upkeep;
+      var until = upkeepMet(c);
+      if (!save()) {
+        if (was) { c.upkeep = was; } else { delete c.upkeep; }
+        tellBed(actor, 'The register could not write the mending down, so it did not count. Ask staff to check it.');
+        redrawPanel(actor);
+        continue;
+      }
+      plog(c.name, 'kept up', nameOf(m.building), 'with a minute of mending, until', new Date(until).toISOString());
+      tellBed(actor, 'You mended ' + nameOf(m.building) + '. It is kept up for the next ' +
+                     upkeepSpan(until - now) + '.');
+      redrawPanel(actor);
+    }
+  }
+
+  if (g.__thornswoodUpkeepTimer) { try { clearInterval(g.__thornswoodUpkeepTimer); } catch (e) { plog('the old upkeep timer would not stop:', e); } }
+  g.__thornswoodUpkeepTimer = setInterval(guard('upkeepTick', upkeepTick), UPKEEP_EVERY_MS);
 
   /*
     ------------------------------------------------------------------- beds
@@ -4729,9 +5123,12 @@
       return out;
     }
     if (profileId && held.by === profileId) {
-      out.kind = 'bed';
+      // A place in disrepair rests its holder as it rests a guest, at 50 (#4564). See upkeep.
+      out.disrepair = upkeepMissed(held);
+      out.kind = out.disrepair ? 'inn' : 'bed';
       return out;
     }
+    if (upkeepMissed(held)) { out.disrepair = true; }
     if (allowedIn(actorId, profileId, building, held)) {
       out.kind = 'inn';
       out.guest = guestOf(building, held, profileId);
@@ -4790,10 +5187,11 @@
     if (p.what === 'furn') { return ''; }
     var e = { ref: p.ref, roll: !!p.roll, seat: p.what === 'seat', kind: '', guestAt: 0,
               at: Date.now() };
+    var v = null;
     if (e.seat) {
       e.kind = fireNear(actorId) ? 'campfire' : 'sit';
     } else {
-      var v = bedVerdict(actorId, profileId, p.ref);
+      v = bedVerdict(actorId, profileId, p.ref);
       if (v.line) { return v.line; }
       e.kind = v.kind;
       e.guestAt = v.guest ? v.guest.at : 0;
@@ -4808,6 +5206,11 @@
     // Sitting down says nothing: people sit at every table in every inn, and
     // the Rest bar is what shows it counting.
     if (e.seat) { return ''; }
+    // Your own bed in a place in disrepair rests you as a guest's would (#4564).
+    if (v && v.disrepair && v.held && v.held.by === profileId) {
+      return (line ? line + ' ' : '') + nameOf(v.building) + ' has fallen into disrepair, so its beds rest you at 50 ' +
+             'until its upkeep is met.';
+    }
     return line || 'You are resting.';
   }
 
@@ -5557,7 +5960,8 @@
       for (var p = 0; p < entries.length; p++) {
         var e = entries[p];
         if (!e || Number(e.baseId) === GOLD_ID || e.worn || e.wornLeft) { continue; }
-        pack.push({ slot: p, baseId: Number(e.baseId) >>> 0, what: itemName(e), count: Number(e.count) || 0 });
+        // The item by its plugin, as one word the page hands back (#6245).
+        pack.push({ slot: p, baseId: descWord(e.baseId), what: itemName(e), count: Number(e.count) || 0 });
       }
       try {
         var books = g.__thornswoodBooks;
@@ -6069,22 +6473,6 @@
     has a ledger, and the board becomes the place to say them the day it is
     placed. The alternative was a placeholder coordinate nobody could stand at.
   */
-  function takeGold(actorId, amount) {
-    var inv = null;
-    try { inv = mp.get(actorId, 'inventory'); } catch (e) { return false; }
-    var entries = (inv && inv.entries) || [];
-    for (var i = 0; i < entries.length; i++) {
-      var e = entries[i];
-      if (e && e.baseId === GOLD_ID && (Number(e.count) || 0) >= amount) {
-        e.count -= amount;
-        if (e.count <= 0) { entries.splice(i, 1); }
-        try { mp.set(actorId, 'inventory', { entries: entries }); } catch (e2) { return false; }
-        return true;
-      }
-    }
-    return false;
-  }
-
   function admitPackDebit(actor, change) {
     var merchants = g.__thornswoodMerchantTrade;
     return merchants ? merchants.withQuestInventoryMutation(actor, change) : null;
@@ -6246,7 +6634,7 @@
   }
   // -- pack first (#4901), end --
 
-  /* A whole count of gold out of one stack, the way takeGold takes it: { entries, taken } or the refusal. */
+  /* A whole count of gold out of one stack: { entries, taken } or the refusal. */
   function goldCut(amount, refusal) {
     return function (entries) {
       for (var i = 0; i < entries.length; i++) {
@@ -6313,12 +6701,15 @@
   var packs = packFirst(mp, function () { return debits; }, function () { return save(true); }, {
     'box-gold': landBoxGold,
     'box-left': landBoxLeft,
+    'fare': landFare,
     'post': landPost,
     'letter': landLetter,
     'haul': landHaul,
     'parcel': landParcel,
     'parcel-hand': landParcelHand,
-    'owed': landOwed
+    'owed': landOwed,
+    // Firewood for a place's weekly upkeep (#4564).
+    'upkeep': landUpkeep
   }, tellPerson, 'thornswoodPropertyDebit', commitPackDebit, newId, admitPackDebit);
 
   if (g.__thornswoodPackTimer) { try { clearInterval(g.__thornswoodPackTimer); } catch (e) { plog('the old pack timer would not stop:', e); } }
@@ -6448,7 +6839,7 @@
     could not be paid and nothing changed. n.pay goes to 0 once paid, so it
     is paid once.
 
-    THE LEDGER PAYING OUT (#1374). takeGold destroys a fee from a pack and
+    THE LEDGER PAYING OUT (#1374). A fee comes out of a pack through goldCut and
     the fee is counted on the hold's ledger. This is the other half
     docs/systems/gold.md describes: the same count comes off that ledger and
     is owed into a pack, so the coin was already in the world, and packs
@@ -7450,7 +7841,8 @@
       return true;
     }
     var slot = /^\d+$/.test(written.slot) ? Number(written.slot) : -1;
-    var base = /^\d+$/.test(written.baseId) ? Number(written.baseId) : 0;
+    // The word the board's view gave the page, back as this load order's id (#6245).
+    var base = idOfWord(written.baseId);
     var count = /^\d+$/.test(written.count) ? Number(written.count) : 0;
     if (!Number.isSafeInteger(slot) || slot < 0 || !Number.isSafeInteger(base) || !(base > 0) || base === GOLD_ID ||
         !Number.isSafeInteger(count) || count < 1) {
@@ -8695,6 +9087,8 @@
       return true;
     }
     if (word === '/sleephere') { return sleepHere(parts, actorId, profileId, toProfile); }
+    // Keep it up and Mend on the property page of K (#4564). See upkeep.
+    if (word === '/upkeep') { return upkeepCmd(parts, actorId, profileId, toProfile); }
     if (word === '/notice') { return post(parts, actorId, profileId, toProfile, false); }
     if (word === '/job') {
       // Pay the reward sends /job done <n> (#2554); a reward is a number, so the two never meet.
@@ -8762,7 +9156,7 @@
   function officeDoes(office, hold) {
     var town = HOLD_TOWN[hold] || hold;
     if (office === 'jarl') {
-      return 'You name and remove ' + town + '\'s Court, Steward and Guards on the Office page of K, claim its jail, ' +
+      return 'You name and remove ' + town + '\'s Court, Steward and Guards on the Office page of K, ' +
              'keep it as its steward, and take anything out of its drop box.';
     }
     if (office === 'court') {
@@ -9354,6 +9748,8 @@
     holderOf: holderOf, buildingOf: buildingOf, nameOf: nameOf, giveDeed: giveDeed,
     setLock: setLock, mold: mold, cutKey: cutKey, mayPass: mayPass,
     holdsKey: holdsKey, holdsMold: holdsMold, holdsDeed: holdsDeed,
+    // The live mold (#4837). See A MOLD CUTS KEYS ONLY FOR THE CLAIM IT WAS PRESSED FOR.
+    liveMold: liveMold,
     // The master key (#2254). See MASTER KEYS in locks and keys.
     holdsMasterKey: holdsMasterKey, masterLabel: masterLabel, liveMaster: liveMaster,
     masterKeysOf: masterKeysOf, MASTER_KEY: MASTER_KEY,
@@ -9387,13 +9783,15 @@
     mayPassCell: mayPassCell, lockCell: lockCell,
     jailOfBuilding: jailOfBuilding, jailKeyHold: jailKeyHold, lockedJailHere: lockedJailHere,
     JAIL_KEY: JAIL_KEY,
-    dropboxCmd: dropboxCmd, boxView: boxView, boxFare: boxFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep,
+    dropboxCmd: dropboxCmd, boxView: boxView, payFare: payFare, boxShipped: boxShipped, boxOfficer: boxOfficer, boxKeep: boxKeep,
     dropbox: function () { return dropbox; },
-    deposit: deposit, takeGold: takeGold, settlePacks: packTick, LEDGER_HOLDS: LEDGER_HOLDS,
+    deposit: deposit, settlePacks: packTick, LEDGER_HOLDS: LEDGER_HOLDS,
     withdraw: withdraw, mayWithdraw: mayWithdraw, heldOn: heldOn,
     haulTenth: haulTenth, haulTick: haulTick, saleCuts: saleCuts, inCompany: inCompany,
     holdStanding: holdStanding,
     rentDue: rentDue, funds: function () { return funds; },
+    // Weekly upkeep (#4564): what the property page of K shows of it.
+    upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
     // Rent still owed on a place by somebody who no longer holds it (#3893).
     arrears: function () { return arrears; },
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,

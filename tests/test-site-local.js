@@ -138,7 +138,7 @@ yes('the sample leaves the member password empty, and server.js does not ship a 
     S.password === '' && pw === '' && server.indexOf("password: 'thornswood'") < 0);
 yes('Deploy-Docs.ps1 never names the sample, so it stays on the machine',
     deploy.length > 0 && deploy.indexOf('config.example') < 0);
-yes('site config template uses .example (same suffix as root config.example.json); .sample is gone',
+yes('site config template uses .example (same suffix as launcher/config.example.json); .sample is gone',
     read('site/config.example.json') !== null && read('site/config.sample.json') === null);
 
 // ------------------------------------------------------------ the README --

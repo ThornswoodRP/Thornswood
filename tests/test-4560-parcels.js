@@ -39,6 +39,8 @@ const REPO_DIR = path.join(__dirname, '..');
 const CR = String.fromCharCode(13);
 const gm = fs.readFileSync(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
 
+// The word a view hands the page for an item, and the page sends back (#6245).
+function word(id) { return encodeURIComponent((id >>> 0).toString(16) + ':Skyrim.esm'); }
 let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); }
@@ -107,8 +109,12 @@ function mpOf(e) {
     set: function (id, key, v) {
       if (key === 'inventory' && e.people[id]) { e.people[id].live.inv = copy(v); e.plain++; }
     },
-    getDescFromId: function (id) { return (id >>> 0).toString(16); },
-    getIdFromDesc: function (desc) { const n = parseInt(String(desc), 16) >>> 0; return e.people[n] ? n : 0; },
+    // People are made by the server; the things in a pack are Skyrim.esm's (#6245).
+    getDescFromId: function (id) { return (id >>> 0).toString(16) + (e.people[id >>> 0] ? '' : ':Skyrim.esm'); },
+    getIdFromDesc: function (desc) {
+      const d = String(desc), n = parseInt(d.split(':')[0], 16) >>> 0;
+      return d.indexOf(':') >= 0 ? n : (e.people[n] ? n : 0);
+    },
     getNpcAIState: function (id) { return byA[id] ? { isHuman: true, profileId: byA[id].pid, lifeGeneration: 0 } : null; },
     getActorRuntimeIdentity: function () { return '123'; },
     getInventoryReceipt: function (id) { return e.people[id].live.receipt; },
@@ -162,7 +168,7 @@ function boot(dir, e, said, deleted) {
     console: { log: function () { } }, require: require, mp: mp, Date: FakeDate,
     BUILDING_BY_DOOR: {}, BUILDING_NAME: {}, WAY_OUT: {}, BENCH_BY_BASE: {},
     ITEM_NAMES: { dagger: ['Iron Dagger', (DAGGER).toString(16) + ':skyrim.esm'] },
-    idOf: function () { return 0; }, notify: function () { }, say: function (a, m) { (said || []).push([a, m]); },
+    idOf: function (d) { return mp.getIdFromDesc(d); }, notify: function () { }, say: function (a, m) { (said || []).push([a, m]); },
     guard: function (n, f) { return f; }, setInterval: function () { return 1; }, clearInterval: function () { },
     log: function () { },
     __thornswoodCharacter: { stateOf: function () { return { v: 1 }; }, writeState: function () { } },
@@ -188,7 +194,7 @@ function boot(dir, e, said, deleted) {
   box.globalThis = box;
   // A start with Delete-Person's list naming these profiles (#2351): the block lets what they held go.
   if (deleted) { box.__thornswoodRelease = function (name, release) { release({ profile: function (pid) { return deleted.indexOf(pid) >= 0; } }); }; }
-  inDir(dir, function () { vm.runInNewContext(P, box, { filename: 'gamemode.js property' }); });
+  inDir(dir, function () { vm.runInNewContext(require('./fixtures/form-desc-helpers') + P, box, { filename: 'gamemode.js property' }); });
   return box.__thornswoodProperty;
 }
 function command(dir, W, who, line, heard) {
@@ -207,7 +213,7 @@ function ownerOf(W, who) {
 }
 let ids = 0;
 function sendParcel(dir, W, fields) {
-  const f = Object.assign({ to: 'Cara', words: 'For the road.', pay: '25', slot: '1', baseId: String(DAGGER), count: '1' }, fields || {});
+  const f = Object.assign({ to: 'Cara', words: 'For the road.', pay: '25', slot: '1', baseId: word(DAGGER), count: '1' }, fields || {});
   const id = (++ids).toString(16).padStart(32, 'c');
   const said = [];
   inDir(dir, function () {
@@ -261,7 +267,7 @@ try {
         doc.funds[HOLD] === 45 && e.writes === 1 && e.plain === 0 && e.count(ALICE.a, DAGGER) === 1);
     const wall = (W.boardPanel ? W.boardPanel(ALICE.a, ALICE.pid) : null);
     yes('A4 the board\'s pack list offers the dagger and not the gold or what is worn',
-        !!wall && Array.isArray(wall.pack) && wall.pack.length === 1 && wall.pack[0].baseId === DAGGER && wall.pack[0].slot === 1);
+        !!wall && Array.isArray(wall.pack) && wall.pack.length === 1 && wall.pack[0].baseId === word(DAGGER) && wall.pack[0].slot === 1);
     const sub = W.boardSubmissions(ALICE.a, ALICE.pid);
     yes('A5 the sender\'s page is told the parcel was posted', !!sub && sub.results.some(function (r) { return r.kind === 'parcel' && r.status === 'posted'; }));
   }
@@ -269,9 +275,9 @@ try {
     const dir = folder(), e = engine();
     const W = boot(dir, e);
     const low = sendParcel(dir, W, { pay: '14' });
-    const worn = sendParcel(dir, W, { slot: '2', baseId: String(0x12eb7) });
+    const worn = sendParcel(dir, W, { slot: '2', baseId: word(0x12eb7) });
     const many = sendParcel(dir, W, { count: '3' });
-    const wrong = sendParcel(dir, W, { slot: '1', baseId: String(0x1397f) });
+    const wrong = sendParcel(dir, W, { slot: '1', baseId: word(0x1397f) });
     e.savePack(ALICE.a);
     settle(dir, W);
     yes('A6 a pay under 15, a worn piece, more than the pack holds or a changed slot are refused, nothing taken (' +

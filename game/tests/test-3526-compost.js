@@ -45,6 +45,10 @@ function log() { }
 var failInventory = false, failPlot = false;
 var mp = {
   makeProperty: function () { },
+  getDescFromId: function (id) {
+    for (var d in ids) { if (ids[d] === id) { return d; } }
+    return (id >>> 0).toString(16) + ':Skyrim.esm';
+  },
   get: function (id, key) {
     if (Object.prototype.hasOwnProperty.call(actors, id)) {
       var a = actors[id];
@@ -132,7 +136,7 @@ process.on('exit', function () {
   try { fs.rmSync(work, { recursive: true, force: true }); } catch (e) { }
 });
 
-eval(cropCode + '\n' + farmCode);
+eval(require('../../tests/fixtures/form-desc-helpers') + cropCode + '\n' + farmCode);
 var F = globalThis.__thornswoodFarming;
 
 var CELL = '3c:Skyrim.esm';
