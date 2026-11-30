@@ -695,6 +695,14 @@ jobs:
           & python tests/test-4650-armour-materials.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Check the model node reader
+        shell: pwsh
+        run: |
+          # Issue #7483: scripts/dev/List-ModelNodes.py read against a small
+          # model in made-up archives, and List-CellRefs.py's bare deletes.
+          & python tests/test-7483-model-nodes.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Run the voice service's /health harness
         shell: pwsh
         run: |
