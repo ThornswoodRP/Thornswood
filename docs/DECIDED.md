@@ -1052,6 +1052,9 @@ issue where the card did.
   nightly checks every pin is the commit its tag names; #5843 merges at
   04b9084.** (dec_ZkY5kVW6bjbs6_1M2AqY1g) 12 Nov 2026,
   [#4165](https://github.com/ThornswoodRP/Thornswood/issues/4165#issuecomment-6830718714).
+- **The copilot environment, which nothing here uses and no record names, is
+  deleted from GitHub.** (dec_a2t6MxKp4_Am-hS0XCGn3A) 30 Nov 2026,
+  [#7928](https://github.com/ThornswoodRP/Thornswood/issues/7928#issuecomment-7295721491).
 
 ### Turned down
 
