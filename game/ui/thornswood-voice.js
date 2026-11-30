@@ -776,6 +776,10 @@
     report('ice', ICE.length + ' server(s), relay ' +
            (ICE.some(function (s) { return /^turns?:/.test([].concat(s.urls)[0]); }) ? 'yes' : 'no'));
   }
+  /* Whether a list of ICE servers carries a TURN relay, as takeIce reports. */
+  function hasRelay(list) {
+    return (list || []).some(function (s) { return /^turns?:/.test([].concat(s.urls)[0]); });
+  }
 
   function connect() {
     if (wired) { return; }
@@ -964,6 +968,7 @@
     // and the old order made it and then threw on ctx, leaving it open.
     if (inRelay() || !ctx) { return; }
     var pc = new RTCPeerConnection({ iceServers: ICE });
+    var withRelay = hasRelay(ICE);
     var gain = ctx.createGain();
     var panner = ctx.createPanner();
     panner.panningModel = 'HRTF';
@@ -1015,19 +1020,34 @@
       var st = pc.iceConnectionState;
       report('peer', (rec.name || id) + ' ice ' + st);
 
+      /*
+        ONE RESTART FOR EACH TIME IT FAILS, NOT ONE FOR ITS LIFE (#4783).
+        Once the connection is through, whatever failed before is over: a
+        later failure is the network changing under it (a wifi change, a
+        VPN, the PC waking from sleep), and a restart is what gathers routes
+        for the new network. The count used to stay at one for the life of
+        the connection, so a pair that had recovered once went silent for
+        good the next time, until somebody left or the chat socket dropped.
+      */
+      if (st === 'connected' || st === 'completed') {
+        rec.restarts = 0;
+        rec.toldCannotHear = false;
+        return;
+      }
       if (st !== 'failed') { return; }
-      // One restart, then stop. A pair that cannot reach each other over STUN
-      // needs a relay, and hammering it does not conjure one.
+      // One restart, then stop. A restart that fails as well means no route
+      // works between these two now, and another would find the same.
       if (rec.restarts >= 1) {
-        report('peer', (rec.name || id) +
-               ' ice failed twice. STUN is not enough for this pair, ' +
-               'which needs a TURN relay.');
+        report('peer', (rec.name || id) + ' ice failed again after its restart. ' +
+               (withRelay ? 'Not even the TURN relay reaches this pair.'
+                          : 'STUN is not enough for this pair, which needs a TURN relay, and none is set.'));
         tellCannotHear(rec);
         return;
       }
       rec.restarts++;
       report('peer', (rec.name || id) + ' ice failed, restarting');
-      try { pc.restartIce(); } catch (e) { }
+      // restartIce does not throw: on a closed connection it does nothing.
+      pc.restartIce();
     };
 
     pc.ontrack = function (e) {

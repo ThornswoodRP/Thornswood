@@ -405,7 +405,7 @@ game\ui\thornswood-skills.js 5
 game\ui\thornswood-stall.js 2
 game\ui\thornswood-trade.js 2
 game\ui\thornswood-treat.js 2
-game\ui\thornswood-voice.js 24
+game\ui\thornswood-voice.js 23
 launcher\move\Program.cs 2
 tools\DeployAgent\Agent.cs 4
 tools\DeployAgent\AppControl.cs 2
