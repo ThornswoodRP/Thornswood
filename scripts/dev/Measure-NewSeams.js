@@ -35,8 +35,11 @@
      the seam's place, turn and scale in the host's frame, and how far the
      seam stands from the cell's navmesh. A host that is a floor or a
      ceiling gives none (a seam there leans on a wall beside it, which is
-     not part of the piece), and neither does a seam whose vein no ordinary
-     ore has (the gems, stalhrim, Blackreach's geodes).
+     not part of the piece), and neither does a seam whose vein shape not
+     every common ore has (the gems, stalhrim, Blackreach's geodes). A
+     vein's shape is what follows MineOre<ore> in its editor id, the ore
+     being the one its MineOreScript's Ore property names (OreIron is
+     Iron); the common ores are the ones with the most shapes.
   4. Each cell gets a floor of seams: the most of MIN_SEAMS and its kit
      pieces times the middle density of the cells that already have
      MIN_SEAMS or more. A cell short of it gets the difference, from the
@@ -65,10 +68,10 @@
 
   WHAT IT READS
 
-  The catalogue's load order (game/data/npc-population.json loadOrder),
-  every plugin held to its sha256 except Thornswood's own, and not
+  The catalogue's load order (game/data/npc-population.json loadOrder, a
+  laid content table, or the same list in a file --order names), every
+  plugin held to its sha256 except Thornswood's own, and not
   Thornswood-Last.esp, which is built from this table;
-  game/data/ores.json (the vein bases and their editor ids);
   game/data/last-plugin-policy.json notCopiedFrom (a cell such a plugin wins
   is not copied, so nothing is placed in it); game/data/new-seams.json when
   it is there.
@@ -78,10 +81,12 @@
     node scripts/dev/Measure-NewSeams.js --data <Skyrim Data folder>
     node scripts/dev/Measure-NewSeams.js --data <Data> --out game/data/new-seams.json
     node scripts/dev/Measure-NewSeams.js --data <Data> --pack
+    node scripts/dev/Measure-NewSeams.js --data <Data> --order <load order json> --pack
 
   --pack prints the table gzipped and in base64 between two marker lines,
   for a run on a machine whose files cannot be reached from where the table
-  is committed (One, from a cloud thread). The script needs the game's
+  is committed (One, from a cloud thread). --table names the table measured
+  before, whose ids are kept (game/data/new-seams.json by default). The script needs the game's
   plugins, so it runs where they are; it reads them and writes only --out.
   A run with no --out and no --pack writes nothing.
 
@@ -113,27 +118,29 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const TABLE = path.join(ROOT, 'game', 'data', 'new-seams.json');
 
 function args(argv) {
-  const out = { data: null, out: null, pack: false };
+  const out = { data: null, out: null, pack: false, order: null, table: TABLE };
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--data') { out.data = argv[++i]; }
     else if (argv[i] === '--out') { out.out = argv[++i]; }
     else if (argv[i] === '--pack') { out.pack = true; }
+    else if (argv[i] === '--order') { out.order = argv[++i]; }
+    else if (argv[i] === '--table') { out.table = argv[++i]; }
     else { throw new Error('unknown argument ' + argv[i]); }
   }
   return out;
 }
 
-// The repository's tables, or the ones a run on another machine was handed
-// (globalThis.NEW_SEAMS_INPUT, set ahead of this script on stdin).
-function inputs() {
-  const given = globalThis.NEW_SEAMS_INPUT;
-  if (given) { return given; }
+// The repository's tables. The load order is a laid content table (#5191),
+// so a run where content is not laid names a file holding the same list
+// ([{name, sha256}], or the catalogue itself) with --order.
+function inputs(order, table) {
   const read = (...p) => JSON.parse(fs.readFileSync(path.join(ROOT, ...p), 'utf8'));
+  let lo = order ? JSON.parse(fs.readFileSync(order, 'utf8')) : read('game', 'data', 'npc-population.json');
+  if (!Array.isArray(lo)) { lo = lo.loadOrder; }
   return {
-    loadOrder: read('game', 'data', 'npc-population.json').loadOrder,
-    ores: read('game', 'data', 'ores.json'),
+    loadOrder: lo,
     notCopiedFrom: (read('game', 'data', 'last-plugin-policy.json').notCopiedFrom || []).map(r => r.plugin),
-    table: fs.existsSync(TABLE) ? read('game', 'data', 'new-seams.json') : null,
+    table: fs.existsSync(table) ? JSON.parse(fs.readFileSync(table, 'utf8')) : null,
   };
 }
 
@@ -157,6 +164,49 @@ function body(buf, off) {
   return (flags & 0x40000) ? zlib.inflateSync(raw.subarray(4)) : raw;
 }
 function zstr(b) { const z = b.indexOf(0); return b.toString('latin1', 0, z < 0 ? b.length : z); }
+
+// The form id an object property of a script on a record's VMAD holds, or
+// null. A record's VMAD: version, object format, then its scripts, each a
+// name, a status and its properties (name, type, status, value).
+function vmadObject(d, script, prop) {
+  let i = 0;
+  const u8 = () => d.readUInt8(i++);
+  const u16 = () => { const v = d.readUInt16LE(i); i += 2; return v; };
+  const u32 = () => { const v = d.readUInt32LE(i); i += 4; return v; };
+  const ws = () => { const n = u16(); const v = d.toString('latin1', i, i + n); i += n; return v; };
+  try {
+    u16();
+    const fmt = u16();
+    const nScripts = u16();
+    for (let s = 0; s < nScripts; s++) {
+      const name = ws();
+      u8();
+      const nProps = u16();
+      for (let p = 0; p < nProps; p++) {
+        const pname = ws();
+        const type = u8();
+        u8();
+        const value = () => {
+          switch (type % 10) {
+            case 1: { if (fmt === 1) { const id = u32(); u32(); return id; } u32(); return u32(); }
+            case 2: ws(); return null;
+            case 3: case 4: u32(); return null;
+            case 5: u8(); return null;
+            default: throw new Error('a property of type ' + type);
+          }
+        };
+        if (type >= 11) {
+          const n = u32();
+          for (let j = 0; j < n; j++) { value(); }
+          continue;
+        }
+        const v = value();
+        if (name === script && pname === prop && type === 1) { return v; }
+      }
+    }
+  } catch (e) { return null; }
+  return null;
+}
 
 function readPlugins(dataDir, loadOrder) {
   const crypto = require('crypto');
@@ -240,43 +290,48 @@ const dist = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
 // ------------------------------------------------------------- measuring
 
 function measure(plugins, input) {
-  const oreRows = input.ores.ores, detail = input.ores.detail;
-  // The vein shapes every ordinary ore has: MineOre<ore><shape>. An ore
-  // has every shape when its shapes are the most any ore has.
-  const word = (name) => name.replace(/ Ore$/, '').replace(/ /g, '');
-  const shapesOf = {};
-  const shapeOfBase = {};
-  for (const [desc, row] of Object.entries(oreRows)) {
-    const edid = (detail[desc] || {}).editorId || '';
-    const own = 'MineOre' + word(row.name);
-    if (!edid.startsWith(own)) { continue; }
-    const shape = edid.slice(own.length);
-    (shapesOf[row.name] = shapesOf[row.name] || new Set()).add(shape);
-    shapeOfBase[desc.toLowerCase()] = shape;
-  }
-  const most = Math.max(...Object.values(shapesOf).map(s => s.size));
-  const full = Object.keys(shapesOf).filter(n => shapesOf[n].size === most).sort();
-  const everyOre = new Set([...shapesOf[full[0]]].filter(s => full.every(n => shapesOf[n].has(s))));
-
-  // 1. The bases.
+  // 1. The bases, and the misc items a vein's Ore property names.
   const bases = {};
+  const miscs = {};
+  const TOPS = ['STAT', 'ACTI', 'MSTT', 'DOOR', 'CONT', 'FURN', 'MISC'];
   for (const pl of plugins) {
     walk(pl, pl.start, pl.buf.length, {}, {
-      group: (c, g) => g === 0 ? ['STAT', 'ACTI', 'MSTT', 'DOOR', 'CONT', 'FURN'].includes(c.top) : true,
+      group: (c, g) => g === 0 ? TOPS.includes(c.top) : true,
       record: (t, off) => {
-        if (!['STAT', 'ACTI', 'MSTT', 'DOOR', 'CONT', 'FURN'].includes(t)) { return; }
+        if (!TOPS.includes(t)) { return; }
         const k = gid(pl, pl.buf.readUInt32LE(off + 12));
-        const r = { type: t, edid: '', modl: '', ob: null, vein: false };
+        const r = { type: t, edid: '', modl: '', ob: null, vein: false, ore: null };
         for (const [s, d] of subs(body(pl.buf, off))) {
           if (s === 'EDID') { r.edid = zstr(d); }
           else if (s === 'MODL') { r.modl = zstr(d); }
           else if (s === 'OBND' && d.length >= 12) { r.ob = [0, 1, 2, 3, 4, 5].map(i => d.readInt16LE(i * 2)); }
-          else if (s === 'VMAD' && d.indexOf('MineOreScript', 0, 'latin1') >= 0) { r.vein = true; }
+          else if (s === 'VMAD' && d.indexOf('MineOreScript', 0, 'latin1') >= 0) {
+            r.vein = true;
+            const ore = vmadObject(d, 'MineOreScript', 'Ore');
+            r.ore = ore === null ? null : gid(pl, ore);
+          }
         }
-        bases[k] = r;
+        if (t === 'MISC') { miscs[k] = r.edid; } else { bases[k] = r; }
       }
     });
   }
+  // The vein shapes: MineOre<ore><shape>, the ore being its Ore property's
+  // misc item without its Ore (OreIron is Iron). The common ores are the
+  // ones with the most shapes, and a shape counts when every one has it.
+  const shapesOf = {};
+  const shapeOfBase = {};
+  for (const [k, b] of Object.entries(bases)) {
+    if (b.type !== 'ACTI' || !b.vein || !b.ore || !miscs[b.ore]) { continue; }
+    const word = miscs[b.ore].replace(/^Ore/, '');
+    const own = 'MineOre' + word;
+    if (!word || !b.edid.startsWith(own)) { continue; }
+    const shape = b.edid.slice(own.length);
+    (shapesOf[word] = shapesOf[word] || new Set()).add(shape);
+    shapeOfBase[k] = shape;
+  }
+  const most = Math.max(...Object.values(shapesOf).map(s => s.size));
+  const full = Object.keys(shapesOf).filter(n => shapesOf[n].size === most).sort();
+  const everyOre = new Set([...shapesOf[full[0]]].filter(s => full.every(n => shapesOf[n].has(s))));
   const isVein = (b) => bases[b] && bases[b].type === 'ACTI' && bases[b].vein;
   const isKit = (b) => bases[b] && bases[b].type === 'STAT' && KIT.test(bases[b].modl) && bases[b].ob;
 
@@ -400,7 +455,7 @@ function measure(plugins, input) {
       const best = smallest(c, v.pos);
       if (!best) { continue; }
       hosted++;
-      const shape = shapeOfBase[v.base.toLowerCase()];
+      const shape = shapeOfBase[v.base];
       if (!isKit(best.s.base) || NOT_A_HOST.test(bases[best.s.base].edid) || shape === undefined ||
           !everyOre.has(shape) || !navOf[ck]) { continue; }
       const nd = navDist(ck, v.pos);
@@ -501,7 +556,7 @@ function measure(plugins, input) {
 function main() {
   const a = args(process.argv.slice(2));
   if (!a.data) { console.error('usage: node scripts/dev/Measure-NewSeams.js --data <Data folder> [--out <file>] [--pack]'); process.exit(2); }
-  const input = inputs();
+  const input = inputs(a.order, a.table);
   const plugins = readPlugins(a.data, input.loadOrder);
   const m = measure(plugins, input);
   const s = m.stats;
@@ -524,7 +579,7 @@ function main() {
   }
 }
 
-if (require.main === module || globalThis.NEW_SEAMS_INPUT) {
+if (require.main === module) {
   try { main(); } catch (e) { console.error('STOP. ' + e.message + '. Nothing was written.'); process.exit(1); }
 }
 module.exports = { rot3, angles, measure };
