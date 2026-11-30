@@ -266,9 +266,20 @@ if ($TraceSeconds) {
     if (-not $trace) { Bad ('the trace: ' + $ThornswoodTraceWhy) }
     else {
         try {
-            Start-Sleep -Milliseconds 500
-            $null = [ThornswoodOpeners]::Of([IO.Path]::GetFullPath($Root))
-            Start-Sleep -Seconds $TraceSeconds
+            # The marker goes in once Windows says the session is running.
+            # logman start -ets returns after the session has started and its
+            # providers are on, so from then on every open is recorded. Until
+            # 30 Nov this slept half a second instead of asking (#4147).
+            $eap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try { $q = @(& $trace.Logman query $trace.Name -ets 2>&1 | ForEach-Object { "$_".Trim() }) }
+            finally { $ErrorActionPreference = $eap }
+            if ($LASTEXITCODE -ne 0 -or -not @($q | Where-Object { $_ -match '^Status:\s+Running$' }).Count) {
+                Bad ('the trace session ' + $trace.Name + ' is not running (logman query exit ' + $LASTEXITCODE + '): ' + (($q | Select-Object -Last 3) -join ' '))
+            } else {
+                $null = [ThornswoodOpeners]::Of([IO.Path]::GetFullPath($Root))
+                Start-Sleep -Seconds $TraceSeconds
+            }
         } finally { Stop-ThornswoodOpenTrace $trace }
         $read = @(Read-ThornswoodOpenTrace $trace $Root)
         foreach ($l in $read) { Say ('  ' + $l) }

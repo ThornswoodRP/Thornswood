@@ -12,8 +12,10 @@ The [Woodwright recipe list](../../lists/woodworker-woodwright.md)
 gives the counts by rank and shows each recipe's bench, race and whether
 it reaches the server.
 
-The Dawnguard bench is closed: this half at advanced. The skyforge is
-advanced as well, shared with the smiths. The sharpening wheel and the armour table do not open, for anybody. Pressing either says that tempering is not done there and that a piece is mended with a repair kit, and a temper that reaches the server anyway is refused and not counted as work. See [Durability](../../durability.md).
+The Dawnguard bench is this half's, at advanced. The skyforge is not:
+its Woodwright row was cut, and it opens for a Platewright at advanced.
+The kiln opens for you from novice, for your Splint row and your
+sister half's novice rows. The sharpening wheel and the armour table do not open, for anybody. Pressing either says that tempering is not done there and that a piece is mended with a repair kit, and a temper that reaches the server anyway is refused and not counted as work. See [Durability](../../durability.md).
 
 A recipe has no gold price. What a piece sells for is the price a
 person posts.
