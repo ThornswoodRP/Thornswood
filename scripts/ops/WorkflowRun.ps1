@@ -19,17 +19,49 @@
   command line.
 #>
 
+# What each path answered last and its ETag, so the next read of it is asked
+# conditionally (#7682). Every cloud thread's call goes out as Patrick and
+# spends his 5,000 calls an hour, the whole team's on One too; the cloud
+# proxy puts his sign-in on every call, so no other token can carry it. An
+# answer GitHub has not changed comes back 304 Not Modified, which costs
+# none of them: measured 30 Nov 2026, eight conditional reads of a run cost
+# 0. So a wait that reads a run every 5 seconds spends a call only when the
+# run has changed.
+$script:ThornswoodSeen = @{}
+
 # One GET through gh. Returns @{ Body; Why; NotFound }: Body is the answer as
-# an object, or $null with Why saying what gh said.
+# an object, or $null with Why saying what gh said. A path read before is
+# asked with If-None-Match, and a 304 gives back what it answered then.
 function Get-ThornswoodGitHub([string]$Path) {
+    $seen = $script:ThornswoodSeen[$Path]
+    $ask = @('api', '-i', $Path)
+    if ($seen) { $ask += @('-H', ('If-None-Match: ' + $seen.Etag)) }
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-    $o = @(& gh api $Path 2>&1 | ForEach-Object { "$_" })
+    $o = @(& gh @ask 2>&1 | ForEach-Object { "$_".TrimEnd("`r") })
     $c = $LASTEXITCODE
     $ErrorActionPreference = $old
-    if ($c -ne 0) {
-        return @{ Body = $null; NotFound = (($o -join ' ') -match '\(HTTP 404\)'); Why = ("GitHub answered GET $Path with: " + (($o | Select-Object -Last 2) -join ' ')) }
+    # -i puts the status line and the headers before the body, ended by an
+    # empty line.
+    $status = 0; $etag = ''; $body = $o
+    if ($o.Count -and $o[0] -match '^HTTP/\S+ (\d{3})') {
+        $status = [int]$Matches[1]
+        $i = 1
+        while ($i -lt $o.Count -and $o[$i] -ne '') {
+            if ($o[$i] -match '^(?i)etag:\s*(.+)$') { $etag = $Matches[1].Trim() }
+            $i++
+        }
+        $body = @($o | Select-Object -Skip ($i + 1))
     }
-    return @{ Body = (($o -join "`n") | ConvertFrom-Json); NotFound = $false; Why = '' }
+    if ($status -eq 304 -and $seen) { return @{ Body = $seen.Body; NotFound = $false; Why = '' } }
+    if ($c -ne 0) {
+        # gh's own line (gh: Not Found (HTTP 404)) says it; the headers do not.
+        $said = @($o | Where-Object { $_ -match '^gh: ' })
+        if (-not $said.Count) { $said = @($body | Where-Object { $_ } | Select-Object -Last 2) }
+        return @{ Body = $null; NotFound = (($o -join ' ') -match '\(HTTP 404\)'); Why = ("GitHub answered GET $Path with: " + ($said -join ' ')) }
+    }
+    $got = ($body -join "`n") | ConvertFrom-Json
+    if ($etag) { $script:ThornswoodSeen[$Path] = @{ Etag = $etag; Body = $got } }
+    return @{ Body = $got; NotFound = $false; Why = '' }
 }
 
 # Starts $Workflow on main. Returns @{ Run; Url }, Run 0 when GitHub started

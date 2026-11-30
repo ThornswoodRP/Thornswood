@@ -693,7 +693,10 @@ const SWING_PROPERTY = 'thornswoodSwing';
   went up while it was answered (answerFlora, under mp.onActivate). Every
   branch that hands produce over, the quests' orchard and scarce water
   included, goes through one place that way, and a press that took something
-  without giving (sowing a plot) leaves the plot as it is.
+  without giving (sowing a plot) leaves the plot as it is. A crop is never
+  shown picked here: the farming block sets its look for everybody
+  (showLook, #7472), because a crop picked on one game takes no E there and
+  could not be sown again.
 
   The order is cleared at every login (the per-session hook in the chargen
   tick), so a pick from an earlier session never empties a plant again.

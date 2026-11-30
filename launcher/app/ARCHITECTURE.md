@@ -294,7 +294,7 @@ The thirty-two keys in `config.json` and what reads each:
 | `BrowserBackend` | `""` | `Chars.cs` (written to `SkyrimPlatform.ini`), `YourSettings.cs`, `Diag.cs` | No |
 | `StopServerOnExit` | `true` | `Shell.cs` (stops local server when launcher closes) | No |
 | `AutoUpdate` | `true` | `Updater.cs`, `VeloUpdate.cs`, `ShellUpdate.cs` (downloads and stages updates) | Yes (checkbox) |
-| `AutoJoin` | `true` | `AutoJoin.cs`, `ShellChars.cs` (auto login into game; reset to true on start) | Yes (checkbox) |
+| `AutoJoin` | `true` | `AutoJoin.cs`, `ShellPlay.cs` (joins the server from the main menu); `Shell.cs` sets a false back to true at every start | No: forced on, since unticking it left people at a main menu with no way in |
 
 Environment variables and registry reads outside `config.json`:
 - Environment variables: `PATH` is read by `SkyMp.cs` to locate `node.exe` when launching a local server; `ProgramFiles(x86)` is read by `Uninstall.cs` as a fallback location for the Steam copy; `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` was previously used when menu music ran through WebView2 before the launcher migrated to Avalonia and native audio.

@@ -2584,7 +2584,10 @@ const SWING_PROPERTY = 'thornswoodSwing';
   went up while it was answered (answerFlora, under mp.onActivate). Every
   branch that hands produce over, the quests' orchard and scarce water
   included, goes through one place that way, and a press that took something
-  without giving (sowing a plot) leaves the plot as it is.
+  without giving (sowing a plot) leaves the plot as it is. A crop is never
+  shown picked here: the farming block sets its look for everybody
+  (showLook, #7472), because a crop picked on one game takes no E there and
+  could not be sown again.
 
   The order is cleared at every login (the per-session hook in the chargen
   tick), so a pick from an earlier session never empties a plant again.
@@ -9228,11 +9231,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
 
   A churn is left as it is. It is worked, not emptied: the server holds it
   full, and its wait is the farmer's own (churn, cooldownLeft).
+
+  A crop is left to the farming block, which sets its look for everybody
+  (showLook there, #7472). Shown picked here it was picked on the presser's
+  game alone, and Skyrim takes no E on a picked plant, so the press that
+  sows the plot they had just emptied never reached the server.
 */
 function showsPick(refrId) {
   let baseDesc = '';
   try { baseDesc = mp.get(refrId, 'baseDesc'); } catch (e) { return false; }
   if (!baseDesc || isChurn(baseDesc)) { return false; }
+  const farming = globalThis.__thornswoodFarming;
+  if (farming && farming.ownsLook && farming.ownsLook(baseDesc)) { return false; }
   const spoils = globalThis.__thornswoodSpoils;
   if (!spoils || !spoils.kindOf) { return false; }
   let kind = '';
@@ -20544,42 +20554,36 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     for FLOR and for TREE. That hour is the free infinite farming: walk a row of
     cabbages, come back in an hour, walk it again, for ever.
 
-  THE ONE HONEST LIMIT, AND THE NEXT PERSON WILL HIT IT, so it is written down
-  in full rather than discovered.
+  THE SERVER OWNS THE LOOK AS WELL AS THE RULE (#7472). The fork's isHarvested
+  binding (skymp5-server property_bindings, IsHarvestedBinding) writes the
+  picked flag on the plot's change form, which the world save keeps, and says
+  it to everybody near it. So every plot looks the same to everybody, through a
+  reload and a restart, and the look follows the plot: a sown plot shows
+  picked while it grows and comes back full when it is ripe. An emptied plot
+  stays full until somebody sows it, and its line says so ('nothing sown in
+  it', and 'Sow a Cabbage' for whoever E would sow it for). Patrick's answer on
+  q-7472-emptied-plot, 29 November 2026: C, "a mix of B and C".
 
-  The server owns the RULE and does not own the LOOK. There is no property
-  binding for isHarvested and none for a per-reference reloot time: the complete
-  list is in skymp5-server\cpp\addon\property_bindings\PropertyBindingFactory.cpp
-  and neither is among them. So this block can decide what a press gives and it
-  cannot touch what the plot looks like or when the engine decides to put the
-  model back. In practice that means two things, both of them visible:
+  WHY AN EMPTIED PLOT IS NOT SHOWN PICKED. Skyrim gives no E on a plant it
+  holds picked, so the press that sows it never leaves the game. Until #7472 a
+  bring-in showed the plot picked on the presser's game alone (showPicked,
+  #3080): nobody else saw it, a reload put it back, and the presser could not
+  sow what they had just emptied. Main's log for 27 November, 6:00 to 6:09 PM,
+  had 19 plots brought in and none sown after; the two sowings were on plots
+  that still looked ripe. So a crop is never shown picked per person
+  (answerFlora leaves crops to this block), and the look is set here, in
+  showLook, only for a plot that is growing.
 
-    A plot that is empty by the rule may still look ripe. Nothing was sown, the
-    cabbage model is standing there, and pressing it says the plot is empty.
+  A PICKED PLOT TAKES NO PRESS, so nothing that has to happen while a crop
+  grows can be a press on it. Spoiled food is worked in at the sowing press
+  instead (sowAt, and 'Sow a Cabbage and work in spoiled food' on the line).
 
-    A plot that was just brought in looks picked for an hour and then the engine
-    grows the model back on its own, with nothing sown in it. It looks ready and
-    it gives nothing.
-
-  The RULE still holds through all of that, which is the part that matters:
-  every press goes through activate() below, an unsown plot gives nothing, and
-  the engine never gets to run its own hand-out because the hook returns false
-  first. Nobody farms infinitely. They just see a plot that is lying to them
-  about which state it is in.
-
-  Two property bindings in the fork would close the gap entirely, isHarvested
-  and relootTime, and then the model would say what the record says. That is a
-  fork change, which is a few lines in the dev channel first: the problem, the
-  approach, what it touches, agreed between Patrick and Djinn before any code.
-  Until then every grow time is kept under the engine's own hour so the look and
-  the rule never drift further apart than that, and it is kept there by
-  arithmetic rather than by care: mergeCrops near the top of the file caps every
-  wait at CROP_GROW_MINUTES_MAX, which is the measured hour less five minutes.
-  That cap is not decoration. The generated half of the crop table carries
-  harvests.json's own grow times, which are 75 minutes for ten of the eleven and
-  135 for Wheat, computed by a rule that is documented never to go under the
-  hour. Without the cap, one run of the crops pass would have put every crop past
-  the reloot and left plots standing ripe and answering 'still growing'.
+  The engine's own reloot never touches a crop: the hook below answers every
+  crop press, so ProcessActivateNormal never sets a crop picked and never asks
+  for a reloot. Every grow time is still kept under that hour (mergeCrops caps
+  every wait at CROP_GROW_MINUTES_MAX), from when the engine's reloot was what
+  the look followed. Lifting it changes how long every crop takes, which is
+  Patrick's to say.
 
   THE ALSO-HARVESTABLE REST OF SKYRIM IS NOT THIS BLOCK'S. tools\harvests.json
   counted 181 FLOR and TREE bases in this load order and CROPS holds fifteen of
@@ -20667,9 +20671,9 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     three where the question and the answer are in the same place.
 
     Invisible to everybody. A plot's state is not something a client needs to
-    draw, because the client cannot draw it anyway (see the note above about the
-    look), and there is no update script for the same reason: a property with no
-    reader does not need a channel to reach it.
+    draw: what it looks like goes out on isHarvested (showLook), and there is
+    no update script for the same reason: a property with no reader does not
+    need a channel to reach it.
   */
   try {
     mp.makeProperty(PLOT_PROPERTY, {
@@ -20972,6 +20976,11 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     if (!plot || plot.fed || orchardRef(refrId)) { return null; }
     var mine = profileOf(actorId);
     if (!mine || plot.by !== mine) { return null; }
+    return spoiledCarried(actorId);
+  }
+
+  /* The spoiled food in this pack, as compostFor answers it, or null. */
+  function spoiledCarried(actorId) {
     var id = compostId();
     if (!id) { return null; }
     var inv = null;
@@ -21283,15 +21292,101 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
   var claims = g.__thornswoodFarmClaims;
   if (!g.__thornswoodFarmSeeded) { g.__thornswoodFarmSeeded = loadSeeded(); }
   var seeded = g.__thornswoodFarmSeeded;
+  if (!g.__thornswoodFarmShowing) { g.__thornswoodFarmShowing = loadShowing(); }
+  var showing = g.__thornswoodFarmShowing;
 
   function saveClaims() {
     try {
-      storeWrite(claimsPath(), JSON.stringify({ at: Date.now(), claims: claims, seeded: seeded }), claimsRead);
+      storeWrite(claimsPath(), JSON.stringify({ at: Date.now(), claims: claims, seeded: seeded,
+                                                showing: showing }), claimsRead);
       return true;
     } catch (e) {
       flog('could not write the claims file, so these claims last until the next restart:', e);
       return false;
     }
+  }
+
+  /*
+    THE PLOTS SHOWN PICKED, by the plot's form by plugin (#6245), so the look
+    can come back full when the crop is ripe (#7472). No call lists references
+    by property (see release below), so the plots this block has shown picked
+    are written down here, in the same file as the claims because it is the
+    same kind of fact: a thing this block remembers across a restart. The
+    plot is the record of what is sown; this is only which plots to look at
+    again, and an entry for a plot that is no longer growing goes the next
+    time it is looked at.
+  */
+  function loadShowing() {
+    var out = {};
+    var raw = claimsRead.doc;
+    var was = (raw && typeof raw === 'object' && raw.showing && typeof raw.showing === 'object')
+      ? raw.showing : {};
+    for (var k in was) {
+      if (!Object.prototype.hasOwnProperty.call(was, k) || k === '__proto__') { continue; }
+      if (typeof k === 'string' && k.indexOf(':') > 0) { out[k] = 1; }
+    }
+    return out;
+  }
+
+  /*
+    WHAT A PLOT LOOKS LIKE, set from what is in it (#7472): picked while a
+    crop grows, full otherwise. Full is an emptied plot too, which Skyrim
+    still lets somebody press, and E on it sows it (see the note at the top).
+
+    Called after every sowing, and by the look below for every plot shown
+    picked, so a plot comes back full within LOOK_EVERY_MS of being ripe,
+    whatever the season did to its clock and whether or not the server
+    restarted in between. The engine keeps the flag in the world save and
+    says it to everybody near the plot, so nothing is sent to anybody here.
+  */
+  var LOOK_EVERY_MS = 20000;
+  // Said once per plot: a plot that will not take the look keeps its entry,
+  // because dropping it would leave the plot picked for good.
+  var lookRefused = {};
+
+  function showLook(refrId) {
+    var desc = '';
+    try { desc = String(mp.getDescFromId(refrId) || ''); } catch (e) { desc = ''; }
+    var plot = readPlot(refrId);
+    var growing = !!plot && minutesLeft(plot) > 0;
+    try {
+      mp.set(refrId, 'isHarvested', growing);
+    } catch (e) {
+      if (!lookRefused[refrId]) {
+        lookRefused[refrId] = 1;
+        flog('could not show', refrId.toString(16), growing ? 'growing' : 'full', e);
+      }
+      return;
+    }
+    delete lookRefused[refrId];
+    if (!desc) { return; }
+    if (growing === P.has(showing, desc)) { return; }
+    if (growing) { showing[desc] = 1; } else { delete showing[desc]; }
+    saveClaims();
+  }
+
+  function lookAgain() {
+    var descs = Object.keys(showing);
+    for (var i = 0; i < descs.length; i++) {
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(descs[i])) || 0; } catch (e) { id = 0; }
+      if (!id) {
+        flog('no plot', descs[i], 'in this load order, so it is no longer looked at');
+        delete showing[descs[i]];
+        saveClaims();
+        continue;
+      }
+      showLook(id);
+    }
+  }
+  if (g.__thornswoodFarmLook) { clearInterval(g.__thornswoodFarmLook); }
+  g.__thornswoodFarmLook = setInterval(function () {
+    try { lookAgain(); } catch (e) { flog('the look of the sown plots failed:', e); }
+  }, LOOK_EVERY_MS);
+  // The server runs for its own reasons; this never keeps a process up, so
+  // a harness that loads the block ends when its checks do.
+  if (g.__thornswoodFarmLook && typeof g.__thornswoodFarmLook.unref === 'function') {
+    g.__thornswoodFarmLook.unref();
   }
 
   /*
@@ -21581,6 +21676,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
         return 'Sowing did not complete. Check your pack and this plot.';
       }
       if(grant.current())touchClaim(ground,mine);
+      showLook(refrId);
       return 'You sow the '+crop.name+'. It will be ready in '+minutes(Math.ceil(ms/60000))+'.';
     }
     if (!takeItem(actorId, crop.produce, 1)) {
@@ -21600,7 +21696,21 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     var mins = Math.ceil(ms / 60000);
     flog(actorId.toString(16), 'sowed', crop.name, 'at', refrId.toString(16),
          'for', mins, 'minutes');
-    return 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.';
+    /*
+      Spoiled food goes in with the seed (#7472): once sown the plot shows
+      picked, and Skyrim takes no press on a picked plant, so this press is
+      the last one the plot gets until it is ripe. The crop is sown either
+      way, and a pack or a plot that would not take the compost leaves the
+      food in the pack, which the sentence says.
+    */
+    var sown = readPlot(refrId);
+    var carried = compostFor(actorId, refrId, sown);
+    var fed = carried ? compost(actorId, refrId, sown, carried) : '';
+    showLook(refrId);
+    var after = fed ? readPlot(refrId) : null;
+    if (after && after.fed) { return 'You sow the ' + crop.name + '. ' + fed; }
+    return 'You sow the ' + crop.name + '. It will be ready in ' + minutes(mins) + '.' +
+           (fed ? ' The spoiled food would not go in, and it is still in your pack.' : '');
   }
 
   function activate(actorId, refrId, baseDesc, grant) {
@@ -22047,7 +22157,9 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       t    what is in the ground and whose farm it is, plotWords
       e    'Sow a Cabbage' when pressing it would sow it: empty, worked
            before, and this person a farmer with the shovel, the rank and
-           the crop in the pack, on ground nobody else holds; 'Work in
+           the crop in the pack, on ground nobody else holds, with 'and
+           work in spoiled food' when they carry some and it is not an
+           orchard tree (#7472, sowAt); 'Work in
            spoiled food' when it would compost it (#3526): their own
            sowing, still growing, not fed yet, spoiled food in the pack;
            else ''
@@ -22078,7 +22190,8 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
       if (farmer && mine && ground && !toolGate(actorId, 'farmer') && !readPlot(found.refrId) &&
           !neverWorked(found.refrId) && (!held || held.by === mine) &&
           rankOk(rankStep(actorId, 'farmer'), found.base) && carriesSeed(actorId, found.base)) {
-        line.e = 'Sow ' + aOrAn(CROPS[found.base].name);
+        line.e = 'Sow ' + aOrAn(CROPS[found.base].name) +
+                 (!orchardRef(found.refrId) && spoiledCarried(actorId) ? ' and work in spoiled food' : '');
       }
       var sown = readPlot(found.refrId);
       if (farmer && sown && !toolGate(actorId, 'farmer') && minutesLeft(sown) > 0 &&
@@ -22301,6 +22414,12 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 
   g.__thornswoodFarming = {
     PROPERTY: PLOT_PROPERTY, release: release,
+    // For answerFlora (#7472): this block sets what a crop looks like, so a
+    // crop is never shown picked to the presser alone.
+    ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },
+    // The look of the sown plots, looked at again (#7472): the timer's work,
+    // for a harness to run without waiting on it.
+    lookAgain: lookAgain,
     activate: press, harvestQuest:press, sowQuest:sowAt, command: command, giveSeeds: giveSeeds,
     readPlot: readPlot, claimCovering: claimCovering, groundOf: groundOf,
     farmOf: farmOf,
@@ -60248,13 +60367,16 @@ module.exports = {
   at that share of their most: no death, no ragdoll, nothing undone. So a
   person whose health would reach zero goes down here instead (goDown): kept
   at DOWN.keep, held from fighting and casting on their own machine (the
-  thornswoodDown property's script), and able to talk. A bandage from
-  somebody else, a healing spell landing on them, or a healing potion
-  stands them up at a quarter of their health (standUp). Nobody does in
-  DOWN.minutes, and the tick lets the death through (wake): the ordinary
-  wake at the temple, with the breaks and diseases they had. Staff seeing who is down,
-  confirming the outcome and changing the minutes is #6409; a potion brewed
-  at a lab standing somebody up is #6407.
+  thornswoodDown property's script), crawling and never standing, and
+  able to talk (#7705). Somebody near helping them up with nothing in
+  hand, a bandage from somebody else, a healing spell landing on them, or a
+  healing potion stands them up at a quarter of their health (standUp).
+  Their own panel opens when they go down, with Give up on it, which lets
+  the death through now (#7705). Nobody comes in DOWN.minutes, and the tick
+  lets the death through (wake): the ordinary wake at the temple, with the
+  breaks and diseases they had. Staff /heal stands them up whole (staffHeal,
+  #7705). Staff seeing who is down, confirming the outcome and changing the
+  minutes is #6409; a potion brewed at a lab standing somebody up is #6407.
   ============================================================================
 */
 (function () {
@@ -60413,12 +60535,22 @@ module.exports = {
   var MEAL_GUARD = { cooked: { mult: 0.5, min: 20 }, feast: { mult: 0.25, min: 10 } };
 
   /*
-    DOWN (#4607). injury.md: "The clock is 3 real minutes", and "Health
-    returns to 25% of its max, not to full". keep is the share of their most
-    a person is held at while down: the engine takes any share above nothing
-    (DyingHealthBinding), and 1% is the least a health bar still shows.
+    DOWN (#4607). injury.md: "The clock is 1 real minute", and "Health
+    returns to 25% of its max, not to full". It was 3 minutes until Patrick
+    said on 30 Nov that the wait was far too long; on main it measured 3
+    minutes 8 seconds before the 25 second body (#7705).
+    keep is the share of their most a person is held at while down: the
+    engine takes any share above nothing (DyingHealthBinding), and 1% is the
+    least a health bar still shows.
   */
-  var DOWN = { minutes: 3, keep: 0.01, stable: 0.25 };
+  /*
+    crawl is what going down takes off SpeedMult while it lasts (#7705):
+    Patrick, 30 Nov, "you should be able to crawl". SpeedMult is 100 on
+    everybody and the down script crouches them, so 75 off is a quarter of a
+    crouched walk, a crawl's pace.
+  */
+  var DOWN = { minutes: 1, keep: 0.01, stable: 0.25, crawl: { speedMult: -75 } };
+  function downFor() { return DOWN.minutes + (DOWN.minutes === 1 ? ' minute' : ' minutes'); }
   // The down person's own machine reads this (downScript, below), and so does
   // anybody near them, for the look prompt.
   var DOWN_PROPERTY = 'thornswoodDown';
@@ -60647,6 +60779,8 @@ module.exports = {
     if (rec.crooked.arm) { plus(HURT.crooked.arm); }
     if (rec.crooked.leg) { plus(HURT.crooked.leg); }
     if (rec.agreed.eye) { plus(HURT.eye); }
+    // Down is a crawl (#7705): the down script crouches them, this slows it.
+    if (rec.down) { plus(DOWN.crawl); }
     return { floors: floors, add: add };
   }
 
@@ -61266,6 +61400,13 @@ module.exports = {
   function blow(targetId, aggressor, source, projectile, power, sneak, bash, blocked) {
     var target = Number(targetId) || 0;
     if (!target || !personal(target)) { return; }
+    /*
+      Somebody down takes no new wound (#7705). A blow on them does not kill
+      them (goDown), and a cut it opened bled them back down seconds after
+      they were helped up: on main on 27 Nov one person down took three cuts
+      in a minute.
+    */
+    if (read(target).down) { return; }
     var by = idOfForm(aggressor);
     if (!by || by === target) { return; }
     var k = woundFrom(by, idOfForm(source), !!power, !!sneak, !!bash, !!blocked);
@@ -61514,7 +61655,9 @@ module.exports = {
     if (any) { write(actorId, rec); }
     var shown = null;
     try { shown = mp.get(actorId, DOWN_PROPERTY); } catch (e) { shown = null; }
-    if (wasDown || (shown && shown.down)) { showDown(actorId, false); }
+    if (wasDown || (shown && shown.down)) { showDown(actorId, false); closeTreat(actorId); }
+    // The crawl's pace comes off with the down (forNeeds).
+    if (wasDown) { redraw(actorId); }
   }
 
   // -------------------------------------------------------- going down --
@@ -61556,7 +61699,7 @@ module.exports = {
     if (rec.wake) {
       rec.wake = false;
       write(actorId, rec);
-      hlog(actorId.toString(16), 'was not stood up in', DOWN.minutes, 'minutes, and wakes at the temple');
+      hlog(actorId.toString(16), 'lets the death through, and wakes at the temple');
       return 0;
     }
     if (rec.down) { return DOWN.keep; }
@@ -61567,9 +61710,11 @@ module.exports = {
     showDown(actorId, true);
     redraw(actorId);
     hlog(actorId.toString(16), 'went down', by ? ('to profile ' + by) : 'to the world');
-    tell(actorId, 'You are down. You can talk, but not fight or cast. A bandage, a healing spell or a ' +
-                  'healing potion gets you back up. If nobody comes in ' + DOWN.minutes +
-                  ' minutes, you wake at the temple.');
+    tell(actorId, 'You are down. You can talk and crawl, but not stand, fight or cast. Somebody near you can help you up, ' +
+                  'or you can drink a healing potion. If nobody comes in ' + downFor() +
+                  ', you wake at the temple. Give up, on your wounds, takes you there now.');
+    // Their own panel, with Give up and the time left (#7705).
+    showTreat(actorId, viewFor(actorId, actorId, ''));
     return DOWN.keep;
   }
 
@@ -61580,6 +61725,7 @@ module.exports = {
   */
   function rise(actorId, how) {
     showDown(actorId, false);
+    closeTreat(actorId);
     var p = null;
     try { p = mp.get(actorId, 'percentages'); } catch (e) { p = null; }
     if (!p || typeof p !== 'object') {
@@ -61612,9 +61758,10 @@ module.exports = {
     engine refuses puts the down back, so the record never says less than
     the truth.
   */
-  function wake(actorId) {
+  function wake(actorId, why) {
     var rec = read(actorId);
     if (!rec.down) { return false; }
+    hlog(actorId.toString(16), (why || ('was not stood up in ' + downFor())) + ':', 'the death goes through');
     var p = null;
     try { p = mp.get(actorId, 'percentages'); } catch (e) { p = null; }
     if (!p || typeof p !== 'object') {
@@ -61635,6 +61782,43 @@ module.exports = {
       write(actorId, rec);
       return false;
     }
+  }
+
+  /*
+    STAFF /HEAL (staff-heal.ts, #6733, #7705). The bars alone were all it
+    filled: somebody down stayed down, held from fighting, and the clock still
+    let their death through a minute later at full health; their cuts kept
+    bleeding and their diseases kept running. So the heal is the whole body
+    here: up from down, every cut, bite, burn and break gone, a crooked heal
+    put right, every disease and a hangover ended, and the fire out. An agreed
+    loss (a hand, an eye, a scar) stays: it is a decision, not a wound.
+    Answers { ok, did: [what it cleared] } or { ok: false, why }. The caller
+    writes the bars after it, so a person stood up here is stood up whole.
+  */
+  function staffHeal(actorId) {
+    var rec = read(actorId);
+    var did = [];
+    if (rec.down || rec.wake) { did.push('the down'); }
+    if (rec.wounds.length) { did.push('the wounds'); }
+    if (rec.crooked.arm || rec.crooked.leg) { did.push('the crooked bone'); }
+    if (rec.ills.length) { did.push('the sickness'); }
+    var wasDown = !!rec.down;
+    if (did.length) {
+      rec.down = null; rec.wake = false;
+      rec.wounds = []; rec.crooked = {}; rec.ills = [];
+      if (!write(actorId, rec)) { return { ok: false, why: 'The wound record could not be written.' }; }
+    }
+    delete fires[actorId];
+    var needs = g.__thornswoodNeeds;
+    try { if (needs && needs.clearBurning) { needs.clearBurning(actorId); } } catch (e) { hlog('heal: the fire threw:', e); }
+    try { if (needs && needs.soberUp && needs.soberUp(actorId)) { did.push('the hangover'); } }
+    catch (e) { hlog('heal: the hangover threw:', e); }
+    if (wasDown) { showDown(actorId, false); closeTreat(actorId); }
+    if (did.length) {
+      redraw(actorId);
+      hlog(actorId.toString(16), 'healed by staff:', did.join(', '));
+    }
+    return { ok: true, did: did };
   }
 
   /*
@@ -61720,9 +61904,20 @@ module.exports = {
   };
   // The panel's rows, in order, and what each is called.
   var TREAT_ROWS = [
+    ['up', 'Help them up'], ['giveup', 'Give up'],
     ['cloth', 'Torn cloth'], ['bandage', 'Bandage'], ['splint', 'Splint'],
     ['poultice', 'Poultice'], ['remedy', 'Physicker\'s remedy'], ['set', 'Set the bone']
   ];
+  /*
+    The two rows only somebody down has (#7705): Help them up on somebody
+    else, Give up on yourself. Anywhere else they are left off the panel
+    rather than shown refused.
+  */
+  function rowFits(what, rec, self) {
+    if (what === 'up') { return !!rec.down && !self; }
+    if (what === 'giveup') { return !!rec.down && self; }
+    return true;
+  }
   // About 4 metres. The look prompt offers only somebody under the
   // crosshair, and the server measures again when the line arrives.
   var TREAT_REACH = 300;
@@ -61821,6 +62016,34 @@ module.exports = {
     var self = doerId === targetId;
     var your = self ? 'your' : (nameOf(targetId) + '\'s');
     var by = self ? '' : nameOf(doerId);
+    /*
+      HELP THEM UP, with nothing in hand (#7705). injury.md: "Up, still
+      hurt, if someone stabilizes you". On main on 28 and 29 Nov eight people
+      went down and none got up, because every way up took a bandage, a
+      healing spell from somebody else or a potion. A hand up from anybody
+      near stands them at a quarter; their open wounds still bleed, which a
+      bandage or a healing spell stops.
+    */
+    if (what === 'up') {
+      if (self) { return { why: 'You cannot get yourself back up. Somebody near you has to.' }; }
+      if (!rec.down) { return { why: 'They are not down.' }; }
+      return { item: '', apply: function () {
+        rec.down = null;
+        return { line: 'You help ' + nameOf(targetId) + ' back to their feet.',
+                 them: by + ' helps you back to your feet.', up: true };
+      } };
+    }
+    /*
+      GIVE UP, on yourself (#7705): the death goes through now, the same wake
+      the clock gives (death.md: silence is the temple, with no new loss).
+    */
+    if (what === 'giveup') {
+      if (!self) { return { why: 'Only they can give up.' }; }
+      if (!rec.down) { return { why: 'You are not down.' }; }
+      return { item: '', apply: function () {
+        return { line: 'You give up, and wake at the temple.', them: '', giveUp: true };
+      } };
+    }
     if (what === 'cloth') {
       var bleeding = rec.wounds.filter(function (w) { return cutOrBite(w) && w.bleed; });
       if (!bleeding.length) { return { why: 'Nothing is bleeding.' }; }
@@ -61959,9 +62182,12 @@ module.exports = {
     var said = p.apply();
     write(targetId, rec);
     redraw(targetId);
-    if (said.up) { rise(targetId, 'a bandage from ' + doerId.toString(16)); }
     hlog(doerId.toString(16), 'tended', targetId.toString(16) + ':', what);
-    return { ok: true, line: said.line, them: self ? '' : said.them };
+    if (said.up) { rise(targetId, (what === 'up' ? 'a hand up from ' : 'a bandage from ') + doerId.toString(16)); }
+    if (said.giveUp && !wake(targetId, 'gave up')) {
+      return { ok: false, line: 'The server could not let that through. You are still down.' };
+    }
+    return { ok: true, line: said.line, them: self ? '' : said.them, gaveUp: !!said.giveUp };
   }
 
   /* What the panel shows: the wounds, and each treatment with whether it can be done and why not. */
@@ -61973,12 +62199,15 @@ module.exports = {
     var rows = [];
     for (var i = 0; i < TREAT_ROWS.length; i++) {
       var what = TREAT_ROWS[i][0];
+      if (!rowFits(what, rec, self)) { continue; }
       var p = dead ? { why: 'It is too late for that.' } : plan(doerId, targetId, rec, what, now);
       rows.push({ id: what, name: TREAT_ROWS[i][1], can: !p.why, why: p.why || '',
                   count: has(TREAT, what) ? carried(doerId, what) : -1 });
     }
+    // How long until the wake, for the page to count down (#7705).
+    var down = (rec.down && !dead) ? { left: Math.max(0, rec.down.until - now) } : null;
     return { open: true, who: self ? '' : nameOf(targetId), target: self ? 'me' : targetId.toString(16),
-             lines: lines(rec, now), rows: rows, note: String(note || '') };
+             lines: lines(rec, now), rows: rows, note: String(note || ''), down: down };
   }
 
   var treatShownAt = 0;
@@ -61990,6 +62219,8 @@ module.exports = {
       hlog('could not send the treatment panel to', actorId.toString(16) + ':', e);
     }
   }
+  /* Their own panel shut, when the down it was opened for is over (#7705). */
+  function closeTreat(actorId) { showTreat(actorId, { open: false, close: true }); }
 
   /*
     WHAT THE INVENTORY KEY, THE LOOK PROMPT AND THE PANEL SEND, as the words
@@ -62017,6 +62248,8 @@ module.exports = {
       var r = treat(actorId, target, what);
       note = r.line;
       if (r.ok && r.them) { tell(target, r.them); }
+      // The wake has shut their panel (died, above).
+      if (r.gaveUp) { return note; }
     }
     showTreat(actorId, viewFor(actorId, target, note));
     return note;
@@ -62177,14 +62410,33 @@ module.exports = {
 
   /*
     DOWN, ON THEIR OWN MACHINE (#4607). Once a change of the record: down
-    names fighting held for this reason, turns fighting off (in Skyrim that
-    is attacking and casting both), puts the weapon away and plays the
-    bleedout pose; up takes the reason off, gives fighting back only when no
-    other reason still holds it (the cuffs name theirs the same way), and
-    ends the pose. After that only the cell is read, so the pose a load
-    screen throws away is played once more. Talking and the menus stay
-    theirs. Only the server's record stands them up: the script never ends
-    the pose on its own.
+    names each control it holds for this reason, turns them off, puts the
+    weapon away, drops them into a crouch and plays the bleedout pose; up
+    takes the reason off, gives each control back only when no other reason
+    still holds it (the cuffs name fighting the same way), lets the crouch
+    and the jump go, and ends the pose. Only the server's record stands them
+    up: the script never ends the down on its own.
+
+    CRAWL, NOT STAND (#7705). Patrick, 30 Nov: "you should be able to crawl
+    just not get up, run, jump, use a weapon, magic, etc". The pose is only
+    an animation event, not Skyrim's own bleedout, and only fighting was
+    held, so a movement key stood the body up out of it and it ran: down,
+    up and running, unable to attack, and the pose played again at the next
+    cell. Now walking stays theirs, and everything that would stand them up
+    or let them run is held:
+
+      fighting   attacking and casting both, in Skyrim;
+      sneaking   the sneak key, so the crouch they are put in cannot be left;
+      activate   pressing doors, chests and the rest;
+      sprint     the gate bSprintOK held shut, the way a broken leg shuts it;
+      jump       the jump's height held at nothing (fJumpHeightMin), and the
+                 game's own value put back when they are up.
+
+    The crawl's pace is the server's: forNeeds adds DOWN.crawl to SpeedMult
+    while the record says down. Skyrim has no crawling animation, so the
+    body moves as a slow crouch; the animation of a crawl is #7712. The
+    flags are disablePlayerControls' own order: movement, fighting, camera,
+    looking, sneaking, menus, activate, journal.
   */
   function downScript() {
     return [
@@ -62199,15 +62451,20 @@ module.exports = {
       '      sp.printConsole("[thornswood] down: could not " + what + ": " + e);',
       '    }',
       '  }',
-      '  function reasons() {',
+      '  var HELD = ["fighting", "sneaking", "activate"];',
+      '  function reasons(c) {',
       '    var held = sp.storage.thornswoodControlsHeld || {};',
-      '    return String(held.fighting || "").split(",").filter(function (r) { return !!r; });',
+      '    return String(held[c] || "").split(",").filter(function (r) { return !!r; });',
       '  }',
-      '  function name(list) {',
+      '  function name(c, list) {',
       '    var held = sp.storage.thornswoodControlsHeld || {};',
-      '    if (list.length) { held.fighting = list.join(","); } else { delete held.fighting; }',
+      '    if (list.length) { held[c] = list.join(","); } else { delete held[c]; }',
       '    sp.storage.thornswoodControlsHeld = held;',
       '  }',
+      '  function flags(free) {',
+      '    return [false, !!free.fighting, false, false, !!free.sneaking, false, !!free.activate, false, 0];',
+      '  }',
+      '  function crouch() { if (!pc.isSneaking()) { pc.startSneaking(); } }',
       '  var down = !!(v && v.down);',
       '  var pc = sp.Game.getPlayer();',
       '  if (!pc) { return; }',
@@ -62220,22 +62477,28 @@ module.exports = {
       '    st.thornswoodDown = down;',
       '    st.thornswoodDownWhere = where;',
       '    if (down) {',
-      '      step("name fighting held", function () { var r = reasons(); if (r.indexOf("down") < 0) { r.push("down"); } name(r); });',
-      '      step("turn fighting off", function () { sp.Game.disablePlayerControls(false, true, false, false, false, false, false, false, 0); });',
+      '      step("name the controls held", function () { HELD.forEach(function (c) { var r = reasons(c); if (r.indexOf("down") < 0) { r.push("down"); } name(c, r); }); });',
       '      step("put the weapon away", function () { if (pc.isWeaponDrawn()) { pc.sheatheWeapon(); } });',
+      '      step("crouch", crouch);',
+      '      step("turn the controls off", function () { var all = {}; HELD.forEach(function (c) { all[c] = true; }); var f = flags(all); sp.Game.disablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); });',
+      '      step("hold the jump", function () { if (typeof sp.storage.thornswoodJumpHeight !== "number") { sp.storage.thornswoodJumpHeight = sp.Game.getGameSettingFloat("fJumpHeightMin"); } sp.Game.setGameSettingFloat("fJumpHeightMin", 0); });',
       '      step("go down", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStart"); });',
       '      return;',
       '    }',
       '    if (!was) { return; }',
-      '    var left = [];',
-      '    step("stop naming fighting held", function () { left = reasons().filter(function (r) { return r !== "down"; }); name(left); });',
-      '    step("give fighting back", function () { if (!left.length) { sp.Game.enablePlayerControls(false, true, false, false, false, false, false, false, 0); } });',
+      '    var free = {};',
+      '    step("stop naming the controls held", function () { HELD.forEach(function (c) { var left = reasons(c).filter(function (r) { return r !== "down"; }); name(c, left); free[c] = !left.length; }); });',
+      '    step("give the controls back", function () { if (free.fighting || free.sneaking || free.activate) { var f = flags(free); sp.Game.enablePlayerControls(f[0], f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8]); } });',
+      '    step("give the jump back", function () { if (typeof sp.storage.thornswoodJumpHeight === "number") { sp.Game.setGameSettingFloat("fJumpHeightMin", sp.storage.thornswoodJumpHeight); delete sp.storage.thornswoodJumpHeight; } });',
       '    step("get up", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStop"); });',
+      '    step("stand", function () { if (pc.isSneaking()) { sp.Debug.sendAnimationEvent(pc, "SneakStop"); } });',
       '    return;',
       '  }',
-      '  if (!down || !where || st.thornswoodDownWhere === where) { return; }',
+      '  if (!down) { return; }',
+      '  step("hold the sprint", function () { if (pc.getAnimationVariableBool("bSprintOK")) { pc.setAnimationVariableBool("bSprintOK", false); } if (pc.isSprinting()) { sp.Debug.sendAnimationEvent(pc, "SprintStop"); } });',
+      '  if (!where || st.thornswoodDownWhere === where) { return; }',
       '  st.thornswoodDownWhere = where;',
-      '  step("go down after a load", function () { sp.Debug.sendAnimationEvent(pc, "BleedoutStart"); });',
+      '  step("crouch after a load", crouch);',
       '})();'
     ].join('\n');
   }
@@ -62371,7 +62634,7 @@ module.exports = {
     clearFireExposure: clearFireExposure,
     healed: healed, cast: cast, hit: hit, swallowed: swallowed, rite: rite,
     exposed: exposed, craftRefusal: craftRefusal, died: died, scarOf: scarOf, staff: staff,
-    DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake,
+    DOWN: DOWN, DOWN_PROPERTY: DOWN_PROPERTY, goDown: goDown, standUp: standUp, wake: wake, staffHeal: staffHeal,
     healsHealth: healsHealth, downScript: downScript,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,
@@ -68760,6 +69023,11 @@ module.exports = {
 })();
 // ==== end thornswood take back ====
 // Restore vitals for a self-only playtest or an admin's named target (#6733).
+// The heal is the whole body (#7705): it stands somebody down back up and
+// clears their wounds, their diseases and a hangover through the injury
+// block's staffHeal, before the bars are filled. Before that it filled the
+// bars alone, and somebody down stayed down until the clock let their death
+// through at full health. An agreed loss (a hand, an eye, a scar) stays.
 (function () {
   'use strict';
   var g = globalThis;
@@ -68790,8 +69058,24 @@ module.exports = {
     })) {
       staff.tell(pid, 'The server could not read those vitals. Nothing was requested.'); return true;
     }
+    var hurt = g.__thornswoodHurt;
+    var body = { ok: true, did: [] };
+    if (hurt && hurt.staffHeal) {
+      try { body = hurt.staffHeal(target.actorId); }
+      catch (eBody) { body = { ok: false, why: String(eBody) }; }
+    }
+    if (!body.ok) {
+      log('heal: could not clear the wounds of ' + target.actorId.toString(16) + ': ' + body.why);
+      staff.tell(pid, 'Healing could not clear the wounds. The server recorded why; nothing else was changed.');
+      return true;
+    }
+    var cleared = body.did.length ? ' and cleared ' + body.did.join(', ') : '';
     if (current.health === 1 && current.magicka === 1 && current.stamina === 1) {
-      staff.tell(pid, target.name + ' already has full health, magicka and stamina.'); return true;
+      if (!cleared) { staff.tell(pid, target.name + ' already has full health, magicka and stamina, and nothing to heal.'); return true; }
+      staff.record('heal', pid, staff.nameOf(actorId), target.pid, target.name, 'cleared ' + body.did.join(', '), 0);
+      staff.tell(pid, 'Healed ' + target.name + ': cleared ' + body.did.join(', ') + '.');
+      if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
+      return true;
     }
     try {
       mp.set(target.actorId, 'percentages', { health: 1, magicka: 1, stamina: 1 });
@@ -68807,17 +69091,17 @@ module.exports = {
       return true;
     }
     var byName = staff.nameOf(actorId);
-    staff.record('heal', pid, byName, target.pid, target.name, 'restored health, magicka and stamina', 0);
-    staff.tell(pid, 'Restored health, magicka and stamina for ' + target.name + '.');
-    if (target.pid !== pid) { staff.tell(target.pid, 'An admin restored your health, magicka and stamina.'); }
+    staff.record('heal', pid, byName, target.pid, target.name, 'restored health, magicka and stamina' + cleared, 0);
+    staff.tell(pid, 'Restored health, magicka and stamina for ' + target.name + cleared + '.');
+    if (target.pid !== pid) { staff.tell(target.pid, 'An admin healed you.'); }
     return true;
   }
   g.__thornswoodHeal = { command: command };
   g.__thornswoodCommandTools.register('heal', {
     command: command,
     help: [
-      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Restore your health, magicka and stamina for testing.' },
-      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Restore another character\'s vitals without undoing death or permanent decisions.' }
+      { word: '/heal', role: 'playtester', syntax: '/heal', text: 'Restore your health, magicka and stamina, stand you up if you are down, and clear your wounds and diseases, for testing.' },
+      { word: '/heal', role: 'admin', syntax: '/heal for <person>', text: 'Heal another character: their vitals, the down, their wounds and diseases, without undoing death or an agreed loss.' }
     ]
   });
 })();

@@ -1493,6 +1493,22 @@ foreach ($scan in @(1,23,36)) {
   yes('  and where the character stands is tried too when it is within reach',
       /\.concat\(kind\.reach && Math\.hypot\(bx - px, by - py\) <= 2 \* \(kind\.reach \+ 45\) \? \[\{ side: 'where it stood', x: px, y: py \}\] : \[\]\)\.sort\(/.test(PLUGIN));
 }
+// A seat named by its placed reference is that one, whatever its name: the
+// Windhelm throne is no chair, bench or stool (#7468).
+{
+  yes('a seat face step with a ref stands before that reference and looks at no other seat',
+      /if \(what === 'seat' && faceRef\) \{/.test(PLUGIN) && /'seat ' \+ faceRef \+ ' is not loaded in the character\\'s cell'/.test(PLUGIN) &&
+      /\(what === 'seat' && faceRef \? \[\] : kind\.types \|\| \[\]\)\.forEach/.test(PLUGIN));
+  const throne = JSON.parse(read(path.join('tests', 'real-client', 'throne-camera.json')));
+  const ts = throne.steps;
+  const at = ts.findIndex(function (x) { return x.do === 'face' && x.what === 'seat' && x.ref === '94124:Skyrim.esm'; });
+  const traced = ts.filter(function (x) { return x.cameraTrace === true; });
+  yes('throne-camera.json sits on the Windhelm throne, traces the camera, presses the view key and stands, then the same on a chair',
+      at > 0 && ts[at + 2].do === 'key' && ts[at + 2].code === 18 && ts[at + 3].for === 'furniture' && ts[at + 3].enter === true &&
+      traced.length === 4 && ts.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
+      ts.filter(function (x) { return x.for === 'furniture' && x.enter === false; }).length === 2 &&
+      ts.some(function (x, i) { return i > at && x.do === 'face' && x.what === 'seat' && !x.ref; }) && ts[ts.length - 1].do === 'end');
+}
 // The second spell of mining needs a seam the first did not empty: a face
 // step with "other" passes over every reference a face step stood before.
 {

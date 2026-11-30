@@ -408,7 +408,7 @@ section(function () {
   // The roster asks nameFor, which is peerName for a name its reader knows
   // and Stranger otherwise (#7476).
   yes('voice: the room\'s chat, the roster and the chat log all use it',
-      /name: peerName\(me\),\s*text: text,/.test(code) && /name: nameFor\(forPeer, p\), mode:/.test(code) &&
+      /name: peerName\(me\),\s*text: said,/.test(code) && /name: nameFor\(forPeer, p\), mode:/.test(code) &&
       /function nameFor\([^)]*\) \{\s*const name = peerName\(speaker\);/.test(code) && /name: peerName\(me\),\s*proven:/.test(code));
   const feed = src.slice(src.indexOf('// ==== thornswood voice feed'), src.indexOf('// ==== end thornswood voice feed'));
   yes('feed: the gamemode sends the switch with the positions, every tick, with nobody in the world too',
