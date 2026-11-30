@@ -218,9 +218,10 @@ to play from the Thornswood launcher instead), the same sentence as
 `{ end }` on their line so their game closes its own connection and goes back
 to the character choice with it, and the kick five seconds later, the join
 pass refusal's wait, for a game that does not close itself. Somebody off the
-list because they are banned or their character is dead for good (the `bans`
-and `pk` in the same `allowed.json`) is left to the staff block's ban sweep,
-which ends the session with the ban and its reason.
+list because they are banned (the `bans` in the same `allowed.json`) is left
+to the staff block's ban sweep, which ends the session with the ban and its
+reason. A character dead for good (`pk`) stays on the list and is kept in the
+Soul Cairn by the Soul Cairn block (`soul-cairn.ts`, #7475).
 
 ## Professions, benches and BENCH_ACCESS
 

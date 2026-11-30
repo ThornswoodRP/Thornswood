@@ -5259,7 +5259,11 @@ function chargenTick() {
             pos: mp.get(actorId, 'pos'),
             cameIn: cameInOf(actorId),
           };
-          const back = resolveArrival(where);
+          // The dead for good wake in the Soul Cairn (#7475).
+          const cairn = globalThis.__thornswoodSoulCairn;
+          let pidBack = 0;
+          try { pidBack = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pidBack = 0; }
+          const back = (cairn && cairn.holds(pidBack)) ? cairn.wake() : resolveArrival(where);
           if (back) {
             mp.set(actorId, 'spawnPoint', {
               cellOrWorldDesc: back.desc, pos: back.pos, rot: back.rot,
@@ -6379,7 +6383,9 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
     pos: mp.get(actorId, 'pos'),
     cameIn: cameInOf(actorId),
   };
-  const arrival = resolveArrival(site);
+  // The dead for good wake in the Soul Cairn, wherever they fell (#7475).
+  const cairn = globalThis.__thornswoodSoulCairn;
+  const arrival = (cairn && cairn.holds(pid)) ? cairn.wake() : resolveArrival(site);
   if (!arrival) {
     log('onDeath', actorId, 'no arrival resolved for', site.desc, '- leaving default spawn point');
     return;
@@ -13578,16 +13584,12 @@ log('gamemode loaded:',
           }
         }
       }
-      // Banned (#412) or dead for good (#1010): the site leaves these off
-      // the list and sends them in the same answer, and the staff block ends
-      // the session saying which and why. Profile -> until (0: no end).
+      // Banned (#412): the site leaves these off the list and sends them in
+      // the same answer, and the staff block ends the session saying why.
+      // Profile -> until (0: no end). Dead for good (#1010) is not barred:
+      // the site keeps them on the list and the Soul Cairn block puts them
+      // in the Soul Cairn (#7475).
       var barred = {};
-      if (Array.isArray(doc.pk)) {
-        for (var bk = 0; bk < doc.pk.length; bk++) {
-          var kn = Number(doc.pk[bk]);
-          if (kn) barred[kn] = 0;
-        }
-      }
       if (Array.isArray(doc.bans)) {
         for (var bb = 0; bb < doc.bans.length; bb++) {
           var ban = doc.bans[bb] || {};
@@ -13887,10 +13889,10 @@ log('gamemode loaded:',
 
     The dev server's list is its staff only (/dev/api/allowed), so applying
     is not what somebody turned away there needs to do. And somebody off the
-    list because they are banned or their character is dead for good is left
-    to the staff block, which ends the session with that and its reason: the
-    door ticks every two seconds and the ban sweep every ten, so the door
-    would end it first and tell a banned person to apply.
+    list because they are banned is left to the staff block, which ends the
+    session with that and its reason: the door ticks every two seconds and
+    the ban sweep every ten, so the door would end it first and tell a banned
+    person to apply.
   */
   var TURN_AWAY_MS = 5000;
   var TURNED_AWAY = serverKind === 'dev'
@@ -13980,7 +13982,7 @@ log('gamemode loaded:',
 
       var bar = pid ? conf.barred[pid] : undefined;
       if (bar !== undefined && (!bar || bar > now)) {
-        note('profile ' + pid + ' is banned or dead for good, so the staff block ends the session and says why');
+        note('profile ' + pid + ' is banned, so the staff block ends the session and says why');
         continue;
       }
       turnAway(pid, actorId);
@@ -14325,8 +14327,8 @@ log('gamemode loaded:',
               // The request's start, never its response time, is the proof
               // used when handing local game bans back to the site.
               bansRequestedAt: takeBans ? new Date(requestedAt).toISOString() : previousBansRequestedAt,
-              // Characters staff have killed for good (#1010). The staff
-              // block ends one quietly if it is in the world.
+              // Characters staff have killed for good (#1010). The Soul
+              // Cairn block keeps one in the Soul Cairn (#7475).
               pk: Array.isArray(doc.pk) ? doc.pk : [],
               at: new Date().toISOString(),
               note: 'Written by the gamemode from the site. Set enforce true to turn the door on.'
@@ -48239,6 +48241,13 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       }
     }
     out.hall = { desc: HALL.desc, pos: HALL.pos, rot: HALL.rot, town: 'the creation hall' };
+    // Where the dead for good arrive (#7475), so staff can go there and bring
+    // the living in for a scene.
+    var cairn = g.__thornswoodSoulCairn;
+    if (cairn && cairn.ARRIVAL) {
+      out['soul cairn'] = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice(),
+                            town: 'the Soul Cairn' };
+    }
     /*
       EVERY CARRIAGE AND FERRY STOP, BY ITS NAME (#7172). "/tp Mixwater Mill"
       found nothing: a village is no building, so BUILDING_NAME has no row for
@@ -49837,6 +49846,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         toProfile(profileId, 'Staff have you frozen in place, so you cannot teleport yourself. Ask another staff member to move or release you.');
         return;
       }
+      // The dead for good stay in the Soul Cairn (#7475).
+      var cairnTp = globalThis.__thornswoodSoulCairn;
+      var deadTp = cairnTp && cairnTp.refuseMove ? cairnTp.refuseMove(profileId, where.desc) : '';
+      if (deadTp) { toProfile(profileId, deadTp); return; }
       try {
         mp.set(actorId, 'locationalData', {
           cellOrWorldDesc: where.desc, pos: where.pos, rot: where.rot
@@ -66668,7 +66681,16 @@ module.exports = {
     }
     var back = backSpot(actorId, here);
     var dest, how, templeName = '';
-    if (back) {
+    // The dead for good stay in the Soul Cairn (#7475): back a few steps only
+    // when those steps are in it, else where the dead arrive.
+    var cairn = g.__thornswoodSoulCairn;
+    var bound = !!(cairn && cairn.holds(pid));
+    if (bound && back && !cairn.inIt(back.desc)) { back = null; }
+    if (bound && !back) {
+      dest = { desc: cairn.ARRIVAL.desc, pos: cairn.ARRIVAL.pos.slice(), rot: cairn.ARRIVAL.rot.slice() };
+      how = 'soul cairn';
+      templeName = 'where the dead arrive in the Soul Cairn';
+    } else if (back) {
       dest = { desc: back.desc, pos: back.pos.slice(), rot: (back.rot || [0, 0, 0]).slice() };
       how = 'trail';
     } else {
@@ -66910,7 +66932,7 @@ module.exports = {
     { role: 'staff', syntax: '/warn <person> <why>, /kick <person> [why]', text: 'Warn someone or end their session.' },
     { role: 'staff', syntax: '/ban <person> <length> <why>, /banaccount <person> <length> <why>', text: 'Ban one character or their account.' },
     { role: 'staff', syntax: '/unban <person>, /unbanaccount <person>, /note <person> <text>', text: 'Lift a ban or keep a staff note.' },
-    { role: 'staff', syntax: '/pk <person> <why>', text: 'Record a permanent character death.' },
+    { role: 'staff', syntax: '/pk <person> <why>', text: 'Kill a character for good; its owner plays it only in the Soul Cairn.' },
     { role: 'staff', syntax: '/hurt <person> [what], /despawn', text: 'Inspect or set a scene injury, or remove a spawned creature.' },
     { role: 'admin', syntax: '/unpk <person or character> <why>', text: 'Undo a permanent death made by mistake.' },
     { role: 'admin', syntax: '/embassy, /remnant', text: 'Read and manage the corresponding rolls.' }
@@ -67057,7 +67079,8 @@ module.exports = {
     /banaccount <person> <how long> <why> the whole Discord account: every character
                                           on it, and any new one
     /unbanaccount <person>                lifts the ban on the account
-    /pk <person> <why>                    the character dies for good (#1010)
+    /pk <person> <why>                    the character dies for good (#1010) and is
+                                          played on only in the Soul Cairn (#7475)
     /unpk <person or character> <why>     an admin undoes a PK made by mistake
     /note <person> <text>                 kept against them, for staff to read
     /hurt <person> [what]                 a wound, a disease or an agreed loss on
@@ -67066,10 +67089,13 @@ module.exports = {
                                           the injury and disease block says what)
 
   One character or the whole account, and PK, are Patrick's of 28 September
-  (#1010). A PK is not a ban: the character can never be played or picked
-  again, it is kept rather than deleted so staff can use it in events, the
-  account can make a new character, and it is quiet: only the staff member
-  and the person whose character it was are told, nobody else.
+  (#1010). A PK is not a ban: the character is kept rather than deleted, the
+  account can make a new character in the slot it freed, and it is quiet:
+  only the staff member and the person whose character it was are told,
+  nobody else. Since 30 Nov 2026 (#7475, Patrick: "We will use Soul Cairn as
+  the place for PKs") the dead one is no longer shut out: its owner plays it
+  in the Soul Cairn and nowhere else, which the Soul Cairn block (soul-cairn.ts)
+  keeps, so this block no longer ends a dead character's session.
 
   /unpk is Patrick's of 29 September: the admin role only, never the other
   staff roles, with a reason. The dead character is not in the world, so the
@@ -67526,6 +67552,10 @@ module.exports = {
   function moveStaffPerson(mover, movedPid, dest, caller) {
     var frozen, who;
     if (!currentRestraints()) { tell(caller, 'The staff module was reloaded. Use the current command again.'); return false; }
+    // The dead for good stay in the Soul Cairn (#7475); the living may be brought in.
+    var cairn = g.__thornswoodSoulCairn;
+    var dead = cairn && cairn.refuseMove ? cairn.refuseMove(movedPid, dest.desc) : '';
+    if (dead) { tell(caller, dead + ' No movement was requested.'); return false; }
     if (!restraintReady()) { tell(caller, 'Staff restraint authority is unavailable. No movement was requested.'); return false; }
     frozen = state.frozen[movedPid];
     if (frozen) {
@@ -67988,16 +68018,6 @@ module.exports = {
 
   /* A character killed for good (#1010): only the one playing it is told,
      and the session ends. Nothing is said to anybody else. */
-  function endPk(pid, actorId, now) {
-    if (state.ending[pid] && now - state.ending[pid] < 60000) { return; }
-    state.ending[pid] = now;
-    var told = 'This character has died for good and cannot be played again. Your session is ' +
-               'being ended. Press Play in the launcher to pick another character or make a new one.';
-    tell(pid, told);
-    log('staff: ending the session of profile ' + pid + ', whose character is dead for good');
-    endLater(pid, actorId, told);
-  }
-
   /* Another character of somebody frozen (#4640): the freeze holds the
      person where staff froze them, so only that character can be played. */
   function endFrozenKin(pid, actorId, now) {
@@ -68011,17 +68031,16 @@ module.exports = {
     endLater(pid, actorId, told);
   }
 
-  /* Anybody banned, dead for good, or on another character of somebody frozen
-     who is online, whoever did it and wherever. */
+  /* Anybody banned, or on another character of somebody frozen, who is
+     online, whoever did it and wherever. A character dead for good is not
+     ended: the Soul Cairn block puts it in the Soul Cairn (#7475). */
   function banSweep() {
     var now = Date.now();
     var bans = bansNow(now);
-    var dead = pkNow(now);
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var pid = profileOf(all[i]);
-      if (pid && dead[pid]) { endPk(pid, all[i], now); }
-      else if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
+      if (pid && bans[pid]) { endBanned(pid, all[i], bans[pid], now); }
       else if (pid && !state.frozen[pid] && coveringOf(state.frozen, pid).length) { endFrozenKin(pid, all[i], now); }
     }
   }
@@ -68093,8 +68112,8 @@ module.exports = {
       if (them.pid === pid) { tell(pid, 'That is you.'); return true; }
       var whyPk = rest.join(' ').trim();
       if (!whyPk) {
-        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good ' +
-                  'and can never be played again; it is kept for staff, and nobody else is told.');
+        tell(pid, 'Say why: /pk ' + them.name + ' died in the siege of Whiterun. The character dies for good: ' +
+                  'its owner can play it only in the Soul Cairn, and nobody else is told.');
         return true;
       }
       siteCall('pk', { profileId: them.pid, name: them.name, byProfileId: pid, byName: me, why: whyPk },
@@ -68102,11 +68121,10 @@ module.exports = {
           if (!ok) { tell(pid, 'The site did not take the PK, so nothing changed: ' + v + '.'); return; }
           state.pk[them.pid] = { at: Number(v.at) || Date.now() };
           if (v.was) { tell(pid, them.name + ' was already dead for good.'); return; }
-          tell(pid, them.name + ' is dead for good. The character is kept for staff and can never be played ' +
-                    'again; their account can make a new one. Nobody else was told.');
+          tell(pid, them.name + ' is dead for good. The character can be played only in the Soul Cairn, ' +
+                    'where it is taken now if it is in the world; their account can make a new one. Nobody else was told.');
           record('pk', pid, me, them.pid, them.name, whyPk, 0);
-          var a = them.actorId || actorFor(them.pid);
-          if (a) { endPk(them.pid, a, Date.now()); }
+          // The Soul Cairn block's next tick takes them there (#7475).
         });
       return true;
     }
@@ -68171,8 +68189,8 @@ module.exports = {
       delete state.pk[p];
       delete state.ending[p];
       state.unpk[p] = { at: Date.now() };
-      tell(pid, name + ' is no longer dead for good and can be played again from a free slot. ' +
-                'The PK stays on the record with your reason beside it.');
+      tell(pid, name + ' is no longer dead for good and can be played again from a free slot, ' +
+                'back where it was before the Soul Cairn. The PK stays on the record with your reason beside it.');
       record('unpk', pid, me, p, name, String(v.why || why), 0);
     });
     return true;
@@ -68458,6 +68476,226 @@ module.exports = {
 })();
 // ==== end thornswood staff ====
 
+// ---------------------------------------------------------------------------
+// THE SOUL CAIRN, WHERE THE DEAD FOR GOOD ARE (#7475).
+//
+// Patrick, 28 Nov 2026: "We will use Soul Cairn as the place for PKs". A
+// character staff kill for good with /pk (#1010) is no longer shut out of the
+// game. It keeps everything else a PK did: it holds no slot, so the account
+// makes a new character in the one it freed; it is quiet, so only the staff
+// member and its owner are told; the PK stays on the site's record; and an
+// admin's /unpk brings it back to the living. What changed is that its owner
+// can still play it, and only in the Soul Cairn: the menu offers it as "Go to
+// the Soul Cairn", the site gives it a join pass, and this block puts it
+// there and keeps it there.
+//
+// WHERE THE SOUL CAIRN IS, read out of the load order (game\data, Dawnguard):
+//   - the worldspaces DLC01SoulCairn (1408) and DLC01Boneyard (528d), in
+//     npc-population.json's worlds;
+//   - the four rooms whose only doors open onto them, in building-holds.json's
+//     refused list: the gates at 14700, 14704 and 2fe1 and Reaper's Lair
+//     (6429). Nothing else's doors open onto either worldspace, and no door
+//     from Tamriel reaches it (#7474, PR 7701, which also takes every NPC out
+//     of it); the game reaches it only by quest scripts the server does not
+//     run.
+//
+// WHERE A DEAD ONE ARRIVES: the spot Dawnguard places one of the souls that
+// wander the start of the Soul Cairn (ref 6346, location DLC01SoulCairnStart,
+// npc-population.json), the ground the realm opens onto. Not yet stood on in
+// the game; a Dev check by staff is the first.
+//
+// HOW IT KEEPS THEM THERE. Not by noticing somebody outside and moving them
+// back, but by what moves people:
+//   - joining, or being killed for good while online: the first time this
+//     session the tick sees a character dead for good, it is put at the
+//     arrival, once, with a line, and the place it was taken from is kept on
+//     the character (FROM_PROPERTY), which the server saves;
+//   - dying there: the death respawn and the dead-at-login respawn wake it at
+//     the arrival (event-handlers.ts, character-creation.ts);
+//   - /stuck: back a few steps when those steps are in the Soul Cairn, else
+//     the arrival (stuck.ts);
+//   - teleports: /tp to a place, /tpto, and staff moving it (/tp <person>,
+//     /bring, /goto) to anywhere outside it are refused (refuseMove), so staff
+//     bring the living in for a scene and the dead stay.
+//   A dead character the tick finds outside after its arrival was moved by
+//   something that does not ask refuseMove: the log says where it stood, once,
+//   and nothing moves it, so the cause is found and fixed there.
+//
+// AND BACK. A character with FROM_PROPERTY that is no longer dead (an admin's
+// /unpk) is put back where it was taken from, once, with a line, and the
+// property is cleared: at once when it is online, else when it next joins.
+// ---------------------------------------------------------------------------
+// ==== thornswood soul cairn ====
+(function () {
+  'use strict';
+  var g = globalThis;
+
+  var WORLDS = ['1408:Dawnguard.esm', '528d:Dawnguard.esm'];
+  var ROOMS = ['14700:Dawnguard.esm', '14704:Dawnguard.esm', '2fe1:Dawnguard.esm', '6429:Dawnguard.esm'];
+  var ARRIVAL = {
+    desc: '1408:Dawnguard.esm',
+    pos: [-16577.103515625, -12788.76953125, 713.5847778320312],
+    rot: [0, 0, 143.2394487827058]
+  };
+  var FROM_PROPERTY = 'thornswoodSoulCairnFrom';
+  var TICK_MS = 1000;
+
+  var ARRIVED = 'Your character has died for good, and the dead are bound to the Soul Cairn. ' +
+                'You can play this character here and nowhere else. ' +
+                'A new character can be made in the slot it freed, from the menu.';
+  var HERE = 'Your character is dead for good, and its soul is bound to the Soul Cairn.';
+  var BACK = 'An admin has undone your character\'s death. You are back where you were taken from.';
+  var REFUSED = 'That character is dead for good, and the dead stay in the Soul Cairn.';
+
+  try {
+    mp.makeProperty(FROM_PROPERTY, {
+      isVisibleByOwner: false, isVisibleByNeighbors: false,
+      updateOwner: '', updateNeighbor: ''
+    });
+  } catch (e) { /* already made by a previous load. harmless. */ }
+
+  function slog(text) { log('soul cairn: ' + text); }
+
+  /* Who has been placed this session, by actor, kept across a hot reload. */
+  var state = g.__thornswoodSoulCairnState || (g.__thornswoodSoulCairnState = { placed: {}, saidOutside: {} });
+
+  function lower(s) { return String(s || '').toLowerCase(); }
+  /* Whether a worldOrCellDesc is the Soul Cairn. */
+  function inIt(desc) {
+    var d = lower(desc);
+    return WORLDS.some(function (w) { return lower(w) === d; }) ||
+           ROOMS.some(function (r) { return lower(r) === d; });
+  }
+
+  /* Whether this profile's character is dead for good, by the staff block's
+     list: the door's and this server's own /pk. */
+  function holds(pid) {
+    var staff = g.__thornswoodStaff;
+    if (!(Number(pid) > 0) || !staff || typeof staff.pkNow !== 'function') { return false; }
+    try { return !!staff.pkNow(Date.now())[Number(pid)]; } catch (e) { return false; }
+  }
+
+  /* '' when this profile may be moved to desc, else the sentence that says why not. */
+  function refuseMove(pid, desc) {
+    if (!holds(pid) || inIt(desc)) { return ''; }
+    return REFUSED;
+  }
+
+  /* Where a dead one wakes, in the shape resolveArrival answers in. */
+  function wake() {
+    return { destination: 'soul cairn', slot: 'arrival', cell: ARRIVAL.desc, desc: ARRIVAL.desc,
+             pos: ARRIVAL.pos.slice(), rot: ARRIVAL.rot.slice(), hold: null, crimeFaction: null,
+             reason: 'dead-for-good', via: 'soul-cairn' };
+  }
+
+  function tell(pid, text) {
+    var t = g.__thornswoodToProfile;
+    if (t && pid) {
+      try { t(pid, text); } catch (e) { slog('a line could not reach profile ' + pid + ': ' + e); }
+    }
+  }
+  function vector(v) { return Array.isArray(v) && v.length === 3 && v.every(function (n) { return typeof n === 'number' && isFinite(n); }); }
+  function placeOf(actorId) {
+    try {
+      var desc = mp.get(actorId, 'worldOrCellDesc'), pos = mp.get(actorId, 'pos'), rot = mp.get(actorId, 'angle');
+      if (typeof desc !== 'string' || !desc || !vector(pos) || !vector(rot)) { return null; }
+      return { desc: desc, pos: pos.slice(), rot: rot.slice() };
+    } catch (e) { return null; }
+  }
+  function fromOf(actorId) {
+    try {
+      var f = mp.get(actorId, FROM_PROPERTY);
+      return (f && typeof f.desc === 'string' && f.desc && vector(f.pos) && vector(f.rot)) ? f : null;
+    } catch (e) { return null; }
+  }
+  function moveTo(actorId, where) {
+    mp.set(actorId, 'locationalData', { cellOrWorldDesc: where.desc, pos: where.pos, rot: where.rot });
+    var stuck = g.__thornswoodStuck;
+    if (stuck && stuck.resetTrail) { stuck.resetTrail(actorId); }
+  }
+
+  /* The first time this session a dead one is seen: to the arrival, once. */
+  function arrive(pid, actorId) {
+    state.placed[actorId] = pid;
+    var here = placeOf(actorId);
+    if (!here) {
+      slog('profile ' + pid + ' is dead for good, but the server cannot tell where they are, so nothing moved');
+      return;
+    }
+    if (inIt(here.desc)) {
+      tell(pid, HERE);
+      slog('profile ' + pid + ' is dead for good and already in the Soul Cairn (' + here.desc + ')');
+      return;
+    }
+    try {
+      // Where they were taken from, before the move, so an /unpk puts them back.
+      mp.set(actorId, FROM_PROPERTY, here);
+      moveTo(actorId, ARRIVAL);
+    } catch (e) {
+      slog('profile ' + pid + ' is dead for good and could not be taken to the Soul Cairn: ' + e);
+      return;
+    }
+    tell(pid, ARRIVED);
+    slog('profile ' + pid + ' is dead for good: taken from ' + here.desc + ' ' + here.pos.map(Math.round).join(',') +
+         ' to the Soul Cairn');
+  }
+
+  /* Back to the living (an admin's /unpk): where they were taken from, once. */
+  function leave(pid, actorId) {
+    var from = fromOf(actorId);
+    if (!from) { return; }
+    try {
+      mp.set(actorId, FROM_PROPERTY, null);
+      var here = placeOf(actorId);
+      if (here && inIt(here.desc)) { moveTo(actorId, from); }
+    } catch (e) {
+      slog('profile ' + pid + ' is no longer dead for good and could not be taken back: ' + e);
+      return;
+    }
+    tell(pid, BACK);
+    slog('profile ' + pid + ' is no longer dead for good: back to ' + from.desc + ' ' + from.pos.map(Math.round).join(','));
+  }
+
+  function tick() {
+    var all;
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    var here = {};
+    for (var i = 0; i < all.length; i++) {
+      var a = all[i];
+      here[a] = true;
+      var pid = 0;
+      try { pid = Number(mp.get(a, 'profileId')) || 0; } catch (e) { pid = 0; }
+      if (!(pid > 0)) { continue; }
+      // Somebody still making a character is not in the world yet.
+      var cc = g.__thornswoodChargen;
+      if (cc && typeof cc.inCreation === 'function' && cc.inCreation(a)) { continue; }
+      if (holds(pid)) {
+        if (state.placed[a] !== pid) { arrive(pid, a); continue; }
+        var now = placeOf(a);
+        if (now && !inIt(now.desc) && !state.saidOutside[a]) {
+          state.saidOutside[a] = true;
+          slog('profile ' + pid + ' is dead for good and stands outside the Soul Cairn at ' + now.desc + ' ' +
+               now.pos.map(Math.round).join(',') + ', moved there by something that does not ask refuseMove');
+        }
+      } else {
+        if (state.placed[a]) { delete state.placed[a]; delete state.saidOutside[a]; }
+        if (fromOf(a)) { leave(pid, a); }
+      }
+    }
+    for (var k in state.placed) { if (!here[k]) { delete state.placed[k]; } }
+    for (var k2 in state.saidOutside) { if (!here[k2]) { delete state.saidOutside[k2]; } }
+  }
+
+  if (g.__thornswoodSoulCairnTimer) { try { clearInterval(g.__thornswoodSoulCairnTimer); } catch (e) { } }
+  g.__thornswoodSoulCairnTimer = setInterval(guard('soulCairnTick', tick), TICK_MS);
+
+  g.__thornswoodSoulCairn = {
+    WORLDS: WORLDS, ROOMS: ROOMS, ARRIVAL: ARRIVAL, FROM_PROPERTY: FROM_PROPERTY, REFUSED: REFUSED,
+    inIt: inIt, holds: holds, refuseMove: refuseMove, wake: wake, tick: tick, state: state
+  };
+  slog('ready: the dead for good arrive at ' + ARRIVAL.desc + ' ' + ARRIVAL.pos.map(Math.round).join(','));
+})();
+// ==== end thornswood soul cairn ====
 // ==== thornswood equipment testing repair ====
 (function () {
   'use strict';
@@ -69978,6 +70216,9 @@ function createNpcMerchantPurses(api,data,storage) {
       }
       if(cuffs.cuffedBy(actor)){staff.tell(pid,'You are cuffed, so you cannot teleport yourself.');return true;}
       if(property.lockedJailHere(actor,pid)){staff.tell(pid,'A guard has a cell locked here, so you cannot teleport out of this jail.');return true;}
+      // The dead for good stay in the Soul Cairn (#7475).
+      var cairn=g.__thornswoodSoulCairn,dead=cairn&&cairn.refuseMove?cairn.refuseMove(pid,to.desc):'';
+      if(dead){staff.tell(pid,dead);return true;}
       mp.set(actor,'locationalData',{cellOrWorldDesc:to.desc,pos:to.pos,rot:to.rot});
       var confirmed=place(actor);
       if(confirmed.desc!==to.desc||confirmed.pos.some(function(n,i){return n!==to.pos[i];})){
