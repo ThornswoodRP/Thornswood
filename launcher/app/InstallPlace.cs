@@ -407,6 +407,18 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Install is on only with every box ticked and Steam's copy of
+        /// Skyrim found (#4704). The boxes alone used to turn it on, so with
+        /// no Steam copy the window wrote its record of the answers and
+        /// started, and the install stopped at its first real step, "not found
+        /// in any Steam library", with nothing said about other stores.
+        /// </summary>
+        public static bool CanInstall(string skyrimPath, bool allTicked)
+        {
+            return allTicked && !string.IsNullOrEmpty(skyrimPath);
+        }
+
+        /// <summary>
         /// The line under the drive buttons: where Skyrim is against where
         /// this is about to install, and whether that is the warning colour.
         /// A different drive is said in full, because it is the one choice
@@ -416,11 +428,14 @@ namespace Thornswood
         {
             if (sky.Length == 0)
             {
+                // Install stays off while this is said (CanInstall, #4704).
+                // Only Steam's copy can be built into Thornswood's folder and
+                // downgraded to the server's build, so a copy from another
+                // store is said not to work, here, before anything is written.
                 colour = "Warn";
-                return "Steam's copy of Skyrim Special Edition was not found on this PC, so this cannot " +
-                       "say which drive it is on. Thornswood has to go on the same drive as Skyrim, " +
-                       "because it builds its game folder out of your Steam copy with hard links and a " +
-                       "link cannot cross a drive.";
+                return "Thornswood needs Skyrim Special Edition from Steam on this PC, and Steam's copy was not found. " +
+                       "Copies from GOG, the Microsoft Store, Game Pass or Epic do not work. " +
+                       "Install Skyrim Special Edition in Steam, then open Thornswood again.";
             }
             // A path with no drive root to read is not a drive to warn about,
             // but Skyrim's is still worth naming.
