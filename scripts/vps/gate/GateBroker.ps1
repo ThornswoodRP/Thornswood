@@ -434,6 +434,10 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
 if ($Lane -eq 'accept') {
     Log 'BROKER takes callers in turn'
     $next = $null
+    # The caller taken and not yet in line: if this lane ends before it is,
+    # the catch below tells it so, rather than leaving it on a pipe nobody
+    # answers (#7922).
+    $came = $null
     try {
         $next = New-GatePipe $PipeName 255 $true
         while (-not $Shared.Stop) {
@@ -441,6 +445,7 @@ if ($Lane -eq 'accept') {
             while (-not $wait.Wait(1000)) { if ($Shared.Stop) { break } }
             if (-not $wait.IsCompleted) { break }
             $came = $next
+            $next = $null
             $next = New-GatePipe $PipeName 255 $false
             # Callers taken before this one and not yet answered: the one
             # that runs, if one does, and those in line.
@@ -455,10 +460,34 @@ if ($Lane -eq 'accept') {
                     $w.NewLine = "`n"
                     $w.WriteLine($said)
                     $w.Flush()
-                } catch { [void](Step-Owed -1); Log 'GONE a caller went away as it came; nothing was run for it'; $came.Dispose(); continue }
+                } catch { [void](Step-Owed -1); Log 'GONE a caller went away as it came; nothing was run for it'; $came.Dispose(); $came = $null; continue }
             }
             $Shared.Line.Add([pscustomobject]@{ Pipe = $came; Waited = $busy })
+            $came = $null
         }
+    }
+    catch {
+        # The lane ends here, so gate.log says why now, not only when the
+        # change lane next looks between turns (a verb holding it hid this),
+        # and the caller it had taken is told nothing ran. The error goes on,
+        # so the change lane still ends the broker and its task starts it.
+        $ended = $_
+        $why = $ended.Exception.Message
+        Log ('ERROR the lane that takes callers ended: ' + $why)
+        if ($came) {
+            try {
+                $w = New-Object IO.StreamWriter($came, $Utf8, 4096, $true)
+                $w.NewLine = "`n"
+                $w.WriteLine('@REFUSED the gate''s lane that takes callers ended as this verb came: ' + $why + '. Nothing was run; ask again once the gate has started again.')
+                $w.WriteLine('@END 65')
+                $w.Flush()
+                Log 'REFUSED the caller it had taken: the lane ended before it was in line, and nothing was run for it'
+                $came.WaitForPipeDrain()
+            } catch { Log ('REFUSED the caller it had taken, which may not have read why: ' + $_.Exception.Message) }
+            $came.Dispose()
+            $came = $null
+        }
+        throw $ended
     }
     finally { if ($next) { $next.Dispose() } }
     Log 'BROKER takes no more callers'
