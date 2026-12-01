@@ -605,7 +605,8 @@ function python(args) {
   const py = require('./bot-python').find();
   if (!py.cmd) { return { missing: py.why }; }
   return spawnSync(py.cmd, py.args.concat(args), { encoding: 'utf8', cwd: path.join(ROOT, 'bot'),
-    env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONIOENCODING: 'utf-8' }) });
+    env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONIOENCODING: 'utf-8',
+                                          THORNSWOOD_BOT_DATA: require('./bot-python').dataFolder() }) });
 }
 
 (async () => {
