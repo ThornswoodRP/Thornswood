@@ -18,7 +18,11 @@
     3. only launcher.log there: only it is named;
     4. both written: both are named.
   Then it proves itself: it builds InstallLog.cs again with Open writing
-  over the last run's log, as the install did, and holds that 1 fails.
+  over the last run's log, as the install did, and holds that 1 fails, by
+  its FAIL lines with every check run, never by a throw. Each build's errors
+  are read with what it prints (#7905): a throw from the copy used to reach
+  the job log after this harness's "0 failed", so a job that another
+  harness failed read as though this one had.
 
   Writes only under its own temp folder. No setup is run.
 #>
@@ -99,7 +103,9 @@ namespace Thornswood
             Yes("after two runs setup-log.txt is the second run's", File.Exists(now) && File.ReadAllText(now).Trim() == "the run after it");
             Yes("and the first run's is kept beside it, whole", File.Exists(before) && File.ReadAllText(before).Trim() == "the run that stopped");
             Run(profile, "a third run");
-            Yes("a third run keeps the second's, the one just before it", File.ReadAllText(before).Trim() == "the run after it" && File.ReadAllText(now).Trim() == "a third run");
+            // Read only what is there: the copy built below without the move
+            // has no setup-log-previous.txt, and must say FAIL, not throw.
+            Yes("a third run keeps the second's, the one just before it", File.Exists(before) && File.ReadAllText(before).Trim() == "the run after it" && File.ReadAllText(now).Trim() == "a third run");
 
             // 2. no log written: an older one is there, no launcher.log
             string bare = Path.Combine(dir, "bare", "Profile");
@@ -134,8 +140,16 @@ function Build-With([string]$file) {
 function Run-In([string]$exe, [string]$name) {
     $dir = Join-Path $tmp $name
     New-Item -ItemType Directory -Force -Path $dir | Out-Null
-    $said = @(Invoke-LauncherExe $exe $dir)
+    # A native program's error lines are records, not a stop, here.
+    $ErrorActionPreference = 'Continue'
+    # Its errors too, so a throw is printed here under this run's name and
+    # counted, not left for the job log to show after this harness's result
+    # as though this harness had failed (#7905).
+    $said = @(Invoke-LauncherExe $exe $dir 2>&1 | ForEach-Object { [string]$_ })
     [pscustomobject]@{ Said = $said; Exit = $LASTEXITCODE }
+}
+function Threw($run) {
+    return @($run.Said | Where-Object { $_ -match 'Unhandled exception' }).Count -gt 0
 }
 
 $exe = Build-With $logPath
@@ -143,7 +157,7 @@ Yes 'InstallLog.cs compiles with the .NET SDK the launcher builds with' ($null -
 if (-not $exe) { Done }
 $real = Run-In $exe 'Real'
 $real.Said | ForEach-Object { Write-Host "   $_" }
-Yes 'the real InstallLog keeps both runs'' logs and names only what was written' ($real.Exit -eq 0)
+Yes 'the real InstallLog keeps both runs'' logs and names only what was written' ($real.Exit -eq 0 -and -not (Threw $real))
 
 # The same driver against Open writing over the last run's log. It must fail.
 $copyDir = Join-Path $tmp 'Over-src'
@@ -156,6 +170,9 @@ if ($overExe) {
     $r = Run-In $overExe 'Over'
     $r.Said | ForEach-Object { Write-Host "   [Over] $_" }
     Yes 'with the last run''s log written over, this test fails' (($r.Exit -ne 0) -and ($r.Said -contains 'FAIL  and the first run''s is kept beside it, whole'))
+    Yes '  by its own FAIL lines, every check run, and not by a throw' ((-not (Threw $r)) -and
+        ($r.Said -contains 'FAIL  a third run keeps the second''s, the one just before it') -and
+        ($r.Said -contains 'PASS  with both written, both are named'))
 }
 
 # Every exe this ran is its own process and has exited, so nothing should
