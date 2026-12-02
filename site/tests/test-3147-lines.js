@@ -186,6 +186,7 @@ else {
   const r = spawnSync(py.cmd, py.args.concat(['-c', probe, path.join(ROOT, 'bot')]), {
     input: JSON.stringify(parsed), encoding: 'utf8',
     env: Object.assign({}, process.env, { DISCORD_TOKEN: 'not-a-real-token', PYTHONDONTWRITEBYTECODE: '1',
+                                          THORNSWOOD_BOT_DATA: require('../../tests/bot-python').dataFolder(),
                                           PYTHONIOENCODING: 'utf-8' })
   });
   let out = null;
