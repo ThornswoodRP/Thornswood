@@ -732,6 +732,10 @@ issue where the card did.
   when the laid content build lacked one, a band-aid, and it changed no file
   at 9b4d3fe.** (dec_4IrQiPq54nspktCAR8Vfbw) 27 Nov 2026,
   [#7260](https://github.com/ThornswoodRP/Thornswood/issues/7260#issuecomment-7212084178).
+- **#7919 carries both of main's harness fixes, #7916's and #7917's, and
+  #7918 closes as replaced once #7919 merges.** (dec_1MElovJUmGM1sJ8vDhCrnw)
+  30 Nov 2026,
+  [#7927](https://github.com/ThornswoodRP/Thornswood/issues/7927#issuecomment-7295689739).
 
 ### Languages and code
 
