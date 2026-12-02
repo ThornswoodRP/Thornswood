@@ -2701,11 +2701,10 @@ const TURN_URL = String(process.env.THORNSWOOD_TURN_URL || '').trim();
   folder on the VPS, put there by hand, and is read once at start. The
   variable still wins when it is set.
 
-  No file, which is every box today, changes nothing: nothing is logged, /ice
-  answers the same bytes, and /health the same fields, with only the build name
-  moved so an install can tell this copy is the one running.
-  voice/tests/test-turn-key.js holds it to that. The key itself is never logged,
-  only where it was read from.
+  An absent file does not log a file error. Without a key from either source,
+  a configured relay URL is ignored and warned about at startup. Without a URL,
+  the service offers STUN only. The key itself is never logged, only where it
+  was read from. voice/tests/test-turn-key.js checks the file handling.
 
   Written by hand on Windows, so it may arrive as UTF-16 with a byte order
   mark, which is what Windows PowerShell's > and Out-File write, or as UTF-8

@@ -209,10 +209,10 @@ A TURN relay, for the pairs of people who cannot reach each other directly,
 is `THORNSWOOD_TURN_URL`. Its key is `THORNSWOOD_TURN_SECRET` or, so it stays
 off the command line `Install-Voice.ps1` builds, `turn-key.txt` beside the
 service. With a URL, the shared key generates short-lived credentials. Fixed
-logins are not issued; the old `THORNSWOOD_TURN_USER` and
-`THORNSWOOD_TURN_PASS` settings are ignored. Without a URL, only STUN is
-listed and `/health` reports `none`. A URL without a shared key also leaves
-only STUN, logs one warning at startup, and reports `MISCONFIGURED`.
+logins are not issued; the old fixed-login settings are ignored. Without a
+URL, only STUN is listed and `/health` reports `none`. A URL without a shared
+key also leaves only STUN, logs one warning at startup, and reports
+`MISCONFIGURED`.
 
 | Setting | Default | What it controls |
 | --- | --- | --- |
