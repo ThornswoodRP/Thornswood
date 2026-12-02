@@ -51,6 +51,7 @@ function Done {
 $realTransfer = (Get-Item Function:\Invoke-ReleaseAssetTransfer).ScriptBlock
 $script:stallApiBody = ''
 $script:stallApiMetadata = ''
+$script:ghAsked = 0
 
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('release-asset-api-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $tmp | Out-Null
@@ -139,6 +140,25 @@ function Invoke-ReleaseAssetTransfer {
     }
 }
 
+# The sign-in. Save-ReleaseAsset takes GH_TOKEN, then GITHUB_TOKEN, then asks
+# gh auth token, inside each transfer's deadline. The gate hands its harness
+# jobs no token, and GitHub's Windows images carry gh, so until #7917 every
+# Release file here started that machine's gh: five of the six processes the
+# Windows gate counted for this harness. In the stalled GitHub cases that start
+# was inside the one-second budget, so on a share whose four cores were 92%
+# busy the client could reach the stalled socket after the budget was gone.
+# A stand-in answers at once, as a machine with no sign-in does, and the
+# tokens a developer's own shell may hold are put aside for the run.
+function gh {
+    $script:ghAsked++
+    if (($args -join ' ') -ne 'auth token') { throw "the stand-in gh was asked: $args" }
+}
+$keptTokens = @{}
+foreach ($n in 'GH_TOKEN', 'GITHUB_TOKEN') {
+    $keptTokens[$n] = [Environment]::GetEnvironmentVariable($n)
+    [Environment]::SetEnvironmentVariable($n, $null)
+}
+
 try {
     $f = Get-FeedAssetFile "$site/feed-dev/assets/$ownSha" $ownSha (Join-Path $tmp 'own') '' $site
     Yes '1. the bytes the site sends itself are read as before' ((Sha ([IO.File]::ReadAllBytes($f))) -eq $ownSha)
@@ -170,12 +190,15 @@ try {
     $stallUrl = 'http://127.0.0.1:' + $stall.LocalEndpoint.Port
     $ready = [Threading.ManualResetEventSlim]::new($false)
     $bodySent = [Threading.ManualResetEventSlim]::new($false)
-    $stallJob = Start-ThreadJob -ArgumentList $stall, $body, $ready, $bodySent -ScriptBlock {
-        param($server, $body, $ready, $bodySent)
+    $clock = [Diagnostics.Stopwatch]::new()
+    $reached = [hashtable]::Synchronized(@{})
+    $stallJob = Start-ThreadJob -ArgumentList $stall, $body, $ready, $bodySent, $clock, $reached -ScriptBlock {
+        param($server, $body, $ready, $bodySent, $clock, $reached)
         $socket = $null
         try {
             $ready.Set()
             $socket = $server.AcceptTcpClient()
+            $reached.Ms = $clock.ElapsedMilliseconds
             $stream = $socket.GetStream()
             $request = [IO.StreamReader]::new($stream, [Text.Encoding]::ASCII, $false, 1024, $true)
             while ($request.ReadLine()) {}
@@ -191,7 +214,6 @@ try {
     }
     $existing = Join-Path $tmp 'verified-existing'
     [IO.File]::WriteAllText($existing, 'already verified bytes')
-    $clock = [Diagnostics.Stopwatch]::new()
     $said = ''
     try {
         $started = $ready.Wait(5000)
@@ -207,7 +229,8 @@ try {
         try { [void](Get-FeedAssetFile $fetchUrl $fetchSha $existing '' $fetchSite ([TimeSpan]::FromSeconds(1))) }
         catch { $said = $_.Exception.Message }
         $clock.Stop()
-        Yes ("   the $route response sent headers and a partial body") $bodySent.IsSet
+        $at = if ($reached.ContainsKey('Ms')) { [string]$reached.Ms + ' ms into its 1 s budget' } else { 'never, in its 1 s budget' }
+        Yes ("   the $route response sent headers and a partial body (the client reached it $at)") $bodySent.IsSet
         Yes ("5. the $route deadline includes the body after headers have arrived") ($said -match 'timed out' -and $clock.Elapsed.TotalSeconds -lt 3)
         Yes ("   a stalled $route transfer leaves the verified destination unchanged") ([IO.File]::ReadAllText($existing) -ceq 'already verified bytes')
         Yes ("   a stalled $route transfer leaves no partial file to accept later") (-not (Test-Path -LiteralPath ($existing + '.part')))
@@ -220,8 +243,11 @@ try {
         $ready.Dispose(); $bodySent.Dispose()
     }
     }
+    Yes ("6. every sign-in lookup went to the stand-in gh, none to this machine's own ({0} asked)" -f $script:ghAsked) (
+        $script:ghAsked -gt 0 -and (Get-Command gh).CommandType -eq 'Function')
 }
 finally {
+    foreach ($n in $keptTokens.Keys) { [Environment]::SetEnvironmentVariable($n, $keptTokens[$n]) }
     $listener.Stop()
     Stop-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force -ErrorAction SilentlyContinue
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
