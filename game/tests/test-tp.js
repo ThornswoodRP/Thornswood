@@ -81,7 +81,7 @@ function rig(opts) {
 
   const fn = new Function(
     'PASSAGES', 'HALL', 'BUILDING_BY_DOOR', 'BUILDING_NAME', 'DATA',
-    'idOf', 'mp', 'log', 'Object', 'String',
+    'g', 'idOf', 'mp', 'log', 'Object', 'String',
     block + '\nreturn { places: places, findPlace: findPlace, namedPlace: namedPlace,' +
             ' index: buildNamedDoors };');
 
@@ -90,7 +90,7 @@ function rig(opts) {
                    start: { desc: '3c:Skyrim.esm', pos: [19189.1, -12006.5, -4558.4], rot: [0, 0, 309.9] },
                    arrival: { desc: '1605e:Skyrim.esm', pos: [1, 2, 3], rot: [0, 0, 0] } } },
     { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] },
-    BYDOOR, NAME, DATA,
+    BYDOOR, NAME, DATA, opts.globals || {},
     function (desc) { return opts.noDoors ? 0 : 1; },
     {
       get: function (id, key) {
@@ -123,6 +123,12 @@ if (api && NAME && BYDOOR) {
     const h = api.findPlace('hall');
     yes('S1 and so does the creation hall', !!h.where);
   }
+
+  const cairnArrival = { desc: '1c:Y.esp', pos: [10, 20, 30], rot: [0, 0, 90] };
+  const cairn = rig({ globals: { __thornswoodSoulCairn: { ARRIVAL: cairnArrival } } }).findPlace('soul cairn');
+  yes('S1 the Soul Cairn goes to the arrival provided by the Soul Cairn block',
+    !!cairn.where && cairn.where.desc === cairnArrival.desc &&
+      JSON.stringify(cairn.where.pos) === JSON.stringify(cairnArrival.pos));
 
   // S2: a named building resolves.
   {
