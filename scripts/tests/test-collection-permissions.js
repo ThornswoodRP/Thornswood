@@ -112,6 +112,12 @@ if (typeof cp.ruled === 'function') {
   yes('every reading in the record is what the rule gives', off.length === 0,
     off.slice(0, 6).map(m => m.modId + ' ' + m.name + ' reads "' + m.reading.collections + '", the rule gives "' + cp.ruled(m.reading) + '"').join('; '));
 }
+const crash = record.mods.find(m => m.modId === 59818)?.reading;
+const crashSource = crash?.terms?.['Upstream licence (source reading)'] || '';
+yes('Crash Logger records the upstream licence and its reader without extending it to the separate Skyrim PDBs download (#5993)',
+  crash?.collections === 'not stated' && !crash.licence &&
+  /GPL-3\.0-or-later/.test(crashSource) && /https:\/\/github\.com\/alandtse\/CrashLoggerSSE\/blob\/[a-f0-9]{40}\/README\.md/.test(crashSource) &&
+  /Read \d{4}-\d{2}-\d{2} by [^;]+;/.test(crashSource) && /does not establish terms for the separate Skyrim PDBs/.test(crashSource));
 const smf = record.mods.find(m => m.modId === 120352);
 yes('SKSE Menu Framework reads allowed, through the GPL-3.0 licence file its page points to, with who read that file',
   !!smf && smf.reading && smf.reading.collections === 'allowed' && smf.reading.licence && /GPL-3\.0/.test(smf.reading.licence.name) &&
