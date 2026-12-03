@@ -114,6 +114,10 @@ name and no run makes them again.
 
 ### Out of Character
 
+Members can post in `#roleplay-connections` to find people for scenes and
+character ties. The Roleplay connections pings button in `#welcome` lets
+people opt into meetup notifications from staff.
+
 One general, `#general-chat`: a second one only ever splits the same
 conversation in half. Its topic is written by the builder, from the plan.
 `#welcome-travelers` is
