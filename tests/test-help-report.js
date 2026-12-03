@@ -92,7 +92,10 @@ const WORLD = {
   0xff000014: { profileId: 14, name: 'Lydia Stormblade', cell: 'Whiterun', pos: [0, 0, 0] }
 };
 const STAFF = { 12: true, 13: true };
+const prayerViews = new Map();
+let shrineInReach = true;
 const fakeMp = {
+  set(id, property, value) { if (property === 'thornswoodShrinePrayer') prayerViews.set(id, value); },
   get(id, prop) {
     if (id === 0 && prop === 'onlinePlayers') return Object.keys(WORLD).map(Number);
     const a = WORLD[id];
@@ -109,9 +112,9 @@ const fakeMp = {
 const g = {};
 function loadBlock() {
   if (!block) return null;
-  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
+  const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'withinResourceReach',
     block + '\nreturn globalThis.__thornswoodAskStaff;');
-  return run(fakeMp, require, g, { log() { } }, URL, Buffer);
+  return run(fakeMp, require, g, { log() { } }, URL, Buffer, () => shrineInReach);
 }
 const ask = loadBlock();
 yes('the block hands handle() its ask', !!(ask && typeof ask.ask === 'function'));
@@ -394,6 +397,35 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
           lines.some((l) => /Tester reported Brynjolf on the site/.test(l) && l.indexOf('<@' + ADMIN_ID + '>') >= 0));
       yes('and every staff line follows the words rules', lines.every(fair));
     }
+    const actor = 0xff000014;
+    const toProfile = collector();
+    const prayerFile = path.join(dir, 'data', 'for-bot', 'prayers.json');
+    ask.offerPrayer(actor, 22, 'Kyne');
+    const draft = prayerViews.get(actor);
+    yes('a shrine offers a prayer only to the character who touched it', !!draft && prayerViews.size === 1);
+    ask.submitPrayer(actor, 14, 'different', 'Guide my steps.', toProfile);
+    yes('a mismatched draft does not write a prayer', !fs.existsSync(prayerFile) &&
+      toProfile.to(14).some((line) => line.includes('Come back to the shrine')));
+    shrineInReach = false;
+    ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
+    yes('walking away from a shrine prevents a submission', !fs.existsSync(prayerFile));
+    shrineInReach = true;
+    ask.submitPrayer(actor, 14, draft.id, 'Guide my steps.', toProfile);
+    for (let i = 0; i < 50 && prayerViews.get(actor).result !== 'sent'; i++) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    const prayers = JSON.parse(fs.readFileSync(prayerFile, 'utf8'));
+    yes('a valid prayer is saved in the private Dev outbox',
+      prayers.length === 1 && prayers[0].deity === 'Kyne' && prayers[0].said === 'Guide my steps.' &&
+      prayers[0].dev === true && prayerViews.get(actor).result === 'sent');
+    yes('the regular staff report inbox never contains the prayer',
+      !inbox().some((row) => row.id === draft.id || row.title === 'Guide my steps.'));
+    const retry = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': KEY },
+      { id: draft.id, deity: 'Kyne', profileId: 14, name: 'Lydia Stormblade', said: 'Guide my steps.' });
+    yes('repeating a saved request is safe and keeps one record',
+      retry.status === 200 && JSON.parse(fs.readFileSync(prayerFile, 'utf8')).length === 1);
+    const denied = await request(port, 'POST', '/dev/api/prayer/game', { 'X-Thornswood-Key': 'wrong' }, {});
+    yes('the prayer endpoint requires the game server key', denied.status === 401);
   } catch (e) {
     yes('the harness ran to the end: ' + (e && e.stack ? e.stack : e), false);
   } finally {
