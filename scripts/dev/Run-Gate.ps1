@@ -17,9 +17,9 @@
   THE GATE. Every harness scripts\dev\Gate-Harnesses.ps1 lists, run through
   scripts\dev\Nightly-Harnesses.ps1 -Throttle at once with this build's
   share of the cores: the machine's cores over the builds it runs at once.
-  On the box those are the runners records\build-runners.json lists, on One
-  the off-box runners the runner records name for it (#3860), and on
-  GitHub's hosted runner one.
+  On One those are the off-box runners the runner records name for it
+  (#3860), and anywhere else one: no build has gone to the box since 31 Oct
+  2026 (#5119, #7528).
 
   ON A PULL REQUEST (#4009, #5183). It takes main's newest nightly map,
   which .github\workflows\gate-map.yml traces on GitHub's Windows runner
@@ -166,12 +166,14 @@ if ($Pick -lt 0 -or $Of -lt 1 -or $Shard -lt 1 -or $Shard -gt $Of) { Write-Host 
 $gate = @(& (Join-Path $Here 'Gate-Harnesses.ps1'))
 if ($LASTEXITCODE -ne 0) { exit 1 }
 # This build's share of the cores: the machine's cores over the builds this
-# machine runs at once. On the box, the runners records\build-runners.json
-# lists (#2994). On One, the off-box runners the runner records name for this
-# machine: until 27 Oct 2026 One's builds took the box's count too, so each
-# of its five took six of its 22 cores, thirty at once; run 40455516666 on
-# thornswood-pr-one-5 had the cores 91% busy throughout and seven harnesses
-# killed at their 300 s clock (#3860). On GitHub's hosted runner, one.
+# machine runs at once. On One, the off-box runners the runner records name
+# for this machine: until 27 Oct 2026 One's builds took the box's count too,
+# so each of its five took six of its 22 cores, thirty at once; run
+# 40455516666 on thornswood-pr-one-5 had the cores 91% busy throughout and
+# seven harnesses killed at their 300 s clock (#3860). Anywhere else, one:
+# GitHub's hosted runner runs one job, and no build has gone to the box since
+# every workflow moved to GitHub's runners (#5119), so the box's build cap
+# and its record went (#7528).
 function Get-MachineBuilds {
     if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') { return 1 }
     $records = Join-Path $Repo 'records'
@@ -184,7 +186,7 @@ function Get-MachineBuilds {
         } | ForEach-Object { [string]$_ } | Where-Object { $_ -match $mine } | Sort-Object -Unique)
         return [Math]::Max(1, $named.Count)
     }
-    return @((Get-Content -LiteralPath (Join-Path $records 'build-runners.json') -Raw | ConvertFrom-Json).runners).Count
+    return 1
 }
 $builds = Get-MachineBuilds
 $share = [Math]::Min(6, [Math]::Max(1, [Math]::Floor([Environment]::ProcessorCount / [Math]::Max(1, $builds))))

@@ -59,7 +59,14 @@ function Wait-Until([scriptblock]$test, [int]$seconds = 60) {
 }
 # A step the rest stands on: when it fails, the run stops and says why.
 function Must([string]$what, [bool]$cond) { Yes $what $cond; if (-not $cond) { throw ('stopped at: ' + $what) } }
-function Read-Text([string]$path) { if (Test-Path -LiteralPath $path) { return [IO.File]::ReadAllText($path) } else { return '' } }
+# A caller's thread appends to its output file a line at a time, and the
+# broker writes gate.log, while this reads them. File.ReadAllText will not
+# share a file with a writer, so it is opened here letting others write (#7910).
+function Read-Text([string]$path) {
+    if (-not (Test-Path -LiteralPath $path)) { return '' }
+    $fs = [IO.FileStream]::new($path, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+    try { return ([IO.StreamReader]::new($fs)).ReadToEnd() } finally { $fs.Dispose() }
+}
 
 # One caller through Gate.ps1, as sshd's forced command starts it, in the
 # background: each line it prints goes to <name>.out as it comes, its
@@ -96,6 +103,15 @@ function Ping {
 
 try {
     foreach ($d in $root, $seen, $work) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
+    # ---- reading a file while a caller's thread writes it --------------------
+    $busy = Join-Path $scratch 'busy'
+    $held = [IO.FileStream]::new($busy, [IO.FileMode]::Append, [IO.FileAccess]::Write, [IO.FileShare]::Read)
+    try {
+        $held.Write([byte[]](0x6f, 0x6e, 0x65, 0x0a), 0, 4); $held.Flush()
+        $readBusy = $null
+        try { $readBusy = Read-Text $busy } catch { $readBusy = $_.Exception.Message }
+        Must 'a caller''s output is read while its thread holds the file open to append' ($readBusy -ceq "one`n")
+    } finally { $held.Dispose() }
     $seenFwd = $seen.Replace('\', '/')
     # ---- the scratch main: verbs.json and two stand-in verbs ----------------
     # Hold runs until its <name>.go appears, as a content build holds the

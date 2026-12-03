@@ -29,7 +29,10 @@
        runs from there, held to that commit's own verbs.json; a commit that
        is not on main is refused (Ops #379: the merge queue moved main
        between his answer and the run, twice on 15 Nov, and his yes could
-       never run). It never runs a commit he did not name. The script
+       never run). It never runs a commit he did not name. Any other verb
+       runs from main as it is, or, when its line names a commit with -Commit,
+       from that commit in the same way, so a box-step card's yes is not
+       outrun by a merge between the card and the run (#5620). The script
        reaches the
        box the way it does from One, as
        Administrator over ssh, here over loopback with the gate's own key
@@ -391,15 +394,18 @@ function Invoke-Request($Pipe, [bool]$Waited = $false) {
     # build, so when main has moved on, the checkout goes back to the named
     # commit, once it is shown to be on main, and the line is held again to
     # that commit's own verbs.json (Ops #379).
-    if ($req.Build -and $req.Build -cne $commit) {
-        Send ('| main is at ' + $commit + ' now; this live line runs from ' + $req.Build + ', the build it was named for')
-        if (-not (Use-NamedBuild $req.Build)) { Send ('@REFUSED ' + $req.Build + ', the build this run was named for, is not a commit of main that could be checked out. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 named build ' + $req.Build + ' not on main'); return }
-        $commit = $req.Build
+    # Any other verb whose line names a commit with -Commit is held to it the
+    # same way (#5620): a box-step card's yes names the commit it covers.
+    $named = Get-ThornswoodGateNamedCommit $req
+    if ($named -and $named -cne $commit) {
+        Send ('| main is at ' + $commit + ' now; this ' + $(if ($req.Build) { 'live ' } else { '' }) + 'line runs from ' + $named + ', the commit it was named for')
+        if (-not (Use-NamedBuild $named)) { Send ('@REFUSED ' + $named + ', the commit this run was named for, is not a commit of main that could be checked out. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 named commit ' + $named + ' not on main'); return }
+        $commit = $named
         try { $req = Test-ThornswoodGateRequest -Line $line -Verbs (Read-ThornswoodGateVerbs $verbsAt) }
         catch { $req = [pscustomobject]@{ Ok = $false; Why = ('verbs.json at ' + $commit + ' could not be read: ' + $_.Exception.Message + ' Nothing was run.') } }
-        if (-not $req.Ok) { Send ('@REFUSED ' + $req.Why); Send '@END 64'; Log ('END ' + $id + ' 64 REFUSED at the named build [' + $shown + '] ' + $req.Why); return }
-        if ($req.Build -cne $commit) { Send ('@REFUSED the line at ' + $commit + ' is not a live line for that build. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 not live at the named build'); return }
-        Send ('| main at ' + $commit + ', the named build')
+        if (-not $req.Ok) { Send ('@REFUSED ' + $req.Why); Send '@END 64'; Log ('END ' + $id + ' 64 REFUSED at the named commit [' + $shown + '] ' + $req.Why); return }
+        if ((Get-ThornswoodGateNamedCommit $req) -cne $commit) { Send ('@REFUSED the line at ' + $commit + ' does not name that commit there. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 not named at the commit'); return }
+        Send ('| main at ' + $commit + ', the named commit')
     }
 
     $script = Join-Path $Repo ($req.Script.Replace('/', '\'))

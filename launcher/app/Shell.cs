@@ -360,20 +360,19 @@ namespace Thornswood
             // is the install (#4824): Velopack installed it, no folder is
             // recorded and none was given, so the install window asks where
             // and puts Thornswood there. Closed without installing, the
-            // launcher ends. Installed, it stays up until the launcher's own
-            // window is on screen (InstallWindow says why), and closing it then
-            // does not end anything. Somebody sent here by Windows Settings to
+            // launcher ends. After success, setup keeps its next steps on
+            // screen until it is closed, then hands the folder to the launcher.
+            // Somebody sent here by Windows Settings to
             // uninstall is not asked to install.
             string recorded = Velo.InstallRoot;
             // A launcher from before Velopack handed its folder over and ran
             // this setup (InstallPlace.TakeHandover, launcher\move): that
             // folder is the install, already made, and nothing is asked.
             if (recorded == null && root == null && Velo.Installed && !askedToUninstall) recorded = InstallPlace.TakeHandover();
-            InstallWindow installing = null;
             if (recorded != null) root = recorded;
             else if (root == null && Velo.Installed && !askedToUninstall)
             {
-                installing = new InstallWindow();
+                var installing = new InstallWindow();
                 installing.Show();
                 string installed = Pump(installing.Done);
                 if (installed == null) return;
@@ -719,7 +718,6 @@ namespace Thornswood
                 });
             }
             win.Show();
-            if (installing != null) installing.Close();
             Dispatcher.UIThread.MainLoop(closed.Token);
 
             StopLauncherPoll(); Voice.Stop(); try { Presence.Stop(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); } try { Hold.Release(); } catch (Exception ex) { Swallow.Note("Shell.Run, dispose", ex); }
