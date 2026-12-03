@@ -230,6 +230,10 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **Voice uses only time-limited relay logins and offers STUN alone when
+  no relay signing key is configured.** (dec_cPhz5GDRUWRFdhAhfpJCBA)
+  2 Dec 2026,
+  [#7950](https://github.com/ThornswoodRP/Thornswood/issues/7950#issuecomment-7394430182).
 - **Voice leaves the browser:** a native voice engine in the launcher sends
   one stream to the box, and the box forwards each voice only to the people
   in range. Every launcher no longer connects to every other. 26 Oct 2026,
