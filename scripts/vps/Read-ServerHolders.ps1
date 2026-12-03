@@ -29,8 +29,9 @@
     1. which processes have the folder itself open, from Windows's own list
        for that folder (FileProcessIdsUsingFileInformation), which names
        protected processes such as Windows Defender too;
-    2. every handle on the box on the folder or under it, from the processes
-       it can look into, with each handle's access;
+    2. which processes have each file and folder under it open, from
+       Windows's own list for each (#6900: this was every handle on the
+       box, whose paths could not be read while a process waited on one);
     3. the server's processes as the installer finds them (cmd.exe and
        node.exe with the folder on their command line, and node children),
        every process above them up to the task's start, and every process
@@ -102,7 +103,7 @@ Say ('{0} server, {1}, task "{2}", at {3} box time ({4} UTC)' -f $Server, $Root,
 if (-not (Test-Path -LiteralPath $Root -PathType Container)) { Say ('  ' + $Root + ' is not on this machine. Nothing was read.'); exit 1 }
 if ($ThornswoodTypesWhy) { Say ('  ' + $ThornswoodTypesWhy + '. Nothing was read.'); exit 1 }
 
-# ---- 1 and 2. who has the folder open, and every handle on it or under it ---
+# ---- 1 and 2. who has the folder open, and what under it is open ------------
 $snap = Get-ThornswoodPathOpeners $Root
 $openers = @()
 foreach ($m in [regex]::Matches($snap.Said, 'pid (\d+) ')) { $openers += [int]$m.Groups[1].Value }
@@ -112,10 +113,10 @@ Say ('  ' + $snap.Said)
 foreach ($id in $openers) { Say ('  pid ' + $id + ' ' + (Get-ThornswoodProcessWords $snap.Procs $id)) }
 if (-not $snap.Procs.Count) { Bad 'the processes running could not be listed' }
 Say ''
-Say '2. Handles on the folder or under it, in the processes this could look into:'
-$handles = Get-ThornswoodPathHandles $Root
-Say ('  ' + $handles)
-if ($handles -like 'the handle*could not*' -or $handles -like '*did not finish*') { Bad 'the handles' }
+Say '2. The files and folders under it are open in:'
+$under = Get-ThornswoodFileHolders $Root $snap.Procs
+Say ('  ' + $under)
+if ($under -like 'not asked:*') { Bad 'the files and folders under it' }
 
 # ---- 3. the server task's processes, above and below ------------------------
 Say ''
