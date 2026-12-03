@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-message-completion-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -1382,10 +1382,14 @@ class FrameInput {
   }
 }
 
+const MESSAGE_LIMIT = 1000000;
+const messageUtf8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
 class Sock {
   constructor(socket) {
     this.socket = socket;
     this.buf = new FrameInput();
+    this.fragment = null;
     this.onmessage = null;
     // One Opus packet a speaker sent, as a binary frame (#4665, AUDIO
     // THROUGH THE SERVICE). Set only while forwarding is on.
@@ -1435,6 +1439,8 @@ class Sock {
       live.delete(this);
       if (this.closed) return;
       this.closed = true;
+      this.fragment = null;
+      this.buf = null;
       this.summary('transport');
       if (this.onclose) this.onclose();
     });
@@ -1559,19 +1565,40 @@ class Sock {
       sincePingTickMs: Math.round(now - pingTickAt), errorCode: this.errorCode, closeCode: this.closeCode }));
   }
 
-  close(reason = 'closed') {
+  close(reason = 'closed', reply) {
     live.delete(this);
     if (this.closed) return;
     this.closed = true;
+    this.fragment = null;
+    this.buf = null;
     this.summary(reason);
-    // What was written before the close (a close frame among it) still goes,
-    // as it did when every write reached the kernel at once.
     this.uncork();
-    this.socket.destroy();
+    if (reply) {
+      // Flush the WebSocket close frame before tearing down the transport.
+      this.socket.end(reply);
+      this.socket.destroySoon();
+    } else {
+      this.socket.destroy();
+    }
     if (this.onclose) this.onclose();
   }
 
+  closeFrame(reason, body) {
+    const reply = Buffer.allocUnsafe(2 + body.length);
+    reply[0] = 0x88; reply[1] = body.length;
+    body.copy(reply, 2);
+    this.closeCode = body.length >= 2 ? body.readUInt16BE(0) : 0;
+    this.close(reason, reply);
+  }
+
+  failFrame(code, reason) {
+    const body = Buffer.allocUnsafe(2);
+    body.writeUInt16BE(code, 0);
+    this.closeFrame(reason, body);
+  }
+
   feed(chunk) {
+    if (this.closed) return;
     this.rxAt = performance.now(); this.rxBytes += chunk.length;
     this.buf.push(chunk);
     // A frame can arrive split across reads, and several can arrive in one, so
@@ -1591,28 +1618,15 @@ class Sock {
       if (this.buf.length < 2) return;
       const head = this.buf.peek(2);
       const b0 = head[0], b1 = head[1];
-      const op = b0 & 0x0f;
-      const masked = (b1 & 0x80) !== 0;
-      /*
-        A frame from the client that is not masked ends the connection
-        (#1351). RFC 6455 section 5.1: "The server MUST close the connection
-        upon receiving a frame that is not masked", and it may say why with
-        1002, a protocol error. This used to read such a frame as it was.
-        Every browser masks every frame, and so do the harnesses that write
-        their own (voice/tests/test-backpressure.js, voice/tests/test-keepalive.js), so
-        nothing that talks to this service sends one.
-      */
-      if (!masked) {
-        this.socket.write(Buffer.from([0x88, 2, 0x03, 0xea]));   // FIN+close, len 2, 1002
-        this.close('protocol');
-        return;
-      }
+      let op = b0 & 0x0f;
+      const fin = (b0 & 0x80) !== 0;
+      const control = op >= 8;
       let len = b1 & 0x7f;
-      // A control PING is one whole frame with at most125bytes (RFC6455§5.5).
-      // Reject invalid shapes before echoing them as a control PONG.
-      if (op === 0x9 && (!(b0 & 0x80) || len > 125)) {
-        this.socket.write(Buffer.from([0x88, 2, 0x03, 0xea])); // protocol error1002
-        this.close('protocol');
+      // RFC 6455: client frames are masked, and this service negotiates no
+      // extensions. Control frames never take part in message assembly.
+      if (!(b1 & 0x80) || (b0 & 0x70) || ![0, 1, 2, 8, 9, 10].includes(op) ||
+          (control ? !fin || len > 125 : (op === 0) !== Boolean(this.fragment))) {
+        this.failFrame(1002, 'protocol');
         return;
       }
 
@@ -1621,11 +1635,16 @@ class Sock {
       if (len === 126) {
         if (this.buf.length < 4) return;
         len = this.buf.peek(4).readUInt16BE(2); off = 4;
+        if (len < 126) return this.failFrame(1002, 'protocol');
       } else if (len === 127) {
         if (this.buf.length < 10) return;
         const big = this.buf.peek(10).readBigUInt64BE(2);
-        if (big > 1000000n) { this.close('frame_limit'); return; }
+        if (big < 65536n || big >> 63n) return this.failFrame(1002, 'protocol');
+        if (big > BigInt(MESSAGE_LIMIT)) return this.failFrame(1009, 'frame_limit');
         len = Number(big); off = 10;
+      }
+      if (op === 0 && len > MESSAGE_LIMIT - this.fragment.length) {
+        return this.failFrame(1009, 'message_limit');
       }
 
       // Every frame here is masked: one that is not has closed it above.
@@ -1636,25 +1655,20 @@ class Sock {
       // Unmasked where it lies: whole is this socket's own (a read the socket
       // handed over, or the one copy of a frame that spanned reads), so it
       // needs no other copy (#2390).
-      const body = whole.subarray(off + 4);
+      let body = whole.subarray(off + 4);
       for (let i = 0; i < body.length; i++) body[i] ^= mask[i & 3];
 
-      /*
-        A close is ANSWERED with a close, which RFC 6455 section 5.5.1 asks
-        for: "the endpoint MUST send a Close frame in response". This used to
-        drop the socket without one, so a well behaved client sat waiting for
-        the reply until its own timeout.
-
-        The body of a close frame is a two byte status code, big endian, and
-        1000 is a normal closure. A socket's write does not throw: one the
-        other end has already dropped reports it on the socket's error event,
-        which closes this as well.
-      */
       if (op === 0x8) {
-        this.closeCode = body.length >= 2 ? body.readUInt16BE(0) : 0;
-        this.socket.write(Buffer.from([0x88, 2, 0x03, 0xe8]));   // FIN+close, len 2, 1000
-        this.close('close_frame');
-        return;
+        if (body.length === 1) return this.failFrame(1002, 'protocol');
+        if (body.length >= 2) {
+          const code = body.readUInt16BE(0);
+          // Registered protocol codes and the application/private ranges.
+          if (!((code >= 1000 && code <= 1014 && ![1004, 1005, 1006].includes(code)) ||
+                (code >= 3000 && code <= 4999))) return this.failFrame(1002, 'protocol');
+          try { messageUtf8.decode(body.subarray(2)); }
+          catch (e) { return this.failFrame(1007, 'invalid_utf8'); }
+        }
+        return this.closeFrame('close_frame', body);
       }
       /*
         A ping is answered with a pong, but not while this socket is backed.
@@ -1687,8 +1701,28 @@ class Sock {
       // A pong is the answer to OUR ping. Nothing to do with it: it has
       // already done its job by crossing the proxy in both directions.
       if (op === 0xa) { this.pongRx++; continue; }
+      if (!fin || this.fragment) {
+        // Grow one bounded buffer rather than keeping a view (and its
+        // backing read) for each fragment. Empty fragments need no storage.
+        const part = this.fragment || { op, length: 0, bytes: Buffer.alloc(0) };
+        const size = part.length + body.length;
+        if (size > part.bytes.length) {
+          const bytes = Buffer.allocUnsafe(Math.min(MESSAGE_LIMIT, Math.max(size, part.bytes.length * 2)));
+          part.bytes.copy(bytes, 0, 0, part.length);
+          part.bytes = bytes;
+        }
+        body.copy(part.bytes, part.length);
+        part.length = size;
+        if (!fin) {
+          this.fragment = part;
+          continue;
+        }
+        this.fragment = null;
+        op = part.op;
+        body = part.bytes.subarray(0, part.length);
+      }
       /*
-        A binary frame is one Opus packet a speaker sent (#4665). It is
+        A complete binary message is one Opus packet a speaker sent (#4665).
         handed on here, in this same turn, and forwardAudio copies what it
         passes on into a frame of its own before it returns. With forwarding
         off there is no onaudio and it is read past, as every binary frame
@@ -1706,10 +1740,11 @@ class Sock {
         }
         continue;
       }
-      if (op !== 0x1) continue;                         // only text is used
-
+      let text;
+      try { text = messageUtf8.decode(body); }
+      catch (e) { return this.failFrame(1007, 'invalid_utf8'); }
       let msg = null;
-      try { msg = JSON.parse(body.toString('utf8')); } catch (e) { continue; }
+      try { msg = JSON.parse(text); } catch (e) { continue; }
       if (!msg || !this.onmessage) continue;
       if (msg.t === 'ping') this.appPingRx++;
       /*

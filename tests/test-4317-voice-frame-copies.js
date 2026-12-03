@@ -41,7 +41,7 @@ const firstClass = ['class FrameInput {', 'class Sock {']
   .map((s) => source.indexOf(s)).filter((i) => i >= 0).sort((a, b) => a - b)[0];
 const end = source.indexOf('// ------------------------------------------------------------- signalling --');
 if (firstClass === undefined || end < firstClass) throw new Error('cannot find Sock in voice/voice-server.js');
-const Sock = vm.runInNewContext(source.slice(firstClass, end) + '\nSock', { Buffer, performance, live: new Set() });
+const Sock = vm.runInNewContext(source.slice(firstClass, end) + '\nSock', { Buffer, TextDecoder, performance, live: new Set() });
 const fresh = new Sock({ on() {} });            // as the service makes one, for its input buffer
 const startBuf = fresh.buf;
 
