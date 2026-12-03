@@ -56144,7 +56144,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var settings = mp.getServerSettings() || {};
     SURVIVAL_PAUSED = typeof settings.thornswoodPauseSurvival === 'boolean'
       ? settings.thornswoodPauseSurvival
-      : settings.thornswoodServer === 'main' || settings.thornswoodServer === 'dev';
+      : (settings.thornswoodServer === 'main' && settings.port === 7777) ||
+        (settings.thornswoodServer === 'dev' && settings.port === 7787);
   } catch (e) {
     nlog('could not read survival settings:', e);
   }

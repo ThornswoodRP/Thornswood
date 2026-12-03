@@ -18,13 +18,13 @@ function test(name, run) {
 function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-8, actual + ' should be ' + expected);
 }
-function rig(paused = false) {
+function rig(paused = false, server = {}) {
   let now = START, god = false, saved;
   const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
   const ctx = {
     console: { log() {} }, Date: { now: () => now },
     setInterval: () => 0, clearInterval() {}, guard: (_, fn) => fn, notify() {}, say() {},
-    mp: { makeProperty() {}, getServerSettings: () => ({ thornswoodPauseSurvival: paused }), get(id, key) {
+    mp: { makeProperty() {}, getServerSettings: () => ({ ...server, thornswoodPauseSurvival: paused }), get(id, key) {
       if (id === 0 && key === 'onlinePlayers') return [ACTOR];
       if (key === 'isGodMode') return god;
       if (key === 'worldOrCellDesc') return '3c:Skyrim.esm';
@@ -48,6 +48,15 @@ function clock(r, temp) {
     return needs;
   };
 }
+test('the Main and Dev instance identities pause by default, with an explicit override', () => {
+  for (const [thornswoodServer, port] of [['main', 7777], ['dev', 7787]]) {
+    const server = { thornswoodServer, port };
+    assert.equal(rig(null, server).api.view(ACTOR).survivalPaused, true);
+    assert.equal(rig(false, server).api.view(ACTOR).survivalPaused, false);
+    assert.equal(rig(null, { ...server, port: 17777 }).api.view(ACTOR).survivalPaused, false);
+  }
+});
+
 test('pausing the meters keeps temperature, clock and physical cold effects active', () => {
   const r = rig(true);
   const initial = Object.assign(r.api.fresh(), { food: 10, drink: 20, rest: 5, temp: 35 });
