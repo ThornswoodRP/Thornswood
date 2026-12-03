@@ -1128,6 +1128,12 @@ function beginAppearance(actorId) {
   const persisted = chargenOf(actorId);
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
+  try {
+    const provisions = [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+    if (!addItemsAtomic(actorId, provisions)) { throw new Error('Bread or clean water is missing from the load order'); }
+  } catch (err) {
+    log('chargen', actorId.toString(16), 'could not give starting provisions:', err);
+  }
   log('chargen', actorId.toString(16), '-> appearance',
       state.moved ? '(moving to the hall, menu to follow)' : '(already in the hall)');
   // Issue #416, once (tellOnce): the stone room, and the teleport into it. The

@@ -5945,12 +5945,20 @@ foreach ($desc in $owned.Keys) {
     $spellTxt = ''
     $rowSpell = StaffSpellOf $r
     if ($rowSpell) { $spellTxt = ', "spell": ' + (JsonStr $rowSpell) }
+    # Fixed potions know their ingredients from the recipe, not the craft request.
+    $tasteTxt = ''
+    if ($r.Owner -eq 'Alchemist' -and $r.OutType -eq 'ALCH') {
+        $tastes = @($r.InputList | Where-Object {
+            $items.ContainsKey($_.Desc) -and $items[$_.Desc].Type -eq 'INGR'
+        } | ForEach-Object { JsonStr $_.Desc })
+        $tasteTxt = ', "tasteFirst": [' + ($tastes -join ', ') + ']'
+    }
     $blockRows.Add('    ' + (JsonStr $desc) + ': { "out": ' + (JsonStr $r.OutDesc) + ', "name": ' + (JsonStr $r.OutName) +
                    ', "type": ' + (JsonStr $r.OutType) + ', "makes": ' + $r.Count +
                    ', "owner": ' + (JsonStr $r.Owner) + ', "half": ' + (JsonStr $r.Half) +
                    ', "race": ' + (JsonStr $r.Race) +
                    ', "rank": ' + (JsonStr $r.Rank) + ', "family": ' + (JsonStr $r.Family) +
-                   ', "open": ' + $dayOneTxt + $spellTxt +
+                   ', "open": ' + $dayOneTxt + $spellTxt + $tasteTxt +
                    $(if ($r.PSObject.Properties['Roll']) { ', "roll": ' + (JsonStr $r.Roll) } else { '' }) + ' },')
 }
 
