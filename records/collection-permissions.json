@@ -2091,7 +2091,8 @@
           "Asset use permission in mods/files that are being sold": "You are not allowed to use assets from this file in any mods/files that are being sold, for money, on Steam Workshop or other platforms",
           "Asset use permission in mods/files that earn donation points": "You are not allowed to earn Donation Points for your mods if they use my assets",
           "Author's notes (summary)": "The open source licence on GitHub takes precedence over the Nexus permissions.",
-          "Upstream licence (source reading)": "Read 2026-12-02 by Rift (#5993); https://github.com/alandtse/CrashLoggerSSE/blob/f039ed16a328da96b27c02c2845a486233e89757/README.md (v1.25.0, pinned file 792670) names GPL-3.0-or-later with the Modding Exception and the GPL-3.0 Linking Exception (with Corresponding Source), in COPYING and EXCEPTIONS.md. The v1.27.0 README gives the same terms. LICENSE is MIT for the original code the port is based on. This source reading does not establish terms for the separate Skyrim PDBs download (794129)."
+          "Upstream licence (source URL)": "https://github.com/alandtse/CrashLoggerSSE/blob/f039ed16a328da96b27c02c2845a486233e89757/README.md",
+          "Upstream licence (source reading)": "Read 2026-12-02 by Rift (#5993); the upstream README (v1.25.0, pinned file 792670) names GPL-3.0-or-later with the Modding Exception and the GPL-3.0 Linking Exception (with Corresponding Source), in COPYING and EXCEPTIONS.md. The v1.27.0 README gives the same terms. LICENSE is MIT for the original code the port is based on. This source reading does not establish terms for the separate Skyrim PDBs download (794129)."
         },
         "version": "1.27.0"
       }

@@ -112,11 +112,42 @@ if (typeof cp.ruled === 'function') {
   yes('every reading in the record is what the rule gives', off.length === 0,
     off.slice(0, 6).map(m => m.modId + ' ' + m.name + ' reads "' + m.reading.collections + '", the rule gives "' + cp.ruled(m.reading) + '"').join('; '));
 }
+const crashReadmeOrigin = 'https://github.com';
+const crashReadmePath = '/alandtse/CrashLoggerSSE/blob/f039ed16a328da96b27c02c2845a486233e89757/README.md';
+const crashReadmeUrl = crashReadmeOrigin + crashReadmePath;
+function isCrashSourceUrl(value) {
+  if (typeof value !== 'string') return false;
+  let source;
+  try {
+    source = new URL(value);
+  } catch {
+    return false;
+  }
+  return source.origin === crashReadmeOrigin && source.pathname === crashReadmePath &&
+    value === source.origin + source.pathname;
+}
+yes('the pinned Crash Logger README is valid standalone evidence', isCrashSourceUrl(crashReadmeUrl));
+for (const [kind, value] of [
+  ['URL in prose', 'Source: ' + crashReadmeUrl],
+  ['URL in another site\'s query', 'https://example.invalid/?source=' + crashReadmeUrl],
+  ['wrong origin', 'https://example.invalid' + crashReadmePath],
+  ['credentials', 'https://reader@github.com' + crashReadmePath],
+  ['moving ref', crashReadmeUrl.replace(/[a-f0-9]{40}/, 'main')],
+  ['wrong commit', crashReadmeUrl.replace(/[a-f0-9]{40}/, '0'.repeat(40))],
+  ['extra path', crashReadmeUrl + '/extra'],
+  ['query', crashReadmeUrl + '?plain=1'],
+  ['fragment', crashReadmeUrl + '#license'],
+  ['surrounding whitespace', ' ' + crashReadmeUrl + ' '],
+  ['missing value', undefined]
+]) {
+  yes('Crash Logger source rejects ' + kind, !isCrashSourceUrl(value));
+}
+
 const crash = record.mods.find(m => m.modId === 59818)?.reading;
 const crashSource = crash?.terms?.['Upstream licence (source reading)'] || '';
 yes('Crash Logger records the upstream licence and its reader without extending it to the separate Skyrim PDBs download (#5993)',
   crash?.collections === 'not stated' && !crash.licence &&
-  /GPL-3\.0-or-later/.test(crashSource) && /https:\/\/github\.com\/alandtse\/CrashLoggerSSE\/blob\/[a-f0-9]{40}\/README\.md/.test(crashSource) &&
+  /GPL-3\.0-or-later/.test(crashSource) && isCrashSourceUrl(crash.terms['Upstream licence (source URL)']) &&
   /Read \d{4}-\d{2}-\d{2} by [^;]+;/.test(crashSource) && /does not establish terms for the separate Skyrim PDBs/.test(crashSource));
 const smf = record.mods.find(m => m.modId === 120352);
 yes('SKSE Menu Framework reads allowed, through the GPL-3.0 licence file its page points to, with who read that file',
