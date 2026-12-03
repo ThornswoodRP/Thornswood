@@ -56,7 +56,9 @@
     SURVIVAL_PAUSED = typeof settings.thornswoodPauseSurvival === 'boolean'
       ? settings.thornswoodPauseSurvival
       : settings.thornswoodServer === 'main' || settings.thornswoodServer === 'dev';
-  } catch (e) { }
+  } catch (e) {
+    nlog('could not read survival settings:', e);
+  }
 
   /*
     THE WHOLE OF THE BALANCE, IN ONE TABLE.
