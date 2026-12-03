@@ -334,9 +334,10 @@ names. `VeloUpdate.cs:145 FetchLauncher()`
 downloads the package into Velopack's own folder and checks it (Velo,
 below), and `VeloUpdate.cs:213 ApplyLauncher()` leaves it to go in once the
 launcher has closed. `Version` at the top of Updater.cs is the launcher's
-version, read from the exe: the build passes it as `-p:Version`
-(`scripts\release\LauncherVersion.ps1` works it out, #5179), in a merge
-release it is the Velopack package's version, and a bare build is `0.0.0`.
+version, read from the exe: the build passes it as `-p:Version`. A merge
+release supplies the Velopack package's version, and an unnumbered build
+uses `0.0.0`. The merge compares a separate launcher source identifier
+from `scripts\release\LauncherVersion.ps1` to decide whether to rebuild.
 
 The game files come out of that same package (SyncPackage.cs, #4825), through
 Sync.cs's compare and write: `PlanSync` reads the package's signed
