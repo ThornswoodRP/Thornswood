@@ -7,6 +7,9 @@ import json
 import struct
 import unittest
 import zlib
+import importlib.util
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 source = Path(__file__).resolve().parents[1] / 'scripts/dev/Build-MerchantRetrievalSources.py'
 tree = ast.parse(source.read_text(encoding='utf-8'))
@@ -99,6 +102,41 @@ class Scarce(unittest.TestCase):
             off = (lambda r: r == ref) if change == 'off' else (lambda r: False)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 scope['measure_scarce'](rows, off, 'f' * 64)
+
+class HoldOnly(unittest.TestCase):
+    def test_clean_build_checks_each_generated_table_before_writing(self):
+        repo = source.parents[2]
+        steps = json.loads((repo / 'scripts/mods/content-tables.json').read_text(encoding='utf-8'))['steps']
+        last = next(s for s in steps if s['tool'] == 'scripts/mods/Build-LastPlugin.py')
+        retrieval = next(s for s in steps if s['tool'] == source.relative_to(repo).as_posix())
+        manifest = 'game/data/last-plugin.json'
+        self.assertLess(steps.index(last), steps.index(retrieval))
+        self.assertIn(manifest, last['writes'])
+        spec = importlib.util.spec_from_file_location('merchant_retrieval', source)
+        builder = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(builder)
+        refs = {ref: {'base': '2:Skyrim.esm', 'cell': '3:Skyrim.esm', 'pos': (1, 2, 3)}
+                for _, *_, wanted in builder.SCARCE for ref in wanted}
+        scarce = builder.measure_scarce(refs, lambda ref: False, 'f' * 64)
+        for target, doc in scarce:
+            ref = doc['sources'][0]['reference']
+            for field in ('off', 'heldByServer', 'swapped'):
+                with self.subTest(target=target, field=field), TemporaryDirectory() as tmp:
+                    root = Path(tmp)
+                    (root / manifest).parent.mkdir(parents=True)
+                    (root / manifest).write_text(json.dumps({'holdOnly': {
+                        field: [dict(ref=ref.upper()) if field == 'swapped' else ref.upper()]
+                    }}), encoding='utf-8')
+                    for static in ('merchant-orchard.json', 'merchant-scarce-fishing.json'):
+                        (root / 'game/data' / static).write_text('{"sources": []}', encoding='utf-8')
+                    self.assertFalse(any((root / p).exists() for p in retrieval['writes']))
+                    with patch.object(builder, 'ROOT', root), patch.object(builder, 'build', return_value=({}, [], scarce)), \
+                            patch('sys.argv', [str(source)]):
+                        with self.assertRaisesRegex(SystemExit, ref + '.*' + Path(target).name):
+                            builder.main()
+                    self.assertFalse(any((root / p).exists() for p in retrieval['writes']))
+        self.assertIn(manifest, retrieval['reads'])
+
 
 if __name__ == '__main__':
     unittest.main()
