@@ -61,6 +61,7 @@ namespace Thornswood.Tests
                 Opens();
                 EscCloses();
                 EnterInstallsAndStops();
+                SuccessWaitsForClose();
             }
             Console.WriteLine(fails == 0 ? "the setup window works from the keyboard" : fails + " check(s) failed");
             return fails == 0 ? 0 : 1;
@@ -163,6 +164,34 @@ namespace Thornswood.Tests
                 });
             }
             finally { if (!Done(w).IsCompleted && !(bool)Field(w, "installing")) w.Close(); }
+        }
+
+        static void SuccessWaitsForClose()
+        {
+            Check("successful setup holds its next steps and gives Close the keyboard", () =>
+            {
+                Window w = Open();
+                try
+                {
+                    const string root = @"C:\Thornswood";
+                    const string next = "Installed.\n\nNext, in the launcher:\nPress Play.";
+                    winType.GetMethod("ShowInstalling", Any).Invoke(w, null);
+                    var log = (TextBox)Field(w, "txtLog");
+                    log.Text = next;
+                    winType.GetMethod("ShowInstalled", Any).Invoke(w, new object[] { root });
+                    Settle(w);
+                    Task<string> done = Done(w);
+                    var close = (Button)Field(w, "btnClose");
+                    if (done.IsCompleted || !log.IsEffectivelyVisible || log.Text != next)
+                        throw new InvalidOperationException("the next steps did not stay on screen");
+                    if (!Acts(close) || !Equals(close.Content, "Close") || !ReferenceEquals(Focused(w), close))
+                        throw new InvalidOperationException("Close did not take focus");
+                    Press(w, PhysicalKey.Enter);
+                    if (!done.IsCompletedSuccessfully || done.Result != root || w.IsVisible)
+                        throw new InvalidOperationException("Enter did not close setup and return the installed folder");
+                }
+                finally { if (w.IsVisible) w.Close(); }
+            });
         }
 
         // ------------------------------------------------------------ helpers
