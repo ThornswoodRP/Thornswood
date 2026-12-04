@@ -265,7 +265,12 @@ static class Driver
                 var c = new InstallChoice { Root = a[1], Package = a[2], SteamRoot = a[3], SteamGame = a[4], MakeOwnGame = a[5] == "1", VortexGame = a[6] };
                 var lines = new List<string>();
                 double last = -2;
-                var s = new InstallSteps(c, lines.Add, f => last = f, q => true);
+                var s = new InstallSteps(c, lines.Add, f =>
+                {
+                    last = f;
+                    // Make a later package file disappear after copying starts.
+                    if (a.Length > 7 && f > 0.05 && f < 0.90) File.Delete(a[7]);
+                }, q => true);
                 try { s.Run(); w.WriteNull("stop"); }
                 catch (InstallStop e) { w.WriteString("stop", e.Message); }
                 w.WriteNumber("bad", s.Bad);
@@ -540,6 +545,29 @@ else:
             # list is a broken install (#4680).
             check('made, with no load order on this PC: that is a failed check, said, and not called installed',
                   '  [MISS] Load order' in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
+
+        # -- interrupt a later copy after the first one, with real hard links
+        root, pkg, steam, game = fixture('made-copy-fails', made=True)
+        vortex = root.parent / 'Vortex'
+        steam_file = game / 'Data' / 'Steam.fixture'
+        vortex_file = vortex / 'Vortex.fixture'
+        write(steam_file, 'original Steam bytes')
+        write(vortex_file, 'original Vortex bytes')
+        own_data = root / 'Game' / 'Data'
+        os.link(steam_file, own_data / 'A.fixture')
+        os.link(vortex_file, own_data / 'B.fixture')
+        write(pkg / 'Game' / 'Data' / 'A.fixture', 'new first file')
+        write(pkg / 'Game' / 'Data' / 'B.fixture', 'new second file')
+        write(root / 'Profile' / 'Payload' / 'old.fixture', 'previous payload')
+        before = tree(root)
+        external = (tree(steam), tree(vortex))
+        r = run('install', root, pkg, steam, game, '0', '', pkg / 'Game' / 'Data' / 'B.fixture')
+        check('failed later copy stops without reporting success', r['stop'] is not None
+              and 'B.fixture' in r['stop'] and 'Installed.' not in r['lines'])
+        check('failed later copy leaves the whole install and both links intact', tree(root) == before
+              and os.path.samefile(steam_file, own_data / 'A.fixture')
+              and os.path.samefile(vortex_file, own_data / 'B.fixture'))
+        check('failed later copy never writes through to Steam or Vortex', (tree(steam), tree(vortex)) == external)
 
         # -- an old Game folder with no record: parked, nothing deleted
         root, pkg, steam, game = fixture('leftover', leftover=True)
