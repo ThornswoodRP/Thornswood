@@ -78,6 +78,26 @@ test('file reset previews without writes, backs up both registers, and cannot ru
   }
 });
 
+test('absent registers count as unclaimed and stay absent during a reset', () => {
+  const { reset } = require('../scripts/ops/ResetClaimRegisters');
+  const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'thornswood-claim-absent-'));
+  try {
+    const before = fixture();
+    fs.writeFileSync(path.join(root, 'property.json'), JSON.stringify(before.property));
+    const preview = reset(root, context, false);
+    assert.equal(preview.properties, 1);
+    assert.equal(preview.farms, 0);
+    const result = reset(root, context, true);
+    assert.equal(result.result, 'applied');
+    assert.equal(fs.existsSync(path.join(root, 'farm-claims.json')), false);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'property.json'), 'utf8')).claims, {});
+    const receipt = JSON.parse(fs.readFileSync(path.join(root, result.recovery, 'applied.json'), 'utf8'));
+    assert.deepEqual(receipt.absent, ['farm-claims.json']);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('an interrupted second replacement restores the first register byte for byte', () => {
   const { reset } = require('../scripts/ops/ResetClaimRegisters');
   const root = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'thornswood-claim-rollback-'));

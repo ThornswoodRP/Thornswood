@@ -77,7 +77,7 @@ try {
     $registerAcl = @{}
     foreach ($name in 'property.json', 'farm-claims.json') {
         $file = Join-Path $private $name
-        $registerAcl[$file] = Get-Acl -LiteralPath $file
+        if (Test-Path -LiteralPath $file) { $registerAcl[$file] = Get-Acl -LiteralPath $file }
     }
     $safeToStart = $false
     & $node $worker $Server $source apply
