@@ -16,6 +16,34 @@
     {
       "id": "q-whiterun-enchanter-shimmermist",
       "sha256": "402f870a3f8d330987e97d83c14a5ef54f1474fd3b3fbb644ec38e00928041f4"
+    },
+    {
+      "id": "q-novice-bulwark-field-work",
+      "sha256": "72655612e1bc6470c56652b0a585e86040e873053dfed7986e0b151c0a6d4566"
+    },
+    {
+      "id": "q-novice-berserker-field-work",
+      "sha256": "e40642657de0835d9cf15a7391e842ffc053fe9f347f37ff5bb2cd3545472799"
+    },
+    {
+      "id": "q-novice-destruction-field-work",
+      "sha256": "155970132738ed4f0c1490c84ae858c07b84c58191e5912fb8fc4fae286b7bf5"
+    },
+    {
+      "id": "q-novice-restoration-field-work",
+      "sha256": "04c85b69cff0d467895742116dbcd282909a83ff3e211c664b1c6b4f24bf66ad"
+    },
+    {
+      "id": "q-novice-alteration-field-work",
+      "sha256": "589f4580df91ee4b0d678af5898ab1a8417669d7db97f26937ddc38487756748"
+    },
+    {
+      "id": "q-novice-conjuration-field-work",
+      "sha256": "76dd0782307b66eec5feaabc4d96b9e7dd876e405aa25411bed81db273025866"
+    },
+    {
+      "id": "q-novice-illusion-field-work",
+      "sha256": "a1197faa74bef351cd89a7ca496892e8a89703447c3185c1162b5c396362d895"
     }
   ],
   "commissions": [
