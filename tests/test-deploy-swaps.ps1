@@ -107,6 +107,7 @@ $node = Get-Command node -CommandType Application -EA SilentlyContinue | Select-
 $python = Get-Command python -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $PSScriptRoot 'ScratchTask.ps1')
+. (Join-Path $scripts 'mods/ContentPaths.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: the swaps find a server by its port with Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
     Done
@@ -640,7 +641,6 @@ try {
     $null = [IO.Directory]::CreateDirectory((Join-Path $work 'dist'))
     function Git-Scratch { $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { & git -C $repo @args 2>&1 | Out-Null } finally { $ErrorActionPreference = $eap } }
     function Set-HarnessContent {
-        . (Join-Path $repo 'scripts/mods/ContentPaths.ps1')
         $head = (& git -C $repo rev-parse HEAD).Trim()
         $paths = (Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
         $key = (Get-ThornswoodContentKey -Repo $repo -Commit $head -Server dev -Paths $paths).Key
