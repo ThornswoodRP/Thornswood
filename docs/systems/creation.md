@@ -39,8 +39,9 @@ corresponding choice page. Starting Location requires a town. Reference
 pages require no selection. Choose later only defers that choice; the panel
 keeps the keyboard and movement stays blocked until Review is confirmed.
 
-They are handed 40 gold once, and nothing else, except a tool at the
-moment a pick that needs one is made: a pickaxe for a Miner, a
+New characters receive two pieces of Bread and two bottles of clean water
+in the creation hall. The starting purse is 40 gold. The class or profession
+pick hands over its essential tool: a pickaxe for a Miner, a
 woodcutter's axe for a Woodworker, a shovel and seed for a Farmer, a
 crude fishing pole for a Fisher, and for the bench trades (#3162) a
 hammer for a Smith, a pair of shears for a Tailor, a wooden ladle for a
@@ -50,6 +51,28 @@ does nothing, so the line that hands it over says so and names the press:
 E on an ore vein or a salt seam, a chopping block, an empty farm plot, or a
 salmon or a clam in the water, and for a bench tool that every piece of the
 trade made at a bench asks for it (#7478).
+
+| Choice | Additional supplies |
+| --- | --- |
+| Hunter | 1 Long Bow and 12 Iron Arrows |
+| Bulwark | 1 Iron Shield |
+| Berserker | 1 Iron Greatsword |
+| Blightbrewer | 2 Red Mountain Flowers and 2 Nightshade |
+| Physicker | 2 Imp Stool and 2 Eyes of Sabre Cat |
+| Hearthcook | 1 Salt Pile, 1 Cabbage, and 1 Leek |
+| Confectioner | 1 Red Apple, 1 Sack of Flour, and 1 Butter |
+| Platewright | 1 Iron Ingot, 1 Leather, and 1 Poor Charcoal |
+| Edgewright | 1 Iron Ingot, 1 Leather Strip, and 1 Poor Charcoal |
+| Enchanter, either half | 1 filled Petty Soul Gem |
+| Liverywright | 2 Thread |
+| Haberdasher | 1 Tundra Cotton |
+| Woodwright | 2 Firewood, 1 Leather Strip, and 2 Tundra Cotton |
+| Charburner | 2 Firewood |
+
+Farmers receive three each of Cabbage, Leek, and Potato alongside their
+shovel. Gatherers start by picking novice plants such as thistle and
+tundra cotton. Mages choose two novice spells. Alchemists eat one of each
+ingredient to learn its taste and keep the second pair for the lab.
 
 The towns are Whiterun, Riften, Solitude, Windhelm, Markarth, Falkreath,
 Morthal, Dawnstar and Winterhold (`game\data\chargen.json`). The arrival
@@ -103,8 +126,7 @@ The first time, the Cook gives the errand: find the notice board, do a piece
 of your own work, and come back. Before both are done the Cook says which
 are left. After them the errand is finished, and the Cook names where the
 guild's trader of your own profession stands in that hold, for a Smith,
-Woodworker, Tailor, Enchanter, Cook or Alchemist. Nothing is handed over:
-the 40 gold and the tool are the whole start. The page goes when the errand
+Woodworker, Tailor, Enchanter, Cook or Alchemist. The page goes when the errand
 is finished, and **Put this away** on it takes it off at any time.
 
 Only a character who arrives from the hall has first steps. A character

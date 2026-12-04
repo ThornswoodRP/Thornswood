@@ -5151,6 +5151,12 @@ function beginAppearance(actorId) {
   const persisted = chargenOf(actorId);
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
+  try {
+    const provisions = [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+    if (!addItemsAtomic(actorId, provisions)) { throw new Error('Bread or clean water is missing from the load order'); }
+  } catch (err) {
+    log('chargen', actorId.toString(16), 'could not give starting provisions:', err);
+  }
   log('chargen', actorId.toString(16), '-> appearance',
       state.moved ? '(moving to the hall, menu to follow)' : '(already in the hall)');
   // Issue #416, once (tellOnce): the stone room, and the teleport into it. The
@@ -10303,6 +10309,15 @@ function craftAnswer(actorId, row) {
     if (unlearned) {
       out.refusal = unlearned;
       return out;
+    }
+    if (owner === 'alchemist' && row.type === 'ALCH') {
+      const alchemy = globalThis.__thornswoodAlchemy;
+      if (!Array.isArray(row.tasteFirst) || !alchemy || !alchemy.tasteRefusal) {
+        out.refusal = 'The alchemy lab cannot check this recipe yet.';
+        return out;
+      }
+      out.refusal = alchemy.tasteRefusal(actorId, row.tasteFirst) || null;
+      if (out.refusal) { return out; }
     }
     out.credit = half;
     return out;
@@ -29508,6 +29523,22 @@ module.exports = {
   // table files. game\data\woodworking-benches.json says what was measured at each spot.
   var WOODWORKING_BENCH_BASE = table('WOODWORKING_BENCH_BASE');
   var WOODWORKING_BENCHES = table('WOODWORKING_BENCHES');
+  /*
+    THE STATIONS THE SERVER STANDS (#6893). game\data\station-sites.json
+    measures where each station stands (scripts\dev\Build-StationSites.py),
+    and Thornswood-Content.esp places them, except in a cell of a plugin that
+    is not one of its masters, where it cannot: North Keep's inn has no
+    cooking station, and North Keep.esp's room is such a cell. Those rows say
+    standBy server, and the server stands them here, the way it stands the
+    benches: once, at start, with no timer, next to the room's own furniture
+    the row names (beside), which the server loads, since MoveTo takes a
+    reference into a cell only next to one already there. Skyrim's own
+    cooking pot is the base, the pot every inn's cook uses, so the bench
+    table (BENCH_BY_BASE) already knows it as a cookpot. The ids are kept
+    beside the benches' in benches.json. Build-WoodworkingBenches.py writes
+    the table and holds each row's furniture to the load order.
+  */
+  var STATIONS_THE_SERVER_STANDS = table('STATIONS_THE_SERVER_STANDS');
 
   function benchBookPath() {
     var path = require('path');
@@ -29518,10 +29549,13 @@ module.exports = {
     var out = {};
     var raw = benchRead.doc;
     if (!raw || typeof raw !== 'object') { return out; }
-    for (var site in WOODWORKING_BENCHES) {
-      if (!Object.prototype.hasOwnProperty.call(WOODWORKING_BENCHES, site)) { continue; }
-      var id = Number(raw[site]) >>> 0;
-      if (id) { out[site] = id; }
+    var tables = [WOODWORKING_BENCHES, STATIONS_THE_SERVER_STANDS];
+    for (var t = 0; t < tables.length; t++) {
+      for (var site in tables[t]) {
+        if (!Object.prototype.hasOwnProperty.call(tables[t], site)) { continue; }
+        var id = Number(raw[site]) >>> 0;
+        if (id) { out[site] = id; }
+      }
     }
     return out;
   }
@@ -29571,11 +29605,49 @@ module.exports = {
     return true;
   }
 
-  /* Every woodworking bench stood where it should be, once, when the server starts. */
+  /* Stand this station where STATIONS_THE_SERVER_STANDS says. Answers whether it stands. */
+  function standStation(site) {
+    var s = STATIONS_THE_SERVER_STANDS[site];
+    if (!s) { return false; }
+    var nextTo = 0;
+    try { nextTo = mp.getIdFromDesc(s.beside) >>> 0; } catch (e) { nextTo = 0; }
+    var at = '';
+    try { at = nextTo ? String(mp.get(nextTo, 'worldOrCellDesc') || '') : ''; } catch (e2) { at = ''; }
+    if (!nextTo || at !== s.cell) {
+      plog('stations: nothing to stand', site + '\'s', s.kind, 'next to:', 'the furniture', s.beside,
+           'is not in', s.cell, '(the server has it in', (at || 'no cell') + ')');
+      return false;
+    }
+    var id = benchRefs[site] || 0;
+    if (refAt(id, s.base, s.cell, s.pos, s.angle)) { return true; }
+    try {
+      if (!refStands(id, s.base, '')) {
+        var base = placedBase(s.base);
+        if (!base) { plog('stations: the', s.kind, 'record', s.base, 'is not in the load order'); return false; }
+        id = mp.place(base);
+      }
+      refCall('SetAngle', id, [0, 0, s.angle]);
+      moveOnto(id, nextTo, s.pos);
+    } catch (e3) {
+      plog('stations: could not stand', site + '\'s', s.kind + ':', e3);
+      return false;
+    }
+    benchRefs[site] = id;
+    saveBenchRefs();
+    plog('stations: stood', site + '\'s', s.kind, Number(id).toString(16), 'in', s.cell, 'at',
+         s.pos.join(','), 'turned', s.angle, 'beside', s.beside);
+    return true;
+  }
+
+  /* Every woodworking bench, and every station the server stands, where it should be, once, at start. */
   function standBenches() {
     for (var site in WOODWORKING_BENCHES) {
       if (!Object.prototype.hasOwnProperty.call(WOODWORKING_BENCHES, site)) { continue; }
       standBench(site);
+    }
+    for (var station in STATIONS_THE_SERVER_STANDS) {
+      if (!Object.prototype.hasOwnProperty.call(STATIONS_THE_SERVER_STANDS, station)) { continue; }
+      standStation(station);
     }
   }
 
@@ -33424,6 +33496,8 @@ module.exports = {
     standBench: standBench, standBenches: standBenches,
     benchRefs: function () { return Object.assign({}, benchRefs); },
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
+    STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
+    standStation: standStation,
     boardsView: boardsView, lettersCarried: lettersCarried,
     // An item's name the way the box names it, for the trade ships' dock (#2700).
     itemName: itemName, baseItemName: baseItemName
@@ -41921,6 +41995,27 @@ return module.exports;
     Class and profession can be set there too, or later in the world, since
     only a second pick of either is refused. Nothing else moves anybody.
   */
+  // The pick already hands out its trade tool and seed. These are the
+  // remaining supplies for the first recipe or for field work.
+  const starterClassGoods = {
+    hunter: [{ item: '3b562:Skyrim.esm', count: 1 }, { item: '1397d:Skyrim.esm', count: 12 }]
+  };
+  const starterProfessionGoods = {
+    bulwark: [{ item: '12eb6:Skyrim.esm', count: 1 }],
+    berserker: [{ item: '1359d:Skyrim.esm', count: 1 }],
+    blightbrewer: [{ item: '77e1d:Skyrim.esm', count: 2 }, { item: '2f44c:Skyrim.esm', count: 2 }],
+    physicker: [{ item: '4da23:Skyrim.esm', count: 2 }, { item: '6bc07:Skyrim.esm', count: 2 }],
+    hearthcook: [{ item: '34cdf:Skyrim.esm', count: 1 }, { item: '64b3f:Skyrim.esm', count: 1 }, { item: '669a5:Skyrim.esm', count: 1 }],
+    confectioner: [{ item: '64b2e:Skyrim.esm', count: 1 }, { item: '3538:HearthFires.esm', count: 1 }, { item: '353c:HearthFires.esm', count: 1 }],
+    platewright: [{ item: '5ace4:Skyrim.esm', count: 1 }, { item: 'db5d2:Skyrim.esm', count: 1 }, { item: '15481:Thornswood-Content.esp', count: 1 }],
+    edgewright: [{ item: '5ace4:Skyrim.esm', count: 1 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '15481:Thornswood-Content.esp', count: 1 }],
+    enchanter: [{ item: '2e4e3:Skyrim.esm', count: 1 }],
+    liverywright: [{ item: '6ce001:Update.esm', count: 2 }],
+    haberdasher: [{ item: '3f7f8:Skyrim.esm', count: 1 }],
+    woodwright: [{ item: '6f993:Skyrim.esm', count: 2 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '3f7f8:Skyrim.esm', count: 2 }],
+    charburner: [{ item: '6f993:Skyrim.esm', count: 2 }]
+  };
+
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
       THE FARMING WORDS, handed straight on.
@@ -42210,7 +42305,7 @@ return module.exports;
     }
     r.state.note = null;
     var st = writeState(actorId, r.state);
-    if (r.state.spellHistory && !writeResults[actorId]) {
+    if (!writeResults[actorId]) {
       toProfile(profileId, 'The character change could not be saved. Nothing was learned or spent.');
       return true;
     }
@@ -42301,6 +42396,24 @@ return module.exports;
           clog('could not give the', whose, 'tool to', actorId.toString(16) + ':', eTool);
         }
       }
+    }
+
+    const goods = about === 'class' ? starterClassGoods[st.cls] :
+                  about === 'profession' ? starterProfessionGoods[st.prof] || starterProfessionGoods[st.half] : null;
+    if (goods) {
+      try {
+        if (!addItemsAtomic(actorId, goods)) { throw new Error('One or more starter items are missing from the load order'); }
+        toProfile(profileId, 'Your starting supplies are in your pack.');
+      } catch (err) {
+        clog('could not give starting supplies to', actorId.toString(16) + ':', err);
+        toProfile(profileId, 'Your choice was saved, but your starting supplies could not be added. Ask staff for help.');
+      }
+    }
+    if (about === 'class' && st.cls === 'gatherer') {
+      toProfile(profileId, 'Start by gathering novice plants such as tundra cotton or thistle. Your hands are enough.');
+    }
+    if (about === 'profession' && st.prof === 'alchemist') {
+      toProfile(profileId, 'Eat one of each ingredient to learn its taste. Keep the other two for your first mix.');
     }
 
     /*
@@ -46251,6 +46364,7 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
     push(id, rec);
     if (first) {
       alog(hex(id), 'ate', desc, 'for the first time');
+      if (typeof handRecipesHidden === 'function') { handRecipesHidden(id); }
       tell(id, 'You know the taste of ' + nameOf(desc) + ' now. It can go in a brew.');
     }
     return first;
@@ -46283,8 +46397,12 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
       alog(hex(actorId), 'brewed and the engine named no inputs, so what they have eaten was not asked');
       return '';
     }
+    return tasteRefusal(actorId, ingredientsIn(inputs));
+  }
+
+  function tasteRefusal(actorId, ingredients) {
     var rec = read(actorId);
-    var untasted = ingredientsIn(inputs).filter(function (d) { return !own(rec.eaten, d); });
+    var untasted = ingredients.filter(function (d) { return !own(rec.eaten, d); });
     if (!untasted.length) { return ''; }
     var them = untasted.map(nameOf);
     var one = them.length === 1;
@@ -46471,7 +46589,7 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
 
   g.__thornswoodAlchemy = {
     ALCHEMY_PROPERTY: ALCHEMY_PROPERTY, LEARN_PROPERTY: LEARN_PROPERTY,
-    effectsOf: effectsOf, ate: ate, brewRefusal: brewRefusal, brewed: brewed,
+    effectsOf: effectsOf, ate: ate, brewRefusal: brewRefusal, tasteRefusal: tasteRefusal, brewed: brewed,
     arrival: arrival, journal: journal, page: page, read: read, learnScript: learnScript
   };
   alog('ready');
@@ -56139,6 +56257,16 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   var NEEDS_PROPERTY = 'thornswoodNeeds';
+  var SURVIVAL_PAUSED = false;
+  try {
+    var settings = mp.getServerSettings() || {};
+    SURVIVAL_PAUSED = typeof settings.thornswoodPauseSurvival === 'boolean'
+      ? settings.thornswoodPauseSurvival
+      : (settings.thornswoodServer === 'main' && settings.port === 7777) ||
+        (settings.thornswoodServer === 'dev' && settings.port === 7787);
+  } catch (e) {
+    nlog('could not read survival settings:', e);
+  }
 
   /*
     THE WHOLE OF THE BALANCE, IN ONE TABLE.
@@ -56980,6 +57108,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       // meter was added while they were away.
       temp: (typeof v.temp === 'number') ? clamp(v.temp) : NEEDS.comfort,
       at: Number(v.at) || Date.now(),
+      survivalPaused: v.survivalPaused === true,
       resting: String(v.resting || ''),
       worked: Number(v.worked) || 0,
       place: String(v.place || ''),
@@ -57050,6 +57179,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   function write(actorId, n) {
+    if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
     try { mp.set(actorId, NEEDS_PROPERTY, n); return true; }
     catch (e) { return false; }
   }
@@ -57235,6 +57365,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   function projectNeeds(before, now, arriving, environment) {
     var n = Object.assign({}, before);
+    // The first settle after a pause starts the survival clocks at this reading.
+    var pausedInterval = SURVIVAL_PAUSED || n.survivalPaused;
+    n.survivalPaused = SURVIVAL_PAUSED;
     var away = now - n.at;
     var hours = (now - n.at) / 3600000;
     if (hours <= 0) { return { needs: n, changed: false }; }
@@ -57243,64 +57376,69 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     // sane for anything that reads the difference.
     if (hours > 48) { hours = 48; }
 
-    /*
-      HOW MUCH OF THE CLOCK THE TIME AWAY COSTS, by where they logged out
-      (#2246): NEEDS.away's drain and floor, on an arrival only. Nothing in a
-      bed indoors, half the clock and never under 25 anywhere else.
-    */
-    var gone = arriving ? awayRow(n.resting) : null;
-    var share = gone ? Number(gone.drain) : 1;
-    if (!(share >= 0)) { share = 1; }
-    var floor = gone ? clamp(Number(gone.floor) || 0) : 0;
+    if (!pausedInterval) {
+      /*
+        HOW MUCH OF THE CLOCK THE TIME AWAY COSTS, by where they logged out
+        (#2246): NEEDS.away's drain and floor, on an arrival only. Nothing in a
+        bed indoors, half the clock and never under 25 anywhere else.
+      */
+      var gone = arriving ? awayRow(n.resting) : null;
+      var share = gone ? Number(gone.drain) : 1;
+      if (!(share >= 0)) { share = 1; }
+      var floor = gone ? clamp(Number(gone.floor) || 0) : 0;
 
-    /*
-      THE COLD BAND SPEEDS BOTH CLOCKS (#1382), at the band the meter is in
-      as this stretch starts. Not on an arrival: the time away was not spent
-      standing in that cold.
-    */
-    var chillBand = tempBand(n.temp);
-    var chill = (!arriving && chillBand && chillBand.cold)
-      ? (Number(NEEDS.coldDrain[chillBand.name]) || 1) : 1;
-    n.food = awayDrain(n.food, NEEDS.drain.food * hours * share * chill, floor);
-    n.drink = awayDrain(n.drink, NEEDS.drain.drink * hours * share * chill, floor);
+      /*
+        THE COLD BAND SPEEDS BOTH CLOCKS (#1382), at the band the meter is in
+        as this stretch starts. Not on an arrival: the time away was not spent
+        standing in that cold.
+      */
+      var chillBand = tempBand(n.temp);
+      var chill = (!arriving && chillBand && chillBand.cold)
+        ? (Number(NEEDS.coldDrain[chillBand.name]) || 1) : 1;
+      n.food = awayDrain(n.food, NEEDS.drain.food * hours * share * chill, floor);
+      n.drink = awayDrain(n.drink, NEEDS.drain.drink * hours * share * chill, floor);
 
-    var restRate = NEEDS.drain.rest;
-    if (n.worked && (now - n.worked) < NEEDS.workFor) {
-      restRate = restRate * environment.workMultiplier();
+      var restRate = NEEDS.drain.rest;
+      if (n.worked && (now - n.worked) < NEEDS.workFor) {
+        restRate = restRate * environment.workMultiplier();
+      }
+      /*
+        THE TIME AWAY GAINS NO REST (#1764). On an arrival n.resting is still
+        the place they logged out on, and nobody comes back into the world
+        sitting or lying down (#1734), so that place was not true while they
+        were gone: exhaustion.md, "You are resting only while the place is
+        true". Until #1764 the whole time away gained that place's rate, so a
+        chair or a bedroll on the road filled rest the way only the logout fill
+        may. The time away drains; the fill for the beds that give it is
+        arrived(), below, and the beds' first sight of them gets them up.
+      */
+      var gain = arriving ? 0 : environment.restingGain(n);
+      /*
+        A DRUG HOLDS THE REST DRAIN AT ZERO while its window lasts (#1382), for
+        the part of this stretch before drugUntil. Resting still gains.
+      */
+      var held = 0;
+      if (n.drugUntil > n.at) { held = Math.min(hours, (Math.min(now, n.drugUntil) - n.at) / 3600000); }
+      /*
+        A TEA HOLDS IT AT HALF (#1382) for the part of the stretch before
+        teaUntil that the drug has not already held at zero. Both windows run
+        from n.at, so the drug's part is the first part of the tea's.
+      */
+      var steeped = 0;
+      if (n.teaUntil > n.at) { steeped = Math.min(hours, (Math.min(now, n.teaUntil) - n.at) / 3600000); }
+      held += Math.max(0, steeped - held) * NEEDS.tea.share;
+      var drained = Math.max(0, hours - held);
+      n.rest = gone ? awayDrain(n.rest, restRate * share * drained, floor)
+                    : clamp(n.rest + gain * hours - restRate * share * drained);
     }
-    /*
-      THE TIME AWAY GAINS NO REST (#1764). On an arrival n.resting is still
-      the place they logged out on, and nobody comes back into the world
-      sitting or lying down (#1734), so that place was not true while they
-      were gone: exhaustion.md, "You are resting only while the place is
-      true". Until #1764 the whole time away gained that place's rate, so a
-      chair or a bedroll on the road filled rest the way only the logout fill
-      may. The time away drains; the fill for the beds that give it is
-      arrived(), below, and the beds' first sight of them gets them up.
-    */
-    var gain = arriving ? 0 : environment.restingGain(n);
-    /*
-      A DRUG HOLDS THE REST DRAIN AT ZERO while its window lasts (#1382), for
-      the part of this stretch before drugUntil. Resting still gains.
-    */
-    var held = 0;
-    if (n.drugUntil > n.at) { held = Math.min(hours, (Math.min(now, n.drugUntil) - n.at) / 3600000); }
-    /*
-      A TEA HOLDS IT AT HALF (#1382) for the part of the stretch before
-      teaUntil that the drug has not already held at zero. Both windows run
-      from n.at, so the drug's part is the first part of the tea's.
-    */
-    var steeped = 0;
-    if (n.teaUntil > n.at) { steeped = Math.min(hours, (Math.min(now, n.teaUntil) - n.at) / 3600000); }
-    held += Math.max(0, steeped - held) * NEEDS.tea.share;
-    var drained = Math.max(0, hours - held);
-    n.rest = gone ? awayDrain(n.rest, restRate * share * drained, floor)
-                  : clamp(n.rest + gain * hours - restRate * share * drained);
+
     // The window over: the crash, once for every dose that added one.
     var pulled = false;
     if (n.drugCrash > 0 && now >= n.drugUntil) {
-      n.rest = clamp(n.rest - NEEDS.drug.crashRest * n.drugCrash);
-      n.food = clamp(n.food - NEEDS.drug.crashFood * n.drugCrash);
+      if (!pausedInterval) {
+        n.rest = clamp(n.rest - NEEDS.drug.crashRest * n.drugCrash);
+        n.food = clamp(n.food - NEEDS.drug.crashFood * n.drugCrash);
+      }
       /*
         AND WITHDRAWAL, when the last dose was the third or more in a day
         (#3153, NEEDS.drug.withdrawal). From the window's end, or from the way
@@ -57318,7 +57456,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       n.drugUntil = 0;
     }
     if (n.teaCrash > 0 && now >= n.teaUntil) {
-      n.rest = clamp(n.rest - NEEDS.tea.crashRest * n.teaCrash);
+      if (!pausedInterval) { n.rest = clamp(n.rest - NEEDS.tea.crashRest * n.teaCrash); }
       n.teaCrash = 0;
       n.teaUntil = 0;
     }
@@ -57372,7 +57510,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
 
     // A night in a bed, on top of the time away settled above (#1606).
-    var slept = arriving ? arrived(n, away) : '';
+    var slept = arriving && !pausedInterval ? arrived(n, away) : '';
     var hungBefore = n.hangoverUntil > now;
     /*
       DRUNK WEARS OFF INTO A HANGOVER (#3153). n.drunk is still what the last
@@ -58175,9 +58313,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
     var worse = 1 + (NEEDS.ale.worse * had);
     var quench = NEEDS.ale.drink * Math.max(0, 1 - (NEEDS.ale.less * had));
-    n.drink = clamp(n.drink + quench);
-    n.rest = clamp(n.rest + (NEEDS.ale.rest * worse));
-    n.food = clamp(n.food + (NEEDS.ale.food * worse));
+    if (!SURVIVAL_PAUSED) {
+      n.drink = clamp(n.drink + quench);
+      n.rest = clamp(n.rest + (NEEDS.ale.rest * worse));
+      n.food = clamp(n.food + (NEEDS.ale.food * worse));
+    }
     n.ale = had + 1;
     n.aleAt = now;
     n.drunk = drunkNow(n, now);
@@ -58483,9 +58623,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
      The instruments are the Woodwright's, the same three local ids the
      wheel asks for (thornswood-emotes.js, INSTRUMENTS). */
   var BARD_PLAYS = {
-    idlelutestart: '1d9b:PlayFluteLuteDrum.esp',
-    idleflutestart: 'd62:PlayFluteLuteDrum.esp',
-    idledrumstart: '287f:PlayFluteLuteDrum.esp',
+    idlelutestart: 'dabab:Skyrim.esm',
+    idleflutestart: 'daba7:Skyrim.esm',
+    idledrumstart: 'daba9:Skyrim.esm',
     idledialoguehappystart: ''
   };
 
@@ -58571,7 +58711,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     function atLeast(band, floor) {
       return (floor && order.indexOf(floor) > order.indexOf(band)) ? floor : band;
     }
-    var meters = ['food', 'drink', 'rest'];
+    var meters = SURVIVAL_PAUSED ? [] : ['food', 'drink', 'rest'];
     for (var i = 0; i < meters.length; i++) {
       var floor = floors[meters[i]];
       add(COST[meters[i]][atLeast(bandOf(n[meters[i]]), floor)] || {});
@@ -58611,6 +58751,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var n = settle(actorId);
     var t = tempBand(n.temp);
     return {
+      survivalPaused: SURVIVAL_PAUSED,
       food: Math.round(n.food), drink: Math.round(n.drink), rest: Math.round(n.rest),
       temp: Math.round(n.temp),
       foodBand: bandOf(n.food), drinkBand: bandOf(n.drink), restBand: bandOf(n.rest),
@@ -58694,6 +58835,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var v = view(actorId);
     var heading = (v.tempTarget > v.temp) ? ', warming toward ' + v.tempTarget
                 : (v.tempTarget < v.temp) ? ', cooling toward ' + v.tempTarget : '';
+    if (v.survivalPaused) {
+      return 'Hunger, thirst and rest are paused. Temp ' + tempWord(v.temp) + ' ' + v.temp + heading + '.';
+    }
     var rest = v.resting ? ' You are resting, ' + (REST_SAID[v.resting] || v.resting) + '.' : '';
     return 'Hunger ' + v.food + '% (' + v.foodBand + '), Thirst ' + v.drink + '% (' + v.drinkBand +
            '), Rest ' + v.rest + '% (' + v.restBand + '), Temp ' + tempWord(v.temp) + ' ' + v.temp +
@@ -59126,6 +59270,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   /** Something was eaten or drunk. Answers a line worth saying, or ''. */
   function ate(actorId, kind, amount) {
+    if (SURVIVAL_PAUSED) { return ''; }
     var n = settle(actorId);
     var was = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
     if (kind === 'ale') {
@@ -59158,15 +59303,17 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (n.eatUntil && ateAt < n.eatUntil) { return { taken: false, line: '' }; }
     n.eatUntil = ateAt + NEEDS.meal.eatSeconds * 1000;
     var hurt = g.__thornswoodHurt;
-    if (n.food >= NEEDS.meal.fullAt) {
+    if (!SURVIVAL_PAUSED && n.food >= NEEDS.meal.fullAt) {
       // Full: the meter does not rise, and the meal starts food sickness.
       write(actorId, n);
       if (hurt && hurt.exposed) { hurt.exposed(actorId, 'food', 'full'); }
       return { taken: true, full: true, line: 'You are already full. It sits badly.' };
     }
     // A row's food of 0 is no hunger at all (spoiled food, #3163), not the default.
-    n.food = clamp(n.food + (row.food === 0 ? 0 : (Number(row.food) || NEEDS.food.def)));
-    if (row.drink) { n.drink = clamp(n.drink + Number(row.drink)); }
+    if (!SURVIVAL_PAUSED) {
+      n.food = clamp(n.food + (row.food === 0 ? 0 : (Number(row.food) || NEEDS.food.def)));
+      if (row.drink) { n.drink = clamp(n.drink + Number(row.drink)); }
+    }
     write(actorId, n);
     if (row.sick && hurt && hurt.exposed) { hurt.exposed(actorId, 'food', row.sick); }
     return { taken: true, line: crossed(actorId, was, n) };
@@ -59332,7 +59479,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     to matter is worth being told about and every swing before that is not.
   */
   function worked(actorId, key) {
-    if (ignoresNeeds(actorId)) { return ''; }
+    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return ''; }
     var n = settle(actorId);
     var was = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest),
                 temp: tempBand(n.temp).name };
@@ -59447,7 +59594,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   /** Too tired to make anything. See CRAFT_REST. */
   function tooTiredToCraft(actorId) {
-    if (ignoresNeeds(actorId)) { return false; }
+    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return false; }
     var n = settle(actorId);
     return n.rest < CRAFT_REST;
   }
@@ -59815,7 +59962,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       */
       '    var drunk = !!v.drunk;',
       '    var high = !!v.drugged;',
-      '    var sig = food + "|" + drink + "|" + rest + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "");',
+      '    var paused = !!v.survivalPaused;',
+      '    var sig = (paused ? "paused" : food + "|" + drink + "|" + rest) + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -59918,10 +60066,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '      return "Burning";',
       '    }',
       '',
-      '    var html = row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
+      '    var html = paused ? "" : row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
       '               row("drink", "Thirst", drink, tone(drink, "#4fa8e0"), drink + "%") +',
-      '               row("rest", "Rest", rest, tone(rest, "#8fb85e"), rest + "%") +',
-      '               row("temp", "Temp", temp, tempTone(temp),',
+      '               row("rest", "Rest", rest, tone(rest, "#8fb85e"), rest + "%");',
+      '    html += row("temp", "Temp", temp, tempTone(temp),',
       '                   tempWord(temp) + " " + temp);',
       '',
       /*
@@ -60348,9 +60496,13 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     awayWords: awayWords
   };
 
-  nlog('ready: food empties in', Math.round(100 / NEEDS.drain.food) + 'h,',
-       'drink in', Math.round(100 / NEEDS.drain.drink) + 'h,',
-       'rest in', Math.round(100 / NEEDS.drain.rest) + 'h');
+  if (SURVIVAL_PAUSED) {
+    nlog('ready: hunger, thirst and rest paused; temperature active');
+  } else {
+    nlog('ready: food empties in', Math.round(100 / NEEDS.drain.food) + 'h,',
+         'drink in', Math.round(100 / NEEDS.drain.drink) + 'h,',
+         'rest in', Math.round(100 / NEEDS.drain.rest) + 'h');
+  }
 })();
 // ==== end thornswood needs ====
 

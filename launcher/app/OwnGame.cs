@@ -2745,19 +2745,18 @@ namespace Thornswood
             try
             {
                 // Mod Organizer 2's profile, once the mods come from there (#6244).
-                // Vortex's state that cannot be read is said as that, not as
-                // a profile that is not there (#6229).
-                string tw = null, notTold = null;
+                // Vortex's state that cannot be read, two profiles of the
+                // name, and a profile with no plugins.txt yet are each said
+                // as that, not as a profile that is not there (#6229, #4613).
+                string tw = null;
+                Exception failed = null;
                 try { tw = FromMods ? Path.Combine(ModsFolder, "profiles", "Thornswood") : Checks.VortexProfileDir("Thornswood"); }
-                catch (Exception ex)
-                {
-                    notTold = "OwnGame: which Vortex profile is Thornswood's could not be told from Vortex's state (" + Failure.Why("Vortex's state", ex) +
-                              "), which is not the same as there being none; leaving Profile\\OwnGame plugin list alone until it can be read.";
-                }
+                catch (Exception ex) { failed = ex; }
                 string livePlugins = Path.Combine(Paths.WinLocalAD, "plugins.txt");
-                if (tw == null)
+                string said = VortexProfileWhy.Line(tw, failed, failed == null ? null : Failure.Why("Vortex's state", failed));
+                if (said != null)
                 {
-                    LauncherLog.Line(notTold ?? "OwnGame: Vortex profile Thornswood was not found; leaving Profile\\OwnGame plugin list alone rather than copying Windows' live list from another profile.");
+                    LauncherLog.Line(said);
                 }
                 else
                 {

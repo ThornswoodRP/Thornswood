@@ -561,17 +561,19 @@ ROLES.append(('Banned', 0x4A4A4A, False, NONE))
 # (bot_pings.py, PING_WAS).
 ROLES.append(('Updates Pings',       0x8D9682, False, NONE))
 ROLES.append(('Announcements Pings', 0x8D9682, False, NONE))
+ROLES.append(('Roleplay Connections Pings', 0x8D9682, False, NONE))
 
 # ROLES THIS NEVER MAKES, only puts in order.
 #
 # Discord makes Server Booster itself the first time somebody boosts, Patreon
 # makes its own when the shop is connected in its settings, and the bot makes
-# the two ping roles its buttons in #welcome hand out (bot_pings.py). Creating any of them
+# the ping roles its buttons in #welcome hand out (bot_pings.py). Creating any of them
 # here would leave a second role of the same name that nothing hands out, and
 # whichever of the two Discord shows is a coin toss. Nor are their
 # permissions changed: the build leaves those to whatever made them. Their
 # member-list group is the plan's (#3317, keep_role).
-NOT_MADE = ('Server Booster', 'Patreon', 'Updates Pings', 'Announcements Pings')
+PING_ROLES = ('Updates Pings', 'Announcements Pings', 'Roleplay Connections Pings')
+NOT_MADE = ('Server Booster', 'Patreon') + PING_ROLES
 
 # Who sees every hold. The gamemaster ranks and the Loremasters run things in
 # the holds, Moderators keep the talk there civil, and the council sees
@@ -843,6 +845,9 @@ PLAN = [
         was=(('Thornswood', 'media'),)),
    dict(kind='forum', name='suggestions', key='SUGGESTIONS', mode='open',
         topic=C.SUGGEST_TOPIC, was=(('Help', 'suggestions'),)),
+   dict(kind='text', name='roleplay-connections', mode='chatread',
+        extra_roles=('Member',),
+        topic='Find people to plan scenes, character ties, and roleplay before joining the game.'),
    # Where the Disboard listing is bumped. It was #say-hello until Patrick
    # renamed it #dishboard on 10 Nov 2026, and #disboard by 12 Nov (the audit
    # of 12 Nov found it so). Members read it, staff bump (Patrick, 12 Nov).
@@ -3556,7 +3561,7 @@ def _made_by(name):
         return 'Discord'
     if name == 'Patreon':
         return 'Patreon'
-    if name in ('Updates Pings', 'Announcements Pings'):
+    if name in PING_ROLES:
         return 'the bot (bot_pings.py)'
     return 'the build'
 

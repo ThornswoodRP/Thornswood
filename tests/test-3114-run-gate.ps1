@@ -94,7 +94,7 @@ Copy-Item -Path (Join-Path $env:STUB_MAP '*') -Destination $Fetch
 Write-Host 'the handed-on map, standing in'
 exit 0
 '@
-    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'build-runners.json') -Value '{"runners":[1,2]}'
+    Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'box-runners.json') -Value '{"label":"z","runners":[1,2]}'
     Copy-Item -LiteralPath (Join-Path $repo 'scripts/dev/OwnPlugins.ps1') -Destination $dev
     foreach ($f in 'a.txt', 'b.txt', 'd.txt') { Set-Content -LiteralPath (Join-Path $sr $f) -Value $f }
     $null = GitOk init -q $sr
@@ -444,12 +444,14 @@ exit 0
 
     # ---- this build's share of the cores (#3860): the machine's cores over
     # the builds it runs at once. One's five builds took the box's count
-    # until 27 Oct 2026, six cores each of its 22, and ran out of time.
+    # until 27 Oct 2026, six cores each of its 22, and ran out of time. No
+    # build has gone to the box since 31 Oct (#5119), so a box runner builds
+    # alone whatever a record lists for the box (#7528).
     $pc = [Environment]::ProcessorCount
     function Want([int]$n) { [int][Math]::Min(6, [Math]::Max(1, [Math]::Floor($pc / $n))) }
     $env:RUNNER_NAME = 'thornswood-vps-2'; $env:COMPUTERNAME = 'BOX'
     $r = Invoke-Gate 'workflow_dispatch'
-    Yes ("on the box, a build's share is the cores over the box's build runners ({0} of {1})" -f $(if ($r.Asked) { $r.Asked.Share } else { '?' }), $pc) ($r.Asked -and $r.Asked.Share -eq (Want 2) -and $r.Text -match '2 build\(s\) at once on this machine')
+    Yes ("on the box, a build has the cores to itself, though a record lists two box runners ({0} of {1})" -f $(if ($r.Asked) { $r.Asked.Share } else { '?' }), $pc) ($r.Asked -and $r.Asked.Share -eq (Want 1) -and $r.Text -match '1 build\(s\) at once on this machine')
     Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'pr-build-runners.json') -Value '{"label":"x","runners":[2],"offBox":["thornswood-pr-one","thornswood-pr-one-2","thornswood-pr-one-3","thornswood-pr-elsewhere"]}'
     Set-Content -LiteralPath (Join-Path (Join-Path $sr 'records') 'other-runners.json') -Value '{"label":"y","runners":[1],"offBox":["thornswood-pr-one-3","thornswood-pr-one-4"]}'
     $env:RUNNER_NAME = 'thornswood-pr-one-3'; $env:COMPUTERNAME = 'ONE'

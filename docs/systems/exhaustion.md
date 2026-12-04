@@ -1,5 +1,11 @@
 # Exhaustion
 
+Hunger, thirst and exhaustion are temporarily paused on Thornswood Main and
+Dev. Temperature remains active. To resume the meters on a server, set
+`thornswoodPauseSurvival` to `false` in its server settings and reload the
+gamemode. A character whose meters were paused keeps their saved values
+when the clocks resume.
+
 The bar is labelled Rest. 100 is rested. 0 is spent. It is about
 sleeping, not about a single fight.
 

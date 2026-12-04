@@ -14,8 +14,19 @@ $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
 $Shell = (Get-Process -Id $PID).Path
 $script:pass = 0; $script:fail = 0
+# A FAIL line carries what Check-Manifest.ps1 printed and its exit code, indented
+# under it. On the gate's Windows share two runs of 30 Nov 2026 failed
+# different checks (the light ones, then the UNREADABLE one) that pass on
+# every other run and on Linux, and the line said nothing of why.
+$script:lastRun = $null
 function Yes([string]$what, [bool]$cond) {
-    if ($cond) { $script:pass++; Write-Host "PASS  $what" } else { $script:fail++; Write-Host "FAIL  $what" }
+    if ($cond) { $script:pass++; Write-Host "PASS  $what" } else {
+        $script:fail++; Write-Host "FAIL  $what"
+        if ($script:lastRun) {
+            Write-Host ('      exit ' + $script:lastRun.Code + ', and it printed:')
+            foreach ($l in ($script:lastRun.Out -split "\r?\n" | Where-Object { $_.Trim() })) { Write-Host ('      ' + $l) }
+        }
+    }
 }
 $T = Join-Path ([IO.Path]::GetTempPath()) ('ts-manifest-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $Fake = Join-Path $T 'repo'; $Drive = Join-Path $T 'vpsC'; $Client = Join-Path $T 'client'; $Log = Join-Path $T 'remote.log'
@@ -40,7 +51,8 @@ function Reset { if (Test-Path -LiteralPath $Drive) { Remove-Item -LiteralPath $
 function Run([string[]]$a) {
     $ErrorActionPreference = 'Continue'
     $out = & $Shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $Fake 'scripts\mods\Check-Manifest.ps1') @a -Client $Client -NoPause 2>&1 | Out-String
-    return @{ Code = $LASTEXITCODE; Out = $out }
+    $script:lastRun = @{ Code = $LASTEXITCODE; Out = $out }
+    return $script:lastRun
 }
 
 try {

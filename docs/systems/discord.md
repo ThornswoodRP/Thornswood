@@ -172,6 +172,7 @@ Holders of Moderator also talk in the Gamemasters space.
 | Banned | #4A4A4A | no | nothing of its own | the build | Takes the site and the game away (site/server.js, access.banned). |
 | Updates Pings | #8D9682 | no | left to what makes it | the bot (bot_pings.py) |  |
 | Announcements Pings | #8D9682 | no | left to what makes it | the bot (bot_pings.py) |  |
+| Roleplay Connections Pings | #8D9682 | no | left to what makes it | the bot (bot_pings.py) |  |
 
 @everyone keeps what the server gives it; the build does not change it,
 and the audit prints it. Every other role opens exactly the channels
@@ -284,6 +285,7 @@ Category mode: open. It was Thornswood.
 | #general-chat | text | chatread | everybody | everybody on staff, Playtester | was #general-chat in Thornswood; topic: Out of character chat for everyone. Talk Thornswood, Skyrim, or whatever's on your mind, and keep it friendly. Bug reports go in #test-findings, screenshots and clips go in #media. |
 | #media | text | open | everybody on staff, Playtester | everybody on staff, Playtester | was #media in Thornswood; topic: Screenshots and clips. Talk about one in a thread under it. |
 | #suggestions | forum | open | everybody on staff, Playtester | everybody on staff, Playtester | was #suggestions in Help; topic: Mods and features you want. Nexus link if it's a mod, because whether it works here depends on how it's built. |
+| #roleplay-connections | text | chatread | everybody | everybody on staff, Playtester, Member | topic: Find people to plan scenes, character ties, and roleplay before joining the game. |
 | #disboard | text | staffbump | everybody on staff, Member, Playtester | everybody on staff | was #disboard in Start Here; was #dishboard in Start Here; was #say-hello in Start Here; topic: Disboard bumps. |
 | #jukebox | text | open | everybody on staff, Playtester | everybody on staff, Playtester | never made by the build; was #jukebox in Voice; topic: Music bot commands go here. Jockie Music plays in the voice room you are in. |
 | General | voice | open | everybody on staff, Playtester | everybody on staff, Playtester | was General in Voice |
