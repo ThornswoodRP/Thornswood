@@ -74053,7 +74053,8 @@ const publication=Object.freeze({
  'q-ravenrock-alchemist-novice-parcel':'cbfe3d78eea5c536deea9fc63c1afbfd2ca1fcd34b3f87ab437386e08daa46b0',
  'q-ravenrock-alchemist-advanced-parcel':'28f1ff6e39d2f59f45a21c1025b6d8d847829b57c14f684e78ef0bcc8f319cb2',
  'q-ravenrock-alchemist-expert-parcel':'bcea0c2a92a1ac8b1c53a859b5ef9d511fca9c799c8d934a129a84df30f0ed58',
- 'q-ravenrock-alchemist-master-parcel':'66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490'
+ 'q-ravenrock-alchemist-master-parcel':'66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490',
+ 'q-whiterun-charburner-forge-supply':'52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b'
 });
 function prepareCommissions(author,catalog,native) {
  if(!Array.isArray(author)||author.length!==Object.keys(publication).length)throw Error('Invalid published commission catalogue.');
