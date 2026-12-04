@@ -85,9 +85,11 @@ yes('P1 the four are Windhelm buildings nobody holds',
 
 // ------------------------------------------------------- A. one of her own --
 w.activate(JORN.door, BRENNA);
+yes('A1 her first unheld building offers the claim', w.row(BRENNA).thornswoodDoorLine.x === 'claim');
 w.say(BRENNA, '/claim');
 yes('A1 Brenna claims Jorn\'s Home (' + last(BRENNA) + ')', (P().holderOf(JORN.building) || {}).by === 1000);
 w.activate(BRODER.door, BRENNA);
+yes('A2 an unheld second building does not offer a claim', w.row(BRENNA).thornswoodDoorLine.x === '');
 w.say(BRENNA, '/claim');
 yes('A2 at Broder\'s Home her claim is refused, naming the one she holds and the steward (' + last(BRENNA) + ')',
     /You hold Jorn's Home already, and a character claims one property of their own\. The Steward of Windhelm can grant you Broder's Home instead\./.test(last(BRENNA)) &&
