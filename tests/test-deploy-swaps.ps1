@@ -270,6 +270,19 @@ function Get-ScheduledTask {
     Actions = @([pscustomobject]@{ Execute = $t.Execute; Arguments = $t.Argument; WorkingDirectory = $t.WorkingDirectory })
     Principal = [pscustomobject]@{ UserId = 'SYSTEM'; RunLevel = 'Highest' }; Settings = $null }
 }
+function New-CimInstance {
+  [CmdletBinding()] param([string]$ClassName, [string]$Namespace, [switch]$ClientOnly, [string[]]$Key, [hashtable]$Property)
+  if ($ClassName -ne 'MSFT_ScheduledTask' -or -not $ClientOnly) { throw 'unexpected CIM class in scratch scheduler' }
+  [pscustomobject]@{ TaskName = $Property.TaskName }
+}
+function Get-CimInstance {
+  [CmdletBinding()] param([string]$ClassName, $InputObject)
+  if ($ClassName -eq 'Win32_Process') {
+    return CimCmdlets\Get-CimInstance -ClassName $ClassName -ErrorAction SilentlyContinue
+  }
+  if (-not $InputObject.TaskName) { throw 'unexpected CIM request in scratch scheduler' }
+  Get-ScheduledTask -TaskName $InputObject.TaskName
+}
 function Register-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName, $Action, $Trigger, $Settings, $Principal, [string]$Xml, [string]$User, [string]$RunLevel)
   $t = [ordered]@{ Execute = ''; Argument = ''; WorkingDirectory = ''; Pid = 0 }
@@ -495,7 +508,7 @@ try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) 
 if (VERSION.indexOf('will-not-start') >= 0) { console.error('this site will not start'); process.exitCode = 1; return; }
 const port = Number(fs.readFileSync(path.join(__dirname, 'port.txt'), 'utf8'));
 const site = http.createServer(function (q, r) { r.end(VERSION); }).listen(port, '127.0.0.1');
-setTimeout(function () { site.closeAllConnections(); site.close(); }, 600000);
+setTimeout(function () { site.closeAllConnections(); site.close(); }, 1800000);
 '@
 $voiceJs = @'
 const http = require('http'), fs = require('fs');
@@ -515,7 +528,7 @@ const voice = http.createServer(function (q, r) {
   }
   r.end('voice');
 }).listen(port, '127.0.0.1');
-setTimeout(function () { voice.closeAllConnections(); voice.close(); }, 600000);
+setTimeout(function () { voice.closeAllConnections(); voice.close(); }, 1800000);
 '@
 $botPy = @'
 import os, sys, time
@@ -543,7 +556,7 @@ const s = JSON.parse(fs.readFileSync(path.join(root, 'server-settings.json'), 'u
 const udp = dgram.createSocket('udp4');
 udp.bind(s.port, '127.0.0.1');
 const tcp = net.createServer(function (c) { c.end(); }).listen(s.port === 7777 ? 3000 : s.port + 1, '127.0.0.1');
-setTimeout(function () { udp.close(); tcp.close(); }, 600000);
+setTimeout(function () { udp.close(); tcp.close(); }, 1800000);
 '@
 $gameStub = Join-Path $work 'game-stub.js'
 Put $gameStub $gameJs

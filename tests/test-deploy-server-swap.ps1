@@ -394,7 +394,7 @@ log('listening on ' + s.port + (gm.indexOf('udp-only') < 0 ? ' and ' + res : ' o
 // It ends by closing what it listens on, so node ends by itself (#6036).
 function end() { clearInterval(watch); clearTimeout(life); udp.close(); if (tcp) tcp.close(); }
 const watch = setInterval(function () { if (!fs.existsSync(root)) end(); }, 1000);
-const life = setTimeout(end, 600000);
+const life = setTimeout(end, 1800000);
 '@
 
 try {
