@@ -19,7 +19,7 @@
       front of the site restart Set-Turnstile.ps1, Rotate-ServerPassword.ps1
       and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart;
     - dot-sourced by Reset-Character.ps1, on this machine with -UseLocal, and
-      by Read-ServerHolders.ps1, on the box;
+      by Read-ServerHolders.ps1 and Reset-ClaimRegisters.ps1 on the box;
     - a copy: Install-ThornswoodServer.ps1 carries a copy of what is below
       this header, since every file Publish-Server.ps1 sends is a call in
       records\remote-commands.json, and test-2928-stop-and-move.ps1 holds the
