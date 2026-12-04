@@ -214,6 +214,10 @@ link, and the old line goes.
 - **A ship's hold pays a freight fee per load that leaves the world**, as a
   coin sink that helps balance the economy. 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
+- **Patrick chose to set the outbound freight fee as one debit per completed
+  load with no credit to a hold, but did not specify the amount, qualifying
+  action or payer.** (dec_VsfTGzIxgSvqBLwG27gcdg) 2 Dec 2026,
+  [#4627](https://github.com/ThornswoodRP/Thornswood/issues/4627#issuecomment-7394348722).
 
 ## Buttons, not commands
 
@@ -226,6 +230,10 @@ link, and the old line goes.
 
 ## Voice and the in-game UI
 
+- **Voice uses only time-limited relay logins and offers STUN alone when
+  no relay signing key is configured.** (dec_cPhz5GDRUWRFdhAhfpJCBA)
+  2 Dec 2026,
+  [#7950](https://github.com/ThornswoodRP/Thornswood/issues/7950#issuecomment-7394430182).
 - **Voice leaves the browser:** a native voice engine in the launcher sends
   one stream to the box, and the box forwards each voice only to the people
   in range. Every launcher no longer connects to every other. 26 Oct 2026,

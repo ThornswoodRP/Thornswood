@@ -15,7 +15,9 @@
        angle, and what was measured there (the ground under it, the nearest
        solid thing); every town of the placement brief is either a site or
        skipped with its reason; no bench stands near a charcoal kiln
-    G  the gamemode's WOODWORKING_BENCHES table is the table, row for row
+    G  the gamemode's WOODWORKING_BENCHES table is the table, row for row, and
+       its STATIONS_THE_SERVER_STANDS the station table's rows the server
+       stands (#6893)
     P  the bench is furniture in the repository's content plugin, carrying
        the woodworking keyword
     B  the table was built against the collection's own bytes and the
@@ -202,6 +204,16 @@ yes('G2 and it is the table, row for row', !!inBlock && base === BENCH &&
     JSON.stringify(Object.keys(inBlock).sort()) === JSON.stringify(names.slice().sort()) &&
     names.every((s) => inBlock[s].forge === sites[s].forge && inBlock[s].cell === sites[s].cell &&
       near(inBlock[s].pos, sites[s].pos) && inBlock[s].angle === sites[s].angle && inBlock[s].where === sites[s].where));
+// #6893: the stations the server stands, the station table's rows that say
+// standBy server, each beside the room's furniture its row names.
+const stationRows = JSON.parse(fs.readFileSync(path.join(ROOT, 'game', 'data', 'station-sites.json'), 'utf8')).sites;
+const stoodNames = Object.keys(stationRows).filter((n) => stationRows[n].standBy === 'server').sort();
+let stood = null;
+try { stood = GT.inGamemode(gm, 'STATIONS_THE_SERVER_STANDS'); } catch (e) { stood = null; }
+yes('G3 the gamemode carries STATIONS_THE_SERVER_STANDS, the station table\'s rows the server stands (' + stoodNames.length + '), row for row',
+    !!stood && JSON.stringify(Object.keys(stood).sort()) === JSON.stringify(stoodNames) &&
+    stoodNames.every((n) => ['where', 'kind', 'base', 'beside', 'cell', 'angle'].every((f) => stood[n][f] === stationRows[n][f]) &&
+      near(stood[n].pos, stationRows[n].pos)));
 
 // ---------------------------------------------------------------- R
 const recipes = JSON.parse(fs.readFileSync(RECIPES, 'utf8').replace(/^\uFEFF/, ''));
@@ -301,6 +313,16 @@ names.forEach((s) => {
                 pos: [sites[s].forgeAt[0] + 3, sites[s].forgeAt[1] - 2, sites[s].forgeAt[2] + 1] };
 });
 const BENCH_ID = 0x0b0154e2;
+const NORTH_KEEP = stoodNames.find((name) => stood[name].kind === 'cook');
+const INN = stood[NORTH_KEEP];
+const POT_ID = 0x001010b3;
+const INN_FURNITURE = 0x0c072c1c;
+let potsPlaced = 0;
+if (INN) {
+  ids[INN.beside.toLowerCase()] = INN_FURNITURE;
+  world[INN_FURNITURE] = { baseDesc: 'furniture', worldOrCellDesc: INN.cell, angle: [0, 0, 0],
+    pos: [INN.pos[0] + 2, INN.pos[1] - 2, INN.pos[2]] };
+}
 const mp = {
   makeProperty: function () { },
   get: function (id, key) {
@@ -317,18 +339,20 @@ const mp = {
   getIdFromDesc: function (desc) {
     const d = String(desc).toLowerCase();
     if (d === BENCH.toLowerCase()) { return BENCH_ID; }
+    if (INN && d === INN.base.toLowerCase()) { return POT_ID; }
     if (d === '593b:thornswood-content.esp') { return 0x0b00593b; }
     if (d === '154d0:thornswood-content.esp') { return 0x0b0154d0; }
     return idOfDesc(d);
   },
-  lookupEspmRecordById: function (id) { return id === BENCH_ID ? { record: { type: 'FURN' } } : {}; },
+  lookupEspmRecordById: function (id) { return id === BENCH_ID || id === POT_ID ? { record: { type: 'FURN' } } : {}; },
   getNeighborsByPosition: function () { return []; },
   place: function (b) {
     const id = next++;
     ids[(id >>> 0).toString(16)] = id;
-    world[id] = { baseDesc: b === BENCH_ID ? BENCH : 'board', worldOrCellDesc: '3c:Skyrim.esm',
+    world[id] = { baseDesc: b === POT_ID ? INN.base : b === BENCH_ID ? BENCH : 'board', worldOrCellDesc: '3c:Skyrim.esm',
                   pos: [0, 0, 0], angle: [0, 0, 0], sent: null };
     if (b === BENCH_ID) { placedRefs.push(id); }
+    if (b === POT_ID) { potsPlaced++; }
     return id;
   },
   callPapyrusFunction: function (kind, cls, fn, self, args) {
@@ -378,6 +402,10 @@ yes('S2 at start every bench stands, with nobody online, in its forge\'s worldsp
 yes('  turned to its angle, and every game near it is sent that angle, because it was turned before the move',
     names.every((s) => near(world[refs[s]].angle, [0, 0, sites[s].angle]) && near(world[refs[s]].sent, [0, 0, sites[s].angle])));
 yes('  each one turned, then moved', calls.map((c) => c[0]).join(',') === names.map(() => 'SetAngle,MoveTo').join(','));
+const pot = world[refs[NORTH_KEEP]];
+yes('the North Keep cooking pot lands in the inn with the measured position and angle',
+    !!INN && potsPlaced === 1 && !!pot && pot.baseDesc === INN.base &&
+    pot.worldOrCellDesc === INN.cell && near(pot.pos, INN.pos) && near(pot.sent, [0, 0, INN.angle]));
 yes('  and the server log says where each stood', names.every((s) => logged.some((l) =>
   l.indexOf('benches: stood ' + s + '\'s woodworking bench') >= 0 && l.indexOf(sites[s].cell) >= 0)));
 
@@ -400,18 +428,23 @@ calls = [];
 const kept = JSON.stringify(W.benchRefs());
 W = makeBlock();
 yes('S6 after a restart the same references stand, none is placed and none moved',
-    JSON.stringify(W.benchRefs()) === kept && placedRefs.length === names.length + 1 && calls.length === 0);
+    JSON.stringify(W.benchRefs()) === kept && placedRefs.length === names.length + 1 && potsPlaced === 1 && calls.length === 0);
 
 // A forge the server does not have in the table's worldspace: nothing is placed in Tamriel's middle.
 const second = names[1] || names[0];
 fs.writeFileSync(path.join(dir, 'private', 'benches.json'), '{}');
 world[ids[sites[second].forge.toLowerCase()]].worldOrCellDesc = 'abcde:Skyrim.esm';
+if (INN) { world[INN_FURNITURE].worldOrCellDesc = 'abcde:Skyrim.esm'; }
 logged.length = 0;
 const before = placedRefs.length;
 W = makeBlock();
 yes('S7 a forge the server has elsewhere stands no bench there, and the log says why',
     !W.benchRefs()[second] && placedRefs.length === before + names.length - 1 &&
     logged.some((l) => l.indexOf('benches: nothing to stand ' + second + '\'s woodworking bench') >= 0));
+
+yes('the North Keep cooking pot is skipped when its anchor is in the wrong cell',
+    !!INN && !W.benchRefs()[NORTH_KEEP] && potsPlaced === 1 &&
+    logged.some((line) => line.includes('stations: nothing to stand ' + NORTH_KEEP)));
 
 const code = slice(gm, '  function standBench(site) {', '\n  }\n') || '';
 const stand = slice(gm, '  function standBenches() {', '\n  }\n') || '';
