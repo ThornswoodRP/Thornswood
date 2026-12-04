@@ -46,6 +46,9 @@
   game/tests/test-1387-college.js; teaching itself is the apprenticeship
   scenario's.
 
+  NIGHTLY CLOCK: 600 seconds. The full game fixture hit the 300 second
+  limit on the hosted content release runner.
+
   Read only, apart from its temp folders, which it removes.
 
       node game\tests\test-scenario-magic.js
