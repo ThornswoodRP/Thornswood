@@ -110,6 +110,8 @@ const ENGINE_METHODS = [
   'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
   // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
   'setNamesKnownOnly', 'setKnownNames',
+  // ThornswoodRP/skymp#242 (Thornswood #7312): a server NPC's weapon put away.
+  'sheatheNpcWeapon',
   'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics'
@@ -333,6 +335,10 @@ function world(opts) {
     return ids.sort(function (a, b) { return a - b; });
   }
   function baseOf(row) { try { return w.idOf(row.baseDesc); } catch (e) { return 0; } }
+  // MpActor::GetServerMovementSpeeds: the race's movement types, or the
+  // Default Object Manager's NPC_Default_MT (walk 80.1, run 370), which every
+  // playable race uses (#7312). A record may carry its own { walk, run }.
+  function npcSpeeds(row) { return (records.get(baseOf(row)) || {}).movement || { walk: 80.1, run: 370 }; }
   function actorRow(id) {
     const row = store.get(id >>> 0);
     if (!row || row.type !== 'NPC_') { throw new Error('Form with id ' + (id >>> 0).toString(16) + ' is not an actor'); }
@@ -741,9 +747,19 @@ function world(opts) {
       if (!Number.isInteger(tier) || tier < 0 || tier > 4) { throw new Error('tier must be an integer from 0 to 4'); }
       actorRow(id).difficultyTier = tier;
     },
+    // MpActor::UpdateServerMovement: no faster than the NPC's run (#7312);
+    // above its walk the games are sent a run.
     updateNpcMovement: function (id, pos, angle, speed) {
-      if (!(speed >= 0 && speed <= 300)) { throw new Error('speed must be finite and from 0 to 300'); }
-      const row = actorRow(id); row.pos = [pos[0], pos[1], pos[2]]; row.angle = [angle[0], angle[1], angle[2]];
+      if (!(speed >= 0)) { throw new Error('speed must be finite and not negative'); }
+      const row = actorRow(id);
+      if (speed > npcSpeeds(row).run) { throw new Error('NPC movement faster than its run'); }
+      row.pos = [pos[0], pos[1], pos[2]]; row.angle = [angle[0], angle[1], angle[2]];
+      row.speed = speed; row.running = speed > npcSpeeds(row).walk;
+    },
+    sheatheNpcWeapon: function (id) {
+      const row = actorRow(id);
+      if (!row.serverControlled || row.isDead || row.isDisabled) { throw new Error('Sheathing a weapon requires a living server NPC'); }
+      row.isWeapDrawn = false;
     },
     stopNpcMovement: function (id) { actorRow(id); },
     getNavmeshRecords: function () { return []; },
@@ -765,7 +781,10 @@ function world(opts) {
         difficultyTier: row.difficultyTier || 0, aggression: ai[0], confidence: ai[1],
         // ScampServer::GetNpcAIState: warn, warn or attack, attack; all 0 when off (#6493).
         aggroRadius: ((records.get(baseOf(row)) || {}).aggroRadius || [0, 0, 0]).slice(),
-        meleeReach: 0, meleeAllowance: 16, canSwim: false, canFly: false, immobile: false, combatTarget: 0, factions: []
+        meleeReach: 0, meleeAllowance: 16, canSwim: false, canFly: false, immobile: false, combatTarget: 0, factions: [],
+        // MpActor::GetServerMovementSpeeds, NPCs only (#7312).
+        walkSpeed: row.profileId >= 0 ? undefined : npcSpeeds(row).walk,
+        runSpeed: row.profileId >= 0 ? undefined : npcSpeeds(row).run
       };
     },
     /* PrivateEconomyLedger.h: the marker once, then the ledger replaced whole, in privDir. */
