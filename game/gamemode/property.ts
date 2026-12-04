@@ -1188,6 +1188,25 @@
     return Object.prototype.hasOwnProperty.call(BUILDING_HOLD, building) ? BUILDING_HOLD[building] : null;
   }
 
+  // The exterior crossings between Tamriel and the five walled city worlds.
+  // The load order groups both leaves under one property. Routes through an
+  // interior, such as a house or the sewers, keep their own property rules.
+  var CITY_ENTRANCES = {
+    'gate:whiterun-main': true, 'gate:riften-main': true,
+    '101d9d:Skyrim.esm': true, '3be8b:Skyrim.esm': true, // Solitude gates
+    '1c389:Skyrim.esm': true, // Markarth gate
+    '422ac:Skyrim.esm': true, '78eda:Skyrim.esm': true, // Riften side entrances
+    '55fca:Skyrim.esm': true // Windhelm gate
+  };
+
+  function isCityEntrance(building) {
+    return Object.prototype.hasOwnProperty.call(CITY_ENTRANCES, building);
+  }
+
+  function canClaimCityEntrance(profileId, building) {
+    return holdsOffice(profileId, 'steward', holdOfBuilding(building));
+  }
+
   /*
     A steward ends a claim and sets rent only in their own hold (#2551): the
     Steward of the building's hold, or its Jarl, who keeps the hold too. Null
@@ -1563,7 +1582,9 @@
     } else if (building) {
       var held = holderOf(building);
       if (!held) {
-        if (!ownClaimOf(profileId)) line.x = 'claim';
+        var mayClaim = isCityEntrance(building)
+          ? canClaimCityEntrance(profileId, building) : !ownClaimOf(profileId);
+        if (mayClaim) line.x = 'claim';
       } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
                  holdsMasterKey(actorId, building)) {
         line.x = held.locked ? 'unlock' : 'lock';
@@ -1687,8 +1708,13 @@
                            '. Take it up with them, or with the court.');
       return true;
     }
-    // One property of their own (#6894): a steward grants any more.
-    var own = ownClaimOf(profileId);
+    var cityEntrance = isCityEntrance(building);
+    if (cityEntrance && !canClaimCityEntrance(profileId, building)) {
+      toProfile(profileId, 'Only the steward of this hold can claim a city entrance.');
+      return true;
+    }
+    // A city's entrances are claimed through the office, separately from a home.
+    var own = cityEntrance ? null : ownClaimOf(profileId);
     if (own) {
       toProfile(profileId, 'You hold ' + nameOf(own) + ' already, and a character claims one property of their ' +
                            'own. The Steward of ' + (HOLD_TOWN[holdOfBuilding(building)] || 'the hold') +
@@ -1766,7 +1792,7 @@
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || isCityEntrance(b) || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -1797,6 +1823,10 @@
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
       toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
+      return true;
+    }
+    if (isCityEntrance(building)) {
+      toProfile(profileId, 'The steward must claim a city entrance before its deed can be handed over.');
       return true;
     }
     var whoName = personName(them);
@@ -10200,7 +10230,7 @@
                     owing: rentOwing(building) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && (ours || staff)) {
+      if (!held && !isCityEntrance(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
