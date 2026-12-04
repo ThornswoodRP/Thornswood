@@ -397,7 +397,7 @@ async def watch_prayers():
                         if not await send_copy(PRAYER_POSTS, state, source, [key], text, client,
                                                channel_getter=prayer_channel):
                             break
-        except FileNotFoundError:
+        except FileNotFoundError:  # The site writes the file when somebody sends the first prayer.
             pass
         except Exception as error:
             log('prayers: delivery failed (%s)' % type(error).__name__)
