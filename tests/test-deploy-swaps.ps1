@@ -276,9 +276,11 @@ function New-CimInstance {
   [pscustomobject]@{ TaskName = $Property.TaskName }
 }
 function Get-CimInstance {
-  [CmdletBinding()] param([string]$ClassName, $InputObject)
+  [CmdletBinding()] param([string]$ClassName, $InputObject, [string]$Filter)
   if ($ClassName -eq 'Win32_Process') {
-    return CimCmdlets\Get-CimInstance -ClassName $ClassName -ErrorAction SilentlyContinue
+    $lookup = @{ ClassName = $ClassName; ErrorAction = 'SilentlyContinue' }
+    if ($Filter) { $lookup.Filter = $Filter }
+    return CimCmdlets\Get-CimInstance @lookup
   }
   if (-not $InputObject.TaskName) { throw 'unexpected CIM request in scratch scheduler' }
   Get-ScheduledTask -TaskName $InputObject.TaskName
