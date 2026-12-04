@@ -55,7 +55,9 @@ try {
         $r = [pscustomobject]@{ Dir = $null; Failed = $null; Line = $null }
         try { $r.Dir = $S::Profile((State $case), (Profiles $case), 'Thornswood') }
         catch { $r.Failed = $_.Exception; while ($r.Failed -is [Management.Automation.MethodInvocationException] -and $r.Failed.InnerException) { $r.Failed = $r.Failed.InnerException } }
-        $r.Line = $W::Line($r.Dir, $r.Failed, $(if ($r.Failed) { $r.Failed.Message } else { $null }))
+        # PowerShell otherwise converts a null string argument to an empty string.
+        $dir = if ($null -eq $r.Dir) { [NullString]::Value } else { $r.Dir }
+        $r.Line = $W::Line($dir, $r.Failed, $(if ($r.Failed) { $r.Failed.Message } else { $null }))
         return $r
     }
     $lines = @()
