@@ -44,6 +44,7 @@ const http = require('http');
 const os = require('os');
 const path = require('path');
 const siteFiles = require('./site-files');
+const botPython = require('./bot-python');
 
 const GM = process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js');
 const SITE = path.join(REPO_DIR, 'site', 'server.js');
@@ -364,7 +365,7 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     // --------------------------------------------------------- 3. the bot --
     // The Python the bot itself runs on, not whichever is first on PATH
     // (#2437): on One that is 3.9, which bot\_pyguard.py refuses.
-    const py = require('./bot-python').find();
+    const py = botPython.find();
     if (!py.cmd) {
       console.log('SKIP  no Python here loads the bot, so the staff channel line is not checked here ' +
                   '(bot\\tests\\test-reports.py covers it): ' + py.why);
@@ -382,7 +383,8 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       ].join('\n'));
       const said = spawnSync(py.cmd, py.args.concat([probe]), { encoding: 'utf8',
         env: Object.assign({}, process.env, { BOT_DIR: BOT, INBOX: path.join(dir, 'data', 'for-bot', 'inbox.json'),
-                                              PYTHONDONTWRITEBYTECODE: '1' }) });
+                                              THORNSWOOD_BOT_DATA: botPython.dataFolder(), PYTHONDONTWRITEBYTECODE: '1' }) });
+      if (said.status !== 0) throw new Error(String(said.stderr || said.error || 'the bot probe failed').trim());
       let lines = [];
       try { lines = JSON.parse(String(said.stdout).trim().split('\n').pop()); } catch (e) { lines = []; }
       yes('the bot reads every one of those rows into a staff channel line', lines.length === inbox().length);
