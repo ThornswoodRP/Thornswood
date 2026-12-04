@@ -11,14 +11,21 @@ const encode = value => Buffer.from(JSON.stringify(value, null, 1) + '\n');
 const decoder = new TextDecoder('utf-8', { fatal: true });
 
 function writeNew(file, bytes) {
-  const fd = fs.openSync(file, 'wx', 0o600);
+  const fd = fs.openSync(file, 'wx+', 0o600);
   try {
     fs.writeFileSync(fd, bytes);
     fs.fsyncSync(fd);
+    const verified = Buffer.alloc(bytes.length);
+    let offset = 0;
+    while (offset < verified.length) {
+      const n = fs.readSync(fd, verified, offset, verified.length - offset, offset);
+      if (!n) throw new Error('Write verification failed.');
+      offset += n;
+    }
+    if (!verified.equals(bytes)) throw new Error('Write verification failed.');
   } finally {
     fs.closeSync(fd);
   }
-  if (hash(fs.readFileSync(file)) !== hash(bytes)) throw new Error('Write verification failed.');
 }
 
 function reset(directory, request, write) {
