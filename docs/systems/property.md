@@ -11,6 +11,7 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [City entrances](#city-entrances)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)

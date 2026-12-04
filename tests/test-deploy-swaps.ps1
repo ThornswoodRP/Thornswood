@@ -70,7 +70,7 @@
   Connects to nothing but 127.0.0.1.
 #>
 [CmdletBinding()]
-param()
+param([ValidateSet('SiteVoice', 'Bot', 'Game')] [string]$Part = 'SiteVoice')
 # Scripts this runs whole go to a stand-in box, so the freshness guard lets them be (#2118).
 $env:THORNSWOOD_HARNESS = '1'
 
@@ -650,6 +650,7 @@ try {
         }
         Save-ThornswoodLaidBuild -Repo $repo -Server dev -Commit $head -Key $key -From 'the harness' -Files $files
     }
+if ($Part -eq 'SiteVoice') {
     $refusals = @(
         @{ Name = 'Deploy-Docs.ps1'; File = 'site/public/home.html'; How = 'changed'
            Args = $docs.Clone() },
@@ -925,6 +926,7 @@ try {
         (Listener $voicePort) -eq 0 -and -not (TaskArg ($TaskPrefix + ' Voice')) -and -not (Test-Path -LiteralPath $voiceRoot))
     if ($script:fail -gt $failed) { Show }
 
+} elseif ($Part -eq 'Bot') {
     # ================================================================ the bot
     $botRoot = Join-Path $box 'Thornswood-Bot'
     # What a full install leaves, and the code only one needs: the files, the
@@ -1171,6 +1173,7 @@ try {
     Yes '  and what is the bot''s own is still as it was' ((Sums) -eq $ownBefore)
     if ($script:fail -gt $failed) { Show }
 
+} else {
     # ======================================================= the dev server
     $devRoot = Join-Path $box 'Thornswood-Server-Dev'
     $devPort = PickPort
@@ -1290,6 +1293,7 @@ try {
         $r.Ok -and (Get (Join-Path $liveRoot 'gamemode.js')) -eq '// live before' -and (WaitFor { LiveUp }) -and ((UdpOwner $livePort) -ne $pidBefore))
     Yes '  and keeps what it took out in .undone' ((@(Kept $liveRoot '.undone-*')).Count -eq 1)
     if ($script:fail -gt $failed) { Show }
+}
 }
 catch {
     Yes ('the runs finished without an error: ' + $_.Exception.Message) $false
