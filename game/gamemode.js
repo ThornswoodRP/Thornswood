@@ -9011,7 +9011,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // very much does: a chopping block is a FURN, and a FURN that reaches
   // ProcessActivateNormal sits the person down on it.
   else if (isChoppingBlock(baseDesc)) message = chopWood(casterRefrId, refrId);
-  else if (SHRINES[baseDesc]) message = bless(casterRefrId, baseDesc);
+  else if (SHRINES[baseDesc]) {
+    message = bless(casterRefrId, baseDesc);
+    const prayers = globalThis.__thornswoodAskStaff;
+    if (prayers && prayers.offerPrayer) {
+      try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who); }
+      catch (error) { log('could not offer shrine prayer:', error); }
+    }
+  }
   // A crop always falls through to the return false at the bottom, whatever
   // farmActivate answered. ProcessActivateNormal in the engine reads the produce
   // straight out of the FLOR or TREE record and hands it over, and it is only
@@ -48274,7 +48281,7 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // Report a problem on the help panel (#3155): the button's
                // line, never typed and not in PLAYER_WORDS. It goes on the
                // board through the site and the bot; see the asking staff block.
-               '/problem',
+               '/problem', '/shrine-prayer',
                // Out of a wedged spot; see the stuck block after it.
                '/stuck',
                // The four needs bars said as one line of text, for somebody
@@ -50891,6 +50898,15 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
+    if (word === '/shrine-prayer') {
+      if (cmd.proven !== true || !needCharacter()) { return; }
+      var prayers = g.__thornswoodAskStaff;
+      if (prayers && prayers.submitPrayer) {
+        prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);
+      }
+      return;
+    }
+
     if (word === '/problem') {
       if (!needCharacter()) { return; }
       var askBoard = g.__thornswoodAskStaff;
@@ -67125,13 +67141,13 @@ module.exports = {
     inbox, done(false, why) for anything else, and done is called once.
     The key goes in a header and never the address, like the door's fetch.
   */
-  function toSite(row, done) {
+  function toSite(row, done, route) {
     var once = false;
     function end(ok, why) { if (!once) { once = true; done(ok, why || ''); } }
     var conf = door();
     if (!conf) { end(false, 'no door.json'); return; }
     var url;
-    try { url = new URL(conf.site.replace(/\/+$/, '') + '/api/report/game'); }
+    try { url = new URL(conf.site.replace(/\/+$/, '') + (route || '/api/report/game')); }
     catch (e) { end(false, 'the site address in door.json is not an address'); return; }
     var lib;
     try { lib = require(url.protocol === 'http:' ? 'http' : 'https'); }
@@ -67291,9 +67307,68 @@ module.exports = {
     });
   }
 
+  const prayerProperty = 'thornswoodShrinePrayer';
+  const prayerLifetime = 3 * 60 * 1000;
+  const prayers = new Map();
+  const crypto = require('crypto');
+  try {
+    mp.makeProperty(prayerProperty, {
+      isVisibleByOwner: true,
+      isVisibleByNeighbors: false,
+      updateOwner: [
+        'var v = ctx.value;',
+        'if (!v || !v.id || v.until <= Date.now()) { return; }',
+        'var body = JSON.stringify(v).replace(/</g, "\\u003c");',
+        'ctx.sp.browser.executeJavaScript("if (window.thornswoodHelp) { window.thornswoodHelp.prayer(" + body + "); }");'
+      ].join('\n'),
+      updateNeighbor: ''
+    });
+  } catch (error) { slog('could not register the shrine prayer panel:', error); }
+
+  function showPrayer(actorId, draft, result) {
+    mp.set(actorId, prayerProperty, { id: draft.id, deity: draft.deity, until: draft.until, result: result || '' });
+  }
+
+  function offerPrayer(actorId, shrine, deity) {
+    if (!withinResourceReach(actorId, shrine)) { return; }
+    const now = Date.now();
+    for (const [id, draft] of prayers) {
+      if (draft.until <= now && !draft.pending) { prayers.delete(id); }
+    }
+    const current = prayers.get(actorId);
+    if (current && current.pending) { return; }
+    const draft = { id: crypto.randomBytes(16).toString('hex'), shrine, deity, until: now + prayerLifetime };
+    prayers.set(actorId, draft);
+    showPrayer(actorId, draft);
+  }
+
+  function submitPrayer(actorId, profileId, id, text, toProfile) {
+    const draft = prayers.get(actorId);
+    const away = 'Come back to the shrine to send your prayer.';
+    if (!draft || draft.id !== id || draft.until <= Date.now()) {
+      toProfile(profileId, away);
+      return;
+    }
+    if (draft.pending || draft.sent) { return; }
+    if (!withinResourceReach(actorId, draft.shrine)) { showPrayer(actorId, draft, away); return; }
+    const said = String(text || '').trim().slice(0, 600);
+    if (!said) { showPrayer(actorId, draft, 'Write your prayer first.'); return; }
+    const no = refusal('prayer', profileId, '', Date.now());
+    if (no) { showPrayer(actorId, draft, no); return; }
+    draft.pending = true;
+    toSite({ id: draft.id, profileId, name: nameOf(actorId), deity: draft.deity, said }, function (ok) {
+      draft.pending = false;
+      if (ok) {
+        draft.sent = true;
+        taken('prayer', profileId, '', Date.now());
+      }
+      showPrayer(actorId, draft, ok ? 'sent' : 'Your prayer could not be saved. Try again.');
+    }, '/api/prayer/game');
+  }
+
   g.__thornswoodAskStaff = {
     ask: ask, whoAbout: whoAbout, couldBe: couldBe, refusal: refusal, taken: taken, seen: seen,
-    LIMIT: LIMIT, toSite: toSite, door: door
+    LIMIT: LIMIT, toSite: toSite, door: door, offerPrayer, submitPrayer
   };
   slog('ready: /helpme and /report reach staff in the world and the staff channel');
 })();

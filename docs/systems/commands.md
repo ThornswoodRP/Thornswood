@@ -211,6 +211,7 @@ is written as typed.
 | `/upkeep wood <building>`, `/upkeep mend <building>` | Keep it up and Mend on the K panel's property page, inside a building you hold | Keeps it up for a week with 2 Firewood, or with a minute of mending inside (#4564) | `upkeepCmd` in the property block's upkeep |
 | `/storagelook <id>`, `/storage claim <id>` | A container under the crosshair, and X at it (#7471) | Asks for the lock key's line at that container; claims it as your storage | `storageLine` and `storageClaim` in the property block's storage |
 | `/giveup property <building>`, `/giveup farm`, `/giveup storage <container>` | Give it up, pressed twice, on the K panel's property page (#7471) | Gives up a building, the farm or the storage you hold | `giveUpCmd` in the property block's storage |
+| `/shrine-prayer <draft> <prayer>` | Send prayer in the shrine panel | Saves an in-character prayer for the Aetherials while the character is near the shrine | `teleport.ts`, then `asking-staff.ts` |
 | `/problem <what went wrong>` | Send under Report a problem on the help panel (#3155) | A problem for the board: the site takes it with where you are and the open launcher session, and the bot files it as an issue | `gamemode.js:if (word === '/problem') {`, then the asking staff block's `ask` |
 | `/dropbox open` | E on a hold's drop box (#2298) | Open the box's panel, filtered for who opened it | `dropboxCmd` in the property block |
 | `/stall open <id>` | X at a market stall (#3160) | Open that stall's panel, for who opened it | `command` in the market stalls block |

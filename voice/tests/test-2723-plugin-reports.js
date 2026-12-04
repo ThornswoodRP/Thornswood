@@ -108,6 +108,8 @@ const SITES = {
   "'/joinpass ' + raw": { n: 1, kind: 'report', lines: ['/joinpass jp1.eyJwIjo3MDF9.Zm9vYmFy_-x'] },
   // Send under Report a problem on the help panel (#3155), written like a typed /report
   "'/problem ' + text": { n: 1, kind: 'kept', lines: ['/problem The door to the inn will not open'] },
+  "'/shrine-prayer ' + what.slice('help:prayer '.length)": { n: 1, kind: 'private',
+    lines: ['/shrine-prayer bbbbccccdddd1111bbbbccccdddd1111 Help me find my way'] },
   // thornswoodNet.say written into the page (a press, quiet or not, since #2732)
   "' + JSON.stringify('/line hand ' + id) + '": { n: 1, kind: 'line', lines: ['/line hand 777'] },
   "' + JSON.stringify('/joinpass ' + pass) + '": { n: 1, kind: 'report', lines: ['/joinpass jp1.eyJwIjo3MDF9.YmFyYmF6'] },
@@ -375,7 +377,15 @@ const queuedOf = (q, pid, text) => q.filter((c) => c.profileId === pid && c.text
   yes('B10 of ' + all + ' lines the plugin sent with press, ' + wrote + ' are in the chat log: the ' + KEPT.length +
       ' somebody pressed', wrote === KEPT.length);
 
-  for (const p of [a, b, c, d]) await shut(p);
+  const petitioner = await person(715, 'Petitioner');
+  const prayer = of('private')[0];
+  said(petitioner, prayer);
+  await settle(petitioner);
+  q = await commands();
+  yes('the private prayer reaches the game in full and the chat log hides the prayer and draft id',
+    queuedOf(q, 715, prayer) === 1 && linesOf(715, prayer).length === 0 &&
+    linesOf(715, '/shrine-prayer [private prayer]').length === 1);
+  for (const p of [a, b, c, d, petitioner]) await shut(p);
 
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');

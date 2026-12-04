@@ -364,6 +364,7 @@ Category mode: space (Gamemasters).
 | #gm-chat | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: Planning, handoffs and questions between gamemasters. |
 | #gm-suggestions | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: Ideas for scenes, events and how we run them. |
 | #gm-discipline | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: Reprimands, punishments and bans only. Nothing else. |
+| #aetherial-prayers | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | topic: In-character prayers from shrines for the Aetherials to take up. |
 | GM Voice | voice | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator |  |
 | #gm | text | space | the council, Gamemaster, Trial Gamemaster, Moderator | the council, Gamemaster, Trial Gamemaster, Moderator | never made by the build |
 

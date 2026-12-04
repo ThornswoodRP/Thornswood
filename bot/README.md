@@ -474,7 +474,8 @@ whole file at once.
 
 **Report and action copies.** The report and moderation watchers keep their
 confirmed message IDs in `data\report-posts.json` and
-`data\moderation-posts.json`. Unacknowledged input from while the bot was down
+`data\moderation-posts.json`, and keeps shrine prayer receipts in
+`data\prayer-posts.json`. Unacknowledged input from while the bot was down
 is delivered on the next pass. A burst can share one summary message; its
 copy stays until the last retained source item expires.
 

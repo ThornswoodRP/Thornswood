@@ -123,6 +123,7 @@ function load(src, initial) {
     skyrimPlatform: { sendMessage(to, what) { pg.told.push(to + ' ' + what); } },
     thornswoodNet: { say(line) { pg.sent.push(line); return true; } },
     innerWidth: 1920, innerHeight: 1080,
+    setTimeout() { },
     addEventListener() { }
   };
   Object.assign(win, initial || {});
@@ -169,6 +170,26 @@ function key(pg, k) { pg.keys.keydown({ key: k, preventDefault() { } }); }
   h.doc.activeElement = null;
   yes('1 the page sends the server nothing itself', h.sent.length === 0);
   yes('1 its words are fair', fair(root.querySelector('#ts-help-body').html));
+
+  const prayer = { id: 'abcd'.repeat(8), deity: 'Kyne', until: Date.now() + 10000, result: '' };
+  help.prayer(prayer);
+  const prayerBox = () => root.querySelector('#ts-help-prayer');
+  const pray = () => root.querySelector('#ts-help-pray');
+  yes('the shrine opens an optional prayer form without submitting a prayer',
+    !!prayerBox() && !!pray() && !h.told.some((line) => line.includes('help:prayer')));
+  prayerBox().value = 'Guide my steps.';
+  prayerBox().oninput();
+  pray().onclick();
+  yes('Send forwards the exact prayer and draft id once',
+    pray().disabled && h.told.includes('thornswood-front help:prayer ' + prayer.id + ' Guide my steps.'));
+  help.prayer({ ...prayer, result: 'Try again.' });
+  yes('a failed response leaves the same draft available for retry',
+    prayerBox().value === 'Guide my steps.' && !pray().disabled);
+  help.prayer({ ...prayer, result: 'sent' });
+  yes('a saved response disables resubmission', pray().disabled);
+  key(h, 'Escape');
+  yes('the prayer closes with Escape and the normal help page opens again',
+    !help.isOpen() && (help.open('help'), !!box() && !prayerBox()));
 }
 
 // ------------------------------------------------------------ 2. the plugin

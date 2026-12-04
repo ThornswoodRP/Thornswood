@@ -23,6 +23,7 @@ import urllib.request
 #   commands-synced.json    the slash commands it last registered
 #   trouble-posts.json      which message is which row of the site's trouble
 #   report-posts.json       message IDs for copies of site inbox rows
+#   prayer-posts.json       message IDs for copies of shrine prayers
 #   moderation-posts.json   message IDs for copies of moderation log lines
 #   deletion-requests.json  put there by Delete-Person.ps1; read and removed
 #                           at the next start
