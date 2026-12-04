@@ -628,66 +628,6 @@ try {
     Yes '  and the old server is answering again' ((WaitUp $P) -and ((Owner $P) -ne $running))
     if ($script:fail -gt $failed) { Show }
 
-    # ---- Deploy-Server.ps1, whole: a build that is not live's goes nowhere (#1221)
-    # The shared clone's build held the dev server's settings on 29 Sep. Run
-    # with ssh and scp stand-ins that write down any call, and none may come.
-    $shell = (Get-Process -Id $PID).Path
-    $dsBin = Join-Path $work 'ds-bin'
-    $dsCalls = Join-Path $work 'ds-calls.log'
-    foreach ($n in 'ssh', 'scp') {
-        Put (Join-Path $dsBin ($n + '.ps1')) ("[IO.File]::AppendAllText(`$env:TS_DS_CALLS, ('$n ' + (`$args -join ' ') + [Environment]::NewLine))`r`nexit 1`r`n")
-    }
-    $dsDist = Join-Path $work 'ds-dist'
-    Put (Join-Path $dsDist 'scam_native.node') 'a binary'
-    Put (Join-Path $dsDist 'gamemode.js') '// the build copy'
-    $oldPath = $env:PATH
-    $env:PATH = $dsBin + ';' + $oldPath
-    $env:TS_DS_CALLS = $dsCalls
-    try {
-        foreach ($case in @(
-            @{ Label = 'the dev server''s settings'; Settings = [ordered]@{ port = 7787; name = 'Thornswood Dev'; thornswoodVoicePort = 7789; thornswoodServer = 'dev'; loadOrder = @('c:/x/Skyrim.esm') }
-               Why = @('port 7787, not 7777', 'the dev voice port 7789', 'the name Thornswood Dev', 'thornswoodServer dev') },
-            @{ Label = 'an npcSettings default key'; Settings = [ordered]@{ port = 7777; name = 'Thornswood'; thornswoodVoicePort = 7778; loadOrder = @('c:/x/Skyrim.esm')
-                                                                        npcSettings = @{ default = @{ spawnInInterior = $true } } }
-               Why = @('refuses every NPC') }
-        )) {
-            Put (Join-Path $dsDist 'server-settings.json') ($case.Settings | ConvertTo-Json -Depth 6)
-            if (Test-Path -LiteralPath $dsCalls) { Remove-Item -LiteralPath $dsCalls -Force }
-            $eap = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            try {
-                $o = (& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $Here 'scripts\deploy\Deploy-Server.ps1') `
-                        -Dist $dsDist -Vps 127.0.0.1 -User test -Root 'C:/Thornswood-Server' -Now 2>&1 | Out-String)
-                $code = $LASTEXITCODE
-            } finally { $ErrorActionPreference = $eap }
-            $failed = $script:fail
-            Yes ("Deploy-Server with a build holding $($case.Label) is refused (exit $code)") ($code -ne 0 -and $o -match "is not the live server's")
-            Yes ('  naming ' + ($case.Why -join ', ')) (@($case.Why | Where-Object { -not $o.Contains($_) }).Count -eq 0)
-            Yes '  before anything went to the box: no ssh, no scp' (-not (Test-Path -LiteralPath $dsCalls))
-            if ($script:fail -gt $failed) { Write-Host (($o -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join "`n") }
-        }
-        # The live server's settings and a JavaScript half that is not the
-        # one records\server-build.json names (#1214): refused, nothing sent.
-        Put (Join-Path $dsDist 'server-settings.json') (([ordered]@{ port = 7777; name = 'Thornswood'; thornswoodVoicePort = 7778; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json -Depth 6)
-        Put (Join-Path $dsDist 'dist_back\skymp5-server.js') '// a JavaScript half from 24 Sep'
-        if (Test-Path -LiteralPath $dsCalls) { Remove-Item -LiteralPath $dsCalls -Force }
-        $eap = $ErrorActionPreference
-        $ErrorActionPreference = 'Continue'
-        try {
-            $o = (& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $Here 'scripts\deploy\Deploy-Server.ps1') `
-                    -Dist $dsDist -Vps 127.0.0.1 -User test -Root 'C:/Thornswood-Server' -Now 2>&1 | Out-String)
-            $code = $LASTEXITCODE
-        } finally { $ErrorActionPreference = $eap }
-        $failed = $script:fail
-        Yes ("Deploy-Server with a JavaScript half that is not the recorded build is refused (exit $code, #1214)") (
-            $code -ne 0 -and $o -match 'not the build this release recorded' -and $o -match 'dist_back/skymp5-server\.js in .* is not the build')
-        Yes '  before anything went to the box: no ssh, no scp' (-not (Test-Path -LiteralPath $dsCalls))
-        if ($script:fail -gt $failed) { Write-Host (($o -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join "`n") }
-    } finally {
-        $env:PATH = $oldPath
-        Remove-Item Env:\TS_DS_CALLS -ErrorAction SilentlyContinue
-    }
-
     # ---- -GamemodeOnly on the box: the blocks (#1089) ------------------------
     # The box's own settings, copied into the stage unchanged by the keep
     # block, check out; and a key that moves on the running server between the
@@ -897,6 +837,67 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         Yes '-GamemodeOnly, whole: ssh and scp are the stand-ins here, so nothing can reach a server' (
             (Get-Command ssh).CommandType -eq 'Function' -and (Get-Command scp).CommandType -eq 'Function')
         GmCommit
+
+        # ---- Deploy-Server.ps1, whole: a build that is not live's goes nowhere (#1221)
+        # The shared clone's build held the dev server's settings on 29 Sep. Run
+        # with ssh and scp stand-ins that write down any call, and none may come.
+        $shell = (Get-Process -Id $PID).Path
+        $dsBin = Join-Path $work 'ds-bin'
+        $dsCalls = Join-Path $work 'ds-calls.log'
+        foreach ($n in 'ssh', 'scp') {
+            Put (Join-Path $dsBin ($n + '.ps1')) ("[IO.File]::AppendAllText(`$env:TS_DS_CALLS, ('$n ' + (`$args -join ' ') + [Environment]::NewLine))`r`nexit 1`r`n")
+        }
+        $dsDist = Join-Path $work 'ds-dist'
+        Put (Join-Path $dsDist 'scam_native.node') 'a binary'
+        Put (Join-Path $dsDist 'gamemode.js') '// the build copy'
+        $oldPath = $env:PATH
+        $env:PATH = $dsBin + ';' + $oldPath
+        $env:TS_DS_CALLS = $dsCalls
+        try {
+            foreach ($case in @(
+                @{ Label = 'the dev server''s settings'; Settings = [ordered]@{ port = 7787; name = 'Thornswood Dev'; thornswoodVoicePort = 7789; thornswoodServer = 'dev'; loadOrder = @('c:/x/Skyrim.esm') }
+                   Why = @('port 7787, not 7777', 'the dev voice port 7789', 'the name Thornswood Dev', 'thornswoodServer dev') },
+                @{ Label = 'an npcSettings default key'; Settings = [ordered]@{ port = 7777; name = 'Thornswood'; thornswoodVoicePort = 7778; loadOrder = @('c:/x/Skyrim.esm')
+                                                                            npcSettings = @{ default = @{ spawnInInterior = $true } } }
+                   Why = @('refuses every NPC') }
+            )) {
+                Put (Join-Path $dsDist 'server-settings.json') ($case.Settings | ConvertTo-Json -Depth 6)
+                if (Test-Path -LiteralPath $dsCalls) { Remove-Item -LiteralPath $dsCalls -Force }
+                $eap = $ErrorActionPreference
+                $ErrorActionPreference = 'Continue'
+                try {
+                    $o = (& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $gmRepo 'scripts\deploy\Deploy-Server.ps1') `
+                            -Dist $dsDist -Vps 127.0.0.1 -User test -Root 'C:/Thornswood-Server' -Now 2>&1 | Out-String)
+                    $code = $LASTEXITCODE
+                } finally { $ErrorActionPreference = $eap }
+                $failed = $script:fail
+                Yes ("Deploy-Server with a build holding $($case.Label) is refused (exit $code)") ($code -ne 0 -and $o -match "is not the live server's")
+                Yes ('  naming ' + ($case.Why -join ', ')) (@($case.Why | Where-Object { -not $o.Contains($_) }).Count -eq 0)
+                Yes '  before anything went to the box: no ssh, no scp' (-not (Test-Path -LiteralPath $dsCalls))
+                if ($script:fail -gt $failed) { Write-Host (($o -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join "`n") }
+            }
+            # The live server's settings and a JavaScript half that is not the
+            # one records\server-build.json names (#1214): refused, nothing sent.
+            Put (Join-Path $dsDist 'server-settings.json') (([ordered]@{ port = 7777; name = 'Thornswood'; thornswoodVoicePort = 7778; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json -Depth 6)
+            Put (Join-Path $dsDist 'dist_back\skymp5-server.js') '// a JavaScript half from 24 Sep'
+            if (Test-Path -LiteralPath $dsCalls) { Remove-Item -LiteralPath $dsCalls -Force }
+            $eap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try {
+                $o = (& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $gmRepo 'scripts\deploy\Deploy-Server.ps1') `
+                        -Dist $dsDist -Vps 127.0.0.1 -User test -Root 'C:/Thornswood-Server' -Now 2>&1 | Out-String)
+                $code = $LASTEXITCODE
+            } finally { $ErrorActionPreference = $eap }
+            $failed = $script:fail
+            Yes ("Deploy-Server with a JavaScript half that is not the recorded build is refused (exit $code, #1214)") (
+                $code -ne 0 -and $o -match 'not the build this release recorded' -and $o -match 'dist_back/skymp5-server\.js in .* is not the build')
+            Yes '  before anything went to the box: no ssh, no scp' (-not (Test-Path -LiteralPath $dsCalls))
+            if ($script:fail -gt $failed) { Write-Host (($o -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join "`n") }
+        } finally {
+            $env:PATH = $oldPath
+            Remove-Item Env:\TS_DS_CALLS -ErrorAction SilentlyContinue
+        }
+
         Put (Join-Path $root 'plugins\Thornswood-Content.esp') 'our plugin, one'
         # The kept .prev an earlier case left, dated 2099 so it is the newest,
         # goes, so the put-backs below take the folders these runs made.
