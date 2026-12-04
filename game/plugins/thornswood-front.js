@@ -3627,8 +3627,9 @@
     server still checks the player's active chopping block, tool and cadence.
   */
   let hasWoodChopImpact = false;
+  function reportWoodChopImpact() { tellServer('/chopped'); }
   try {
-    sp.on('woodChopImpact', () => { tellServer('/chopped'); });
+    sp.on('woodChopImpact', reportWoodChopImpact);
     hasWoodChopImpact = true;
   } catch (err) {
     say('chopping: this client does not expose axe impacts');
@@ -3694,7 +3695,7 @@
           watchTheSwing(name, now);
           if (!hasWoodChopImpact && (name === 'SoundPlay.NPCHumanWoodChop' ||
               name === 'SoundPlay . NPCHumanWoodChop')) {
-            tellServer('/chopped');
+            reportWoodChopImpact();
           }
         } catch (err) { }
       },
