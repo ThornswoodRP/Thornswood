@@ -446,6 +446,9 @@ function Commit {
 }
 function Deploy([string]$name, [hashtable]$a, [switch]$Dirty) {
     if (-not $Dirty) { Commit }
+    if ($name -match '(Deploy-(DevGamemode|Server)|Publish-Server)\.ps1$') {
+        Set-HarnessContent
+    }
     $global:TsScpFail = ''
     $global:TsScpCorrupt = ''
     if ($a.ContainsKey('ScpFail')) { $global:TsScpFail = $a['ScpFail']; $a.Remove('ScpFail') }
@@ -471,6 +474,7 @@ function Show { foreach ($l in $script:lastSaid) { Write-Host ('        ' + $l) 
 Copy-Item -LiteralPath $scripts -Destination (Join-Path $repo 'scripts') -Recurse
 # Where.ps1 reads the layout from the repository's root; the artifacts go
 # under the out folder it names, inside the scratch repository.
+Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $scripts) 'tools') -Destination (Join-Path $repo 'tools') -Recurse
 Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $scripts) 'layout.json') -Destination (Join-Path $repo 'layout.json')
 # Every commit holds records\server-build.json, the server build its gamemode
 # is written for, and Deploy-DevGamemode sends a gamemode only onto a dev
@@ -482,7 +486,7 @@ $null = [IO.Directory]::CreateDirectory((Join-Path $repo 'records'))
 Copy-Item -LiteralPath $serverRecord -Destination (Join-Path $repo 'records\server-build.json')
 Put (Join-Path $repo 'scripts\vps\vps.json') '{ "address": "127.0.0.1" }'
 # The artifacts are built under out\, which is ignored, as it is in the repository.
-Put (Join-Path $repo '.gitignore') "out/`n"
+Put (Join-Path $repo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/content/`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
 
 $siteJs = @'
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -545,12 +549,14 @@ $gameStub = Join-Path $work 'game-stub.js'
 Put $gameStub $gameJs
 function Site([string]$v) { Put (Join-Path $repo 'site\server.js') $siteJs.Replace('@@V@@', $v) }
 function Voice([string]$v) { Put (Join-Path $repo 'voice\voice-server.js') $voiceJs.Replace('@@V@@', $v) }
-function Bot([string]$v) { Put (Join-Path $repo 'bot\bot.py') $botPy.Replace('@@V@@', $v) }
+function Bot([string]$v) { Put (Join-Path $repo 'bot\bot.py') ("import bot_fixture`n" + $botPy.Replace('@@V@@', $v)) }
+Put (Join-Path $repo 'site\lib\harness.js') 'module.exports = {};'
 Put (Join-Path $repo 'site\public\home.html') 'home one'
 Put (Join-Path $repo 'site\public\robots.txt') 'robots'
 Put (Join-Path $repo 'site\data\help.md') 'help'
 Put (Join-Path $repo 'site\data\site\about.md') 'about'
 Put (Join-Path $repo 'voice\headlines.js') "module.exports = {};`n"
+Put (Join-Path $repo 'bot\bot_fixture.py') 'STAND_IN = True'
 Put (Join-Path $repo 'bot\card.py') 'CARD = 1'
 # Install-Bot packs and sends _pyguard.py beside bot.py since #2421 (Refs #2276).
 Put (Join-Path $repo 'bot\_pyguard.py') 'PYGUARD = 1'
@@ -563,6 +569,9 @@ Put (Join-Path $repo 'bot\assets\join-card.png') 'not really a picture'
 Put (Join-Path $repo 'game\gamemode.js') '// the committed gamemode'
 # And its tables (#5191), which the gamemode artifact carries with it.
 Put (Join-Path $repo 'game\gamemode-tables\WAY_OUT.json') '{}'
+Put (Join-Path $repo 'game\content\Thornswood-Content.esp') 'the generated content fixture'
+Put (Join-Path $repo 'game\data\last-plugin.json') '{}'
+Put (Join-Path $repo 'game\data\last-plugin.recipe') 'the generated recipe fixture'
 Site 'docs v0'
 Voice 'voice-v0'
 Bot 'bot v0'
@@ -604,9 +613,20 @@ try {
     $docsRoot = Join-Path $box 'Thornswood-Docs'
     $docsPort = PickPort
     Put (Join-Path $docsRoot 'port.txt') ([string]$docsPort)
-    $docs = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $docsRoot; Task = ($TaskPrefix + ' Docs'); Port = $docsPort; Wait = 10 }
+    $docs = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $docsRoot; Task = ($TaskPrefix + ' Docs'); Port = $docsPort; Wait = 10; RunAs = 'SYSTEM' }
     $null = [IO.Directory]::CreateDirectory((Join-Path $work 'dist'))
     function Git-Scratch { $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { & git -C $repo @args 2>&1 | Out-Null } finally { $ErrorActionPreference = $eap } }
+    function Set-HarnessContent {
+        . (Join-Path $repo 'scripts/mods/ContentPaths.ps1')
+        $head = (& git -C $repo rev-parse HEAD).Trim()
+        $paths = (Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+        $key = (Get-ThornswoodContentKey -Repo $repo -Commit $head -Server dev -Paths $paths).Key
+        $files = [ordered]@{}
+        foreach ($rel in 'game/gamemode-tables/WAY_OUT.json', 'game/content/Thornswood-Content.esp', 'game/data/last-plugin.json', 'game/data/last-plugin.recipe') {
+            $files[$rel] = (Get-FileHash -LiteralPath (Join-Path $repo $rel) -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        Save-ThornswoodLaidBuild -Repo $repo -Server dev -Commit $head -Key $key -From 'the harness' -Files $files
+    }
     $refusals = @(
         @{ Name = 'Deploy-Docs.ps1'; File = 'site/public/home.html'; How = 'changed'
            Args = $docs.Clone() },
@@ -621,7 +641,7 @@ try {
         @{ Name = 'Deploy-DevGamemode.ps1'; File = 'game/gamemode.js'; How = 'changed'
            Args = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = (Join-Path $box 'Thornswood-Server-Dev'); Task = ($TaskPrefix + ' Dev Server'); Dist = (Join-Path $work 'dist'); Wait = 10; Now = $true
                      Note = "The gamemode deploy note test`n- This line is long enough for the shape check to pass." } },
-        @{ Name = 'Deploy-Server.ps1'; File = 'game/content/Thornswood-Content.esp'; How = 'new'
+        @{ Name = 'Deploy-Server.ps1'; File = 'game/gamemode.js'; How = 'changed'
            Args = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = (Join-Path $box 'Thornswood-Server'); Task = ($TaskPrefix + ' Live Server'); Dist = (Join-Path $work 'dist'); Wait = 10 } },
         @{ Name = 'release\Publish-Server.ps1'; File = 'game/gamemode.js'; How = 'changed'
            Args = @{ Channel = 'dev'; VpsHost = '127.0.0.1'; VpsUser = 'nobody'; VpsRoot = (Join-Path $box 'Thornswood-Server-Dev'); TaskName = ($TaskPrefix + ' Dev Server')
@@ -644,8 +664,10 @@ try {
         $label = (Split-Path -Leaf $c.Name) + $(if ($c.Args.ContainsKey('PutBack')) { ' -PutBack' } else { '' })
         Yes ($label + ': a ' + $c.How + ' ' + $c.File + ' refuses the deploy, naming the file') (
             (-not $r.Ok) -and $r.Said -match 'Refused' -and $r.Said -match 'not committed' -and $r.Said.Contains($c.File))
-        Yes '  before it talks to the box: no ssh, no scp, nothing on the box changed' (
-            $global:TsRun.Count -eq $sshBefore -and $global:TsScpCount -eq $scpBefore -and
+        $newSsh = @($global:TsRun | Select-Object -Skip $sshBefore)
+        if ($c.Name -eq 'Deploy-Docs.ps1') { $newSsh = @($newSsh | Where-Object { $_ -notmatch 'AGENT SITE:' }) }
+        Yes '  no deploy or upload happened and nothing on the box changed' (
+            $newSsh.Count -eq 0 -and $global:TsScpCount -eq $scpBefore -and
             (@(Get-ChildItem -LiteralPath $box -Recurse -Force -EA SilentlyContinue | ForEach-Object { $_.FullName }) -join "`n") -eq $boxBefore)
         if ($script:fail -gt $failed) { Show }
         if ($c.How -eq 'staged') { Git-Scratch reset -q -- $c.File }

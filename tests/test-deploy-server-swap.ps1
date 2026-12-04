@@ -760,12 +760,23 @@ try {
     Copy-Item -LiteralPath (Join-Path $Here 'scripts') -Destination (Join-Path $gmRepo 'scripts') -Recurse
     Copy-Item -LiteralPath (Join-Path $Here 'layout.json') -Destination (Join-Path $gmRepo 'layout.json')
     Put (Join-Path $gmRepo 'scripts\vps\vps.json') '{ "address": "127.0.0.1" }'
-    Put (Join-Path $gmRepo '.gitignore') "out/`n"
+    Put (Join-Path $gmRepo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/content/Thornswood-Content.esp`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
     Put (Join-Path $gmRepo 'game\gamemode.js') '// gamemode only, one'
     # And its tables (#5191), which the gamemode artifact carries with it.
     Put (Join-Path $gmRepo 'game\gamemode-tables\WAY_OUT.json') '{}'
     Put (Join-Path $gmRepo 'game\content\Thornswood-Content.esp') 'our plugin, two, longer'
     Put (Join-Path $gmRepo 'records\server-build.json') $gmRecordLf
+    $lastPlugin = 'Thornswood-Last.esp'
+    $lastContent = 'the fixture already installed this build of the last plugin'
+    Put (Join-Path $root "plugins\$lastPlugin") $lastContent
+    $lastFile = Get-Item -LiteralPath (Join-Path $root "plugins\$lastPlugin")
+    $lastManifest = @{ plugin = @{ name = $lastPlugin; size = $lastFile.Length; sha256 = (Get-FileHash -LiteralPath $lastFile.FullName).Hash.ToLowerInvariant() } }
+    Put (Join-Path $gmRepo 'game\data\last-plugin.json') ($lastManifest | ConvertTo-Json)
+    Put (Join-Path $gmRepo 'game\data\last-plugin.recipe') 'the installed fixture matches the manifest'
+    $keep = ([IO.File]::ReadAllText((Join-Path $root 'server-settings.json'))) | ConvertFrom-Json
+    $keep.loadOrder = @($keep.loadOrder) + ($far + $lastPlugin)
+    Put (Join-Path $root 'server-settings.json') ($keep | ConvertTo-Json -Depth 8)
+    $ownSettings = [IO.File]::ReadAllBytes((Join-Path $root 'server-settings.json'))
     $gmPrelude = @"
 function Get-ScheduledTask { [CmdletBinding()] param([string]`$TaskName) }
 function Set-ScheduledTask { [CmdletBinding()] param([Parameter(ValueFromPipeline = `$true)]`$InputObject) }
@@ -826,6 +837,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         Copy-Item -LiteralPath $all[-2] -Destination $to -Force
         $global:LASTEXITCODE = 0
     }
+    . (Join-Path $gmRepo 'scripts/mods/ContentPaths.ps1')
     function GmCommit {
         $eap = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
@@ -834,7 +846,17 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
             & git -C $gmRepo add -A 2>&1 | Out-Null
             & git -C $gmRepo -c user.name=harness -c user.email=harness@invalid -c commit.gpgsign=false commit -q -m step 2>&1 | Out-Null
         } finally { $ErrorActionPreference = $eap }
+        if ($LASTEXITCODE) { throw 'Could not commit the scratch gamemode checkout.' }
+        $head = (& git -C $gmRepo rev-parse HEAD) -join ''
+        $paths = (Get-ThornswoodContentPaths -Repo $gmRepo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+        $key = (Get-ThornswoodContentKey -Repo $gmRepo -Commit $head -Server dev -Paths $paths).Key
+        $files = [ordered]@{}
+        foreach ($rel in 'game/gamemode-tables/WAY_OUT.json', 'game/content/Thornswood-Content.esp', 'game/data/last-plugin.json', 'game/data/last-plugin.recipe') {
+            $files[$rel] = (Get-FileHash -LiteralPath (Join-Path $gmRepo $rel) -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        Save-ThornswoodLaidBuild -Repo $gmRepo -Server dev -Commit $head -Key $key -From 'the harness' -Files $files
     }
+
     function GmDeploy([hashtable]$more = @{}) {
         $a = @{ Vps = '127.0.0.1'; User = 'test'; Root = $root; Task = 'Thornswood Test Swap'; Wait = 30; Now = $true; GamemodeOnly = $true }
         foreach ($k in $more.Keys) { $a[$k] = $more[$k] }
