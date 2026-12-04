@@ -879,6 +879,14 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
             # The live server's settings and a JavaScript half that is not the
             # one records\server-build.json names (#1214): refused, nothing sent.
             Put (Join-Path $dsDist 'server-settings.json') (([ordered]@{ port = 7777; name = 'Thornswood'; thornswoodVoicePort = 7778; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json -Depth 6)
+            $commit = '1234567890abcdef1234567890abcdef12345678'
+            $binary = Get-Item -LiteralPath (Join-Path $dsDist 'scam_native.node')
+            $native = @{ sha256 = (Get-FileHash -LiteralPath $binary.FullName).Hash.ToLowerInvariant(); bytes = $binary.Length; commit = $commit }
+            $js = '// the recorded JavaScript half'
+            $preflightRecord = @{ binary = $binary.Name; sha256 = $native.sha256; bytes = $native.bytes; source = @{commit = $commit}
+                files = @{ 'scam_native.node' = $native; 'dist_back/skymp5-server.js' = @{sha256 = (Sha $js); bytes = $js.Length; commit = $commit} } }
+            Put (Join-Path $gmRepo 'records\server-build.json') ($preflightRecord | ConvertTo-Json -Depth 6)
+            GmCommit
             Put (Join-Path $dsDist 'dist_back\skymp5-server.js') '// a JavaScript half from 24 Sep'
             if (Test-Path -LiteralPath $dsCalls) { Remove-Item -LiteralPath $dsCalls -Force }
             $eap = $ErrorActionPreference
@@ -898,6 +906,8 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
             Remove-Item Env:\TS_DS_CALLS -ErrorAction SilentlyContinue
         }
 
+        Put (Join-Path $gmRepo 'records\server-build.json') $gmRecordLf
+        GmCommit
         Put (Join-Path $root 'plugins\Thornswood-Content.esp') 'our plugin, one'
         # The kept .prev an earlier case left, dated 2099 so it is the newest,
         # goes, so the put-backs below take the folders these runs made.
