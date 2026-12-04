@@ -5151,6 +5151,12 @@ function beginAppearance(actorId) {
   const persisted = chargenOf(actorId);
   if (!persisted || persisted.stage !== 'appearance' || persisted.at !== state.at) { return; }
   giveShift(actorId);
+  try {
+    const provisions = [{ item: '65c98:Skyrim.esm', count: 2 }, { item: '13f598:WindhelmSSE.esp', count: 2 }];
+    if (!addItemsAtomic(actorId, provisions)) { throw new Error('Bread or clean water is missing from the load order'); }
+  } catch (err) {
+    log('chargen', actorId.toString(16), 'could not give starting provisions:', err);
+  }
   log('chargen', actorId.toString(16), '-> appearance',
       state.moved ? '(moving to the hall, menu to follow)' : '(already in the hall)');
   // Issue #416, once (tellOnce): the stone room, and the teleport into it. The
@@ -10310,6 +10316,15 @@ function craftAnswer(actorId, row) {
     if (unlearned) {
       out.refusal = unlearned;
       return out;
+    }
+    if (owner === 'alchemist' && row.type === 'ALCH') {
+      const alchemy = globalThis.__thornswoodAlchemy;
+      if (!Array.isArray(row.tasteFirst) || !alchemy || !alchemy.tasteRefusal) {
+        out.refusal = 'The alchemy lab cannot check this recipe yet.';
+        return out;
+      }
+      out.refusal = alchemy.tasteRefusal(actorId, row.tasteFirst) || null;
+      if (out.refusal) { return out; }
     }
     out.credit = half;
     return out;
@@ -29515,6 +29530,22 @@ module.exports = {
   // table files. game\data\woodworking-benches.json says what was measured at each spot.
   var WOODWORKING_BENCH_BASE = table('WOODWORKING_BENCH_BASE');
   var WOODWORKING_BENCHES = table('WOODWORKING_BENCHES');
+  /*
+    THE STATIONS THE SERVER STANDS (#6893). game\data\station-sites.json
+    measures where each station stands (scripts\dev\Build-StationSites.py),
+    and Thornswood-Content.esp places them, except in a cell of a plugin that
+    is not one of its masters, where it cannot: North Keep's inn has no
+    cooking station, and North Keep.esp's room is such a cell. Those rows say
+    standBy server, and the server stands them here, the way it stands the
+    benches: once, at start, with no timer, next to the room's own furniture
+    the row names (beside), which the server loads, since MoveTo takes a
+    reference into a cell only next to one already there. Skyrim's own
+    cooking pot is the base, the pot every inn's cook uses, so the bench
+    table (BENCH_BY_BASE) already knows it as a cookpot. The ids are kept
+    beside the benches' in benches.json. Build-WoodworkingBenches.py writes
+    the table and holds each row's furniture to the load order.
+  */
+  var STATIONS_THE_SERVER_STANDS = table('STATIONS_THE_SERVER_STANDS');
 
   function benchBookPath() {
     var path = require('path');
@@ -29525,10 +29556,13 @@ module.exports = {
     var out = {};
     var raw = benchRead.doc;
     if (!raw || typeof raw !== 'object') { return out; }
-    for (var site in WOODWORKING_BENCHES) {
-      if (!Object.prototype.hasOwnProperty.call(WOODWORKING_BENCHES, site)) { continue; }
-      var id = Number(raw[site]) >>> 0;
-      if (id) { out[site] = id; }
+    var tables = [WOODWORKING_BENCHES, STATIONS_THE_SERVER_STANDS];
+    for (var t = 0; t < tables.length; t++) {
+      for (var site in tables[t]) {
+        if (!Object.prototype.hasOwnProperty.call(tables[t], site)) { continue; }
+        var id = Number(raw[site]) >>> 0;
+        if (id) { out[site] = id; }
+      }
     }
     return out;
   }
@@ -29578,11 +29612,49 @@ module.exports = {
     return true;
   }
 
-  /* Every woodworking bench stood where it should be, once, when the server starts. */
+  /* Stand this station where STATIONS_THE_SERVER_STANDS says. Answers whether it stands. */
+  function standStation(site) {
+    var s = STATIONS_THE_SERVER_STANDS[site];
+    if (!s) { return false; }
+    var nextTo = 0;
+    try { nextTo = mp.getIdFromDesc(s.beside) >>> 0; } catch (e) { nextTo = 0; }
+    var at = '';
+    try { at = nextTo ? String(mp.get(nextTo, 'worldOrCellDesc') || '') : ''; } catch (e2) { at = ''; }
+    if (!nextTo || at !== s.cell) {
+      plog('stations: nothing to stand', site + '\'s', s.kind, 'next to:', 'the furniture', s.beside,
+           'is not in', s.cell, '(the server has it in', (at || 'no cell') + ')');
+      return false;
+    }
+    var id = benchRefs[site] || 0;
+    if (refAt(id, s.base, s.cell, s.pos, s.angle)) { return true; }
+    try {
+      if (!refStands(id, s.base, '')) {
+        var base = placedBase(s.base);
+        if (!base) { plog('stations: the', s.kind, 'record', s.base, 'is not in the load order'); return false; }
+        id = mp.place(base);
+      }
+      refCall('SetAngle', id, [0, 0, s.angle]);
+      moveOnto(id, nextTo, s.pos);
+    } catch (e3) {
+      plog('stations: could not stand', site + '\'s', s.kind + ':', e3);
+      return false;
+    }
+    benchRefs[site] = id;
+    saveBenchRefs();
+    plog('stations: stood', site + '\'s', s.kind, Number(id).toString(16), 'in', s.cell, 'at',
+         s.pos.join(','), 'turned', s.angle, 'beside', s.beside);
+    return true;
+  }
+
+  /* Every woodworking bench, and every station the server stands, where it should be, once, at start. */
   function standBenches() {
     for (var site in WOODWORKING_BENCHES) {
       if (!Object.prototype.hasOwnProperty.call(WOODWORKING_BENCHES, site)) { continue; }
       standBench(site);
+    }
+    for (var station in STATIONS_THE_SERVER_STANDS) {
+      if (!Object.prototype.hasOwnProperty.call(STATIONS_THE_SERVER_STANDS, station)) { continue; }
+      standStation(station);
     }
   }
 
@@ -33431,6 +33503,8 @@ module.exports = {
     standBench: standBench, standBenches: standBenches,
     benchRefs: function () { return Object.assign({}, benchRefs); },
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
+    STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
+    standStation: standStation,
     boardsView: boardsView, lettersCarried: lettersCarried,
     // An item's name the way the box names it, for the trade ships' dock (#2700).
     itemName: itemName, baseItemName: baseItemName
@@ -41928,6 +42002,27 @@ return module.exports;
     Class and profession can be set there too, or later in the world, since
     only a second pick of either is refused. Nothing else moves anybody.
   */
+  // The pick already hands out its trade tool and seed. These are the
+  // remaining supplies for the first recipe or for field work.
+  const starterClassGoods = {
+    hunter: [{ item: '3b562:Skyrim.esm', count: 1 }, { item: '1397d:Skyrim.esm', count: 12 }]
+  };
+  const starterProfessionGoods = {
+    bulwark: [{ item: '12eb6:Skyrim.esm', count: 1 }],
+    berserker: [{ item: '1359d:Skyrim.esm', count: 1 }],
+    blightbrewer: [{ item: '77e1d:Skyrim.esm', count: 2 }, { item: '2f44c:Skyrim.esm', count: 2 }],
+    physicker: [{ item: '4da23:Skyrim.esm', count: 2 }, { item: '6bc07:Skyrim.esm', count: 2 }],
+    hearthcook: [{ item: '34cdf:Skyrim.esm', count: 1 }, { item: '64b3f:Skyrim.esm', count: 1 }, { item: '669a5:Skyrim.esm', count: 1 }],
+    confectioner: [{ item: '64b2e:Skyrim.esm', count: 1 }, { item: '3538:HearthFires.esm', count: 1 }, { item: '353c:HearthFires.esm', count: 1 }],
+    platewright: [{ item: '5ace4:Skyrim.esm', count: 1 }, { item: 'db5d2:Skyrim.esm', count: 1 }, { item: '15481:Thornswood-Content.esp', count: 1 }],
+    edgewright: [{ item: '5ace4:Skyrim.esm', count: 1 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '15481:Thornswood-Content.esp', count: 1 }],
+    enchanter: [{ item: '2e4e3:Skyrim.esm', count: 1 }],
+    liverywright: [{ item: '6ce001:Update.esm', count: 2 }],
+    haberdasher: [{ item: '3f7f8:Skyrim.esm', count: 1 }],
+    woodwright: [{ item: '6f993:Skyrim.esm', count: 2 }, { item: '800e4:Skyrim.esm', count: 1 }, { item: '3f7f8:Skyrim.esm', count: 2 }],
+    charburner: [{ item: '6f993:Skyrim.esm', count: 2 }]
+  };
+
   function command(word, parts, actorId, profileId, toProfile, cmd) {
     /*
       THE FARMING WORDS, handed straight on.
@@ -42217,7 +42312,7 @@ return module.exports;
     }
     r.state.note = null;
     var st = writeState(actorId, r.state);
-    if (r.state.spellHistory && !writeResults[actorId]) {
+    if (!writeResults[actorId]) {
       toProfile(profileId, 'The character change could not be saved. Nothing was learned or spent.');
       return true;
     }
@@ -42308,6 +42403,24 @@ return module.exports;
           clog('could not give the', whose, 'tool to', actorId.toString(16) + ':', eTool);
         }
       }
+    }
+
+    const goods = about === 'class' ? starterClassGoods[st.cls] :
+                  about === 'profession' ? starterProfessionGoods[st.prof] || starterProfessionGoods[st.half] : null;
+    if (goods) {
+      try {
+        if (!addItemsAtomic(actorId, goods)) { throw new Error('One or more starter items are missing from the load order'); }
+        toProfile(profileId, 'Your starting supplies are in your pack.');
+      } catch (err) {
+        clog('could not give starting supplies to', actorId.toString(16) + ':', err);
+        toProfile(profileId, 'Your choice was saved, but your starting supplies could not be added. Ask staff for help.');
+      }
+    }
+    if (about === 'class' && st.cls === 'gatherer') {
+      toProfile(profileId, 'Start by gathering novice plants such as tundra cotton or thistle. Your hands are enough.');
+    }
+    if (about === 'profession' && st.prof === 'alchemist') {
+      toProfile(profileId, 'Eat one of each ingredient to learn its taste. Keep the other two for your first mix.');
     }
 
     /*
@@ -46258,6 +46371,7 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
     push(id, rec);
     if (first) {
       alog(hex(id), 'ate', desc, 'for the first time');
+      if (typeof handRecipesHidden === 'function') { handRecipesHidden(id); }
       tell(id, 'You know the taste of ' + nameOf(desc) + ' now. It can go in a brew.');
     }
     return first;
@@ -46290,8 +46404,12 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
       alog(hex(actorId), 'brewed and the engine named no inputs, so what they have eaten was not asked');
       return '';
     }
+    return tasteRefusal(actorId, ingredientsIn(inputs));
+  }
+
+  function tasteRefusal(actorId, ingredients) {
     var rec = read(actorId);
-    var untasted = ingredientsIn(inputs).filter(function (d) { return !own(rec.eaten, d); });
+    var untasted = ingredients.filter(function (d) { return !own(rec.eaten, d); });
     if (!untasted.length) { return ''; }
     var them = untasted.map(nameOf);
     var one = them.length === 1;
@@ -46478,7 +46596,7 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
 
   g.__thornswoodAlchemy = {
     ALCHEMY_PROPERTY: ALCHEMY_PROPERTY, LEARN_PROPERTY: LEARN_PROPERTY,
-    effectsOf: effectsOf, ate: ate, brewRefusal: brewRefusal, brewed: brewed,
+    effectsOf: effectsOf, ate: ate, brewRefusal: brewRefusal, tasteRefusal: tasteRefusal, brewed: brewed,
     arrival: arrival, journal: journal, page: page, read: read, learnScript: learnScript
   };
   alog('ready');
@@ -74010,7 +74128,8 @@ const publication=Object.freeze({
  'q-ravenrock-alchemist-novice-parcel':'cbfe3d78eea5c536deea9fc63c1afbfd2ca1fcd34b3f87ab437386e08daa46b0',
  'q-ravenrock-alchemist-advanced-parcel':'28f1ff6e39d2f59f45a21c1025b6d8d847829b57c14f684e78ef0bcc8f319cb2',
  'q-ravenrock-alchemist-expert-parcel':'bcea0c2a92a1ac8b1c53a859b5ef9d511fca9c799c8d934a129a84df30f0ed58',
- 'q-ravenrock-alchemist-master-parcel':'66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490'
+ 'q-ravenrock-alchemist-master-parcel':'66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490',
+ 'q-whiterun-charburner-forge-supply':'52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b'
 });
 function prepareCommissions(author,catalog,native) {
  if(!Array.isArray(author)||author.length!==Object.keys(publication).length)throw Error('Invalid published commission catalogue.');
@@ -75946,7 +76065,8 @@ function createMerchantTrading(deps) {
       var reasons={class:'This work takes a different class.',rank:'This work takes a higher rank.',
         eligibility:'You do not meet this work\'s class or profession requirements.',
         cooldown:'This work is still resting.',open:'You already hold this work.',gem:'Choose a gem first.',
-        short:'You have not drawn enough to turn this work in.',none:'You do not hold this work.',
+        short:'You have not drawn enough to turn this work in.',
+        'goods-short':'Bring two practice portions to turn in this order.',none:'You do not hold this work.',
         unbound:'This work has no appointed place yet.',unwritten:'The work could not be committed just now.',
         unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',retired:'That work is no longer offered.',
         allowance:'Your new scene work has reached its shared daily gold allowance.',
@@ -75956,7 +76076,7 @@ function createMerchantTrading(deps) {
         'open-limit':'Finish or leave one of your three open jobs of this kind first.',
         recovery:'This work needs its saved payment checked. You can leave it without payment, or ask staff for recovery.',
         session:'Choose the work again from the trader.'};
-      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':isCommission?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
+      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':(isCommission||result.left)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
         (result.why==='eligibility' && result.detail) ||
         (result.why==='cooldown' && Number.isSafeInteger(result.waitMinutes) && result.waitMinutes>0
           ? 'This work is still resting. Come back in '+result.waitMinutes+(result.waitMinutes===1?' minute.':' minutes.') : reasons[result.why]) ||
@@ -76956,6 +77076,28 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       check:source.text+' New guild jobs share a 150-gold daily payment limit, with up to three open jobs.',
       gold:source.rewardGold,hours:source.cooldownHours,merchantRef:source.merchant.reference,role:source.merchant.role};
   }));
+  const bakeryOrder = {
+    id: 'q-whiterun-novice-dumplings',
+    kind: 'bakery',
+    name: 'Dumplings for the Bannered Mare',
+    who: 'Novice Confectioner',
+    check: 'Hulda supplies two Red Apples, two Sacks of Flour, and two Butter. Use the Bannered Mare oven to bake two Apple Dumplings. Bring back your two practice portions. Hulda accepts burnt portions too.',
+    gate: {profession: 'cook', half: 'confectioner', rank: 'novice'},
+    role: 'Cook',
+    merchantRef: '1a66e:Skyrim.esm',
+    recipe: '117f9:HearthFires.esm',
+    goods: [
+      {item: '64b2e:Skyrim.esm', count: 2},
+      {item: '3538:HearthFires.esm', count: 2},
+      {item: '353c:HearthFires.esm', count: 2}
+    ],
+    product: '3533:HearthFires.esm',
+    oven: '35:GourmetTables.esp',
+    count: 2,
+    hours: 24,
+    gold: 15
+  };
+  SCENE.push(bakeryOrder);
   var byId = {};
   SCARCE.concat(SCENE).forEach(function (row) { byId[row.id] = row; });
   var LEGACY_TRADE = {longfin:'Alchemist',pearl:'Enchanter',ebony:'Smith',gem:'Enchanter',stalhrim:'Smith',heartstone:'Smith',
@@ -76995,6 +77137,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         var desc=descOf(ref);
         return desc===retrieval.merchant || recovery===true && desc===retrieval.destination;
       }
+      if (row.kind==='bakery')return active && typeof deps.traderRole==='function' &&
+        deps.traderRole(ref)===row.role && descOf(ref)===row.merchantRef;
       if (typeof deps.traderRole!=='function') return !row.expanded;
       var role=deps.traderRole(ref);
       if(row.expanded)return active && typeof row.role==='string' && row.role.length>0 &&
@@ -77088,7 +77232,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       Object.keys(open).forEach(function (id) {
         var o = open[id];
         if(id==='mammoth') {out.open[id]=JSON.parse(JSON.stringify(o));return;}
-        if (own(byId,id) && byId[id].kind==='kill') {
+        if (own(byId,id) && ['kill','bakery'].includes(byId[id].kind)) {
           out.open[id]=JSON.parse(JSON.stringify(o));
           return;
         }
@@ -77126,11 +77270,12 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       for this one, which leaves it alone. A record of theirs that does not
       read refuses the job, the same as this character's own would.
     */
-    function othersOf(actor) {
+    function othersOf(actor, requireKin) {
       var out = {open: {}, cool: {}, gold: 0, count: 0};
       var kin = null;
       try { kin = typeof deps.kin === 'function' ? deps.kin(actor) : null; } catch (e) { return null; }
-      if (!Array.isArray(kin)) return out;
+      if (!Array.isArray(kin)) return requireKin ? null : out;
+      out.account=true;
       for (var i = 0; i < kin.length; i++) {
         var raw;
         try { raw = deps.load(kin[i]); } catch (e) { note('could not read the quests of', kin[i] + ':', e); return null; }
@@ -77255,7 +77400,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
       if (own(b.open,id)) return { ok: false, why: 'open' };
-      var others = othersOf(actor);
+      var others = othersOf(actor,row.kind==='bakery');
       if (!others) return { ok: false, why: 'unread' };
       if (own(others.open,id)) return { ok: false, why: 'open' };
       var left=waitOf(b,others,id)-deps.now();
@@ -77283,6 +77428,16 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
             merchant:row.merchantRef,role:row.role,token:reserved.token};
         }
         return keep(actor,b,[],eligible) ? {ok:true} : {ok:false,why:'unwritten'};
+      }
+      if (row.kind==='bakery') {
+        const accepted=deps.now();
+        const nextOrder=accepted+row.hours*HOUR;
+        if(!Number.isSafeInteger(nextOrder) || accepted<=0)return {ok:false,why:'unwritten'};
+        b.open[id]={token:accepted};
+        // Reserve the supply interval in the same write that issues ingredients.
+        // Finishing or leaving can never collect a second kit during that interval.
+        b.cool[id]=nextOrder;
+        return keep(actor,b,row.goods,eligible) ? {ok:true} : {ok:false,why:'unwritten'};
       }
       if (row.gems) {
         var gem = opts && opts.gem;
@@ -77474,6 +77629,20 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       }, { tool: pick, alive: function(){return active && (!deps.available || deps.available()) && deps.identity(actor) === original;} });
       return '';
     }
+    function bakeryDelivery(actor,row) {
+      let remaining=row.count;
+      const changes=[];
+      // Plain, burnt, then fine, so a player can keep their best portions.
+      for(const item of deps.bakeryPortions) {
+        const count=Math.min(remaining,deps.countGoods(actor,item));
+        if(count>0)changes.push({item,count:-count});
+        remaining-=count;
+      }
+      return remaining===0 ? changes : null;
+    }
+    function bakeryToken(open) {
+      return open && Number.isSafeInteger(open.token) && open.token>0 ? open.token : null;
+    }
     function walkAway(actor, id, held, token) {
       var b = held || questsOf(actor);
       if (!b) return { ok: false, why: 'unread' };
@@ -77504,6 +77673,12 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       }
       var open = b.open[id];
       if (!open) return { ok: false, why: 'none' };
+      if(byId[id].kind==='bakery') {
+        const current=bakeryToken(open);
+        if(current===null || token!=='@'+current)return {ok:false,why:'session'};
+        delete b.open[id];
+        return keep(actor,b,[]) ? {ok:true,left:true} : {ok:false,why:'unwritten'};
+      }
       var hours=byId[id] && byId[id].hours, now=deps.now(), until=now+hours*3600000;
       // Use only this work's existing normal duration. A partial collection
       // with unavailable terms must fail closed inside the locked snapshot.
@@ -77549,6 +77724,18 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if (!row || !open) return { ok: false, why: 'none' };
       if (!traderFor(row,traderRef,true)) return {ok:false,why:'role'};
       if(row.expanded && !sceneActionCurrent(row,b,token))return {ok:false,why:'session'};
+      if (row.kind==='bakery') {
+        const current=bakeryToken(open);
+        if(current===null || token!=='@'+current)return {ok:false,why:'session'};
+        const gate=qualify(actor,row,b);
+        if(!gate.ok)return gate;
+        const changes=bakeryDelivery(actor,row);
+        if(!changes)return {ok:false,why:'goods-short'};
+        changes.push({item:GOLD_DESC,count:row.gold});
+        delete b.open[id];
+        const eligible=function(){return traderFor(row,traderRef) && qualify(actor,row,b,true).ok;};
+        return keep(actor,b,changes,eligible) ? {ok:true,gold:row.gold} : {ok:false,why:'unwritten'};
+      }
       if (!row.scarce && row.kind !== 'retrieval' && row.kind !== 'kill') return { ok: false, why: 'unknown' };
       var changes = [];
       if (id==='mammoth') {
@@ -77651,6 +77838,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       return !!place && !!(row.gems ? place.cells && row.gems.every(function(gem){return !!place.cells[gem];}) : place.cell);
     }
     function boundOffer(row) {
+      if(row.kind==='bakery')return deps.bakeryReady===true && Array.isArray(deps.bakeryPortions) && typeof deps.countGoods==='function';
       return (row.scarce || row.kind==='retrieval') && bound(row) || row.kind==='kill' && !!kills;
     }
     function describe(actor,traderRef) {
@@ -77687,6 +77875,18 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
           canReturn:ready && gate.ok && atReturn && !!open && open.drawn===1 && open.itemDesc===source.item,
           canAbandon:ready && !!open});
       });
+      if(boundOffer(bakeryOrder) && traderFor(bakeryOrder,traderRef)) {
+        const row=bakeryOrder, open=held.open[row.id], token=bakeryToken(open);
+        const gate=qualify(actor,row,held), until=waitOf(held,others,row.id);
+        const known=others.account===true;
+        const state=open?'open':!known || own(others.open,row.id)?'unavailable':
+          until>deps.now()?'cooldown':gate.ok?'available':'locked';
+        offers.push({id:row.id,name:row.name,kind:row.kind,who:row.who,check:row.check,gold:row.gold,
+          hours:row.hours,token,state,locations:'The Bannered Mare in Whiterun',
+          waitMinutes:Math.max(0,Math.ceil((until-deps.now())/60000)),
+          canTake:ready && state==='available',canAbandon:ready && token!==null,
+          canReturn:ready && token!==null && gate.ok && !!bakeryDelivery(actor,row)});
+      }
       if(kills)kills.rows.forEach(function(source){
         if(source.hold!==hold || !traderFor(byId[source.id],traderRef,own(held.open,source.id)))return;
         var row=byId[source.id],hasOpen=own(held.open,row.id),open=held.open[row.id],until=waitOf(held,others,row.id),elsewhere=own(others.open,row.id);
@@ -77857,7 +78057,19 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
         try {geodeSources=MERCHANT_TRADING.createQuestGeodeSources(mp,geodeData.sources);}
         catch(error){log('The geode work stays unavailable: '+String(error));}
       }
+      const bakeryRecipe=typeof RECIPES_BY_ID!=='undefined' && RECIPES_BY_ID && RECIPES_BY_ID[bakeryOrder.recipe];
+      const foodQuality=typeof FOOD_GROUPS!=='undefined' && FOOD_GROUPS && FOOD_GROUPS.quality;
+      const bakeryPortions=[bakeryOrder.product,foodQuality && foodQuality.burnt,foodQuality && foodQuality.fine && foodQuality.fine[bakeryOrder.product]];
+      let bakeryOven=0;
+      try { bakeryOven=mp.getIdFromDesc(bakeryOrder.oven); } catch (error) { /* The offer needs its oven. */ }
       globalThis.__thornswoodQuests = createCustomQuests({
+        bakeryReady:!!bakeryRecipe && bakeryRecipe.out===bakeryOrder.product && bakeryRecipe.makes===1 &&
+          bakeryRecipe.owner==='Cook' && bakeryRecipe.half==='Confectioner' && bakeryRecipe.rank==='novice' &&
+          bakeryRecipe.open===true && bakeryRecipe.race==='' && typeof packCount==='function' &&
+          bakeryOven>0 && bakeryPortions.every(item=>typeof item==='string' && item) &&
+          new Set(bakeryPortions).size===bakeryPortions.length,
+        bakeryPortions:bakeryPortions,
+        countGoods:function(actor,item){return packCount(actor,item);},
         orchardSources:orchardSources,orchardPlots:orchardPlots,orchardFarming:function(){return globalThis.__thornswoodFarming;},
         mammothSources:mammothSources,mammothStock:function(){return globalThis.__thornswoodResourceStock;},
         mammothGoods:function(actor,base){

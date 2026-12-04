@@ -387,7 +387,8 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     yes('4 and the route still takes nothing without the key', r2.status === 401);
 
     // --------------------------------------------------------- 5. the bot --
-    const py = require('./bot-python').find();
+    const botPython = require('./bot-python');
+    const py = botPython.find();
     if (!py.cmd) {
       console.log('SKIP  no Python here loads the bot, so the issue is not made here ' +
                   '(bot\\tests\\test-3155-problems.py covers it): ' + py.why);
@@ -405,7 +406,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       ].join('\n'));
       const out = spawnSync(py.cmd, py.args.concat([probe]), { encoding: 'utf8',
         env: Object.assign({}, process.env, { BOT_DIR: BOT, INBOX: path.join(dir, 'data', 'for-bot', 'inbox.json'),
+                                              THORNSWOOD_BOT_DATA: botPython.dataFolder(),
                                               PYTHONDONTWRITEBYTECODE: '1' }) });
+      if (out.error || out.status !== 0) {
+        console.error('The isolated bot probe failed:', out.error || String(out.stderr).trim());
+      }
       let issues = [];
       try { issues = JSON.parse(String(out.stdout).trim().split('\n').pop()); } catch (e) { issues = []; }
       const it = issues.find((x) => x[0] === 'The door to the inn will not open');
