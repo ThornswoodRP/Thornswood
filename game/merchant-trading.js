@@ -674,7 +674,9 @@ function createMerchantTrading(deps) {
       var reasons={class:'This work takes a different class.',rank:'This work takes a higher rank.',
         eligibility:'You do not meet this work\'s class or profession requirements.',
         cooldown:'This work is still resting.',open:'You already hold this work.',gem:'Choose a gem first.',
-        short:'You have not drawn enough to turn this work in.',none:'You do not hold this work.',
+        short:'You have not drawn enough to turn this work in.',
+        'lesson-progress':'Finish the lesson, then return to your instructor.',
+        'lesson-complete':'You have already completed this lesson.',none:'You do not hold this work.',
         unbound:'This work has no appointed place yet.',unwritten:'The work could not be committed just now.',
         unavailable:'Quest work is unavailable.',role:'This trader does not handle that work.',retired:'That work is no longer offered.',
         allowance:'Your new scene work has reached its shared daily gold allowance.',
@@ -684,7 +686,7 @@ function createMerchantTrading(deps) {
         'open-limit':'Finish or leave one of your three open jobs of this kind first.',
         recovery:'This work needs its saved payment checked. You can leave it without payment, or ask staff for recovery.',
         session:'Choose the work again from the trader.'};
-      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':isCommission?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
+      var text=result.ok ? (parts[2]==='take'?'You take the work.':parts[2]==='return'?'The work is turned in.':(isCommission||result.lesson)?'You leave the work without payment.':'You give back what remains of the draw and leave the work.') :
         (result.why==='eligibility' && result.detail) ||
         (result.why==='cooldown' && Number.isSafeInteger(result.waitMinutes) && result.waitMinutes>0
           ? 'This work is still resting. Come back in '+result.waitMinutes+(result.waitMinutes===1?' minute.':' minutes.') : reasons[result.why]) ||

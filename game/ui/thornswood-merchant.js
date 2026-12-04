@@ -104,15 +104,16 @@
         return gem + ': ' + quest.locations[gem];
       }).join('; ');
       if (quest.gem && quest.locations && typeof quest.locations === 'object') location = quest.locations[quest.gem] || location;
-      var status = quest.state === 'open' ? (quest.waiting?'Waiting for the saved trade.':quest.kind==='commission'?'Accepted; payment reserved.':quest.kind==='retrieval'?(quest.drawn>=1?'Item collected.':'Find the named item.'):quest.kind==='kill' ? 'Defeated '+quest.kills+' of '+quest.count :
+      var status = quest.state === 'open' ? (quest.waiting?'Waiting for the saved trade.':quest.kind==='commission'?'Accepted; payment reserved.':quest.kind==='lesson'?'Lesson underway.':quest.kind==='retrieval'?(quest.drawn>=1?'Item collected.':'Find the named item.'):quest.kind==='kill' ? 'Defeated '+quest.kills+' of '+quest.count :
         'Drawn ' + quest.drawn + ' of ' + quest.holds + (quest.gem ? ', ' + quest.gem : '')) :
         quest.state === 'cooldown' ? ('Returns in ' + quest.waitMinutes + ' minutes') : quest.state === 'locked' ? ('Requires ' + quest.who) :
-        quest.state==='unavailable' ? 'This work is unavailable.' : 'Available';
+        quest.state==='complete' ? 'Completed.' : quest.state==='unavailable' ? 'This work is unavailable.' : 'Available';
       var terms=quest.kind==='commission'?'Deliver '+(Array.isArray(quest.goods)?quest.goods.map(function(good){return good.count+' '+good.name;}).join('; '):quest.count+' '+quest.item)+'. '+
         (quest.gold===null?'No submitted payment is available.':'Payment '+quest.gold+' gold.')+
         ' Return to this specialist. This work rests for '+quest.hours+' hours after the trade settles.':quest.kind==='retrieval' ?
         'Retrieve one item. Reward '+quest.gold+' gold. Return to the named specialist. Rests for '+quest.hours+' hours.':quest.kind==='kill' ? 'Defeat '+quest.count+' at this place. Reward '+quest.gold+' gold. '+
         (quest.exactMerchant?'Return to this specialist.':'Return to a guild trader in this hold.')+' Returns after '+quest.hours+' hours.' :
+        quest.kind==='lesson'?'Reward '+quest.gold+' gold. Available once per account.':
         'Draw up to '+quest.holds+', return '+quest.ask+' to finish, and keep the rest. Returns after '+quest.hours+' hours.';
       body += '<div class="line" data-row-key="quest:' + esc(quest.id) + '"><div class="quest-copy"><strong>' + esc(quest.name) + '</strong>' +
         '<p>' + esc(location) + '</p><p>'+esc(terms)+'</p>'+(quest.check?'<p>'+esc(quest.check)+'</p>':'')+'<p>' + esc(status) + '</p>'+
@@ -120,8 +121,8 @@
       if (quest.state === 'open') {
         var token=Number.isSafeInteger(quest.token) && quest.token>0 ? ' data-token="'+esc(quest.token)+'"' : '';
         body += '<button data-quest="' + esc(quest.id) + '" data-action="return"'+token + (quest.canReturn ? '' : ' disabled') + '>Turn in work</button>' +
-          '<button data-quest="' + esc(quest.id) + '" data-action="abandon"'+token + (quest.canAbandon ? '' : ' disabled') + '>'+(quest.kind==='kill'||quest.kind==='commission'?'Leave work':'Give back and leave')+'</button>';
-      } else {
+          '<button data-quest="' + esc(quest.id) + '" data-action="abandon"'+token + (quest.canAbandon ? '' : ' disabled') + '>'+(quest.kind==='kill'||quest.kind==='commission'||quest.kind==='lesson'?'Leave work':'Give back and leave')+'</button>';
+      } else if (quest.state!=='complete') {
         var gems = quest.gems || [], chosen = gemChoices[quest.id] || '';
         if (gems.length) {
           body += '<select data-gem="' + esc(quest.id) + '" aria-label="Gem for ' + esc(quest.name) + '"' + (quest.canTake ? '' : ' disabled') + '><option value="">Choose a gem</option>';

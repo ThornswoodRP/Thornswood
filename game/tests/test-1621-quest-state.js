@@ -199,8 +199,65 @@ function restart() {
 // ------------------------------------------------------------ the start --
 // The merchant harnesses take this file's text up to the next line as their
 // fixture, so nothing above it opens a block that closes below it.
+
+function checkApprenticeLessons() {
+  const actor=520,alt=521,arcadia=npcIds['1a66d:Skyrim.esm'],belethor=npcIds['1a672:Skyrim.esm'];
+  let standing, learned=[], tasted=[];
+  const staff=require('../gamemode-tables/STAFF_SPELLS.json');
+  const novice=Object.keys(staff).find(spell=>staff[spell].rank==='novice');
+  const advanced=Object.keys(staff).find(spell=>staff[spell].rank==='advanced');
+  function service() {
+    const ctx=boot().ctx;
+    ctx.__beforeQuestStartup=()=>{
+      const read=ctx.mp.get;
+      ctx.mp.get=(id,key)=>key==='profileId'?(id===actor?77:id===alt?78:read(id,key)):read(id,key);
+      ctx.__thornswoodAccountProfiles=()=>[77,78];
+      ctx.mp.getActorsByProfileId=pid=>[pid===77?actor:alt];
+      ctx.__questRankRead=()=>({...standing,staffSpells:learned});
+      ctx.__thornswoodMerchantTrade.questRole=id=>id===arcadia?'Alchemist':id===belethor?'Enchanter':'';
+      ctx.__thornswoodAlchemy={tasteRefusal:(id,required)=>required.every(item=>tasted.includes(item))?'':'missing taste'};
+      ctx.__thornswoodStaffSpells={rankOf:spell=>staff[spell]?.rank};
+    };
+    return boot(ctx).svc;
+  }
+  for(const [key,prof,half,sister,merchant,other] of [
+    ['first-tastes','alchemist','blightbrewer','physicker',arcadia,belethor],
+    ['first-spell','enchanter','bladebinder','wardweaver',belethor,arcadia]
+  ]) {
+    const id='q-novice-'+half+'-'+key;
+    let svc=service();
+    const show=(who=actor)=>svc.describe(who,merchant).find(row=>row.id===id);
+    const act=(verb,who=actor,ref=merchant)=>svc.act(who,verb,id,null,ref);
+    standing={v:1,prof,ranks:{[sister]:'novice'}};
+    yes(half+' lesson needs its own Novice standing at the appointed specialist',
+      show().state==='locked' && !act('take').ok && !act('take',actor,other).ok);
+    standing={v:1,prof,ranks:{[half]:'novice'}};
+    yes(half+' Novice can take their lesson but cannot claim the reward early',
+      show().canTake && act('take').ok && !show().canReturn && !act('return').ok);
+    if(half==='blightbrewer')tasted=['77e1d:Skyrim.esm'];
+    else learned=[advanced];
+    yes(half+' lesson refuses incomplete tastes or a spell from the wrong rank',
+      !show().canReturn && !act('return').ok);
+    if(half==='blightbrewer')tasted.push('2f44c:Skyrim.esm');
+    else learned.push(novice);
+    forms=JSON.parse(JSON.stringify(forms));
+    svc=service();
+    const gold=have(actor,'f:Skyrim.esm');
+    fault.noAdd=['f:Skyrim.esm'];
+    yes(half+' lesson still offers turn-in after restart and survives a refused reward',
+      show().canReturn && !act('return').ok && show().state==='open' && have(actor,'f:Skyrim.esm')===gold);
+    fault.noAdd=[];
+    yes(half+' lesson pays 15 gold once and shows complete to the account’s other character',
+      act('return').ok && have(actor,'f:Skyrim.esm')===gold+15 && !act('return').ok &&
+      show().state==='complete' && show(alt).state==='complete' && !act('take',alt).ok);
+  }
+  delete forms[actor];
+  delete forms[alt];
+}
+
 let w = boot();
 if (block) {
+checkApprenticeLessons();
 yes('the server starts the quest service', !!w.svc && !!w.svc.mineRare &&
     !w.logged.some(function (l) { return /failed to start/.test(l); }));
 yes('the property is made, seen by nobody\'s client', !!w.ctx.__made[PROP] &&
