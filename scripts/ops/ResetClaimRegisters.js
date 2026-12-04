@@ -26,8 +26,13 @@ function reset(directory, request, write) {
   const live = {}, bytes = {}, current = {};
   for (const [key, name] of Object.entries(names)) {
     live[key] = path.join(directory, name);
-    if (!fs.lstatSync(live[key]).isFile()) throw new Error('A claim register is unavailable.');
-    bytes[key] = fs.readFileSync(live[key]);
+    const fd = fs.openSync(live[key], fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    try {
+      if (!fs.fstatSync(fd).isFile()) throw new Error('A claim register is unavailable.');
+      bytes[key] = fs.readFileSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
     current[key] = JSON.parse(decoder.decode(bytes[key]));
   }
   const plan = rules.plan(request, current);
