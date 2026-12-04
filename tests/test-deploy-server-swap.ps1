@@ -886,7 +886,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
     function Untouched([string]$dir) {
         $rows = @()
         foreach ($l in ((Tree $dir) -split "`n")) {
-            if ($l -match '^\\(gamemode\.js|thornswood-build\.json|server-settings\.json|plugins\\Thornswood-Content\.esp|data\\thornswood-deploy\.json)\|' -or
+            if ($l -match '^\\(gamemode\.js|gamemode-tables\\[^|]+|thornswood-build\.json|server-settings\.json|plugins\\Thornswood-Content\.esp|data\\thornswood-deploy\.json)\|' -or
                 $l -match '^\\\.(prev|stage|undone)-') { continue }
             $rows += $l
         }
@@ -902,6 +902,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         # goes, so the put-backs below take the folders these runs made.
         Get-ChildItem -LiteralPath $root -Directory -Force | Where-Object { $_.Name -like '.prev-2099*' } |
             ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+        Put (Join-Path $root 'gamemode-tables\WAY_OUT.json') '{"before":true}'
         $origGamemode = Text (Join-Path $root 'gamemode.js')
         $origStamp = Text (Join-Path $root 'thornswood-build.json')
 
@@ -957,9 +958,11 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         $new = @(Prevs | Where-Object { $prevsBefore -notcontains $_ })
         $kept = @()
         if ($new.Count -eq 1) { $kept = @(Get-ChildItem -LiteralPath $new[0] -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($new[0].Length + 1) } | Sort-Object) }
-        Yes '  and swapped only gamemode.js, the stamp, the box''s own settings and our plugin, which had another size' (
-            ($kept -join ',') -eq 'gamemode.js,plugins\Thornswood-Content.esp,server-settings.json,thornswood-build.json' -and
-            $said -match 'swapped in 4 file\(s\)')
+        Yes '  and swapped the gamemode, its table, the stamp, the box settings and the changed plugin' (
+            ($kept -join ',') -eq ((@('gamemode.js','gamemode-tables\WAY_OUT.json','plugins\Thornswood-Content.esp','server-settings.json','thornswood-build.json') | Sort-Object) -join ',') -and
+            $said -match 'swapped in 5 file\(s\)' -and
+            (Text (Join-Path $root 'gamemode-tables\WAY_OUT.json')) -eq '{}' -and
+            (Text (Join-Path $new[0] 'gamemode-tables\WAY_OUT.json')) -eq '{"before":true}')
         Yes '  and the settings live are the server''s own, byte for byte, read back with no key allowed to move' (
             [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root 'server-settings.json'))) -eq [Convert]::ToBase64String($ownSettings) -and
             $said -match 'read back: every setting outside this release is the one the server had')
@@ -989,9 +992,9 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         $new = @(Prevs | Where-Object { $prevsBefore -notcontains $_ })
         $kept = @()
         if ($new.Count -eq 1) { $kept = @(Get-ChildItem -LiteralPath $new[0] -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($new[0].Length + 1) } | Sort-Object) }
-        Yes '-GamemodeOnly with our plugin the same bytes as the box''s sends it not, and swaps only the three' (
-            $r.Ok -and $said -match 'our plugins \(Thornswood-Content\.esp[^)]*\) are on the VPS at the same bytes' -and $said -match 'swapped in 3 file\(s\)' -and
-            ($kept -join ',') -eq 'data\thornswood-deploy.json,gamemode.js,server-settings.json,thornswood-build.json' -and
+        Yes '-GamemodeOnly keeps the matching plugins and swaps the gamemode, the table, the stamp and settings' (
+            $r.Ok -and $said -match 'our plugins \(Thornswood-Content\.esp[^)]*\) are on the VPS at the same bytes' -and $said -match 'swapped in 4 file\(s\)' -and
+            ($kept -join ',') -eq ((@('data\thornswood-deploy.json','gamemode.js','gamemode-tables\WAY_OUT.json','server-settings.json','thornswood-build.json') | Sort-Object) -join ',') -and
             (Text (Join-Path $root 'gamemode.js')) -eq '// gamemode only, two')
         if ($script:fail -gt $failed) { Show }
 
@@ -1008,6 +1011,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         Yes '  and once more brings back the gamemode and plugin from before the first, the settings unchanged throughout' (
             $r.Ok -and (Text (Join-Path $root 'gamemode.js')) -eq $origGamemode -and (Text (Join-Path $root 'thornswood-build.json')) -eq $origStamp -and
             (Text (Join-Path $root 'plugins\Thornswood-Content.esp')) -eq 'our plugin, one' -and
+            (Text (Join-Path $root 'gamemode-tables\WAY_OUT.json')) -eq '{"before":true}' -and
             [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root 'server-settings.json'))) -eq [Convert]::ToBase64String($ownSettings) -and
             (WaitUp $P) -and ((Owner $Q) -eq $otherPid))
         if ($script:fail -gt $failed) { Show }
