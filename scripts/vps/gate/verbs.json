@@ -995,6 +995,48 @@
         "Survey": "switch"
       }
     },
+    "Preview-ClaimReset": {
+      "script": "scripts/ops/Reset-ClaimRegisters.ps1",
+      "reads": [
+        "scripts/deploy/ServerFolderTurn.ps1",
+        "scripts/deploy/ServerReadyWait.ps1",
+        "scripts/deploy/StopAndMove.ps1",
+        "scripts/ops/ClaimReset.js",
+        "scripts/ops/ResetClaimRegisters.js",
+        "scripts/vps/ServerHold.ps1"
+      ],
+      "timeoutMinutes": 3,
+      "params": { "Server": "^(dev|main)$" }
+    },
+    "Reset-DevClaims": {
+      "script": "scripts/ops/Reset-ClaimRegisters.ps1",
+      "reads": [
+        "scripts/deploy/ServerFolderTurn.ps1",
+        "scripts/deploy/ServerReadyWait.ps1",
+        "scripts/deploy/StopAndMove.ps1",
+        "scripts/ops/ClaimReset.js",
+        "scripts/ops/ResetClaimRegisters.js",
+        "scripts/vps/ServerHold.ps1"
+      ],
+      "timeoutMinutes": 10,
+      "fixed": ["-Server", "dev", "-Apply"],
+      "params": {}
+    },
+    "Reset-MainClaims": {
+      "script": "scripts/ops/Reset-ClaimRegisters.ps1",
+      "reads": [
+        "scripts/deploy/ServerFolderTurn.ps1",
+        "scripts/deploy/ServerReadyWait.ps1",
+        "scripts/deploy/StopAndMove.ps1",
+        "scripts/ops/ClaimReset.js",
+        "scripts/ops/ResetClaimRegisters.js",
+        "scripts/vps/ServerHold.ps1"
+      ],
+      "build": true,
+      "timeoutMinutes": 10,
+      "fixed": ["-Server", "main", "-Apply"],
+      "params": {}
+    },
     "Build-Content": {
       "script": "scripts/mods/Build-ContentOnBox.ps1",
       "reads": [
