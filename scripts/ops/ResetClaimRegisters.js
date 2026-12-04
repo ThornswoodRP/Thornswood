@@ -80,9 +80,11 @@ function reset(directory, request, write) {
 }
 
 if (require.main === module) {
-  const [directory, server, source, mode] = process.argv.slice(2);
+  const [server, source, mode] = process.argv.slice(2);
   try {
     if (!['apply', 'preview'].includes(mode)) throw new Error('Unknown reset mode.');
+    if (server !== 'dev' && server !== 'main') throw new Error('Unknown server.');
+    const directory = server === 'dev' ? 'C:\\Thornswood-Server-Dev\\private' : 'C:\\Thornswood-Server\\private';
     const request = { id: '7996', server, source, at: Date.now(), lapseDays: 14 };
     console.log(JSON.stringify(reset(directory, request, mode === 'apply')));
   } catch (err) {

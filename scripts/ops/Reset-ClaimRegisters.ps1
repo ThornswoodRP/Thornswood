@@ -23,7 +23,7 @@ $worker = Join-Path $PSScriptRoot 'ResetClaimRegisters.js'
 $source = (git -C $repo rev-parse HEAD)
 if ($LASTEXITCODE -ne 0 -or $source -cnotmatch '^[a-f0-9]{40}$') { throw 'The reset checkout cannot be identified.' }
 
-& $node $worker $private $Server $source preview
+& $node $worker $Server $source preview
 if ($LASTEXITCODE -ne 0) { exit 1 }
 if (-not $Apply) { exit 0 }
 if (Test-Path -LiteralPath (Join-Path $private 'claim-reset-7996')) {
@@ -80,7 +80,7 @@ try {
         $registerAcl[$file] = Get-Acl -LiteralPath $file
     }
     $safeToStart = $false
-    & $node $worker $private $Server $source apply
+    & $node $worker $Server $source apply
     $resetCode = $LASTEXITCODE
     if ($resetCode -in 0,1) {
         foreach ($file in $registerAcl.Keys) { Set-Acl -LiteralPath $file -AclObject $registerAcl[$file] }
