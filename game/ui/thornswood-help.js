@@ -368,8 +368,8 @@
     body.removeAttribute('aria-labelledby');
     var sent = prayerView.result === 'sent';
     body.innerHTML = '<div class="problem"><p>Your prayer goes privately to the Aetherials.</p>' +
-      '<label for="' + ID + '-prayer">Your prayer</label>' +
-      '<textarea id="' + ID + '-prayer" maxlength="600"></textarea>' +
+      '<label id="' + ID + '-prayer-label" for="' + ID + '-prayer">Your prayer</label>' +
+      '<textarea id="' + ID + '-prayer" aria-labelledby="' + ID + '-prayer-label" maxlength="600"></textarea>' +
       '<div class="row"><button class="go" id="' + ID + '-pray">Send prayer</button>' +
       '<span role="status" id="' + ID + '-prayer-status"></span></div></div>';
     foot.textContent = 'You can close this any time.';
