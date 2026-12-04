@@ -401,5 +401,41 @@ if (chopping && handler && loot && benchGate && halfGate && gateHalf && allowM &
 }
 
 console.log('');
+
+{
+  const front = fs.readFileSync(path.join(REPO_DIR, 'game/plugins/thornswood-front.js'), 'utf8');
+  const start = front.indexOf('  let hasWoodChopImpact = false;');
+  const end = front.indexOf('    WHAT THE GAME SAYS IS IN EACH HAND', start);
+  const watch = front.slice(start, front.lastIndexOf('  /*', end));
+  function replay(native) {
+    const commands = [];
+    let impact, send;
+    const sp = {
+      on(event, fn) {
+        if (!native || event !== 'woodChopImpact') throw new Error('Event unavailable');
+        impact = fn;
+      },
+      hooks: {sendAnimationEvent: {add({enter}) { send = name => enter({animEventName:name}); }}}
+    };
+    require('node:vm').runInNewContext(watch, {sp, tellServer: command => commands.push(command), say() {}});
+    return {commands, send, impact};
+  }
+  yes('G8 the axe watcher is in the client', start >= 0 && end > start);
+  const local = replay(true);
+  local.send('IdleWoodChopStart');
+  local.send('WoodChoppingSwing');
+  local.send('SoundPlay.NPCHumanWoodChop');
+  yes('G8 requests for animation do not count when the native source is present', local.commands.length === 0);
+  local.impact();
+  local.impact();
+  yes('G8 two native axe impacts each report one swing', local.commands.join(' ') === '/chopped /chopped');
+  const old = replay(false);
+  old.send('IdleWoodChopStart');
+  old.send('SomeOtherWeaponImpact');
+  old.send('SoundPlay.NPCHumanWoodPlace');
+  old.send('SoundPlay . NPCHumanWoodChop');
+  yes('G8 an older client only uses the exact axe annotation when available', old.commands.join(' ') === '/chopped');
+}
+
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
