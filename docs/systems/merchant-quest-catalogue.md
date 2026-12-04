@@ -1,12 +1,12 @@
 # Merchant quest catalogue
 
-There are **245 authored definitions** in
+There are **252 authored definitions** in
 `game/data/merchant-quests.json` and `game/data/merchant-ranked-quests.json`, covering all 240 merchant/rank slots
-for the 60 retained merchants. Four kill scenes are explicitly admitted
+for the 60 retained merchants. Eleven kill scenes are explicitly admitted
 by the pinned activation manifest, along with 241 delivery commissions.
 The aggregate authoring file stays `active:false` and
 `complete:false`, so adding a draft does not enable it. Runtime includes the 23
-legacy definitions and ten bound routes plus these 245 offers. Source
+legacy definitions and ten bound routes plus these 252 offers. Source
 activation is not proof of a completed Dev deployment.
 
 Four scenes give Novice and Advanced Warriors and Mages different work. Ten
@@ -47,6 +47,20 @@ Advanced offers bind
 Warrior or Mage standing. Neither is Master work or needs a Master half or
 school. These fill the two planned Advanced exceptions; they do not replace
 the class-gated Novice reservations or any owning-trade work.
+
+Each Warrior half and Mage school also has a dedicated Novice offer. These offer
+15 gold and return after six hours. They share the same daily gold cap as the
+original four scenes.
+
+| Standing | Merchant | Work |
+| --- | --- | --- |
+| Bulwark | Whiterun Smith | Two mudcrabs in Whiterun Sewers |
+| Berserker | Riften Smith | Two skeevers in the Ratway |
+| Destruction | Winterhold Enchanter | Two spiders in the Midden Dark |
+| Restoration | Whiterun Enchanter | One skeleton in Whiterun Catacombs |
+| Alteration | Windhelm Enchanter | Two mudcrabs at Mara's Eye Pond |
+| Conjuration | Dawnstar Enchanter | One wolf outside Shrouded Grove |
+| Illusion | Solitude Enchanter | Two skeevers in Solitude Sewers |
 
 ## Targets and their existing returns
 
@@ -283,8 +297,8 @@ apply to commission pay.
 
 ## Reward and activation limits
 
-One finish of each scene candidate creates **100 gold**. Their cooldowns alone permit
-at most **400 gold** in a half-open 24-hour window if all four could be completed
+One finish of each scene candidate creates **205 gold**. Their cooldowns alone permit
+at most **820 gold** in a half-open 24-hour window if all eleven could be completed
 by one character. This is an arithmetic upper bound before eligibility,
 travel, target availability and competition, not an approved aggregate
 economy budget or measured income. These scene rewards are
@@ -292,7 +306,7 @@ created at completion, like legacy scene rewards; they are not supply
 purchases from a finite purse. The bundled scene-accounting
 reserves rewards within 150 gold per character per rolling 24 hours.
 That additional limit is not a reason
-to call the 400-gold cooldown bound actual earnings or an account/world cap.
+to call the 820-gold cooldown bound actual earnings or an account/world cap.
 Commission pay is new gold at the staff's reward prices (see "Commission
 pay" above) and is not counted in that bound.
 
@@ -358,10 +372,10 @@ follow only after their source prerequisites are complete.
 
 ## Runtime admission and recovery
 
-The four published scene IDs and their full authored hashes are pinned in
+The eleven published scene IDs and their full authored hashes are pinned in
 `merchant-quest-activation.json`. Published definitions are immutable; new
 deeds or rewards need new IDs while the old definitions remain available
-for accepted work. These are the four scene IDs admitted to the hot-reload bundle;
+for accepted work. These are the eleven scene IDs admitted to the hot-reload bundle;
 the 241 delivery commissions have their separate permanent publication contract above.
 
 At acceptance, the server reserves the original reward in the same character

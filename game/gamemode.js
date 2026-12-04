@@ -74543,7 +74543,7 @@ var BANDITS={'50533':'imperial','50549':'imperial','5054a':'breton','5054e':'imp
 function createKillContracts(deps) {
   var mp=deps.mp, sources={},byId={},rows=[];
   var expanded=deps.expandedRows===undefined ? [] : copy(deps.expandedRows);
-  if(!Array.isArray(expanded) || expanded.length>4)throw new Error('Invalid expanded kill source catalogue');
+  if(!Array.isArray(expanded) || expanded.length>11)throw new Error('Invalid expanded kill source catalogue');
   if(!deps.population || !Array.isArray(deps.population.keep))throw new Error('Kill source catalogue is unavailable.');
   SPEC.forEach(function(spec){
     var row={id:spec.id,hold:spec.hold,place:spec.place,count:spec.count,world:spec.world+':Skyrim.esm',
@@ -76992,10 +76992,11 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   var expandedRows=typeof MERCHANT_TRADING!=='undefined' && typeof MERCHANT_TRADING.expandedScenes==='function' ?
     MERCHANT_TRADING.expandedScenes() : [];
   SCENE=SCENE.concat(expandedRows.map(function(source){
+    const standing=source.gate.half || source.gate.school || source.gate.profession;
     return {expanded:true,sourceHash:source.sourceHash,id:source.id,kind:'kill',count:source.count,
       name:source.tier.charAt(0).toUpperCase()+source.tier.slice(1)+': '+source.name,
       who:source.gate.rank.charAt(0).toUpperCase()+source.gate.rank.slice(1)+' '+
-        source.gate.profession.charAt(0).toUpperCase()+source.gate.profession.slice(1),gate:source.gate,
+        standing.charAt(0).toUpperCase()+standing.slice(1),gate:source.gate,
       check:source.text+' New guild jobs share a 150-gold daily payment limit, with up to three open jobs.',
       gold:source.rewardGold,hours:source.cooldownHours,merchantRef:source.merchant.reference,role:source.merchant.role};
   }));
