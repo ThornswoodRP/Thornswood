@@ -632,6 +632,104 @@ function clientHexOfDesc() {
     ' return id ? id.toString(16) : "";' +
     ' }';
 }
+
+/*
+  WHOLE PACK ENTRIES ARE KEPT BY PLUGIN TOO (#6245, part two). A merchant's
+  stock and trades, a stall's goods, a cart's or a ship's load keep whole
+  inventory entries, and a brewed bottle's baseId is a hash over its
+  effects' raw ids that only the engine can work out again. So the engine
+  does it: mp.encodeInventory and mp.decodeInventory hand an inventory to
+  the same StableIds the save driver keeps forms with.
+
+  packIds(engine, value, way, where, bare) gives a copy of value with every
+  object in it that has a baseId (an entry, a stock row, an item) put
+  through the engine, way 'out' to what is kept and 'in' to this load
+  order's ids, and each key named in bare (a stall price's goods base) the
+  same as a lone baseId. Only the keys the engine keeps ids in are touched;
+  the rest of each object, and the order of its keys, stay as they were. A
+  plain number reads as itself, so a value kept before this reads the same.
+  Coming in, what came from a plugin in forgetPlugins is dropped, and so is
+  whatever holds it, up to the nearest list: a stock row goes from the
+  stock, a line from the stall. A plugin neither loaded nor forgotten throws,
+  naming where. The engine's notes go to the server log.
+*/
+var PACK_ID_KEYS = ['baseId', 'enchantmentId', 'poisonId', 'poisonCount', 'made', 'madeEnchantment'];
+function packIds(engine, value, way, where, bare) {
+  var call = way === 'out' ? 'encodeInventory' : way === 'in' ? 'decodeInventory' : '';
+  if (!call) { throw new Error('packIds goes out or in, not ' + way); }
+  if (!engine || typeof engine[call] !== 'function') {
+    throw new Error('the engine has no ' + call + ', so ' + where + ' cannot be kept by plugin');
+  }
+  var keys = bare || [];
+  var own = Object.prototype.hasOwnProperty;
+  var copyOf = value === undefined ? undefined : JSON.parse(JSON.stringify(value));
+  var found = [], rows = [];
+  (function walk(v) {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (!v || typeof v !== 'object') { return; }
+    Object.keys(v).forEach(function (k) { walk(v[k]); });
+    // A row that names its entry's baseId beside the entry (a merchant's
+    // stock) follows the entry: a brewed bottle's id is worked out from
+    // what the entry carries, and the row carries none of it.
+    var e = v.entry;
+    if (e && typeof e === 'object' && own.call(v, 'baseId') && own.call(e, 'baseId') && v.baseId === e.baseId) {
+      rows.push(v);
+    } else if (own.call(v, 'baseId') && v.baseId !== null) { found.push({ at: v, key: '' }); }
+    keys.forEach(function (k) {
+      if (own.call(v, k) && (typeof v[k] === 'number' || typeof v[k] === 'string')) { found.push({ at: v, key: k }); }
+    });
+  })(copyOf);
+  if (!found.length) { return copyOf; }
+  function follow() { rows.forEach(function (r) { r.baseId = r.entry.baseId; }); }
+  var entries = found.map(function (f, i) {
+    var e = { thornswoodAt: i };
+    if (f.key) { e.baseId = f.at[f.key]; return e; }
+    PACK_ID_KEYS.forEach(function (k) { if (own.call(f.at, k)) { e[k] = f.at[k]; } });
+    return e;
+  });
+  var back = engine[call]({ entries: entries }, where);
+  var byAt = {};
+  ((back && back.entries) || []).forEach(function (e) { byAt[e.thornswoodAt] = e; });
+  var dropped = [];
+  found.forEach(function (f, i) {
+    var e = byAt[i];
+    if (!e) { dropped.push(f.at); return; }
+    if (f.key) { f.at[f.key] = e.baseId; return; }
+    PACK_ID_KEYS.forEach(function (k) {
+      if (own.call(e, k)) { f.at[k] = e[k]; } else { delete f.at[k]; }
+    });
+  });
+  follow();
+  function keep(v) {
+    if (Array.isArray(v)) {
+      for (var i = v.length - 1; i >= 0; i--) { if (!keep(v[i])) { v.splice(i, 1); } }
+      return true;
+    }
+    if (!v || typeof v !== 'object') { return true; }
+    var ok = dropped.indexOf(v) < 0;
+    Object.keys(v).forEach(function (k) { if (!keep(v[k])) { ok = false; } });
+    return ok;
+  }
+  if (!keep(copyOf)) {
+    throw new Error(where + ' holds a piece from a forgotten plugin in no list it can be dropped from');
+  }
+  return copyOf;
+}
+
+/* The same over a register's text, for the files in the private folder. */
+function packText(engine, text, way, where, bare) {
+  if (text === null || text === undefined || text === '') { return text; }
+  return JSON.stringify(packIds(engine, JSON.parse(String(text).replace(/^\uFEFF/, '')), way, where, bare));
+}
+/* Migrate an existing register after its decoded contents have been validated.
+   Encode its stored entries directly to retain any already-stable entries,
+   including those temporarily absent from the active load order. */
+function migratePackText(engine, text, where, write, bare) {
+  if (text === null || text === undefined || text === '') { return; }
+  var stored = JSON.parse(String(text).replace(/^\uFEFF/, ''));
+  var kept = JSON.stringify(packIds(engine, stored, 'out', where, bare));
+  if (kept !== JSON.stringify(stored)) { write(kept); }
+}
 // ==== end thornswood form ids by plugin ====
 
 /**

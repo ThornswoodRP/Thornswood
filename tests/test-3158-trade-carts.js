@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('./fixtures/pack-ids-engine');
 /*
   test-3158-trade-carts.js
 
@@ -204,6 +205,8 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
       mp: {
+        // The engine's pack entry converter (#6245): this fake keeps no load order.
+        ...PACK_IDS,
         getServerSettings: function () { return settings; },
         get: function (id, k) {
           if (k === 'onlinePlayers') { return opt.online || [ACT.a, ACT.b, ACT.staff]; }
