@@ -31,16 +31,25 @@ function writeNew(file, bytes) {
 function reset(directory, request, write) {
   if (!fs.lstatSync(directory).isDirectory()) throw new Error('The private directory is unavailable.');
   const live = {}, bytes = {}, current = {};
+  const absent = [];
   for (const [key, name] of Object.entries(names)) {
     live[key] = path.join(directory, name);
-    const fd = fs.openSync(live[key], fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
     try {
-      if (!fs.fstatSync(fd).isFile()) throw new Error('A claim register is unavailable.');
-      bytes[key] = fs.readFileSync(fd);
-    } finally {
-      fs.closeSync(fd);
+      const fd = fs.openSync(live[key], fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+      try {
+        if (!fs.fstatSync(fd).isFile()) throw new Error('Expected an ordinary register file.');
+        bytes[key] = fs.readFileSync(fd);
+      } finally {
+        fs.closeSync(fd);
+      }
+      current[key] = JSON.parse(decoder.decode(bytes[key]));
+    } catch (err) {
+      if (err.code !== 'ENOENT') {
+        throw new Error('The ' + key + ' register could not be read.', { cause: err });
+      }
+      current[key] = { claims: {} };
+      absent.push(name);
     }
-    current[key] = JSON.parse(decoder.decode(bytes[key]));
   }
   const plan = rules.plan(request, current);
   if (!write) return { ...plan.counts, result: 'preview' };
@@ -48,7 +57,7 @@ function reset(directory, request, write) {
   // A repeated or unfinished ID can never release claims players made later.
   const recovery = path.join(directory, 'claim-reset-' + request.id);
   fs.mkdirSync(recovery, { mode: 0o700 });
-  const keys = Object.keys(names);
+  const keys = Object.keys(bytes);
   for (const key of keys) writeNew(path.join(recovery, names[key]), bytes[key]);
 
   const { state } = rules.apply(plan, request, current);
@@ -58,9 +67,12 @@ function reset(directory, request, write) {
     after[key] = encode(state[key]);
     writeNew(staged[key], after[key]);
   }
-  const receipt = { id: request.id, server: request.server, source: request.source, ...plan.counts,
+  const receipt = { id: request.id, server: request.server, source: request.source, ...plan.counts, absent,
     hashes: keys.map(key => ({ name: names[key], before: hash(bytes[key]), after: hash(after[key]) })) };
   writeNew(path.join(recovery, 'prepared.json'), encode(receipt));
+  for (const name of absent) {
+    if (fs.existsSync(path.join(directory, name))) throw new Error('A register appeared during preparation.');
+  }
   for (const key of keys) {
     if (hash(fs.readFileSync(live[key])) !== hash(bytes[key])) throw new Error('A register changed during preparation.');
   }
@@ -102,6 +114,8 @@ if (require.main === module) {
   } catch (err) {
     console.error(err.requiresRecovery
       ? 'Claim reset requires recovery before restarting.'
+      : err.message === 'The property register could not be read.' || err.message === 'The farm register could not be read.'
+      ? err.message
       : 'Claim reset refused or rolled back. Check the private recovery directory.');
     process.exitCode = err.requiresRecovery ? 2 : 1;
   }
