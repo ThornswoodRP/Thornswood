@@ -449,18 +449,6 @@ namespace Thornswood
         /// </summary>
         public const int MostPluginsWithoutCollection = 40;
 
-        /// <summary>
-        /// Read one Vortex state.v2 file as Latin1 text (every byte one char).
-        /// Same as Get-VortexStateText in scripts\mods\LoadOrder.ps1.
-        /// </summary>
-        static string VortexStateText(string path)
-        {
-            byte[] raw = File.ReadAllBytes(path);
-            var sb = new StringBuilder(raw.Length);
-            foreach (byte b in raw) sb.Append((char)b);
-            return sb.ToString();
-        }
-
         static string VortexStateDir()
         {
             return Path.Combine(
@@ -469,13 +457,16 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// Vortex profile folder named <paramref name="name"/> (default Thornswood),
-        /// or null when Vortex has no such profile. Same as Get-VortexProfileDir
-        /// (#557). Throws when Vortex's state cannot be read, which is not the
-        /// same answer: on 15 November a tester's log said "Vortex profile
-        /// Thornswood was not found" while this had swallowed "MANIFEST-000565
-        /// is being used by another process" from a Vortex that was deploying
-        /// (#6229).
+        /// Vortex profile folder named <paramref name="name"/> (default
+        /// Thornswood), whether or not Vortex has written its plugins.txt yet,
+        /// or null when Vortex has no such profile (VortexProfileState.Profile,
+        /// both shapes of Vortex's state). Throws when Vortex's state cannot be
+        /// read, which is not the same answer: on 15 November a tester's log
+        /// said "Vortex profile Thornswood was not found" while this had
+        /// swallowed "MANIFEST-000565 is being used by another process" from a
+        /// Vortex that was deploying (#6229). Two profiles with the name throw
+        /// DuplicateProfileException, and a profile with no plugins.txt is the
+        /// caller's to say, so none of the three reads as no profile (#4613).
         /// </summary>
         public static string VortexProfileDir(string name)
         {
@@ -484,32 +475,7 @@ namespace Thornswood
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "Vortex\\skyrimse\\profiles");
             if (!Directory.Exists(profilesRoot)) return null;
-            string stateDir = VortexStateDir();
-            if (File.Exists(Path.Combine(stateDir, "CURRENT")))
-                return VortexProfileState.Find(stateDir, profilesRoot, name);
-            var ids = new HashSet<string>(StringComparer.Ordinal);
-            if (Directory.Exists(stateDir))
-            {
-                var pairRe = new Regex(
-                    "\"profileId\"\\s*:\\s*\"([^\"]+)\"\\s*,\\s*\"profileName\"\\s*:\\s*\"" +
-                    Regex.Escape(name) + "\"");
-                var pairRe2 = new Regex(
-                    "\"profileName\"\\s*:\\s*\"" + Regex.Escape(name) +
-                    "\"\\s*,\\s*\"profileId\"\\s*:\\s*\"([^\"]+)\"");
-                foreach (string f in Directory.GetFiles(stateDir))
-                {
-                    string txt = VortexStateText(f);
-                    foreach (Match m in pairRe.Matches(txt)) ids.Add(m.Groups[1].Value);
-                    foreach (Match m in pairRe2.Matches(txt)) ids.Add(m.Groups[1].Value);
-                }
-            }
-            foreach (string id in ids)
-            {
-                string p = Path.Combine(profilesRoot, id);
-                if (File.Exists(Path.Combine(p, "plugins.txt"))) return p;
-                if (Directory.Exists(p)) return p;
-            }
-            return null;
+            return VortexProfileState.Profile(VortexStateDir(), profilesRoot, name);
         }
 
         public static int EnabledPlugins()
