@@ -70,7 +70,7 @@
   Connects to nothing but 127.0.0.1.
 #>
 [CmdletBinding()]
-param([ValidateSet('SiteVoice', 'Applications')] [string]$Part = 'SiteVoice')
+param([ValidateSet('SiteVoice', 'Bot', 'Game')] [string]$Part = 'SiteVoice')
 # Scripts this runs whole go to a stand-in box, so the freshness guard lets them be (#2118).
 $env:THORNSWOOD_HARNESS = '1'
 
@@ -926,7 +926,7 @@ if ($Part -eq 'SiteVoice') {
         (Listener $voicePort) -eq 0 -and -not (TaskArg ($TaskPrefix + ' Voice')) -and -not (Test-Path -LiteralPath $voiceRoot))
     if ($script:fail -gt $failed) { Show }
 
-} else {
+} elseif ($Part -eq 'Bot') {
     # ================================================================ the bot
     $botRoot = Join-Path $box 'Thornswood-Bot'
     # What a full install leaves, and the code only one needs: the files, the
@@ -1173,6 +1173,7 @@ if ($Part -eq 'SiteVoice') {
     Yes '  and what is the bot''s own is still as it was' ((Sums) -eq $ownBefore)
     if ($script:fail -gt $failed) { Show }
 
+} else {
     # ======================================================= the dev server
     $devRoot = Join-Path $box 'Thornswood-Server-Dev'
     $devPort = PickPort
