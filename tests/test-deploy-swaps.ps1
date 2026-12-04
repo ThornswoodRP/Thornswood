@@ -282,6 +282,12 @@ function Get-CimInstance {
     if ($Filter) { $lookup.Filter = $Filter }
     return CimCmdlets\Get-CimInstance @lookup
   }
+  if ($ClassName -eq 'Win32_Service') {
+    if ($Filter -notmatch "^Name = '([^']+)'$") { throw 'unexpected service filter in scratch scheduler' }
+    $service = TsRead $Matches[1]
+    if ($service) { return [pscustomobject]@{ ProcessId = [int]$service.Pid } }
+    return
+  }
   if (-not $InputObject.TaskName) { throw 'unexpected CIM request in scratch scheduler' }
   Get-ScheduledTask -TaskName $InputObject.TaskName
 }
@@ -580,6 +586,8 @@ Put (Join-Path $repo 'bot\trust.py') 'TRUST = 1'
 Put (Join-Path $repo 'bot\requirements.txt') ''
 Put (Join-Path $repo 'bot\factions.json') '[]'
 Put (Join-Path $repo 'bot\staff-channel.txt') '0'
+Put (Join-Path $repo 'bot\dev-channel.txt') '0'
+Put (Join-Path $repo 'bot\news-channel.txt') '0'
 Put (Join-Path $repo 'bot\assets\join-card.png') 'not really a picture'
 Put (Join-Path $repo 'game\gamemode.js') '// the committed gamemode'
 # And its tables (#5191), which the gamemode artifact carries with it.
@@ -924,14 +932,14 @@ try {
     # shorter loop than the real one (tests\test-bot-wrapper.ps1 runs that).
     Bot 'bot v1'
     $null = [IO.Directory]::CreateDirectory($botRoot)
-    foreach ($f in 'bot.py', '_pyguard.py', 'trust.py', 'card.py', 'staff-channel.txt', 'requirements.txt') { Copy-Item -LiteralPath (Join-Path $repo "bot\$f") -Destination (Join-Path $botRoot $f) -Force }
+    foreach ($f in 'bot.py', 'bot_fixture.py', '_pyguard.py', 'trust.py', 'card.py', 'staff-channel.txt', 'dev-channel.txt', 'news-channel.txt', 'requirements.txt') { Copy-Item -LiteralPath (Join-Path $repo "bot\$f") -Destination (Join-Path $botRoot $f) -Force }
     Put (Join-Path $botRoot 'bot.env.json') '{ "DISCORD_TOKEN": "not a token" }'
     $bq = $botRoot.Replace("'", "''")
     # bot.log in the data folder under the bot's, where the service writes it
     # since #1104 and where Get-ThornswoodBotLog looks for it first.
     $botLog = Join-Path $botRoot 'data\bot.log'
     $null = [IO.Directory]::CreateDirectory((Join-Path $botRoot 'data'))
-    Put (Join-Path $botRoot 'run.ps1') ("Set-Location -LiteralPath '" + $bq + "'`r`nwhile (`$true) {`r`n  & cmd /c ""python """"" + $botRoot + "\bot.py"""" >> """"" + $botLog + """"" 2>&1""`r`n  Start-Sleep -Seconds 2`r`n}`r`n")
+    Put (Join-Path $botRoot 'run.ps1') ("Set-Location -LiteralPath '" + $bq + "'`r`nwhile (`$true) {`r`n  & cmd /c ""python -B """"" + $botRoot + "\bot.py"""" >> """"" + $botLog + """"" 2>&1""`r`n  Start-Sleep -Seconds 2`r`n}`r`n")
     # The service $BotService (ThornswoodTest<run>Bot), standing in for ThornswoodBot (#465).
     Task $BotService $boxPs ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $botRoot + '\run.ps1"') $botRoot
     function BotSays([string]$v) { return ((Get $botLog) -match [regex]::Escape($v + ' watching')) }
