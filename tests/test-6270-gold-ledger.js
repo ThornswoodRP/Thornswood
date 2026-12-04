@@ -342,12 +342,12 @@ const dayOf = (t) => { const d = new Date(t); const two = (n) => (n < 10 ? '0' :
       { at: now, kind: 'take', from: null, to: null, gold: 5 },
       { at: now, kind: 'drop', from: { pid: 104, name: 'Dagny' }, to: null, gold: -3 }
     ];
-    let r = await ask('POST', '/api/ledger', asJson, JSON.stringify({ key: 'wrong', rows: rows }));
+    let r = await ask('POST', '/api/ledger', Object.assign({ 'X-Thornswood-Key': 'wrong' }, asJson), JSON.stringify({ key: BOTKEY, rows: rows }));
     yes('a push without the door key is refused (' + r.status + ')', r.status === 401);
-    r = await ask('POST', '/api/ledger', asJson, JSON.stringify({ key: BOTKEY, server: 'main', rows: rows }));
+    r = await ask('POST', '/api/ledger', Object.assign({ 'X-Thornswood-Key': BOTKEY }, asJson), JSON.stringify({ key: BOTKEY, server: 'main', rows: rows }));
     yes('a push with it is taken, and only the two real rows are kept (' + r.status + ')',
         r.status === 200 && r.json && r.json.server === 'main' && r.json.kept === 2);
-    r = await ask('POST', '/dev/api/ledger', asJson, JSON.stringify({ key: BOTKEY, rows: [
+    r = await ask('POST', '/dev/api/ledger', Object.assign({ 'X-Thornswood-Key': BOTKEY }, asJson), JSON.stringify({ key: BOTKEY, rows: [
       { at: now, kind: 'trade', from: { pid: 901, name: 'Devin', account: '111111111111111111' }, to: { pid: 902, name: 'Tess' }, gold: 3 }] }));
     yes('the dev server\'s, on /dev, is kept as dev\'s (' + r.status + ')', r.status === 200 && r.json && r.json.server === 'dev');
 

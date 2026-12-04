@@ -95,7 +95,10 @@ const wrapped = SERVE.split('\n').filter((l) => /sameSecret\(String\(o\.key/.tes
 yes('no route turns a body\'s key into a string before comparing it (' + wrapped.length + ')', wrapped.length === 0,
     wrapped.map((l) => l.trim()).join('\n'));
 const raw = SERVE.split('\n').filter((l) => /sameSecret\(o\.key, String\(cfg\.botKey\)\)/.test(l));
-yes('the ticket, roster, economy and ledger routes compare o.key itself (' + raw.length + ')', raw.length === 4);
+yes('the ticket route compares o.key itself (' + raw.length + ')', raw.length === 1);
+// The game servers' doors take the key in the header, before the body (#5498).
+const header = SERVE.split('\n').filter((l) => /sameSecret\(String\(req\.headers\['x-thornswood-key'\] \|\| ''\), String\(cfg\.botKey\)\)/.test(l));
+yes('the roster, economy and ledger doors, and the take-back and staff doors, compare the header (' + header.length + ')', header.length >= 6);
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exitCode = fail ? 1 : 0;
