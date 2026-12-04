@@ -192,10 +192,10 @@ WHAT IT PUTS IN THE PLUGIN
       reference carries, then its cell's, then the ground under a world's
       persistent cell, then the nearest ground within six cells that names a
       place, with the policy's place holds (4) read in. A Thornswood
-      plugin's own placement outside its hold, and one a quest or trade
-      table draws from (SOURCE_TABLES), stop the build. Which ones was
-      measured by scripts/dev/Measure-HoldResources.py, and the policy says
-      what it found beside each.
+      plugin's own placement outside its hold stops this step. The retrieval
+      step checks the manifest against all four protected source tables
+      once they are available (#6364). The policy records the measurements
+      from scripts/dev/Measure-HoldResources.py beside each resource.
       An ore seam outside its hold is not switched off but turned (#7477):
       the same placement, its place, scale, location and enable parent its
       own, with the same vein of an ordinary ore as its base (seam_target),
@@ -1412,9 +1412,8 @@ HOLD_NEAREST = 6
 # The nine holds. Solstheim is a hold location in the records but not one of
 # Skyrim's holds, so nothing grows only there.
 NINE_HOLDS = HOLD_LOCATIONS[:9]
-# The tables whose rows name a placed reference a quest or a trade draws from,
-# by its reference field. A hold-only switch-off that reaches one stops the
-# build, so the quest is decided rather than emptied.
+# Source tables used by the rare-seam rule (10b). The hold-only guard runs
+# separately in the retrieval step, where all four tables are available.
 SOURCE_TABLES = ('merchant-scarce-harvest.json', 'merchant-scarce-geodes.json', 'merchant-scarce-fishing.json',
                  'merchant-orchard.json')
 
@@ -2025,9 +2024,9 @@ def build(data_dir, tables_dir=None):
     # answer A): each hold has 2 to 3 hold-only plants, ores or animals, which
     # grow only in their own hold. Every placed one of them standing anywhere
     # but its own hold is switched off the way a floor item is; the ones in
-    # their hold stay. A Thornswood plugin's own placement outside its hold,
-    # and one a quest or trade table draws from, stop the build, so each is
-    # decided rather than switched off unasked.
+    # their hold stay. A Thornswood plugin's own placement outside its hold
+    # stops this step; the merchant retrieval step checks the other placements
+    # against the quest and trade source tables (#6364).
     hold_planned = {ref_key(r['location']): ref_key(r['parent'])
                     for r in (policy.get('placeHolds') or {}).get('locations', [])}
     hold_rooms = {ref_key(r['cell']): ref_key(r['location'])
@@ -2083,11 +2082,6 @@ def build(data_dir, tables_dir=None):
                              'is Patrick\'s to keep or take out (#3150), never switched off unasked. '
                              'Nothing was written.' % (src.name, row['name'], desc_of(g, canon), where or 'no hold',
                                                        row['holdEdid']))
-        if g in sources:
-            raise SystemExit('STOP. %s %s stands in %s, outside %s, and a quest or trade table draws from it '
-                             '(game/data/%s). Decide it on #3150. Nothing was written.'
-                             % (row['name'], desc_of(g, canon), where or 'no hold', row['holdEdid'],
-                                ' or '.join(SOURCE_TABLES)))
         hold_count[row['produce']]['outside'] += 1
         if row['kind'] != 'ore':
             sort_off(g, e, row['name'], hold_off, hold_left, hold_server)

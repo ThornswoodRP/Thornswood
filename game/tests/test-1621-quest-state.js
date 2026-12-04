@@ -196,11 +196,84 @@ function restart() {
   return boot();
 }
 
+
+function checkBakeryOrder() {
+  const quest='q-whiterun-novice-dumplings';
+  const recipe=require('../data/recipes.json').recipes['117f9:HearthFires.esm'];
+  const recipes=require('../gamemode-tables/RECIPES_BY_ID.json');
+  const actor=510,alternate=511;
+  const hulda=npcIds['1a66e:Skyrim.esm'],nils=npcIds['1b11a:Skyrim.esm'];
+  const start=clock.now;
+  const makeService=ctx=>{
+    ctx.RECIPES_BY_ID=recipes;
+    ctx.FOOD_GROUPS=require('../data/food-groups.json');
+    ctx.packCount=have;
+    ctx.__beforeQuestStartup=()=>{
+      ctx.__questRankRead=()=>character;
+      ctx.__thornswoodAccountProfiles=profile=>profile===77?[77,78]:profile===78?[78,77]:null;
+      const originalId=ctx.mp.getIdFromDesc;
+      ctx.mp.getIdFromDesc=desc=>desc==='35:GourmetTables.esp'?9800:originalId(desc);
+      const get=ctx.mp.get;
+      ctx.mp.get=(id,key)=>key==='profileId'?(id===actor?77:id===alternate?78:get(id,key)):get(id,key);
+      ctx.mp.getActorsByProfileId=profile=>[profile===77?actor:alternate];
+      ctx.__thornswoodMerchantTrade.questRole=id=>id===hulda||id===nils?'Cook':'';
+    };
+    return boot(ctx).svc;
+  };
+  let character={v:1,prof:'cook',ranks:{hearthcook:'novice'}};
+  let svc=makeService(boot().ctx);
+  const show=(id=actor,merchant=hulda)=>svc.describe(id,merchant).find(row=>row.id===quest);
+  const action=(verb,id=actor,merchant=hulda,token)=>svc.act(id,verb,quest,token,merchant);
+  yes('Hulda alone offers the novice bakery order to a Confectioner',
+    !!show() && show().state==='locked' && !show(actor,nils) && !action('take').ok);
+  character={v:1,prof:'cook',ranks:{confectioner:'novice'}};
+  yes('a Novice Confectioner can accept at the Bannered Mare',
+    show().canTake && !action('take',actor,nils).ok);
+  fault.noAdd=[recipe.inputItems[1].item];
+  yes('a failed ingredient grant leaves the order and pack untouched',
+    !action('take').ok && show().canTake && recipe.inputItems.every(({item})=>!have(actor,item)));
+  fault.noAdd=[];
+  yes('the single accepted order issues exactly the ingredient quantities for two recipe crafts',
+    action('take').ok && recipe.rank==='novice' && recipe.half==='Confectioner' && recipe.makes===1 &&
+    recipe.inputItems.length===3 && recipe.inputItems.every(({item,count})=>have(actor,item)===2*count));
+  const token='@'+show().token;
+  forms=JSON.parse(JSON.stringify(forms));
+  svc=makeService(boot().ctx);
+  yes('acceptance and the shared account supply interval survive a restart',
+    !action('take').ok && !action('take',alternate).ok && '@'+show().token===token);
+  yes('Hulda refuses a return before two dumplings are in the pack',
+    !show().canReturn && action('return',actor,hulda,token).why==='goods-short' && !have(actor,'f:Skyrim.esm'));
+  const inv=form(actor).inv;
+  recipe.inputItems.forEach(({item,count})=>{inv[item]-=2*count;});
+  const quality=require('../data/food-groups.json').quality;
+  inv[quality.burnt]=1;
+  inv[quality.fine[recipe.out]]=1;
+  yes('wrong merchant and stale offer replay cannot turn in the dumplings',
+    !action('return',actor,nils,token).ok && !action('return',actor,hulda,'@1').ok && have(actor,quality.burnt)===1 && have(actor,quality.fine[recipe.out])===1);
+  fault.noAdd=['f:Skyrim.esm'];
+  yes('a refused payout leaves both dumplings and the accepted order intact',
+    !action('return',actor,hulda,token).ok && have(actor,quality.burnt)===1 && have(actor,quality.fine[recipe.out])===1 && show().state==='open');
+  fault.noAdd=[];
+  yes('Hulda takes the burnt and fine portions and pays 15 gold once',
+    show().canReturn && action('return',actor,hulda,token).ok && have(actor,quality.burnt)===0 && have(actor,quality.fine[recipe.out])===0 &&
+    have(actor,'f:Skyrim.esm')===15 && !action('return',actor,hulda,token).ok);
+  yes('another character on the same account cannot take more supplies once the first order is delivered',
+    show(alternate).state==='cooldown' && !action('take',alternate).ok);
+  clock.now+=24*HOUR;
+  yes('the next day the account can accept again and abandoning keeps that day’s supply interval',
+    show(alternate).canTake && action('take',alternate).ok &&
+    action('abandon',alternate,hulda,'@'+show(alternate).token).ok && !action('take').ok);
+  delete forms[actor];
+  delete forms[alternate];
+  clock.now=start;
+}
+
 // ------------------------------------------------------------ the start --
 // The merchant harnesses take this file's text up to the next line as their
 // fixture, so nothing above it opens a block that closes below it.
 let w = boot();
 if (block) {
+checkBakeryOrder();
 yes('the server starts the quest service', !!w.svc && !!w.svc.mineRare &&
     !w.logged.some(function (l) { return /failed to start/.test(l); }));
 yes('the property is made, seen by nobody\'s client', !!w.ctx.__made[PROP] &&

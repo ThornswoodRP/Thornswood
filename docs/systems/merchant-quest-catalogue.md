@@ -1,9 +1,9 @@
 # Merchant quest catalogue
 
-There are **252 authored definitions** in
+There are **253 authored definitions** in
 `game/data/merchant-quests.json` and `game/data/merchant-ranked-quests.json`, covering all 240 merchant/rank slots
 for the 60 retained merchants. Eleven kill scenes are explicitly admitted
-by the pinned activation manifest, along with 241 delivery commissions.
+by the pinned activation manifest, along with 242 delivery commissions.
 The aggregate authoring file stays `active:false` and
 `complete:false`, so adding a draft does not enable it. Runtime includes the 23
 legacy definitions and ten bound routes plus these 252 offers. Source
@@ -359,7 +359,7 @@ the current protocol does not preserve. Reconnecting does not move an already
 committed cooldown. Pending saves, missing goods and native inventory/stock
 capacity refusals preserve the accepted job and its original payment.
 
-The 241 delivery commissions add no actor, spawn, harvest, purse refill, new currency
+The 242 delivery commissions add no actor, spawn, harvest, purse refill, new currency
 or character inventory grant. Native inventory, pending-record and private
 ledger byte limits remain in force. No alpha reset is required for this slice.
 
@@ -376,7 +376,7 @@ The eleven published scene IDs and their full authored hashes are pinned in
 `merchant-quest-activation.json`. Published definitions are immutable; new
 deeds or rewards need new IDs while the old definitions remain available
 for accepted work. These are the eleven scene IDs admitted to the hot-reload bundle;
-the 241 delivery commissions have their separate permanent publication contract above.
+the 242 delivery commissions have their separate permanent publication contract above.
 
 At acceptance, the server reserves the original reward in the same character
 property transaction as its objective and copied terms. At completion,

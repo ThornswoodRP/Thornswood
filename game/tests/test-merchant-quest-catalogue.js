@@ -20,7 +20,7 @@ assert.deepEqual(fieldWork.map(row=>row.gate.half || row.gate.school).sort(),
 assert.ok(fieldWork.every(row=>row.targets.every(target=>target.tier===1 && target.hold===row.merchant.hold)),
   'Every dedicated Novice field objective uses a low-tier target in the offering hold');
 const pins=activation.killScenes.concat(activation.commissions),enabled=new Set(pins.map(row=>row.id));
-assert.equal(enabled.size,pins.length);assert.equal(activation.commissions.length,241);
+assert.equal(enabled.size,pins.length);assert.equal(activation.commissions.length,242);
 const begin = gm.indexOf('// ==== thornswood progression ====');
 const end = gm.indexOf('// ==== end thornswood progression ====');
 assert.ok(begin >= 0 && end > begin);

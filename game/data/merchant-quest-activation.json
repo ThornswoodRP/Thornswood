@@ -1010,6 +1010,10 @@
     {
       "id": "q-ravenrock-alchemist-master-parcel",
       "sha256": "66951c0e24ab8e00f349e96fc336766d2a33797bacc40831961188017d611490"
+    },
+    {
+      "id": "q-whiterun-charburner-forge-supply",
+      "sha256": "52ee3a354df18b4a19adab2f3456a0ad0d94533517f7bdaf6c64bb234c0fbe4b"
     }
   ]
 }
