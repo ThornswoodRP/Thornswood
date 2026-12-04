@@ -296,6 +296,8 @@ if (block && RECIPES && ADMIN_ITEMS) {
     const lineSrc = slice(gm, '  function doorLine(actorId, profileId) {', '\n  }\n');
     // A claim first asks whether the character holds a place of their own already (#6894).
     const ownSrc = slice(gm, '  function ownClaimOf(profileId) {', '\n  }\n');
+    const citySrc = (gm.match(/  var CITY_ENTRANCES = \{[^}]*\};/) || [''])[0] +
+                    slice(gm, '  function isCityEntrance(building) {', '\n  }\n');
     yes('B2 claim, evict, the door press and the line at the door are in the property block',
         !!claimSrc && !!evictSrc && !!touchedSrc && !!lineSrc && !!ownSrc);
     function claimAt(building, held) {
@@ -305,7 +307,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('globalThis', 'here', 'holderOf', 'nameOf', 'mp', 'groundHere', 'claims', 'save', 'pushAll',
         'giveDeed', 'plog', 'lapseDays', 'issueMaster', 'masterHandedLine',
         // A claim starts a week of upkeep (#4564): tests/test-4564-upkeep.js holds the rest.
-        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + ownSrc + '\n' + claimSrc + '\nreturn claim;');
+        'var deedCut = 0;\nvar UPKEEP_WEEK_MS = 7 * 86400000;\n' + citySrc + '\n' + ownSrc + '\n' + claimSrc + '\nreturn claim;');
       const claim = fn({ __thornswoodEmbassy: E }, function () { return building; }, function () { return claims[building] || null; },
         function (b) { return b; }, { get: function () { return { name: 'Bjorn' }; } }, function () { return null; },
         claims, function () { return true; }, function () { }, function () { return true; }, function () { }, function () { return 14; },
@@ -383,7 +385,7 @@ if (block && RECIPES && ADMIN_ITEMS) {
       const fn = new Function('globalThis', 'mp', 'DOOR_PROPERTY', 'DOOR_MEMORY_MS', 'buildingOf', 'holderOf', 'holdsDeed',
         'nameOf', 'doorsOf', 'idOf', 'DOOR_LINE_PROPERTY', 'plog', 'doorLineStamp',
         // No cell door at the embassy (#502).
-        'jailHoldOf', 'isGuard', 'cellLocked', 'ownClaimOf', lineSrc + '\nreturn doorLine;');
+        'jailHoldOf', 'isGuard', 'cellLocked', 'ownClaimOf', citySrc + '\n' + lineSrc + '\nreturn doorLine;');
       const doorLine = fn({ __thornswoodEmbassy: E },
         { get: function () { return { door: 'door', at: Date.now() }; }, set: function (a, p, v) { line = v; } },
         'thornswoodDoor', 60000, function () { return building; }, function () { return held || null; },
