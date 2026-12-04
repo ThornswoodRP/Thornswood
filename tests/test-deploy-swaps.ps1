@@ -107,6 +107,7 @@ $node = Get-Command node -CommandType Application -EA SilentlyContinue | Select-
 $python = Get-Command python -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $PSScriptRoot 'ScratchTask.ps1')
+. (Join-Path $scripts 'mods/ContentPaths.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: the swaps find a server by its port with Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
     Done
@@ -281,6 +282,12 @@ function Get-CimInstance {
     $lookup = @{ ClassName = $ClassName; ErrorAction = 'SilentlyContinue' }
     if ($Filter) { $lookup.Filter = $Filter }
     return CimCmdlets\Get-CimInstance @lookup
+  }
+  if ($ClassName -eq 'Win32_Service') {
+    if ($Filter -notmatch "^Name = '([^']+)'$") { throw 'unexpected service filter in scratch scheduler' }
+    $service = TsRead $Matches[1]
+    if ($service) { return [pscustomobject]@{ ProcessId = [int]$service.Pid } }
+    return
   }
   if (-not $InputObject.TaskName) { throw 'unexpected CIM request in scratch scheduler' }
   Get-ScheduledTask -TaskName $InputObject.TaskName
@@ -580,6 +587,8 @@ Put (Join-Path $repo 'bot\trust.py') 'TRUST = 1'
 Put (Join-Path $repo 'bot\requirements.txt') ''
 Put (Join-Path $repo 'bot\factions.json') '[]'
 Put (Join-Path $repo 'bot\staff-channel.txt') '0'
+Put (Join-Path $repo 'bot\dev-channel.txt') '0'
+Put (Join-Path $repo 'bot\news-channel.txt') '0'
 Put (Join-Path $repo 'bot\assets\join-card.png') 'not really a picture'
 Put (Join-Path $repo 'game\gamemode.js') '// the committed gamemode'
 # And its tables (#5191), which the gamemode artifact carries with it.
@@ -632,7 +641,6 @@ try {
     $null = [IO.Directory]::CreateDirectory((Join-Path $work 'dist'))
     function Git-Scratch { $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { & git -C $repo @args 2>&1 | Out-Null } finally { $ErrorActionPreference = $eap } }
     function Set-HarnessContent {
-        . (Join-Path $repo 'scripts/mods/ContentPaths.ps1')
         $head = (& git -C $repo rev-parse HEAD).Trim()
         $paths = (Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
         $key = (Get-ThornswoodContentKey -Repo $repo -Commit $head -Server dev -Paths $paths).Key
@@ -924,14 +932,14 @@ try {
     # shorter loop than the real one (tests\test-bot-wrapper.ps1 runs that).
     Bot 'bot v1'
     $null = [IO.Directory]::CreateDirectory($botRoot)
-    foreach ($f in 'bot.py', '_pyguard.py', 'trust.py', 'card.py', 'staff-channel.txt', 'requirements.txt') { Copy-Item -LiteralPath (Join-Path $repo "bot\$f") -Destination (Join-Path $botRoot $f) -Force }
+    foreach ($f in 'bot.py', 'bot_fixture.py', '_pyguard.py', 'trust.py', 'card.py', 'staff-channel.txt', 'dev-channel.txt', 'news-channel.txt', 'requirements.txt') { Copy-Item -LiteralPath (Join-Path $repo "bot\$f") -Destination (Join-Path $botRoot $f) -Force }
     Put (Join-Path $botRoot 'bot.env.json') '{ "DISCORD_TOKEN": "not a token" }'
     $bq = $botRoot.Replace("'", "''")
     # bot.log in the data folder under the bot's, where the service writes it
     # since #1104 and where Get-ThornswoodBotLog looks for it first.
     $botLog = Join-Path $botRoot 'data\bot.log'
     $null = [IO.Directory]::CreateDirectory((Join-Path $botRoot 'data'))
-    Put (Join-Path $botRoot 'run.ps1') ("Set-Location -LiteralPath '" + $bq + "'`r`nwhile (`$true) {`r`n  & cmd /c ""python """"" + $botRoot + "\bot.py"""" >> """"" + $botLog + """"" 2>&1""`r`n  Start-Sleep -Seconds 2`r`n}`r`n")
+    Put (Join-Path $botRoot 'run.ps1') ("Set-Location -LiteralPath '" + $bq + "'`r`nwhile (`$true) {`r`n  & cmd /c ""python -B """"" + $botRoot + "\bot.py"""" >> """"" + $botLog + """"" 2>&1""`r`n  Start-Sleep -Seconds 2`r`n}`r`n")
     # The service $BotService (ThornswoodTest<run>Bot), standing in for ThornswoodBot (#465).
     Task $BotService $boxPs ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $botRoot + '\run.ps1"') $botRoot
     function BotSays([string]$v) { return ((Get $botLog) -match [regex]::Escape($v + ' watching')) }
