@@ -147,6 +147,10 @@ namespace Thornswood
         sealed class Rec
         {
             public VoicePeer Pc;
+            // With forward, what the service hands on from this person
+            // (VoiceForward); made at their first packet. Null otherwise.
+            public VoiceOpusIn In;
+            public bool HeardFrom;
             public long ProfileId;
             public string Name = "";
             public string Mode = "local";
@@ -199,6 +203,13 @@ namespace Thornswood
         volatile bool micLive;
         volatile VoicePeer[] live = new VoicePeer[0];
         long frames;
+        // With forward (#7887): the roster of this connection said so, and no
+        // VoicePeer is opened on it. audioTo is the socket the microphone's
+        // packets go up on, read by the microphone's thread; upSeq is that
+        // thread's own count of them.
+        bool forward;
+        volatile Sock audioTo;
+        ushort upSeq;
         // The microphone's thread only (#6470).
         readonly MicSilence micSilence = new MicSilence();
 
@@ -317,6 +328,18 @@ namespace Thornswood
             // silent too, before anybody is near enough to not hear them.
             int silence = micSilence.Held(pcm);
             if (silence != 0) Post(delegate { Host("micsilent", silence > 0 ? "1" : "0"); });
+            // Through the service (#7887): every packet goes up once, and the
+            // service decides who hears it, so it is sent with nobody near.
+            Sock up = audioTo;
+            if (up != null)
+            {
+                int n2 = encoder.Encode(pcm, VoiceMix.Frame, packet, packet.Length);
+                if (n2 <= 0) return;
+                mix.Meter.Encoded(n2);
+                if (up.Out.Writer.TryWrite(VoiceForward.Up(upSeq++, new ReadOnlySpan<byte>(packet, 0, n2))))
+                    Interlocked.Increment(ref up.AudioQueued);
+                return;
+            }
             VoicePeer[] to = live;
             if (to.Length == 0) return;
             int len = encoder.Encode(pcm, VoiceMix.Frame, packet, packet.Length);
@@ -335,10 +358,14 @@ namespace Thornswood
             // still waiting.
             public WebSocket Ws;
             public readonly CancellationTokenSource Stop = new CancellationTokenSource();
-            public readonly Channel<string> Out = Channel.CreateUnbounded<string>();
+            // Text (the service's JSON messages) and, with forward, byte[]
+            // (this microphone's packets, VoiceForward.Up), in one queue,
+            // because a WebSocket takes one send at a time.
+            public readonly Channel<object> Out = Channel.CreateUnbounded<object>();
             public bool Open;
             public long StartedAt, ReceivedAt, WrittenAt;
             public int Peer, PingQueued, PongRx, RxMessages, RxReceives, Queued, Written;
+            public int AudioQueued, AudioWritten, AudioIn;
             public Task Sending;
             public string WriteError = "";
             public bool Reported;
@@ -475,6 +502,8 @@ namespace Thornswood
         void Lost()
         {
             Host("status", "disconnected");
+            audioTo = null;
+            forward = false;
             foreach (int id in new List<int>(conns.Keys)) Drop(id);
             myPeer = 0;
             Later(RetryIn());
@@ -508,6 +537,8 @@ namespace Thornswood
                     w.WriteNumber("rxMessages", s.RxMessages); w.WriteNumber("queued", s.Queued);
                     w.WriteNumber("rxReceives", s.RxReceives); w.WriteString("sendState", sendState);
                     w.WriteNumber("written", s.Written); w.WriteNumber("unwritten", s.Queued - s.Written);
+                    w.WriteNumber("audioUp", s.AudioWritten); w.WriteNumber("audioUnwritten", Volatile.Read(ref s.AudioQueued) - s.AudioWritten);
+                    w.WriteNumber("audioDown", s.AudioIn);
                     w.WriteString("writeError", writeError); w.WriteNumber("closeCode", closeCode);
                     w.WriteString("error", error); w.WriteEndObject();
                 }
@@ -585,6 +616,8 @@ namespace Thornswood
             {
                 Sock old = ws;
                 ws = null;
+                audioTo = null;
+                forward = false;
                 Close(old);
                 foreach (int id in new List<int>(conns.Keys)) Drop(id);
                 myPeer = 0;
@@ -659,6 +692,14 @@ namespace Thornswood
                     s.ReceivedAt = Now(); s.RxReceives++;
                     acc.Write(buf, 0, r.Count);
                     if (!r.EndOfMessage) continue;
+                    if (r.MessageType == WebSocketMessageType.Binary)
+                    {
+                        // A speaker's packet, handed on by the service (#7887).
+                        // Never read as text: it is not JSON.
+                        if (ws == s) Heard(s, acc.GetBuffer(), (int)acc.Length);
+                        acc.SetLength(0);
+                        continue;
+                    }
                     string text = Encoding.UTF8.GetString(acc.GetBuffer(), 0, (int)acc.Length);
                     acc.SetLength(0);
                     if (ws == s)
@@ -693,14 +734,17 @@ namespace Thornswood
             {
                 while (await s.Out.Reader.WaitToReadAsync())
                 {
-                    string m;
+                    object m;
                     while (s.Out.Reader.TryRead(out m))
                     {
+                        byte[] audio = m as byte[];
                         s.Sending = null;
-                        s.Sending = s.Ws.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes(m)),
-                            WebSocketMessageType.Text, true, CancellationToken.None);
+                        s.Sending = audio != null
+                            ? s.Ws.SendAsync(new ArraySegment<byte>(audio), WebSocketMessageType.Binary, true, CancellationToken.None)
+                            : s.Ws.SendAsync(new ArraySegment<byte>(Encoding.UTF8.GetBytes((string)m)), WebSocketMessageType.Text, true, CancellationToken.None);
                         await s.Sending;
-                        s.Written++; s.WrittenAt = Now();
+                        if (audio != null) s.AudioWritten++; else s.Written++;
+                        s.WrittenAt = Now();
                     }
                 }
             }
@@ -784,6 +828,11 @@ namespace Thornswood
                 }
                 if (t == "peers")
                 {
+                    // forward is read once when the service starts and is on
+                    // every roster it sends, so it holds for this connection
+                    // (#4665): a change is a restart, and a new connection.
+                    forward = Truthy(m, "forward");
+                    audioTo = forward ? ws : null;
                     JsonElement ice, peers;
                     if (m.TryGetProperty("iceServers", out ice)) TakeIce(ice);
                     OnPeers(m.TryGetProperty("peers", out peers) && peers.ValueKind == JsonValueKind.Array ? peers : default(JsonElement));
@@ -916,7 +965,9 @@ namespace Thornswood
             // muted starts silent instead: the next position is up to a fifth
             // of a second away.
             mix.Add(id, muted.Contains(profileId) || hushed.Contains(profileId));
-            Build(id, rec);
+            // Through the service, nobody is connected to directly: their
+            // packets come down the socket (Heard) into the same mixer.
+            if (!forward) Build(id, rec);
             Placed();
         }
 
@@ -1089,6 +1140,9 @@ namespace Thornswood
             // (#1925).
             int from = (int)Num(m, "from");
             if (!conns.TryGetValue(from, out rec)) return;
+            // Through the service (#7887) nobody has a connection of their own
+            // here, so there is nothing to negotiate.
+            if (rec.Pc == null) return;
             JsonElement d;
             if (!m.TryGetProperty("sdp", out d) || d.ValueKind != JsonValueKind.Object) return;
             string type = Str(d, "type");
@@ -1133,10 +1187,36 @@ namespace Thornswood
             Rec rec;
             // As in OnSdp: never a peer still to be opened.
             if (!conns.TryGetValue((int)Num(m, "from"), out rec)) return;
+            if (rec.Pc == null) return;   // through the service: no connection (#7887)
             JsonElement c;
             if (!m.TryGetProperty("candidate", out c) || c.ValueKind != JsonValueKind.Object) return;
             string ufrag = Str(c, "usernameFragment");
             rec.Pc.AddCandidate(Str(c, "candidate"), ufrag.Length > 0 ? ufrag : null);
+        }
+
+        /// <summary>
+        /// A packet the service handed down the socket (#7887): into that
+        /// speaker's mixer source, where LevelFor and the placement set its
+        /// level and direction as they do for a connection of their own. Only
+        /// with forward, and only from somebody on this connection's roster:
+        /// the service sends nobody's packets before the roster that names
+        /// them, so one from anybody else is from somebody who has just left.
+        /// </summary>
+        void Heard(Sock s, byte[] frame, int length)
+        {
+            heard = Now();
+            s.AudioIn++;
+            int from, at;
+            ushort seq;
+            if (!forward || !VoiceForward.Down(new ReadOnlySpan<byte>(frame, 0, length), out from, out seq, out at)) return;
+            Rec rec;
+            if (!conns.TryGetValue(from, out rec)) return;
+            if (rec.In == null) rec.In = new VoiceOpusIn(from, mix);
+            if (rec.In.Packet(seq, new ReadOnlySpan<byte>(frame, at, length - at)) && !rec.HeardFrom)
+            {
+                rec.HeardFrom = true;
+                Say("receiving from " + Who(rec) + " through the voice server");
+            }
         }
 
         void Drop(int id)
@@ -1146,6 +1226,7 @@ namespace Thornswood
             conns.Remove(id);
             CancelRestartWait(rec);
             if (rec.Pc != null) rec.Pc.Dispose();
+            if (rec.In != null) rec.In.Dispose();
             mix.Remove(id);
             lastMode.Remove(id);
             Live();

@@ -46,6 +46,8 @@
     <Compile Include="../../launcher/app/VoiceSession.cs" Link="launcher/VoiceSession.cs" />
     <Compile Include="../../launcher/app/VoiceLoop.cs" Link="launcher/VoiceLoop.cs" />
     <Compile Include="../../launcher/app/VoicePeer.cs" Link="launcher/VoicePeer.cs" />
+    <Compile Include="../../launcher/app/VoiceOpusIn.cs" Link="launcher/VoiceOpusIn.cs" />
+    <Compile Include="../../launcher/app/VoiceForward.cs" Link="launcher/VoiceForward.cs" />
     <Compile Include="../../launcher/app/VoiceIce.cs" Link="launcher/VoiceIce.cs" />
     <Compile Include="../../launcher/app/VoiceStun.cs" Link="launcher/VoiceStun.cs" />
     <Compile Include="../../launcher/app/VoiceMix.cs" Link="launcher/VoiceMix.cs" />

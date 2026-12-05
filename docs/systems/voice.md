@@ -159,9 +159,10 @@ service side and off. With `THORNSWOOD_VOICE_FORWARD=on`, the service
 takes each piece of sound from your launcher and passes it on, as it
 came, only to the people in the same cell within your voice's reach,
 skipping anyone who turned your voice off and sending nothing while
-staff have you silenced. Nothing changes until the launcher sends its
-sound there instead of to each person's machine, which is still to
-come, so it stays off until then. What follows is how it works today.
+staff have you silenced. The launcher sends its sound there, and plays
+what comes back, whenever the service says it is on, and then connects
+to nobody's machine. Turning it on for a server is a step of its own,
+so it stays off until then. What follows is how it works today.
 
 The three distances, V, O, B, and the voice mute are in the server.
 The microphone is the launcher's. A voice mute sets the level to
