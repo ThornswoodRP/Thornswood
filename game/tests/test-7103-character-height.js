@@ -72,6 +72,53 @@ t.yes('a new profile clears both RaceMenu skeletons before reading its preview',
   switched.nativeCalls.map(call => call[1]).join('|') ===
     'RemoveNodeTransformScale|RemoveNodeTransformScale|RemoveNodeTransformScale|RemoveNodeTransformScale|GetNodeTransformScale');
 
+const colorAt = front.indexOf("  sp.on('modEvent', guard('RaceMenu colors'");
+const colorEnd = front.indexOf('\n  }));', colorAt) + '\n  }));'.length;
+let colorEvent;
+let raceOpen = false;
+const colors = [];
+const hairForm = { setColor: color => colors.push(['hair', color]) };
+const nativePlayer = {};
+const nativeBase = { setHairColor: form => colors.push(['apply', form === hairForm]) };
+const colorSp = {
+  on: (event, fn) => { if (event === 'modEvent') { colorEvent = fn; } },
+  Actor: { from: form => form === nativePlayer ? { getBaseObject: () => nativeBase } : null },
+  ActorBase: { from: form => form === nativeBase ? form : null },
+  ColorForm: { from: form => form },
+  Game: {
+    getPlayer: () => nativePlayer,
+    getFormFromFile: (id, plugin) => id === 0x801 && plugin === 'RaceMenu.esp' ? hairForm : null,
+    getNumTintsByType: type => ({ 2: 1, 10: 1, 11: 1, 7: 2 })[type] || 0,
+    getTintMaskColor: (type, index) => type === 7 && index === 0 ? -1 : 0,
+    setTintMaskColor: (color, type, index) => colors.push(['tint', color, type, index]),
+    updateHairColor: () => colors.push(['redraw hair']),
+    updateTintMaskColors: () => colors.push(['redraw tints'])
+  }
+};
+new Function('sp', 'raceMenuOpen', 'guard', front.slice(colorAt, colorEnd))(colorSp, () => raceOpen, (_, fn) => fn);
+const sendColor = (eventName, strArg, numArg) => colorEvent({ eventName, strArg, numArg });
+sendColor('RSM_HairColorChange', '4281558681', 0);
+raceOpen = true;
+sendColor('RSM_HairColorChange', '4281558681', 0);
+sendColor('RSM_TintColorChange', '4281558681', 2000);
+sendColor('RSM_TintColorChange', '-1', 10000);
+sendColor('RSM_TintColorChange', '-1', 11000);
+sendColor('RSM_TintColorChange', '-1', 7001);
+sendColor('RSM_TintColorChange', '-1', 7002);
+sendColor('RSM_TintColorChange', '-1', 256000);
+sendColor('RSM_TintColorChange', ' 1', 7000);
+sendColor('RSM_TintColorChange', '4294967296', 7000);
+sendColor('RSM_TintColorChange', '1', 7000.5);
+sendColor('RSM_OverlayColorChange', '-1', 7000);
+colorEvent({ eventName: 'RSM_TintColorChange', sender: {}, strArg: '-1', numArg: 7000 });
+t.yes('custom hair, cheeks, nose, chin and warpaint update only valid currently visible controls',
+  JSON.stringify(colors) === JSON.stringify([
+    ['hair', 4281558681 & 0xffffff], ['apply', true], ['redraw hair'],
+    ['tint', 4281558681 | 0, 2, 0], ['redraw tints'],
+    ['tint', -1, 10, 0], ['redraw tints'], ['tint', -1, 11, 0], ['redraw tints'],
+    ['tint', 0xffffff, 7, 0], ['tint', -1, 7, 1], ['redraw tints']
+  ]));
+
 made.output.forEach(line => say(early, line));
 t.yes('height waits until the native face arrives', height(early) == null);
 w.row(early).appearance = nord;

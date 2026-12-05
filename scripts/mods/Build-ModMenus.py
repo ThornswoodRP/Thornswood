@@ -129,16 +129,13 @@ interface\\racesex_menu.swf (RaceMenu.bsa) and the collection's scripts:
     so nobody else sees them and they are gone the next time the person plays.
     Height stays by Patrick's rule of 28 Sep ("height and weight stay").
   - Sculpt and the paints are NiOverride too, and the same is true of them.
-So the edits: no tab is made, ALL, COLORS, MAKEUP and the paints are never put
-on the list, the list is emptied whole each time the game sends its
-categories and the first of them, RACE, is pressed, no Papyrus category is put
-on, and of the Papyrus sliders only Height is, in BODY beside Weight. The
-game's own categories and sliders are left as they are, in the game's order
-(race, body, head, face, eyes, brow, mouth, hair): each is one of the eleven
-fields and is in one category only once ALL and COLORS are gone. Two of the
-edits put new actions in (insert_actions), which moves the code after them;
-each branch across them, each function around them and the lengths are made
-again, and every tag is checked after.
+The slider page opens on RACE and rebuilds the list whenever the game sends
+its categories. The game's own categories stay in order. Height is the
+only Papyrus slider, in BODY beside Weight. Native color sliders each go
+under COLORS and native warpaint goes under PAINTS (#8018). NiOverride
+overlay slots are not part of the multiplayer appearance record.
+insert_actions recalculates the branches and function lengths affected by
+new actions and every edited tag is checked again.
 
 Usage, with the collection's archives in a Data folder (read, never written):
     python scripts/mods/Build-ModMenus.py --data <Data>           write the recipe
@@ -563,15 +560,33 @@ SPLICE_BEFORE = bytes.fromhex('96020008f0' '4e' '9605000701000000' '0b'
 SPLICE_AFTER = bytes.fromhex('96020008f0' '4e' '9605000700000000' '0b'
                              '9617000700000000070200000006000000000000000004010813')
 
-# Then, after the game's own categories, it adds COLORS (every hair, skin and
-# makeup colour slider again, each already under its own part of the face or
-# body), MAKEUP, and BODY PAINT, HAND PAINT, FOOT PAINT and FACE PAINT when
-# skee64.ini gives overlays. After the Jump back to the top of its loop, the
-# first push of COLORS (c146 'type', c12, ...) to the send of
-# CategoriesInitialized is 1026 bytes. That push becomes a Jump to the send.
-COLORS_BEFORE = bytes.fromhex('990200e9fe' '9604000892080c' '1c' '96020008934e'
-                              '9614000894050008950701000000088d091b010897080c')
-COLORS_AFTER = COLORS_BEFORE[:5] + jump(1026 - 5) + COLORS_BEFORE[10:]
+# Keep the game's categories and COLORS, and name the stock warpaint filter
+# PAINTS. Jump over the separate NiOverride overlay slots to the existing
+# CategoriesInitialized event. They are not Skyrim tint masks.
+PAINT_LABEL_BEFORE = bytes.fromhex('9614000894050008950701000000088d091d010897080c')
+PAINT_LABEL = bytes.fromhex('960d000894050008950701000000088d') + push_text('PAINTS') + bytes.fromhex('9604000897080c')
+OVERLAY_START = bytes.fromhex('960400040308ef4e96020008044e960300091f014e9603000920014e12')
+OVERLAY_LENGTH = 790
+STACK_NOOP = b'\x4c\x17'  # duplicate the existing top and pop the duplicate
+
+# SetSliders first used the original FACE or HAIR flag plus COLOR. Give
+# each tint only COLOR, then move the native War Paint slider to PAINTS
+# after RaceMenu refines its tint type using the actual slider.
+COLOR_FILTER_BEFORE = bytes.fromhex(
+    '960300093e011c9605000895093e011c96020008954e960200080c1c960300091c014e474f')
+COLOR_FILTER = bytes.fromhex(
+    '960300093e011c960700089507002000004f')  # entryObject.filterFlag = CATEGORY_COLOR
+SLIDER_READY = bytes.fromhex('960300093e011c960300095e019b0e00000100726163654d656e75000500960100023e4f')
+PAINT_FILTER = bytes.fromhex(
+    '960300093e011c96020008954e96050007002000004912'  # if (entryObject.filterFlag != COLOR)
+    '9d02000000'
+    '960300093e011c9603000950014e96050007070000004912'  # or if (entryObject.tintType != 7)
+    '9d02000000'                                     # insert_actions sets the branch length
+    '960300093e011c960700089507004000004f')           # entryObject.filterFlag = CATEGORY_WARPAINT
+COLOR_CALLBACK_BEFORE = bytes.fromhex('960400040308954e960200080c1c960300091c014e60')
+COLOR_CALLBACK_MASK = (
+    bytes.fromhex('960400040308954e9605000700600000')   # filterFlag, COLOR | WARPAINT
+    + bytes.fromhex('960100031760'))                  # push undefined, pop, bitwise AND
 
 # The first category is pressed once the list is made, which ALL's press did
 # before. Put in just before the list's last requestInvalidate, after the
@@ -625,7 +640,7 @@ def edit_racemenu(plain):
                                 (SCULPT_BEFORE, SCULPT_AFTER, 'the Sculpt tab'),
                                 (ALL_BEFORE, ALL_AFTER, 'ALL'),
                                 (SPLICE_BEFORE, SPLICE_AFTER, 'emptying the category list'),
-                                (COLORS_BEFORE, COLORS_AFTER, 'COLORS, MAKEUP and the paints'),
+                                (OVERLAY_START, jump(OVERLAY_LENGTH - 5) + STACK_NOOP + OVERLAY_START[7:], 'the local-only overlay menus'),
                                 (ADD_CATEGORIES_BEFORE, ADD_CATEGORIES_AFTER, 'the plugins\' categories')):
         edits += edit_once(plain, before, after, what + ', ' + part)
     end = find_once(plain, CATEGORIES_END + bytes.fromhex('960d0006000000000000000004010813' '4e' '960200089b'),
@@ -634,8 +649,26 @@ def edit_racemenu(plain):
     at = find_once(plain, ADD_SLIDERS_AT, what + ', RSM_AddSliders') + 28
     step = at + struct.unpack_from('<h', plain, at - 2)[0]
     keep = KEEP_HEIGHT_HEAD + bytes.fromhex('9d0200') + b'\0\0' + KEEP_HEIGHT_TAIL
+    label = find_once(plain, PAINT_LABEL_BEFORE, what + ', Paints label') + len(PAINT_LABEL_BEFORE)
+    slider = find_once(plain, SLIDER_READY, what + ', completed slider') + len(SLIDER_READY)
+    # Keep existing action boundaries and branch offsets: the fixed-size
+    # changes jump past the replaced actions to the newly inserted ones.
+    skipped = len(PAINT_LABEL_BEFORE) - 5
+    edits += edit_once(plain, PAINT_LABEL_BEFORE, jump(skipped) + STACK_NOOP * (skipped // 2),
+                       what + ', the Paints label')
+    left = len(COLOR_FILTER_BEFORE) - len(COLOR_FILTER)
+    # Jump past the old GetMember and add, after assigning the new flag.
+    assert left >= 5 and (left - 5) % 2 == 0
+    edits += edit_once(plain, COLOR_FILTER_BEFORE, COLOR_FILTER + jump(left - 5) + STACK_NOOP * ((left - 5) // 2),
+                       what + ', the original overlapping filters')
+    edits += edit_once(plain, COLOR_CALLBACK_BEFORE, COLOR_CALLBACK_MASK, what + ', the slider callback mask')
+    branch = b'\x9d\x02\x00'
+    paint_branches = [(offset + 3, slider)
+                      for offset in (PAINT_FILTER.index(branch), PAINT_FILTER.rindex(branch))]
     edits += insert_actions(plain, [(end, press, [(k, end)]),
-                                    (at, keep, [(len(KEEP_HEIGHT_HEAD) + 3, step)])], what)
+                                    (at, keep, [(len(KEEP_HEIGHT_HEAD) + 3, step)]),
+                                    (label, PAINT_LABEL, []),
+                                    (slider, PAINT_FILTER, paint_branches)], what)
     edits.sort()
     for (a, n, _), (b, _, _) in zip(edits, edits[1:]):
         if a + n > b:
@@ -644,7 +677,7 @@ def edit_racemenu(plain):
     for code, s, b0, e in tags(edited, header_end(edited), len(edited), 'the edited ' + what):
         if code == 59:
             check_actions(edited, b0 + 2, e, 'the edited ' + what)
-    return edits, 'no tabs, no ALL, COLORS, MAKEUP or paints, RACE first, Height in BODY and no other plugin slider'
+    return edits, 'RACE first, Height in BODY, and one category per color or paint control'
 
 
 # ---------------------------------------------------------------- the config
