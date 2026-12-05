@@ -44,6 +44,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodAlchemyLearn` | alchemy.ts | descriptors (the ingredients to teach), since #6245 | order |
 | `thornswoodRideView` | carriages.ts | no form id | view |
 | `thornswoodKeptCharacters` | character-creation.ts | server-made ids (the characters kept aside) | state |
+| `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
 | `thornswoodTakeSpell` | college.ts | descriptors (the spells to take back), since #6245 | order |

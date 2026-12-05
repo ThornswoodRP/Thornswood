@@ -556,7 +556,7 @@ const PLUGIN_REPORTS = [
   /^\/(?:pick|party|trade) refresh$/,
   /^\/racemenu$/,
   /^\/racedown$/,
-  /^\/face done$/,
+  /^\/face done(?: (?:0\.(?:2[5-9]|[3-9]\d)|1\.\d\d|2\.00))?$/,
   /^\/burn [01]$/,
   /^\/chopped$/,
   /^\/rest (?:bed|sit|up)$/,

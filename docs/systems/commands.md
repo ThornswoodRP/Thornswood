@@ -195,7 +195,7 @@ is written as typed.
 | `/joinpass <pass>` | The front plugin | The launcher's join pass | `gamemode.js:word === '/joinpass'` |
 | `/line`, `/line leave`, `hand`, `gone` | The front plugin at the menu, and the voice service | The line to get in while the world is full | `gamemode.js:word === '/line'` |
 | `/afk active`, `here`, `out` | The front plugin | Whether somebody is at the game | `gamemode.js:word === '/afk'` |
-| `/face done`, `/racedown`, `/racemenu` | The front plugin | The race menu closed (`/racedown` when the game is quitting with a face half made), or is up | `gamemode.js:if (word === '/face') {`, and the closes in `game/gamemode/character-creation.ts` |
+| `/face done [height]`, `/racedown`, `/racemenu` | The front plugin | The race menu closed with a height, went down when the game quit, or is up | `gamemode.js:if (word === '/face') {`, and the closes in `game/gamemode/character-creation.ts` |
 | `/modset` | The front plugin | Mod settings menu values that changed | `gamemode.js:if (word === '/modset') {` |
 | `/place`, `/burn` | The front plugin | Where you stand for warmth, and being on fire, which is also timed for a burn wound. The fire is the server's own measure: the fire distance at the end of `/place` is not read, and `/burn 1` is taken only from someone the server sees in a flame's coals or gave a catch (#4722, #4940) | `gamemode.js:if (word === '/place') {`, `gamemode.js:word === '/burn'` |
 | `/chopped` | The front plugin | A fall of the axe at a chopping block | `gamemode.js:if (word === '/chopped') {` |
