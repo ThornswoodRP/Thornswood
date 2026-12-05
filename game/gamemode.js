@@ -617,6 +617,15 @@ function idOf(descriptor) {
   }
 }
 
+/** An explicit character number, 0 for an invalid # target, null for a name. */
+function characterNumberFromToken(word) {
+  const token = String(word || '').trim();
+  if (!token.startsWith('#')) return null;
+  if (!/^#[0-9]+$/.test(token)) return 0;
+  const number = Number(token.slice(1));
+  return Number.isSafeInteger(number) && number > 0 ? number : 0;
+}
+
 // ==== thornswood form ids by plugin ====
 /*
   A FORM ID THAT IS SAVED IS SAVED BY PLUGIN (#6245).
@@ -67340,6 +67349,13 @@ module.exports = {
     });
   }
   function whoAbout(words, people) {
+    var number = characterNumberFromToken(words[0]);
+    if (number !== null) {
+      if (!number) { return { badNumber: true }; }
+      var exact = people.filter(function (p) { return p.profileId === number; });
+      return { name: '#' + number, profileId: number, could: exact,
+               rest: words.slice(1).join(' ').trim() };
+    }
     var line = words.join(' ').toLowerCase();
     var could = couldBe(words, people);
     var first = String(words[0] || '').toLowerCase();
@@ -67441,14 +67457,17 @@ module.exports = {
 
     if (kind === 'report') {
       if (words.length < 2) {
-        toProfile(profileId, 'Say /report, the name of the person, and what they did: ' +
-                  '/report Lydia shoved me off the bridge. It goes to staff and nobody else.');
+        toProfile(profileId, 'Say /report, the character number or name, and what happened. ' +
+                  'For example, /report #123456789 shoved me off the bridge. It goes to staff and nobody else.');
         return;
       }
       about = whoAbout(words, people);
+      if (about.badNumber) {
+        toProfile(profileId, 'Copy the whole character number below their name, including #. Nothing was sent.');
+        return;
+      }
       if (about.ambiguous) {
-        toProfile(profileId, 'That name matches more than one person. Use their full name. ' +
-          'If their full names are the same, use /helpme to explain which person you mean. Nothing was sent.');
+        toProfile(profileId, 'That name matches more than one person. Use their full name or the # number shown below it. Nothing was sent.');
         return;
       }
       said = about.rest;
@@ -67457,7 +67476,7 @@ module.exports = {
                   'what they are looking for.');
         return;
       }
-      if (about.person && about.person.profileId === profileId) {
+      if (about.profileId === profileId || (about.person && about.person.profileId === profileId)) {
         toProfile(profileId, 'That is you. /helpme reaches staff if something is wrong.');
         return;
       }
@@ -67472,8 +67491,8 @@ module.exports = {
     }
     said = said.slice(0, kind === 'problem' ? LIMIT.problem : LIMIT.said);
 
-    var aboutKey = about ? (about.person ? 'p' + about.person.profileId
-                                         : 'n' + about.name.toLowerCase())
+    var aboutPid = about ? (about.profileId || (about.person && about.person.profileId) || 0) : 0;
+    var aboutKey = about ? (aboutPid ? 'p' + aboutPid : 'n' + about.name.toLowerCase())
                          : (kind === 'problem' ? 's' + said.toLowerCase() : '');
     var no = refusal(kind, profileId, aboutKey, now);
     if (no) { toProfile(profileId, no); return; }
@@ -67513,7 +67532,7 @@ module.exports = {
       profileId: profileId,
       name: mine,
       about: about ? about.name : '',
-      aboutProfileId: (about && about.person) ? about.person.profileId : 0,
+      aboutProfileId: aboutPid,
       said: said,
       cell: cell,
       pos: [round1(pos[0]), round1(pos[1]), round1(pos[2])],

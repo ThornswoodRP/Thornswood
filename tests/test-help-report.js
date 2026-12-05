@@ -113,8 +113,9 @@ const fakeMp = {
 const g = {};
 function loadBlock() {
   if (!block) return null;
+  const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
   const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'withinResourceReach',
-    block + '\nreturn globalThis.__thornswoodAskStaff;');
+    characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;');
   return run(fakeMp, require, g, { log() { } }, URL, Buffer, () => shrineInReach);
 }
 const ask = loadBlock();
@@ -259,14 +260,14 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
           r.toProfile.to(12).length === 0 && r.toProfile.to(13).length === 1);
 
       // Same person again inside the hour.
-      r = handleLine('/report Brynjolf took my shield too', 11, 0xff000011);
-      yes('the same report about the same person inside an hour is refused',
+      r = handleLine('/report #12 took my shield too', 11, 0xff000011);
+      yes('a name and the same character number share the report cooldown',
           r.toProfile.said.length === 1 && /You reported them/.test(r.toProfile.said[0].text));
 
       // Asked wrong, and about yourself.
       r = handleLine('/report', 11, 0xff000011);
       yes('/report on its own says how to use it',
-          r.toProfile.said.length === 1 && /\/report Lydia shoved me/.test(r.toProfile.said[0].text));
+          r.toProfile.said.length === 1 && /\/report #123456789 shoved me/.test(r.toProfile.said[0].text));
       r = handleLine('/report Lydia Stormblade', 11, 0xff000011);
       yes('/report with a name and no reason asks for the reason',
           r.toProfile.said.length === 1 && /Say what Lydia Stormblade did/.test(r.toProfile.said[0].text));
@@ -313,6 +314,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       // Every reply the block can give, in plain words.
       yes('every line said in this run follows the words rules (' + EVERY.length + ' lines)',
           EVERY.length > 20 && EVERY.every(fair));
+
+      r = handleLine('/report #123456789 pushed me by the bridge', 11, 0xff000011);
+      await settle(r.toProfile, 3);
+      yes('an offline number reaches staff by its displayed number',
+          r.toProfile.to(13).some(line => line.includes('reported #123456789: pushed me by the bridge')));
     }
 
     // ------------------------------------------------------- 2. the site --
@@ -328,6 +334,9 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     const rep = rows.find((x) => x.kind === 'report' && x.about === 'Lydia Stormblade');
     yes('the report landed in the inbox, naming who it is about',
         rep && rep.title === 'shoved me off the bridge' && rep.aboutProfileId === 14);
+    const numberReport = rows.find(x => x.kind === 'report' && x.about === '#123456789');
+    yes('the site preserves both the displayed number and the exact offline target',
+        numberReport?.aboutProfileId === 123456789 && numberReport.title === 'pushed me by the bridge');
 
     let r2 = await request(port, 'POST', '/api/report/game', {}, { kind: 'help', profileId: 5 });
     yes('the game route refuses a post with no key', r2.status === 401);

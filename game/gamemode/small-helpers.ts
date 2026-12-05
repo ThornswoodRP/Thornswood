@@ -512,6 +512,15 @@ function idOf(descriptor) {
   }
 }
 
+/** An explicit character number, 0 for an invalid # target, null for a name. */
+function characterNumberFromToken(word) {
+  const token = String(word || '').trim();
+  if (!token.startsWith('#')) return null;
+  if (!/^#[0-9]+$/.test(token)) return 0;
+  const number = Number(token.slice(1));
+  return Number.isSafeInteger(number) && number > 0 ? number : 0;
+}
+
 // ==== thornswood form ids by plugin ====
 /*
   A FORM ID THAT IS SAVED IS SAVED BY PLUGIN (#6245).
