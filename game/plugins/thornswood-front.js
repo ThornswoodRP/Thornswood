@@ -4081,6 +4081,81 @@
     }
   }));
 
+  // RaceMenu preview light. Its SWF sends these SKSE events even when the
+  // stock Papyrus menu-open handler did not run. Use its own light and move
+  // it to the same spot, with no change to the general Papyrus event block.
+  let previewLight = null;
+  let previewLightWanted = true;
+
+  function clearPreviewLight() {
+    const light = previewLight;
+    previewLight = null;
+    previewLightWanted = true;
+    if (!light || !light.owned) { return; }
+    light.ref.disableNoWait(false);
+    void light.ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
+  }
+
+  function startPreviewLight() {
+    const player = sp.Game.getPlayer();
+    const base = sp.Game.getFormFromFile(0x803, 'RaceMenu.esp');
+    if (!player || !base) { return; }
+    // The initialized event comes after the menu opens. Reuse the stock
+    // light if RaceMenu already made one, and leave ownership with its script.
+    const existing = sp.Game.findClosestReferenceOfType(base, player.getPositionX(), player.getPositionY(), player.getPositionZ(), 256);
+    if (existing) {
+      previewLight = { ref: existing, owned: false, ready: true };
+      if (!previewLightWanted) { existing.disableNoWait(false); }
+      return;
+    }
+    const ref = player.placeAtMe(base, 1, false, true);
+    if (!ref) { return; }
+    const light = { ref, owned: true, ready: false };
+    previewLight = light;
+    const heading = player.getAngleZ() * Math.PI / 180;
+    const onMoveFailed = e => {
+      if (previewLight === light) { clearPreviewLight(); }
+      log('could not position the RaceMenu preview light:', e);
+    };
+    try {
+      void ref.moveTo(player, 60 * Math.sin(heading), 60 * Math.cos(heading), player.getHeight(), false).then(
+        () => sp.once('update', guard('race menu preview light placed', () => {
+          if (previewLight !== light || !raceMenuOpen()) { return; }
+          light.ready = true;
+          if (previewLightWanted) { ref.enableNoWait(false); }
+        })),
+        e => sp.once('update', guard('race menu preview light placement failed', () => onMoveFailed(e))),
+      );
+    } catch (e) { onMoveFailed(e); }
+  }
+
+  sp.on('modEvent', guard('race menu preview light', e => {
+    if (!e || e.sender || !raceMenuOpen()) { return; }
+    if (e.eventName === 'RSM_Initialized' || e.eventName === 'RSM_Reinitialized') {
+      if (!previewLight) { startPreviewLight(); }
+      return;
+    }
+    if (e.eventName !== 'RSM_ToggleLight' || e.strArg !== '' || (e.numArg !== 0 && e.numArg !== 1)) { return; }
+    previewLightWanted = e.numArg === 1;
+    if (!previewLight) {
+      if (previewLightWanted) { startPreviewLight(); }
+      return;
+    }
+    if (!previewLight.ready) { return; }
+    if (previewLightWanted) { previewLight.ref.enableNoWait(false); }
+    else { previewLight.ref.disableNoWait(false); }
+  }));
+  sp.on('menuClose', guard('race menu preview light close', e => {
+    if (e && e.name === 'RaceSex Menu') { clearPreviewLight(); }
+  }));
+  sp.on('preLoadGame', guard('race menu preview light before load', () => {
+    // The old world owns the temporary reference. This event has no VM,
+    // so invalidate it without touching it once a save transition begins.
+    previewLight = null;
+    previewLightWanted = true;
+  }));
+  // End RaceMenu preview light.
+
   /*
     ------------------------------------------ closing Skyrim while making a face
 
