@@ -156,6 +156,7 @@ on:
       - 'voice/voice-server.js'
       - 'voice/headlines.js'
       - 'scripts/vps/Server-Log.js'
+      - 'scripts/dev/Build-RecipeTable.ps1'
       - 'scripts/release/App-Part.ps1'
       - 'scripts/release/Build-GameFiles.ps1'
       - 'scripts/release/Build-Front.ps1'
