@@ -1371,6 +1371,10 @@ function chargenTick() {
         }
       } catch (e) { }
 
+      // Each owner needs their own down state before the creation stages.
+      const hurt = globalThis.__thornswoodHurt;
+      if (hurt && hurt.cameIn) { hurt.cameIn(actorId); }
+
       /*
         Somebody who arrives already dead still gets a temple.
 
