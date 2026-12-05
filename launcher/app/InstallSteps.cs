@@ -764,7 +764,7 @@ namespace Thornswood
             "GPL-3.0.txt", "AGPL-3.0.txt",
             "Concentus-LICENSE.txt", "SharpSRTP-LICENSE.txt", "SharpDTLS-LICENSE.txt", "BouncyCastle-LICENSE.txt",
             "dotnet-LICENSE.txt", "dotnet-THIRD-PARTY-NOTICES.txt",
-            "Avalonia-LICENSE.txt", "MicroCom-LICENSE.txt", "Tmds.DBus-LICENSE.txt",
+            "Avalonia-LICENSE.txt", "Avalonia-WebView-LICENSE.txt", "MicroCom-LICENSE.txt", "Tmds.DBus-LICENSE.txt",
             "SkiaSharp-LICENSE.txt", "SkiaSharp-THIRD-PARTY-NOTICES.txt", "ANGLE-LICENSE.txt",
             "Velopack-LICENSE.txt", "Velopack-Rust-crates.txt", "NLayer-LICENSE.txt",
             "Chromium-HRTF-LICENSE.txt", "IRCAM-Listen-HRTF.txt",

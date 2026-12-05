@@ -109,7 +109,7 @@ namespace Thornswood
         static Image galleryImage; static TextBlock galleryBy;
         // The pictures /api/public is showing and where the card is in turning
         // through them. Null until the feed has answered with at least one.
-        static List<Gallery.Shot> galleryShots;
+        static List<Gallery.Shot> galleryShots, galleryApproved;
         static int galleryAt = -1;
         static DispatcherTimer galleryTimer;
         // Gallery page tools (#731). Play keeps the rotating spotlight only.
@@ -1435,7 +1435,9 @@ namespace Thornswood
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
                     galleryWho = who;
-                    galleryShots = (shots != null && shots.Count > 0) ? shots : null;
+                    galleryApproved = shots;
+                    galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
+                    if (galleryShots?.Count == 0) galleryShots = null;
                     galleryAt = -1;
                     PaintGalleryPage();
                     if (galleryShots == null) return;
@@ -1533,13 +1535,14 @@ namespace Thornswood
                     // A list that could not be read leaves the pictures as
                     // they are rather than hiding Play's card; one that was
                     // read keeps every picture already loaded.
-                    if (shots == null) shots = galleryShots;
-                    else Gallery.KeepLoaded(shots, galleryShots);
+                    if (shots == null) shots = galleryApproved;
+                    else Gallery.KeepLoaded(shots, galleryApproved);
+                    galleryApproved = shots;
                     // Keep Play's rotation in step with what the Gallery page
                     // just learnt, without forcing a turn mid-page.
-                    if (shots != null && shots.Count > 0)
+                    galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
+                    if (galleryShots?.Count > 0)
                     {
-                        galleryShots = shots;
                         if (galleryAt < 0 || galleryAt >= galleryShots.Count) galleryAt = -1;
                         if (galleryTimer == null)
                         {
@@ -1556,6 +1559,7 @@ namespace Thornswood
                     {
                         galleryShots = null;
                         galleryAt = -1;
+                        if (galleryTimer != null) galleryTimer.Stop();
                         if (galleryCard != null) galleryCard.IsVisible = false;
                     }
 
@@ -1632,29 +1636,29 @@ namespace Thornswood
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
-            var img = new Image();
-            img.Stretch = Stretch.UniformToFill;
-            img.HorizontalAlignment = HorizontalAlignment.Stretch;
-            img.VerticalAlignment = VerticalAlignment.Stretch;
-            RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
-            if (shot.Image != null) img.Source = shot.Image;
-            frame.Child = img;
-            stack.Children.Add(frame);
-
-            if (shot.Image == null && shot.ImageUrl != null && shot.ImageUrl.Length > 0)
+            if (GalleryVideo.IsVideo(shot.Name))
             {
-                Gallery.Shot hold = shot;
-                Image holdImg = img;
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    Bitmap bi = Gallery.Fetch(hold);
-                    if (bi == null) return;
-                    Dispatcher.UIThread.Post(new Action(delegate
-                    {
-                        if (holdImg != null) holdImg.Source = bi;
-                    }));
-                });
+                frame.Child = GalleryVideoButton(shot.Name, shot.By, false);
             }
+            else
+            {
+                var img = new Image();
+                img.Stretch = Stretch.UniformToFill;
+                img.HorizontalAlignment = HorizontalAlignment.Stretch;
+                img.VerticalAlignment = VerticalAlignment.Stretch;
+                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+                if (shot.Image != null) img.Source = shot.Image;
+                frame.Child = img;
+                if (shot.Image == null && !string.IsNullOrEmpty(shot.ImageUrl))
+                {
+                    ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        Bitmap bi = Gallery.Fetch(shot);
+                        if (bi != null) Dispatcher.UIThread.Post(() => img.Source = bi);
+                    });
+                }
+            }
+            stack.Children.Add(frame);
 
             var meta = new StackPanel();
             meta.Margin = new Thickness(12, 10, 12, 12);
@@ -1709,8 +1713,33 @@ namespace Thornswood
         /// </summary>
         static string GalleryPictureName(string name, string by)
         {
-            string what = "the picture " + (name ?? "");
+            string what = (GalleryVideo.IsVideo(name) ? "the video " : "the picture ") + (name ?? "");
             return string.IsNullOrEmpty(by) ? what : what + " by " + by;
+        }
+
+        static Button GalleryVideoButton(string name, string by, bool pending)
+        {
+            var button = new Button
+            {
+                Theme = Look("Solid"),
+                Content = "Play video",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            AutomationProperties.SetName(button, "Play " + GalleryPictureName(name, by));
+            button.Click += delegate
+            {
+                try
+                {
+                    if (!GalleryVideo.TryShow(win, name, pending, out string error)) SayGallery(error);
+                }
+                catch (Exception ex)
+                {
+                    Swallow.Note("Shell, opening a gallery video", ex);
+                    SayGallery("Could not open the video player. Try again or play approved videos on the Gallery website.");
+                }
+            };
+            return button;
         }
 
         static Border BuildPendingCard(Gallery.Pending item)
@@ -1729,24 +1758,25 @@ namespace Thornswood
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
-            var img = new Image();
-            img.Stretch = Stretch.UniformToFill;
-            RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
-            if (item.Image != null) img.Source = item.Image;
-            frame.Child = img;
-            stack.Children.Add(frame);
-
             Gallery.Pending holdItem = item;
-            Image holdImg = img;
-            ThreadPool.QueueUserWorkItem(delegate
+            if (GalleryVideo.IsVideo(item.Name))
             {
-                Bitmap bi = Gallery.FetchPending(holdItem);
-                if (bi == null) return;
-                Dispatcher.UIThread.Post(new Action(delegate
+                frame.Child = GalleryVideoButton(item.Name, item.By, true);
+            }
+            else
+            {
+                var img = new Image();
+                img.Stretch = Stretch.UniformToFill;
+                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+                if (item.Image != null) img.Source = item.Image;
+                frame.Child = img;
+                ThreadPool.QueueUserWorkItem(delegate
                 {
-                    if (holdImg != null) holdImg.Source = bi;
-                }));
-            });
+                    Bitmap bi = Gallery.FetchPending(holdItem);
+                    if (bi != null) Dispatcher.UIThread.Post(() => img.Source = bi);
+                });
+            }
+            stack.Children.Add(frame);
 
             var meta = new StackPanel();
             meta.Margin = new Thickness(12, 10, 12, 12);
