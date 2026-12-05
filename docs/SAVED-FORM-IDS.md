@@ -136,3 +136,8 @@ upgrades the current ledger and loaded merchant copies. Deploy this first
 under the existing order. A pending trade from before plugin-based hashes must
 finish under the order that wrote it.
 `dungeon-rewards-ledger.json` keeps descriptors already.
+
+`cargo-pack-debits.json` also keeps items by plugin while a ship or cart load
+waits for the character's pack save. Upgrade legacy debits under the order
+that wrote them. If a paid debit's item, poison, or enchantment cannot be
+restored, the debit remains in the register until the plugin is available.
