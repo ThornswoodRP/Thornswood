@@ -1,6 +1,9 @@
 <#
   test-deploy-server-swap.ps1
 
+  NIGHTLY CLOCK: 600 seconds. Two hosted Windows merge runs hit the 300
+  second limit while the serial server swap cases were still running.
+
   Deploy-Server.ps1 stages and checks before it stops anything, and puts the
   old files back when the new server does not answer.
 
