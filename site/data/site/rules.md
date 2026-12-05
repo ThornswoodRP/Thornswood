@@ -175,6 +175,8 @@ going to defend a bad night out.
 
 The setting is 4E 205, in the aftermath of the Skyrim Civil War and the
 Dragon Crisis. Write your character's history to fit that setting.
+The [White Harbour Accord](/world#accord) and the published hold laws are
+in force.
 
 You can be extraordinary. You cannot be the Dragonborn, the Listener, the
 Archmage, the Harbinger, or the last of anything important.

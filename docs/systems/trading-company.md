@@ -6,8 +6,9 @@ pay that stays on the hold's ledger when the haul is confirmed. It
 also makes, sells, and buys.
 
 The Free Skyrim Trading Company carries goods between the holds for
-pay. The [faction guide](../../lore/factions.md) describes the company
-and the people who work for it in 4E 205.
+pay. It hires ships from the Salt-Sage line, the Brine Hall, and the Karth
+Mouth pilots. The [world guide](https://thornswood.net/world#trading-company)
+describes those houses, the Company's warehouses, and its trade.
 
 Carriages and ferries move people. They are not the company. See
 [Carriages and ferries](carriages.md). A lot of goods at once go on a cart that

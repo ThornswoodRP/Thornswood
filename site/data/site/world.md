@@ -27,13 +27,14 @@ from the contested territories on 7 Sun's Dawn.
 The Jarls convened at High Hrothgar on 10 Sun's Dawn and chose Eirik
 Ravensgard of the Rift on 18 Sun's Dawn. On 20 First Seed, Eirik and the
 court began sending royal decrees to the holds. Eirik died after six
-months on the throne.
+months on the throne. Before the Moot chose him, he had been a housecarl
+at nineteen and a Jarl's steward at thirty.
 
 ## The Moot in 4E 205
 
 The Jarls have spent six months seeking a successor. The crown is vacant.
-Each hold still has its own court, its own concerns, and its own memory
-of the war. News travels by road and by ship, and the same story can
+The hold laws are in force. Each hold still has its own court, its own
+concerns, and its own memory of the war. News travels by road and by ship, and the same story can
 sound very different by the time it reaches another hold.
 
 ## Other events in the holds and on Solstheim
@@ -94,6 +95,63 @@ sound very different by the time it reaches another hold.
   of Whiterun, the Legion's withdrawal, and Eirik's election and first
   decrees are recorded above.
 
+## The Imperial Embassy
+
+The [White Harbour Accord](#accord) permits the Empire one embassy in
+Solitude. Much of what the Empire learns about Skyrim passes through a warehouse whose staff are polite and closely watched. Its
+Ambassador keeps twenty people on the roll, with six guards who bear arms
+inside the walls. The Penitus Oculatus has no house of its own in Skyrim.
+
+Skyrim's law governs outside the embassy. Within its walls, visitors are
+owed the protections of Imperial law. A person cannot be seized across the
+gate. The Ambassador or the Jarl must ask for that person's return.
+
+## The Thalmor Remnant
+
+The Accord bars both sides from harbouring Justiciars. Those who went
+to ground work through the holds and along the coast under other names. People call them the Remnant. Some move gold and poison. The
+holds do not know whose orders the Remnant still follows or whether anyone is
+coming to help it. The Remnant has no embassy to shelter in, and its agents
+cannot expect protection from the Imperial embassy.
+
+<a id='trading-company'></a>
+
+## The Free Skyrim Trading Company
+
+The Free Skyrim Trading Company carries cargo between the holds. Its factors
+rent old East Empire warehouses from the Jarls. The docks belong to the holds,
+and the Company owns no pier and no ship. It hires both, carries for anyone
+who pays, and takes its cut when the load arrives. It also buys goods that
+leave Skyrim for good. The warehouse used by the Imperial Embassy is outside
+its leases.
+
+Under the Accord, grain, wine, paper, and worked goods come in. Ore, timber,
+fur, and salt go out. Nobody agrees who founded the Company or whose silver paid for its
+charter. The signs over the old doors still say East Empire in places.
+
+## The ships
+
+The Company owns no ship, so every crate it carries rides in somebody else's
+hold. Most of those holds belong to three houses, and none of them is old.
+
+**The Salt-Sage line** sails out of Windhelm. It grew from the Northern Maiden
+and her run to Raven Rock, and it still writes her name at the top of its
+oldest ledger. It is a Nord house, and proud of it, and it hires more hulls
+than it can crew.
+
+**The Brine Hall** is the Grey Quarter's. Dunmer and Argonian crews who could
+not get a berth on a Nord ship put what they had into two hulls and a counting
+room on the Windhelm docks. They sail the Sea of Ghosts to Raven Rock and back
+in weather the Nord houses wait out.
+
+**The Karth Mouth pilots** are Solitude's, lightermen and pilots who know the
+river mouth under the Blue Palace better than any chart does. They carry the
+western coast, and take crates out to the deep water where the big hulls ride.
+
+Each house is kept by its captains, and each has a seat at the head of its
+table that nobody has filled for long. Whoever can win a house's captains over
+can have it. The Company hires from whoever holds it.
+
 ## Creating a character
 
 - Think about where your character was during the war or the Dragon Crisis.
@@ -110,15 +168,19 @@ sound very different by the time it reaches another hold.
 
 # The White Harbour Accord
 
-This is a document from the former Thornswood timeline. The text below is
-preserved for reference and describes no agreement in force in 4E 205.
+*Agreed at Dawnstar between the Kingdom of Skyrim and the Empire of Tamriel.
+In force by the opening of 4E 205.*
 
-*Agreed at Dawnstar, 4E 221, between the Kingdom of Skyrim and the Empire of
-Tamriel. In force.*
+After the Legion withdrew, the Crown and the Empire negotiated over trade
+and the status of Imperial representatives. Cyrodiil had grain. Skyrim had
+ore, timber, and ports on the Sea of Ghosts. Eirik's court and the Imperial
+Legate agreed on trade and on a single embassy in Solitude. The East Empire
+Company vacated warehouses on the docks, and the holds kept control of the
+piers.
 
-The Accord is the reason there is an Imperial embassy in a country that
-threw the Empire out. It has nine articles. The First and the Fourth are the
-two argued over most in the taverns.
+The full text is kept at the Blue Palace and a copy hangs in each hold's
+longhouse. The First and the Fourth are the articles most argued over in
+the taverns.
 
 ---
 
@@ -194,7 +256,7 @@ The Empire acknowledges that this worship is lawful in Skyrim and undertakes
 never to say otherwise within its borders.
 
 What the Empire does inside its own borders is the Empire's business and is not
-Skyrim's to settle. This sentence took four months of the three years.
+Skyrim's to settle.
 
 ## Article the Seventh: On the Roads
 
@@ -208,8 +270,8 @@ have broken this one.
 
 ## Article the Eighth: On Ransom and Return
 
-Prisoners of the war of 4E 201 to 202, living, were returned within one year of
-signing. This was done.
+Living prisoners of the Civil War of 4E 201 to 203 are to be returned
+within one year of signing.
 
 The bones of the Imperial dead may be reclaimed by their kin at any time
 without hindrance, toll, or question. The bones of Skyrim's dead in Cyrodiil
@@ -226,8 +288,7 @@ war by accident.
 
 ---
 
-*Signed by the hand of Ulfric, High King of Skyrim, and by the hand of the
-Imperial Legate at Dawnstar, in the two hundred and twenty-first year of the
-Fourth Era.*
+*Signed at Dawnstar by the representatives of the Kingdom of Skyrim and the
+Empire of Tamriel.*
 
 ---

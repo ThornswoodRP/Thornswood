@@ -8,13 +8,14 @@ const path = require('node:path');
 const read = file => fs.readFileSync(path.join(__dirname, '..', '..', file), 'utf8');
 const flatten = text => text.replace(/\s+/g, ' ');
 const world = read('site/data/site/world.md');
-const archiveStart = world.indexOf("<a id='accord'></a>");
-assert.ok(archiveStart > 0, 'the existing Accord link still points to the archive');
-const currentWorld = flatten(world.slice(0, archiveStart));
-const archive = world.slice(archiveStart);
-assert.match(archive, /former Thornswood timeline/);
-assert.match(archive, /4E 221/);
-assert.equal((archive.match(/^## Article the /gm) || []).length, 9);
+const accordStart = world.indexOf("<a id='accord'></a>");
+assert.ok(accordStart > 0, 'the existing Accord link still points to the treaty');
+const currentWorld = flatten(world.slice(0, accordStart));
+const accord = world.slice(accordStart);
+assert.match(currentWorld, /The hold laws are in force/);
+assert.match(accord, /In force by the opening of 4E 205/);
+assert.doesNotMatch(accord, /4E 221|Signed by the hand of Ulfric/);
+assert.equal((accord.match(/^## Article the /gm) || []).length, 9);
 
 const home = read('site/public/home.html');
 assert.match(home, /<meta name="description" content="[^"]*4E 205/);
@@ -39,6 +40,16 @@ assert.match(currentWorld, /10 Sun's Dawn and chose Eirik Ravensgard of the Rift
 assert.match(currentWorld, /20 First Seed.*Eirik died after six months on the throne/);
 assert.match(currentWorld, /spent six months seeking a successor\. The crown is vacant/);
 assert.match(currentWorld, /Greybeards have since disappeared/);
+const factions = read('lore/factions.md');
+for (const text of [currentWorld, flatten(factions), flatten(discord[0])]) {
+  for (const name of ['Free Skyrim Trading Company', 'Salt-Sage line', 'Brine Hall', 'Karth Mouth pilots']) {
+    assert.ok(text.includes(name), name + ' remains part of the current setting');
+  }
+}
+assert.match(currentWorld, /<a id='trading-company'><\/a>/);
+assert.match(home, /href="\/world#trading-company"/);
+assert.match(home, /href="\/world#accord"/);
+
 assert.doesNotMatch(currentWorld + home + discord[0], /4E 252|4E 229|fifty years ago/);
 
-console.log('Public lore, succession, character guidance and Accord archive agree.');
+console.log('Public lore, succession, character guidance and the Accord agree.');

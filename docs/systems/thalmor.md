@@ -62,7 +62,9 @@ way it runs the rest of that cast: see
 ## What you cannot do
 
 You cannot be a Justiciar in the open and also be under the King's
-peace. The hostile-marker rules apply in the holds.
+peace. Article the Fifth of the [White Harbour Accord](https://thornswood.net/world#accord)
+bars both sides from harbouring, funding, employing, or carrying a Justiciar.
+The hostile-marker rules apply in the holds.
 
 You cannot use the embassy as a door. The Ambassador hands a Thalmor
 over as readily as a Jarl does.

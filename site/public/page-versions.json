@@ -523,6 +523,22 @@
     ],
     "rules": [
       {
+        "sha256": "4188c1d0ff57afc027ebd5c9e3c9252dd428f232d4838039bee3623c779aa5cd",
+        "changed": "2026-12-04"
+      },
+      {
+        "sha256": "67f3db4acbd8f143080184d352514ac4e82f0f9e3cc3ee9cc48c1dae439bf5a1",
+        "changed": "2026-12-04"
+      },
+      {
+        "sha256": "90838cb05a32aea983ef1ba3b8395a6e88dafcbf158376823c42582be99687e0",
+        "changed": "2026-12-04"
+      },
+      {
+        "sha256": "fce37cddcc63f6dc371eaf549adfd2e08930af6f208d9844e9a31ee18b7be798",
+        "changed": "2026-12-04"
+      },
+      {
         "sha256": "d19c01474d31d93914a5bdac7c104f5864fa5e456a4edb02ca2576103ab9adb3",
         "changed": "2026-12-04"
       },

@@ -6,8 +6,10 @@ has a head who speaks for the faction.
 
 The Legion withdrew from contested territory in 4E 203. The Stormcloak
 armies lost Ulfric at Whiterun. A veteran of either side can carry that
-history into play. No Legion soldier sets foot in Skyrim under arms.
-The Greybeards disappeared after the Dragon Crisis.
+history into play. Former Stormcloaks now serve in the Crown's service
+and hold guards, as some did in the High King's Guard under Eirik. No Legion
+soldier sets foot in Skyrim under arms. The Greybeards disappeared after
+the Dragon Crisis.
 
 ---
 
@@ -15,9 +17,11 @@ The Greybeards disappeared after the Dragon Crisis.
 
 ### The Imperial Embassy
 
-One house in Solitude, with twenty people in service. Six of them are armed,
-and only inside the walls. The Ambassador represents Imperial interests in
-Solitude as the holds recover from the war.
+The White Harbour Accord allows one Imperial house in Solitude, with
+twenty people in service. Six of them are armed, and only inside the walls. The Ambassador represents Imperial interests in
+Solitude as the holds recover from the war, buys grain for the holds and
+watches for the Dominion. Imperial law runs inside the embassy's doors.
+The Penitus Oculatus has no house of its own in Skyrim.
 
 *Playing here:* embassy staff, Imperial citizens under its protection,
 couriers and clerks. The embassy is lawful and closely watched, and its
@@ -27,7 +31,9 @@ people can be sent home for one bad night.
 
 The Thalmor still pursue the Dominion's interests. The Remnant is the name
 used here for agents working in secret. Open displays of Justiciar arms or
-Dominion banners draw hostility in the holds.
+Dominion banners draw hostility in the holds. The Remnant moves gold and
+poison under other names. The Empire hands over a Justiciar as readily
+as a hold would. Both sides are bound by the Accord's terms on the Dominion.
 
 *Playing here:* a hunted people with a long memory. They have no embassy to
 run to and no immunity, and their head decides whether the cause is dead or
@@ -35,9 +41,12 @@ only sleeping.
 
 ### The Free Skyrim Trading Company
 
-The Company rents warehouses from the Jarls, owns no pier
+The Company rents its old East Empire warehouses from the Jarls, owns no pier
 and no ship, and carries goods for anybody who pays. It takes its cut when a
-load arrives. Some of its doors still carry the old East Empire signs.
+load arrives. Some of its doors still carry the old East Empire signs. Its
+carriers include the Salt-Sage line, the Brine Hall, and the Karth Mouth
+pilots. The [world guide](https://thornswood.net/world#trading-company)
+describes their routes and how the Company operates.
 
 *Playing here:* haulers, buyers, factors and guards for hire. Its head is
 given the seat, like a Jarl, and answers to the Jarls whose warehouses it
@@ -85,7 +94,9 @@ happened.
 
 The Ratway under Riften. The Guild has renewed old ties and is looking for
 influence in Riften as the holds recover. It renewed its pact with
-Nocturnal in 4E 202. Its Guild Master sits in the Ragged Flagon.
+Nocturnal in 4E 202. The Guild keeps a fence in every hold and counts
+favours owed by more than one Jarl. Its Guild Master sits in the Ragged
+Flagon.
 
 *Playing here:* thieves, fences and fixers. The Guild's oldest rule is no
 killing.
@@ -139,7 +150,8 @@ defeated the Silver Hand in Eastmarch in 4E 201.
 The Reach was theirs before Markarth was anybody's, and they have never
 accepted otherwise. The Markarth Incident and the more recent turmoil
 around Cidhna Mine still shape their claims in the Reach. A Forsworn
-force moved to take Markarth after the riot in 4E 202.
+force moved to take Markarth after the riot in 4E 202. Ulfric hunted them
+to the end of his life. During his short reign, Eirik left the hills alone.
 
 *Playing here:* Reachfolk with briarhearts and grudges. Outlaws in Markarth,
 heroes in the hills.
