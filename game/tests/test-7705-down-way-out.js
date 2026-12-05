@@ -352,7 +352,13 @@ if (HURT_SRC && DYING_SRC) {
   if (a >= 0 && b > a) {
     const hooks = [], updates = [], said = [];
     const sp = {
-      storage: {},
+      // Skyrim Platform returns a callable sentinel for unset storage keys.
+      storage: new Proxy({}, {
+        get: function (target, key) {
+          if (key in target) { return target[key]; }
+          return function () { throw new Error('Unset storage key ' + key); };
+        }
+      }),
       hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
       on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
     };
@@ -365,7 +371,9 @@ if (HURT_SRC && DYING_SRC) {
                 'SprintStart', 'SneakStart', 'SneakStop', 'IdleForceDefaultState', 'IdleStop'];
     yes('F1 one hook, on their own character and nobody else\'s', hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14);
     frame();
-    yes('F2 up, nothing is refused', UP.every(function (n) { return send(n) === n; }));
+    yes('F2 a never-downed character can jump, sprint, and reset when storage returns its unset-key sentinel',
+      typeof sp.storage.thornswoodDown === 'function' && UP.every(function (n) { return send(n) === n; }));
+    yes('F2 ...and the front never reports that character as down', !said.some(function (l) { return l.startsWith('held down: down'); }));
     sp.storage.thornswoodDown = true;
     frame();
     yes('F3 down: a stagger, a recoil, a jump, a sprint, a change of stance and a reset are all refused',

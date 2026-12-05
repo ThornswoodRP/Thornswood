@@ -8362,7 +8362,8 @@
   let downSaid = {};
 
   sp.on('update', guard('held down', () => {
-    const d = !!sp.storage.thornswoodDown;
+    // Skyrim Platform returns a callable placeholder for unset storage keys.
+    const d = sp.storage.thornswoodDown === true;
     if (d !== heldDown) {
       heldDown = d;
       downSaid = {};
