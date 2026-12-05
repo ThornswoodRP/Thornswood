@@ -2162,51 +2162,6 @@
     try { return !!sp.Ui.isMenuOpen('RaceSex Menu'); } catch (e) { return false; }
   }
 
-  // RaceMenu sends these through SKSE, while the multiplayer client blocks
-  // their stock Papyrus receivers. Write the same native appearance fields
-  // that SkyMP reads when the player accepts the menu.
-  sp.on('modEvent', guard('RaceMenu colors', (event) => {
-    const hair = event.eventName === 'RSM_HairColorChange';
-    if (!hair && event.eventName !== 'RSM_TintColorChange') { return; }
-    if (event.sender || !raceMenuOpen() || !/^-?\d{1,10}$/.test(event.strArg)) { return; }
-    const argb = Number(event.strArg);
-    if (argb < -0x80000000 || argb > 0xffffffff) { return; }
-
-    if (hair) {
-      const player = sp.Game.getPlayer();
-      const base = player && player.getActorBase();
-      // Use RaceMenu's own reusable ColorForm. Creating a new form for
-      // every color-picker preview would accumulate forms.
-      const color = sp.ColorForm.from(sp.Game.getFormFromFile(0x801, 'RaceMenu.esp'));
-      if (base && color) {
-        color.setColor(argb & 0xffffff);
-        base.setHairColor(color);
-        sp.Game.updateHairColor();
-      }
-      return;
-    }
-
-    const argument = event.numArg;
-    // RaceMenu encodes type * 1000 + index. Only native tint types are
-    // captured by SkyMP, and the index must name that type's actual mask.
-    if (!Number.isInteger(argument) || argument < 0 || argument >= 15000) { return; }
-    const type = Math.floor(argument / 1000);
-    const index = argument % 1000;
-    const available = sp.Game.getNumTintsByType(type);
-    if (index >= available) { return; }
-    // RaceMenu selects one native warpaint at a time. Clear the alpha of
-    // the previously selected mask so observers never receive two.
-    if (type === 7 && (argb >>> 24)) {
-      for (let i = 0; i < available; i++) {
-        if (i === index) { continue; }
-        const previous = sp.Game.getTintMaskColor(type, i) | 0;
-        if (previous >>> 24) { sp.Game.setTintMaskColor(previous & 0xffffff, type, i); }
-      }
-    }
-    sp.Game.setTintMaskColor(argb | 0, type, index);
-    sp.Game.updateTintMaskColors();
-  }));
-
   function gameMenuOpen() {
     try { return sp.Utility.isInMenuMode(); } catch (e) { return true; }
   }
@@ -4048,6 +4003,51 @@
       return false;
     }
   }
+
+  // RaceMenu sends these through SKSE, while the multiplayer client blocks
+  // their stock Papyrus receivers. Write the same native appearance fields
+  // that SkyMP reads when the player accepts the menu.
+  sp.on('modEvent', guard('RaceMenu colors', (event) => {
+    const hair = event.eventName === 'RSM_HairColorChange';
+    if (!hair && event.eventName !== 'RSM_TintColorChange') { return; }
+    if (event.sender || !raceMenuOpen() || !/^-?\d{1,10}$/.test(event.strArg)) { return; }
+    const argb = Number(event.strArg);
+    if (argb < -0x80000000 || argb > 0xffffffff) { return; }
+
+    if (hair) {
+      const player = sp.Game.getPlayer();
+      const base = player && player.getActorBase();
+      // Use RaceMenu's own reusable ColorForm. Creating a new form for
+      // every color-picker preview would accumulate forms.
+      const color = sp.ColorForm.from(sp.Game.getFormFromFile(0x801, 'RaceMenu.esp'));
+      if (base && color) {
+        color.setColor(argb & 0xffffff);
+        base.setHairColor(color);
+        sp.Game.updateHairColor();
+      }
+      return;
+    }
+
+    const argument = event.numArg;
+    // RaceMenu encodes type * 1000 + index. Only native tint types are
+    // captured by SkyMP, and the index must name that type's actual mask.
+    if (!Number.isInteger(argument) || argument < 0 || argument >= 15000) { return; }
+    const type = Math.floor(argument / 1000);
+    const index = argument % 1000;
+    const available = sp.Game.getNumTintsByType(type);
+    if (index >= available) { return; }
+    // RaceMenu selects one native warpaint at a time. Clear the alpha of
+    // the previously selected mask so observers never receive two.
+    if (type === 7 && (argb >>> 24)) {
+      for (let i = 0; i < available; i++) {
+        if (i === index) { continue; }
+        const previous = sp.Game.getTintMaskColor(type, i) | 0;
+        if (previous >>> 24) { sp.Game.setTintMaskColor(previous & 0xffffff, type, i); }
+      }
+    }
+    sp.Game.setTintMaskColor(argb | 0, type, index);
+    sp.Game.updateTintMaskColors();
+  }));
 
   /*
     The race menu closing, told to the server as a line. The server waits
