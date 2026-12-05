@@ -67,6 +67,9 @@ using System;
 
 namespace Thornswood
 {
+    // The fixture has no launcher log or real install path.
+    static class Paths { public static string LogFile = null; }
+
     static class NoSteamCopyTest
     {
         static int fails;
@@ -102,7 +105,7 @@ $dll = $null
 try {
     $dll = Build-LauncherCode -Exe -Source $driver -Main 'Thornswood.NoSteamCopyTest' -File @(
         (Join-Path $App 'InstallSteps.cs'), (Join-Path $App 'InstallAgreements.cs'), (Join-Path $App 'PathFence.cs'),
-        (Join-Path $App 'InstallPlace.cs'), (Join-Path $App 'InstallShortcut.cs'), (Join-Path $App 'Failure.cs'), (Join-Path $App 'WholeFile.cs')) `
+        (Join-Path $App 'InstallPlace.cs'), (Join-Path $App 'InstallShortcut.cs'), (Join-Path $App 'Failure.cs'), (Join-Path $App 'WholeFile.cs'), (Join-Path $App 'Swallow.cs')) `
         -Resource @{ 'skyrim-files.json' = (Join-Path (Join-Path $Repo 'records') 'skyrim-files.json') }
 } catch { Write-Host ('      ' + $_.Exception.Message) }
 Yes '2. InstallPlace builds with a driver' ($null -ne $dll)
