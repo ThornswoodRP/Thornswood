@@ -1,145 +1,117 @@
-# Fifty Years of a Free Skyrim
+# Skyrim in 4E 205
 
-*Being an account of the years since the Crown was settled, set down at
-Windhelm in the year 4E 252.*
+The Skyrim Civil War and the Dragon Crisis have ended. The holds are
+rebuilding, and people who lived through both crises are still making sense of
+what they lost, what they owe, and where they belong.
 
-## The War, and the end of it
+## The Dragon Crisis
 
-By the close of 4E 202 the Legion held the road and nothing else. Solitude had
-been taken in the winter. General Tullius was dead. The Empire, with the
-Dominion at its throat and no strength left to spare for a province that had
-stopped paying, signed.
+On 17 Last Seed, 4E 201, Alduin returned at Helgen. The Last Dragonborn
+answered the Greybeards' summons on 25 Last Seed. On 28 Hearthfire, the
+Empire and Stormcloaks agreed to a temporary truce at High Hrothgar so they
+could face the dragon threat. On 7 Frostfall, the Dragonborn defeated Alduin
+in Sovngarde.
+The Greybeards have since disappeared.
 
-The terms were short. Skyrim would govern Skyrim. Imperial soldiers would leave
-by the first thaw. The Empire kept its claim on paper and nothing else.
+## The Civil War
 
-Ulfric Stormcloak was crowned High King by the Moot at Windhelm in 4E 203. He
-was fifty-one. He would hold the crown for twenty-six years.
+On 8 Morning Star, 4E 201, Ulfric Stormcloak killed High King Torygg
+in single combat. Emperor Titus Mede II sent General Tullius to Skyrim
+on 16 Morning Star. The High Hrothgar truce broke on 16 Frostfall, and
+the two armies returned to the war. Whiterun, Solitude, and Windhelm
+suffered heavy civilian losses by 21 Morning Star, 4E 203.
+The fighting ended at the siege of Whiterun on 1 Sun's Dawn, 4E 203.
+Ulfric Stormcloak died in the conflict. The Imperial Legion withdrew
+from the contested territories on 7 Sun's Dawn.
 
-## The Expulsion
+The Jarls convened at High Hrothgar on 10 Sun's Dawn and chose Eirik
+Ravensgard of the Rift on 18 Sun's Dawn. On 20 First Seed, Eirik and the
+court began sending royal decrees to the holds. Eirik died after six
+months on the throne.
 
-The Thalmor did not leave when the Legion left. They had never been the
-Empire's, only its guests, and they saw no reason a change of flag should
-trouble them.
+## The Moot in 4E 205
 
-In 4E 209 the High King ordered them out. The holds call it the Expulsion. The
-embassy at Haafingar was emptied in a night. Every Justiciar in Skyrim was
-given until the new moon to be over a border, and those who were not were
-hunted.
+The Jarls have spent six months seeking a successor. The crown is vacant.
+Each hold still has its own court, its own concerns, and its own memory
+of the war. News travels by road and by ship, and the same story can
+sound very different by the time it reaches another hold.
 
-The Aldmeri Dominion protested. It did not march. It was still bleeding from a
-war of its own, and Skyrim was no longer worth the cost of taking.
+## Other events in the holds and on Solstheim
 
-The Thalmor have been illegal in Skyrim for forty-three years, and some of them
-are still here.
+### 4E 201
 
-## The Sundered Years
+- **18 to 21 Last Seed.** The Dragonborn met the Companions on the 18th and
+  took up the fight against the dragon threat at Whiterun on the 21st.
+  Isran reformed the Dawnguard in the Rift on the 20th.
+- **6 to 18 Hearthfire.** The Dragonborn learned the Companions' secret on
+  the 6th. The Silver Hand killed Harbinger Kodlak Whitemane on the 9th,
+  and the Dragonborn defeated them in Eastmarch on the 11th. Whiterun's
+  Gildergreen was restored on the 18th.
+- **25 Hearthfire.** An investigation into a forgotten cult in the Pale
+  recovered a relic of Mehrunes Dagon.
+- **17 to 23 Frostfall.** Potema's influence in Solitude was put to rest on
+  the 17th. The court investigated disturbances in the Blue Palace on
+  the 18th. Meridia's shrine and temple near Solitude were restored on the
+  23rd.
+- **15 to 30 Sun's Dusk.** The Dark Brotherhood assassinated Emperor Titus
+  Mede II in Solitude on the 15th. Largashbur faced a giant and a curse
+  on the 20th. The Butcher was exposed in Windhelm on the 29th, and
+  Nurelion died after the restoration of the White Phial on the 30th.
+- **8 to 20 Evening Star.** Seekers of Hermaeus Mora's knowledge explored
+  the Dwemer ruins and Blackreach on the 8th. The Thieves Guild stole the
+  Eyes of the Falmer on the 20th.
 
-The years after the Expulsion brought no peace, but nobody in Skyrim was
-strong enough to make war.
+### 4E 202
 
-Justiciars who had not made the border went to ground. Some died in it. Some
-did not, and their grandchildren are still here, running gold and poison and
-worse under other names, through the holds and along the coast. They have no
-name for themselves. Other people call them the Remnant.
+- **2 to 13 Morning Star.** Nightmares afflicted Dawnstar on the 2nd,
+  the College of Winterhold uncovered the Eye of Magnus on the 10th,
+  and a gathering of Boethiah's followers was exposed on the 13th.
+- **4 First Seed.** Sanguine's mischief disrupted several Eastmarch
+  settlements.
+- **24 Rain's Hand to 18 Second Seed.** Miraak's influence spread over
+  Solstheim on 24 Rain's Hand. The Dragonborn reached Raven Rock on
+  5 Second Seed and defeated Miraak on the 8th. Raven Rock Mine reopened
+  on the 12th, and a plot against Councilor Lleril Morvayn failed on the
+  18th.
+- **28 Second Seed to 1 Midyear.** The Thieves Guild renewed its pact
+  with Nocturnal on 28 Second Seed and began plotting to take power in
+  Riften on 1 Midyear.
+- **30 Second Seed to 25 Midyear.** Namira's followers were discovered in
+  the Reach on 30 Second Seed. Markarth suffered further losses after
+  the events at the abandoned house on 13 Midyear. The Forsworn conspiracy
+  and the Cidhna Mine riot displaced residents on the 15th, and the
+  Forsworn moved to take Markarth on the 25th.
+- **28 Sun's Dusk to 8 Evening Star.** The Dragonborn and Serana recovered
+  Auriel's Bow on 28 Sun's Dusk. Lord Harkon fell on 5 Evening Star, ending
+  his threat to blot out the sun. The Dark Brotherhood began courting
+  influence in Falkreath on the 8th.
 
-Most of them do not want Skyrim back. No Dominion order to retake it has
-reached them, and no Dominion fleet has been seen off the coast. Their cause
-has looked dead for forty years, and what they want now is coin, safety, and
-revenge on whoever is nearest.
+### 4E 203
 
-As far as anyone can tell they answer to nobody any more, and that makes them
-the most dangerous people in Skyrim.
+- **14 Morning Star.** A candidate favored by the Dark Brotherhood took
+  the throne of Falkreath.
+- **21 Morning Star to 20 First Seed.** The war's final losses, the siege
+  of Whiterun, the Legion's withdrawal, and Eirik's election and first
+  decrees are recorded above.
 
-## The White Harbour Accord
+## Creating a character
 
-The Empire could not come back with soldiers, so it came back with trade.
-
-By 4E 218 the harvests had failed twice, the eastern roads were shut, and
-Skyrim could not feed itself. Cyrodiil had grain. Skyrim had ore, timber, and a
-coastline the Dominion had not tried to blockade.
-
-The talking took three years and one walkout. The Accord was signed at Dawnstar
-in 4E 221 and it is the reason there is an Imperial embassy in Solitude today.
-
-The Accord is a trade, not an apology. Both sides got the thing they needed and
-neither got the thing they wanted. The Empire wanted the province. It got a
-warehouse. Skyrim wanted the Empire gone for good. It got grain.
-
-The full text is kept at the Blue Palace and a copy hangs in every hold's
-longhouse, because the High King of the day wanted every Nord able to read
-exactly what had and had not been given away.
-
-## The Free Skyrim Trading Company
-
-Article the Third left the Empire one house in Skyrim, and the East Empire
-Company was not it. In the spring of 4E 222 its factors at Solitude and
-Windhelm sold what they could carry and walked away from what they could not.
-The piers had never been theirs to sell. They went back to the holds that stood
-over them, as Article the First said every harbour would.
-
-What was left on the docks was the work of getting a crate from one hold to
-another and being paid for it. The Free Skyrim Trading Company took it up. It
-rents the old warehouses from the Jarls, owns no pier and no ship, and hires
-both from whoever has them. It carries for anyone who pays, keeps its cut when
-a load arrives, and buys the things that leave Skyrim for good. The one
-warehouse the Empire kept is its embassy, and the Company does not rent it.
-
-Nobody agrees who founded the Company or whose silver paid for its charter.
-The signs over the old doors still say East Empire in places, and the Company
-has not painted them over.
-
-## The ships
-
-The Company owns no ship, so every crate it carries rides in somebody else's
-hold. Most of those holds belong to three houses, and none of them is old.
-
-**The Salt-Sage line** sails out of Windhelm. It grew from the Northern Maiden
-and her run to Raven Rock, and it still writes her name at the top of its
-oldest ledger. It is a Nord house, and proud of it, and it hires more hulls
-than it can crew.
-
-**The Brine Hall** is the Grey Quarter's. Dunmer and Argonian crews who could
-not get a berth on a Nord ship put what they had into two hulls and a counting
-room on the Windhelm docks. They sail the Sea of Ghosts to Raven Rock and back
-in weather the Nord houses wait out.
-
-**The Karth Mouth pilots** are Solitude's, lightermen and pilots who know the
-river mouth under the Blue Palace better than any chart does. They carry the
-western coast, and take crates out to the deep water where the big hulls ride.
-
-Each house is kept by its captains, and each has a seat at the head of its
-table that nobody has filled for long. Whoever can win a house's captains over
-can have it. The Company hires from whoever holds it.
-
-## Now
-
-Ulfric died in his bed in 4E 229.
-
-The Moot sat for eleven days and did not choose his kin. It chose **Eirik
-Ravensgard** of the Rift, who had been a housecarl at nineteen and a Jarl's
-steward at thirty and who had made no enemies worth the name. He has held the
-crown for twenty-three years. He is neither loved nor hated.
-
-The crown sits above the holds and below nothing. There is no Emperor over it.
-Each hold keeps its own Jarl, its own court, its own law within the High King's
-law, and its own opinion of everyone else's.
-
-The roads are safer than they were, and still not safe. The mines are running.
-There is an embassy in Solitude flying a flag that used to fly over all of
-this. Its staff are polite, and few in Skyrim trust them.
-
-The Remnant still keep their old orders, and nobody in Skyrim knows whether
-anyone is left to give them new ones.
-
-Plenty of people alive today remember the war.
-
+- Think about where your character was during the war or the Dragon Crisis.
+  A Legion veteran, a former Stormcloak, a displaced trader, or someone who
+  kept a household going can all have a place in 4E 205.
+- Give them a present-day reason to travel, settle, find work, rebuild a
+  relationship, or take an interest in the Moot.
+- Keep major roles such as the Dragonborn out of your character's backstory.
+  Use the [roleplay rules](/rules) for offices and titles.
 
 ---
 
 <a id='accord'></a>
 
 # The White Harbour Accord
+
+This is a document from the former Thornswood timeline. The text below is
+preserved for reference and describes no agreement in force in 4E 205.
 
 *Agreed at Dawnstar, 4E 221, between the Kingdom of Skyrim and the Empire of
 Tamriel. In force.*
@@ -259,32 +231,3 @@ Imperial Legate at Dawnstar, in the two hundred and twenty-first year of the
 Fourth Era.*
 
 ---
-
-## What this means if you are playing here
-
-- **You can play an Imperial.** Citizens, merchants, embassy staff, the
-  Ambassador's people. You are legal, you are watched, and you are one bad
-  night away from being told to leave.
-- **You can play a Legion veteran.** Somebody who served in the war about
-  fifty years ago and settled here when the Legion left is a good character to
-  play. You cannot play a serving Legion soldier: Article the Third keeps
-  every one of them out of Skyrim under arms. The six who bear arms at the
-  embassy are its own guard, not Legion, armed inside those walls and nowhere
-  else. Walk out the gate carrying and you have broken the Accord, and the
-  Ambassador will hand you over rather than answer for you.
-- **You can work for the Free Skyrim Trading Company.** It hauls, buys and
-  sells between the holds, out of the old East Empire warehouses.
-  Its lead seat is given rather than chosen, like a Jarl's.
-- **You can play a Thalmor.** You are a criminal. There is no embassy to run
-  to and no immunity. Whether orders still come from home, and who sends them,
-  is yours to play out. Article the Fifth means the Empire will hand you over
-  as fast as a Nord will. Play it as what it is: a hunted thing with a long
-  memory.
-- **You can play a Jarl or a steward.** Those are positions, not characters,
-  and they are given rather than chosen. A Jarl's seat is asked for on the Jarl
-  application in Discord, which lists only the holds that have no Jarl, and
-  nobody on staff may hold one. A hold's Jarl names its steward, its court and
-  its guards.
-- **Arguing about the Accord in character is encouraged.** Half of Skyrim
-  thinks Article the Fourth gave away too much. The other half says thirty
-  winters of Cyrodiilic grain were worth it.

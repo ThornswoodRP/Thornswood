@@ -1,11 +1,7 @@
 # The Imperial Embassy
 
-One house, in Solitude. Article the Third of the Accord. The Empire
-wanted the province and got a warehouse. This is that warehouse, and
-it is a place with a door, a roll, and a law that is not Skyrim's
-for the people standing inside it.
-
-The text of the Accord is on the site. This page is the numbers.
+The Imperial Embassy keeps a house and a roll in Solitude. This page
+describes the rules for playing embassy staff in 4E 205.
 
 ## The roll
 
@@ -20,11 +16,11 @@ See [Offices](offices.md). Naming a 21st person is refused. Marking a
 
 Armed means the roll says so. The server does not strip a sword at
 the gate by looking at the pack. Outside the gate, a person the roll
-marks armed has broken the Accord, and the Ambassador hands them to
+marks armed has broken the embassy rule, and the Ambassador hands them to
 the Jarl of Haafingar rather than shelter them. That handoff is a
 scene. It is not a teleport.
 
-A Legion veteran who served in the war about fifty years ago and
+A Legion veteran who served in the recent Civil War and
 settled in a hold when the Legion left can be played, is not on this
 roll and is not limited by the 6.
 
@@ -41,9 +37,7 @@ for not doing it.
 
 Neither side reaches in and takes a person. The Empire asks the Jarl.
 Skyrim asks the Ambassador. Both may say no. Saying no is not a war
-by itself. Ending the Accord is a declaration at Dawnstar, in person,
-before witnesses of both, and everything in it stands for a year and
-a day after. That declaration is an event, not a command.
+by itself.
 
 ## The building
 
@@ -65,7 +59,7 @@ Its fare, and which hold's box the fare goes into, are on [Carriages and ferries
 
 Imperial citizens, merchants, embassy staff, the Ambassador's people.
 The 6 who bear arms are the embassy's guard, inside the walls. Walk
-out the gate carrying and you have broken the Accord.
+out the gate carrying and you have broken the embassy rule.
 
 You are watched, and you are one bad night from being told to leave.
 That is the Jarl's scene and the Ambassador's. It is not a profession.
@@ -83,8 +77,7 @@ captain variants are not made. Their references are in
 
 ## Where this is
 
-The Accord is on the site. This page names no building, so the server
-identifies the one suggested on #1390 until the embassy is named: the
+The server identifies the one suggested on #1390 until the embassy is named: the
 Abandoned Warehouse in Solitude. The identity grants no automatic title
 after a property reset (#7071). An existing claim remains its holder's
 until a valid deed transfer, lapse or authorized eviction.

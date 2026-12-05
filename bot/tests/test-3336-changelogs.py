@@ -229,7 +229,7 @@ lines = B.change_lines(key)
 ch = Channel('lore')
 B.failed = []
 t = run(B.keep_changelog(ch, key))
-said = lines[-1].replace('this is 4E 252.', 'this is 4E 252. Patrick confirmed it (#3656).')
+said = lines[-1] + ' Patrick confirmed it (#3656).'
 t.msgs[-1].content = said
 t.msgs.insert(1, Msg(t, 77, 'somebody else'))
 ch.log[:] = []

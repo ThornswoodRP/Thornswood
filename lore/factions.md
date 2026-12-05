@@ -1,34 +1,23 @@
-# The Factions of Skyrim, 4E 252
+# The Factions of Skyrim, 4E 205
 
-*The factions of Skyrim fifty years after the Crown was settled: who they
-are, where they keep, and who leads them.*
+The Civil War and the Dragon Crisis have ended. Sixteen factions keep their
+own people in Skyrim. Some keep halls and ledgers, and some keep caves. Each
+has a head who speaks for the faction.
 
-Sixteen factions keep their own people in Skyrim today. Some keep halls and
-ledgers, and some keep caves. Each has a head, and the head's word is the
-faction's word.
-
-The Legion is gone. Article the Third of the Accord says no Legion soldier
-sets foot in Skyrim under arms, and none has in fifty years. The Stormcloaks
-are gone as well. They became the Crown, the High King's Guard and every
-hold's guard. A veteran of either side is a person with a past, not a member
-of a faction.
-
-The East Empire Company left in 4E 222, and the Free Skyrim Trading Company
-took over its docks. The Penitus Oculatus has no house in Skyrim; what the
-Empire learns here, it learns through its one embassy. The Greybeards take
-nobody.
+The Legion withdrew from contested territory in 4E 203. The Stormcloak
+armies lost Ulfric at Whiterun. A veteran of either side can carry that
+history into play. No Legion soldier sets foot in Skyrim under arms.
+The Greybeards disappeared after the Dragon Crisis.
 
 ---
 
-## Ours: the three the last fifty years made
+## Diplomacy and trade
 
 ### The Imperial Embassy
 
 One house in Solitude, with twenty people in service. Six of them are armed,
-and only inside the walls (Article the Third). The Ambassador keeps the
-Accord, buys grain for the holds and sells it to them, and watches for the
-Dominion as closely as any Nord. Imperial law runs inside the embassy's doors
-and nowhere else.
+and only inside the walls. The Ambassador represents Imperial interests in
+Solitude as the holds recover from the war.
 
 *Playing here:* embassy staff, Imperial citizens under its protection,
 couriers and clerks. The embassy is lawful and closely watched, and its
@@ -36,11 +25,9 @@ people can be sent home for one bad night.
 
 ### The Thalmor
 
-Outlawed since the Expulsion of 4E 209. What is left is the Remnant: the
-grandchildren of Justiciars who missed the border, running gold and poison
-under other names. No order from the Dominion has reached them in forty years
-that anybody can prove. The Empire hands them over as readily as a Nord would
-(Article the Fifth).
+The Thalmor still pursue the Dominion's interests. The Remnant is the name
+used here for agents working in secret. Open displays of Justiciar arms or
+Dominion banners draw hostility in the holds.
 
 *Playing here:* a hunted people with a long memory. They have no embassy to
 run to and no immunity, and their head decides whether the cause is dead or
@@ -48,7 +35,7 @@ only sleeping.
 
 ### The Free Skyrim Trading Company
 
-The Company rents the old East Empire warehouses from the Jarls, owns no pier
+The Company rents warehouses from the Jarls, owns no pier
 and no ship, and carries goods for anybody who pays. It takes its cut when a
 load arrives. Some of its doors still carry the old East Empire signs.
 
@@ -65,10 +52,11 @@ rents.
 Jorrvaskr in Whiterun, as it has been since Ysgramor's day. They are
 fighters for hire who put honour before coin. Their Harbinger is chosen by
 the Circle, not born to it, and the Circle keeps its own counsel in the
-Underforge.
+Underforge. The Silver Hand killed Harbinger Kodlak Whitemane during the
+Dragon Crisis.
 
-*Playing here:* fighters who sell their swords honestly, and enemies of the
-Silver Hand.
+*Playing here:* fighters who sell their swords honestly and remember the
+old fight with the Silver Hand.
 
 ### The College of Winterhold
 
@@ -95,10 +83,9 @@ happened.
 
 ### The Thieves Guild
 
-The Ratway under Riften. The Guild rebuilt itself from nothing once and has
-spent fifty years making sure it never has to again: it keeps a fence in
-every hold and favours owed by more than one Jarl. Its Guild Master sits in
-the Ragged Flagon.
+The Ratway under Riften. The Guild has renewed old ties and is looking for
+influence in Riften as the holds recover. It renewed its pact with
+Nocturnal in 4E 202. Its Guild Master sits in the Ragged Flagon.
 
 *Playing here:* thieves, fences and fixers. The Guild's oldest rule is no
 killing.
@@ -107,7 +94,8 @@ killing.
 
 When somebody performs the Black Sacrament, the Brotherhood answers. Its
 Sanctuaries are hidden, and each door asks a question that only a member can
-answer.
+answer. The Brotherhood killed Titus Mede II in Solitude in 4E 201,
+and began extending its influence into Falkreath's court the next year.
 
 *Playing here:* contracts, killers and the tenets they keep. Every hold
 hangs a murderer.
@@ -119,17 +107,17 @@ hangs a murderer.
 ### The Vigilants of Stendarr
 
 The Vigilants hunt Daedra worshippers, necromancers and vampires, whoever
-they offend in doing it. The Hall of the Vigilant burned in the last century
-and has been rebuilt twice since.
+they offend in doing it. The loss of the Hall of the Vigilant still
+shapes where its members gather.
 
 *Playing here:* zealots with good reason. The Jarls tolerate them as long as
 they ask first.
 
 ### The Dawnguard
 
-Fort Dawnguard in the Rift was rebuilt when the vampires of Volkihar came
-close to putting out the sun, and it is still kept because the vampires are
-still there. The Dawnguard fight with crossbows and Dwarven bolts.
+Isran reformed the Dawnguard in the Rift during the Dragon Crisis. The
+order continues its watch after the fall of Lord Harkon. The Dawnguard fight
+with crossbows and Dwarven bolts.
 
 *Playing here:* vampire hunters. Their old enemy still holds its island.
 
@@ -137,7 +125,8 @@ still there. The Dawnguard fight with crossbows and Dwarven bolts.
 
 Werewolf hunters who no longer tell a beast from a man who might become one.
 Most Jarls call them bandits, and the Companions call them worse. Their
-grudge against Jorrvaskr is older than anybody alive.
+grudge against Jorrvaskr is older than anybody alive. The Dragonborn
+defeated the Silver Hand in Eastmarch in 4E 201.
 
 *Playing here:* hunters on the wrong side of the law, certain they are right.
 
@@ -148,9 +137,9 @@ grudge against Jorrvaskr is older than anybody alive.
 ### The Forsworn
 
 The Reach was theirs before Markarth was anybody's, and they have never
-accepted otherwise. The Markarth Incident is history to everybody else and
-yesterday to them. Ulfric hunted them for the rest of his life. High King
-Eirik leaves the hills alone.
+accepted otherwise. The Markarth Incident and the more recent turmoil
+around Cidhna Mine still shape their claims in the Reach. A Forsworn
+force moved to take Markarth after the riot in 4E 202.
 
 *Playing here:* Reachfolk with briarhearts and grudges. Outlaws in Markarth,
 heroes in the hills.
@@ -168,8 +157,7 @@ voice only when somebody threatens all of them.
 
 Three caravans travel the roads between Whiterun, Markarth and Windhelm. The
 cities still keep them outside the walls, and they trade at the gates. The
-Accord protects Imperial merchants on Skyrim's roads, but it does not cover
-traders from Elsweyr, so the caravans travel on each Jarl's leave. Moon sugar
+caravans travel on each Jarl's leave. Moon sugar
 and skooma are outlawed in every hold, and the guards search their wagons.
 
 *Playing here:* traders, guards and drivers who travel the whole country and
@@ -178,9 +166,9 @@ hear what is said in every hold.
 ### The Blades
 
 The last of the Emperor's dragonslayers keep Sky Haven Temple in the Reach.
-They serve no Emperor now. The Dragonborn they served has passed into
-legend, and the few dragons left are old. The Blades still keep the temple,
-the wall of prophecy and the oaths of their order.
+They serve no Emperor now. The Dragonborn's defeat of Alduin is still
+recent memory. The Blades keep the temple, the wall of prophecy and the
+oaths of their order.
 
 *Playing here:* a sworn order with a temple, a wall of prophecy and very few
 recruits.
@@ -188,8 +176,8 @@ recruits.
 ### The Volkihar Clan
 
 The vampires of the castle on the island off Solitude, older than the war and
-patient enough to outlast everything after it. They failed to blot out the
-sun, but they kept the castle. Every hold's law kills a vampire on sight.
+still at their island after Lord Harkon's fall. His attempt to blot out
+the sun ended in 4E 202. Every hold's law kills a vampire on sight.
 
 *Playing here:* vampires with a court of their own, hunted by the Dawnguard,
 the Vigilants and every hold's guard.
