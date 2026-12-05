@@ -247,10 +247,10 @@ const furnitureOuts = furnitureDoc.pieces.filter((p) => furnitureDoc.limits.type
 // (#3162), a woodwright's, written by Add-ContentRecords.py at the same bench.
 // #3120 moves every Woodworker row its mod put at a smithing forge (the forge
 // or the Skyforge), and #5885 (#5037) the cut ones with the rest, so neither
-// keeps one: 9 people can make and the rest cut (#6194: revision 8's build
-// moved 54, 44 cut off the forge and the Skyforge's Nord Hero Bow, where the
-// table committed before that rule held 9). A temper at the sharpening wheel
-// is never seen by the server and is not moved (Build-RecipeTable.ps1).
+// keeps one. The three weapon conversions the Last plugin hides are refused
+// before assignment to a trade (#4509), leaving six active recipes moved
+// from a forge. A temper at the sharpening wheel is never seen by the
+// server and is not moved (Build-RecipeTable.ps1).
 const FORGES = ['CraftingSmithingForge', 'CraftingSmithingSkyforge'];
 const benchMoved = atBench.filter((r) => r.movedFrom).length;
 const madeMoved = atBench.filter((r) => r.movedFrom && r.book !== 'cut').length;
@@ -259,8 +259,7 @@ const leftAtForge = Object.keys(recipes.recipes || {}).concat(Object.keys(recipe
   .filter((r) => r && FORGES.indexOf(r.benchName) >= 0 && r.owner === 'Woodworker');
 const ladles = atBench.filter((r) => r.editorId === 'ThornswoodRecipeToolLadle');
 // #5731 adds exactly three native MISC instruments and #7167 the war horn;
-// they are new recipes, not another recipe moved from a master. Keep the
-// moved-recipe count intact. The horn's horker tusk is an advanced hunter's,
+// all four are authored at the woodworking bench. The horn's horker tusk is an advanced hunter's,
 // so by what its inputs cost the horn is advanced work.
 const INSTRUMENTS = [
   { recipe: '1b008:Thornswood-Content.esp', editorId: 'ThornswoodRecipeInstrumentFlute', out: 'daba7:Skyrim.esm',
@@ -283,9 +282,9 @@ for (const expected of INSTRUMENTS) {
     JSON.stringify(row.inputItems.map(x => [x.item, x.count]).sort()) === JSON.stringify(expected.inputs.slice().sort()));
 }
 const movedAt = atBench.length - furnitureOuts.length - benchMoved - ladles.length - instruments.length;
-yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (9 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments (' +
+yes('R1 game/data/recipes.json has the 26 rows #2529 moved at the woodworking bench, every Woodworker row #3120 moved off the forges (6 people can make, the rest cut), one for each piece of furniture, the ladle and four instruments (' +
     atBench.length + ', ' + benchMoved + ' moved off the forges, ' + madeMoved + ' not cut, ' + leftAtForge.length + ' Woodworker rows left at them, ' + furnitureOuts.length + ' of them furniture, ' + ladles.length + ' ladle)',
-    movedAt === 26 && madeMoved === 9 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
+    movedAt === 26 && madeMoved === 6 && leftAtForge.length === 0 && ladles.length === 1 && instruments.length === INSTRUMENTS.length &&
     atBench.filter((r) => r.movedFrom).every((r) => FORGES.indexOf(r.movedFromName) >= 0 && r.owner === 'Woodworker') &&
     furnitureOuts.every((o) => atBench.some((r) => r.out === o)) &&
     atBench.every((r) => r.benchName === 'ThornswoodCraftingWoodworking'));
