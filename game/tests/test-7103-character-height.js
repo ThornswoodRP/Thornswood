@@ -43,10 +43,13 @@ function closeMenu(asQuit, readHeight, resetHeight) {
   const nativeCalls = [];
   let open = true;
   let update;
-  const player = { getActorBase: () => ({ getSex: () => 1 }) };
+  const playerBase = { getSex: () => 1 };
+  const playerBaseForm = {};
+  const player = { getBaseObject: () => playerBaseForm };
   const sp = {
     storage: { thornswoodRaceHeightReset: resetHeight },
     Game: { getPlayer: () => player },
+    ActorBase: { from: (form) => form === playerBaseForm ? playerBase : null },
     on: (event, fn) => { if (event === 'update') update = fn; },
     callNative: (scope, name, self, actor, firstPerson, female, node, key) => {
       nativeCalls.push([scope, name, self, actor === player, firstPerson, female, node, key]);
