@@ -320,7 +320,7 @@ function get(port, where) {
     const art = parentOf(wh, 'Article the First: On the Crown');
     yes('E5 /world: an article sits under "The White Harbour Accord" (' + (art ? art.text + ', h' + art.n : 'nothing') + ')',
       !!art && art.text === 'The White Harbour Accord' && art.n === 2);
-    const war = parentOf(wh, 'The War, and the end of it');
+    const war = parentOf(wh, 'The Civil War');
     yes('E6 /world: the history keeps its place under the page title', !!war && war.n === 1);
 
     // The page script's show(), for a page fetched after load.

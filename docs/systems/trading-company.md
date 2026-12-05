@@ -5,10 +5,9 @@ with a pay and a destination hold. The company is the tenth of the
 pay that stays on the hold's ledger when the haul is confirmed. It
 also makes, sells, and buys.
 
-It is not the East Empire Company. The Accord is grain, wine, paper
-and worked goods coming in, and ore and timber going out, and the
-company is how a crate gets from one hold to another for pay. The
-lore of that agreement is on the site. This page is the coin.
+The Free Skyrim Trading Company carries goods between the holds for
+pay. The [faction guide](../../lore/factions.md) describes the company
+and the people who work for it in 4E 205.
 
 Carriages and ferries move people. They are not the company. See
 [Carriages and ferries](carriages.md). A lot of goods at once go on a cart that

@@ -35,7 +35,7 @@ There are sixteen factions, each with a Leader role in Discord (the
 faction's short name and "Leader", such as Companions Leader) and a
 member role the Leader gives from the faction panel in that faction's
 own seats channel, such as #companions-seats. The
-names live in `bot/factions.json`, and each one's place in 4E 252 is
+names live in `bot/factions.json`, and each one's place in 4E 205 is
 in `lore/factions.md`. Applying is Apply: Faction Leader in Discord.
 Accepting one gives that faction's Leader role, which is already
 there: the application does not make a new Discord role. A faction has
