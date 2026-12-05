@@ -1576,9 +1576,17 @@ foreach ($scan in @(1,23,36)) {
   const ts = throne.steps;
   const at = ts.findIndex(function (x) { return x.do === 'face' && x.what === 'seat' && x.ref === '94124:Skyrim.esm'; });
   const traced = ts.filter(function (x) { return x.cameraTrace === true; });
-  yes('throne-camera.json sits on the Windhelm throne, traces the camera, presses the view key and stands, then the same on a chair',
+  const turnBefore = { 'throne-seated': 'throne-after-turn', 'throne-stood': 'stood-after-turn', 'chair-seated': 'chair-after-turn' };
+  const turns = ts.filter(function (x) { return x.do === 'turn'; });
+  yes('the throne, standing and ordinary chair each have the same mouse turn between two local screenshots',
+      turns.length === Object.keys(turnBefore).length && Object.keys(turnBefore).every(function (name) {
+        const shot = ts.findIndex(function (x) { return x.do === 'shot' && x.name === name; });
+        return shot >= 0 && ts[shot + 1].do === 'turn' && ts[shot + 1].delta === 96 && ts[shot + 1].cameraTrace === true &&
+          ts[shot + 2].do === 'shot' && ts[shot + 2].name === turnBefore[name];
+      }));
+  yes('the throne test also checks the separate POV key on both seats',
       at > 0 && ts[at + 2].do === 'key' && ts[at + 2].code === 18 && ts[at + 3].for === 'furniture' && ts[at + 3].enter === true &&
-      traced.length === 4 && ts.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
+      traced.length === 7 && ts.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
       ts.filter(function (x) { return x.for === 'furniture' && x.enter === false; }).length === 2 &&
       ts.some(function (x, i) { return i > at && x.do === 'face' && x.what === 'seat' && !x.ref; }) && ts[ts.length - 1].do === 'end');
 }
