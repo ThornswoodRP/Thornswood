@@ -476,7 +476,7 @@
                       "script":  "scripts/deploy/Deploy-Server.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
-                      "anchor":  "$boxSaid = @(Remote ($ThornswoodRecordSumText + \"`r`n`$root = \u0027\" + $Root.Replace(\u0027/\u0027, \u0027\\\u0027).Replace(\"\u0027\", \"\u0027\u0027\") + \"\u0027`r`n\" + $boxRead + \"`r`n\" + $ThornswoodServerContentText) |",
+                      "anchor":  "$boxSaid = @(Remote ($ThornswoodRecordSumText + \"`r`n`$root = \u0027\" + $Root.Replace(\u0027/\u0027, \u0027\\\u0027).Replace(\"\u0027\", \"\u0027\u0027\") + \"\u0027`r`n\" + $boxRead + \"`r`n\" + $contentProbe) |",
                       "does":  "reads settings, record and content on the box",
                       "class":  "read-status",
                       "reason":  "read only"

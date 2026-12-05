@@ -542,8 +542,8 @@ for (const at of Object.keys(WRITERS)) {
   callers.sort();
   // A fish trap taken up hands back the trap and its water's catch, a
   // FISH_BY_BASE row, in one write (#4655).
-  yes('atomic item bundles are only paid by the checked dungeon reward, three harvests and a fish trap',
-      callers.join(',') === 'dungeon loot/give,outer/collectFishTrap,outer/fish,outer/game,outer/loot');
+  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, and starter supplies',
+      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/collectFishTrap,outer/fish,outer/game,outer/loot');
   const reward=bodyOf('dungeon loot/give') || '';
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
@@ -862,11 +862,13 @@ function goldDescriptors(text) {
       dungeonGold.gold.length===1 && /var GOLD_DESC = 'f:Skyrim.esm';/.test(dungeon || ''));
   const sceneQuest = lift('// ==== thornswood custom quests ====','// ==== end thornswood custom quests ====');
   const sceneGold = goldDescriptors(sceneQuest || '');
-  yes('scene finish gold is the named GOLD_DESC row, and those lines stay in the scan',
+  yes('quest rewards use the named GOLD_DESC row and each payout stays in the scan',
       !!sceneQuest && sceneGold.gold.length === 0 &&
-      (sceneQuest.match(/\bitem:\s*GOLD_DESC\b/g) || []).length === 3 &&
+      (sceneQuest.match(/\bitem:\s*GOLD_DESC\b/g) || []).length === 5 &&
       (sceneQuest.match(/\{item: GOLD_DESC, count: row\.gold\}/g) || []).length === 2 &&
       (sceneQuest.match(/\{item:GOLD_DESC,count:open\.terms\.gold\}/g) || []).length === 1 &&
+      /changes\.push\(\{item:GOLD_DESC,count:row\.gold\}\);[\s\S]+?keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
+      /return keep\(actor,b,\[\{item:GOLD_DESC,count:row\.gold\}\],eligible\)/.test(sceneQuest) &&
       /!paid\.ok \|\| paid\.gold!==open\.terms\.gold/.test(sceneQuest) &&
       !/addItem\(actor, GOLD_DESC/.test(sceneQuest) &&
       /if \(!keep\(actor, b, changes,eligible\)\)/.test(sceneQuest) &&

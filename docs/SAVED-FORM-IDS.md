@@ -22,6 +22,14 @@ The helpers are the form ids by plugin block in `game/gamemode/small-helpers.ts`
 - `clientFormOfDesc()`, `clientHexOfDesc()` and `clientIdOfDesc()` are the
   functions an owner's or neighbour's script finds a descriptor with, in its
   own game's load order (`Game.getModByName`, `Game.getLightModByName`).
+- `packIds(mp, value, 'out' | 'in', where)` keeps every whole pack entry in
+  a value by plugin, and `packText` does the same over a register's text.
+  The engine does the work (`mp.encodeInventory`, `mp.decodeInventory`, the
+  same StableIds the save driver uses), because a brewed bottle's baseId is
+  a hash over its effects' raw ids that only the engine can work out again.
+  A plain number reads as itself, an entry from a plugin in forgetPlugins is
+  dropped with whatever holds it, and a plugin neither loaded nor forgotten
+  stops the read, naming what was being read.
 
 `tests/test-6245-saved-form-ids.js` fails when a property the gamemode makes
 is not a row here, and when a script hands a value it was sent to
@@ -36,6 +44,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodAlchemyLearn` | alchemy.ts | descriptors (the ingredients to teach), since #6245 | order |
 | `thornswoodRideView` | carriages.ts | no form id | view |
 | `thornswoodKeptCharacters` | character-creation.ts | server-made ids (the characters kept aside) | state |
+| `thornswoodCharacterHeight` | character-creation.ts | no form id (RaceMenu height scale) | order |
 | `thornswoodChargen` | respawn-resolution.ts | descriptors (faceWas marks the race and head parts by plugin), since #6245 | state |
 | `thornswoodCharacter` | character.ts | descriptors (staff spells, spell history), server-made ids (masters, apprentices) | state |
 | `thornswoodTakeSpell` | college.ts | descriptors (the spells to take back), since #6245 | order |
@@ -65,7 +74,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodBurnVisual` | needs.ts | no form id | order |
 | `thornswoodBurn` | needs.ts | no form id | order |
 | `thornswoodNeeds` | needs.ts | descriptors (the wells) | state |
-| `thornswoodMerchant` | npc-merchant-purses.ts | raw ids in whole pack entries (stock, commissions, a pending trade), the mirror of private/merchant-ledger.json; these wait on the engine's own converter for a whole pack entry (#6245, part two) | state |
+| `thornswoodMerchant` | npc-merchant-purses.ts | whole pack entries by plugin (stock, commissions, a pending trade), through the engine's converter (`packIds`), the copy of private/merchant-ledger.json | state |
 | `thornswoodNpcHome` | npc-population-policy.ts | descriptor (the cell), since #6245 | state |
 | `thornswoodNpcCommanded` | npc-population-policy.ts | no form id | state |
 | `thornswoodNpcPatrol` | npc-population-policy.ts | no form id | state |
@@ -77,6 +86,7 @@ an **order** is acted on by the owner's or a neighbour's script.
 | `thornswoodDoorLine` | property.ts | descriptors (the doors), since #6245 | view |
 | `thornswoodStorageLine` | property.ts | descriptor (the container), since #7471 | view |
 | `thornswoodBoxView` | property.ts | no form id | view |
+| `thornswoodShrinePrayer` | asking-staff.ts | no form id | order |
 | `thornswoodBoardOpen` | property.ts | no form id | order |
 | `thornswoodPropertyDebit` | property.ts | no form id (a marker) | state |
 | `thornswoodCameIn` | respawn-resolution.ts | descriptors (the door, the world) | state |
@@ -115,7 +125,14 @@ The engine's own properties (`inventory`, `equipment`, `appearance`,
 `StableIds` keeps them by plugin. `craftStock`, `craftOutput` and `craftWork`
 are held in memory and never saved.
 
-The registers in the `private` folder that keep whole pack entries
-(`merchant-ledger.json`, `market-stalls.json`, `trade-cargo.json`,
-`trade-carts.json`) keep raw ids in them the same way as `thornswoodMerchant`,
-and go with it (#6245, part two).
+The registers in the `private` folder that keep whole pack entries keep
+them by plugin, through `packIds` and `packText`: `merchant-ledger.json` (its
+checksum is over what is kept), `market-stalls.json` (with each price's goods
+base), `trade-cargo.json` and `trade-carts.json`. The hashes a waiting
+merchant trade keeps in its terms are over its pieces by plugin too, so a
+trade saved under one load order finishes under another. On startup the
+server upgrades existing stall, ship and cart registers after validation, and
+upgrades the current ledger and loaded merchant copies. Deploy this first
+under the existing order. A pending trade from before plugin-based hashes must
+finish under the order that wrote it.
+`dungeon-rewards-ledger.json` keeps descriptors already.

@@ -1297,6 +1297,7 @@
       menuChosenAt = Date.now();
       menuSaidAt = Date.now();
       menuSaidTimes = 0;
+      if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}');
     // The list the launcher wrote for the page. Gone now, so the page
@@ -3622,31 +3623,18 @@
     Whiterun gate stays locked. So one press was one handover and every swing
     after it was free exercise.
 
-    The events do pass through here, so this is the only place that can count
-    them. Each one is reported as /chopped on the chat overlay socket, the same
-    channel a broken lockpick already rides, and the server decides whether it
-    is worth anything: choppedSwing credits nobody it has not just watched
-    press a block, and no faster than an axe can fall. Typing the word is
-    worth nothing.
-
-    WHICH EVENT IS THE FALL. The four IdleWoodChop records in Skyrim.esm are
-    Start, EnterInstant, Stop and Exit, and those are the session, not the
-    swing: the fall itself is an annotation inside the animation and it does
-    not have to be one of those names. So this matches a family rather than a
-    name, and WRITES DOWN, ONCE EACH, EVERY EVENT IT SAW DURING A SESSION THAT
-    IT DID NOT COUNT. After one session at a block the log names the real
-    event, and this can be narrowed to exactly it instead of guessed at again.
+    Skyrim's animation graph emits the actor clip's axe impact internally.
+    The native woodChopImpact event carries that annotation to JS. The
+    server still checks the player's active chopping block, tool and cadence.
   */
-  const CHOP_START = /woodchop.*(start|enter)/i;
-  const CHOP_END = /woodchop.*(stop|exit)|idlechairexitstart|idleforcedefaultstate/i;
-  // The fall. Broad on purpose until the log says what it actually is.
-  const CHOP_HIT = /chop|hit|impact|swing/i;
-  /* A session is only this long without another event, so somebody who walks
-     away mid animation is not left counted as chopping. */
-  const CHOP_IDLE_MS = 15000;
-  let chopping = 0;          // when the session started, 0 for none
-  let chopSeen = 0;          // when an event last arrived
-  const chopUnknown = {};    // event names seen and not counted, once each
+  let hasWoodChopImpact = false;
+  function reportWoodChopImpact() { tellServer('/chopped'); }
+  try {
+    sp.on('woodChopImpact', reportWoodChopImpact);
+    hasWoodChopImpact = true;
+  } catch (err) {
+    say('chopping: this client does not expose axe impacts');
+  }
 
   /*
     ---------------------------------------------- and every fall of the pick
@@ -3706,37 +3694,16 @@
           const now = Date.now();
 
           watchTheSwing(name, now);
-
-          if (CHOP_START.test(name)) {
-            chopping = now; chopSeen = now;
-            say('chopping: session started on ' + name);
-            return;
-          }
-          if (!chopping) { return; }
-          if (now - chopSeen > CHOP_IDLE_MS) { chopping = 0; return; }
-          chopSeen = now;
-
-          if (CHOP_END.test(name)) {
-            chopping = 0;
-            say('chopping: session ended on ' + name);
-            return;
-          }
-          if (CHOP_HIT.test(name)) {
-            tellServer('/chopped');
-            return;
-          }
-          // Not counted, and worth knowing about exactly once.
-          if (!chopUnknown[name]) {
-            chopUnknown[name] = true;
-            say('chopping: saw ' + name + ' and did not count it as a swing');
+          if (!hasWoodChopImpact && (name === 'SoundPlay.NPCHumanWoodChop' ||
+              name === 'SoundPlay . NPCHumanWoodChop')) {
+            reportWoodChopImpact();
           }
         } catch (err) { }
       },
       leave() { }
     }, 0x14, 0x14);
-    say('watching for the axe');
   } catch (e) {
-    say('could not watch for the axe, so wood comes per press only: ' + e);
+    say('could not watch for mining animation events: ' + e);
   }
 
   /*
@@ -4063,6 +4030,22 @@
   let raceToldAt = 0;
   const RACE_BEAT_MS = 60000;
   sp.on('update', guard('race', () => {
+    if (sp.storage?.thornswoodRaceHeightReset === true) {
+      sp.storage.thornswoodRaceHeightReset = false;
+      // Change character can reuse the same Skyrim player reference without a
+      // save load. Clear its old RaceMenu key before the new actor uses it.
+      try {
+        const pc = sp.Game.getPlayer();
+        if (pc) {
+          for (const female of [false, true]) {
+            for (const firstPerson of [false, true]) {
+              const removed = sp.callNative('NiOverride', 'RemoveNodeTransformScale', undefined, pc, firstPerson, female, 'NPC', 'RSMPlugin');
+              if (removed) { sp.callNative('NiOverride', 'UpdateNodeTransform', undefined, pc, firstPerson, female, 'NPC'); }
+            }
+          }
+        }
+      } catch (e) { log('could not clear the previous RaceMenu height:', e); }
+    }
     const open = raceMenuOpen();
     if (open && T.ready && Date.now() - raceToldAt >= RACE_BEAT_MS) {
       if (!raceToldAt) { log('the race menu is up, telling the server once a minute while it is'); }
@@ -4083,7 +4066,18 @@
         return;
       }
       log('the race menu closed, telling the server');
-      tellServer('/face done');
+      let height = '';
+      try {
+        const pc = sp.Game.getPlayer();
+        const base = pc && pc.getActorBase();
+        if (base) {
+          // RaceMenu uses the NPC node override, separate from actor scale.
+          const scale = sp.callNative('NiOverride', 'GetNodeTransformScale', undefined, pc, false, base.getSex() === 1, 'NPC', 'RSMPlugin');
+          if (scale === 0) { height = ' 1.00'; } // NiOverride has no custom height.
+          else if (typeof scale === 'number' && scale >= 0.25 && scale <= 2) { height = ' ' + scale.toFixed(2); }
+        }
+      } catch (e) { log('could not read the RaceMenu height:', e); }
+      tellServer('/face done' + height);
     }
   }));
 
@@ -10600,6 +10594,10 @@
     if (what === 'help:ready') { log('the help panel is in'); helpToPage(); return; }
     // Report a problem (#3155): to the game server as /problem, which takes
     // where the character stands itself and sends it on to the site.
+    if (what.indexOf('help:prayer ') === 0) {
+      tellServer('/shrine-prayer ' + what.slice('help:prayer '.length));
+      return;
+    }
     if (what.indexOf('help:problem ') === 0) {
       const text = what.slice(13).replace(/\s+/g, ' ').trim().slice(0, 1000);
       if (text) { log('help: a problem report sent,', text.length, 'characters'); tellServer('/problem ' + text); }

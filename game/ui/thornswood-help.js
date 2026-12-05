@@ -49,6 +49,9 @@
   var shown = false;
   // What is typed in the problem box, kept across redraws (#3155).
   var problemDraft = '';
+  var prayerView = null;
+  var prayerDraft = '';
+  var prayerPending = false;
   var PROBLEM_MAX = 1000;
   var root = null;
   var topic = 'talking';
@@ -289,6 +292,14 @@
     var nav = root.querySelector('#' + ID + '-nav');
     var body = root.querySelector('#' + ID + '-body');
     var foot = root.querySelector('#' + ID + '-foot');
+    var settings = root.querySelector('#' + ID + '-settings');
+    nav.style.display = prayerView ? 'none' : '';
+    settings.hidden = !!prayerView;
+    root.querySelector('h2').textContent = prayerView ? 'Prayer to ' + prayerView.deity : 'Help';
+    if (prayerView) {
+      drawPrayer(body, foot);
+      return;
+    }
     // The topics are static. Keep their actual buttons mounted so selecting
     // one, or refreshing key names, cannot discard keyboard focus.
     if (!topicButtons) {
@@ -353,6 +364,53 @@
     };
   }
 
+  function drawPrayer(body, foot) {
+    body.removeAttribute('aria-labelledby');
+    var sent = prayerView.result === 'sent';
+    body.innerHTML = '<div class="problem"><p>Your prayer goes privately to the Aetherials.</p>' +
+      '<label id="' + ID + '-prayer-label" for="' + ID + '-prayer">Your prayer</label>' +
+      '<textarea id="' + ID + '-prayer" aria-labelledby="' + ID + '-prayer-label" maxlength="600"></textarea>' +
+      '<div class="row"><button class="go" id="' + ID + '-pray">Send prayer</button>' +
+      '<span role="status" id="' + ID + '-prayer-status"></span></div></div>';
+    foot.textContent = 'You can close this any time.';
+    var box = body.querySelector('textarea');
+    var button = body.querySelector('button');
+    var status = body.querySelector('#' + ID + '-prayer-status');
+    box.value = prayerDraft;
+    box.readOnly = sent || prayerPending;
+    button.disabled = sent || prayerPending;
+    status.textContent = sent ? 'Your prayer was saved for the Aetherials.' : (prayerView.result || '');
+    box.oninput = function () { prayerDraft = box.value; };
+    button.onclick = function () {
+      var text = prayerDraft.replace(/\s+/g, ' ').trim();
+      if (!text) { status.textContent = 'Write your prayer first.'; box.focus(); return; }
+      if (Date.now() >= prayerView.until) { status.textContent = 'Come back to the shrine to send your prayer.'; return; }
+      prayerPending = true;
+      box.readOnly = true;
+      button.disabled = true;
+      status.textContent = 'Sending your prayer.';
+      var sentView = prayerView;
+      window.setTimeout(function () {
+        if (!shown || prayerView !== sentView || !prayerPending) { return; }
+        prayerPending = false;
+        prayerView.result = 'Still waiting for a reply. You can try again.';
+        draw();
+      }, 12000);
+      tell('prayer ' + prayerView.id + ' ' + text);
+    };
+  }
+
+  function prayer(view) {
+    if (!view || typeof view.id !== 'string' || typeof view.deity !== 'string') { return; }
+    if (!prayerView || prayerView.id !== view.id) {
+      if (view.result) { return; }
+      prayerDraft = '';
+    }
+    prayerView = view;
+    prayerPending = false;
+    open();
+  }
+
   function open(which) {
     build();
     if (typeof which === 'string' && find(which)) { topic = which; }
@@ -367,6 +425,9 @@
   function close() {
     if (!shown) { return; }
     shown = false;
+    prayerView = null;
+    prayerDraft = '';
+    prayerPending = false;
     if (root) { root.className = ''; }
     tell('closed');
   }
@@ -387,7 +448,7 @@
   }
 
   window.thornswoodHelp = {
-    open: open, close: close, toggle: toggle, setKeys: setKeys,
+    open: open, close: close, toggle: toggle, setKeys: setKeys, prayer: prayer,
     isOpen: function () { return shown; }
   };
   build();

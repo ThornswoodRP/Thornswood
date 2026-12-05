@@ -2,7 +2,7 @@
   "version": 1,
   "builtBy": "scripts/release/collection-permissions.js update",
   "collection": "7essxf",
-  "revision": 13,
+  "revision": 14,
   "mods": [
     {
       "modId": 198,
@@ -808,11 +808,6 @@
       "name": "SSE Engine Fixes (skse64 plugin)",
       "author": "aers - Nukem - Ryan",
       "files": [
-        {
-          "fileId": 725261,
-          "name": "Engine Fixes - SKSE64 Preloader",
-          "version": "7"
-        },
         {
           "fileId": 725753,
           "name": "Engine Fixes - Main File",

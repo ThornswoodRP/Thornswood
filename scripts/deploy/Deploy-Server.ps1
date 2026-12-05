@@ -876,7 +876,8 @@ if (Test-Path -LiteralPath $rp) {
 '@
   # The content plugin the box holds, by size and sha256, rides in the same
   # answer: ServerContent.ps1's far side text, the read Ship makes (#2308).
-  $boxSaid = @(Remote ($ThornswoodRecordSumText + "`r`n`$root = '" + $Root.Replace('/', '\').Replace("'", "''") + "'`r`n" + $boxRead + "`r`n" + $ThornswoodServerContentText) |
+  $contentProbe = Get-ThornswoodServerContentProbe $Root.Replace('/', '\')
+  $boxSaid = @(Remote ($ThornswoodRecordSumText + "`r`n`$root = '" + $Root.Replace('/', '\').Replace("'", "''") + "'`r`n" + $boxRead + "`r`n" + $contentProbe) |
                ForEach-Object { "$_".Trim() })
   $livePort = 0
   $boxPass = ''

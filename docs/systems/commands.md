@@ -195,7 +195,7 @@ is written as typed.
 | `/joinpass <pass>` | The front plugin | The launcher's join pass | `gamemode.js:word === '/joinpass'` |
 | `/line`, `/line leave`, `hand`, `gone` | The front plugin at the menu, and the voice service | The line to get in while the world is full | `gamemode.js:word === '/line'` |
 | `/afk active`, `here`, `out` | The front plugin | Whether somebody is at the game | `gamemode.js:word === '/afk'` |
-| `/face done`, `/racedown`, `/racemenu` | The front plugin | The race menu closed (`/racedown` when the game is quitting with a face half made), or is up | `gamemode.js:if (word === '/face') {`, and the closes in `game/gamemode/character-creation.ts` |
+| `/face done [height]`, `/racedown`, `/racemenu` | The front plugin | The race menu closed with a height, went down when the game quit, or is up | `gamemode.js:if (word === '/face') {`, and the closes in `game/gamemode/character-creation.ts` |
 | `/modset` | The front plugin | Mod settings menu values that changed | `gamemode.js:if (word === '/modset') {` |
 | `/place`, `/burn` | The front plugin | Where you stand for warmth, and being on fire, which is also timed for a burn wound. The fire is the server's own measure: the fire distance at the end of `/place` is not read, and `/burn 1` is taken only from someone the server sees in a flame's coals or gave a catch (#4722, #4940) | `gamemode.js:if (word === '/place') {`, `gamemode.js:word === '/burn'` |
 | `/chopped` | The front plugin | A fall of the axe at a chopping block | `gamemode.js:if (word === '/chopped') {` |
@@ -211,6 +211,7 @@ is written as typed.
 | `/upkeep wood <building>`, `/upkeep mend <building>` | Keep it up and Mend on the K panel's property page, inside a building you hold | Keeps it up for a week with 2 Firewood, or with a minute of mending inside (#4564) | `upkeepCmd` in the property block's upkeep |
 | `/storagelook <id>`, `/storage claim <id>` | A container under the crosshair, and X at it (#7471) | Asks for the lock key's line at that container; claims it as your storage | `storageLine` and `storageClaim` in the property block's storage |
 | `/giveup property <building>`, `/giveup farm`, `/giveup storage <container>` | Give it up, pressed twice, on the K panel's property page (#7471) | Gives up a building, the farm or the storage you hold | `giveUpCmd` in the property block's storage |
+| `/shrine-prayer <draft> <prayer>` | Send prayer in the shrine panel | Saves an in-character prayer for the Aetherials while the character is near the shrine | `teleport.ts`, then `asking-staff.ts` |
 | `/problem <what went wrong>` | Send under Report a problem on the help panel (#3155) | A problem for the board: the site takes it with where you are and the open launcher session, and the bot files it as an issue | `gamemode.js:if (word === '/problem') {`, then the asking staff block's `ask` |
 | `/dropbox open` | E on a hold's drop box (#2298) | Open the box's panel, filtered for who opened it | `dropboxCmd` in the property block |
 | `/stall open <id>` | X at a market stall (#3160) | Open that stall's panel, for who opened it | `command` in the market stalls block |

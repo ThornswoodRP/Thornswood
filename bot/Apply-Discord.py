@@ -1081,6 +1081,8 @@ PLAN = [
         topic='Ideas for scenes, events and how we run them.'),
    dict(kind='text',  name='gm-discipline',      mode='space', space='Gamemasters',
         topic='Reprimands, punishments and bans only. Nothing else.'),
+   dict(kind='text',  name='aetherial-prayers', mode='space', space='Gamemasters',
+        topic='In-character prayers from shrines for the Aetherials to take up.'),
    dict(kind='voice', name='GM Voice',           mode='space', space='Gamemasters'),
    dict(kind='text',  name='gm',                 mode='space', space='Gamemasters',
         make=False),
