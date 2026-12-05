@@ -1,6 +1,10 @@
 <#
   test-install-server.ps1
 
+  NIGHTLY CLOCK: 600 seconds. This stages and starts several local server
+  copies in sequence. A hosted Windows content run reached 300 seconds
+  while the publish and restore checks were still running.
+
   Install-ThornswoodServer.ps1, and Publish-Server.ps1 that sends it, never
   stop or remove the running server before the new one has checked out, and
   put the old one back when the new one does not answer.

@@ -1780,24 +1780,6 @@
                   {
                       "script":  "scripts/release/Go.ps1",
                       "scope":  "\u003ctop\u003e",
-                      "via":  "scp",
-                      "anchor":  "Invoke-ThornswoodNative { \u0026 scp -o BatchMode=yes -o StrictHostKeyChecking=yes $vsrc \"$User@${Vps}:C:/Thornswood-Voice/voice-server.js\" } 2\u003e\u00261 | Out-Null",
-                      "does":  "copies voice-server.js straight into the live voice folder",
-                      "class":  "admin",
-                      "reason":  "bypasses stage and swap"
-                  },
-                  {
-                      "script":  "scripts/release/Go.ps1",
-                      "scope":  "\u003ctop\u003e",
-                      "via":  "ssh",
-                      "anchor":  "$r = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $e\" } 2\u003e\u00261",
-                      "does":  "restarts voice",
-                      "class":  "admin",
-                      "reason":  "Stop-Process on the voice node process"
-                  },
-                  {
-                      "script":  "scripts/release/Go.ps1",
-                      "scope":  "\u003ctop\u003e",
                       "via":  "ssh",
                       "anchor":  "$out = Invoke-ThornswoodNative { \u0026 ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \"$User@$Vps\" \"pwsh -NoProfile -EncodedCommand $enc\" } 2\u003e\u00261",
                       "does":  "reads files, settings, logs or status",
