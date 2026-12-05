@@ -2324,6 +2324,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   } catch (e) {
     return;
   }
+  const chargen = globalThis.__thornswoodChargen;
+  if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
 
 
   /*
