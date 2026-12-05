@@ -2078,7 +2078,7 @@
                       "script":  "scripts/vps/Fetch-Backups.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "scp",
-                      "anchor":  "Invoke-ThornswoodNative { \u0026 scp @ssh \"${target}:$Remote/$($b.Name)\" (Join-Path $To $b.Name) }",
+                      "anchor":  "Invoke-ThornswoodNative { \u0026 scp @ssh \"${target}:$Remote/$($b.Name)\" $part }",
                       "does":  "downloads backups",
                       "class":  "admin",
                       "reason":  "backups carry every secret"
