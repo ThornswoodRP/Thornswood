@@ -22,8 +22,8 @@ def _time(value):
             parsed = datetime.datetime.fromisoformat(value)
             if parsed.tzinfo is not None:
                 return parsed
-        except ValueError:
-            pass
+        except ValueError as error:
+            raise RuntimeError('invalid Main deployment timestamp') from error
     raise RuntimeError('invalid Main deployment timestamp')
 
 

@@ -1,10 +1,11 @@
 """Read the Main promotion range with a small stand-in for GitHub."""
 import os
 import sys
-from urllib.error import HTTPError
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
 import _pyguard  # noqa: F401
+from urllib.error import HTTPError
 from bot_main_news import main_release_range
 
 
