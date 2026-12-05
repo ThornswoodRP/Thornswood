@@ -314,6 +314,11 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
       // Every reply the block can give, in plain words.
       yes('every line said in this run follows the words rules (' + EVERY.length + ' lines)',
           EVERY.length > 20 && EVERY.every(fair));
+
+      r = handleLine('/report #123456789 pushed me by the bridge', 11, 0xff000011);
+      await settle(r.toProfile, 3);
+      yes('an offline number reaches staff by its displayed number',
+          r.toProfile.to(13).some(line => line.includes('reported #123456789: pushed me by the bridge')));
     }
 
     // ------------------------------------------------------- 2. the site --
@@ -329,6 +334,9 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     const rep = rows.find((x) => x.kind === 'report' && x.about === 'Lydia Stormblade');
     yes('the report landed in the inbox, naming who it is about',
         rep && rep.title === 'shoved me off the bridge' && rep.aboutProfileId === 14);
+    const numberReport = rows.find(x => x.kind === 'report' && x.about === '#123456789');
+    yes('the site preserves both the displayed number and the exact offline target',
+        numberReport?.aboutProfileId === 123456789 && numberReport.title === 'pushed me by the bridge');
 
     let r2 = await request(port, 'POST', '/api/report/game', {}, { kind: 'help', profileId: 5 });
     yes('the game route refuses a post with no key', r2.status === 401);
