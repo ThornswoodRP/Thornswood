@@ -6,6 +6,7 @@ Part of the bot: bot.py loads it (#5357).
 """
 import asyncio
 import datetime
+import hashlib
 import re
 import urllib.error
 import uuid
@@ -13,14 +14,16 @@ import uuid
 import discord
 
 from bot_core import _state_read, _state_write, log
-from bot_testing import KNOWN_STATE, _utc_stamp, task_tag_of
+from bot_testing import (DEV_TASKS_NAME, KNOWN_STATE, TASKS_NAME, TASK_BODY_ROOM,
+    _utc_stamp, ensure_test_area_tags, task_tag_of)
+from bot_test_filters import TEST_AREAS, FIELDS, HEAD, filter_line, filter_values, message_filters
 from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
     TASK_TAG, finding_gone, github_changed_since, github_closed_since,
     github_comments, github_issue, github_open_findings, github_timeline,
     issue_deleted, DONE_ON_MERGE_BY, DONE_ON_MERGE)
 from bot_task_text import (_all_marked, _marked, checked_since, dev_chunks, dev_render,
     dev_task_of, fix_refs, issue_tags, main_task_of, strip_footer,
-    test_task_of)
+    task_filters, test_task_of)
 from bot_post_rules import (fix_in_main, post_problems, refuse_off_loop,
     task_server_line)
 
@@ -116,7 +119,9 @@ def task_post_of(issue, comments, dev_since=None):
         return None
     if checked_since(comments, task[3]):
         return None     # checked and passed: nothing left for testers
-    return task[0], strip_footer(task[1]), [TASK_TAG]
+    body = strip_footer(task[1])
+    values = task_filters(body)
+    return task[0], body, [TASK_TAG, values[0]] if values else [TASK_TAG]
 
 
 async def _forum_thread(forum, tid):
@@ -205,6 +210,9 @@ async def _forum_post(forum, title, body, tags, me_id=None, titles=None):
 
 async def _create_forum_post(forum, title, body, tags, **kwargs):
     applied = [t for t in (task_tag_of(forum, x) for x in tags) if t is not None]
+    if any(tag in TEST_AREAS and task_tag_of(forum, tag) is None for tag in tags):
+        forum = await ensure_test_area_tags(forum)
+        applied = [t for t in (task_tag_of(forum, x) for x in tags) if t is not None]
     return await forum.create_thread(name=title, content=body, applied_tags=applied,
                                      allowed_mentions=discord.AllowedMentions.none(),
                                      reason='Thornswood known issues and test tasks',
@@ -308,7 +316,7 @@ async def _find_main_revision(forum, key, attempt, me_id, assigned):
     return None
 
 
-async def _forum_edit(forum, tid, title, body, tags, then=None):
+async def _forum_edit(forum, tid, title, body, tags, then=None, requirements=None):
     """Brings an existing post to this title, body and tags. False when the
        post is gone (deleted by hand), so the caller can make it again.
 
@@ -322,6 +330,9 @@ async def _forum_edit(forum, tid, title, body, tags, then=None):
     if th is None:
         return False
     applied = [x for x in (task_tag_of(forum, n) for n in tags) if x is not None]
+    task_forum = bool(set(tags) & {'Main', 'Dev'}) and forum.name in (TASKS_NAME, DEV_TASKS_NAME)
+    if task_forum and not any(tag in TEST_AREAS for tag in tags):
+        applied += [tag for tag in getattr(th, 'applied_tags', ()) if tag.name in TEST_AREAS]
     was_archived = bool(getattr(th, 'archived', False))
     opened = False
     step = 'unarchive'
@@ -338,7 +349,22 @@ async def _forum_edit(forum, tid, title, body, tags, then=None):
             except discord.NotFound:
                 msg = None
         if msg is not None:
-            await msg.edit(content=body, allowed_mentions=discord.AllowedMentions.none())
+            # Older GitHub task comments keep the requirements backfilled on
+            # their existing Discord starter.
+            if task_forum and not task_filters(body):
+                previous = task_filters(getattr(msg, 'content', ''))
+                if previous:
+                    body = filter_line(previous) + '\n\n' + body
+                    if len(body) > TASK_BODY_ROOM:
+                        raise ValueError('The existing task and its requirements exceed one post.')
+            edits = {}
+            if requirements:
+                edits['embeds'] = list(msg.embeds) + [discord.Embed(description=requirements)]
+            elif task_filters(body) and any((embed.description or '').startswith(HEAD)
+                                            for embed in getattr(msg, 'embeds', ())):
+                edits['embeds'] = [embed for embed in msg.embeds
+                                   if not (embed.description or '').startswith(HEAD)]
+            await msg.edit(content=body, allowed_mentions=discord.AllowedMentions.none(), **edits)
         if then is not None:
             await then(th)
     except discord.HTTPException as e:
@@ -352,6 +378,62 @@ async def _forum_edit(forum, tid, title, body, tags, then=None):
                 log(_refusal('archive again', forum, th, e))
                 raise
     return True
+
+
+async def backfill_test_filters(forum, rows, me_id, apply=False):
+    """Edit only the planned starters, in place, retaining their thread state."""
+    if apply:
+        forum = await ensure_test_area_tags(forum)
+    threads = {thread.id: thread for thread in await _bot_threads(forum, me_id)}
+    reports = []
+    for row in rows:
+        tid = int(row['thread_id'])
+        thread = threads.get(tid)
+        if thread is None or thread.name != row['title']:
+            reports.append((tid, 'missing or renamed'))
+            continue
+        try:
+            starter = await thread.fetch_message(tid)
+            values = filter_values([row[key] for key in FIELDS])
+            existing = message_filters(starter)
+            if starter.author.id != me_id:
+                reports.append((tid, 'starter has a different author'))
+                continue
+            area = values[0]
+            if existing and existing != values:
+                reports.append((tid, 'different requirements already present'))
+                continue
+            if not existing and hashlib.sha256(starter.content.encode('utf-8')).hexdigest() != row['starter_sha256']:
+                reports.append((tid, 'starter changed since the plan'))
+                continue
+            body = starter.content if existing else filter_line(values) + '\n\n' + starter.content
+            requirements = None
+            if len(body) > TASK_BODY_ROOM and not existing and len(starter.embeds) < 10:
+                body = starter.content
+                requirements = filter_line(values)
+            old_names = [tag.name for tag in thread.applied_tags]
+            desired = [name for name in old_names if name not in TEST_AREAS] + [area]
+            if len(body) > TASK_BODY_ROOM or len(desired) > 5:
+                reports.append((tid, 'exceeds Discord post limits'))
+                continue
+            if set(old_names) == set(desired) and existing:
+                reports.append((tid, 'already tagged'))
+                continue
+            if apply:
+                original_state = thread.archived, thread.locked
+                if not await _forum_edit(forum, tid, thread.name, body, desired, requirements=requirements):
+                    reports.append((tid, 'missing or renamed'))
+                    continue
+                updated = await forum.guild.fetch_channel(tid)
+                if ((updated.archived, updated.locked) != original_state
+                        or {tag.name for tag in updated.applied_tags} != set(desired)
+                        or message_filters(await updated.fetch_message(tid)) != values):
+                    reports.append((tid, 'update could not be verified'))
+                    continue
+            reports.append((tid, 'updated' if apply else 'ready'))
+        except (discord.HTTPException, ValueError, KeyError) as exc:
+            reports.append((tid, str(exc)))
+    return reports
 
 
 async def _thread_more(th, me_id):

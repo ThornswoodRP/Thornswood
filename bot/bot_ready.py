@@ -41,6 +41,7 @@ _watching = False
 # again. Next to the code, because that folder is the bot's own and a deploy
 # that replaces it is a deploy that may have changed the commands anyway.
 STAMP = os.path.join(DATA_DIR, 'commands-synced.json')
+COMMAND_SCHEMA = 1
 
 # Set FORCE_COMMAND_SYNC=1 in bot.env.json to make the next start register them
 # whatever the stamp says. For the case where Discord has them and this file
@@ -95,6 +96,8 @@ def _stamp_read():
     try:
         with open(STAMP) as f:
             d = json.load(f)
+        if d.get('schema') != COMMAND_SCHEMA:
+            return [], []
         return list(d.get('commands') or []), [int(x) for x in (d.get('guilds') or [])]
     except Exception:
         return [], []
@@ -103,7 +106,7 @@ def _stamp_read():
 def _stamp_write(names, guilds):
     try:
         with open(STAMP, 'w') as f:
-            json.dump({'commands': names, 'guilds': sorted(guilds)}, f)
+            json.dump({'commands': names, 'guilds': sorted(guilds), 'schema': COMMAND_SCHEMA}, f)
     except Exception:
         log('could not write ' + STAMP + ', so the commands will be registered '
             'again on the next start:\n' + traceback.format_exc())
