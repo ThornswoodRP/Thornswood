@@ -257,7 +257,7 @@ const ACTOR = 0xff000000;
     };
     const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
       'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors',
-      STAFF + '\nreturn globalThis.__thornswoodStaff;');
+      require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF + '\nreturn globalThis.__thornswoodStaff;');
     w.api = run(mp, require, g, { log: function () { } }, URL, Buffer, function () { },
       function (n, fn) { return fn; }, function () { return 1; },
       function () { return 0; }, function () { },
