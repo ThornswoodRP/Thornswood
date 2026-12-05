@@ -2334,13 +2334,40 @@ def change_lines(key):
     return ['**%s**: %s' % (nice_date(d), line) for d, line, _ in C.CHANGES.get(key) or []]
 
 
+def wrap_doc_prose(text):
+    """Let Discord wrap source prose while retaining Markdown block breaks."""
+    lines = []
+    fence = None
+    continue_line = False
+    for line in text.split('\n'):
+        marker = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line)
+        if fence:
+            lines.append(line)
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+            continue
+        if marker:
+            fence = marker[1]
+        list_item = re.match(r'^ {0,3}(?:[-+*]|\d+[.)])\s+', line)
+        block = (not line.strip() or marker or list_item
+                 or re.match(r'^(?: {4}|\t| {0,3}(?:#{1,6}(?:\s|$)|>|\||-#\s))', line)
+                 or re.fullmatch(r'\*\*.+\*\*', line.strip()))
+        if continue_line and not block:
+            lines[-1] += ' ' + line.lstrip()
+        else:
+            lines.append(line)
+        # Two trailing spaces and a backslash are explicit Markdown breaks.
+        continue_line = bool((not block or list_item) and not line.endswith(('  ', '\\')))
+    return '\n'.join(lines)
+
+
 def doc_with_footer(key, thread=None):
     """A doc's words, ending on its newest change and a link to the
        channel's Changelog thread. The link is the way in: the thread's own
        "started a thread" line can be lost, and Discord archives a quiet
        thread out of the channel's list, but a mention always opens it."""
     lines = C.CHANGES.get(key) or []
-    text = C.DOCS[key]
+    text = wrap_doc_prose(C.DOCS[key])
     if lines:
         d, line, _ = lines[-1]
         where = ('in the Changelog thread, ' + thread.mention) if thread is not None else 'in the Changelog thread'

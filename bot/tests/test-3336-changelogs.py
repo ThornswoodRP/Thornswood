@@ -223,8 +223,40 @@ yes('every doc the build writes, drafts aside, has change lines (%s)' % ', '.joi
     written and all(B.C.CHANGES.get(k) for k in written))
 yes('and check_docs finds nothing missing', B.check_docs() == [])
 
+
+# The plan and post writer share the same rendering for every maintained guide.
+example = (
+    "# Heading\n\nTwo lines of prose\nwrap as one.\n\n"
+    "**Question?**\nA wrapped\nanswer.\n\n"
+    "1. First point\n   continues here.\n2. Second point\n\n"
+    "> Quote line one\n> Quote line two\n\n"
+    "```text\nkeep\nthis spacing\n\nexactly\n```\n\n"
+    "Two spaces stay here.  \nNext line."
+)
+expected = (example.replace("prose\nwrap", "prose wrap")
+            .replace("wrapped\nanswer", "wrapped answer")
+            .replace("point\n   continues", "point continues"))
+yes('wrapping preserves headings, lists, quotes, code and explicit breaks',
+    B.wrap_doc_prose(example) == expected)
+plan_posts = B.plan_state()['posts']
+yes('every maintained guide uses the same wrapping in the plan and published text',
+    all(plan_posts[key]['words'] == B.doc_with_footer(key)
+        and plan_posts[key]['words'].startswith(B.wrap_doc_prose(B.C.DOCS[key]).rstrip())
+        and B.wrap_doc_prose(B.wrap_doc_prose(B.C.DOCS[key])) == B.wrap_doc_prose(B.C.DOCS[key])
+        and B.C.DOCS[key].split() == B.wrap_doc_prose(B.C.DOCS[key]).split()
+        for key in written))
+yes('real guides wrap prose and retain Markdown list entries',
+    "press Play." in B.wrap_doc_prose(B.C.DOCS['WELCOME'])
+    and "lets you press Play." in B.wrap_doc_prose(B.C.DOCS['WELCOME'])
+    and "\n3. Once " in B.wrap_doc_prose(B.C.DOCS['WELCOME'])
+    and "character for good," in B.wrap_doc_prose(B.C.DOCS['GAMERULES'])
+    and "\n- **Being held.**" in B.wrap_doc_prose(B.C.DOCS['GAMERULES']))
+
 # ---- 6. the thread follows content.py (#3656)
 key = 'LORE'
+lore_paragraphs = B.C.DOCS[key].strip().split('\n\n')
+yes("Discord lore wraps at the reader's width without a hard break inside paragraphs",
+    all('\n' not in paragraph for paragraph in lore_paragraphs))
 lines = B.change_lines(key)
 ch = Channel('lore')
 B.failed = []
