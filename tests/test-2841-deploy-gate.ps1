@@ -601,8 +601,13 @@ if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundC
         # The fork moves (#5184): main's .gitmodules names its new address, and
         # sync points the fetched submodule there before it is moved.
         $moved = Join-Path $sm 'moved-fork'
+        # What the copy carried that git was holding, and what git was still
+        # running then, for the failure lines below (#5438).
+        $held = @(Get-ChildItem -LiteralPath $fork -Recurse -Force -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*.lock' -or $_.Name -eq 'gc.pid' } | ForEach-Object { $_.FullName.Substring($fork.Length) })
+        $running = @(Get-Process git -ErrorAction SilentlyContinue).Count
+        $copyNote = 'lock files ' + $(if ($held.Count) { $held -join ', ' } else { 'none' }) + '; git processes running ' + $running
         Copy-Item -LiteralPath $fork -Destination $moved -Recurse
-        Set-Content -LiteralPath (Join-Path $moved 'a.txt') -Value 'three'; [void](SmGit $moved commit -qam three)
+        Set-Content -LiteralPath (Join-Path $moved 'a.txt') -Value 'three'; $c3 = SmGit $moved commit -qam three
         $pinC = ((SmGit $moved rev-parse HEAD).Out -join '').Trim()
         [void](SmGit $up config -f .gitmodules submodule.engine/skymp.url $moved)
         [void](SmGit $up submodule sync -q); [void](SmGit (Join-Path $up 'engine/skymp') fetch -q origin); [void](SmGit (Join-Path $up 'engine/skymp') checkout -q $pinC)
@@ -612,7 +617,17 @@ if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundC
         $r3 = SmGit $gate submodule update --checkout --force --depth 1
         $url = ((SmGit (Join-Path $gate 'engine/skymp') remote get-url origin).Out -join '').Trim()
         $at = ((SmGit (Join-Path $gate 'engine/skymp') rev-parse HEAD).Out -join '').Trim()
-        Yes '  a fork that moved is fetched from its new address, at the new pin' ($pinC -ne $pinB -and $sync.Code -eq 0 -and $r3.Code -eq 0 -and $url -eq $moved -and $at -eq $pinC)
+        $movedOk = ($pinC -ne $pinB -and $sync.Code -eq 0 -and $r3.Code -eq 0 -and $url -eq $moved -and $at -eq $pinC)
+        Yes '  a fork that moved is fetched from its new address, at the new pin' $movedOk
+        # It failed once on Windows (#5438) and said nothing of what it saw,
+        # so a failure prints each value the check folds into one line.
+        if (-not $movedOk) {
+            Write-Host ('      the moved fork''s commit: ' + $pinC + ' (the old pin ' + $pinB + '), its commit ended ' + $c3.Code + ': ' + ($c3.Out -join ' | '))
+            Write-Host ('      the copy: ' + $copyNote)
+            Write-Host ('      submodule sync ended ' + $sync.Code + ': ' + ($sync.Out -join ' | '))
+            Write-Host ('      submodule update ended ' + $r3.Code + ': ' + ($r3.Out -join ' | '))
+            Write-Host ('      the submodule''s origin: ' + $url + ' (wanted ' + $moved + '), at ' + $at + ' (wanted ' + $pinC + ')')
+        }
         $bare = Join-Path $sm 'gate2'
         [void](SmGit $sm clone -q --depth 1 --no-tags --branch main ('file://' + $up.Replace('\', '/')) $bare)
         $r2 = SmGit $bare submodule update --checkout --force --depth 1
