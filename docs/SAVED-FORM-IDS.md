@@ -125,6 +125,12 @@ The engine's own properties (`inventory`, `equipment`, `appearance`,
 `StableIds` keeps them by plugin. `craftStock`, `craftOutput` and `craftWork`
 are held in memory and never saved.
 
+The `property.json` register keeps plugin-dependent dropbox items, parcel
+contents, unsettled debits and owed entries by plugin. Its startup migration
+reads older entries under the order that wrote them. A payout or parcel
+delivery waits if the complete stack is unavailable, so an item and its
+effects can still be recovered when the plugin returns.
+
 The registers in the `private` folder that keep whole pack entries keep
 them by plugin, through `packIds` and `packText`: `merchant-ledger.json` (its
 checksum is over what is kept), `market-stalls.json` (with each price's goods

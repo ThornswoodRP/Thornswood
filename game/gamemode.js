@@ -23436,6 +23436,58 @@ module.exports = {
   // The register as it was read at this start (#4529); every part of it is rebuilt from this.
   var registerRead = storeRead(registerPath(), 'property register');
 
+  // Only the inventory-bearing parts use plugin descriptors. A plain form
+  // from Skyrim.esm already has a fixed load-order slot.
+  function keepPropertyItems(doc) {
+    var result = {};
+    ['dropbox', 'notices', 'debits', 'owing'].forEach(function (key) {
+      var value = doc[key];
+      result[key] = hasNumericPluginIds(value) ? packIds(mp, value, 'out', 'property ' + key) : value;
+    });
+    return result;
+  }
+  function hasNumericPluginIds(value) {
+    if (!value || typeof value !== 'object') { return false; }
+    if (typeof value.baseId === 'number' && (value.baseId >= 0x01000000 ||
+        value.enchantmentId >= 0x01000000 || value.poisonId >= 0x01000000 ||
+        value.made || value.madeEnchantment)) { return true; }
+    return Object.keys(value).some(function (key) { return hasNumericPluginIds(value[key]); });
+  }
+
+  // Convert before any player can add new entries under a changed order.
+  if (registerRead.doc) {
+    try {
+      var keptItems = keepPropertyItems(registerRead.doc);
+      if (Object.keys(keptItems).some(function (key) { return keptItems[key] !== registerRead.doc[key]; })) {
+        var migrated = Object.assign({}, registerRead.doc, keptItems);
+        mp.writeFileWhole(registerPath(), JSON.stringify(migrated, null, 1));
+        registerRead.doc = migrated;
+      }
+    } catch (e) { plog('could not upgrade property inventory:', e); }
+  }
+
+  function propertyBase(base) {
+    return (Number.isInteger(base) && base > 0) || base === 'made' ||
+      (typeof base === 'string' && /^[0-9a-f]{1,6}:[^:]+$/i.test(base));
+  }
+  function boxGold(base) {
+    return base === GOLD_ID || (typeof base === 'string' && idOf(base) === GOLD_ID);
+  }
+
+  function recoverPropertyItem(entry) {
+    if (typeof entry.baseId === 'number' && typeof entry.enchantmentId !== 'string' &&
+        typeof entry.poisonId !== 'string') { return entry; }
+    try {
+      var decoded = packIds(mp, [entry], 'in', 'property register')[0];
+      if (!decoded || !Number.isInteger(decoded.baseId) || decoded.baseId <= 0) { return null; }
+      var complete = PACK_ID_KEYS.every(function (key) {
+        return entry[key] === undefined || decoded[key] !== undefined;
+      });
+      return complete ? decoded : null;
+    } catch (e) { /* A missing plugin means this entry stays in the register. */ }
+    return null;
+  }
+
   /*
     The register off disk, rebuilt field by field rather than trusted whole.
 
@@ -23536,10 +23588,10 @@ module.exports = {
 
   function save(durable) {
     try {
-      var text = JSON.stringify({ claims: claims, arrears: arrears,
-        funds: funds, notices: notices, boards: boards, steps: steps,
+      var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
-        owing: owing, storage: storage }, null, 1);
+        owing: owing, storage: storage };
+      var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
         var file = registerPath();
@@ -27141,6 +27193,11 @@ module.exports = {
 
   function itemName(entry) {
     if (entry && typeof entry.name === 'string' && entry.name) { return entry.name; }
+    if (entry && typeof entry.baseId === 'string') {
+      if (boxGold(entry.baseId)) { return 'Gold'; }
+      var id = entry.baseId === 'made' ? 0 : idOf(entry.baseId);
+      return (id && baseItemName(id)) || 'something (' + entry.baseId + ')';
+    }
     var base = Number(entry && entry.baseId) || 0;
     var name = baseItemName(base);
     if (name) { return name; }
@@ -27181,7 +27238,7 @@ module.exports = {
     var allGold = 0;
     for (var i = 0; i < d.items.length; i++) {
       var it = d.items[i];
-      var gold = Number(it.baseId) === GOLD_ID ? (Number(it.count) || 0) : 0;
+      var gold = boxGold(it.baseId) ? (Number(it.count) || 0) : 0;
       allGold += gold;
       var mine = Number(it.by) === Number(profileId) && Number(it.by) > 0;
       if (mine) { mineGold += gold; }
@@ -27342,7 +27399,7 @@ module.exports = {
       return 'Your pack was not saved with ' + what + ' out of it, so it is still in your pack and not in the box.';
     }
     var d = dropboxOf(hold);
-    var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: Number(kept.baseId),
+    var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: kept.baseId,
                  count: n, what: what, entry: kept, forName: to, at: Date.now() };
     d.items.push(item);
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
@@ -27407,7 +27464,7 @@ module.exports = {
     if (!(n > 0) || n > have) { return 'There are not that many.'; }
     // Owed to them in the register, with the row down by the same, in one
     // write; the pack takes it from there once its own save says so (#4258).
-    var give = Number(it.baseId) === GOLD_ID ? { baseId: GOLD_ID }
+    var give = boxGold(it.baseId) ? { baseId: GOLD_ID }
                                              : JSON.parse(JSON.stringify(it.entry || { baseId: it.baseId }));
     give.count = n;
     if (!owe(profileId, give, '')) { return 'The server cannot tell who you are right now. Nothing was taken.'; }
@@ -30189,7 +30246,7 @@ module.exports = {
   function owe(profileId, entry, line) {
     var pid = Math.floor(Number(profileId)) || 0;
     var count = Math.floor(Number(entry && entry.count)) || 0;
-    if (!(pid > 0) || !(count > 0) || !(Number(entry.baseId) > 0)) { return false; }
+    if (!(pid > 0) || !(count > 0) || !propertyBase(entry.baseId)) { return false; }
     var row = JSON.parse(JSON.stringify(entry));
     row.count = count;
     var key = String(pid);
@@ -30211,7 +30268,7 @@ module.exports = {
         var r = raw[k][i];
         if (!r || typeof r.id !== 'string' || !r.id || !Array.isArray(r.entries)) { continue; }
         var entries = r.entries.filter(function (e) {
-          return e && typeof e === 'object' && Number.isInteger(e.baseId) && e.baseId > 0 &&
+          return e && typeof e === 'object' && propertyBase(e.baseId) &&
                  Number.isInteger(e.count) && e.count > 0;
         });
         if (entries.length) { list.push({ id: r.id, entries: entries, line: String(r.line || '') }); }
@@ -30263,7 +30320,12 @@ module.exports = {
       if (!Array.isArray(list) || !list.length) { continue; }
       var to = onlineActorOf(Number(keys[k]));
       if (!to) { continue; }
-      var rows = JSON.parse(JSON.stringify(list));
+      var rows = [];
+      list.forEach(function (row) {
+        var entries = row.entries.map(recoverPropertyItem);
+        if (entries.every(Boolean)) { rows.push({ id: row.id, entries: entries, line: row.line }); }
+      });
+      if (!rows.length) { continue; }
       var r = packs.begin(to, giveCut(rows), 'owed', {
         pid: Number(keys[k]),
         ids: rows.map(function (x) { return x.id; }),
@@ -31370,7 +31432,7 @@ module.exports = {
     var d = dropboxOf(hold);
     var by = Number(n.by) || 0;
     var name = n.name || 'somebody';
-    var item = { n: d.next++, by: by, name: name, kind: 'left', baseId: Number(p.entry.baseId),
+    var item = { n: d.next++, by: by, name: name, kind: 'left', baseId: p.entry.baseId,
                  count: Number(p.count) || 0, what: p.what || itemName(p.entry),
                  entry: JSON.parse(JSON.stringify(p.entry)), forName: name, at: Date.now() };
     d.items.push(item);
@@ -31398,8 +31460,8 @@ module.exports = {
       plog('a parcel in', c.hold, (c.at + 1), 'holds nothing to hand over');
       return 'That parcel holds nothing the server can hand over. Say so in the dev channel.';
     }
-    var give = JSON.parse(JSON.stringify(p.entry));
-    give.count = Number(p.count);
+    var give = recoverPropertyItem(Object.assign({}, p.entry, { count: Number(p.count) }));
+    if (!give) { return 'The parcel holds something unavailable. You still have it.'; }
     var r = packs.begin(them, function (entries) {
       entries.push(give);
       return { entries: entries, taken: [] };

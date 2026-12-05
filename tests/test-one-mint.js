@@ -489,7 +489,8 @@ for (const at of Object.keys(WRITERS)) {
   const handLand = lift('  function landParcelHand(row, landed) {', '\n  }\n') || '';
   const parcelLand = lift('  function landParcel(row, landed) {', '\n  }\n') || '';
   yes('a parcel\'s hand over puts in only the stack its notice holds, which a saved pack gave up, and the notice comes down with it',
-    /var give = JSON\.parse\(JSON\.stringify\(p\.entry\)\);\s*\n\s*give\.count = Number\(p\.count\);/.test(hand) &&
+    /var give = recoverPropertyItem\(Object\.assign\(\{\}, p\.entry, \{ count: Number\(p\.count\) \}\)\);/.test(hand) &&
+    /if \(!give\) \{ return 'The parcel holds something unavailable/.test(hand) &&
     /entries\.push\(give\);\s*\n\s*return \{ entries: entries, taken: \[\] \};/.test(hand) &&
     (hand.match(/entries\.push\(/g) || []).length === 1 &&
     /var kept = JSON\.parse\(JSON\.stringify\(row\.taken\[1\] \|\| \{\}\)\);/.test(parcelLand) &&
@@ -692,7 +693,8 @@ for (const at of Object.keys(WRITERS)) {
   });
   const holds = lift('  var LEDGER_HOLDS = [', ';\n');
   yes('the ledger\'s withdrawal and the haul\'s hand over are in the gamemode', drive.every(Boolean) && !!holds);
-  if (drive.every(Boolean) && holds) {
+  const propertyBase = lift('  function propertyBase(base) {', '\n  }\n');
+  if (drive.every(Boolean) && holds && propertyBase) {
     attempt('driving a haul\'s payout', function () {
       const A = 0xff000058;
       const store = {};
@@ -706,7 +708,7 @@ for (const at of Object.keys(WRITERS)) {
       const owing = {};
       let ids = 0;
       const api = new Function('mp', 'GOLD_ID', 'funds', 'notices', 'plog', 'save', 'onlineActorOf', 'owing', 'newId',
-        holds + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
+        holds + '\n' + propertyBase + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
         fakeMp(store), GOLD, funds, notices, function () { }, function () { },
         function (pid) { return pid === 7 ? A : 0; }, owing, function () { return 'id-' + (++ids); });
       const owedTo = function (pid) {
@@ -728,7 +730,8 @@ for (const at of Object.keys(WRITERS)) {
           api.withdraw('riften', 1, 'x') === false);
     });
   }
-  const pay = lift('  function owe(profileId, entry, line) {', '\n  }\n');
+  const owe = lift('  function owe(profileId, entry, line) {', '\n  }\n');
+  const pay = propertyBase && owe ? propertyBase + '\n' + owe : null;
   const held = lift('  function payHeld(hold, n, actorId) {', '\n  }\n');
   const who = lift('  function profileOf(actorId) {', '\n  }\n');
   yes('what is owed and the held pay are in the gamemode', pay !== null && held !== null && who !== null);
