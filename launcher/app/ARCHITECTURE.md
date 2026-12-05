@@ -873,6 +873,11 @@ first, because deleting Profile with the junctions live would follow them
 into the person's real Skyrim folders. What it removes, and what an install
 leaves on the PC that it does not, is one list: installer\README.md, What an install leaves on the PC (#4431).
 The last part runs from a script in the temp folder after the launcher exits.
+The whole uninstall, closing the game first, runs off the window's thread
+(Shell.RunUninstall through OffThread, Uninstall.Run), each step on the
+status line as it starts, and it ends with one message: the farewell once the
+script has run, or, when it stops or the script cannot be made, the launcher
+stays open and says what went and what is still there (#5271).
 Uninstall under Windows' Installed apps runs the exe with `-uninstall`, and
 the launcher opens on Settings without starting up to play (startup step 10,
 ShellUninstall.cs).

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
@@ -174,7 +175,7 @@ namespace Thornswood
         /// working install at any time: once setup has run, nothing in there
         /// is ever read again.
         /// </summary>
-        public static long DropScratch(Action<string> say)
+        public static long DropScratch(Action<string> say, List<string> removed = null)
         {
             long freed = 0;
             foreach (string dir in Scratch())
@@ -196,6 +197,7 @@ namespace Thornswood
                 {
                     DeleteTree(dir);
                     freed += bytes;
+                    Went(removed, "the setup leftovers in " + dir);
                     if (say != null) say("Removed the setup leftovers in " + dir + ".");
                 }
                 catch (Exception ex)
@@ -370,17 +372,24 @@ namespace Thornswood
         /// behind keeps its name, and the next install's pin becomes
         /// "Thornswood (2)".
         /// </summary>
-        static void DropShortcuts()
+        static int DropShortcuts()
         {
-            try { Icons.Drop(Icons.Exe); } catch (Exception ex) { Swallow.Note("Uninstall.DropShortcuts", ex); }
+            try { return Icons.Drop(Icons.Exe); } catch (Exception ex) { Swallow.Note("Uninstall.DropShortcuts", ex); return 0; }
         }
 
         /// <summary>
         /// Everything that can be done from inside a running launcher. Returns
         /// what is left for the handover script, or an empty array if nothing
         /// is.
+        ///
+        /// What it takes away is added to <paramref name="removed"/> as it
+        /// goes, in words for the person, so the one message the uninstall
+        /// ends with can say truly what went (#5271). It used to end a stop
+        /// with "Nothing was removed" whatever had gone before it: the
+        /// shortcut and the Installed apps entry go early, and a stop after
+        /// them still said so.
         /// </summary>
-        public static string[] Begin(Config cfg, bool deleteMods, Action<string> say)
+        public static string[] Begin(Config cfg, bool deleteMods, Action<string> say, List<string> removed = null)
         {
             say("Closing the game...");
             Kill();
@@ -418,7 +427,7 @@ namespace Thornswood
                     {
                         throw new Exception(
                             "Windows' Skyrim folder is still redirected at this build:\n\n    " + win +
-                            "\n\nNothing has been removed. Close Skyrim, press Scan and then Fix on Diagnostics, which puts it back, and try again.");
+                            "\n\nClose Skyrim, press Scan and then Fix on Diagnostics, which puts it back, and try again.");
                     }
                 }
                 catch (Exception ex) when (ex.GetType() != typeof(Exception)) { Swallow.Note("Uninstall, reading whether " + win + " is redirected", ex); }
@@ -436,22 +445,23 @@ namespace Thornswood
                 {
                     throw new Exception(
                         "Your own Skyrim folder is still set aside at:\n\n    " + bak +
-                        "\n\nNothing has been removed. Close Skyrim, press Scan and then Fix on Diagnostics, which puts it back, and try again. " +
+                        "\n\nClose Skyrim, press Scan and then Fix on Diagnostics, which puts it back, and try again. " +
                         "If it still will not go back, move what is in that folder into\n\n    " + win +
                         "\n\nyourself, delete the empty one it came from, and run this again.");
                 }
             }
 
             say("Removing the shortcut...");
-            DropShortcuts();
+            int shortcuts = DropShortcuts();
+            if (shortcuts > 0) Went(removed, shortcuts == 1 ? "the launcher's shortcut" : shortcuts + " shortcuts to the launcher");
 
             // And the entry in Windows Settings, Installed apps. Before the
             // files go, so a half finished uninstall never leaves a listing
             // whose uninstall button points at a launcher that is not there.
-            Register.Forget();
+            if (Register.Forget()) Went(removed, "its entry in Installed apps");
 
             say("Clearing the setup leftovers...");
-            DropScratch(say);
+            DropScratch(say, removed);
 
             // A collection install has no Game folder of ours, but it did write
             // our own content into the person's Steam copy. That comes back out
@@ -463,10 +473,19 @@ namespace Thornswood
             if (deleteMods && InstalledInto(cfg).Length > 0)
             {
                 int gone = RemoveOurGameFiles(cfg, say);
-                if (gone > 0) say(gone.ToString("n0") + " files removed from your Skyrim on Steam.");
+                if (gone > 0)
+                {
+                    say(gone.ToString("n0") + " files removed from your Skyrim on Steam.");
+                    Went(removed, gone.ToString("n0") + " of its files in your Skyrim on Steam");
+                }
             }
 
             return Targets(deleteMods);
+        }
+
+        static void Went(List<string> removed, string what)
+        {
+            if (removed != null) removed.Add(what);
         }
 
         /// <summary>
@@ -624,33 +643,160 @@ namespace Thornswood
         /// install folder and the farewell. The launcher has to be gone before
         /// its own folder can go, so this waits on the process id rather than
         /// guessing at a delay.
+        ///
+        /// Null once the script is running, which is when the launcher may
+        /// close. Otherwise the reason it is not, said for the person: the
+        /// caller keeps the launcher open and says what was and was not
+        /// removed (#5271). Until then a script that could not be made
+        /// returned here as if it had been, and the launcher closed with its
+        /// folder, the install folder and the farewell all left undone and
+        /// nothing said.
         /// </summary>
-        public static void Finish(string[] targets, bool deleteMods, bool appToo = true)
+        public static string Finish(string[] targets, bool deleteMods, bool appToo = true, IList<string> removed = null)
         {
             // Said after the deletes in the script, so it reports what is
             // actually there rather than what was expected to be.
             string note = null;
-            try { note = WriteFarewell(deleteMods); }
+            try { note = WriteFarewell(deleteMods, removed); }
             catch (Exception ex) { Swallow.Note("Uninstall.Finish, farewell", ex); }
 
             string text = Script(targets, Process.GetCurrentProcess().Id, note,
                                  appToo ? AppUninstaller() : null, InstallPlace.RecordFile);
+            string why;
             if (text == null)
             {
-                try { if (note != null) File.Delete(note); } catch (Exception ex) { Swallow.Note("Uninstall.Finish, clearing the unused farewell", ex); }
-                return;
+                // Script's fence: Root is a whole drive, or not a path at all.
+                why = "The launcher will not hand over the rest of the uninstall, because the install folder it would delete is not one it can fence safely:\n\n    " + Paths.Root;
+            }
+            else
+            {
+                try
+                {
+                    string script = Path.Combine(Path.GetTempPath(), "thornswood-uninstall.cmd");
+                    // UTF-8 with no byte order mark, to match the chcp at the top. The
+                    // machine's ANSI code page cannot hold every path this may name.
+                    File.WriteAllText(script, text, new UTF8Encoding(false));
+
+                    var psi = new ProcessStartInfo("cmd.exe", "/c \"" + script + "\"");
+                    psi.CreateNoWindow = true;
+                    psi.UseShellExecute = false;
+                    psi.WorkingDirectory = Path.GetTempPath();
+                    Process.Start(psi);
+                    return null;
+                }
+                catch (Exception ex)
+                {
+                    why = "The launcher could not start the rest of the uninstall: " + Failure.Why("Uninstall.Finish, the handover script", ex) + ".";
+                }
             }
 
-            string script = Path.Combine(Path.GetTempPath(), "thornswood-uninstall.cmd");
-            // UTF-8 with no byte order mark, to match the chcp at the top. The
-            // machine's ANSI code page cannot hold every path this may name.
-            File.WriteAllText(script, text, new UTF8Encoding(false));
+            try { if (note != null) File.Delete(note); } catch (Exception ex) { Swallow.Note("Uninstall.Finish, clearing the unused farewell", ex); }
+            return why;
+        }
 
-            var psi = new ProcessStartInfo("cmd.exe", "/c \"" + script + "\"");
-            psi.CreateNoWindow = true;
-            psi.UseShellExecute = false;
-            psi.WorkingDirectory = Path.GetTempPath();
-            Process.Start(psi);
+        /// <summary>What an uninstall came to (Run).</summary>
+        public sealed class Outcome
+        {
+            /// <summary>The handover script is running: the launcher closes now, and the farewell, read off the disk once the deletes are done, is the last word.</summary>
+            public bool Handed;
+
+            /// <summary>When it was not handed over: why, what went and what is still there, for the one message the launcher shows.</summary>
+            public string Message;
+        }
+
+        /// <summary>
+        /// The whole uninstall once both questions are answered, the closing
+        /// of the game among it, for a thread that is not the window's
+        /// (#5271). Each step is said through say as it starts, and the window
+        /// posts each line back to its own thread, so it shows as it happens.
+        ///
+        /// Until #5271 Begin ran on the window's thread. Closing the game
+        /// alone waits up to a minute for a stuck one (Checks.CloseGame), so
+        /// the window froze, and none of its status lines were drawn until it
+        /// was over.
+        /// </summary>
+        public static Outcome Run(Config cfg, bool deleteMods, Action<string> say, string runningFrom)
+        {
+            var removed = new List<string>();
+            string[] rest;
+            try { rest = Begin(cfg, deleteMods, say, removed); }
+            catch (Exception ex)
+            {
+                string stopped = Failure.Say("Uninstall.Run", ex);
+                say("Uninstall stopped: " + stopped);
+                return new Outcome { Message = Stopped(stopped, removed) };
+            }
+
+            say("Removing Thornswood's folders. The launcher closes when they are gone...");
+            // What was there before RemoveNow, so a stop after it names only
+            // what this uninstall really took away. The folders go while this
+            // launcher still holds the install's mutex, so one opened
+            // meanwhile cannot start on a half deleted install.
+            string[] there = Present(rest);
+            string[] later = rest;
+            try { later = RemoveNow(rest, runningFrom); }
+            catch (Exception ex) { Swallow.Note("Uninstall.Run, removing", ex); }
+
+            string why = Finish(later, deleteMods, true, removed);
+            if (why == null) return new Outcome { Handed = true };
+            say("Uninstall stopped: " + why);
+            return new Outcome { Message = NotHanded(why, removed, there) };
+        }
+
+        /// <summary>
+        /// The message for an uninstall that stopped in Begin: why, and what
+        /// it had already taken away, which is nothing only when nothing went.
+        /// </summary>
+        public static string Stopped(string stopped, IList<string> removed)
+        {
+            if (removed == null || removed.Count == 0) return stopped + "\n\nNothing was removed.";
+            return stopped + "\n\nIt had already removed:\n\n" + Lines(removed) +
+                   "\n\nEverything else is still there. Uninstall again once that is put right, and it carries on from where it stopped.";
+        }
+
+        /// <summary>
+        /// The message for an uninstall that could not hand over to its
+        /// script: why, what went (Begin's steps, and each of there that is
+        /// gone now) and what is still there, read off the disk.
+        /// </summary>
+        public static string NotHanded(string why, IList<string> removed, string[] there)
+        {
+            var went = new List<string>();
+            if (removed != null) went.AddRange(removed);
+            var still = new List<string>();
+            foreach (string p in there ?? new string[0])
+            {
+                if (Exists(p)) still.Add(p); else went.Add(p);
+            }
+            var sb = new StringBuilder(why);
+            sb.Append(went.Count == 0 ? "\n\nNothing was removed." : "\n\nRemoved:\n\n" + Lines(went));
+            if (still.Count > 0) sb.Append("\n\nStill there:\n\n").Append(Lines(still));
+            sb.Append("\n\nThe launcher has stayed open. Uninstall again once that is put right, or delete what is still there yourself.");
+            return sb.ToString();
+        }
+
+        static string[] Present(string[] paths)
+        {
+            var l = new List<string>();
+            foreach (string p in paths ?? new string[0])
+                if (!string.IsNullOrEmpty(p) && Exists(p)) l.Add(p);
+            return l.ToArray();
+        }
+
+        static bool Exists(string p)
+        {
+            return Directory.Exists(p) || File.Exists(p);
+        }
+
+        static string Lines(IEnumerable<string> items)
+        {
+            var sb = new StringBuilder();
+            foreach (string s in items)
+            {
+                if (sb.Length > 0) sb.Append('\n');
+                sb.Append("    ").Append(s);
+            }
+            return sb.ToString();
         }
 
         /// <summary>
@@ -685,7 +831,8 @@ namespace Thornswood
                 if (why != null) { Swallow.Say("Uninstall.FromVelopack", why); return; }
                 Config cfg = Config.Load(Paths.CfgFile);
                 string[] rest = Begin(cfg, true, delegate(string m) { Swallow.Say("Uninstall.FromVelopack", m); });
-                Finish(rest, true, false);
+                string notHanded = Finish(rest, true, false);
+                if (notHanded != null) Swallow.Say("Uninstall.FromVelopack", notHanded);
             }
             catch (Exception ex) { Swallow.Note("Uninstall.FromVelopack, stopped", ex); }
         }
@@ -824,18 +971,31 @@ namespace Thornswood
         /// rules are how the last three bugs in this file happened.
         ///
         /// It runs after the deletes, so it reports what actually survived
-        /// rather than what was predicted. If the folder went, it says nothing
-        /// at all: a person whose uninstall left nothing behind does not need a
-        /// box telling them so.
+        /// rather than what was predicted. It is the uninstall's one last
+        /// message, so it comes up when nothing is left too, saying so, with
+        /// what the launcher took away outside the install folder before it
+        /// handed over (removed, from Begin). It used to say nothing at all
+        /// when the folder went, and an uninstall that worked ended with no
+        /// word (#5271).
         /// </summary>
-        public static string WriteFarewell(bool deleteMods)
+        public static string WriteFarewell(bool deleteMods, IList<string> removed = null)
         {
             var ps = new StringBuilder();
             ps.AppendLine("$ErrorActionPreference = 'SilentlyContinue'");
             ps.AppendLine("$root = " + PsQuote(Paths.Root));
-            ps.AppendLine("if (-not (Test-Path -LiteralPath $root)) { exit 0 }");
-            ps.AppendLine("$left = @(Get-ChildItem -LiteralPath $root -Force | Select-Object -First 40)");
-            ps.AppendLine("if (-not $left) { Remove-Item -LiteralPath $root -Force; exit 0 }");
+            // Said whether or not anything is left (#5271). An install folder
+            // emptied or gone used to end this with exit 0 and no word at all,
+            // so an uninstall that worked was the one that said nothing.
+            ps.AppendLine("$left = @()");
+            ps.AppendLine("if (Test-Path -LiteralPath $root) { $left = @(Get-ChildItem -LiteralPath $root -Force | Select-Object -First 40) }");
+            ps.AppendLine("if ((Test-Path -LiteralPath $root) -and -not $left) { Remove-Item -LiteralPath $root -Force }");
+            // What the launcher took away outside the install folder before it
+            // handed over (Begin): the shortcut, the Installed apps entry, its
+            // files in the Steam copy. Gone already when this was written.
+            var done = new StringBuilder();
+            if (removed != null)
+                foreach (string r in removed) done.Append(done.Length > 0 ? ", " : "").Append(PsQuote("    " + r));
+            ps.AppendLine("$done = @(" + done + ")");
             ps.AppendLine();
 
             // One reason per thing that can still be there. Anything not named
@@ -876,8 +1036,13 @@ namespace Thornswood
             ps.AppendLine("}");
             ps.AppendLine();
 
-            ps.AppendLine("$msg = \"Thornswood is uninstalled.`r`n`r`nThis was left at\" + \"`r`n`r`n    \" + $root + \"`r`n`r`n\" + ($lines -join \"`r`n\") + \"`r`n`r`nDelete that folder yourself once you are done with them.\"");
+            ps.AppendLine("if ($left) {");
+            ps.AppendLine("  $msg = \"Thornswood is uninstalled.`r`n`r`nThis was left at\" + \"`r`n`r`n    \" + $root + \"`r`n`r`n\" + ($lines -join \"`r`n\") + \"`r`n`r`nDelete that folder yourself once you are done with them.\"");
+            ps.AppendLine("} else {");
+            ps.AppendLine("  $msg = \"Thornswood is uninstalled. Nothing of it is left in`r`n`r`n    \" + $root");
+            ps.AppendLine("}");
             ps.AppendLine("if ($stuck) { $msg += \"`r`n`r`nThese are not the record of the game copy and should have gone, but could not be removed. Delete them yourself:`r`n`r`n\" + ($stuck -join \"`r`n\") }");
+            ps.AppendLine("if ($done) { $msg += \"`r`n`r`nAlso removed:`r`n`r`n\" + ($done -join \"`r`n\") }");
             ps.AppendLine("Add-Type -AssemblyName System.Windows.Forms");
             ps.AppendLine("[void][System.Windows.Forms.MessageBox]::Show($msg, 'Thornswood', 'OK', 'Information')");
 

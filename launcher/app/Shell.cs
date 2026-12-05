@@ -4542,40 +4542,46 @@ namespace Thornswood
                 "Uninstall Thornswood", Ask.Icon.Warning);
             if (!r2) return;
 
-            btnUninstall.IsEnabled = false;
-            string[] rest;
-            try
-            {
-                rest = Uninstall.Begin(cfg, dropMods, Log);
-            }
-            catch (Exception ex)
-            {
-                btnUninstall.IsEnabled = true;
-                string stopped = Failure.Say("Shell, uninstall", ex);
-                Log("Uninstall stopped: " + stopped);
-                Ask.Tell(stopped + "\n\nNothing was removed.",
-                                "Thornswood", Ask.Icon.Warning);
-                return;
-            }
+            Begin(RunUninstall(dropMods));
+        }
 
-            // The folders go while this launcher still holds the install's
-            // mutex, so one opened meanwhile cannot start on a half deleted
-            // install (Uninstall.RemoveNow). Off the window's thread: a Game
-            // folder is tens of thousands of files.
-            Log("Removing Thornswood's folders. The launcher closes when they are gone...");
+        /// <summary>
+        /// The uninstall itself once both questions are answered, the closing
+        /// of the game among it, on a pool thread through OffThread (#5271).
+        /// Until then Begin ran on the window's thread: closing a stuck game
+        /// waits up to a minute (Checks.CloseGame), the window froze for it,
+        /// and none of the status lines Begin said were drawn until it was
+        /// over. Each line now goes back to the window as it is said, and
+        /// OffThread keeps the window's controls off and its close refused
+        /// until the work is done.
+        ///
+        /// It ends with one message. Handed over, the launcher closes and the
+        /// farewell, read off the disk once the folders are gone, is that
+        /// message. Otherwise the launcher stays open and says what stopped it,
+        /// what went and what is still there (Uninstall.Run). It used to say
+        /// "Nothing was removed" after a stop whatever had gone, and to close
+        /// when the handover script could not even be made.
+        /// </summary>
+        static async System.Threading.Tasks.Task RunUninstall(bool dropMods)
+        {
+            btnUninstall.IsEnabled = false;
+            // The two second tick watches for the game and pings the server.
+            // Neither belongs in an install being taken apart, and the game
+            // closing under the tick would start its after-session work in it.
+            bool ticking = timer != null && timer.IsEnabled;
+            if (timer != null) timer.Stop();
+
+            Action<string> say = delegate(string m) { Dispatcher.UIThread.Post(new Action(delegate { Log(m); })); };
             string runningFrom = Path.GetDirectoryName(Environment.ProcessPath);
-            System.Threading.Tasks.Task.Run(delegate
-            {
-                string[] later = rest;
-                try { later = Uninstall.RemoveNow(rest, runningFrom); }
-                catch (Exception ex) { Swallow.Note("Shell.DoUninstall, removing", ex); }
-                Dispatcher.UIThread.Post(new Action(delegate
-                {
-                    try { Uninstall.Finish(later, dropMods); }
-                    catch (Exception ex) { Swallow.Note("Shell.DoUninstall, handing over", ex); }
-                    Quit();
-                }));
-            });
+            Uninstall.Outcome done = null;
+            stallDoing = "uninstalling";
+            try { await OffThread(delegate { done = Uninstall.Run(cfg, dropMods, say, runningFrom); }); }
+            finally { stallDoing = null; }
+
+            if (done.Handed) { Quit(); return; }
+            btnUninstall.IsEnabled = true;
+            if (ticking) timer.Start();
+            Ask.Tell(done.Message, "Thornswood", Ask.Icon.Warning);
         }
 
         // ------------------------------------------------------------- updates
