@@ -203,6 +203,14 @@
       "why": "scripts/deploy/Install-Tunnel.ps1, cloudflared, which carries the site, both feeds and the ssh bridge (#5334), LOCAL SERVICE, Limited, with a SID of its own, started when the box's network connects (NetworkProfile event 10000), not at boot (#5779)"
     },
     {
+      "name": "Thornswood Admin",
+      "user": "LOCAL SERVICE",
+      "triggers": [
+        "Boot"
+      ],
+      "why": "scripts/deploy/Install-AdminService.ps1, the GitHub admin service (scripts/vps/admin/admin.js on 127.0.0.1:7791) that the ops repo's github-admin.yml asks, from boot as LOCAL SERVICE, Limited, with a SID of its own (#3107, #2578); -AsSystem is only the way back if LOCAL SERVICE cannot run it, so SYSTEM here is a row to review (#4979)"
+    },
+    {
       "name": "Thornswood Gate",
       "user": "SYSTEM",
       "triggers": [
