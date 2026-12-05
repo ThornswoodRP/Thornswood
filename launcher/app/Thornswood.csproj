@@ -53,9 +53,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Avalonia" Version="12.2.0" />
-    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
-    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
     <!-- Used only when someone opens an MP4 or WebM from Gallery. -->
     <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <!-- Avalonia brings Avalonia.BuildServices, whose only part is a build
