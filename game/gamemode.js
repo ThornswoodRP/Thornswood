@@ -28851,7 +28851,7 @@ module.exports = {
 
   if (g.__thornswoodBedTimer) { try { clearInterval(g.__thornswoodBedTimer); } catch (e) { } }
   g.__thornswoodBedTimer = setInterval(
-    (typeof guard === 'function') ? guard('bedTick', bedTick) : bedTick, BED_EVERY_MS);
+    guard('bedTick', bedTick), BED_EVERY_MS);
 
   g.__thornswoodBeds = {
     touched: bedTouched, rest: bedRest, off: bedOff, tick: bedTick,
@@ -31983,7 +31983,7 @@ module.exports = {
 
   if (g.__thornswoodHaulTimer) { try { clearInterval(g.__thornswoodHaulTimer); } catch (e) { } }
   g.__thornswoodHaulTimer = setInterval(
-    (typeof guard === 'function') ? guard('haulTick', haulTick) : haulTick, HAUL_EVERY_MS);
+    guard('haulTick', haulTick), HAUL_EVERY_MS);
 
   /*
     ------------------------------------------------ word to the holder (#2680)
@@ -32355,7 +32355,7 @@ module.exports = {
 
   if (g.__thornswoodWordTimer) { try { clearInterval(g.__thornswoodWordTimer); } catch (e) { } }
   g.__thornswoodWordTimer = setInterval(
-    (typeof guard === 'function') ? guard('wordTick', wordTick) : wordTick, wordRules().everySeconds * 1000);
+    guard('wordTick', wordTick), wordRules().everySeconds * 1000);
 
 
   // The boards and boxes stood where they should be (#2516), once, at start.
@@ -43845,7 +43845,7 @@ return module.exports;
     pending[target].push(e);
     if (!queued) {
       queued = true;
-      setTimeout((typeof guard === 'function') ? guard('perkHits', flush) : flush, 0);
+      setTimeout(guard('perkHits', flush), 0);
     }
   }
 
@@ -44068,7 +44068,7 @@ return module.exports;
       push(actorId);
       tell(actorId, 'Font of Magic has run out.');
     };
-    setTimeout((typeof guard === 'function') ? guard('fontOfMagicEnd', end) : end, ms + 50);
+    setTimeout(guard('fontOfMagicEnd', end), ms + 50);
     fired(actorId, key);
     return { ok: true, line: 'Font of Magic: for 15 seconds, a spell costs nothing. It comes back in 24 hours.' };
   }
@@ -44169,7 +44169,7 @@ return module.exports;
   }
 
   if (g.__thornswoodPerkTimer) { clearInterval(g.__thornswoodPerkTimer); }
-  g.__thornswoodPerkTimer = setInterval((typeof guard === 'function') ? guard('perkTick', tick) : tick, TICK_MS);
+  g.__thornswoodPerkTimer = setInterval(guard('perkTick', tick), TICK_MS);
 
   g.__thornswoodPerks = {
     PERKS: PERKS, ORDER: ORDER, PROPERTY: PERK_PROPERTY, CRIT_LINE: CRIT_LINE, FIGHT_MS: FIGHT_MS,
@@ -46020,7 +46020,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     }
     if (!rec || rec.until || t >= rec.start + STRAIN.window * 1000) {
       rec = strain[actorId] = { start: t, n: 0, until: 0 };
-      setTimeout(guardOf('strainWindow', function () {
+      setTimeout(guard('strainWindow', function () {
         if (strain[actorId] === rec && !rec.until) { delete strain[actorId]; push(actorId); }
       }), STRAIN.window * 1000 + 50);
     }
@@ -46030,15 +46030,13 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
       clog(hex(actorId), 'restoration refused for', STRAIN.refused, 'seconds after', rec.n, 'casts');
       tell(actorId, 'Your restoration is strained: for ' + STRAIN.refused + ' seconds no restoration spell takes, ' +
            'and your stamina and health come back slower.');
-      setTimeout(guardOf('strainRefused', function () {
+      setTimeout(guard('strainRefused', function () {
         if (strain[actorId] === rec) { delete strain[actorId]; push(actorId); }
       }), STRAIN.refused * 1000 + 50);
     }
     push(actorId);
     return rec;
   }
-
-  function guardOf(name, fn) { return (typeof guard === 'function') ? guard(name, fn) : fn; }
 
   // ------------------------------------------------------------ withered --
   var WITHERED = {
@@ -46102,7 +46100,7 @@ mp['onPapyrusEvent:OnHit'] = guard('onPapyrusEvent:OnHit', function (targetId, a
     if (witherTimers[actorId] && witherTimers[actorId].until === until) { return; }
     var mine = { until: until };
     witherTimers[actorId] = mine;
-    setTimeout(guardOf('witheredEnds', function () {
+    setTimeout(guard('witheredEnds', function () {
       if (witherTimers[actorId] !== mine) { return; }
       delete witherTimers[actorId];
       if (witheredRead(actorId).until > now()) { return; }
@@ -77455,8 +77453,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
       if(typeof deps.traderRole!=='function')return undefined;
       return typeof deps.traderAdmission==='function' ? deps.traderAdmission(actor,ref) || null : null;
     }
-    function admitted(guard) {
-      return guard===undefined || typeof guard==='function' && guard()===true;
+    function admitted(check) {
+      return check===undefined || typeof check==='function' && check()===true;
     }
     /*
       WHAT EACH PERSON HOLDS IS ON THE CHARACTER (#1621), not in a map here.
