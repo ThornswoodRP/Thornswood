@@ -68771,7 +68771,8 @@ module.exports = {
     if (actors.length === 1) { return { actorId: actors[0], pid: pid, name: nameOf(actors[0]), why: '' }; }
     if (actors.length > 1) { return { actorId: 0, pid: 0, why: 'The server cannot identify one character for #' + pid + '.' }; }
     var known = false;
-    try { known = typeof g.__thornswoodAccountOf === 'function' && !!g.__thornswoodAccountOf(pid); } catch (e) { }
+    try { known = typeof g.__thornswoodAccountOf === 'function' && !!g.__thornswoodAccountOf(pid); }
+    catch (e) { log('staff: offline character lookup failed: ' + e); }
     return known
       ? { actorId: 0, pid: pid, name: 'character #' + pid, why: 'Character #' + pid + ' is not in the world.' }
       : { actorId: 0, pid: 0, why: 'No character found for #' + pid + '.' };
