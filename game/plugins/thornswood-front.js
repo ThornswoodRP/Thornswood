@@ -4015,8 +4015,8 @@
     if (argb < -0x80000000 || argb > 0xffffffff) { return; }
 
     if (hair) {
-      const player = sp.Game.getPlayer();
-      const base = player && player.getActorBase();
+      const player = sp.Actor.from(sp.Game.getPlayer());
+      const base = player && sp.ActorBase.from(player.getBaseObject());
       // Use RaceMenu's own reusable ColorForm. Creating a new form for
       // every color-picker preview would accumulate forms.
       const color = sp.ColorForm.from(sp.Game.getFormFromFile(0x801, 'RaceMenu.esp'));

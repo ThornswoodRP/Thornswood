@@ -78,11 +78,15 @@ let colorEvent;
 let raceOpen = false;
 const colors = [];
 const hairForm = { setColor: color => colors.push(['hair', color]) };
+const nativePlayer = {};
+const nativeBase = { setHairColor: form => colors.push(['apply', form === hairForm]) };
 const colorSp = {
   on: (event, fn) => { if (event === 'modEvent') { colorEvent = fn; } },
+  Actor: { from: form => form === nativePlayer ? { getBaseObject: () => nativeBase } : null },
+  ActorBase: { from: form => form === nativeBase ? form : null },
   ColorForm: { from: form => form },
   Game: {
-    getPlayer: () => ({ getActorBase: () => ({ setHairColor: form => colors.push(['apply', form === hairForm]) }) }),
+    getPlayer: () => nativePlayer,
     getFormFromFile: (id, plugin) => id === 0x801 && plugin === 'RaceMenu.esp' ? hairForm : null,
     getNumTintsByType: type => ({ 2: 1, 10: 1, 11: 1, 7: 2 })[type] || 0,
     getTintMaskColor: (type, index) => type === 7 && index === 0 ? -1 : 0,
