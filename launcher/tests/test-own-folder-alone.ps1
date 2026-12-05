@@ -763,6 +763,24 @@ namespace Thornswood
             Yes("an untouched shared archive is not called changed", !OwnGame.Changed().Contains(Tex));
 
             List<string> depots = Download(s);
+            string ownMesh = Path.Combine(own, Mesh);
+            string steamMesh = Path.Combine(s.Game, Mesh);
+            string downloadedMesh = Path.Combine(depots[1], Mesh);
+            string sharedId = Id(steamMesh);
+            string refusedCopy = null;
+            using (new FileStream(downloadedMesh, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                try { OwnGame.TakePinned(s.Cfg, depots, null, null); }
+                catch (Exception ex) { refusedCopy = ex.Message; }
+            }
+            Yes("an unreadable downloaded archive stops the Downgrade and names the file",
+                refusedCopy != null && refusedCopy.Contains("Skyrim - Meshes0.bsa"));
+            Yes("a failed Downgrade copy leaves the installed name, bytes and Steam link intact",
+                File.Exists(ownMesh) && Id(ownMesh) == sharedId &&
+                Text(ownMesh) == "MODDED-MESH" && Id(steamMesh) == sharedId);
+            Yes("a failed Downgrade copy leaves no staged archive beside the installed one",
+                !File.Exists(ownMesh + ".thornswood-downgrade"));
+            File.SetAttributes(steamMesh, File.GetAttributes(steamMesh) | FileAttributes.ReadOnly);
             steamNow = Snap(s.Game);
             string took = null;
             try { took = OwnGame.TakePinned(s.Cfg, depots, null, null); } catch (Exception ex) { Console.WriteLine("      TakePinned said: " + ex.Message); }
@@ -772,6 +790,8 @@ namespace Thornswood
             Yes("nothing is on record as changed any more, the check passes and the card goes",
                 OwnGame.Changed().Count == 0 && OwnGame.CheckShared(OwnGame.Source(s.Cfg), null) == null && !Downgrade.Needed(s.Cfg));
             Yes("the Steam copy still has what the person put there, untouched", Same(steamNow, Snap(s.Game)) && Text(Path.Combine(s.Game, Mesh)) == "MODDED-MESH");
+            Yes("replacing the local name leaves the Steam archive read-only",
+                (File.GetAttributes(steamMesh) & FileAttributes.ReadOnly) != 0);
             Yes("Vortex's files were left as they are", Id(Path.Combine(own, "Data\\TsOne.esp")) == Id(Path.Combine(s.Staging, "ModA\\TsOne.esp")));
             string files = File.ReadAllText(Path.Combine(OwnGame.Dir, "files.txt"));
             Yes("the record lists the archive as the folder's own copy", files.Contains("C|O|" + new FileInfo(Path.Combine(own, Mesh)).Length));

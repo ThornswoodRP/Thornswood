@@ -439,8 +439,9 @@ namespace Thornswood
         /// Never the Steam copy (#1218): with no folder of its own the
         /// Downgrade leaves its download for Make instead.
         ///
-        /// Each file's name comes off first, so nothing is written through a
-        /// hard link, and SkyrimSE.exe goes last, so a stop part way leaves the
+        /// Each download is copied beside the destination and renamed over it
+        /// in one operation, so nothing is written through a hard link.
+        /// SkyrimSE.exe goes last, so a stop part way leaves the
         /// build reading as not 1.6.1170 and the Downgrade card up (#369 F3).
         /// The collection's files, and what a Thornswood update wrote, stay as
         /// they are. The record then lists each as the folder's own copy, and
@@ -488,8 +489,9 @@ namespace Thornswood
                 try
                 {
                     Directory.CreateDirectory(Path.GetDirectoryName(dest));
-                    if (File.Exists(dest)) DropName(dest);
-                    File.Copy(f.From, dest, false);
+                    string next = dest + ".thornswood-downgrade";
+                    StageCopy(f.From, next);
+                    SwapNameIn(next, dest, false, preserveReadOnly: true);
                 }
                 catch (Exception ex)
                 {
