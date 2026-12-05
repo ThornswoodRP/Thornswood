@@ -82,7 +82,8 @@ try {
     Yes "vps-nightly-backup.ps1 runs with TEMP short (exit $code)" ($code -eq 0)
     if ($code -ne 0) { Write-Host $nightlyOut }
 
-    $zip = @(Get-ChildItem -LiteralPath $out -Filter 'thornswood-*.zip' -File -ErrorAction SilentlyContinue)
+    # -Plain writes its copy apart from the kept ones, in plain\ under -Out (#4848).
+    $zip = @(Get-ChildItem -LiteralPath (Join-Path $out 'plain') -Filter 'thornswood-plain-*.zip' -File -ErrorAction SilentlyContinue)
     Yes 'and it left one plain zip' ($zip.Count -eq 1)
     if ($zip.Count -eq 1) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem

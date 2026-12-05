@@ -230,8 +230,10 @@ try {
     # The same run in the clear, to read the zip itself.
     $plainOut = Join-Path $work 'plain'
     $code = Run $Nightly ($common + @('-Out', $plainOut, '-KeyFile', $key, '-Plain'))
-    $zip = @(Get-ChildItem -LiteralPath $plainOut -Filter 'thornswood-*.zip' -File -EA SilentlyContinue)
+    # A -Plain run's zip goes in plain\ under Out, apart from the kept copies (#4848).
+    $zip = @(Get-ChildItem -LiteralPath (Join-Path $plainOut 'plain') -Filter 'thornswood-plain-*.zip' -File -EA SilentlyContinue)
     Yes "-Plain makes a zip to read (exit $code)" ($code -eq 0 -and $zip.Count -eq 1)
+    Yes '  in plain\, with no zip among the kept copies' (@(Get-ChildItem -LiteralPath $plainOut -Filter 'thornswood-*.zip*' -File -EA SilentlyContinue).Count -eq 0)
     if ($zip.Count) {
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         $z = [IO.Compression.ZipFile]::OpenRead($zip[0].FullName)
@@ -265,7 +267,7 @@ try {
                            '-SiteRoot', (Join-Path $work 'no-site'), '-BotRoot', (Join-Path $work 'bot-only'),
                            '-CaddyRoot', (Join-Path $work 'no-caddy'), '-VoiceRoot', (Join-Path $work 'no-voice'), '-DeletionRoot', (Join-Path $work 'no-del'),
                            '-Out', $emptyOut, '-KeyFile', $key, '-Plain')
-    $empty = @(Get-ChildItem -LiteralPath $emptyOut -Filter 'thornswood-*.zip' -File -EA SilentlyContinue)
+    $empty = @(Get-ChildItem -LiteralPath (Join-Path $emptyOut 'plain') -Filter 'thornswood-plain-*.zip' -File -EA SilentlyContinue)
     if ($empty.Count) {
         $code = Run $Unpack @('-Backup', $empty[0].FullName, '-CheckOnly', '-NoPause')
         Yes 'a backup with nothing under game/world fails -CheckOnly, as the 15 September pair would have' (
@@ -382,7 +384,7 @@ try {
                            '-CaddyRoot', (Join-Path $work 'no-caddy'), '-VoiceRoot', (Join-Path $work 'no-voice'), '-DeletionRoot', (Join-Path $work 'no-del'),
                            '-Out', $deadOut, '-KeyFile', $key, '-Plain')
     Yes '  the nightly log counts 0 characters in a world of deleted slots' ($code -eq 0 -and (Said 'game\\world\s+0 character'))
-    $deadZip = @(Get-ChildItem -LiteralPath $deadOut -Filter 'thornswood-*.zip' -File -EA SilentlyContinue)
+    $deadZip = @(Get-ChildItem -LiteralPath (Join-Path $deadOut 'plain') -Filter 'thornswood-plain-*.zip' -File -EA SilentlyContinue)
     $deadBack = Join-Path $work 'restore-dead'
     Plugins $deadBack $plugins
     Settings $deadBack $deadBack 45837
