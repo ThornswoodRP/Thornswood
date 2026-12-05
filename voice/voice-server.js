@@ -1784,15 +1784,74 @@ function cleanMode(v) {
   carries voice (#1925, over roster).
 */
 const SDP_TYPES = ['offer', 'answer', 'pranswer'];
+
+/*
+  AND HOW MUCH OF IT, HOW FAST (#4532).
+
+  Signalling was passed on at any size up to the one-megabyte frame and at
+  any rate, and everything sent to a page waits in that page's own queue.
+  So one connection could aim a burst of near-megabyte offers at one person
+  and fill their queue past QUEUE_CEILING, and the service closed the
+  person who was sent them, voice or the game's chat socket, while the one
+  sending stayed. Now the limits are on the sender:
+
+  An offer or answer may be SIGNAL_SDP_CHARS long. A real one, audio only,
+  is two to six thousand characters from a browser or the launcher, so
+  32,768 leaves room for every candidate written into it. A candidate line
+  may be SIGNAL_CANDIDATE_CHARS; a real one is about two hundred. One past
+  either goes nowhere.
+
+  And what one profile's connections pass on comes out of one allowance
+  (bucketFor, as the chat limit does, so a reconnect finds the one it left),
+  counted in SIGNAL_UNIT bytes: SIGNAL_BURST units (512 KB) at once, then
+  one every SIGNAL_REFILL_MS (about 32 KB a second). Joining a room of
+  sixty in reach is about sixty offers of a few kilobytes and a few
+  candidates each, some 400 KB, inside the burst. The burst is half of
+  QUEUE_CEILING, and the most one position message can be is about 200 KB,
+  so one sender can no longer fill anybody's queue. Past it, the sender's
+  signalling goes nowhere until the allowance comes back, and the service
+  log says so once for each time it runs out.
+*/
+const SIGNAL_SDP_CHARS = 32768;
+const SIGNAL_CANDIDATE_CHARS = 1024;
+const SIGNAL_UNIT = 512;
+// Settable like the chat limit, and for the same reason. voice/tests/
+// test-backpressure.js sets it high to reach QUEUE_CEILING from one sender,
+// which is what it measures; test-4532-signal-flood.js holds this one.
+const SIGNAL_BURST = Number(process.env.THORNSWOOD_SIGNAL_BURST) || 1024;
+const SIGNAL_REFILL_MS = 16;
+const signalLimit = limiter(SIGNAL_BURST, SIGNAL_REFILL_MS);
+
+/* Whether this signalling message, cost units of it, may go. */
+function signalAllow(me, peerId, cost, now) {
+  const b = bucketFor(signalLimit, me, now);
+  if (b.tokens >= cost) {
+    b.tokens -= cost;
+    me.signalSlowed = false;
+    return true;
+  }
+  if (!me.signalSlowed) {
+    me.signalSlowed = true;
+    console.log('[voice] held back signalling from peer ' + peerId + ' (profile ' + me.profileId + '): more than ' +
+                (SIGNAL_BURST * SIGNAL_UNIT / 1024) + ' KB at once, or more than ' + SIGNAL_UNIT +
+                ' bytes every ' + SIGNAL_REFILL_MS + 'ms');
+  }
+  return false;
+}
+
 function signal(msg) {
   const to = pageNumber(msg.to);
   if (msg.t === 'sdp') {
     const d = msg.sdp;
     if (!d || typeof d !== 'object' || SDP_TYPES.indexOf(d.type) === -1 || typeof d.sdp !== 'string') return null;
+    if (d.sdp.length > SIGNAL_SDP_CHARS) return null;
     return { t: 'sdp', to: to, sdp: { type: d.type, sdp: d.sdp } };
   }
   const c = msg.candidate;
   if (!c || typeof c !== 'object' || typeof c.candidate !== 'string') return null;
+  if (c.candidate.length > SIGNAL_CANDIDATE_CHARS) return null;
+  if (typeof c.sdpMid === 'string' && c.sdpMid.length > 64) return null;
+  if (typeof c.usernameFragment === 'string' && c.usernameFragment.length > 256) return null;
   const out = { candidate: c.candidate };
   if (typeof c.sdpMid === 'string' || c.sdpMid === null) out.sdpMid = c.sdpMid;
   if (Number.isInteger(c.sdpMLineIndex) || c.sdpMLineIndex === null) out.sdpMLineIndex = c.sdpMLineIndex;
@@ -3350,6 +3409,10 @@ server.on('upgrade', (req, socket, head) => {
       if (!hears(me, to) || !hears(to, me)) return;
       const out = signal(msg);
       if (!out) return;
+      // On the sender's allowance, before anything reaches the other's
+      // queue. See AND HOW MUCH OF IT, HOW FAST.
+      const cost = Math.max(1, Math.ceil(JSON.stringify(out).length / SIGNAL_UNIT));
+      if (!signalAllow(me, myId, cost, Date.now())) return;
       out.from = myId;
       to.ws.send(out);
       return;
