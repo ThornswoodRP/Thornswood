@@ -55,7 +55,7 @@ namespace Thornswood
         // Fix can say which ones are still there (IssueKind).
         public string Kind = "";
         // The problem alone, without the sentence about what Fix does, for
-        // the report after Fix: "Fix fetches the server's copy" read after a
+        // the report after Fix: a sentence saying what Fix does, read after a
         // Fix that could not is the sentence that made Fix look broken.
         public string Problem;
         // Fix has something to do for it. The Fix button is on while any
@@ -297,7 +297,7 @@ namespace Thornswood
             // place off. Read from the server's own two lists, never worked
             // out. The flag is part of the file, so the collection installs it
             // and Vortex puts it right; the launcher no longer writes it
-            // (#3022). Ours are left to Bytes, whose Fix fetches the server's
+            // (#3022). Ours are left to Bytes, whose Fix puts in the release's
             // copy. Before the order, so one problem reads as one problem.
             foreach (KeyValuePair<string, bool> f in FlagNotServers(cfg))
                 issues.Add(Issue.Of(IssueKind.Plugins,
@@ -433,7 +433,7 @@ namespace Thornswood
                     {
                         if (NotMadeYet(p, issues)) continue;
                         var gone = Issue.Of(IssueKind.Plugins, p + " is in the list but the file is not in Data.",
-                                            "Fix puts it back from Vortex's copy, or fetches the server's when it is ours.", VortexDeploys, true);
+                                            "Fix puts it back from Vortex's copy, or puts in the release's copy when it is ours.", VortexDeploys, true);
                         gone.FileMissing = true;
                         gone.Plugin = p;
                         issues.Add(gone);
