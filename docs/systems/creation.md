@@ -85,7 +85,11 @@ Dead instead. See [Death](death.md).
 The appearance menu groups skin, facial tints, and hair color under
 **Colors**, and native warpaint under **Paints**. Face and Hair hold shape
 and style choices. The same slider appears in only one category. RaceMenu
-body overlays are separate from the native warpaint masks.
+body overlays are separate from the native warpaint masks. RaceMenu
+shows a category when the current race and sex have a usable control
+for it. A single paint or color control can offer several choices. RaceMenu
+shows a category when the current race and sex have a usable control
+for it. A single paint or color control can offer several choices.
 
 Nothing about a character is chosen in the launcher. Skyrim's own
 levelling is off, so the face menu does not start a perk tree.
