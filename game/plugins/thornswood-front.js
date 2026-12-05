@@ -8944,6 +8944,11 @@
   sp.on('menuOpen', guard('journal shut', (e) => {
     if (!e || e.name !== JOURNAL_MENU) { return; }
     journalOpenAt = Date.now();
+    if (hallDoorEscapeAt && journalOpenAt - hallDoorEscapeAt < JOURNAL_PRESS_MS) {
+      hallDoorEscapeAt = 0;
+      shutJournal();
+      return;
+    }
     if (!journalPressAt) { return; }
     if (Date.now() - journalPressAt > JOURNAL_PRESS_MS) { journalPressAt = 0; return; }
     shutJournalForJ();
@@ -9730,6 +9735,8 @@
     }
 
     if (!T.ready) return;
+
+    if (returnFromHallWalk(e)) return;
 
     // E on somebody you carry a letter for hands it over (#1595), before the
     // trader's E below takes any press on a person.
@@ -10605,11 +10612,34 @@
     itself says is still creating, whatever the page thinks.
   */
   let skillsCreating = false;
+  let skillsHallWalking = false;
+  let hallDoorEscapeAt = 0;
+  function returnFromHallWalk(e) {
+    if (!skillsHallWalking || claims.chat || (e.code !== SKILLS_KEY && e.code !== ESC)) return false;
+    if (e.code === ESC) {
+      hallDoorEscapeAt = Date.now();
+      try {
+        if (sp.Ui.isMenuOpen(JOURNAL_MENU)) {
+          hallDoorEscapeAt = 0;
+          shutJournal();
+        }
+      } catch (error) { log('Could not check the hall exit key menu:', error); }
+    }
+    tellServer('/pick halldoor return');
+    return true;
+  }
+
   function skillsCreatingFrom(json) {
     try {
       const v = JSON.parse(String(json));
       const p = (v && v.panel && typeof v.panel === 'object') ? v.panel : v;
       skillsCreating = !!(p && p.creating);
+      const walking = skillsCreating && !!(p.hallDoors && p.hallDoors.walking);
+      const startedWalking = walking && !skillsHallWalking;
+      skillsHallWalking = walking;
+      if (startedWalking) {
+        sp.Debug.notification('Activate a hold door to choose it. Press ' + keyName(SKILLS_KEY) + ' or Escape to return.');
+      }
     } catch (e) { }
   }
 

@@ -101,6 +101,7 @@ const SITES = {
   "'/party refresh'": { n: 1, kind: 'report', lines: ['/party refresh'] },
   "what === 'trade:ready' ? '/trade refresh' : '/party refresh'": { n: 1, kind: 'report', lines: ['/trade refresh', '/party refresh'] },
   "'/pick refresh'": { n: 1, kind: 'report', lines: ['/pick refresh'] },
+  "'/pick halldoor return'": { n: 1, kind: 'kept', lines: ['/pick halldoor return'] },
   "'/pick ' + rest": { n: 1, kind: 'kept', lines: ['/pick spell Ice Spike', '/pick perk 12'] },
   "word + ' ' + total + ' ' + from + ' ' + marks.slice(from, from + LOAD_ORDER_CHUNK).join('')":
     { n: 1, kind: 'report', lines: ['/loadorder 3 0 0a1b23c4d5e6f7a', '/loadorder 130 64 ' + 'abc12'.repeat(64),

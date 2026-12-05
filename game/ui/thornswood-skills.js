@@ -3747,6 +3747,12 @@
 
   function drawHome() {
     var towns = (mine && mine.towns) || [];
+    if (mine && mine.hallDoors && !haveHome()) {
+      var walk = el('button', 'tsbtn ghost', 'Choose at a door');
+      walk.type = 'button';
+      walk.onclick = function () { tell('pick', 'halldoor walk'); };
+      elBody.appendChild(walk);
+    }
     var wrap = el('div', 'cards three');
     var p = picked.home || {};
     towns.forEach(function (t, i) {
@@ -3761,6 +3767,24 @@
     });
     if (!towns.length) elBody.appendChild(el('p', 'lead', 'The server has not sent the town list yet. Give it a moment.'));
     elBody.appendChild(wrap);
+  }
+
+  function applyHallDoorView(before) {
+    var doors = creating() && mine.hallDoors;
+    if (!doors) return;
+    if (doors.walking) {
+      if (root.className !== 'gone') {
+        root.className = 'gone';
+        tell('closed');
+      }
+      return;
+    }
+    var previous = before && before.hallDoors;
+    if (doors.choice && (!previous || previous.choice !== doors.choice) &&
+        mine.towns.some(function (town) { return town.key === doors.town; })) {
+      choose('home', doors.town, []);
+      goTo('review');
+    }
   }
 
   /*
@@ -4761,6 +4785,7 @@
   var api = {
     open: function () {
       if (root.className !== 'gone') return;
+      if (creating() && mine.hallDoors && mine.hallDoors.walking) return;
       root.className = '';
       fit();
       draw();
@@ -4860,6 +4885,7 @@
       if (got && typeof got === 'object') {
         var before = mine;
         mine = (got.panel && typeof got.panel === 'object') ? got.panel : got;
+        applyHallDoorView(before);
         answered(before, mine);
         apprAnswered();
         // A note is new when its time, its words or what it is about
