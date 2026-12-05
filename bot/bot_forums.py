@@ -16,7 +16,7 @@ import discord
 from bot_core import _state_read, _state_write, log
 from bot_testing import (DEV_TASKS_NAME, KNOWN_STATE, TASKS_NAME, TASK_BODY_ROOM,
     _utc_stamp, ensure_test_area_tags, task_tag_of)
-from bot_test_filters import AREAS, FIELDS, HEAD, filter_line, filter_values, message_filters
+from bot_test_filters import TEST_AREAS, FIELDS, HEAD, filter_line, filter_values, message_filters
 from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
     TASK_TAG, finding_gone, github_changed_since, github_closed_since,
     github_comments, github_issue, github_open_findings, github_timeline,
@@ -210,7 +210,7 @@ async def _forum_post(forum, title, body, tags, me_id=None, titles=None):
 
 async def _create_forum_post(forum, title, body, tags, **kwargs):
     applied = [t for t in (task_tag_of(forum, x) for x in tags) if t is not None]
-    if any(tag in AREAS and task_tag_of(forum, tag) is None for tag in tags):
+    if any(tag in TEST_AREAS and task_tag_of(forum, tag) is None for tag in tags):
         forum = await ensure_test_area_tags(forum)
         applied = [t for t in (task_tag_of(forum, x) for x in tags) if t is not None]
     return await forum.create_thread(name=title, content=body, applied_tags=applied,
@@ -331,8 +331,8 @@ async def _forum_edit(forum, tid, title, body, tags, then=None, requirements=Non
         return False
     applied = [x for x in (task_tag_of(forum, n) for n in tags) if x is not None]
     task_forum = bool(set(tags) & {'Main', 'Dev'}) and forum.name in (TASKS_NAME, DEV_TASKS_NAME)
-    if task_forum and not any(tag in AREAS for tag in tags):
-        applied += [tag for tag in getattr(th, 'applied_tags', ()) if tag.name in AREAS]
+    if task_forum and not any(tag in TEST_AREAS for tag in tags):
+        applied += [tag for tag in getattr(th, 'applied_tags', ()) if tag.name in TEST_AREAS]
     was_archived = bool(getattr(th, 'archived', False))
     opened = False
     step = 'unarchive'
@@ -412,7 +412,7 @@ async def backfill_test_filters(forum, rows, me_id, apply=False):
                 body = starter.content
                 requirements = filter_line(values)
             old_names = [tag.name for tag in thread.applied_tags]
-            desired = [name for name in old_names if name not in AREAS] + [area]
+            desired = [name for name in old_names if name not in TEST_AREAS] + [area]
             if len(body) > TASK_BODY_ROOM or len(desired) > 5:
                 reports.append((tid, 'exceeds Discord post limits'))
                 continue

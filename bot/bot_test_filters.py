@@ -1,7 +1,7 @@
 """Structured requirements shared by playtest posts and their search."""
 import re
 
-AREAS = ('Launcher', 'Installer', 'Discord', 'Website', 'In-Game')
+TEST_AREAS = ('Launcher', 'Installer', 'Discord', 'Website', 'In-Game')
 FIELDS = ('area', 'race', 'profession', 'half', 'class', 'hold')
 LABELS = ('Area', 'Race', 'Profession', 'Profession half', 'Class', 'Hold')
 HEAD = 'Test filters: '
@@ -12,7 +12,7 @@ def filter_values(values):
     """Validate the six values and return their display spelling."""
     if len(values) != len(FIELDS):
         raise ValueError('Enter area, race, profession, profession half, class, and hold.')
-    area = next((a for a in AREAS if a.casefold() == values[0].strip().casefold()), None)
+    area = next((a for a in TEST_AREAS if a.casefold() == values[0].strip().casefold()), None)
     if area is None:
         raise ValueError('Area must be Launcher, Installer, Discord, Website, or In-Game.')
     result = [area]

@@ -15,7 +15,7 @@ from bot_base import DATA_DIR
 from bot_core import (_int_env, _role_tokens, _state_read, _state_write,
     _who_hits, log, tree)
 from bot_holds import _say
-from bot_test_filters import (AREAS, HEAD, bound_filters, filter_line, filter_values,
+from bot_test_filters import (TEST_AREAS, HEAD, bound_filters, filter_line, filter_values,
     matches_filters, message_filters)
 
 
@@ -553,7 +553,7 @@ def task_tag_of(forum, tag):
 async def ensure_test_area_tags(forum):
     """Add the approved area tags without changing existing tag IDs."""
     tags = list(forum.available_tags)
-    missing = [area for area in AREAS if task_tag_of(forum, area) is None]
+    missing = [area for area in TEST_AREAS if task_tag_of(forum, area) is None]
     if not missing:
         return forum
     if len(tags) + len(missing) > 20:
