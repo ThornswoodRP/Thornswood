@@ -486,9 +486,13 @@ try { (function () {
   let quiet = 0;
 
   function beat() {
-    let on = 0;
-    try { on = (mp.get(0, 'onlinePlayers') || []).length; } catch (e) { on = 0; }
-    if (!on && ++quiet < IDLE_EVERY) { return; }
+    let people = [];
+    try { people = mp.get(0, 'onlinePlayers') || []; } catch (e) { people = []; }
+    const on = people.length;
+    if (!on) {
+      netWas = {};
+      if (++quiet < IDLE_EVERY) { return; }
+    }
     quiet = 0;
     const now = Date.now();
     const secs = Math.max(1, (now - wasAt) / 1000);
@@ -528,7 +532,7 @@ try { (function () {
         (rows.slice(0, 5).map(function (r) {
           return r.k + ' ' + r.ms.toFixed(0) + 'ms/' + r.runs + ' worst ' + r.worst.toFixed(1) + 'ms';
         }).join('; ') || 'nothing ran'));
-    netLines(secs);
+    netLines(people, secs);
   }
 
   /*
@@ -558,12 +562,11 @@ try { (function () {
     or a rate that rises only in the market is the server's traffic there,
     and one that is high everywhere is the person's link. Reads only.
   */
-  const netWas = {};
-  function netLines(secs) {
-    let people = [];
-    try { people = mp.get(0, 'onlinePlayers') || []; } catch (e) { people = []; }
+  let netWas = {};
+  function netLines(people, secs) {
     if (!people.length) { return; }
     if (typeof mp.getConnectionStats !== 'function') {
+      netWas = {};
       log('net: not measured; this engine has no getConnectionStats');
       return;
     }
@@ -576,11 +579,19 @@ try { (function () {
       if (typeof user !== 'number' || user < 0) { continue; }
       try { s = mp.getConnectionStats(user); } catch (e) { s = null; }
       if (!s || typeof s !== 'object') { continue; }
+      // The engine assigns a new runtime identity when a client takes this
+      // actor, even if the actor ID and transport user slot are both reused.
+      let runtime = '';
+      if (typeof mp.getActorRuntimeIdentity === 'function') {
+        try { runtime = mp.getActorRuntimeIdentity(actor) || ''; } catch (e) { runtime = ''; }
+      }
       const key = user + ':' + actor;
-      seen[key] = true;
-      const was = netWas[key];
-      netWas[key] = { sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived };
-      let rates = 'its first minute';
+      const was = runtime && netWas[key]?.runtime === runtime ? netWas[key] : null;
+      if (runtime) {
+        seen[key] = true;
+        netWas[key] = { runtime: runtime, sent: s.bytesSent, resent: s.bytesResent, got: s.bytesReceived };
+      }
+      let rates = runtime ? 'its first minute' : 'rate not measured';
       if (was && s.bytesSent >= was.sent && s.bytesReceived >= was.got) {
         rates = 'sent ' + kib(s.bytesSent - was.sent) + ' KiB/s, resent ' +
                 kib(Math.max(0, s.bytesResent - was.resent)) + ' KiB/s, received ' +
