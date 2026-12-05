@@ -82,6 +82,11 @@ a quiet spot of each of the other four. The inn spot is kept for staff, as
 `/tp <town> inn`. A death wakes them at the nearest temple or Hall of the
 Dead instead. See [Death](death.md).
 
+The appearance menu groups skin, facial tints, and hair color under
+**Colors**, and native warpaint under **Paints**. Face and Hair hold shape
+and style choices. The same slider appears in only one category. RaceMenu
+body overlays are separate from the native warpaint masks.
+
 Nothing about a character is chosen in the launcher. Skyrim's own
 levelling is off, so the face menu does not start a perk tree.
 

@@ -183,6 +183,12 @@ yes('the ALL Jump goes past the push, InvalidateData and the press (167 bytes)',
     jump_len(M.ALL_AFTER, 0) + 5 == 167)
 yes('the splice keeps nothing: both of its 1s are 0s and nothing else changes',
     [i for i in range(len(M.SPLICE_BEFORE)) if M.SPLICE_BEFORE[i] != M.SPLICE_AFTER[i]] == [10, 19])
+yes('the additional category is Paints, and the empty overlay sections are skipped',
+    b'PAINTS' in getattr(M, 'PAINT_LABEL', b'') and
+    getattr(M, 'OVERLAY_LENGTH', 0) == 790)
+yes('native color sliders use one category and keep their normal color callback',
+    getattr(M, 'COLOR_FILTER', b'').endswith(b'\x4f') and
+    b'\x07\x00\x60\x00\x00' in getattr(M, 'COLOR_CALLBACK_MASK', b''))
 yes('the categories Jump of the Papyrus categories goes where the loop\'s If leaves it',
     5 + 5 + jump_len(M.ADD_CATEGORIES_AFTER, 5) == 5 + struct.unpack_from('<h', M.ADD_CATEGORIES_BEFORE, 3)[0])
 press, kp = M._press_first()
