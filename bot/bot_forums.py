@@ -16,7 +16,7 @@ import discord
 from bot_core import _state_read, _state_write, log
 from bot_testing import (DEV_TASKS_NAME, KNOWN_STATE, TASKS_NAME, TASK_BODY_ROOM,
     _utc_stamp, ensure_test_area_tags, task_tag_of)
-from bot_test_filters import AREAS, FIELDS, filter_line, filter_values, message_filters
+from bot_test_filters import AREAS, FIELDS, HEAD, filter_line, filter_values, message_filters
 from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
     TASK_TAG, finding_gone, github_changed_since, github_closed_since,
     github_comments, github_issue, github_open_findings, github_timeline,
@@ -360,10 +360,10 @@ async def _forum_edit(forum, tid, title, body, tags, then=None, requirements=Non
             edits = {}
             if requirements:
                 edits['embeds'] = list(msg.embeds) + [discord.Embed(description=requirements)]
-            elif task_filters(body) and any((embed.description or '').startswith('Test filters: ')
+            elif task_filters(body) and any((embed.description or '').startswith(HEAD)
                                             for embed in getattr(msg, 'embeds', ())):
                 edits['embeds'] = [embed for embed in msg.embeds
-                                   if not (embed.description or '').startswith('Test filters: ')]
+                                   if not (embed.description or '').startswith(HEAD)]
             await msg.edit(content=body, allowed_mentions=discord.AllowedMentions.none(), **edits)
         if then is not None:
             await then(th)
@@ -420,8 +420,15 @@ async def backfill_test_filters(forum, rows, me_id, apply=False):
                 reports.append((tid, 'already tagged'))
                 continue
             if apply:
+                original_state = thread.archived, thread.locked
                 if not await _forum_edit(forum, tid, thread.name, body, desired, requirements=requirements):
                     reports.append((tid, 'missing or renamed'))
+                    continue
+                updated = await forum.guild.fetch_channel(tid)
+                if ((updated.archived, updated.locked) != original_state
+                        or [tag.name for tag in updated.applied_tags] != desired
+                        or message_filters(await updated.fetch_message(tid)) != values):
+                    reports.append((tid, 'update could not be verified'))
                     continue
             reports.append((tid, 'updated' if apply else 'ready'))
         except (discord.HTTPException, ValueError, KeyError) as exc:
