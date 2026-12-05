@@ -1,7 +1,8 @@
 # The Imperial Embassy
 
-The Imperial Embassy keeps a house and a roll in Solitude. This page
-describes the rules for playing embassy staff in 4E 205.
+The Imperial Embassy keeps a house and a roll in Solitude under Article the
+Third of the [White Harbour Accord](https://thornswood.net/world#accord).
+Its terms are in force in 4E 205.
 
 ## The roll
 
@@ -16,7 +17,7 @@ See [Offices](offices.md). Naming a 21st person is refused. Marking a
 
 Armed means the roll says so. The server does not strip a sword at
 the gate by looking at the pack. Outside the gate, a person the roll
-marks armed has broken the embassy rule, and the Ambassador hands them to
+marks armed has broken the Accord, and the Ambassador hands them to
 the Jarl of Haafingar rather than shelter them. That handoff is a
 scene. It is not a teleport.
 
@@ -37,7 +38,9 @@ for not doing it.
 
 Neither side reaches in and takes a person. The Empire asks the Jarl.
 Skyrim asks the Ambassador. Both may say no. Saying no is not a war
-by itself.
+by itself. Either party can end the Accord by declaring so at Dawnstar,
+in person, before witnesses of both. The terms then stand for a year and
+a day. The declaration is an in-character event.
 
 ## The building
 
@@ -59,7 +62,7 @@ Its fare, and which hold's box the fare goes into, are on [Carriages and ferries
 
 Imperial citizens, merchants, embassy staff, the Ambassador's people.
 The 6 who bear arms are the embassy's guard, inside the walls. Walk
-out the gate carrying and you have broken the embassy rule.
+out the gate carrying and you have broken the Accord.
 
 You are watched, and you are one bad night from being told to leave.
 That is the Jarl's scene and the Ambassador's. It is not a profession.

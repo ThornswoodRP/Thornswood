@@ -17,8 +17,8 @@ the Dragon Crisis.
 
 ### The Imperial Embassy
 
-One house in Solitude, with twenty people in service. Six of them are armed,
-and only inside the walls. The Ambassador represents Imperial interests in
+The White Harbour Accord allows one Imperial house in Solitude, with
+twenty people in service. Six of them are armed, and only inside the walls. The Ambassador represents Imperial interests in
 Solitude as the holds recover from the war, buys grain for the holds and
 watches for the Dominion. Imperial law runs inside the embassy's doors.
 The Penitus Oculatus has no house of its own in Skyrim.
@@ -33,7 +33,7 @@ The Thalmor still pursue the Dominion's interests. The Remnant is the name
 used here for agents working in secret. Open displays of Justiciar arms or
 Dominion banners draw hostility in the holds. The Remnant moves gold and
 poison under other names. The Empire hands over a Justiciar as readily
-as a hold would.
+as a hold would. Both sides are bound by the Accord's terms on the Dominion.
 
 *Playing here:* a hunted people with a long memory. They have no embassy to
 run to and no immunity, and their head decides whether the cause is dead or

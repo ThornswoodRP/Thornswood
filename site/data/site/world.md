@@ -33,8 +33,8 @@ at nineteen and a Jarl's steward at thirty.
 ## The Moot in 4E 205
 
 The Jarls have spent six months seeking a successor. The crown is vacant.
-Each hold still has its own court, its own concerns, and its own memory
-of the war. News travels by road and by ship, and the same story can
+The hold laws are in force. Each hold still has its own court, its own
+concerns, and its own memory of the war. News travels by road and by ship, and the same story can
 sound very different by the time it reaches another hold.
 
 ## Other events in the holds and on Solstheim
@@ -97,8 +97,8 @@ sound very different by the time it reaches another hold.
 
 ## The Imperial Embassy
 
-The Empire keeps one embassy in Solitude. Much of what it learns about Skyrim
-passes through a warehouse whose staff are polite and closely watched. Its
+The [White Harbour Accord](#accord) permits the Empire one embassy in
+Solitude. Much of what the Empire learns about Skyrim passes through a warehouse whose staff are polite and closely watched. Its
 Ambassador keeps twenty people on the roll, with six guards who bear arms
 inside the walls. The Penitus Oculatus has no house of its own in Skyrim.
 
@@ -108,8 +108,8 @@ gate. The Ambassador or the Jarl must ask for that person's return.
 
 ## The Thalmor Remnant
 
-Justiciars who go to ground work through the holds and along the coast under
-other names. People call them the Remnant. Some move gold and poison. The
+The Accord bars both sides from harbouring Justiciars. Those who went
+to ground work through the holds and along the coast under other names. People call them the Remnant. Some move gold and poison. The
 holds do not know whose orders the Remnant still follows or whether anyone is
 coming to help it. The Remnant has no embassy to shelter in, and its agents
 cannot expect protection from the Imperial embassy.
@@ -125,8 +125,8 @@ who pays, and takes its cut when the load arrives. It also buys goods that
 leave Skyrim for good. The warehouse used by the Imperial Embassy is outside
 its leases.
 
-Grain, wine, paper, and worked goods come in. Ore, timber, fur, and salt go
-out. Nobody agrees who founded the Company or whose silver paid for its
+Under the Accord, grain, wine, paper, and worked goods come in. Ore, timber,
+fur, and salt go out. Nobody agrees who founded the Company or whose silver paid for its
 charter. The signs over the old doors still say East Empire in places.
 
 ## The ships
@@ -168,21 +168,19 @@ can have it. The Company hires from whoever holds it.
 
 # The White Harbour Accord
 
-This is a document from the former Thornswood timeline. The text below is
-preserved for reference and describes no agreement in force in 4E 205.
+*Agreed at Dawnstar between the Kingdom of Skyrim and the Empire of Tamriel.
+In force by the opening of 4E 205.*
 
-In that account, the Crown expelled the Thalmor in 4E 209. After two failed
-harvests and the closure of the eastern roads, Skyrim and Cyrodiil negotiated
-for three years and signed at Dawnstar in 4E 221. The East Empire Company
-withdrew from Solitude and Windhelm in the spring of 4E 222. Its trade and
-warehouse history belongs to that earlier version of the timeline.
+After the Legion withdrew, the Crown and the Empire negotiated over trade
+and the status of Imperial representatives. Cyrodiil had grain. Skyrim had
+ore, timber, and ports on the Sea of Ghosts. Eirik's court and the Imperial
+Legate agreed on trade and on a single embassy in Solitude. The East Empire
+Company vacated warehouses on the docks, and the holds kept control of the
+piers.
 
-*Agreed at Dawnstar, 4E 221, between the Kingdom of Skyrim and the Empire of
-Tamriel. In force.*
-
-The Accord is the reason there is an Imperial embassy in a country that
-threw the Empire out. It has nine articles. The First and the Fourth are the
-two argued over most in the taverns.
+The full text is kept at the Blue Palace and a copy hangs in each hold's
+longhouse. The First and the Fourth are the articles most argued over in
+the taverns.
 
 ---
 
@@ -258,7 +256,7 @@ The Empire acknowledges that this worship is lawful in Skyrim and undertakes
 never to say otherwise within its borders.
 
 What the Empire does inside its own borders is the Empire's business and is not
-Skyrim's to settle. This sentence took four months of the three years.
+Skyrim's to settle.
 
 ## Article the Seventh: On the Roads
 
@@ -272,8 +270,8 @@ have broken this one.
 
 ## Article the Eighth: On Ransom and Return
 
-Prisoners of the war of 4E 201 to 202, living, were returned within one year of
-signing. This was done.
+Living prisoners of the Civil War of 4E 201 to 203 are to be returned
+within one year of signing.
 
 The bones of the Imperial dead may be reclaimed by their kin at any time
 without hindrance, toll, or question. The bones of Skyrim's dead in Cyrodiil
@@ -290,8 +288,7 @@ war by accident.
 
 ---
 
-*Signed by the hand of Ulfric, High King of Skyrim, and by the hand of the
-Imperial Legate at Dawnstar, in the two hundred and twenty-first year of the
-Fourth Era.*
+*Signed at Dawnstar by the representatives of the Kingdom of Skyrim and the
+Empire of Tamriel.*
 
 ---

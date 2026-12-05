@@ -273,13 +273,15 @@ Ulfric Stormcloak died at the siege of Whiterun. The Imperial Legion withdrew,
 and the Moot chose **Eirik Ravensgard** of the Rift. Eirik died after six
 months on the throne. The Jarls' Moot has been deliberating for six months
 and has yet to choose his successor. Every hold keeps its own Jarl and court.
+The published hold laws are in force in 4E 205.
 
 ## Factions and trade
 
 The Free Skyrim Trading Company rents old East Empire warehouses and hires
 ships from the Salt-Sage line, the Brine Hall, and the Karth Mouth pilots.
-The Empire keeps one embassy in Solitude. Skyrim's law holds outside its
-gate, and visitors inside have the protections of Imperial law. Neither
+The [White Harbour Accord](<https://thornswood.net/world#accord>) is in
+force. It gives the Empire one embassy in Solitude. Skyrim's law holds
+outside its gate, and visitors inside have the protections of Imperial law. Neither
 side can seize someone across the gate.
 
 The Thalmor Remnant still works under other names and has no embassy to
@@ -717,19 +719,20 @@ CHANGES = {
         ('2026-10-26', 'The chat log is read only by the Owner, the Co-Owner and the Dev rank, and is kept for 365 days, then dropped.', '755ede28b88f'),
         ('2026-11-30', 'A character staff end for good is bound to the Soul Cairn: it can be played there and nowhere else, and it still frees its slot.', '7f443e7b5f85'),
         ('2026-12-04', 'Character histories fit Skyrim in 4E 205, after the Civil War and the Dragon Crisis.', 'c45e54fed86e'),
+        ('2026-12-04', 'The White Harbour Accord and the published hold laws are in force in 4E 205.', 'c93e66e823a8'),
     ],
     'LORE': [
         ('2026-10-22', 'The changelog starts here; earlier changes are in the repository history.', '6719c4f60917'),
         ('2026-10-22', 'Rewritten without the narrator asides, so it reads as plain lore. No event in it has changed.', 'fb95f2f38532'),
         ('2026-10-27', 'Eirik has held the crown twenty-three years, not twenty-two: Ulfric died in 4E 229 and this is 4E 252.', 'e33f97399598'),
         ('2026-12-04', 'Thornswood now begins in 4E 205, soon after the Civil War and the Dragon Crisis. The Jarls are choosing a successor to Eirik, and the guide explains how the aftermath can shape your character.', '0d099b94e9be'),
-        ('2026-12-04', 'The world guide includes the trading company, its shipping houses, the Imperial Embassy, and the Thalmor Remnant in 4E 205.', '696bd1d8c46f'),
+        ('2026-12-04', 'The world guide includes the trading company, its shipping houses, and the Thalmor Remnant. The White Harbour Accord and the hold laws are in force.', '5d08f531a462'),
     ],
     'FACTIONS': [
         ('2026-10-22', 'The sixteen factions of 4E 252, each with who they are, where they keep and who leads them.', '8ba2250523f8'),
         ('2026-10-27', 'No Legion soldier has been in Skyrim under arms in fifty years, not thirty: the Legion left in the thaw of 203.', '16480e79786c'),
         ('2026-12-04', 'The faction guide describes Skyrim in 4E 205 and helps you place a character in the aftermath of the Civil War and the Dragon Crisis.', '955fee8444d5'),
-        ('2026-12-04', 'The faction guide includes the Company and its carriers, embassy law, and the Remnant after the Civil War.', 'e3888f484798'),
+        ('2026-12-04', 'The faction guide includes the Company and its carriers, embassy law, and the Remnant after the Civil War.', '9c59b3de9426'),
     ],
 }
 
