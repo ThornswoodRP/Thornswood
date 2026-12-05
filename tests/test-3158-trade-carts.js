@@ -174,6 +174,37 @@ try {
   const ACT = { a: A.actor, b: B.actor, staff: 0xff000a05 };
   const PID = {}; PID[ACT.a] = 5001; PID[ACT.b] = 5002; PID[ACT.staff] = 5005;
   const CRATE = { whiterun: 0x1a001, riften: 0x1a002, other: 0x1b009 };
+  const CARGO_DESC = '812:Cargo.esp';
+  const CARGO_BEFORE = 0x01000812, CARGO_AFTER = 0x02000812;
+
+  function cargoForms(formId, forgotten = false) {
+    return {
+      encodeInventory: function (inv) {
+        return { entries: inv.entries.map(function (entry) {
+          const stable = { ...entry };
+          if (entry.baseId === formId) { stable.baseId = CARGO_DESC; }
+          if (entry.poisonId === formId + 1) { stable.poisonId = '813:Cargo.esp'; }
+          return stable;
+        }) };
+      },
+      decodeInventory: function (inv) {
+        return { entries: inv.entries.flatMap(function (entry) {
+          const runtime = { ...entry };
+          if (entry.baseId === CARGO_DESC) {
+            if (!formId && forgotten) { return []; }
+            if (!formId) { throw new Error('Cargo.esp is missing'); }
+            runtime.baseId = formId;
+          }
+          if (entry.poisonId === '813:Cargo.esp') {
+            if (!formId && !forgotten) { throw new Error('Cargo.esp is missing'); }
+            if (formId) { runtime.poisonId = formId + 1; }
+            else { delete runtime.poisonId; delete runtime.poisonCount; }
+          }
+          return [runtime];
+        }) };
+      }
+    };
+  }
 
   function start(dir, opt) {
     opt = opt || {};
@@ -181,6 +212,12 @@ try {
     const store = {}, logged = [], told = [];
     function put(id, k, v) { (store[id] = store[id] || {})[k] = JSON.parse(JSON.stringify(v)); }
     put(ACT.a, 'inventory', { entries: [{ baseId: IRON, count: 40 }, { baseId: GOLD, count: 100 }, { baseId: SALT, count: 40, health: 1.2 }] });
+    if (opt.cargoId) {
+      store[ACT.a].inventory.entries.push({ baseId: opt.cargoId, count: 1, name: 'Preserved cargo', health: 1.25 });
+    }
+    if (opt.poisonId) {
+      Object.assign(store[ACT.a].inventory.entries[0], { poisonId: opt.poisonId, poisonCount: 2 });
+    }
     put(ACT.b, 'inventory', { entries: [] });
     put(ACT.staff, 'inventory', { entries: [] });
     [ACT.a, ACT.b, ACT.staff].forEach(function (id) {
@@ -205,8 +242,7 @@ try {
       __thornswoodIsAdmin: function () { return false; },
       __thornswoodToProfile: function (pid, text) { told.push({ pid: pid, text: text }); },
       mp: {
-        // The engine's pack entry converter (#6245): this fake keeps no load order.
-        ...PACK_IDS,
+        ...(opt.cargoForms || PACK_IDS),
         getServerSettings: function () { return settings; },
         get: function (id, k) {
           if (k === 'onlinePlayers') { return opt.online || [ACT.a, ACT.b, ACT.staff]; }
@@ -215,7 +251,11 @@ try {
         },
         set: function (id, k, v) { put(id, k, v); },
         getDescFromId: function (id) { return id === CRATE.whiterun ? '1a001:Skyrim.esm' : id === CRATE.riften ? '1a002:Skyrim.esm' : id === CRATE.other ? '1b009:Skyrim.esm' : (id >>> 0) >= 0xff000000 ? ((id >>> 0) - 0xff000000).toString(16) : (id >>> 0).toString(16) + ':Skyrim.esm'; },
-        getIdFromDesc: function (d) { const p = String(d).split(':'); return p.length > 1 ? parseInt(p[0], 16) : (0xff000000 + parseInt(p[0], 16)) >>> 0; },
+        getIdFromDesc: function (d) {
+          if (d === CARGO_DESC) { return opt.cargoId || 0; }
+          const p = String(d).split(':');
+          return p.length > 1 ? parseInt(p[0], 16) : (0xff000000 + parseInt(p[0], 16)) >>> 0;
+        },
         makeProperty: function () { }
       }
     };
@@ -446,6 +486,64 @@ try {
     yes('C5 with no restart it goes aboard only once the pack is saved, and then once (' + before + ' before, ' + aboard(x.c, IRON) + ' after)',
         before === 0 && aboard(x.c, IRON) === 10 && count(x.c.pack(ACT.a), IRON) === 30 && x.c.loads().length === 0);
     yes('C6 and the loader is told it is aboard', x.c.told.some(function (t) { return t.pid === 5001 && /is aboard/.test(t.text); }));
+  }
+  {
+    const dir = server('crash-and-reorder', text), held = {};
+    const first = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: cargoForms(CARGO_BEFORE) });
+    first.press(ACT.a, CRATE.whiterun);
+    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' 0 1 ' + ACT.b.toString(16));
+    first.savePack(ACT.a);
+    yes('C7 a paid debit waiting for a manifest write keeps the item by plugin',
+        first.loads()[0]?.taken[0]?.baseId === CARGO_DESC);
+
+    for (const forgotten of [false, true]) {
+      const without = start(dir, { held: held, cargoForms: cargoForms(0, forgotten) });
+      without.settle(); without.settle();
+      yes('C8 an unavailable item leaves its paid debit recoverable when the plugin is ' +
+          (forgotten ? 'forgotten' : 'missing'), without.loads()[0]?.taken[0]?.baseId === CARGO_DESC &&
+          Object.keys(without.disk().cargo.holds['cart-1'].lines).length === 0);
+    }
+
+    const after = start(dir, { held: held, cargoId: CARGO_AFTER, cargoForms: cargoForms(CARGO_AFTER) });
+    after.settle(); after.settle();
+    const lines = Object.values(after.disk().cargo.holds['cart-1'].lines);
+    yes('C9 the returning plugin resolves the paid debit at its new slot and lands the original stack once',
+        lines.length === 1 && lines[0].aboard === 1 && lines[0].entry.baseId === CARGO_DESC &&
+        lines[0].entry.name === 'Preserved cargo' && lines[0].entry.health === 1.25 &&
+        after.loads().length === 0 && /^pack:/.test(lines[0].receipt) &&
+        count(after.pack(ACT.a), CARGO_AFTER) === 0);
+  }
+  {
+    const dir = server('legacy-cargo-debit', text), held = {};
+    const forms = cargoForms(CARGO_BEFORE);
+    const first = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: forms });
+    first.press(ACT.a, CRATE.whiterun);
+    first.say(ACT.a, '/cart load cart-1 ' + encodeURIComponent(CARGO_DESC) + ' 0 1 ' + ACT.b.toString(16));
+    first.savePack(ACT.a);
+    const legacy = first.loads();
+    legacy[0].taken[0].baseId = CARGO_BEFORE;
+    fs.writeFileSync(path.join(dir, 'private', 'cargo-pack-debits.json'), JSON.stringify({ v: 1, debits: legacy }));
+    const sameOrder = start(dir, { held: held, cargoId: CARGO_BEFORE, cargoForms: forms });
+    yes('C10 startup upgrades a legacy debit under its original order', sameOrder.loads()[0]?.taken[0]?.baseId === CARGO_DESC);
+    sameOrder.settle();
+    yes('C11 an upgraded legacy debit still lands and clears exactly once', sameOrder.loads().length === 0 &&
+        sameOrder.disk().cargo.holds['cart-1'].lines['1']?.entry.baseId === CARGO_DESC);
+  }
+  {
+    const dir = server('forgotten-cargo-poison', text), held = {};
+    const first = start(dir, { held: held, poisonId: CARGO_BEFORE + 1, cargoForms: cargoForms(CARGO_BEFORE) });
+    first.press(ACT.a, CRATE.whiterun);
+    first.say(ACT.a, '/cart load cart-1 5ace4%3ASkyrim.esm 0 1 ' + ACT.b.toString(16));
+    first.savePack(ACT.a);
+    const without = start(dir, { held: held, cargoForms: cargoForms(0, true) });
+    without.settle();
+    yes('C12 a paid debit also waits if forgetting a plugin would remove part of the stack',
+        without.loads()[0]?.taken[0]?.poisonId === '813:Cargo.esp' && aboard(without, IRON) === 0);
+    const after = start(dir, { held: held, cargoForms: cargoForms(CARGO_AFTER) });
+    after.settle();
+    yes('C13 the original poison and count go aboard when their plugin returns',
+        after.disk().cargo.holds['cart-1'].lines['1']?.entry.poisonId === '813:Cargo.esp' &&
+        after.disk().cargo.holds['cart-1'].lines['1']?.entry.poisonCount === 2 && after.loads().length === 0);
   }
 
   // ================================================================== R
