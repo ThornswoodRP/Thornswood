@@ -416,7 +416,7 @@ async def backfill_test_filters(forum, rows, me_id, apply=False):
             if len(body) > TASK_BODY_ROOM or len(desired) > 5:
                 reports.append((tid, 'exceeds Discord post limits'))
                 continue
-            if old_names == desired and existing:
+            if set(old_names) == set(desired) and existing:
                 reports.append((tid, 'already tagged'))
                 continue
             if apply:
@@ -426,7 +426,7 @@ async def backfill_test_filters(forum, rows, me_id, apply=False):
                     continue
                 updated = await forum.guild.fetch_channel(tid)
                 if ((updated.archived, updated.locked) != original_state
-                        or [tag.name for tag in updated.applied_tags] != desired
+                        or {tag.name for tag in updated.applied_tags} != set(desired)
                         or message_filters(await updated.fetch_message(tid)) != values):
                     reports.append((tid, 'update could not be verified'))
                     continue
