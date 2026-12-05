@@ -5,6 +5,7 @@ Part of the bot: bot.py loads it (#5357).
 """
 import asyncio
 import datetime
+import io
 import json
 import base64
 import os
@@ -317,6 +318,48 @@ def news_post_parts(channel, doc, areas=None):
             'at': _github_time(doc.get('deployedUtc'))}
 
 
+def main_news_parts(doc, history):
+    """Use the entire promotion range. Large updates get a single text attachment."""
+    parts = news_post_parts('main', doc)
+    previous = history['previous']
+    if history['kind'] != 'forward' or not previous:
+        return parts
+
+    sections = []
+    for release in reversed(history['releases']):
+        body = strip_footer(str(release.get('body') or '')).strip()
+        if body and body != NEWS_QUIET and not NEWS_WAS_NOTHING.match(body):
+            image, lines = _news_picture_lines(body.splitlines())
+            if image:
+                lines.append('Screenshot: ' + image['url'])
+            sections.append((_version(release['tag_name']), '\n'.join(lines)))
+    if not sections:
+        return parts
+
+    label = 'Changes since Main ' + _version(previous)
+    sections_text = ['**%s**\n%s' % section for section in sections]
+    parts['title'] = 'Main update ' + _version(doc['tag'])
+    description = label + '\n\n' + '\n\n'.join(sections_text)
+    if len(description.encode('utf-16-le')) <= 7800:
+        parts['description'] = description
+        return parts
+
+    highlights = []
+    budget = 3400
+    for _version_text, section in sections:
+        headline = '- ' + section.splitlines()[0].lstrip('- ')
+        width = len(headline.encode('utf-16-le')) // 2 + 1
+        if width > budget:
+            break
+        highlights.append(headline)
+        budget -= width
+    parts['description'] = (label + '. Open the attached file for the full notes.\n\n'
+                            + '\n'.join(highlights))
+    parts['full_notes'] = (parts['title'] + '\n' + label + '\n\n'
+                           + '\n\n'.join('%s\n%s' % section for section in sections))
+    return parts
+
+
 def main_server_parts(note, areas, at=None):
     """A Main Server change's post in #updates: its headline, its lines, and
        the footer "Main Server · Discord"."""
@@ -381,7 +424,7 @@ def _keep_newest(mine):
         mine.pop(old, None)
 
 
-async def news_once(state, docs, send, save, now=None, about=None):
+async def news_once(state, docs, send, save, now=None, about=None, main_range=None):
     """
     One pass. send(channel, parts) posts and gives the message or None.
     state is news-said.json's dict, changed in place; save(state) after each
@@ -394,6 +437,9 @@ async def news_once(state, docs, send, save, now=None, about=None):
     each Main Server change it names is posted in #updates once (said['live-pr']
     by pull request), a tag written down in said['live'] when all of them
     are. A tag GitHub could not say is tried again next pass.
+
+    main_range(doc) supplies curated notes from the last successful Main
+    deployment. A missing range never records the update as announced.
     """
     now = time.time() if now is None else now
     said = state.setdefault('said', {})
@@ -404,9 +450,16 @@ async def news_once(state, docs, send, save, now=None, about=None):
         tag = str(doc.get('tag')).strip()
         rec = {'at': int(now), 'how': how}
         if how == 'post':
-            info = await about(tag) if (about and channel == 'dev') else None
-            msg = await send(channel, news_post_parts(channel, doc,
-                                                      (info or {}).get('areas')))
+            if main_range and channel == 'main' and TAG_NUMBER.fullmatch(tag):
+                history = await main_range(doc)
+                if history is None:
+                    stuck.add(channel)
+                    continue
+                parts = main_news_parts(doc, history)
+            else:
+                info = await about(tag) if (about and channel == 'dev') else None
+                parts = news_post_parts(channel, doc, (info or {}).get('areas'))
+            msg = await send(channel, parts)
             if msg is None:
                 stuck.add(channel)
                 continue
@@ -511,8 +564,13 @@ async def _news_send(channel, parts, said_once):
     # a dev release the way everybody hears of a main one (Patrick, 15 Nov
     # 2026). Only staff see #staff-news, so only staff are pinged there.
     role = ping_role(getattr(ch, 'guild', None), UPDATES_PING_ROLE)
+    attachment = None
+    if parts.get('full_notes'):
+        filename = 'main-' + parts['footer'].rsplit(' ', 1)[-1] + '-notes.txt'
+        attachment = discord.File(io.BytesIO(parts['full_notes'].encode('utf-8')), filename=filename)
     try:
         msg = await ch.send(content=role.mention if role else None, embed=e,
+                            **({'file': attachment} if attachment else {}),
                             allowed_mentions=discord.AllowedMentions(
                                 everyone=False, users=False,
                                 roles=[role] if role else False))
@@ -521,6 +579,9 @@ async def _news_send(channel, parts, said_once):
             log('news: could not post in %s: %s' % (where, type(ex).__name__))
             said_once.add(channel)
         return None
+    finally:
+        if attachment:
+            attachment.close()
     said_once.discard(channel)
     return msg
 
@@ -554,6 +615,19 @@ async def watch_release_news():
         said_once.discard('about')
         known[tag] = info or {'areas': [], 'live': []}
         return known[tag]
+    async def main_range(doc):
+        from bot_main_news import main_release_range
+        try:
+            history = await loop.run_in_executor(None, main_release_range, doc, _github_get, KNOWN_REPO)
+        except Exception as e:
+            if 'main-range' not in said_once:
+                log('news: Main update %s awaits its release history (%s)'
+                    % (doc['tag'], pass_failure(e)))
+                said_once.add('main-range')
+            return None
+        said_once.discard('main-range')
+        return history
+
     while not client.is_closed():
         try:
             docs = await loop.run_in_executor(None, news_docs)
@@ -579,7 +653,7 @@ async def watch_release_news():
                 said_once.discard('folder')
                 done = await news_once(
                     state, docs, lambda c, p: _news_send(c, p, said_once),
-                    lambda s: _state_write(NEWS_SAID, s), about=about)
+                    lambda s: _state_write(NEWS_SAID, s), about=about, main_range=main_range)
                 for channel, tag, how in done:
                     log('news: %s %s (%s)' % (tag, 'posted' if how == 'post' else
                                               'not posted: ' + how, channel))
