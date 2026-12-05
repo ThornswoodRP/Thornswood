@@ -528,18 +528,24 @@
     }
     /*
       A LETTER (#1595, docs/systems/noticeboards.md): who it is for and the
-      words, up to 300 characters. The name and words use separate URI tokens;
-      quotes and spaces remain part of the same recipient name. The name is
-      held to 60, the same as a post's title.
+      words, up to 300 characters. Who it is for is one character, picked
+      from your friends, the server's letterTo (#4834): the pick sends that
+      character's profile id, so two people with the same name are never
+      confused, and only that character can be handed it.
     */
+    var letterTo = Array.isArray(b.letterTo) ? b.letterTo : [];
     out += '<h3>Write a letter</h3>';
-    out += '<div class="line"><input id="' + ID + '-to" aria-label="Letter recipient" maxlength="60" placeholder="who it is for"></div>';
-    out += '<div class="line"><input id="' + ID + '-letter" aria-label="Letter text" maxlength="300" placeholder="the letter">' +
-      '<button class="go" data-do="letter">Post the letter</button></div>';
-    out += '<div class="said" id="' + ID + '-letter-reason" role="status" aria-live="polite" style="display:none"></div>';
-    out += '<div class="note">35 gold: 20 for the board, and 15 held for whoever carries it, paid to them ' +
-      'when they hand it over. Up to 300 characters. Only the person it is for reads it. ' +
-      'Taken down before then, the 15 comes back to you.</div>';
+    if (!letterTo.length) {
+      out += '<div class="none">' + esc(NO_FRIENDS) + '</div>';
+    } else {
+      out += '<div class="line">' + pickAddressee('to', 'Letter recipient', letterTo) + '</div>';
+      out += '<div class="line"><input id="' + ID + '-letter" aria-label="Letter text" maxlength="300" placeholder="the letter">' +
+        '<button class="go" data-do="letter">Post the letter</button></div>';
+      out += '<div class="said" id="' + ID + '-letter-reason" role="status" aria-live="polite" style="display:none"></div>';
+      out += '<div class="note">35 gold: 20 for the board, and 15 held for whoever carries it, paid to them ' +
+        'when they hand it to the friend you picked, and to nobody else. Up to 300 characters. Only that friend reads it. ' +
+        'Taken down before then, the 15 comes back to you.</div>';
+    }
     /*
       A PARCEL (#4560, docs/systems/noticeboards.md): a letter with one
       stack from your pack in it, and a courier pay you name, at least the
@@ -549,10 +555,12 @@
     var pack = b.pack || [];
     var payMin = Number(b.parcelPayMin) || 15;
     out += '<h3>Send a parcel</h3>';
-    if (!pack.length) {
+    if (!letterTo.length) {
+      out += '<div class="none">' + esc(NO_FRIENDS) + '</div>';
+    } else if (!pack.length) {
       out += '<div class="none">Nothing in your pack that can go in a parcel.</div>';
     } else {
-      out += '<div class="line"><input id="' + ID + '-p-to" aria-label="Parcel recipient" maxlength="60" placeholder="who it is for"></div>';
+      out += '<div class="line">' + pickAddressee('p-to', 'Parcel recipient', letterTo) + '</div>';
       out += '<div class="line"><select id="' + ID + '-p-item" aria-label="What goes in the parcel">';
       for (var q = 0; q < pack.length; q++) {
         out += '<option value="' + esc(pack[q].slot + ':' + pack[q].baseId) + '">' + esc(pack[q].what) +
@@ -565,7 +573,7 @@
       out += '<div class="said" id="' + ID + '-parcel-reason" role="status" aria-live="polite" style="display:none"></div>';
       out += '<div class="note">20 gold for the board, and a courier pay you name, ' + esc(String(payMin)) +
         ' or more, held for whoever carries it. What you pick leaves your pack with the gold and goes into ' +
-        'the pack of the person it is for when the courier hands it over. Only they read the letter. ' +
+        'the pack of the friend you picked when the courier hands it to them, and to nobody else. Only they read the letter. ' +
         'Taken down before then, the pay comes back to you and what was in it waits in this hold\'s drop box for you.</div>';
     }
     /*
@@ -622,17 +630,43 @@
     if (haulBox) haulBox.value = submissionDrafts.haul.values.haul;
     var toBox = document.getElementById(ID + '-to');
     var letterBox = document.getElementById(ID + '-letter');
-    if (toBox) toBox.value = submissionDrafts.letter.values.to;
+    if (toBox) {
+      toBox.value = submissionDrafts.letter.values.to;
+      // A friend no longer on the list leaves the pick empty, and the draft says so.
+      if (toBox.selectedIndex < 0) toBox.selectedIndex = 0;
+      submissionDrafts.letter.values.to = String(toBox.value || '');
+    }
     if (letterBox) letterBox.value = submissionDrafts.letter.values.letter;
     Object.keys(submissionDrafts.parcel.values).forEach(function (id) {
       var box = document.getElementById(ID + '-' + id);
       if (!box) return;
       if (id !== 'p-item' || submissionDrafts.parcel.values[id]) box.value = submissionDrafts.parcel.values[id];
       // An item no longer in the pack leaves the first one picked, and the draft says so.
-      if (id === 'p-item' && box.selectedIndex < 0 && box.options.length) box.selectedIndex = 0;
+      if ((id === 'p-item' || id === 'p-to') && box.selectedIndex < 0 && box.options.length) box.selectedIndex = 0;
       submissionDrafts.parcel.values[id] = String(box.value || '');
     });
     wire(body);
+  }
+
+  var NO_FRIENDS = 'A letter or a parcel goes to one of your friends, and you have none yet. ' +
+    'Add somebody as a friend from the look prompt, and they can be written to here.';
+
+  /*
+    The pick of who a letter or a parcel is for (#4834): the server's
+    letterTo, your friends by name, each sending its profile id. Two friends
+    with the same name show their profile, the way the Office page does.
+  */
+  function pickAddressee(id, label, list) {
+    var out = '<select id="' + ID + '-' + id + '" aria-label="' + esc(label) + '">' +
+      '<option value="">who it is for</option>';
+    for (var i = 0; i < list.length; i++) {
+      var pid = Number(list[i] && list[i].pid) || 0;
+      if (!(pid > 0)) continue;
+      var name = String((list[i] && list[i].name) || 'somebody');
+      var twin = list.some(function (o, j) { return j !== i && String((o && o.name) || '') === name; });
+      out += '<option value="' + esc(String(pid)) + '">' + esc(name + (twin ? ', profile ' + pid : '')) + '</option>';
+    }
+    return out + '</select>';
   }
 
   // In place, so what is being typed and its focus outlast the update (#4475).
@@ -774,9 +808,9 @@
       clearBoardFieldError();
       var to = document.getElementById(ID + '-to').value;
       var words = document.getElementById(ID + '-letter').value;
-      if (!needBoardField('to', to.trim(), 'Say who the letter is for.', 'letter-reason') ||
+      if (!needBoardField('to', to.trim(), 'Pick which friend the letter is for.', 'letter-reason') ||
           !needBoardField('letter', words.trim(), 'Write what the letter says.', 'letter-reason')) return;
-      try { encodeURIComponent(to); encodeURIComponent(words); }
+      try { encodeURIComponent(words); }
       catch (eLetter) { showBoardReason('letter-reason', 'That letter contains invalid text. Nothing was sent; keep your draft.'); return; }
       sendSubmission('letter', [to, words]);
       return;
@@ -801,11 +835,11 @@
       var item = field(ID + '-p-item').split(':');
       var pcount = field(ID + '-p-count').replace(/[^0-9]/g, '') || '1';
       var ppay = field(ID + '-p-pay').replace(/[^0-9]/g, '');
-      if (!needBoardField('p-to', pto.trim(), 'Say who the parcel is for.', 'parcel-reason') ||
+      if (!needBoardField('p-to', pto.trim(), 'Pick which friend the parcel is for.', 'parcel-reason') ||
           !needBoardField('p-item', item.length === 2 ? item[0] : '', 'Pick what goes in the parcel.', 'parcel-reason') ||
           !needBoardField('p-letter', pwords.trim(), 'Write a letter to go with it.', 'parcel-reason') ||
           !needBoardField('p-pay', ppay, 'Enter the courier pay in gold.', 'parcel-reason')) return;
-      try { encodeURIComponent(pto); encodeURIComponent(pwords); }
+      try { encodeURIComponent(pwords); }
       catch (eParcel) { showBoardReason('parcel-reason', 'That parcel contains invalid text. Nothing was sent; keep your draft.'); return; }
       sendSubmission('parcel', [pto, pwords, ppay, item[0], item[1], pcount]);
       return;
