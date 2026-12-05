@@ -510,7 +510,7 @@ for _name in OFFICE_ROLES:
     ROLES.append((_name, 0xA8977A, False, NONE))
 
 # THE FACTIONS' MEMBERS (#3317, Patrick, 22 Oct: 16 factions, page card
-# q-3317-faction-roster B, each with its 4E 252 entry in lore/factions.md,
+# q-3317-faction-roster B, each with its entry in lore/factions.md,
 # approved by him the same day). One role per faction, its short name, given
 # and taken by that faction's Leader. Not shown on their own.
 #
@@ -793,14 +793,13 @@ PLAN = [
    # you a lore master since that is technically lore"). Everybody else
    # reads, and the council posts the words above them.
    dict(kind='text',  name='lore',        key='LORE',     mode='membersread',
-        topic='4E 252. What happened and who you can be.', post=True,
+        topic='4E 205. Skyrim after the Civil War and Dragon Crisis.', post=True,
         extra_roles=('Loremaster',),
         was=(('In Character', 'lore'),)),
-   # The sixteen factions, lore/factions.md as Patrick approved it on 22 Oct
-   # (#3317), with its changelog like the rest.
+   # The faction guide follows lore/factions.md, with its own changelog.
    dict(kind='text',  name='factions',    key='FACTIONS', mode='membersread',
-        topic='The sixteen factions of 4E 252: who they are, where they keep, '
-              'who leads them.', post=True),
+        topic='Factions of Skyrim in 4E 205. Background and character ideas.',
+        post=True),
    # A guide with its discussion under it: how the server grows and how its
    # economy works. It was in Out of Character, between #media and
    # #suggestions, and sits with the other guides since (Patrick, 29 Nov
