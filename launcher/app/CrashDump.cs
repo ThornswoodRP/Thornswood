@@ -404,6 +404,22 @@ namespace Thornswood
                 string dmp = Beside(log.FullName);
                 if (dmp == null || !want) return line;
 
+                // #7582: Crash Logger makes the snapshot's file before it
+                // writes it, so a write that fails leaves the file there,
+                // empty or cut short, and its crash log says so. That is no
+                // snapshot: it is said as one that was not written, with the
+                // room left on its drive, and the file goes.
+                long dmpBytes = -1;
+                try { dmpBytes = new FileInfo(dmp).Length; } catch (Exception ex) { Swallow.Note("CrashDump.AfterSession, snapshot size", ex); }
+                string notWritten = NotWritten(ReadShared(log.FullName), dmpBytes);
+                if (notWritten != null)
+                {
+                    line += " " + notWritten + FreeLine(dmp);
+                    try { File.Delete(dmp); line += " The file it began was deleted."; }
+                    catch (Exception ex) { line += " The file it began could not be deleted (" + Failure.Why("CrashDump.AfterSession, delete", ex) + ")."; }
+                    return line;
+                }
+
                 string to = dmp;
                 if (!string.IsNullOrEmpty(keptIn) && !SameFolder(keptIn, Folder))
                 {
@@ -431,6 +447,48 @@ namespace Thornswood
             }
             catch (Exception ex) { Swallow.Note("CrashDump.AfterSession", ex); }
             return null;
+        }
+
+        /// <summary>
+        /// Thornswood #7582. Why the snapshot beside a crash log is no
+        /// snapshot, or null when it is one. Crash Logger writes "Failed to
+        /// write minidump" into its crash log when the write fails, and the
+        /// file it began is left behind; on 29 Nov a tester's was 0 bytes and
+        /// the launcher said a snapshot was saved. dmpBytes is -1 when the
+        /// file could not be read.
+        /// </summary>
+        internal static string NotWritten(string crashLogText, long dmpBytes)
+        {
+            bool said = crashLogText != null &&
+                        crashLogText.IndexOf("Failed to write minidump", StringComparison.OrdinalIgnoreCase) >= 0;
+            if (!said && dmpBytes > 0) return null;
+            string why = said ? "its crash log says the write failed" :
+                         dmpBytes == 0 ? "the file it began is empty" : "the file it began could not be read";
+            return "Crash Logger could not write the full crash snapshot (" + why + "), so there is no snapshot of this crash.";
+        }
+
+        /// <summary>The room left on the drive a file is on, as a sentence, or "".</summary>
+        static string FreeLine(string file)
+        {
+            try
+            {
+                string root = Path.GetPathRoot(Path.GetFullPath(file));
+                if (string.IsNullOrEmpty(root)) return "";
+                return " " + root + " had " + Size(new DriveInfo(root).AvailableFreeSpace) + " free.";
+            }
+            catch (Exception ex) { Swallow.Note("CrashDump.FreeLine", ex); return ""; }
+        }
+
+        /// <summary>A file's text, read while another program may still hold it, or null.</summary>
+        static string ReadShared(string file)
+        {
+            try
+            {
+                using (var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
+                using (var r = new StreamReader(fs))
+                    return r.ReadToEnd();
+            }
+            catch (Exception ex) { Swallow.Note("CrashDump.ReadShared", ex); return null; }
         }
 
         public static string Size(long b)
