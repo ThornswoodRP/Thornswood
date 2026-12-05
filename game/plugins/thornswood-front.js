@@ -4114,7 +4114,7 @@
       let height = '';
       try {
         const pc = sp.Game.getPlayer();
-        const base = pc && pc.getActorBase();
+        const base = pc && sp.ActorBase.from(pc.getBaseObject());
         if (base) {
           // RaceMenu uses the NPC node override, separate from actor scale.
           const scale = sp.callNative('NiOverride', 'GetNodeTransformScale', undefined, pc, false, base.getSex() === 1, 'NPC', 'RSMPlugin');
