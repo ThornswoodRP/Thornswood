@@ -254,6 +254,9 @@ yes('real guides wrap prose and retain Markdown list entries',
 
 # ---- 6. the thread follows content.py (#3656)
 key = 'LORE'
+lore_paragraphs = B.C.DOCS[key].strip().split('\n\n')
+yes("Discord lore wraps at the reader's width without a hard break inside paragraphs",
+    all('\n' not in paragraph for paragraph in lore_paragraphs))
 lines = B.change_lines(key)
 ch = Channel('lore')
 B.failed = []
