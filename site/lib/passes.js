@@ -8,9 +8,9 @@
 // Its functions, given before it loads any other module, so a module that
 // needs this one back finds them (a function is there from the top of its
 // file).
-module.exports = { errorPage, feedLaunchers, getWithToken, makePass, makeTicket,
+module.exports = { errorPage, feedLaunchers, getWithToken, handCode, makePass, makeTicket,
   notAllowedPage, notFoundPage, passLoginKey, plainPage, readTicket,
-  versionCompare, versionParts, wantsHtml };
+  takeHandCode, versionCompare, versionParts, wantsHtml };
 
 const https  = require('https');
 const fs     = require('fs');
@@ -40,6 +40,49 @@ function readTicket(t) {
   catch (e) { return null; }
   if (!o || !o.d || !o.x || o.x < Date.now()) return null;
   return o;
+}
+
+/*
+  THE LAUNCHER'S ONE-TIME CODE (#7023, the site half of #4701).
+
+  The Discord callback used to hand the launcher its 30-day ticket in the
+  address of the loopback redirect, so the ticket sat in the browser's
+  history, and in its synced history. A launcher that asks with hand=code is
+  handed this instead: 32 random bytes in base64url, good once, for 60
+  seconds, for the nonce the launcher sent, and held in this process's memory
+  only, so a restart drops every code not yet taken. The launcher posts it,
+  with that nonce, to /api/launcher/exchange and gets the ticket in the
+  answer's body, which no browser keeps.
+
+  takeHandCode spends a code on its first ask, whatever it then answers, so a
+  code read out of a browser's history after the launcher took it is worth
+  nothing, and a wrong nonce cannot be tried twice. Nothing here logs a code
+  or a ticket.
+*/
+const HAND_CODE_MS = 60000;
+const handCodes = new Map();
+
+function dropOldHandCodes(now) {
+  for (const [k, v] of handCodes) { if (now - v.at > HAND_CODE_MS) handCodes.delete(k); }
+}
+
+function handCode(ticket, name, avatar, nonce) {
+  const now = Date.now();
+  dropOldHandCodes(now);
+  const code = crypto.randomBytes(32).toString('base64url');
+  handCodes.set(code, { at: now, nonce: String(nonce || ''), ticket: String(ticket),
+                        name: String(name || ''), avatar: String(avatar || '') });
+  return code;
+}
+
+function takeHandCode(code, nonce) {
+  const now = Date.now();
+  const key = String(code || '');
+  const v = handCodes.get(key);
+  handCodes.delete(key);
+  dropOldHandCodes(now);
+  if (!v || now - v.at > HAND_CODE_MS || !v.nonce || v.nonce !== String(nonce || '')) return null;
+  return { ticket: v.ticket, name: v.name, avatar: v.avatar };
 }
 
 /*
@@ -244,4 +287,4 @@ function notAllowedPage(me, st) {
     '<p><a href="/">Back to the site</a></p></div></body>';
 }
 
-Object.assign(module.exports, { PASS_MS });
+Object.assign(module.exports, { HAND_CODE_MS, PASS_MS });
