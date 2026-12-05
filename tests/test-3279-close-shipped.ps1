@@ -319,6 +319,14 @@ try {
     $r = Run $devArgs $answersDev
     Yes 'an older merged PR with an unchanged sentinel still cannot retire the finding' ($r.Code -eq 0 -and $r.Writes.Count -eq 0)
     $answersDev["GET repos/$Slug/pulls/3330"].body = 'Refs #45'
+    $answersDev[(Page 45)] = @($mark, [pscustomobject]@{user=@{login='Maintainer'};author_association='MEMBER';
+        body="Known issue: The bellows still stick`nServer: Dev`n`nConfirmed on the shipped build."})
+    $r = Run $devArgs $answersDev
+    Yes 'a staff confirmation after the fix keeps the known issue open on Dev' (
+        $r.Code -eq 0 -and $r.Writes.Count -eq 0 -and $r.Out -match 'staff confirmed the known issue again')
+    $r = Run @() $answersDev
+    Yes 'a staff confirmation after the fix also prevents Main closure' (
+        $r.Code -eq 0 -and $r.Writes.Count -eq 0 -and $r.Out -match 'staff confirmed the known issue again')
     $answersDev[(Page 45)] = @($mark, [pscustomobject]@{user=@{login='github-actions[bot]'};
         body="Dev deployment 8303890612 runs build-1.3.165 ($script:shipped). Main task prepared for fix comment 444.`n`n_Known issue handoff, .github/workflows/close-shipped.yml_"})
     $r = Run $devArgs $answersDev

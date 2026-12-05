@@ -364,6 +364,7 @@ Head 'Each issue'
 $closed = New-Object System.Collections.Generic.List[string]
 $notCarried = New-Object System.Collections.Generic.List[string]
 $noTask = New-Object System.Collections.Generic.List[string]
+$knownAgain = New-Object System.Collections.Generic.List[string]
 $trouble = New-Object System.Collections.Generic.List[string]
 $waitBox = New-Object System.Collections.Generic.List[string]
 
@@ -382,6 +383,25 @@ foreach ($card in $done) {
     }
     if ($mark -lt 0) {
         if (-not $byHandOnly.Contains($n)) { $noTask.Add("#$n") }
+        continue
+    }
+
+    # Staff may confirm the issue again after testing a released fix. That
+    # evidence supersedes the old merge for both deployment channels.
+    $reportedAgain = $false
+    for ($i = $mark + 1; $i -lt $comments.Count; $i++) {
+        $c = $comments[$i]
+        $firstLine = (([string]$c.body).Trim() -split '\r?\n', 2)[0]
+        if ($firstLine -match '^\s*Known issue\s*:\s*(.*?)\s*$' -and $Matches[1] -and
+                $Matches[1] -ne 'unchanged' -and ([string]$c.user.login -eq $Robot -or
+                ($c.PSObject.Properties['author_association'] -and [string]$c.author_association -in $HandAuthors))) {
+            $reportedAgain = $true
+            break
+        }
+    }
+    if ($reportedAgain) {
+        Say "  #${n}: stays open, staff confirmed the known issue again after this fix" 'DarkGray'
+        $knownAgain.Add("#$n")
         continue
     }
 
@@ -536,6 +556,7 @@ if (-not $closed.Count) { Say $(if ($Dev) { '  No Dev test task in Done is carri
 Line $verb $closed 'Green'
 Line $(if ($Dev) { 'Not written, not carried or for main' } else { 'Stay open, their merge is not in this release' }) $notCarried 'DarkGray'
 Line 'Stay open, in Done with no test task from a merge to close them with' $noTask 'DarkGray'
+Line 'Stay open, staff confirmed the known issue again after the fix' $knownAgain 'DarkGray'
 Line 'Stay open, their box step has no output on them yet' $waitBox 'DarkGray'
 Line 'Left open, a merge''s done comment is on them but their card is not in Merged or Done: move the card to Merged for the next release, or back to work if the fix did not hold' $offCard 'Yellow'
 if ($trouble.Count) {
