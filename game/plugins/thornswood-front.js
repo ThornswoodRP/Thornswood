@@ -4102,7 +4102,21 @@
     if (!player || !base) { return; }
     // The initialized event comes after the menu opens. Reuse the stock
     // light if RaceMenu already made one, and leave ownership with its script.
-    const existing = sp.Game.findClosestReferenceOfType(base, player.getPositionX(), player.getPositionY(), player.getPositionZ(), 256);
+    const cell = player.getParentCell();
+    if (!cell) { return; }
+    const formId = base.getFormID(), formType = base.getType();
+    const count = cell.getNumRefs(formType);
+    let existing = null, nearest = 256 * 256;
+    for (let i = 0; i < count; i++) {
+      const candidate = cell.getNthRef(i, formType);
+      const candidateBase = candidate && candidate.getBaseObject();
+      if (!candidateBase || candidateBase.getFormID() !== formId) { continue; }
+      const dx = candidate.getPositionX() - player.getPositionX();
+      const dy = candidate.getPositionY() - player.getPositionY();
+      const dz = candidate.getPositionZ() - player.getPositionZ();
+      const distance = dx * dx + dy * dy + dz * dz;
+      if (distance < nearest) { existing = candidate; nearest = distance; }
+    }
     if (existing) {
       previewLight = { ref: existing, owned: false, ready: true };
       if (!previewLightWanted) { existing.disableNoWait(false); }

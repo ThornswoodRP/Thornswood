@@ -13,7 +13,10 @@ function fixture({ nativeLight, failMove, missingBase } = {}) {
   const updates = [];
   const actions = [];
   let open = false;
+  const base = { getFormID: () => 0x803, getType: () => 31 };
   const light = {
+    getBaseObject: () => base,
+    getPositionX: () => 10, getPositionY: () => 80, getPositionZ: () => 150,
     moveTo: (actor, x, y, z, rotation) => {
       assert.equal(actor, player);
       actions.push(['move', x, y, z, rotation]);
@@ -26,12 +29,15 @@ function fixture({ nativeLight, failMove, missingBase } = {}) {
   const player = {
     getPositionX: () => 10, getPositionY: () => 20, getPositionZ: () => 30,
     getHeight: () => 120, getAngleZ: () => 0,
+    getParentCell: () => ({
+      getNumRefs: (type) => { assert.equal(type, base.getType()); return nativeLight ? 1 : 0; },
+      getNthRef: (index, type) => { assert.deepEqual([index, type], [0, base.getType()]); return light; },
+    }),
     placeAtMe: (form, count, persists, disabled) => {
       actions.push(['place', form, count, persists, disabled]);
       return light;
     },
   };
-  const base = {};
   const sp = {
     on: (name, handler) => { handlers[name] = handler; },
     once: (name, handler) => { assert.equal(name, 'update'); updates.push(handler); },
@@ -40,11 +46,6 @@ function fixture({ nativeLight, failMove, missingBase } = {}) {
       getFormFromFile: (id, plugin) => {
         assert.deepEqual([id, plugin], [0x803, 'RaceMenu.esp']);
         return missingBase ? null : base;
-      },
-      findClosestReferenceOfType: (form, x, y, z, radius) => {
-        assert.deepEqual([form, x, y, z], [base, 10, 20, 30]);
-        assert.ok(radius >= 140);
-        return nativeLight ? light : null;
       },
     },
   };
