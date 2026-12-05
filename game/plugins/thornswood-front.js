@@ -12198,7 +12198,8 @@
       settingsToPage('Could not save that. Thornswood.ini could not be written.');
       return;
     }
-    applySettings(readText(INI));
+    const fovApplied = applySettings(readText(INI));
+    if (name === 'Fov' && !fovApplied) { said = 'Field of view saved. The camera could not be updated.'; }
     log('settings:', name, value === null ? '(default)' : value);
     settingsToPage(said);
   }
@@ -12221,7 +12222,7 @@
       try { sp.setMenuOpenKeyBlocked('Quick Stats', commandWas, false, KEYBOARD_MENUS); } catch (e) { }
       commandKeyKept = null;
     }
-    fovChanged(text);
+    const fovApplied = fovChanged(text);
     chatSettingsToPage();
     helpToPage();
     maneuversToPage();
@@ -12235,6 +12236,7 @@
     for (let n = 0; n < others.length; n++) {
       try { others[n](text); } catch (e) { log('settings: a plugin threw reading the new settings:', e); }
     }
+    return fovApplied;
   }
 
   // ---------------------------------------------- SkyUI's favourite groups (#4511)
@@ -12703,40 +12705,37 @@
   }
 
   let wantedFov = fovOf(readText(FOV_INI));
+  let fovOverrideApplied = false;
 
   function setFov(v) {
-    try {
-      if (typeof sp.Game.setCameraFOV === 'function') {
-        sp.Game.setCameraFOV(v, v);
-      } else if (typeof sp.setCameraFOV === 'function') {
-        sp.setCameraFOV(v, v);
-      } else {
-        log('this build has no setCameraFOV, leaving the field of view alone');
-        wantedFov = 0;
-      }
-    } catch (e) { }
+    if (typeof sp.setCameraFOV !== 'function') { return false; }
+    try { sp.setCameraFOV(v, v); }
+    catch (e) { return false; }
+    fovOverrideApplied = v !== FOV_DEFAULT;
+    return true;
   }
 
   function applyFov() {
-    if (!wantedFov) { return; }
-    setFov(wantedFov);
+    if (!wantedFov && !fovOverrideApplied) { return true; }
+    return setFov(wantedFov || FOV_DEFAULT);
   }
 
   /*
-    The panel changed it. Applied now, and a field of view put back to
-    Skyrim's own is set to that once, because the camera keeps whatever it
-    was last given until the game next resets it.
+    Apply a saved preference immediately. When removing one, restore the
+    default if the previous setting reached the camera.
   */
   function fovChanged(text) {
-    const was = wantedFov;
     wantedFov = fovOf(text);
-    if (wantedFov) { applyFov(); say('field of view set to ' + wantedFov); }
-    else if (was) { setFov(FOV_DEFAULT); say('field of view back to Skyrim\'s own ' + FOV_DEFAULT); }
+    if (!wantedFov && !fovOverrideApplied) { return true; }
+    const applied = applyFov();
+    if (applied) { say(wantedFov ? 'field of view set to ' + wantedFov : 'field of view back to Skyrim\'s own ' + FOV_DEFAULT); }
+    else { log('settings: Skyrim Platform could not set the field of view'); }
+    return applied;
   }
 
   let fovAt = 0;
   sp.on('update', guard('fov', () => {
-    if (!wantedFov) { return; }
+    if (!wantedFov && !fovOverrideApplied) { return; }
     // Cheap, and it has to be repeated: loading, a menu, mounting a horse
     // and anything that swaps the camera all put it back to the game's own
     // number. Once a second is under the noise floor and is not noticeable
@@ -12747,7 +12746,6 @@
     applyFov();
   }));
   try { sp.on('cameraStateChanged', guard('fovcam', () => { applyFov(); })); } catch (e) { }
-  if (wantedFov) { say('field of view set to ' + wantedFov); }
 
   /*
     HOW FAR PEOPLE AND NPCS ARE DRAWN, the same for everybody (#963).
