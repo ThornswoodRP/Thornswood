@@ -104,7 +104,7 @@ const exeLast = take.indexOf('if (exe != null) take.Add(exe);');
 const copyLoop = take.indexOf('foreach (Found f in take)');
 yes('F3: the held-back exe is copied last, after every other file', heldSkip >= 0 && exeLast > heldSkip && copyLoop > exeLast);
 yes('F3: each file is staged beside the installed file before it is renamed into place',
-    /StageCopy\(f\.From, next\);\s*SwapNameIn\(next, dest, false, preserveReadOnly: true\);/.test(take) && !/DropName\(dest\)/.test(take));
+    /StageCopy\(f\.From, next\);\s*PutPinnedCopy\(next, dest\);/.test(take) && !/DropName\(dest\)/.test(take));
 // A file that will not copy (a locked exe) throws, and Run stops through Stop,
 // so the card and Try again button stay.
 yes('F3: a locked file stops the run through Stop, so the card and Try again button stay',

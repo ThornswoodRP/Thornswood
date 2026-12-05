@@ -216,19 +216,13 @@ namespace Thornswood
         /// name this folder is letting go of: the mark is cleared only when the
         /// rename was refused because of it, and if the rename is refused even
         /// then, the mark goes back on, on every name of the file, before the
-        /// refusal is thrown. Downgrade can instead replace the name while
-        /// preserving the old file's read-only mark on other hard links.
+        /// refusal is thrown. Without clearReadOnly the refusal is thrown and
+        /// path is left as it was.
         /// </summary>
-        internal static void ReplaceName(string next, string path, bool clearReadOnly, bool preserveReadOnly = false)
+        internal static void ReplaceName(string next, string path, bool clearReadOnly)
         {
             int err = MoveOver(next, path);
             if (err == 0) return;
-            if (preserveReadOnly && err == 5 && File.Exists(path) &&
-                (File.GetAttributes(path) & FileAttributes.ReadOnly) != 0)
-            {
-                err = MoveOverReadOnly(next, path);
-                if (err == 0) return;
-            }
             if (clearReadOnly && err == 5 && File.Exists(path))
             {
                 FileAttributes was = File.GetAttributes(path);
@@ -260,22 +254,6 @@ namespace Thornswood
         }
 
         const int MoveTries = 6;   // 40 + 80 + ... + 200 ms, 600 ms at most
-
-        // FILE_RENAME_INFO with REPLACE_IF_EXISTS | IGNORE_READONLY_ATTRIBUTE.
-        // Clearing the old file's read-only bit would also clear it on Steam's link.
-        static int MoveOverReadOnly(string next, string path)
-        {
-            using Microsoft.Win32.SafeHandles.SafeFileHandle file = OpenForDelete(next, 0x10000, 7, IntPtr.Zero, 3, 0x200000, IntPtr.Zero);
-            if (file.IsInvalid) return Marshal.GetLastWin32Error();
-            byte[] name = Encoding.Unicode.GetBytes(Path.GetFullPath(path));
-            int lengthOffset = 2 * IntPtr.Size;
-            int nameOffset = lengthOffset + sizeof(int);
-            var info = new byte[nameOffset + name.Length + sizeof(char)];
-            BitConverter.GetBytes(0x41).CopyTo(info, 0);
-            BitConverter.GetBytes(name.Length).CopyTo(info, lengthOffset);
-            name.CopyTo(info, nameOffset);
-            return SetRenameInformation(file, 22, info, info.Length) ? 0 : Marshal.GetLastWin32Error();
-        }
 
         /// <summary>
         /// Flushes a file's bytes to the disk (FlushFileBuffers, through
@@ -355,9 +333,9 @@ namespace Thornswood
         }
 
         /// <summary>ReplaceName, and if it is refused, next goes, so nothing is left beside path.</summary>
-        internal static void SwapNameIn(string next, string path, bool clearReadOnly, bool preserveReadOnly = false)
+        internal static void SwapNameIn(string next, string path, bool clearReadOnly)
         {
-            try { ReplaceName(next, path, clearReadOnly, preserveReadOnly); }
+            try { ReplaceName(next, path, clearReadOnly); }
             catch
             {
                 try { DeleteName(next); }
@@ -371,10 +349,6 @@ namespace Thornswood
         [LibraryImport("kernel32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static partial bool SetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle file, int infoClass, ref int info, int size);
-
-        [LibraryImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static partial bool SetRenameInformation(Microsoft.Win32.SafeHandles.SafeFileHandle file, int infoClass, byte[] info, int size);
 
         // ---- end #2599 -----------------------------------------------------------
 

@@ -432,6 +432,43 @@ namespace Thornswood
 
         // ------------------------------------------------------------ Downgrade
 
+        // Replace a read-only name without clearing the attribute on the old
+        // file. The Steam copy may still point to that file by a hard link.
+        static void PutPinnedCopy(string next, string path)
+        {
+            if (!File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReadOnly) == 0)
+            {
+                SwapNameIn(next, path, false);
+                return;
+            }
+
+            try
+            {
+                using SafeFileHandle file = OpenForDelete(next, 0x10000, 7, IntPtr.Zero, 3, 0x200000, IntPtr.Zero);
+                if (file.IsInvalid) throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                byte[] name = Encoding.Unicode.GetBytes(Path.GetFullPath(path));
+                int lengthOffset = 2 * IntPtr.Size;
+                int nameOffset = lengthOffset + sizeof(int);
+                var info = new byte[nameOffset + name.Length + sizeof(char)];
+                // FILE_RENAME_INFO with REPLACE_IF_EXISTS | IGNORE_READONLY_ATTRIBUTE.
+                BitConverter.GetBytes(0x41).CopyTo(info, 0);
+                BitConverter.GetBytes(name.Length).CopyTo(info, lengthOffset);
+                name.CopyTo(info, nameOffset);
+                if (!SetRenameInformation(file, 22, info, info.Length))
+                    throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+            }
+            catch
+            {
+                try { DeleteName(next); }
+                catch (Exception ex) { Swallow.Note("OwnGame.PutPinnedCopy, clean up " + next, ex); }
+                throw;
+            }
+        }
+
+        [LibraryImport("kernel32.dll", EntryPoint = "SetFileInformationByHandle", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static partial bool SetRenameInformation(SafeFileHandle file, int infoClass, byte[] info, int size);
+
         /// <summary>
         /// Puts 1.6.1170's own files, from the folders the Downgrade downloaded
         /// them into, into the folder the game runs from: Thornswood's own
@@ -491,7 +528,7 @@ namespace Thornswood
                     Directory.CreateDirectory(Path.GetDirectoryName(dest));
                     string next = dest + ".thornswood-downgrade";
                     StageCopy(f.From, next);
-                    SwapNameIn(next, dest, false, preserveReadOnly: true);
+                    PutPinnedCopy(next, dest);
                 }
                 catch (Exception ex)
                 {
