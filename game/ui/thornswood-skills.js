@@ -494,7 +494,7 @@
     },
     home: {
       title: 'Starting Location',
-      lead: 'The town you start in. You arrive at a quiet spot in or near it, not in its inn.',
+      lead: 'Your story begins in 4E 205. The Civil War and the Dragon Crisis have recently ended. Choose a town and you will arrive at a quiet spot in or near it.',
       rows: []   // the server sends the towns while you are new
     },
     review: {
