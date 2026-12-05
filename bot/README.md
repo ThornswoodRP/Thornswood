@@ -976,9 +976,9 @@ else.
 **Server description.** This is what shows in the embed whenever somebody
 pastes your invite link anywhere, so it is worth more than it looks:
 
-> A Skyrim roleplay server set fifty years after the civil war. Fewer NPCs, not
-> none, so the world is still alive at three in the morning. Free, and Special
-> Edition is all you need.
+> A Skyrim roleplay server set in 4E 205, after the Civil War and the Dragon
+> Crisis. The holds are rebuilding while the Jarls choose a new High King.
+> Free, with Skyrim Special Edition.
 
 ## Onboarding
 
