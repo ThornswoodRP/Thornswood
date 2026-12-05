@@ -869,11 +869,8 @@ COMMENTS[14] = [{'body': 'Test task: Ride the ferry\nServer: Dev\nBoard it.\nYou
 run(bot.known_issues_once(kf, st, gh, me_id=me.id))
 ASKED[:] = []
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('a finding with a test task is not posted, and the next pass does not read '
-    'its comments again',
-    posted == [] and len(kf.threads) == 2
-    and not [u for u in ASKED if '/issues/14/comments' in u]
-    and st['known_read'].get('14', '').startswith(ISSUES[14]['updated_at']))
+yes('a finding with a Dev task stays posted, and the next pass does not read its comments again',
+    posted == [] and len(kf.threads) == 3 and not [u for u in ASKED if '/issues/14/comments' in u])
 issue(14, 'Has a task', ['Dev Findings'])
 ASKED[:] = []
 run(bot.known_issues_once(kf, st, gh, me_id=me.id))
@@ -882,23 +879,23 @@ path = os.path.join(TMP, 'known-issues.json')
 bot._known_save(dict(st, _dirty=True), path)
 posted, _, _ = run(bot.known_issues_once(kf, bot._state_read(path), gh, me_id=me.id))
 yes('after a restart, read back from the file, nothing is posted again',
-    posted == [] and len(kf.threads) == 2)
-st3 = {'issues': {'10': st['issues']['10']}}
+    posted == [] and len(kf.threads) == 3)
+st3 = {'issues': {'10': st['issues']['10'], '14': st['issues']['14']}}
 posted, _, _ = run(bot.known_issues_once(kf, st3, gh, me_id=me.id))
 yes('a post that never reached the file is found again by its title, not doubled',
-    posted == [11] and len(kf.threads) == 2
+    posted == [11] and len(kf.threads) == 3
     and st3['issues']['11']['thread_id'] == st['issues']['11']['thread_id'])
 
 issue(10, 'Ferry sinks', ['Dev Findings'], state='closed', reason='completed',
       closed_at='2026-10-12T05:00:00Z')
 issue(11, 'Gold resets', ['bug'])
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('fixed and closed, or the findings label taken off: the post is DELETED',
-    sorted(removed) == [10, 11] and kf.threads == []
+yes('an unlabelled issue is removed and a completed closure alone keeps the known post',
+    removed == [11] and sorted(th.name for th in kf.threads) == ['Ferry sinks', 'Has a task']
     and [c for c in g.calls if c[0] == 'delete_thread'])
 issue(10, 'Ferry sinks', ['Dev Findings'])
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('reopened as a finding: a post again', posted == [10] and len(kf.threads) == 1)
+yes('a reopened finding retains its original active post', posted == [] and len(kf.threads) == 2)
 
 
 # --------------------------------------------- 5. automatic test tasks --
@@ -1892,17 +1889,16 @@ bump(122)
 # itself), so a stray one left from before is just a label, and keeps its post.
 bump(121, labels=[{'name': 'Main Findings'}, {'name': 'board: Done'}])
 posted, edited, removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
-yes('a "Test task:" comment takes its post down; a leftover board: Done '
-    'label does not',
-    sorted(removed) == [122]
-    and sorted(names(kf)) == ['Chairs stand you up', 'Killmoves unseen', 'Scripts never fire'])
+yes('a task comment and an old board label keep the known issues visible without a deployment receipt',
+    removed == [] and sorted(names(kf)) == [
+        'Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
 out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 yes('  nothing comes back on the next pass', out == ([], [], [])
-    and sorted(names(kf)) == ['Chairs stand you up', 'Killmoves unseen', 'Scripts never fire'])
+    and sorted(names(kf)) == ['Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
 bump(121, state='closed', state_reason='completed', closed_at=tick())
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  it goes when it closes', removed == [121]
-    and sorted(names(kf)) == ['Chairs stand you up', 'Scripts never fire'])
+yes('  it stays when closed without the deployment receipt', removed == []
+    and sorted(names(kf)) == ['Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
 # 26 Oct: board-status.yml took board: Done off within a minute, so #613 and
 # #1626 were in Done and still posted. done-on-merge.yml's comment is the
 # mark, its test task inside a code block where "Test task:" is not the first
@@ -1912,18 +1908,43 @@ issue(125, 'Ladders creak', ['Main Findings'])
 run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 DOM = ('Pull request #3302 merged (1d39df361ea3), so this is in Done and stays '
        'open: the merge puts the fix on the main branch.\n\n```\nTest task: '
-       'Forge recipes\n1. Open the forge.\n```')
-COMMENTS[124] = [{'body': DOM, 'user': {'login': 'github-actions[bot]'},
+       'Forge recipes\nServer: Main\n1. Open the forge.\n```\n\n---\n'
+       '_Done on merge, .github/workflows/done-on-merge.yml_')
+COMMENTS[124] = [{'id': 444, 'body': DOM, 'user': {'login': 'github-actions[bot]'},
                   'created_at': tick()}]
 COMMENTS[125] = [{'body': DOM, 'user': {'login': 'someone'},
                   'created_at': tick()}]
 bump(124)
 bump(125)
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  done-on-merge\'s comment takes its post down; the same words from a '
-    'person do not',
-    removed == [124] and 'Ladders creak' in names(kf)
-    and 'Forge list messy' not in names(kf))
+yes('  a merge alone keeps the known issue visible', removed == [] and 'Forge list messy' in names(kf))
+receipt = ('Dev deployment 8303890612 runs build-1.3.165 (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa). '
+           'Main task prepared for fix comment 444.\n\n'
+           '_Known issue handoff, .github/workflows/close-shipped.yml_')
+COMMENTS[124].append({'body': receipt, 'user': {'login': 'someone'}, 'created_at': tick()})
+bump(124)
+th124 = g.get_thread(ks['issues']['124']['thread_id'])
+run(th124.send('Existing discussion stays on the original thread.'))
+yes('  a non-workflow claim of deployment is ignored',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2] == [] and not th124.archived)
+COMMENTS[124].append({'body': receipt, 'user': {'login': 'github-actions[bot]'}, 'created_at': tick()})
+COMMENTS[124].append({'body': 'Known issue: unchanged\nA stray body should never become a forum post.',
+                      'user': {'login': 'someone'}, 'created_at': tick()})
+bump(124)
+removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
+yes('  a trusted Dev receipt for the exact valid Main task archives the known issue with replies intact',
+    removed == [124] and th124.archived and len(th124.more) == 1 and '124' not in ks['issues'])
+yes('  no Main task is posted for an open issue after Dev only',
+    run(bot.test_tasks_once(tf, ks, gh, me_id=me.id))[0] == [])
+yes('  an honest repeated pass leaves the one archived post intact',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id)) == ([], [], [])
+    and g.get_thread(th124.id) is th124)
+COMMENTS[124].append({'body': 'Known issue: Forge list still messy\nThe issue returned on Dev.',
+                      'user': {'login': 'someone'}, 'created_at': tick()})
+bump(124)
+yes('  a later report can return the same archived post and its replies',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[1] == [124]
+    and not th124.archived and th124.name == 'Forge list still messy' and len(th124.more) == 1)
 bump(125, state='closed', state_reason='completed', closed_at=tick())
 run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 ks['known_changed'] = {'123': 2, '120': True}
@@ -1934,8 +1955,10 @@ yes('  a finding the old merged-pull-request rule took down is posted again, '
     out[0] == [123] and 'known_changed' not in ks)
 bump(120, state='closed', state_reason='completed', closed_at=tick())
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  a closed finding goes, as before', removed == [120]
-    and names(kf) == ['Scripts never fire'])
+yes('  other completed findings stay until they have a verified handoff', removed == []
+    and sorted(th.name for th in kf.threads if not th.archived) == [
+        'Chairs stand you up', 'Ferry lag', 'Forge list still messy', 'Killmoves unseen',
+        'Ladders creak', 'Scripts never fire'])
 
 
 # --- 12b. a label list that leaves an issue out does not take its post down --
@@ -1982,11 +2005,10 @@ try:
     DELETED.add(385)
     del said[:]
     removed = sorted(run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2])
-    yes('a left out issue that is closed, unlabelled or deleted does come down',
-        removed == [385, 2299, 2710] and kf.threads == [] and ks['issues'] == {})
-    yes('  each with its reason in the bot log',
-        any('took #2299 down: it is closed' in x for x in said)
-        and any('took #2710 down: it no longer carries' in x for x in said)
+    yes('unlabelled and deleted posts come down while a completed closure without a receipt stays',
+        removed == [385, 2710] and names(kf) == ['Pauses on load'] and sorted(ks['issues']) == ['2299'])
+    yes('  the bot logs removals for the distinct reasons',
+        any('took #2710 down: it no longer carries' in x for x in said)
         and any('took #385 down: GitHub has no issue #385' in x for x in said))
     EMPTY_LISTS.clear()
     DELETED.clear()
@@ -2101,8 +2123,7 @@ try:
     except bot.urllib.error.HTTPError:
         failed = True
     yes('a left out issue that will not read fails the pass, and every post '
-        'is still up', failed and sorted(th.id for th in kf.threads) == keep
-        and len(keep) == 2)
+        'is still up', failed and sorted(th.id for th in kf.threads) == keep and keep)
 finally:
     bot.log = bot_log
     EMPTY_LISTS.clear()

@@ -110,6 +110,12 @@
 .PARAMETER Build
   With -Dev, the dev release's name, as its release record gives it.
 
+.PARAMETER DevDeployment
+  With -Dev, the successful GitHub deployment ID that proves Dev runs this build.
+
+.PARAMETER MainDeployment
+  Successful Main deployment ID to confirm when publishing issue test tasks.
+
 .PARAMETER Check
   Read and say what would close, and change nothing on GitHub. The board read
   still starts board-read.yml, which changes nothing either.
@@ -131,6 +137,8 @@ param(
     [switch]$Check,
     [switch]$Dev,
     [string]$Build = '',
+    [long]$DevDeployment = 0,
+    [long]$MainDeployment = 0,
     [switch]$NoPause
 )
 
@@ -155,10 +163,12 @@ function Stop-Here($m) { Say "STOP. $m" 'Red'; Finish 1 }
 $Footer = '_Done on merge, .github/workflows/done-on-merge.yml_'
 $MergedLine = '^Pull request #(\d+) merged \(([0-9a-fA-F]{7,40})\)'
 $Robot = 'github-actions[bot]'
+$HandoffFooter = '_Known issue handoff, .github/workflows/close-shipped.yml_'
 $TaskMark = '^\s*test task\s*:'
 # The line a person writes for an issue moved to Done by hand (#3411), first
 # in its comment, and the line that says the fix needs no test task.
 $HandLine = '^Fixed by ([0-9a-fA-F]{7,40}) \(pull request #(\d+)\)\.'
+$HandAuthors = @('OWNER', 'MEMBER', 'COLLABORATOR')
 $NoTaskLine = '(?m)^No test task: nobody would notice this fix\.\s*$'
 # Dev when "Server: Dev" is the line under the title, as the bot reads it.
 function Kind-Of([string[]]$Lines) {
@@ -241,6 +251,23 @@ $g = Invoke-Git @('rev-parse', '--verify', '--quiet', ($Commit + '^{commit}'))
 if ($g.Code -ne 0 -or -not $g.First) { Stop-Here "commit $Commit is not in $RepoDir. git fetch origin, then run this again." }
 $shipped = $g.First
 Say ("  the release was built from {0}" -f $shipped.Substring(0, 12)) 'DarkGray'
+
+if (($Dev -and $DevDeployment -gt 0) -or (-not $Dev -and $MainDeployment -gt 0)) {
+    $channel = if ($Dev) { 'Dev' } else { 'Main' }
+    $deploymentId = if ($Dev) { $DevDeployment } else { $MainDeployment }
+    $deploymentPath = "repos/$GitHubRepo/deployments/$deploymentId"
+    try {
+        $deployment = Invoke-GitHub 'GET' $deploymentPath $null
+        $payload = $deployment.payload
+        if ($payload -is [string]) { $payload = $payload | ConvertFrom-Json }
+        $latest = @(Invoke-GitHub 'GET' "$deploymentPath/statuses?per_page=1" $null)[0]
+        if ($deployment.environment -ne $channel -or $deployment.sha -ne $shipped -or
+            $payload.release -notmatch '^build-[0-9][0-9A-Za-z._-]*$' -or ($Dev -and $payload.release -cne $Build) -or
+            $latest.state -ne 'success' -or $latest.creator.login -ne 'thornswood-box-admin[bot]') {
+            Stop-Here "The $channel deployment does not confirm this build is running."
+        }
+    } catch { Stop-Here "The $channel deployment receipt could not be confirmed: $($_.Exception.Message)" }
+}
 
 # ------------------------------------------------------------- the board
 Head 'The board'
@@ -422,6 +449,39 @@ foreach ($card in $done) {
     }
 
     if ($Dev) {
+        if ($DevDeployment -gt 0 -and -not $none -and $kind -eq 'Main' -and
+                $task -match '(?i)^Test task:[^\n]+\nServer: Main[ \t]*(?:\n|$)' -and
+                -not $body.Contains('<!-- tw-known-unchanged -->') -and
+                (-not $byHand -or ($comments[$mark].PSObject.Properties['author_association'] -and
+                  [string]$comments[$mark].author_association -in $HandAuthors)) -and
+                $comments[$mark].PSObject.Properties['id']) {
+            $fixId = [long]$comments[$mark].id
+            $existing = 'Main task prepared for fix comment ' + $fixId + '.'
+            $prepared = @($comments | Where-Object {
+                [string]$_.user.login -eq $Robot -and ([string]$_.body).Contains($existing) -and
+                ([string]$_.body).Contains($HandoffFooter)
+            })
+            if (-not $prepared.Count) {
+                try {
+                    $fixPr = Invoke-GitHub 'GET' "repos/$GitHubRepo/pulls/$pr" $null
+                    $mergeFull = (Invoke-Git @('rev-parse', '--verify', ($merge + '^{commit}'))).First
+                    if ($fixPr.merge_commit_sha -cne $mergeFull -or $fixPr.base.ref -cne 'main' -or -not $fixPr.merged_at) {
+                        throw 'The prepared task does not name the actual merge of this pull request.'
+                    }
+                    $unchanged = [string]$fixPr.body -match "(?im)^\s*Known issue for #${n}\s*:\s*unchanged\s*$"
+                    if ($unchanged) { Say "  #${n}: its pull request keeps the known issue visible" 'DarkGray' }
+                    elseif ($Check) { Say "  #${n}: would prepare its Main test task after Dev deployment $DevDeployment" 'Green' }
+                    else {
+                        $receipt = "Dev deployment $DevDeployment runs $Build ($shipped). $existing`n`n$HandoffFooter"
+                        $null = Invoke-GitHub 'POST' "repos/$GitHubRepo/issues/$n/comments" @{ body = $receipt }
+                        Say "  #${n}: its Main test task is prepared after Dev deployment $DevDeployment" 'Green'
+                    }
+                } catch {
+                    Say "  #${n}: $($_.Exception.Message)" 'Red'
+                    $trouble.Add("#$n")
+                }
+            }
+        }
         # Only a Dev block goes up on a dev release, once.
         if ($none -or $kind -ne 'Dev') { Say ("  #{0}: its test task is for main, so the main Ship that carries it writes it" -f $n) 'DarkGray'; $notCarried.Add("#$n"); continue }
         if ($own) { Say ("  #{0}: its Dev test task is already written after the merge" -f $n) 'DarkGray'; $closed.Add("#$n"); continue }

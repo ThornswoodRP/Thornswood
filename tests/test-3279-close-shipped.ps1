@@ -292,6 +292,39 @@ try {
     Yes '  and #1 beside it is still closed' (@($r.Writes | Where-Object { $_ -like "PATCH repos/$Slug/issues/1 *" }).Count -eq 1)
     $script:boardFile = $keepBoard
 
+    # The known-issue handoff must use the server's confirmed Dev receipt and
+    # the exact merge named by the issue's Main test task.
+    $script:boardFile = Join-Path $work 'board-handoff.json'
+    [IO.File]::WriteAllText($script:boardFile, ([ordered]@{ read_at = '2026-12-04T00:00:00Z'; items = @((Card 45)) } | ConvertTo-Json -Depth 6))
+    $devPath = "GET repos/$Slug/deployments/8303890612"
+    $statusPath = "$devPath/statuses?per_page=1"
+    $mainBlock = "Test task: Check the bellows`nServer: Main`n1. Open the forge."
+    $mark = [pscustomobject]@{body = (Robot $mergeA 3330 'github-actions[bot]' $mainBlock).body; id = 444; user = @{login='github-actions[bot]'}}
+    $answersDev = @{
+        $devPath = @{environment='Dev'; sha=$script:shipped; payload=@{release='build-1.3.165'}}
+        $statusPath = @(@{state='success'; creator=@{login='thornswood-box-admin[bot]'}})
+        (Page 45) = @($mark)
+        "GET repos/$Slug/pulls/3330" = @{merge_commit_sha=$mergeA; merged_at='2026-12-04T00:00:00Z'; base=@{ref='main'}; body='Refs #45'}
+    }
+    $devArgs = @('-Dev', '-Build', 'build-1.3.165', '-DevDeployment', '8303890612')
+    $r = Run $devArgs $answersDev
+    $h = @($r.Writes | Where-Object { $_ -like "POST repos/$Slug/issues/45/comments *" })
+    Yes 'a successful Dev deployment prepares its carried Main task without closing the finding' (
+        $r.Code -eq 0 -and $h.Count -eq 1 -and $h[0] -match 'Main task prepared for fix comment 444' -and $r.Writes.Count -eq 1)
+    $answersDev[$statusPath] = @(@{state='success'; creator=@{login='github-actions[bot]'}})
+    $r = Run $devArgs $answersDev
+    Yes 'a workflow approval with the wrong status author cannot prepare a task' ($r.Code -eq 1 -and $r.Writes.Count -eq 0)
+    $answersDev[$statusPath] = @(@{state='success'; creator=@{login='thornswood-box-admin[bot]'}})
+    $answersDev["GET repos/$Slug/pulls/3330"].body = "Refs #45`nKnown issue for #45: unchanged"
+    $r = Run $devArgs $answersDev
+    Yes 'an older merged PR with an unchanged sentinel still cannot retire the finding' ($r.Code -eq 0 -and $r.Writes.Count -eq 0)
+    $answersDev["GET repos/$Slug/pulls/3330"].body = 'Refs #45'
+    $answersDev[(Page 45)] = @($mark, [pscustomobject]@{user=@{login='github-actions[bot]'};
+        body="Dev deployment 8303890612 runs build-1.3.165 ($script:shipped). Main task prepared for fix comment 444.`n`n_Known issue handoff, .github/workflows/close-shipped.yml_"})
+    $r = Run $devArgs $answersDev
+    Yes 'a repeated receipt does not write a second Main preparation comment' ($r.Code -eq 0 -and $r.Writes.Count -eq 0)
+    $script:boardFile = $keepBoard
+
     # ---- 10: a merge this checkout does not hold -------------------------------
     $script:boardFile = Join-Path $work 'board-9.json'
     [IO.File]::WriteAllText($script:boardFile, ([ordered]@{ read_at = '2026-10-22T13:41:52Z'; items = @((Card 9), (Card 1)) } | ConvertTo-Json -Depth 6))
@@ -422,14 +455,14 @@ $wfPath = Join-Path $Repo '.github\workflows\close-shipped.yml'
 Yes '12 .github\workflows\close-shipped.yml is there' (Test-Path -LiteralPath $wfPath)
 $wf = if (Test-Path -LiteralPath $wfPath) { [IO.File]::ReadAllText($wfPath) -replace "`r`n", "`n" } else { '' }
 $on = [regex]::Match($wf, '(?ms)^on:\n(.*?)\n\S')
-Yes '12 it starts on a Deployment status and on nothing else' ($on.Success -and ($on.Groups[1].Value.Trim() -eq 'deployment_status:'))
+Yes '12 it starts on deployment status and supports reconciling a verified Dev deployment ID' ($on.Success -and $on.Groups[1].Value -match 'deployment_status:' -and $on.Groups[1].Value -match 'workflow_dispatch:[\s\S]*dev_deployment:')
 $if = [regex]::Match($wf, '(?ms)^    if: >-\n(.*?)\n    runs-on:')
 $cond = if ($if.Success) { $if.Groups[1].Value } else { '' }
 Yes '12 only on a success of a Deployment whose payload names a Release, never GitHub''s own for the waiting job' ($cond -match "deployment_status\.state == 'success'" -and $cond -match "deployment\.payload\.release != ''" -and $cond -notmatch 'log_url')
 Yes '12 only for Main and Dev, never Site or Discord bot' ($cond -match "environment == 'Main'" -and $cond -match "environment == 'Dev'" -and $cond -notmatch 'Site|Discord')
 Yes '12 from main''s whole history, so git can say what the commit carries' ($wf -match '(?m)^\s+ref: main$' -and $wf -match '(?m)^\s+fetch-depth: 0$')
 Yes '12 with issues write for the closes and actions write for the board read' ($wf -match '(?m)^\s+issues: write$' -and $wf -match '(?m)^\s+actions: write$')
-Yes '12 Main closes what the Deployment''s commit carries' ($wf -match "-eq 'Main'\) \{\n\s+& \`$close -Commit \`$env:COMMIT -GitHubRepo \`$env:GITHUB_REPOSITORY -NoPause\n")
+Yes '12 Main closes what the Deployment''s commit carries' ($wf -match "-eq 'Main'\) \{\n\s+& \`$close -Commit \`$env:COMMIT -GitHubRepo \`$env:GITHUB_REPOSITORY -NoPause -MainDeployment \`$env:DEV_DEPLOYMENT\n")
 Yes '12 Dev writes its Dev test tasks, the Release''s tag as -Build' ($wf -match '& \$close -Commit \$env:COMMIT -GitHubRepo \$env:GITHUB_REPOSITORY -Dev -Build \$tag -NoPause')
 Yes '12 the commit is the Deployment''s own sha, and its exit is the job''s' ($wf -match 'COMMIT: \$\{\{ github\.event\.deployment\.sha \}\}' -and $wf -match 'exit \$LASTEXITCODE')
 Yes '12 docs\WORKFLOWS.md lists it' (([IO.File]::ReadAllText((Join-Path $Repo 'docs\WORKFLOWS.md'))) -match '\[close-shipped\.yml\]')
