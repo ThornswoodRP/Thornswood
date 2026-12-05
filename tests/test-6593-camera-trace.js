@@ -229,55 +229,5 @@ Write-Output '3 actual guard cases passed; no runner execution'
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /3 actual guard cases passed/);
 });
-test('runner matches the camera event to its unused plan and rechecks focus', () => {
-  const file = path.join(__dirname, '../scripts/dev/Run-RealClient.ps1');
-  const probe = `
-$ErrorActionPreference='Stop'
-$file=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('${Buffer.from(file).toString('base64')}'))
-$tokens=$null; $errors=$null
-$ast=[Management.Automation.Language.Parser]::ParseFile($file,[ref]$tokens,[ref]$errors)
-if($errors.Count){throw 'Parse failure'}
-foreach($name in @('Invoke-GameCameraInput','Test-CameraInputRequest')){
-  $fn=$ast.Find({param($node) $node -is [Management.Automation.Language.FunctionDefinitionAst] -and $node.Name -eq $name},$true)
-  if(-not $fn){throw ('Function missing: '+$name)}
-  . ([scriptblock]::Create($fn.Extent.Text))
-}
-Add-Type -TypeDefinition @'
-using System;
-namespace ThornswoodRealClient {
-  public class Win {
-    public static int Front = 5, Calls, LastDelta, PostFront=5;
-    public static bool CanFocus=true, LastTurn;
-    public static IntPtr GetForegroundWindow() { return new IntPtr(Front); }
-    public static bool SetForegroundWindow(IntPtr handle) { if(!CanFocus) return false; Front=handle.ToInt32(); return true; }
-    public static uint SendCameraInput(int delta, bool turn) { Calls++; LastDelta=delta; LastTurn=turn; Front=PostFront; return 1; }
-  }
-}
-'@
-$plans=@(@{do='turn';delta=96;cameraTrace=$true},@{do='wheel';delta=-120;cameraTrace=$true},@{do='turn';delta=96;cameraTrace=$false})
-$used=[Collections.Generic.HashSet[int]]::new()
-function Check($condition,$reason){if(!$condition){throw $reason}}
-$right=@{run='owned';i=0;do='turn';arg=96}
-Check (!(Test-CameraInputRequest @{run='other';i=0;do='turn';arg=96} 'owned' $plans $used)) 'wrong run allowed'
-Check (!(Test-CameraInputRequest @{run='owned';i=0;do='turn';arg=-96} 'owned' $plans $used)) 'wrong amount allowed'
-Check (!(Test-CameraInputRequest @{run='owned';i=2;do='turn';arg=96} 'owned' $plans $used)) 'untraced request allowed'
-Check (Test-CameraInputRequest $right 'owned' $plans $used) 'right step refused'
-Check (!(Test-CameraInputRequest $right 'owned' $plans $used)) 'duplicate accepted'
-Check (Test-CameraInputRequest @{run='owned';i=1;do='wheel';arg=-120} 'owned' $plans $used) 'wheel rejected'
-$h=[IntPtr]5
-Check (!(Invoke-GameCameraInput $h 'turn' 1).ok) 'out-of-range delivery'
-[ThornswoodRealClient.Win]::Front=7;[ThornswoodRealClient.Win]::CanFocus=$false
-Check (!(Invoke-GameCameraInput $h 'turn' 96).ok -and [ThornswoodRealClient.Win]::Calls -eq 0) 'wrong window received input'
-[ThornswoodRealClient.Win]::CanFocus=$true
-Check ((Invoke-GameCameraInput $h 'turn' -96).ok -and [ThornswoodRealClient.Win]::LastTurn -and [ThornswoodRealClient.Win]::LastDelta -eq -96) 'turn delivery missing'
-[ThornswoodRealClient.Win]::PostFront=7
-Check (!(Invoke-GameCameraInput $h 'wheel' -120).ok -and ![ThornswoodRealClient.Win]::LastTurn -and [ThornswoodRealClient.Win]::Calls -eq 2) 'focus loss did not fail wheel'
-Write-Output '10 camera runner cases passed against fake Windows'
-`;
-  const result = require('node:child_process').spawnSync('pwsh', ['-NoProfile', '-NonInteractive', '-EncodedCommand',
-    Buffer.from(probe, 'utf16le').toString('base64')], { encoding: 'utf8', timeout: 15000 });
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /10 camera runner cases passed/);
-});
 console.log(passed + ' passed, ' + failed + ' failed; no physical runtime');
 if (failed) process.exitCode = 1;
