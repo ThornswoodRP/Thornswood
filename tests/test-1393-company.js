@@ -84,7 +84,8 @@ function fn(name) {
   return b < 0 ? null : prop.slice(a + 1, b + 4);
 }
 
-const NAMES = ['payHeld', 'sealed', 'nameIs', 'postWords', 'post', 'board', 'take',
+const NAMES = ['payHeld', 'sealed', 'letterAddressee', 'letterAddressees', 'letterToPid', 'validLetterWords',
+               'submitBoard', 'boardOwnerMatches', 'boardSubmissionCut', 'postWords', 'post', 'board', 'take',
                'jobsOf', 'dropJob', 'takedown', 'unpin', 'postLetter', 'deliver', 'letterReach',
                'boardHere', 'nearestBoard', 'wallOf', 'boardPanel', 'boardsView', 'moveBoard', 'command',
                'noticeHolds', 'heldOn', 'mayWithdraw', 'withdraw',
@@ -229,6 +230,8 @@ function boot(reg, w, opts) {
     'function save() { reg.funds = JSON.parse(JSON.stringify(funds)); ' +
     'reg.notices = JSON.parse(JSON.stringify(notices)); reg.boards = JSON.parse(JSON.stringify(boards)); reg.saves = (reg.saves || 0) + 1; }',
     'function refreshPanel() { }',
+    // The line a changed owner hears (#6869), beside the letter's own pieces.
+    (/  var BOARD_OWNER_CHANGED = [^\n]*\n/.exec(prop) || [''])[0],
     // Nobody guards these boards; a guard's take down (#502) is
     // tests/test-502-guard-board.js. Nobody is a Jarl here either, and the
     // stewards given are stewards of every board here (#2551, a steward is
@@ -243,7 +246,7 @@ function boot(reg, w, opts) {
   // A post takes out of the pack through packFirst (#4901): tests/fixtures/pack-first.js.
   body.push(PACK_FIRST.pieces(prop));
   body.push('return { packTick: packTick, boards: boards, funds: function () { return funds; }, notices: function () { return notices; }, ' +
-            'command: command, boardPanel: boardPanel, boardsView: boardsView, ' +
+            'command: command, boardPanel: boardPanel, boardsView: boardsView, submitBoard: submitBoard, ' +
             'deposit: deposit, withdraw: withdraw, mayWithdraw: mayWithdraw, ' +
             'heldOn: heldOn, haulTenth: haulTenth, haulTick: function () { haulTick(); packTick(); }, saleCuts: saleCuts, inCompany: inCompany };');
   const make = new Function('reg', 'mp', 'plog', 'loadPart', 'PASSAGES', 'g', 'isSteward', 'say', 'notify', body.join('\n'));
@@ -269,6 +272,15 @@ function boot(reg, w, opts) {
     // What a word owes into a pack lands on the server's next tick (#4258).
     api.packTick();
     return answered ? said.join('\n') : null;
+  };
+  /* Write a letter on the panel (#4834): the submission with the profile id of the friend picked. */
+  api.letter = function (p, to, words, hold) {
+    const said = [];
+    const tell = function (pid, m) { (api.told[pid] = api.told[pid] || []).push(m); if (pid === p.pid) { said.push(m); } };
+    const owner = [p.pid, w.mp.getDescFromId(p.actor), w.mp.getActorRuntimeIdentity(p.actor)];
+    api.submitBoard(['letter', 'a'.repeat(32), hold || 'whiterun', owner, String(to.pid), words], p.actor, p.pid, tell);
+    api.packTick();
+    return said.join('\n');
   };
   /* /yes or /no through the chat block's real branch, as handle() hands it on. */
   api.answer = function (p, text) {
@@ -660,7 +672,8 @@ attempt('held pay', function () {
   const reg = {};
   let s = boot(reg, w);
   [ALICE, BOB, LYDIA].forEach(function (p) { w.at(p, 'whiterun', s); });
-  s.say(ALICE, '/letter Lydia Meet me at dusk.');
+  s.ctx.__thornswoodSocial.befriend(ALICE.actor, LYDIA.actor);
+  s.letter(ALICE, LYDIA, 'Meet me at dusk.');
   s.say(ALICE, '/haul 80 riften iron');
   s.say(BOB, '/take 2');
   yes('P1 a letter and a haul hold 95 on a ledger of 145', s.funds().whiterun === 145 && s.heldOn('whiterun', null) === 95);
@@ -676,7 +689,7 @@ attempt('held pay', function () {
   w.at(BOB, 'whiterun', s);
   s.say(BOB, '/take 1');
   w.move(LYDIA, w.people[BOB.actor].cell, w.people[BOB.actor].pos);
-  const delivered = s.say(BOB, '/deliver Lydia');
+  const delivered = s.say(BOB, '/deliver ' + LYDIA.actor.toString(16));
   yes('P3 and the letter is still delivered and its 15 paid', /15 gold is yours/.test(delivered) &&
       w.gold(BOB) === 25 && s.funds().whiterun === 65);
 });
