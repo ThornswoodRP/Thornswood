@@ -197,6 +197,117 @@ yes('the first category is pressed only when none is chosen, and its If skips th
 yes('of the Papyrus sliders only ChangeHeight is kept, put in BODY (4) with no priority (length 8)',
     b'ChangeHeight' in M.KEEP_HEIGHT_HEAD and M.KEEP_HEIGHT_TAIL ==
     bytes.fromhex('960c00040307010000000704000000' '4f' '96090004030818' '0708000000' '4f'))
+def run_category_update(menu):
+    """Execute the generated visibility callback with the menu's AVM1 methods."""
+    code = M.race_category_update()
+    variables = {'this': menu['itemList']}
+    stack, offset = [], 0
+
+    def model_member(obj, key):
+        if isinstance(obj, list) and key == 'length':
+            return len(obj)
+        if isinstance(obj, (list, dict)):
+            return obj[key] if isinstance(obj, list) else obj.get(key)
+        return None
+
+    def model_call(obj, name, args):
+        if name == '__get__entryList':
+            return obj['rows']
+        if name == 'push':
+            obj.append(args[0])
+        elif name == 'splice':
+            del obj[args[0]:args[0] + args[1]]
+        elif name == 'InvalidateData':
+            obj['refreshes'] += 1
+        elif name == 'onItemPress':
+            obj['selectedEntry'] = obj['rows'][args[0]]
+            menu['_typeFilter']['itemFilter'] = obj['selectedEntry']['flag']
+        else:
+            return obj[name](*args)
+
+    for _ in range(5000):
+        op = code[offset]
+        start = offset + (3 if op >= 0x80 else 1)
+        offset = start + (struct.unpack_from('<H', code, offset + 1)[0] if op >= 0x80 else 0)
+        if op == 0x96:
+            stack.append(struct.unpack_from('<i', code, start + 1)[0] if code[start] == 7
+                         else code[start + 1:offset - 1].decode('ascii'))
+        elif op in (0x99, 0x9d):
+            if op == 0x99 or stack.pop():
+                offset += struct.unpack_from('<h', code, start)[0]
+        elif op in (0x1d, 0x3c):
+            value, name = stack.pop(), stack.pop()
+            variables[name] = value
+        elif op == 0x1c:
+            stack.append(variables[stack.pop()])
+        elif op == 0x4e:
+            name, obj = stack.pop(), stack.pop()
+            stack.append(model_member(obj, name))
+        elif op == 0x4f:
+            value, name, obj = stack.pop(), stack.pop(), stack.pop()
+            obj[name] = value
+        elif op == 0x52:
+            name, obj, count = stack.pop(), stack.pop(), stack.pop()
+            stack.append(model_call(obj, name, [stack.pop() for _ in range(count)]))
+        elif op in (0x48, 0x49, 0x60, 0x61):
+            right, left = stack.pop(), stack.pop()
+            if op == 0x48:
+                stack.append(left is not None and right is not None and left < right)
+            elif op == 0x49:
+                stack.append(left is right if isinstance(left, dict) else left == right)
+            elif op == 0x60:
+                stack.append(left & right)
+            else:
+                stack.append(left | right)
+        elif op == 0x12:
+            stack.append(not stack.pop())
+        elif op == 0x50:
+            stack.append(stack.pop() + 1)
+        elif op == 0x42:
+            assert stack.pop() == 0
+            stack.append([])
+        elif op in (0x17, 0x3e):
+            stack.pop()
+            if op == 0x3e:
+                assert not stack
+                return
+        else:
+            raise AssertionError(f'unexpected action {op:#x}')
+    raise AssertionError('category callback did not finish')
+
+
+race, body, brow, hair, colors, paints = (2, 4, 64, 256, 8192, 16384)
+catalog = [{'flag': flag, 'filterFlag': 1} for flag in (race, body, brow, hair, colors, paints)]
+categories = {'rows': catalog.copy(), 'selectedEntry': catalog[2], 'refreshes': 0}
+menu = {'categoryList': categories, '_thornswoodCategories': catalog, '_typeFilter': {'itemFilter': brow}}
+menu['itemList'] = {'_thornswoodRaceMenu': menu, 'rows': []}
+
+
+def slider(flag, maximum=1, **fields):
+    return {'filterFlag': flag, 'sliderMin': 0, 'sliderMax': maximum, 'enabled': True, **fields}
+
+
+def visible_flags():
+    return [item['flag'] for item in categories['rows']]
+
+
+menu['itemList']['rows'] = [slider(body), slider(brow, 0), slider(hair, 0), slider(colors, 0, hasColor=lambda: True),
+                           slider(paints, 0, hasColor=lambda: True, GetTextureList=lambda _: [])]
+run_category_update(menu)
+yes('a fixed slider and a paint category without choices are hidden for the current character',
+    visible_flags() == [race, body, colors] and categories['selectedEntry']['flag'] == race)
+menu['_typeFilter']['itemFilter'] = body
+categories['selectedEntry'] = catalog[1]
+menu['itemList']['rows'] += [slider(brow), slider(hair, 0, extraData={'parts': 3}),
+                           slider(paints, 0, GetTextureList=lambda _: ['stripe', 'spots'])]
+run_category_update(menu)
+yes('a race or sex change restores categories and preserves the selected category that still works',
+    visible_flags() == [race, body, brow, hair, colors, paints] and categories['selectedEntry']['flag'] == body)
+previous_refreshes = categories['refreshes']
+run_category_update(menu)
+yes('the menu is not rebuilt when the category list and selection are already current',
+    categories['refreshes'] == previous_refreshes)
+
 yes('the RaceMenu menu is in the list the recipe is written from',
     any(m[0] == 'RaceMenuMenu' and m[5] is M.edit_racemenu and m[4] == 'Data\\Interface\\racesex_menu.swf'
         for m in M.MENUS))

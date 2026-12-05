@@ -519,6 +519,164 @@ def push_text(s):
     return b'\x96' + struct.pack('<H', len(s) + 2) + b'\x00' + s.encode('latin-1') + b'\x00'
 
 
+def _menu_actions(*instructions):
+    """Assemble the small AVM1 routines inserted by the RaceMenu recipe."""
+    ops = {
+        'member': 0x4e, 'set': 0x4f, 'set-var': 0x1d, 'get-var': 0x1c,
+        'local': 0x3c, 'call': 0x52, 'pop': 0x17, 'array': 0x42,
+        'not': 0x12, 'equal': 0x49, 'less': 0x48, 'and': 0x60, 'or': 0x61,
+        'inc': 0x50, 'return': 0x3e,
+    }
+    body, labels, jumps = bytearray(), {}, []
+    for instruction in instructions:
+        if isinstance(instruction, str):
+            if instruction.endswith(':'):
+                labels[instruction[:-1]] = len(body)
+            else:
+                body.append(ops[instruction])
+            continue
+        name, value = instruction
+        if name in ('jump', 'if'):
+            body += bytes((0x99 if name == 'jump' else 0x9d, 2, 0))
+            jumps.append((len(body), value))
+            body += b'\0\0'
+        elif name == 'function':
+            header = b'\0\0\0' + struct.pack('<H', len(value))
+            body += b'\x9b' + struct.pack('<H', len(header)) + header + value
+        else:
+            if name == 'reg':
+                data = bytes((4, value))
+            elif isinstance(value, int):
+                data = b'\x07' + struct.pack('<i', value)
+            else:
+                data = b'\0' + value.encode('ascii') + b'\0'
+            body += b'\x96' + struct.pack('<H', len(data)) + data
+    for at, label in jumps:
+        struct.pack_into('<h', body, at, labels[label] - (at + 2))
+    return bytes(body)
+
+
+def race_category_update():
+    """Reconcile the native category list against the selected shape's rows.
+
+    Run on the item list's existing invalidation callback. It fires after
+    native slider replacement, after paint data, and after Papyrus adds
+    Height. Look at the raw rows so search never removes a category. Keep
+    the catalog separate from the visible array so race or sex changes can
+    restore categories, and preserve the current filter when it still fits.
+    """
+    def push(value):
+        return ('push', value)
+
+    def var(name):
+        return (push(name), 'get-var')
+
+    def member(name, key):
+        return (*var(name), push(key), 'member')
+
+    def method(name, key, *stack_args):
+        return (*stack_args, push(len(stack_args)), *var(name), push(key), 'call')
+
+    return _menu_actions(
+        push('menu'), *member('this', '_thornswoodRaceMenu'), 'local',
+        push('available'), *member('menu', '_thornswoodCategories'), 'local',
+        *var('available'), 'not', ('if', 'done'),
+        push('categories'), *member('menu', 'categoryList'), 'local',
+        push('visible'), *method('categories', '__get__entryList'), 'local',
+        push('rows'), *method('this', '__get__entryList'), 'local',
+        push('currentFilter'), *member('menu', '_typeFilter'), push('itemFilter'), 'member', 'local',
+        push('shown'), *member('categories', 'selectedEntry'), 'local',
+        push('flags'), push(2), 'local',  # Keep Race/Sex navigation even while native lists load.
+        push('i'), push(0), 'local',
+        'rows:',
+        *var('i'), *member('rows', 'length'), 'less', 'not', ('if', 'collect-categories'),
+        push('row'), *var('rows'), *var('i'), 'member', 'local',
+        *member('row', 'enabled'), 'not', ('if', 'advance-row'),
+        *member('row', 'sliderMin'), *member('row', 'sliderMax'), 'less', ('if', 'add-flags'),
+        # A fixed native paint slot needs an actual texture before it offers anything.
+        *member('row', 'filterFlag'), push(16384), 'and', ('if', 'textures'),
+        push(0), *member('row', 'extraData'), push('parts'), 'member', 'less', ('if', 'add-flags'),
+        *member('row', 'hasColor'), 'not', ('if', 'textures'),
+        *method('row', 'hasColor'), ('if', 'add-flags'),
+        'textures:',
+        *member('row', 'GetTextureList'), 'not', ('if', 'advance-row'),
+        push('textures'), *var('menu'), push(1), *var('row'), push('GetTextureList'), 'call', 'local',
+        push(0), *member('textures', 'length'), 'less', 'not', ('if', 'advance-row'),
+        'add-flags:',
+        push('flags'), *var('flags'), *member('row', 'filterFlag'), 'or', 'set-var',
+        'advance-row:',
+        push('i'), *var('i'), 'inc', 'set-var', ('jump', 'rows'),
+        'collect-categories:',
+        push('next'), push(0), 'array', 'local',
+        push('i'), push(0), 'set-var',
+        'categories:',
+        *var('i'), *member('available', 'length'), 'less', 'not', ('if', 'compare'),
+        push('category'), *var('available'), *var('i'), 'member', 'local',
+        *member('category', 'filterFlag'), 'not', ('if', 'advance-category'),
+        *member('category', 'flag'), *var('flags'), 'and', 'not', ('if', 'advance-category'),
+        *var('category'), push(1), *var('next'), push('push'), 'call', 'pop',
+        'advance-category:',
+        push('i'), *var('i'), 'inc', 'set-var', ('jump', 'categories'),
+        'compare:',
+        *member('shown', 'flag'), *var('currentFilter'), 'equal', 'not', ('if', 'rebuild'),
+        *member('visible', 'length'), *member('next', 'length'), 'equal', 'not', ('if', 'rebuild'),
+        push('i'), push(0), 'set-var',
+        'compare-items:',
+        *var('i'), *member('next', 'length'), 'less', 'not', ('if', 'done'),
+        *var('next'), *var('i'), 'member', *var('visible'), *var('i'), 'member',
+        'equal', 'not', ('if', 'rebuild'),
+        push('i'), *var('i'), 'inc', 'set-var', ('jump', 'compare-items'),
+        'rebuild:',
+        *var('categories'), push('_selectedIndex'), push(-1), 'set',
+        *var('categories'), push('_curClipIndex'), push(-1), 'set',
+        *member('visible', 'length'), push(0), push(2), *var('visible'), push('splice'), 'call', 'pop',
+        push('i'), push(0), 'set-var',
+        push('selected'), push(0), 'local',
+        'copy:',
+        *var('i'), *member('next', 'length'), 'less', 'not', ('if', 'refresh'),
+        push('category'), *var('next'), *var('i'), 'member', 'set-var',
+        *var('category'), push(1), *var('visible'), push('push'), 'call', 'pop',
+        *member('category', 'flag'), *var('currentFilter'), 'equal', 'not', ('if', 'advance-copy'),
+        push('selected'), *var('i'), 'set-var',
+        'advance-copy:',
+        push('i'), *var('i'), 'inc', 'set-var', ('jump', 'copy'),
+        'refresh:',
+        *method('categories', 'InvalidateData'), 'pop',
+        *member('visible', 'length'), 'not', ('if', 'done'),
+        push(0), *var('selected'), push(2), *var('categories'), push('onItemPress'), 'call', 'pop',
+        'done:',
+        push(0), 'return',
+    )
+
+
+# onLoad: just after itemList.requestInvalidate(). Every subsequent native
+# or Papyrus change reuses this same lifecycle and callback.
+CATEGORY_CALLBACK_AT = bytes.fromhex(
+    '960d00060000000000000000040108114e960200089b5217'
+    '960d00060000000000000000040108114e9610000702000000')
+CATEGORY_CALLBACK_AFTER = 24
+
+
+def _watch_race_categories():
+    return _menu_actions(
+        ('reg', 1), ('push', 'itemList'), 'member',
+        ('push', '_thornswoodRaceMenu'), ('reg', 1), 'set',
+        ('reg', 1), ('push', 'itemList'), 'member', ('push', 'onInvalidate'),
+        ('function', race_category_update()), 'set',
+    )
+
+
+def _save_race_categories():
+    return _menu_actions(
+        ('reg', 1), ('push', '_thornswoodCategories'),
+        ('push', 0), ('push', 0), ('reg', 1), ('push', 'categoryList'), 'member',
+        ('push', '__get__entryList'), 'call', ('push', 'slice'), 'call', 'set',
+        # Categories may be delivered after the first item-list refresh.
+        ('push', 0), ('reg', 1), ('push', 'itemList'), 'member',
+        ('push', 'requestInvalidate'), 'call', 'pop',
+    )
+
+
 # racesex_menu.swf of RaceMenu SE 0.4.20 (Nexus 19080, RaceMenu.bsa), as the
 # collection installs it. Each edit below names what it finds; the constants
 # (cN) are indexes into the pool of the tag the bytes are in.
@@ -646,6 +804,8 @@ def edit_racemenu(plain):
     end = find_once(plain, CATEGORIES_END + bytes.fromhex('960d0006000000000000000004010813' '4e' '960200089b'),
                     what + ', the end of SetCategoriesList') + len(CATEGORIES_END)
     press, k = _press_first()
+    remember = _save_race_categories()
+    watch_at = find_once(plain, CATEGORY_CALLBACK_AT, what + ', initial category refresh') + CATEGORY_CALLBACK_AFTER
     at = find_once(plain, ADD_SLIDERS_AT, what + ', RSM_AddSliders') + 28
     step = at + struct.unpack_from('<h', plain, at - 2)[0]
     keep = KEEP_HEIGHT_HEAD + bytes.fromhex('9d0200') + b'\0\0' + KEEP_HEIGHT_TAIL
@@ -665,7 +825,8 @@ def edit_racemenu(plain):
     branch = b'\x9d\x02\x00'
     paint_branches = [(offset + 3, slider)
                       for offset in (PAINT_FILTER.index(branch), PAINT_FILTER.rindex(branch))]
-    edits += insert_actions(plain, [(end, press, [(k, end)]),
+    edits += insert_actions(plain, [(end, remember + press, [(len(remember) + k, end)]),
+                                    (watch_at, _watch_race_categories(), []),
                                     (at, keep, [(len(KEEP_HEIGHT_HEAD) + 3, step)]),
                                     (label, PAINT_LABEL, []),
                                     (slider, PAINT_FILTER, paint_branches)], what)
@@ -677,7 +838,7 @@ def edit_racemenu(plain):
     for code, s, b0, e in tags(edited, header_end(edited), len(edited), 'the edited ' + what):
         if code == 59:
             check_actions(edited, b0 + 2, e, 'the edited ' + what)
-    return edits, 'RACE first, Height in BODY, and one category per color or paint control'
+    return edits, 'RACE first, Height in BODY, and categories for the available controls'
 
 
 # ---------------------------------------------------------------- the config
