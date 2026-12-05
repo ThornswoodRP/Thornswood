@@ -618,7 +618,7 @@ async def watch_release_news():
     async def main_range(doc):
         from bot_main_news import main_release_range
         try:
-            history = await loop.run_in_executor(None, main_release_range, doc, _github_get, KNOWN_REPO)
+            history = await loop.run_in_executor(None, main_release_range, doc)
         except Exception as e:
             if 'main-range' not in said_once:
                 log('news: Main update %s awaits its release history (%s)'
