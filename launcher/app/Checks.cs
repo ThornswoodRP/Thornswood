@@ -139,12 +139,13 @@ namespace Thornswood
         ///
         /// The honest source is Vortex's own state.v2, where it records the
         /// slug and the revision NUMBER against the collection's mod. That is
-        /// independent of the folder name, so it answers for both eras. The
-        /// old folder-name parse stays as a fallback. The same rule as
+        /// independent of the folder name, so it answers for both eras. Use
+        /// the old folder name only when there is no database. The same rule as
         /// Get-CollectionRevision in scripts\mods\LoadOrder.ps1.
         /// </summary>
         public static int CollectionRevision(Config cfg)
         {
+            CollectionStateLocked = false;
             try
             {
                 // Once the modlist installs into Mod Organizer 2 the revision
@@ -155,16 +156,18 @@ namespace Thornswood
                 // held to is Dev's own, so it is given in Dev's numbering.
                 if (OwnGame.FromMods)
                 {
-                    CollectionStateLocked = false;
                     int mods = OwnGame.ModsRevision();
                     int offset = Updater.ServerRecordRevision > 0 && Updater.ServerCollectionRevision > 0 ? Updater.ServerRecordRevision - Updater.ServerCollectionRevision : 0;
                     return mods > 0 ? mods - offset : mods;
                 }
                 string slug = CollectionSlug(cfg);
-                if (slug.Length == 0) { CollectionStateLocked = false; return 0; }
-                int fromState = CollectionRevisionFromState(slug);
-                if (fromState > 0) return fromState;
-                return CollectionRevisionFromFolder(slug);
+                if (slug.Length == 0) return 0;
+                // Only a missing CURRENT makes this a legacy install. An
+                // unreadable database must leave the revision unconfirmed.
+                try { File.GetAttributes(Path.Combine(VortexStateDir(), "CURRENT")); }
+                catch (FileNotFoundException) { return CollectionRevisionFromFolder(slug); }
+                catch (DirectoryNotFoundException) { return CollectionRevisionFromFolder(slug); }
+                return CollectionRevisionFromState(slug);
             }
             catch (Exception ex) { CollectionReadFailed("Checks.CollectionRevision", ex); return 0; }
         }
@@ -220,9 +223,7 @@ namespace Thornswood
         {
             try {
                 if (string.IsNullOrEmpty(slug)) { CollectionStateLocked = false; return 0; }
-                string dir = !string.IsNullOrEmpty(VortexStateDirForTest)
-                    ? VortexStateDirForTest
-                    : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Vortex\\state.v2");
+                string dir = VortexStateDir();
                 bool open;
                 int revision = VortexProfileState.CollectionRevision(dir, slug, out open);
                 CollectionStateLocked = open;
@@ -238,7 +239,7 @@ namespace Thornswood
         /// <summary>
         /// The legacy fallback: the revision out of the old folder name, or 0.
         /// Kept for a machine that still has collection_&lt;slug&gt;_&lt;rev&gt;_&lt;when&gt;
-        /// folders and no readable state. Current Vortex does not write these
+        /// folders and no database. Current Vortex does not write these
         /// any more; see CollectionRevision above.
         /// </summary>
         public static int CollectionRevisionFromFolder(string slug)
@@ -246,9 +247,7 @@ namespace Thornswood
             try
             {
                 if (string.IsNullOrEmpty(slug)) return 0;
-                string dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "Vortex\\skyrimse\\mods");
+                string dir = Path.Combine(Path.GetDirectoryName(VortexStateDir()), "skyrimse", "mods");
                 if (!Directory.Exists(dir)) return 0;
 
                 int best = 0;
@@ -451,9 +450,10 @@ namespace Thornswood
 
         static string VortexStateDir()
         {
+            if (!string.IsNullOrEmpty(VortexStateDirForTest)) return VortexStateDirForTest;
             return Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                "Vortex\\state.v2");
+                "Vortex", "state.v2");
         }
 
         /// <summary>
