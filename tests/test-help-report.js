@@ -113,8 +113,9 @@ const fakeMp = {
 const g = {};
 function loadBlock() {
   if (!block) return null;
+  const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
   const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'withinResourceReach',
-    block + '\nreturn globalThis.__thornswoodAskStaff;');
+    characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;');
   return run(fakeMp, require, g, { log() { } }, URL, Buffer, () => shrineInReach);
 }
 const ask = loadBlock();
@@ -259,14 +260,14 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
           r.toProfile.to(12).length === 0 && r.toProfile.to(13).length === 1);
 
       // Same person again inside the hour.
-      r = handleLine('/report Brynjolf took my shield too', 11, 0xff000011);
-      yes('the same report about the same person inside an hour is refused',
+      r = handleLine('/report #12 took my shield too', 11, 0xff000011);
+      yes('a name and the same character number share the report cooldown',
           r.toProfile.said.length === 1 && /You reported them/.test(r.toProfile.said[0].text));
 
       // Asked wrong, and about yourself.
       r = handleLine('/report', 11, 0xff000011);
       yes('/report on its own says how to use it',
-          r.toProfile.said.length === 1 && /\/report Lydia shoved me/.test(r.toProfile.said[0].text));
+          r.toProfile.said.length === 1 && /\/report #123456789 shoved me/.test(r.toProfile.said[0].text));
       r = handleLine('/report Lydia Stormblade', 11, 0xff000011);
       yes('/report with a name and no reason asks for the reason',
           r.toProfile.said.length === 1 && /Say what Lydia Stormblade did/.test(r.toProfile.said[0].text));

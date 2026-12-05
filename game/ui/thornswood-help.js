@@ -164,8 +164,8 @@
     } },
     { id: 'help', title: 'Getting help', text: function (k) {
       return [
-        '/helpme and what is wrong reaches staff from here, stuck or otherwise. /report, ' +
-          'the person\'s name and what they did, reports somebody to staff and nobody else.',
+        '/helpme and what is wrong reaches staff. To report someone privately to staff, ' +
+          'type /report, the # number below their name or their full name, and what happened.',
         '/stuck, when you are wedged in the world, takes you back a few steps or to the ' +
           'nearest temple: once every 5 minutes, a 15 second wait in a fight, and every use ' +
           'is logged for staff. It does not move anybody out of a jail while a guard has a cell ' +
