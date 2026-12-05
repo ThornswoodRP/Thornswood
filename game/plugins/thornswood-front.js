@@ -7568,6 +7568,12 @@
     delete characterNumberTags[hex];
   }
 
+  function clearCharacterNumberTags() {
+    for (const hex of Object.keys(characterNumberTags)) {
+      removeCharacterNumberTag(hex);
+    }
+  }
+
   function drawCharacterNumberTag(hex, textId, profileId) {
     let tag = characterNumberTags[hex];
     if (tag && (tag.parent !== textId || tag.profileId !== profileId)) {
@@ -7631,7 +7637,11 @@
     a small table and no calls at all.
   */
   sp.on('update', guard('name tags', () => {
-    const tags = nameTags() || {};
+    const tags = nameTags();
+    if (!tags) {
+      clearCharacterNumberTags();
+      return;
+    }
     const near = nearList() || {};
     let hideAll = false;
     try { hideAll = !!globalThis.thornswoodHideAllNames; } catch (e) { hideAll = false; }
