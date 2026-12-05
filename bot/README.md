@@ -390,14 +390,21 @@ board themselves, from two places, and each one becomes an issue in
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
 hub's Sessions page at that session (`/sessions?find=<session>`). The
-repository is public, so no Discord id goes in the issue, not even in a link
-(#7820): the issue names the character and profile, and the bot's post for
-the report in the staff channel links the account's sessions by Discord id,
-which is where a report from Discord, or one with no open session, sends
-staff. What the tester typed goes into the
+repository is public, so nothing that says who sent a report or where they
+stood goes in the issue: no Discord id, not even in a link (#7820), and no
+name, profile, cell or position (#5505). A problem from the game names its
+row in the site's inbox by id (`report i...`), which the Inbox on the hub
+shows beside the character and place, and which goes at 365 days with the
+other reports. A problem from Discord has no row there; the bot's post for
+it in the staff channel names the sender beside the issue's number. Either
+way that post links the account's sessions by Discord id, which is where a
+report from Discord, or one with no open session, sends staff. What the
+tester typed goes into the
 issue inside a `<pre>` block, so nothing in it can mention anybody or turn
 into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
-`tests\test-3155-report-problem.js` the game's and the site's.
+`tests\test-3155-report-problem.js` the game's and the site's, and
+`bot\tests\test-5505-report-issue-private.py` that nothing of who or where
+reaches the issue.
 
 **The one-time setup.** Moving a server from the old shape is the only channel
 change the bot makes, Patrick's explicit exception for these three changes. It
