@@ -238,6 +238,11 @@ try {
     $desc = "built $($key.Substring(0, 12)) from $($builtC.Substring(0, 7))"
     $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $afterOk
     Yes 'a Content build''s success releases the merge the box built, named whole by its draft, when main moved on during the build (#7050)' ($r.Commit -eq $builtC -and $r.Why -match 'main moved on')
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $afterOk -HeadContentKey $key
+    Yes 'a newer merge with the same content inputs supplies the code and tests for release' ($r.Commit -eq $head)
+    $otherKey = $key.Substring(0, 12) + ('f' * 52)
+    $r = Resolve-ContentBuiltCommit -Event (CEv $desc) -Head $head -Releases @($cDraft) -After $afterOk -HeadContentKey $otherKey
+    Yes 'an equal short key never substitutes for matching content inputs' ($r.Commit -eq $builtC)
     $r = Resolve-ContentBuiltCommit -Event (CEv $desc ([pscustomobject]@{ content = $key; server = 'dev'; commit = $asked } | ConvertTo-Json -Compress)) -Head $head -Releases @($cDraft) -After $afterOk
     Yes '  and so it does when GitHub hands the payload over as a string' ($r.Commit -eq $builtC)
     $r = Resolve-ContentBuiltCommit -Event (CEv "built $($key.Substring(0, 12)) from 3333333") -Head $head -Releases @([pscustomobject]@{ tag_name = "content-dev-$key"; draft = $true; target_commitish = $head }) -After $afterOk
