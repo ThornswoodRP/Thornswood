@@ -2938,19 +2938,15 @@ const SWING_STOP = 'IdleChairExitStart';
 /** The graph's unconditional reset. See the note on SWING_PROPERTY. */
 const SWING_FREE = 'IdleForceDefaultState';
 
-/* The longest a drawn weapon is waited on before the swing starts anyway
-   (#2245, #4549). The swing waits for the sheathe itself, frame by frame,
-   not for a time: Skyrim's own sheathe takes about two thirds of a second,
-   and one that is still going when the idle is asked for gets the idle
-   refused. */
+/* These are upper bounds on separate graph transitions. Each transition
+   advances as soon as the client reports it has finished (#2245, #4549). */
 const SWING_SHEATHE_MOST_MS = 3000;
+const SWING_UNEQUIP_MOST_MS = 3000;
 
 /*
   Run on the person's own machine EVERY FRAME for as long as SWING_PROPERTY
-  holds a value. Not on change: see the note on the property, which is where
-  the reading of the client that settled that is written down. Everything
-  below the state guard runs once per swing because of the guard, and for no
-  other reason.
+  holds a value. The state guard lets a start settle across several frames
+  and sends each animation once.
 
   Written as one string for the same reason lockScript is: the script cannot be
   changed once the property is made, so a change here needs a server restart,
@@ -2982,9 +2978,9 @@ function swingScript() {
     */
     '    var st = ctx.state;',
     '    if (!st) { return; }',
-    // A start still waiting for its sheathe is looked at every frame (below).
+    // The pending start may be waiting for sheathe or unequip.
     '    var fresh = st.thornswoodSwingAt !== v.at;',
-    '    if (!fresh && st.thornswoodSwingSheathing !== v.at) { return; }',
+    '    if (!fresh && st.thornswoodSwingPendingAt !== v.at) { return; }',
     '    st.thornswoodSwingAt = v.at;',
     '    var sp = ctx.sp;',
     '    var formOf = ' + clientFormOfDesc() + ';',
@@ -3002,6 +2998,7 @@ function swingScript() {
       unequip, so a pick that lived only in the pack stays unequipped.
     */
     '    if (v.end) {',
+    '      st.thornswoodSwingPendingAt = 0;',
     '      try { sp.Debug.sendAnimationEvent(pc, v.stop); } catch (e) { }',
     '      try { if (v.free) { sp.Debug.sendAnimationEvent(pc, v.free); } } catch (e) { }',
     '      var restore = (v.tool && st.thornswoodSwingHadTool === v.tool) ? v.tool : "";',
@@ -3048,23 +3045,45 @@ function swingScript() {
       down (see #4549 below), and only if no newer message (an end, or
       another start) has arrived meanwhile.
     */
-    '    var go = function () {',
-    '      if (st.thornswoodSwingAt !== v.at) { return; }',
-    '      try {',
-    '    if (v.tool) {',
-    '      try {',
-    '        var it = sp.Form.from(formOf(sp, v.tool));',
-    '        if (it) {',
-    '          var had = false;',
-    '          try {',
-    '            var ac = sp.Actor.from(pc);',
-    '            if (ac) { had = !!ac.isEquipped(it); }',
-    '          } catch (e2) { had = false; }',
-    '          st.thornswoodSwingHadTool = had ? v.tool : "";',
-    '          if (had) { pc.unequipItem(it, false, true); }',
+    '    var ad = null, it = null;',
+    '    try { ad = sp.Actor.from(pc); } catch (e) { /* The cast may be unavailable before the actor finishes loading. */ }',
+    '    try { if (v.tool) { it = sp.Form.from(formOf(sp, v.tool)); } } catch (e) { }',
+    '    var equipped = false;',
+    '    try { equipped = !!(it && ad && ad.isEquipped(it)); } catch (e) { }',
+    '    if (st.thornswoodSwingUnequippingAt === v.at) {',
+    // A sheathed actor's inventory can lose the pick before the graph finishes.
+    // Signed Dev showed IsUnequipping still set half a second after removal.
+    '      var unequipping = false;',
+    '      try { unequipping = pc.getAnimationVariableBool("IsUnequipping"); } catch (e) { /* A missing graph read falls back to the equipped check. */ }',
+    '      if (equipped || unequipping) {',
+    '        if (Date.now() - st.thornswoodSwingUnequipSince >= ' + SWING_UNEQUIP_MOST_MS + ') {',
+    '          st.thornswoodSwingPendingAt = 0;',
     '        }',
-    '      } catch (e) { }',
+    '        return;',
+    '      }',
+    '    } else {',
+    '      var drawn = false;',
+    '      try {',
+    '        drawn = !!(ad && ad.isWeaponDrawn());',
+    '        if (drawn && fresh) { ad.sheatheWeapon(); }',
+    '      } catch (e) { drawn = false; }',
+    '      if (drawn && fresh) {',
+    '        st.thornswoodSwingPendingAt = v.at;',
+    '        st.thornswoodSwingSheatheSince = Date.now();',
+    '        return;',
+    '      }',
+    '      if (drawn && Date.now() - st.thornswoodSwingSheatheSince < ' + SWING_SHEATHE_MOST_MS + ') { return; }',
+    '      st.thornswoodSwingHadTool = equipped ? v.tool : "";',
+    '      if (equipped) {',
+    '        pc.unequipItem(it, false, true);',
+    '        st.thornswoodSwingPendingAt = v.at;',
+    '        st.thornswoodSwingUnequippingAt = v.at;',
+    '        st.thornswoodSwingUnequipSince = Date.now();',
+    // Always sample on a later update. The call can enqueue the graph change.
+    '        return;',
+    '      }',
     '    }',
+    '    st.thornswoodSwingPendingAt = 0;',
     '    sp.Debug.sendAnimationEvent(pc, v.anim);',
     /*
       A HELD SWING DOES NOT LET GO BY ITSELF. It is one strike of a spell that
@@ -3085,30 +3104,6 @@ function swingScript() {
 
     '      } catch (e) { }',
     '    });',
-    '      } catch (e) { }',
-    '    };',
-    '    var drawn = false;',
-    '    try {',
-    '      var ad = sp.Actor.from(pc);',
-    '      drawn = !!(ad && ad.isWeaponDrawn());',
-    '      if (drawn && fresh) { ad.sheatheWeapon(); }',
-    '    } catch (e) { drawn = false; }',
-    /*
-      #4549: THE SWING WAITS FOR THE SHEATHE, IN THE FRAME, NOT FOR A TIME.
-      Until 29 Nov the rest of a drawn start ran in Utility.wait(1).then(go),
-      outside the frame this script is called in. Patrick's drawn mine on
-      Dev that day never got there: no unequip reached the server and no
-      IdlePickaxeEnter was sent in the 2.3 s before he pressed again, while
-      his sheathed and unequipped mines either side of it played. And a
-      weapon still out at one second had the idle refused (23 Nov). Now a
-      drawn start is marked waiting and looked at on every frame this script
-      runs, and goes in that frame the first time the weapon is down, or
-      after SWING_SHEATHE_MOST_MS.
-    */
-    '    if (drawn && fresh) { st.thornswoodSwingSheathing = v.at; st.thornswoodSwingSheatheSince = Date.now(); return; }',
-    '    if (drawn && Date.now() - (st.thornswoodSwingSheatheSince || 0) < ' + SWING_SHEATHE_MOST_MS + ') { return; }',
-    '    st.thornswoodSwingSheathing = 0;',
-    '    go();',
     '  } catch (e) { }',
     '})();'
   ].join('\n');
