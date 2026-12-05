@@ -579,12 +579,14 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
     fs.renameSync(FILE + '.tmp', FILE);
   }
 
+  function serializeRegister(next) {
+    return packText(mp, BOOK.saveRegister(next), 'out', FILE, ['base']);
+  }
+
   function commit(next) {
     if (unreadable || !state) { return false; }
     try {
-      // Its pieces and prices kept by plugin (#6245, packText).
-      var text = packText(mp, BOOK.saveRegister(next), 'out', FILE, ['base']);
-      writeRegister(text);
+      writeRegister(serializeRegister(next));
     } catch (e) {
       slog('could not write', FILE + ':', (e && e.message) || e);
       return false;
@@ -981,7 +983,7 @@ var MARKET_STALL_TABLE = table('MARKET_STALL_TABLE');
   function keepBook(next) {
     if (unreadable || !state) { return false; }
     try {
-      var text = BOOK.saveRegister(next);
+      var text = serializeRegister(next);
       fs.mkdirSync(path.dirname(FILE), { recursive: true });
       mp.writeFileWhole(FILE, text);
     } catch (e) {
