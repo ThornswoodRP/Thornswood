@@ -470,6 +470,12 @@ namespace Thornswood
             if (SendOutcome == "cancel") return Task.FromCanceled(new CancellationToken(true));
             if (SendOutcome == "pending") return new TaskCompletionSource<bool>().Task;
             if (State != WebSocketState.Open) throw new WebSocketException("not open");
+            if (messageType == WebSocketMessageType.Binary)
+            {
+                // A microphone packet going up through the service (#7887).
+                Driver.Emit(w => { w.WriteString("ev", "sent-audio"); w.WriteNumber("n", n); w.WriteNumber("bytes", buffer.Count); });
+                return Task.CompletedTask;
+            }
             string text = Encoding.UTF8.GetString(buffer.Array, buffer.Offset, buffer.Count);
             Driver.Emit(w => { w.WriteString("ev", "sent"); w.WriteNumber("n", n); w.WritePropertyName("msg"); w.WriteRawValue(text); });
             return Task.CompletedTask;
