@@ -47708,11 +47708,18 @@ function thornswoodBooks(env) {
     return { book: null, rest: '', why: 'Which book? Name it.' };
   }
 
-  function memberByName(book, who) {
+  function memberByName(book, who, staff) {
     var low = String(who || '').trim().toLowerCase();
     if (!low) { return { member: null, why: 'Who?' }; }
     var exact = [], part = [];
     var rows = book.members || [];
+    var number = staff ? characterNumberFromToken(low) : null;
+    if (number !== null) {
+      if (!number) { return { member: null, why: 'Use a character number like #123456789.' }; }
+      var members = rows.filter(function (row) { return Number(row.pid) === number; });
+      return members.length === 1 ? { member: members[0], why: '' }
+        : { member: null, why: 'No single member of the book is character #' + number + '.' };
+    }
     for (var i = 0; i < rows.length; i++) {
       var n = String(rows[i].name || '').toLowerCase();
       if (n === low) { exact.push(rows[i]); }
@@ -47935,11 +47942,12 @@ function thornswoodBooks(env) {
   function editMember(book, pid, rest) {
     var bits = pipes(rest);
     var verb = String(bits[0] || '').toLowerCase();
+    var staff = rolesOf(pid).staff;
     if (verb === 'remove') {
-      if (!hasPerm(book, pid, 'Invite') && !rolesOf(pid).staff) {
+      if (!hasPerm(book, pid, 'Invite') && !staff) {
         return 'You cannot remove someone from that book.';
       }
-      var who = memberByName(book, bits.slice(1).join(' '));
+      var who = memberByName(book, bits.slice(1).join(' '), staff);
       if (!who.member) { return who.why; }
       if (Number(who.member.pid) === Number(book.owner)) {
         return 'The owner stays until the book is disbanded or handed on.';
@@ -47955,7 +47963,7 @@ function thornswoodBooks(env) {
     }
     if (verb === 'role') {
       if (!hasPerm(book, pid, 'Roles')) { return 'You cannot set roles in that book.'; }
-      var person = memberByName(book, bits[1] || '');
+      var person = memberByName(book, bits[1] || '', staff);
       if (!person.member) { return person.why; }
       if (Number(person.member.pid) === Number(book.owner)) {
         return 'The owner is not put on a role.';
@@ -47975,7 +47983,7 @@ function thornswoodBooks(env) {
     if (book.leader) {
       return 'This book moves with the ' + book.leader + ' role in Discord, not by hand.';
     }
-    var who = memberByName(book, pipes(rest).join(' '));
+    var who = memberByName(book, pipes(rest).join(' '), true);
     if (!who.member) { return who.why; }
     if (Number(who.member.pid) === Number(book.owner)) { return 'They already own it.'; }
     book.owner = Number(who.member.pid);
@@ -68829,6 +68837,19 @@ module.exports = {
     return 0;
   }
 
+  function findCharacterNumber(pid) {
+    if (!pid) { return { actorId: 0, pid: 0, why: 'Use a character number like #123456789.' }; }
+    var actors = Array.from(new Set(online().filter(function (actor) { return profileOf(actor) === pid; })));
+    if (actors.length === 1) { return { actorId: actors[0], pid: pid, name: nameOf(actors[0]), why: '' }; }
+    if (actors.length > 1) { return { actorId: 0, pid: 0, why: 'The server cannot identify one character for #' + pid + '.' }; }
+    var known = false;
+    try { known = typeof g.__thornswoodAccountOf === 'function' && !!g.__thornswoodAccountOf(pid); }
+    catch (e) { log('staff: offline character lookup failed: ' + e); }
+    return known
+      ? { actorId: 0, pid: pid, name: 'character #' + pid, why: 'Character #' + pid + ' is not in the world.' }
+      : { actorId: 0, pid: 0, why: 'No character found for #' + pid + '.' };
+  }
+
   /*
     Somebody, by what the moderator typed. A profile number first, because it
     is exact and works for somebody who has left (for /unsilence); then the
@@ -68838,6 +68859,8 @@ module.exports = {
   function find(want) {
     want = String(want || '').trim();
     if (!want) { return { actorId: 0, pid: 0, why: 'Who?' }; }
+    var number = characterNumberFromToken(want);
+    if (number !== null) { return findCharacterNumber(number); }
     if (/^\d{3,}$/.test(want)) {
       var n = Number(want);
       var a = actorFor(n);
@@ -68858,6 +68881,12 @@ module.exports = {
   /* The longest run of words from the front that names exactly one person,
      so "Bjorn Iron-Hand spamming" finds Bjorn Iron-Hand and leaves "spamming". */
   function takePerson(words) {
+    var number = characterNumberFromToken(words[0]);
+    if (number !== null) {
+      var exact = findCharacterNumber(number);
+      exact.rest = words.slice(1);
+      return exact;
+    }
     var first = null;
     for (var n = words.length; n >= 1; n--) {
       var r = find(words.slice(0, n).join(' '));
@@ -69133,7 +69162,13 @@ module.exports = {
   function aimed(word, words) {
     if (word === '/give' || word === '/spawnat') {
       var p = takePerson(words);
-      if (!p.actorId || !p.rest.length) { return word === '/spawnat' ? { kind: 'spawn', them: p, want: '' } : null; }
+      if (!p.actorId || !p.rest.length) {
+        if (word === '/spawnat') { return { kind: 'spawn', them: p, want: '' }; }
+        if (characterNumberFromToken(words[0]) !== null) {
+          return { kind: 'give', them: p, why: p.why || 'Give what? /give #123456789 iron ore.' };
+        }
+        return null;
+      }
       var k = word === '/spawnat' ? keepOff(p.rest) : { words: p.rest, keep: false };
       var c = countOff(k.words);
       return { kind: word === '/give' ? 'give' : 'spawn', them: p, want: lower(c.words), count: c.count, keep: k.keep };
@@ -69145,21 +69180,39 @@ module.exports = {
       words = kEnd.words;
       var at = -1;
       for (var i = words.length - 2; i >= 1; i--) {
-        if (String(words[i]).toLowerCase() === 'on') { at = i; break; }
+        if (String(words[i]).toLowerCase() !== 'on') { continue; }
+        if (at < 0) { at = i; }
+        if (characterNumberFromToken(words[i + 1]) !== null) { at = i; break; }
       }
       if (at < 0) { return null; }
       var who = takePerson(words.slice(at + 1));
-      if (!who.actorId) { return null; }
+      var explicit = characterNumberFromToken(words[at + 1]) !== null;
+      if (!who.actorId) { return explicit ? { kind: 'spawn', them: who } : null; }
       var kLeft = keepOff(words.slice(0, at));
       var left = countOff(kLeft.words);
       var n = left.count;
       if (who.rest.length === 1 && /^\d+$/.test(who.rest[0])) { n = Number(who.rest[0]); }
-      else if (who.rest.length) { return null; }
+      else if (who.rest.length) {
+        return explicit ? { kind: 'spawn', them: who, why: 'Use /spawn troll 3 on #123456789.' } : null;
+      }
       return { kind: 'spawn', them: who, want: lower(left.words), count: n, keep: kEnd.keep || kLeft.keep };
     }
     if (word === '/tp') {
+      var numberAt = words.findIndex(function (token) { return characterNumberFromToken(token) !== null; });
+      if (numberAt > 0) {
+        var source = takePerson(words.slice(0, numberAt));
+        if (!source.actorId || source.rest.length) {
+          return { kind: 'tp', them: source, why: source.why || 'Give the character to move, followed by the destination.' };
+        }
+        return { kind: 'tp', them: source, to: words.slice(numberAt) };
+      }
       var t = takePerson(words);
-      if (!t.actorId || !t.rest.length) { return null; }
+      if (!t.actorId || !t.rest.length) {
+        if (numberAt === 0) {
+          return { kind: 'tp', them: t, why: t.why || 'Use /tp #123456789 <place or character>, or /goto #123456789.' };
+        }
+        return null;
+      }
       return { kind: 'tp', them: t, to: t.rest };
     }
     return null;
@@ -69175,6 +69228,7 @@ module.exports = {
 
   function doAimed(a, pid, actorId, me, look) {
     var them = a.them;
+    if (a.why) { tell(pid, a.why); return true; }
     if (!them.actorId) { tell(pid, them.why); return true; }
     if (a.kind === 'tp' && them.pid === pid && state.frozen[pid]) {
       tell(pid, 'Staff have you frozen in place, so you cannot teleport yourself. Ask another staff member to move or release you.');
@@ -69228,6 +69282,9 @@ module.exports = {
     if (dp.actorId && !dp.rest.length) {
       dest = placeOf(dp.actorId);
       destName = dp.name;
+    } else if (characterNumberFromToken(a.to[0]) !== null) {
+      tell(pid, dp.why || 'Use a single character number for the destination.');
+      return true;
     } else {
       var fp = look.findPlace(lower(a.to));
       if (!fp.where) { tell(pid, fp.why); return true; }
@@ -69587,7 +69644,12 @@ module.exports = {
     }
     var row = { byProfileId: pid, byName: me };
     var why = '';
-    if (/^\d{3,}$/.test(words[0])) {
+    var exact = characterNumberFromToken(words[0]);
+    if (exact !== null) {
+      if (!exact) { tell(pid, 'Use a character number like #123456789.'); return true; }
+      row.characterProfileId = exact;
+      why = words.slice(1).join(' ').trim();
+    } else if (/^\d{3,}$/.test(words[0])) {
       row.profileId = Number(words[0]);
       why = words.slice(1).join(' ').trim();
     } else {
@@ -69649,7 +69711,16 @@ module.exports = {
 
     // /give, /spawn and /tp at a person are staff's; anything else is left.
     if (isAimed) {
-      if (!staff || !look) { return false; }
+      if (!staff || !look) {
+        var explicit = words.some(function (token, i) {
+          return characterNumberFromToken(token) !== null &&
+            (word === '/tp' || (word === '/give' && i === 0) ||
+             (word === '/spawn' && i > 1 && String(words[i - 1]).toLowerCase() === 'on'));
+        });
+        if (!explicit) { return false; }
+        tell(pid, staff ? 'The server cannot run this targeted command right now.' : REFUSED);
+        return true;
+      }
       var am = aimed(word, words);
       if (!am) { return false; }
       var whyA = unproven(cmd, pid);
@@ -69663,10 +69734,15 @@ module.exports = {
     }
 
     // /goto a place is the playtester teleport in handle(); only a person is ours.
+    var gotoPerson;
     if (word === '/goto') {
-      if (!staff || !words.length) { return false; }
-      var gp = takePerson(words);
-      if (!gp.actorId || gp.rest.length) { return false; }
+      if (characterNumberFromToken(words[0]) !== null) {
+        if (staff) { gotoPerson = takePerson(words); }
+      } else {
+        if (!staff || !words.length) { return false; }
+        gotoPerson = takePerson(words);
+        if (!gotoPerson.actorId || gotoPerson.rest.length) { return false; }
+      }
     }
 
     if (!staff) {
@@ -69732,7 +69808,7 @@ module.exports = {
       return craft.command(words, pid, actorId, me, look);
     }
     if (!words.length) {
-      tell(pid, word + ' who? ' + word + ' <name, or the start of it, or a profile number>.');
+      tell(pid, word + ' who? ' + word + ' <name or #character number>.');
       return true;
     }
     if (word === '/spawnat') {
@@ -69783,7 +69859,11 @@ module.exports = {
         word === '/banaccount' || word === '/unbanaccount' || word === '/pk') {
       return banOrNote(word, words, pid, me, takePerson(words));
     }
-    var them = takePerson(words);
+    var them = gotoPerson || takePerson(words);
+    if (gotoPerson && gotoPerson.actorId && gotoPerson.rest.length) {
+      tell(pid, 'Use a single character number for the destination.');
+      return true;
+    }
     var reason = (them.rest || []).join(' ').trim();
 
     // Never lifted by the person it is on (#4932): a silenced person's slash

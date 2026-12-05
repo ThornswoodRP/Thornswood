@@ -134,6 +134,8 @@ type them, so there is nothing to turn.
 These stay commands. How to run each one, with examples:
 [Staff commands](../guide/staff-commands.md) in the Developer Guide.
 
+Use the displayed `#123456789` anywhere these staff commands accept a character name. It selects that exact character under the command's existing permission and online or offline rules.
+
 | Command | Who | What it does | Read at | Where staff are told |
 | --- | --- | --- | --- | --- |
 | `/tp <place>`, `/goto <place>`, `/tp` | Testers and dev: staff, the written playtester and dev lists, and the admins. The Playtester role on Discord alone no longer gives it (29 Nov 2026 wipe) | Moves you to a town, a carriage or ferry stop, or a named place; `/tp` alone lists the places | `gamemode.js:word === '/tp'`, `isPlaytester` | The reply to `/help` and to a word nobody has adds a line for them, and for nobody else (`helpLine`) |
