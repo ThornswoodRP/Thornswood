@@ -438,13 +438,44 @@
   /*
     Draws in relay mode too: a staff silence or its end arrives here, and the
     indicator has to show it whoever holds the microphone.
+
+    Push to talk takes the microphone off each connection's sender, not only
+    off the track (#4638). A track switched off with enabled = false is still
+    encoded: Chrome sends a frame of silence every 20 ms on every connection,
+    measured with getStats at 3,000 bytes a second against 3,863 talking, 50
+    packets a second either way. With the sender's track replaced by null the
+    same connection sends 0, and putting the track back sends again at once,
+    with no new negotiation.
   */
   function applyMic() {
     if (mic && !inRelay()) {
       var live = voiceOut();
       mic.getAudioTracks().forEach(function (t) { t.enabled = live; });
+      conns.forEach(function (rec) { sendMic(rec, live); });
     }
     draw();
+  }
+
+  /* The track goes on as the connection is made, so it is negotiated as a
+     sending one, and comes straight off again unless the microphone is live. */
+  function carryMic(rec, track) {
+    rec.sender = rec.pc.addTrack(track, mic);
+    rec.micSent = track;
+    sendMic(rec, voiceOut());
+  }
+
+  /* One connection's sender carries the microphone only while it is live.
+     Asked again on every position tick, so it only acts on a change. */
+  function sendMic(rec, live) {
+    var s = rec.sender;
+    if (!s || !mic) return;
+    var want = live ? (mic.getAudioTracks()[0] || null) : null;
+    if (rec.micSent === want) return;
+    rec.micSent = want;
+    s.replaceTrack(want).catch(function (e) {
+      report('mic', 'could not ' + (want ? 'open' : 'close') + ' the microphone to ' +
+                    (rec.name || 'somebody') + ': ' + (e && e.message ? e.message : e));
+    });
   }
 
   function hear(rec, on) {
@@ -614,7 +645,7 @@
       applyMic();
       connect();
       conns.forEach(function (rec) {
-        try { mic.getAudioTracks().forEach(function (tr) { rec.pc.addTrack(tr, mic); }); }
+        try { mic.getAudioTracks().forEach(function (tr) { carryMic(rec, tr); }); }
         catch (e) { }
       });
       draw();
@@ -991,7 +1022,7 @@
     conns.set(id, rec);
 
     if (mic) {
-      mic.getAudioTracks().forEach(function (track) { pc.addTrack(track, mic); });
+      mic.getAudioTracks().forEach(function (track) { carryMic(rec, track); });
     } else {
       // No microphone yet, or none at all. Ask for a one way connection rather
       // than none, so the rest of the room is still audible.
