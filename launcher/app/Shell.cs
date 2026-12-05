@@ -71,12 +71,18 @@ namespace Thornswood
         */
         static bool updatePending = true;
         static bool updateAnswered;
-        static DateTime playStartedAt;
-        // When the last session's game closed, for PlayPressedBy (#2215).
-        static DateTime gameClosedAt;
+        // When this session's game started: on the monotonic clock (a
+        // Stopwatch timestamp) for how long it ran, and as a UTC instant for
+        // the crash log written since (#4954). Local time jumps an hour when
+        // the clocks change, so a span timed on it was an hour off.
+        static long playStartedAt;
+        static DateTime playStartedUtc;
+        // When the last session's game closed, for PlayPressedBy (#2215);
+        // a Stopwatch timestamp, 0 before any has.
+        static long gameClosedAt;
         // The last key that went down on this window, for PlayPressedBy.
         static Key lastKeyDown = Key.None;
-        static DateTime lastKeyDownAt;
+        static long lastKeyDownAt;
         static KeyModifiers lastKeyModifiers = KeyModifiers.None;
         // What was used last on this window: "mouse", "keyboard", "pen" or
         // "touch", or null while nothing has been. Avalonia keeps no record of
@@ -323,7 +329,7 @@ namespace Thornswood
         {
             double window;
             using (var me = Process.GetCurrentProcess())
-                window = (DateTime.Now - me.StartTime).TotalSeconds;
+                window = (DateTime.UtcNow - me.StartTime.ToUniversalTime()).TotalSeconds;
             var inv = System.Globalization.CultureInfo.InvariantCulture;
             LogOnly("Launcher start: the window was on screen " + window.ToString("F1", inv) + " s after the launcher started" +
                     (startScanSeconds >= 0 ? ", " + startScanSeconds.ToString("F1", inv) + " s of it the mod check" : "") +
@@ -466,7 +472,8 @@ namespace Thornswood
                 // Only the part of the session this launcher can see is
                 // counted. Stats.StartedPlaying already ran in the instance
                 // that started the game, so it is not run again here.
-                playStartedAt = DateTime.Now;
+                playStartedAt = Stopwatch.GetTimestamp();
+                playStartedUtc = DateTime.UtcNow;
                 btnPlay.Content = "RUNNING";
                 Log("Skyrim is still running, so this session is taken over rather than pulled apart under it. Your Windows folders stay pointed at this build until the game closes.");
                 int holding = 0;
@@ -1152,12 +1159,12 @@ namespace Thornswood
                     by = "the mouse (left button " + (leftButtonDown ? "still down" : "up") + ")";
                 else if (lastInput == "keyboard")
                     by = "the keyboard (last key " + lastKeyDown + ", " +
-                         (lastKeyDownAt == DateTime.MinValue ? "never" : (int)(DateTime.Now - lastKeyDownAt).TotalMilliseconds + " ms ago") +
+                         (lastKeyDownAt == 0 ? "never" : (int)Stopwatch.GetElapsedTime(lastKeyDownAt).TotalMilliseconds + " ms ago") +
                          (lastKeyModifiers != KeyModifiers.None ? ", " + lastKeyModifiers + " held" : "") + ")";
                 else
                     by = lastInput == null ? "no input device (UI Automation or a program)" : lastInput;
-                string when = gameClosedAt == DateTime.MinValue ? "no game closed yet this run"
-                    : (DateTime.Now - gameClosedAt).TotalSeconds.ToString("0.0") + " s after the last game closed";
+                string when = gameClosedAt == 0 ? "no game closed yet this run"
+                    : Stopwatch.GetElapsedTime(gameClosedAt).TotalSeconds.ToString("0.0") + " s after the last game closed";
                 return "Play pressed by " + by + ", window " + (win != null && win.IsActive ? "active" : "not active") + ", " + when + ".";
             }
             catch (Exception ex) { return "Play pressed (what pressed it could not be read: " + Failure.Why("Shell, what pressed Play", ex) + ")."; }
@@ -2415,7 +2422,7 @@ namespace Thornswood
             win.AddHandler(InputElement.KeyDownEvent, delegate (object s, KeyEventArgs e)
             {
                 lastKeyDown = e.Key;
-                lastKeyDownAt = DateTime.Now;
+                lastKeyDownAt = Stopwatch.GetTimestamp();
                 lastKeyModifiers = e.KeyModifiers;
                 lastInput = "keyboard";
             }, RoutingStrategies.Tunnel, true);
@@ -2685,12 +2692,12 @@ namespace Thornswood
                     int parked = Keep.Unpark();
                     if (parked > 0) Log("Put back " + parked + " parked " + (parked == 1 ? "plugin" : "plugins") + " from another server or build now that " + cfg.BuildName + " has closed.");
                 }
-                Stats.StoppedPlaying(playStartedAt);
+                Stats.StoppedPlaying(Stopwatch.GetElapsedTime(playStartedAt));
                 // The other end of the session for the site's log: how long it
                 // ran, who was played, and why it stopped (a quit: the launcher
                 // closes no game for an update since #5608). Off this thread and wrapped: the game has already closed and
                 // nothing here is worth a wait on a network.
-                double ranFor = (DateTime.Now - playStartedAt).TotalMinutes;
+                double ranFor = Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes;
                 int playedAs = chosenId;
                 // Against the character, not just the install. Skyrim keeps its
                 // own play time inside the save, and under SkyMP the character
@@ -2700,7 +2707,7 @@ namespace Thornswood
                 // character is whoever the menu's choice file named this
                 // session; 0 when it never did, and then nothing is counted.
                 // Since its pick, when Change character came first (#3128).
-                TimeSpan counted = DateTime.Now - PlayCountedFrom();
+                TimeSpan counted = Stopwatch.GetElapsedTime(PlayCountedFrom());
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     try { Chars.AddPlaytime(playedAs, counted); }
@@ -2721,8 +2728,8 @@ namespace Thornswood
                 BuildStatRow();
                 btnPlay.Content = "PLAY";
                 btnQuitGame.IsVisible = false;
-                gameClosedAt = DateTime.Now;
-                Log("Game closed after " + (int)(DateTime.Now - playStartedAt).TotalMinutes + " minutes. Your Windows Skyrim folders are back to normal.");
+                gameClosedAt = Stopwatch.GetTimestamp();
+                Log("Game closed after " + (int)Stopwatch.GetElapsedTime(playStartedAt).TotalMinutes + " minutes. Your Windows Skyrim folders are back to normal.");
                 {
                     // Where the crash log is, and the snapshot when the
                     // person turned snapshots on (#2626). A snapshot is shown
@@ -2734,7 +2741,7 @@ namespace Thornswood
                     // takes minutes.
                     bool keptAtPlay = CrashDump.AppliedAtPlay;
                     string keptIn = CrashDump.KeptIn(cfg);
-                    DateTime crashSince = playStartedAt;
+                    DateTime crashSince = playStartedUtc;
                     ThreadPool.QueueUserWorkItem(delegate
                     {
                         string snapshot = null, crashed = null;
@@ -2835,7 +2842,7 @@ namespace Thornswood
                 DateTime started;
                 try { started = p.StartTime; }
                 catch { continue; }
-                if ((DateTime.Now - started).TotalSeconds < seconds) { young = true; break; }
+                if ((DateTime.UtcNow - started.ToUniversalTime()).TotalSeconds < seconds) { young = true; break; }
             }
             foreach (Process p in ps) { try { p.Dispose(); } catch (Exception ex) { Swallow.Note("Shell.JustStarted, dispose", ex); } }
             return young;

@@ -330,12 +330,12 @@ yes('a pick checks in the spare it minted, since no Play comes before the next m
     /if \(CheckIn\(id\) && spareNow > 0 && spareNow != spareWas\) CheckIn\(spareNow\);/.test(poll));
 yes('and then writes the menu\'s list again', /CheckIn\(spareNow\);\s*Chars\.Relist\(cfg\);/.test(poll));
 yes('the character left gets the time played since its pick, before the new one is written down',
-    /TimeSpan beforeRan = DateTime\.Now - PlayCountedFrom\(\);/.test(poll) &&
+    /TimeSpan beforeRan = Stopwatch\.GetElapsedTime\(PlayCountedFrom\(\)\);/.test(poll) &&
     poll.indexOf('beforeRan = ') < poll.indexOf('chosenId = id;') &&
     /Chars\.AddPlaytime\(before, beforeRan\);/.test(poll) &&
     poll.indexOf('AddPlaytime(before') < poll.indexOf('Chars.Chose(id)'));
 yes('and the last one played gets its own at close, not the whole session',
-    /TimeSpan counted = DateTime\.Now - PlayCountedFrom\(\);/.test(shellCs) &&
+    /TimeSpan counted = Stopwatch\.GetElapsedTime\(PlayCountedFrom\(\)\);/.test(shellCs) &&
     /Chars\.AddPlaytime\(playedAs, counted\);/.test(shellCs) &&
     /return choseAt > playStartedAt \? choseAt : playStartedAt;/.test(shellChars));
 const relist = lift(charsCs, 'public static void Relist(Config cfg)') || '';
