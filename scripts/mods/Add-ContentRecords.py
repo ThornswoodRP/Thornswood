@@ -434,6 +434,9 @@ import struct
 import sys
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from character_colors import HAIR_COLORS, SCALE_COLORS  # noqa: E402
+
 COMPRESSED = 0x00040000
 
 # The other server's full name, lower case. Written as its code points so that
@@ -458,7 +461,7 @@ OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 # (Thornswood's own, or Bethesda's records this plugin changes), and the words
 # that name them. A record takes the first row it matches. A record that
 # matches none stops the tool; a row that matches nothing is left out.
-DESCRIPTION_LEAD = "Thornswood's crafting and gathering content: "
+DESCRIPTION_LEAD = "Thornswood's content: "
 DESCRIPTION_BETHESDA = " Changes to Skyrim's: "
 # The file format gives the header's description 512 bytes at most, its closing
 # zero included (UESP, Skyrim Mod:Mod File Format/TES4, SNAM), which is what the
@@ -504,6 +507,7 @@ CONTENTS = (
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
     (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'the screen looks'),
+    (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
     (r'BOOK ThornswoodPassage\w+$', 'own', 'town passages'),
     (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
     (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
@@ -1510,6 +1514,16 @@ WOODWORKING_FLAGS = 0x0002
 
 def own_record(tag, fid, pairs):
     return Rec(tag, 0, fid, FORM_TAIL, pack_subrecords(pairs))
+
+
+def character_color_records():
+    own_index = len(PLUGIN_MASTERS) << 24
+    return [own_record(b'CLFM', own_index | fid, [
+        (b'EDID', zstr('Thornswood' + editor_id)),
+        (b'FULL', zstr(name)),
+        (b'CNAM', bytes((*rgb, 0))),
+        (b'FNAM', struct.pack('<I', 1)),
+    ]) for fid, editor_id, name, rgb in HAIR_COLORS + SCALE_COLORS]
 
 
 def bounds(b):
@@ -2783,9 +2797,9 @@ PLUGIN = 'Thornswood-Content.esp'
 PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
-NEXT_OBJECT_ID = 0x00E80054
+NEXT_OBJECT_ID = 0x00E8005A
 GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'CELL', b'WRLD',
-               b'MGEF', b'ALCH', b'IMAD')
+               b'MGEF', b'ALCH', b'IMAD', b'CLFM')
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
 # nothing; GROUP_STAMP is the last four, which new_group() takes.
@@ -2957,7 +2971,7 @@ def main():
             return 1
         scrap.append(Rec(r.tag, r.flags, r.fid, r.extra, pack_subrecords([(t, b) for t, b in pairs if t != b'BNAM'])))
     own = thornswood_records(clam, scrap)
-    own += seasonal_records()
+    own += seasonal_records() + character_color_records()
     if len({r.fid for r in own}) != len(own):
         raise ValueError('Two authored records share a form ID')
     unmade = sorted(remade - set(r.fid for r in own))
