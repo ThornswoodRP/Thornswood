@@ -4187,7 +4187,10 @@ function drawCreationHeight(ctx, owner) {
   if (!face) { return; }
   const applied = state.thornswoodHeightApplied;
   if (applied && applied.face === face && applied.scale === scale) { return; }
-  if (!actor.is3DLoaded() || (owner && sp.Ui.isMenuOpen('RaceSex Menu'))) { return; }
+  // Owner scripts can see the new model before the synthetic save loads.
+  // The spawn fence covers that load and the return path that moves in place.
+  if (owner && (sp.storage.ownerInventorySettling === true || sp.Ui.isMenuOpen('RaceSex Menu'))) { return; }
+  if (!actor.is3DLoaded()) { return; }
 
   // Use RaceMenu's key so the owner's preview and the saved value cannot
   // multiply together. The first-person skeleton only exists for its owner.

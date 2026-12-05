@@ -38,18 +38,19 @@ const watcherAt = front.indexOf('  let raceWasOpen = false;');
 const watcherEnd = front.indexOf('\n  }));', watcherAt) + '\n  }));'.length;
 const watcher = new Function('sp', 'T', 'raceMenuOpen', 'closingGame', 'guard', 'log', 'tellServer', front.slice(watcherAt, watcherEnd));
 
-function closeMenu(asQuit, readHeight) {
+function closeMenu(asQuit, readHeight, resetHeight) {
   const output = [];
   const nativeCalls = [];
   let open = true;
   let update;
   const player = { getActorBase: () => ({ getSex: () => 1 }) };
   const sp = {
+    storage: { thornswoodRaceHeightReset: resetHeight },
     Game: { getPlayer: () => player },
     on: (event, fn) => { if (event === 'update') update = fn; },
     callNative: (scope, name, self, actor, firstPerson, female, node, key) => {
       nativeCalls.push([scope, name, self, actor === player, firstPerson, female, node, key]);
-      return readHeight();
+      return name === 'GetNodeTransformScale' ? readHeight() : false;
     }
   };
   watcher(sp, { ready: true }, () => open, asQuit, (_, fn) => fn, () => {}, line => output.push(line));
@@ -66,6 +67,10 @@ t.yes('the watcher reads the third-person RaceMenu root override once', JSON.str
 t.yes('the watcher sends the exact slider step once', made.output.join('|') === '/racemenu|/face done 1.17');
 t.yes('a missing RaceMenu scale still closes creation', closeMenu(false, () => { throw Error('unavailable'); }).output.join('|') === '/racemenu|/face done');
 t.yes('closing Skyrim sends no preview height', closeMenu(true, () => 1.99).output.join('|') === '/racemenu|/racedown');
+const switched = closeMenu(false, () => 1, true);
+t.yes('a new profile clears both RaceMenu skeletons before reading its preview',
+  switched.nativeCalls.map(call => call[1]).join('|') ===
+    'RemoveNodeTransformScale|RemoveNodeTransformScale|RemoveNodeTransformScale|RemoveNodeTransformScale|GetNodeTransformScale');
 
 made.output.forEach(line => say(early, line));
 t.yes('height waits until the native face arrives', height(early) == null);
@@ -116,6 +121,7 @@ if (prop) {
   const ctx = {
     refr: ref, state: {}, value: height(early), get: key => key === 'appearance' ? nord : undefined,
     sp: {
+      storage: {},
       Ui: { isMenuOpen: () => menuOpen },
       callNative: (scope, name, self, actor, firstPerson, female, node, key, scale) => {
         if (scope !== 'NiOverride' || self !== undefined || actor !== ref || !female || node !== 'NPC') throw Error('wrong transform');
@@ -128,6 +134,10 @@ if (prop) {
   own(ctx);
   t.yes('the saved value leaves a live RaceMenu preview alone', calls.length === 0);
   menuOpen = false;
+  ctx.sp.storage.ownerInventorySettling = true;
+  own(ctx);
+  t.yes('the owner waits for the synthetic save and its new skeleton', calls.length === 0);
+  delete ctx.sp.storage.ownerInventorySettling;
   own(ctx);
   own(ctx);
   t.yes('the owner applies both skeletons once', JSON.stringify(calls) === JSON.stringify([
