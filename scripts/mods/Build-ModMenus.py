@@ -595,7 +595,7 @@ def race_category_update():
         *member('row', 'sliderMin'), *member('row', 'sliderMax'), 'less', ('if', 'add-flags'),
         # A fixed native paint slot needs an actual texture before it offers anything.
         *member('row', 'filterFlag'), push(16384), 'and', ('if', 'textures'),
-        *member('row', 'extraData'), push('parts'), 'member', ('if', 'add-flags'),
+        push(0), *member('row', 'extraData'), push('parts'), 'member', 'less', ('if', 'add-flags'),
         *member('row', 'hasColor'), 'not', ('if', 'textures'),
         *method('row', 'hasColor'), ('if', 'add-flags'),
         'textures:',
