@@ -340,7 +340,8 @@ namespace Thornswood
         ///
         /// "" when the site took it, and a sentence to show the person when it
         /// did not. Allowed kinds match the site's GALLERY_ALLOW: png, jpg,
-        /// jpeg, webp, gif, mp4, webm. Cap is 100 MB to match the site.
+        /// jpeg, webp, gif, mp4, webm. Pictures have the gallery's 25 MB
+        /// form limit and videos have the site's 100 MB upload limit.
         ///
         /// Then its smaller copies (SendCopies, #3218). copies is "" when they
         /// went or none was needed, and a sentence when one did not; the
@@ -354,12 +355,13 @@ namespace Thornswood
             string why;
             string described = GalleryAlt.Clean(alt, out why);
             if (described == null) return why;
-            if (path == null || path.Trim().Length == 0)
-                return "Choose a picture to send first.";
+            if (string.IsNullOrWhiteSpace(path))
+                return "Choose a picture or video to send first.";
             if (!Discord.Linked)
                 return "Connect Discord first, so the site knows who is sending this.";
-            if (!File.Exists(path))
-                return "That file is not there any more.";
+
+            string fileProblem = GalleryUpload.FileProblem(path);
+            if (fileProblem.Length > 0) return fileProblem;
 
             // Only the kind of file goes to the site, never the file's own name
             // (#5049): the site keeps the name it is sent in the saved file and
@@ -368,21 +370,6 @@ namespace Thornswood
             // allowed kinds and its check of the file's first bytes.
             string ext = Path.GetExtension(path).ToLowerInvariant();
             string offered = "shot" + ext;
-            if (Array.IndexOf(AllowExt, ext) < 0)
-                return "That kind of file is not allowed. Send a png, jpg, jpeg, webp, gif, mp4 or webm.";
-
-            // Cap matches the site's GALLERY_CAP (100 MB). Cut here so a huge
-            // file is refused before the bytes leave the machine.
-            const long Cap = 100L * 1024L * 1024L;
-            long len;
-            try { len = new FileInfo(path).Length; }
-            catch (Exception ex)
-            {
-                Swallow.Note("Gallery.Submit size", ex);
-                return "Could not read that file.";
-            }
-            if (len <= 0) return "That file is empty.";
-            if (len > Cap) return "That file is over 100 MB.";
 
             byte[] data;
             try { data = File.ReadAllBytes(path); }
@@ -391,6 +378,8 @@ namespace Thornswood
                 Swallow.Note("Gallery.Submit read", ex);
                 return "Could not read that file.";
             }
+            fileProblem = GalleryUpload.SizeProblem(path, data.LongLength);
+            if (fileProblem.Length > 0) return fileProblem;
 
             // Where and when it was made stays on this machine (#3648): a
             // phone or camera picture says so in its Exif, GPS included, and
@@ -422,7 +411,7 @@ namespace Thornswood
             catch (Exception ex)
             {
                 Swallow.Note("Gallery.Submit", ex);
-                return "Could not reach thornswood.net to send that picture.";
+                return "Could not reach thornswood.net to send that file.";
             }
 
             if (code == 200)
@@ -430,21 +419,18 @@ namespace Thornswood
                 copies = SendCopies(data, ext, Str(reply, "name"));
                 return "";
             }
-            if (code == 0) return "Could not reach thornswood.net to send that picture.";
+            if (code == 0) return "Could not reach thornswood.net to send that file.";
 
             string said = Str(reply, "error");
             if (said.Length == 0) said = Str(reply, "message");
             if (said.Length > 0) return said;
 
             if (code == 401) return "The site would not take this copy's Discord link. Connect Discord again and try once more.";
-            if (code == 403) return "That Discord account is not allowed to send pictures.";
-            if (code == 413) return "That file is over 100 MB.";
+            if (code == 403) return "That Discord account is not allowed to send gallery files.";
+            if (code == 413) return "The site refused that file because it was too large.";
             if (code == 415) return "That kind of file is not allowed. Send a png, jpg, jpeg, webp, gif, mp4 or webm.";
-            return "The site answered " + code + ", so the picture was not kept.";
+            return "The site answered " + code + ", so the file was not kept.";
         }
-
-        /// <summary>Extensions the site's GALLERY_ALLOW accepts today.</summary>
-        static readonly string[] AllowExt = new string[] { ".png", ".jpg", ".jpeg", ".webp", ".gif", ".mp4", ".webm" };
 
         static string ContentTypeFor(string ext)
         {

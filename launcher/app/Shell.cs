@@ -109,7 +109,7 @@ namespace Thornswood
         static Image galleryImage; static TextBlock galleryBy;
         // The pictures /api/public is showing and where the card is in turning
         // through them. Null until the feed has answered with at least one.
-        static List<Gallery.Shot> galleryShots;
+        static List<Gallery.Shot> galleryShots, galleryApproved;
         static int galleryAt = -1;
         static DispatcherTimer galleryTimer;
         // Gallery page tools (#731). Play keeps the rotating spotlight only.
@@ -1435,7 +1435,9 @@ namespace Thornswood
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
                     galleryWho = who;
-                    galleryShots = (shots != null && shots.Count > 0) ? shots : null;
+                    galleryApproved = shots;
+                    galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
+                    if (galleryShots?.Count == 0) galleryShots = null;
                     galleryAt = -1;
                     PaintGalleryPage();
                     if (galleryShots == null) return;
@@ -1533,13 +1535,14 @@ namespace Thornswood
                     // A list that could not be read leaves the pictures as
                     // they are rather than hiding Play's card; one that was
                     // read keeps every picture already loaded.
-                    if (shots == null) shots = galleryShots;
-                    else Gallery.KeepLoaded(shots, galleryShots);
+                    if (shots == null) shots = galleryApproved;
+                    else Gallery.KeepLoaded(shots, galleryApproved);
+                    galleryApproved = shots;
                     // Keep Play's rotation in step with what the Gallery page
                     // just learnt, without forcing a turn mid-page.
-                    if (shots != null && shots.Count > 0)
+                    galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
+                    if (galleryShots?.Count > 0)
                     {
-                        galleryShots = shots;
                         if (galleryAt < 0 || galleryAt >= galleryShots.Count) galleryAt = -1;
                         if (galleryTimer == null)
                         {
@@ -1556,6 +1559,7 @@ namespace Thornswood
                     {
                         galleryShots = null;
                         galleryAt = -1;
+                        if (galleryTimer != null) galleryTimer.Stop();
                         if (galleryCard != null) galleryCard.IsVisible = false;
                     }
 
@@ -1632,29 +1636,29 @@ namespace Thornswood
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
-            var img = new Image();
-            img.Stretch = Stretch.UniformToFill;
-            img.HorizontalAlignment = HorizontalAlignment.Stretch;
-            img.VerticalAlignment = VerticalAlignment.Stretch;
-            RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
-            if (shot.Image != null) img.Source = shot.Image;
-            frame.Child = img;
-            stack.Children.Add(frame);
-
-            if (shot.Image == null && shot.ImageUrl != null && shot.ImageUrl.Length > 0)
+            if (GalleryVideo.IsVideo(shot.Name))
             {
-                Gallery.Shot hold = shot;
-                Image holdImg = img;
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    Bitmap bi = Gallery.Fetch(hold);
-                    if (bi == null) return;
-                    Dispatcher.UIThread.Post(new Action(delegate
-                    {
-                        if (holdImg != null) holdImg.Source = bi;
-                    }));
-                });
+                frame.Child = GalleryVideoButton(shot.Name, shot.By, false);
             }
+            else
+            {
+                var img = new Image();
+                img.Stretch = Stretch.UniformToFill;
+                img.HorizontalAlignment = HorizontalAlignment.Stretch;
+                img.VerticalAlignment = VerticalAlignment.Stretch;
+                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+                if (shot.Image != null) img.Source = shot.Image;
+                frame.Child = img;
+                if (shot.Image == null && !string.IsNullOrEmpty(shot.ImageUrl))
+                {
+                    ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        Bitmap bi = Gallery.Fetch(shot);
+                        if (bi != null) Dispatcher.UIThread.Post(() => img.Source = bi);
+                    });
+                }
+            }
+            stack.Children.Add(frame);
 
             var meta = new StackPanel();
             meta.Margin = new Thickness(12, 10, 12, 12);
@@ -1709,8 +1713,33 @@ namespace Thornswood
         /// </summary>
         static string GalleryPictureName(string name, string by)
         {
-            string what = "the picture " + (name ?? "");
+            string what = (GalleryVideo.IsVideo(name) ? "the video " : "the picture ") + (name ?? "");
             return string.IsNullOrEmpty(by) ? what : what + " by " + by;
+        }
+
+        static Button GalleryVideoButton(string name, string by, bool pending)
+        {
+            var button = new Button
+            {
+                Theme = Look("Solid"),
+                Content = "Play video",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            AutomationProperties.SetName(button, "Play " + GalleryPictureName(name, by));
+            button.Click += delegate
+            {
+                try
+                {
+                    if (!GalleryVideo.TryShow(win, name, pending, out string error)) SayGallery(error);
+                }
+                catch (Exception ex)
+                {
+                    Swallow.Note("Shell, opening a gallery video", ex);
+                    SayGallery("Could not open the video player. Try again or play approved videos on the Gallery website.");
+                }
+            };
+            return button;
         }
 
         static Border BuildPendingCard(Gallery.Pending item)
@@ -1729,24 +1758,25 @@ namespace Thornswood
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
-            var img = new Image();
-            img.Stretch = Stretch.UniformToFill;
-            RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
-            if (item.Image != null) img.Source = item.Image;
-            frame.Child = img;
-            stack.Children.Add(frame);
-
             Gallery.Pending holdItem = item;
-            Image holdImg = img;
-            ThreadPool.QueueUserWorkItem(delegate
+            if (GalleryVideo.IsVideo(item.Name))
             {
-                Bitmap bi = Gallery.FetchPending(holdItem);
-                if (bi == null) return;
-                Dispatcher.UIThread.Post(new Action(delegate
+                frame.Child = GalleryVideoButton(item.Name, item.By, true);
+            }
+            else
+            {
+                var img = new Image();
+                img.Stretch = Stretch.UniformToFill;
+                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+                if (item.Image != null) img.Source = item.Image;
+                frame.Child = img;
+                ThreadPool.QueueUserWorkItem(delegate
                 {
-                    if (holdImg != null) holdImg.Source = bi;
-                }));
-            });
+                    Bitmap bi = Gallery.FetchPending(holdItem);
+                    if (bi != null) Dispatcher.UIThread.Post(() => img.Source = bi);
+                });
+            }
+            stack.Children.Add(frame);
 
             var meta = new StackPanel();
             meta.Margin = new Thickness(12, 10, 12, 12);
@@ -1895,48 +1925,37 @@ namespace Thornswood
         static async void GalleryChooseFile()
         {
             var ask = new FilePickerOpenOptions();
-            ask.Title = "Choose pictures for the gallery";
+            ask.Title = "Choose pictures or videos for the gallery";
             ask.AllowMultiple = true;
             ask.FileTypeFilter = new[] {
-                new FilePickerFileType("Pictures") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.webp", "*.gif" } },
+                new FilePickerFileType("Pictures and videos") { Patterns = GalleryUpload.PickerPatterns() },
                 new FilePickerFileType("All files") { Patterns = new[] { "*.*" } } };
             IReadOnlyList<IStorageFile> picked;
             try { picked = await win.StorageProvider.OpenFilePickerAsync(ask); }
             catch (Exception ex) { Swallow.Note("Shell.GalleryChooseFile", ex); return; }
             if (picked == null || picked.Count == 0) return;
-            GalleryAddChosen(LocalPaths(picked));
+            GalleryAddChosen(GalleryLocalPaths(picked));
         }
 
-        /// <summary>
-        /// The paths on this PC of files picked or dropped. One that is not a
-        /// file on this PC (nothing Windows hands over is that) is left out.
-        /// </summary>
-        static List<string> LocalPaths(IEnumerable<IStorageItem> items)
+        static IEnumerable<(string Path, string Name)> GalleryLocalPaths(IEnumerable<IStorageItem> items)
         {
-            var paths = new List<string>();
             foreach (IStorageItem item in items)
-            {
-                string path = item.TryGetLocalPath();
-                if (!string.IsNullOrEmpty(path)) paths.Add(path);
-            }
-            return paths;
+                yield return (item.TryGetLocalPath(), item.Name);
         }
 
-        static bool GalleryAllowedPath(string path)
-        {
-            if (path == null || path.Length == 0) return false;
-            string ext = Path.GetExtension(path).ToLowerInvariant();
-            return ext == ".png" || ext == ".jpg" || ext == ".jpeg" ||
-                   ext == ".webp" || ext == ".gif";
-        }
-
-        static void GalleryAddChosen(System.Collections.IEnumerable paths)
+        static void GalleryAddChosen(IEnumerable<(string Path, string Name)> items)
         {
             if (galleryChosenPaths == null) galleryChosenPaths = new List<string>();
-            foreach (string path in paths)
+            var problems = new List<string>();
+            foreach (var item in items)
             {
-                if (!GalleryAllowedPath(path)) continue;
-                if (!File.Exists(path)) continue;
+                string path = item.Path;
+                string problem = GalleryUpload.FileProblem(path);
+                if (problem.Length > 0)
+                {
+                    problems.Add(item.Name + ": " + problem);
+                    continue;
+                }
                 bool have = false;
                 for (int i = 0; i < galleryChosenPaths.Count; i++)
                     if (string.Equals(galleryChosenPaths[i], path, StringComparison.OrdinalIgnoreCase))
@@ -1945,7 +1964,7 @@ namespace Thornswood
             }
             PaintGalleryChosen();
             PaintGalleryPage();
-            SayGallery("");
+            SayGallery(string.Join(Environment.NewLine, problems));
         }
 
         static void GalleryRemoveChosen(string path)
@@ -1966,12 +1985,13 @@ namespace Thornswood
             if (txtGalleryChosen != null)
                 txtGalleryChosen.Text = n == 0 ? "No file chosen"
                     : (n == 1 ? Path.GetFileName(galleryChosenPaths[0])
-                              : (n + " pictures chosen"));
+                              : (n + " files chosen"));
             if (n == 0) return;
 
             for (int i = 0; i < galleryChosenPaths.Count; i++)
             {
                 string path = galleryChosenPaths[i];
+                bool video = GalleryUpload.IsVideo(path);
                 var row = new Border();
                 row.Theme = Look("Slab");
                 row.Padding = new Thickness(8, 8, 8, 8);
@@ -1986,15 +2006,27 @@ namespace Thornswood
                 thumb.Width = 56; thumb.Height = 56;
                 thumb.ClipToBounds = true;
                 thumb.Background = Res("Line");
-                var img = new Image();
-                img.Stretch = Stretch.UniformToFill;
-                try
+                if (video)
                 {
-                    using (FileStream fs = File.OpenRead(path))
-                        img.Source = Bitmap.DecodeToWidth(fs, 112);
+                    var kind = new TextBlock();
+                    kind.Theme = Look("Small");
+                    kind.Text = "Video";
+                    kind.HorizontalAlignment = HorizontalAlignment.Center;
+                    kind.VerticalAlignment = VerticalAlignment.Center;
+                    thumb.Child = kind;
                 }
-                catch (Exception ex) { Swallow.Note("Shell.PaintGalleryChosen thumb", ex); }
-                thumb.Child = img;
+                else
+                {
+                    var img = new Image();
+                    img.Stretch = Stretch.UniformToFill;
+                    try
+                    {
+                        using (FileStream fs = File.OpenRead(path))
+                            img.Source = Bitmap.DecodeToWidth(fs, 112);
+                    }
+                    catch (Exception ex) { Swallow.Note("Shell.PaintGalleryChosen thumb", ex); }
+                    thumb.Child = img;
+                }
                 Grid.SetColumn(thumb, 0);
                 grid.Children.Add(thumb);
 
@@ -2026,7 +2058,7 @@ namespace Thornswood
                 alt.Margin = new Thickness(0, 6, 0, 0);
                 alt.Padding = new Thickness(10, 6, 10, 6);
                 alt.MaxLength = GalleryAlt.Most;
-                alt.PlaceholderText = "What the picture shows, in a few words";
+                alt.PlaceholderText = video ? "What the video shows, in a few words" : "What the picture shows, in a few words";
                 AutomationProperties.SetName(alt, "Description of " + Path.GetFileName(path) + ", required");
                 string had;
                 alt.Text = galleryAlts.TryGetValue(path, out had) ? had : "";
@@ -2039,7 +2071,7 @@ namespace Thornswood
                 var rem = new Button();
                 rem.Theme = Look("Ghost");
                 rem.Content = "Remove";
-                AutomationProperties.SetName(rem, "Remove " + Path.GetFileName(path) + " from the pictures to send");
+                AutomationProperties.SetName(rem, "Remove " + Path.GetFileName(path) + " from the files to send");
                 rem.Padding = new Thickness(10, 4, 10, 4);
                 rem.VerticalAlignment = VerticalAlignment.Center;
                 string hold = path;
@@ -2068,7 +2100,7 @@ namespace Thornswood
                 galleryDrop.Background = new SolidColorBrush(Color.FromArgb(0x8C, 0x0B, 0x0E, 0x0A));
                 IStorageItem[] files = e.DataTransfer == null ? null : e.DataTransfer.TryGetFiles();
                 if (files == null || files.Length == 0) return;
-                GalleryAddChosen(LocalPaths(files));
+                GalleryAddChosen(GalleryLocalPaths(files));
             });
             galleryDrop.PointerReleased += delegate (object s, PointerReleasedEventArgs e)
             {
@@ -2100,12 +2132,11 @@ namespace Thornswood
             }
             if (galleryChosenPaths == null || galleryChosenPaths.Count == 0)
             {
-                SayGallery("Choose a picture to send first.");
+                SayGallery("Choose a picture or video to send first.");
                 return;
             }
             string[] paths = galleryChosenPaths.ToArray();
-            // Every picture its own description, before anything goes (#4575).
-            // The first one without says which picture and why.
+            // Every file needs its own description before anything goes (#4575).
             string[] alts = new string[paths.Length];
             for (int i = 0; i < paths.Length; i++)
             {
@@ -2123,7 +2154,7 @@ namespace Thornswood
             if (btnGallerySend != null) btnGallerySend.IsEnabled = false;
             SayGallery(paths.Length == 1
                 ? "Sending that to thornswood.net..."
-                : ("Sending " + paths.Length + " pictures to thornswood.net..."));
+                : ("Sending " + paths.Length + " files to thornswood.net..."));
 
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -2135,7 +2166,7 @@ namespace Thornswood
                     string copyBad;
                     string bad = Gallery.Submit(paths[i], by, note, alts[i], out copyBad);
                     if (bad.Length == 0) ok++;
-                    else if (firstBad.Length == 0) firstBad = bad;
+                    else if (firstBad.Length == 0) firstBad = Path.GetFileName(paths[i]) + ": " + bad;
                     if (copyBad.Length > 0 && firstCopy.Length == 0) firstCopy = copyBad;
                 }
                 // A smaller copy that did not go (#3218) is said after the rest.
@@ -2150,7 +2181,7 @@ namespace Thornswood
                         if (boxGalleryNote != null) boxGalleryNote.Text = "";
                         SayGallery((ok == 1
                             ? "Sent. It is waiting for staff to Accept it onto the gallery."
-                            : ("Sent " + ok + " pictures. They are waiting for staff to Accept.")) + copyNote);
+                            : ("Sent " + ok + " files. They are waiting for staff to Accept.")) + copyNote);
                         BuildGalleryPage();
                     }
                     else if (ok > 0)
