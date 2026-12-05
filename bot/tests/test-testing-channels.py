@@ -1953,6 +1953,14 @@ out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 yes('  a finding the old merged-pull-request rule took down is posted again, '
     'and that rule\'s record is gone',
     out[0] == [123] and 'known_changed' not in ks)
+old_record = ks['issues']['123']
+old_record['form'] = 5
+old_thread = g.get_thread(old_record['thread_id'])
+run(old_thread.delete())
+out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
+yes('  a stale record left by a stopped old deletion restores the unresolved post',
+    out[0] == [123] and ks['issues']['123']['thread_id'] != old_thread.id
+    and g.get_thread(old_thread.id) is None)
 bump(120, state='closed', state_reason='completed', closed_at=tick())
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
 yes('  other completed findings stay until they have a verified handoff', removed == []

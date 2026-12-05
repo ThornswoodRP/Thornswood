@@ -544,6 +544,16 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
         if read.pop(key, None) is not None:
             state['_dirty'] = True
         sig = _sig(title, body, tags)
+        if have and have.get('form') != KNOWN_FORM and have.get('sig') == sig:
+            # An old run could delete the post and stop before saving its
+            # record. Verify a migrated record even when its words match.
+            thread = await _recorded_forum_thread(forum, rec, key, me_id, allow_missing=True)
+            if thread is False:
+                rec.pop(key)
+                state['_dirty'] = True
+                have = None
+            elif thread is None:
+                continue
         revived_fix = None
         if not have and key in retired:
             old = await _recorded_forum_thread(forum, retired, key, me_id, allow_missing=True)
