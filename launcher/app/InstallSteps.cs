@@ -843,8 +843,9 @@ namespace Thornswood
 
         /// <summary>
         /// Keep disk settings, update the fields emitted by Build-SetupFiles,
-        /// then apply the folder card. The empty Channel string means Main;
-        /// other blank feed fields do not replace a value already on disk.
+        /// then apply the folder card. The empty Channel string means Main.
+        /// An explicit package channel also sets the matching update branch.
+        /// Other blank feed fields do not replace a value already on disk.
         /// </summary>
         internal static JsonObject Merge(JsonObject old, JsonObject neu, Dictionary<string, JsonNode> ownCard)
         {
@@ -856,10 +857,15 @@ namespace Thornswood
                 {
                     if (kv.Key is not ("ServerAddress" or "ServerPort" or "UpdateFeedUrl" or "VoicePort" or
                         "VoiceUrl" or "DiscordAppId" or "SiteUrl" or "PresenceImage" or "CollectionUrl" or "Channel")) continue;
-                    bool mainChannel = kv.Key == "Channel" && kv.Value is JsonValue channel &&
-                        channel.TryGetValue<string>(out string name) && name == "";
-                    if (mainChannel || !Blank(kv.Value) || !outObj.ContainsKey(kv.Key))
+                    string packageChannel = kv.Key == "Channel" && kv.Value is JsonValue channel &&
+                        channel.TryGetValue<string>(out string name) ? name : null;
+                    bool emptyMainChannel = packageChannel == "";
+                    if (emptyMainChannel || !Blank(kv.Value) || !outObj.ContainsKey(kv.Key))
                         outObj[kv.Key] = kv.Value == null ? null : kv.Value.DeepClone();
+                    if (emptyMainChannel || string.Equals(packageChannel, "main", StringComparison.OrdinalIgnoreCase))
+                        outObj["UpdateBranch"] = "main";
+                    else if (string.Equals(packageChannel, "dev", StringComparison.OrdinalIgnoreCase))
+                        outObj["UpdateBranch"] = "dev";
                 }
             }
             foreach (KeyValuePair<string, JsonNode> kv in ownCard) outObj[kv.Key] = kv.Value.DeepClone();

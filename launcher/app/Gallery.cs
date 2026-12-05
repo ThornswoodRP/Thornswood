@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Avalonia.Media.Imaging;
@@ -629,23 +630,37 @@ namespace Thornswood
             int code = Ask("GET", "/api/gallery/pending", null, out reply);
             if (code != 200) { bad = Trouble(code, reply, "read the gallery queue"); return waiting; }
 
-            // Only the pending array, so a name or a note somewhere else in the
-            // document is not read as a picture, the same as Load does.
-            string arr = ArrayField(reply, "pending");
-            if (arr.Length == 0) return waiting;
-
-            foreach (Match m in Regex.Matches(arr, "\\{(.*?)\\}", RegexOptions.Singleline))
+            try
             {
-                string body = m.Groups[1].Value;
-                var p = new Pending();
-                p.Name = Str(body, "name");
-                if (p.Name.Length == 0) continue;
-                p.By = Str(body, "by");
-                p.Note = Str(body, "note");
-                p.From = Str(body, "from");
-                p.When = Moment(Num(body, "at"));
-                p.Copies = Widths(body, "copies");
-                waiting.Add(p);
+                using var doc = JsonDocument.Parse(reply);
+                JsonElement root = doc.RootElement;
+                if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("pending", out JsonElement pending) ||
+                    pending.ValueKind != JsonValueKind.Array)
+                    throw new JsonException("The gallery reply has no pending array.");
+
+                foreach (JsonElement entry in pending.EnumerateArray())
+                {
+                    if (entry.ValueKind != JsonValueKind.Object) continue;
+                    string name = QueueText(entry, "name");
+                    if (name.Length == 0) continue;
+                    long at = 0;
+                    if (entry.TryGetProperty("at", out JsonElement time) && time.ValueKind == JsonValueKind.Number)
+                        time.TryGetInt64(out at);
+                    waiting.Add(new Pending
+                    {
+                        Name = name,
+                        By = QueueText(entry, "by"),
+                        Note = QueueText(entry, "note"),
+                        From = QueueText(entry, "from"),
+                        When = Moment(at),
+                        Copies = QueueWidths(entry),
+                    });
+                }
+            }
+            catch (JsonException ex)
+            {
+                Swallow.Note("Gallery.Queue", ex);
+                bad = "Could not read the gallery queue from thornswood.net.";
             }
             return waiting;
         }
@@ -873,20 +888,26 @@ namespace Thornswood
         /// </summary>
         /// <summary>
         /// A list of copy widths out of an object body, such as
-        /// "copies":[800,1600], keeping only the widths in CopyWidths. Empty
-        /// when it is not there.
+        /// Smaller copies announced for this queue entry, in the site's order.
         /// </summary>
-        static int[] Widths(string body, string key)
+        static int[] QueueWidths(JsonElement entry)
         {
-            var m = Regex.Match(body, "\"" + key + "\"\\s*:\\s*\\[([0-9,\\s]*)\\]");
+            if (!entry.TryGetProperty("copies", out JsonElement copies) || copies.ValueKind != JsonValueKind.Array)
+                return Array.Empty<int>();
             var list = new List<int>();
-            if (!m.Success) return list.ToArray();
-            foreach (string part in m.Groups[1].Value.Split(','))
+            foreach (JsonElement copy in copies.EnumerateArray())
             {
-                int n;
-                if (int.TryParse(part.Trim(), out n) && Array.IndexOf(CopyWidths, n) >= 0 && !list.Contains(n)) list.Add(n);
+                if (copy.ValueKind == JsonValueKind.Number && copy.TryGetInt32(out int width) &&
+                    Array.IndexOf(CopyWidths, width) >= 0 && !list.Contains(width))
+                    list.Add(width);
             }
             return list.ToArray();
+        }
+
+        static string QueueText(JsonElement entry, string property)
+        {
+            return entry.TryGetProperty(property, out JsonElement text) && text.ValueKind == JsonValueKind.String
+                ? text.GetString() : "";
         }
 
         static string Str(string body, string key)
@@ -907,18 +928,6 @@ namespace Thornswood
         static bool Flag(string json, string key)
         {
             return Regex.IsMatch(json, "\"" + key + "\"\\s*:\\s*true");
-        }
-
-        /// <summary>
-        /// One whole number field out of an object body, or 0 when it is not
-        /// there and when it is not a number.
-        /// </summary>
-        static long Num(string body, string key)
-        {
-            var m = Regex.Match(body, "\"" + key + "\"\\s*:\\s*(-?[0-9]+)");
-            long v;
-            if (!m.Success || !long.TryParse(m.Groups[1].Value, out v)) return 0;
-            return v;
         }
 
         /// <summary>
