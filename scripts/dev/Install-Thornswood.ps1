@@ -57,7 +57,7 @@ $ErrorActionPreference = 'Stop'   # before any file loads, so one that is missin
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here '..\vps\Vps.ps1')
-. (Join-Path $Here 'Close-Launcher.ps1')   # Test-GameRunning, asked below
+. (Join-Path $Here 'Close-Launcher.ps1')   # Test-GameRunning and the launcher's, asked below
 $ErrorActionPreference = 'Continue'
 if (-not $ServerIp) { $ServerIp = Get-ThornswoodVpsAddress }
 $Data = Join-Path $Root 'Game\Data'
@@ -98,6 +98,42 @@ $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEa
 $Skip = @($Skip | ForEach-Object { $_ -split ',' } | Where-Object { $_ } | ForEach-Object { $_.Trim() })
 
 if ($SkipBody) { $Skip += 'body' }
+
+# A launcher open on this install holds its own program, which the launcher
+# step below replaces, and that step came last: the content, the client and
+# the gamemode were already written when it closed the launcher, without
+# asking, and when the program could still not be written the run stopped
+# part way, the new game files beside the old launcher (#4758). So it is
+# looked for here, beside the Skyrim check, before any step writes: asked
+# about, closed on yes, and on no, or with nobody there to ask (-NoPause),
+# the run stops with nothing changed. Only a run whose steps write needs it;
+# the preflight alone writes nothing.
+$writes = @('content', 'client', 'gamemode', 'launcher' | Where-Object { (@($Only).Count -eq 0 -or $Only -contains $_) -and $Skip -notcontains $_ })
+if ($writes.Count -gt 0) {
+    $open = Get-LauncherProcesses -Root $Root
+    $mine = @($open.Mine | Where-Object { $null -ne $_ })
+    if ($mine.Count -gt 0) {
+        Write-Host ''
+        Say "The Thornswood launcher is open from $($open.Exe)." 'Yellow'
+        Say 'It has to close before anything is written, or its program cannot be replaced and this stops part way.' 'Yellow'
+        if ($NoPause) {
+            Say 'STOP. Nothing was changed. Close the launcher, then run this again.' 'Red'
+            exit 1
+        }
+        $answer = Read-Host '  Close the launcher now? (y/n)'
+        if ($answer -notmatch '^\s*(y|yes)\s*$') {
+            Say 'STOP. Nothing was changed. Close the launcher, then run this again.' 'Red'
+            [void](Read-Host 'Enter to exit')
+            exit 1
+        }
+        $null = Stop-Launcher -Root $Root
+        if (@((Get-LauncherProcesses -Root $Root).Mine).Count -gt 0 -or -not (Test-LauncherExeWritable -Path $open.Exe)) {
+            Say "STOP. The launcher did not close, so nothing was changed. End Thornswood.exe in Task Manager, then run this again." 'Red'
+            [void](Read-Host 'Enter to exit')
+            exit 1
+        }
+    }
+}
 
 # ---------------------------------------------------------------- the steps --
 $launcherBuild = & (Join-Path $Here '..\release\Get-ScratchDir.ps1') ('Thornswood-launcher-' + (Split-Path -Leaf $Root.TrimEnd('\')))
