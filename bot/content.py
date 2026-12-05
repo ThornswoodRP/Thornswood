@@ -272,14 +272,27 @@ ended. The holds are rebuilding, and the Greybeards have disappeared.
 Ulfric Stormcloak died at the siege of Whiterun. The Imperial Legion withdrew,
 and the Moot chose **Eirik Ravensgard** of the Rift. Eirik died after six
 months on the throne. The Jarls' Moot has been deliberating for six months
-and has yet to choose his successor.
+and has yet to choose his successor. Every hold keeps its own Jarl and court.
+
+## Factions and trade
+
+The Free Skyrim Trading Company rents old East Empire warehouses and hires
+ships from the Salt-Sage line, the Brine Hall, and the Karth Mouth pilots.
+The Empire keeps one embassy in Solitude. Skyrim's law holds outside its
+gate, and visitors inside have the protections of Imperial law. Neither
+side can seize someone across the gate.
+
+The Thalmor Remnant still works under other names and has no embassy to
+shelter in. Its agents move gold and poison through the holds.
 
 ## Creating your character
 
 Think about where your character spent the war and the Dragon Crisis, who
 they could count on, and what they need now. Your character can be a veteran
 returning to a hold, a trader reopening a route, or a traveler making a home.
-The Dragonborn and the Listener belong to the history of the world.
+A steward, housecarl, guard, priest, smith, or hunter can all have a place in
+the holds. An Imperial in Skyrim is lawful and watched. The Dragonborn and
+the Listener belong to the history of the world.
 
 Read the [world guide](<https://thornswood.net/world>) for the timeline,
 <#FACTIONS> for the groups your character might know, and <#GAMERULES> for
@@ -710,11 +723,13 @@ CHANGES = {
         ('2026-10-22', 'Rewritten without the narrator asides, so it reads as plain lore. No event in it has changed.', 'fb95f2f38532'),
         ('2026-10-27', 'Eirik has held the crown twenty-three years, not twenty-two: Ulfric died in 4E 229 and this is 4E 252.', 'e33f97399598'),
         ('2026-12-04', 'Thornswood now begins in 4E 205, soon after the Civil War and the Dragon Crisis. The Jarls are choosing a successor to Eirik, and the guide explains how the aftermath can shape your character.', '0d099b94e9be'),
+        ('2026-12-04', 'The world guide includes the trading company, its shipping houses, the Imperial Embassy, and the Thalmor Remnant in 4E 205.', '696bd1d8c46f'),
     ],
     'FACTIONS': [
         ('2026-10-22', 'The sixteen factions of 4E 252, each with who they are, where they keep and who leads them.', '8ba2250523f8'),
         ('2026-10-27', 'No Legion soldier has been in Skyrim under arms in fifty years, not thirty: the Legion left in the thaw of 203.', '16480e79786c'),
         ('2026-12-04', 'The faction guide describes Skyrim in 4E 205 and helps you place a character in the aftermath of the Civil War and the Dragon Crisis.', '955fee8444d5'),
+        ('2026-12-04', 'The faction guide includes the Company and its carriers, embassy law, and the Remnant after the Civil War.', 'e3888f484798'),
     ],
 }
 

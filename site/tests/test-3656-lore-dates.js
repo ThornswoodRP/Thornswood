@@ -39,6 +39,16 @@ assert.match(currentWorld, /10 Sun's Dawn and chose Eirik Ravensgard of the Rift
 assert.match(currentWorld, /20 First Seed.*Eirik died after six months on the throne/);
 assert.match(currentWorld, /spent six months seeking a successor\. The crown is vacant/);
 assert.match(currentWorld, /Greybeards have since disappeared/);
+const factions = read('lore/factions.md');
+for (const text of [currentWorld, flatten(factions), flatten(discord[0])]) {
+  for (const name of ['Free Skyrim Trading Company', 'Salt-Sage line', 'Brine Hall', 'Karth Mouth pilots']) {
+    assert.ok(text.includes(name), name + ' remains part of the current setting');
+  }
+}
+assert.match(currentWorld, /<a id='trading-company'><\/a>/);
+assert.match(home, /href="\/world#trading-company"/);
+assert.match(home, /href="\/world#accord"/);
+
 assert.doesNotMatch(currentWorld + home + discord[0], /4E 252|4E 229|fifty years ago/);
 
 console.log('Public lore, succession, character guidance and Accord archive agree.');

@@ -27,7 +27,8 @@ from the contested territories on 7 Sun's Dawn.
 The Jarls convened at High Hrothgar on 10 Sun's Dawn and chose Eirik
 Ravensgard of the Rift on 18 Sun's Dawn. On 20 First Seed, Eirik and the
 court began sending royal decrees to the holds. Eirik died after six
-months on the throne.
+months on the throne. Before the Moot chose him, he had been a housecarl
+at nineteen and a Jarl's steward at thirty.
 
 ## The Moot in 4E 205
 
@@ -94,6 +95,63 @@ sound very different by the time it reaches another hold.
   of Whiterun, the Legion's withdrawal, and Eirik's election and first
   decrees are recorded above.
 
+## The Imperial Embassy
+
+The Empire keeps one embassy in Solitude. Much of what it learns about Skyrim
+passes through a warehouse whose staff are polite and closely watched. Its
+Ambassador keeps twenty people on the roll, with six guards who bear arms
+inside the walls. The Penitus Oculatus has no house of its own in Skyrim.
+
+Skyrim's law governs outside the embassy. Within its walls, visitors are
+owed the protections of Imperial law. A person cannot be seized across the
+gate. The Ambassador or the Jarl must ask for that person's return.
+
+## The Thalmor Remnant
+
+Justiciars who go to ground work through the holds and along the coast under
+other names. People call them the Remnant. Some move gold and poison. The
+holds do not know whose orders the Remnant still follows or whether anyone is
+coming to help it. The Remnant has no embassy to shelter in, and its agents
+cannot expect protection from the Imperial embassy.
+
+<a id='trading-company'></a>
+
+## The Free Skyrim Trading Company
+
+The Free Skyrim Trading Company carries cargo between the holds. Its factors
+rent old East Empire warehouses from the Jarls. The docks belong to the holds,
+and the Company owns no pier and no ship. It hires both, carries for anyone
+who pays, and takes its cut when the load arrives. It also buys goods that
+leave Skyrim for good. The warehouse used by the Imperial Embassy is outside
+its leases.
+
+Grain, wine, paper, and worked goods come in. Ore, timber, fur, and salt go
+out. Nobody agrees who founded the Company or whose silver paid for its
+charter. The signs over the old doors still say East Empire in places.
+
+## The ships
+
+The Company owns no ship, so every crate it carries rides in somebody else's
+hold. Most of those holds belong to three houses, and none of them is old.
+
+**The Salt-Sage line** sails out of Windhelm. It grew from the Northern Maiden
+and her run to Raven Rock, and it still writes her name at the top of its
+oldest ledger. It is a Nord house, and proud of it, and it hires more hulls
+than it can crew.
+
+**The Brine Hall** is the Grey Quarter's. Dunmer and Argonian crews who could
+not get a berth on a Nord ship put what they had into two hulls and a counting
+room on the Windhelm docks. They sail the Sea of Ghosts to Raven Rock and back
+in weather the Nord houses wait out.
+
+**The Karth Mouth pilots** are Solitude's, lightermen and pilots who know the
+river mouth under the Blue Palace better than any chart does. They carry the
+western coast, and take crates out to the deep water where the big hulls ride.
+
+Each house is kept by its captains, and each has a seat at the head of its
+table that nobody has filled for long. Whoever can win a house's captains over
+can have it. The Company hires from whoever holds it.
+
 ## Creating a character
 
 - Think about where your character was during the war or the Dragon Crisis.
@@ -112,6 +170,12 @@ sound very different by the time it reaches another hold.
 
 This is a document from the former Thornswood timeline. The text below is
 preserved for reference and describes no agreement in force in 4E 205.
+
+In that account, the Crown expelled the Thalmor in 4E 209. After two failed
+harvests and the closure of the eastern roads, Skyrim and Cyrodiil negotiated
+for three years and signed at Dawnstar in 4E 221. The East Empire Company
+withdrew from Solitude and Windhelm in the spring of 4E 222. Its trade and
+warehouse history belongs to that earlier version of the timeline.
 
 *Agreed at Dawnstar, 4E 221, between the Kingdom of Skyrim and the Empire of
 Tamriel. In force.*
