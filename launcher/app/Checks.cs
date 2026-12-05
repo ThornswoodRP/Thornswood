@@ -165,8 +165,10 @@ namespace Thornswood
                 // Only a missing CURRENT makes this a legacy install. An
                 // unreadable database must leave the revision unconfirmed.
                 try { File.GetAttributes(Path.Combine(VortexStateDir(), "CURRENT")); }
-                catch (FileNotFoundException) { return CollectionRevisionFromFolder(slug); }
-                catch (DirectoryNotFoundException) { return CollectionRevisionFromFolder(slug); }
+                catch (IOException ex) when (ex is FileNotFoundException || ex is DirectoryNotFoundException)
+                {
+                    return CollectionRevisionFromFolder(slug); // No database pointer, so the legacy folder is the source.
+                }
                 return CollectionRevisionFromState(slug);
             }
             catch (Exception ex) { CollectionReadFailed("Checks.CollectionRevision", ex); return 0; }
