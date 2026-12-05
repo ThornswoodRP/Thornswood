@@ -256,6 +256,16 @@ if (block) {
   // #2791: the plugin the release's recipe makes here is never fetched;
   // tests/test-2791-last-plugin.ps1 holds that.
 
+  // #5048: what Scan and the comments say matches what Fix does, as the
+  // site's help says it: our plugin comes from the release, never the server.
+  const stale = [];
+  verify.split("\n").forEach(function (line, n) {
+    if (/(fetch|take|get|download)e?s? the server's( copy)?/i.test(line) || /server hands out/i.test(line)) stale.push("Verify.cs:" + (n + 1) + " " + line.trim());
+  });
+  yes("nothing in Verify.cs says Fix takes a plugin from the server" + (stale.length ? "\n      " + stale.join("\n      ") : ""), stale.length === 0);
+  yes("a plugin of ours missing from Data: Scan says Fix puts in the release's copy",
+      verify.indexOf('"Fix puts it back from Vortex\'s copy, or puts in the release\'s copy when it is ours."') >= 0);
+
   const from = slice(verify, "static string FromVortex(Config cfg, string plugin)", "\n        }\n");
   yes("what to do about another author's plugin names the mod in Vortex and says to update or reinstall it",
       !!from && /OwnGame\.VortexModOf\(cfg, plugin\)/.test(from) &&
