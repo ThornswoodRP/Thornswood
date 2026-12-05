@@ -184,6 +184,8 @@ class Thread(object):
         th = self
 
         class Starter(object):
+            content = th.content
+
             async def edit(self, content=None, **k):
                 assert 0 < len(content) <= 2000, len(content)
                 th.content = content
@@ -262,6 +264,7 @@ class Channel(object):
             self.name = k['name']
         if 'available_tags' in k:
             self.available_tags = list(k['available_tags'])
+        return self
 
     async def set_permissions(self, t, overwrite=None, reason=None):
         self.guild.calls.append(('set_permissions', self.name, t))
@@ -586,50 +589,77 @@ yes('a text #known-issues holding anything that is not the bot\'s is kept, '
 g, tasks, results, play, staff = server()
 run(bot.channel_setup(g, apply=True, path=os.path.join(TMP, 'tasks.json')))
 forum = bot._channel_named(g, 'test-tasks', ('forum',))
+FILTERS = 'Test filters: area=In-Game | race=Any | profession=Any | half=Any | class=Any | hold=Any\n\n'
+forum.available_tags.append(discord.ForumTag(name='In-Game'))
+missing, said = run(bot.post_test_task(g, 'No requirements', 'Try the ferry.'))
+yes('new hand posts require all test filters',
+    missing is None and 'all six fields' in said and not forum.threads)
 th, said = run(bot.post_test_task(g, 'Ride the ferry to Solstheim',
-                                  'Board at Windhelm and arrive.'))
+                                  FILTERS + 'Board at Windhelm and arrive.'))
 yes('a test task is one thread in the forum, titled and with its body',
     th is not None and len(forum.threads) == 1
     and forum.threads[0].name == 'Ride the ferry to Solstheim'
-    and forum.threads[0].content == 'Board at Windhelm and arrive.')
+    and forum.threads[0].content == FILTERS + 'Board at Windhelm and arrive.')
 yes('  tagged Main by default (#2276: Main only)',
-    [t.name for t in th.applied_tags] == ['Main'])
-th2, said = run(bot.post_test_task(g, 'Buy a house', 'In Whiterun.', 'main'))
+    [t.name for t in th.applied_tags] == ['Main', 'In-Game'])
+th2, said = run(bot.post_test_task(g, 'Buy a house', FILTERS + 'In Whiterun.', 'main'))
 yes('a Main task gets the Main tag (any case)',
-    [t.name for t in th2.applied_tags] == ['Main'])
+    [t.name for t in th2.applied_tags] == ['Main', 'In-Game'])
 tpath = os.path.join(TMP, 'tasks.json')
 dforum = bot.dev_tasks_forum(g, tpath)
-dv, said = run(bot.post_test_task(g, 'Fish in Riften', 'At the docks.', 'Dev',
+dforum.available_tags.append(discord.ForumTag(name='In-Game'))
+dv, said = run(bot.post_test_task(g, 'Fish in Riften', FILTERS + 'At the docks.', 'Dev',
                                   path=tpath))
 yes('a hand post tagged Dev goes to #dev-test-tasks (found by its recorded '
     'id), tagged Dev, and not to #test-tasks (Patrick, 12 Oct, on #2276)',
     dv is not None and dforum is not None and dv in dforum.threads
-    and [t.name for t in dv.applied_tags] == ['Dev']
+    and [t.name for t in dv.applied_tags] == ['Dev', 'In-Game']
     and not [x for x in forum.threads if x.name == 'Fish in Riften']
     and len(forum.threads) == 2)
 dforum.name = 'renamed-by-hand'
-dv2, said = run(bot.post_test_task(g, 'Fish in Riften', 'Again.', 'dev', path=tpath))
+dv2, said = run(bot.post_test_task(g, 'Fish in Riften', FILTERS + 'Again.', 'dev', path=tpath))
 yes('  the same title again (any case of Dev, the forum renamed) is not a '
     'second thread', dv2 is dv and len(dforum.threads) == 1
     and said.startswith('Already'))
-again, said = run(bot.post_test_task(g, 'Ride the ferry to Solstheim', 'x'))
+again, said = run(bot.post_test_task(g, 'Ride the ferry to Solstheim', FILTERS + 'x'))
 yes('the same title again is not a second thread',
     again is th and len(forum.threads) == 2 and said.startswith('Already'))
-no, said = run(bot.post_test_task(g, 'x', 'y', 'Live'))
+no, said = run(bot.post_test_task(g, 'x', FILTERS + 'y', 'Live'))
 yes('a tag that is not Main or Dev is refused, and nothing is posted',
     no is None and 'Main' in said and 'Dev' in said
     and len(forum.threads) == 2 and len(dforum.threads) == 1)
 no, said = run(bot.post_test_task(g, 'x' * 101, 'y'))
 yes('a title Discord would refuse is refused first', no is None)
 g2, *_ = server()
-no, said = run(bot.post_test_task(g2, 'x', 'y'))
+no, said = run(bot.post_test_task(g2, 'x', FILTERS + 'y'))
 yes('before the setup, it says #test-tasks is not a forum yet',
     no is None and 'not a forum yet' in said)
-no, said = run(bot.post_test_task(g2, 'x', 'y', 'Dev',
+no, said = run(bot.post_test_task(g2, 'x', FILTERS + 'y', 'Dev',
                                   path=os.path.join(TMP, 'never.json')))
 yes('  and a Dev one says #dev-test-tasks is not made yet, nothing posted',
     no is None and 'dev-test-tasks is not made yet' in said)
 import inspect as _insp  # noqa: E402
+import hashlib as _hashlib
+from bot_forums import backfill_test_filters
+
+legacy = Thread('Old ferry check', [forum.available_tags[0]], 'Legacy instructions.', forum)
+legacy.applied_tags = [bot.task_tag_of(forum, 'Main')]
+legacy.archived = True
+legacy.locked = True
+legacy.more.append(Msg(legacy.id + 1000, 'Existing test result.', legacy))
+forum.threads.append(legacy)
+row = dict(thread_id=legacy.id, title=legacy.name, area='In-Game', race='Any',
+           profession='Any', half='Any', **{'class': 'Any'}, hold='Eastmarch',
+           starter_sha256=_hashlib.sha256(legacy.content.encode()).hexdigest())
+yes('historical preview makes no change to an archived task',
+    run(backfill_test_filters(forum, [row], 2)) == [(legacy.id, 'ready')]
+    and legacy.content == 'Legacy instructions.')
+yes('historical apply updates the existing starter and keeps its replies and state',
+    run(backfill_test_filters(forum, [row], 2, apply=True)) == [(legacy.id, 'updated')]
+    and legacy.archived and legacy.locked and len(legacy.more) == 1
+    and legacy.content.endswith('\n\nLegacy instructions.')
+    and [tag.name for tag in legacy.applied_tags] == ['Main', 'In-Game'])
+
 _sig_cmd = _insp.signature(bot.test_task_cmd.callback)
 yes('/test-task has a tag option, Main or Dev, Main when left out (%s)'
     % list(_sig_cmd.parameters),
@@ -1551,15 +1581,17 @@ yes('  and a new Server: Dev test task on it edits that dev post, not a second',
     dp == [] and de == [81] and 'Ferry lag again on dev' in names(df)
     and 'Ferry lag on dev' not in names(df))
 
-hd, said = run(bot.post_test_task(g, 'Measure on dev', 'x', 'Dev',
+tf.available_tags.append(discord.ForumTag(name='In-Game'))
+df.available_tags.append(discord.ForumTag(name='In-Game'))
+hd, said = run(bot.post_test_task(g, 'Measure on dev', FILTERS + 'x', 'Dev',
                                   path=os.path.join(TMP, 'devpass.json')))
-th, said2 = run(bot.post_test_task(g, 'By hand', 'Do it on main.'))
+th, said2 = run(bot.post_test_task(g, 'By hand', FILTERS + 'Do it on main.'))
 out = both()
 yes('a hand post tagged Dev lands in #dev-test-tasks and one tagged Main in '
     '#test-tasks, and the passes from the board leave both alone',
-    hd in df.threads and [x.name for x in hd.applied_tags] == ['Dev']
+    hd in df.threads and [x.name for x in hd.applied_tags] == ['Dev', 'In-Game']
     and 'Measure on dev' not in names(tf)
-    and th in tf.threads and [x.name for x in th.applied_tags] == ['Main']
+    and th in tf.threads and [x.name for x in th.applied_tags] == ['Main', 'In-Game']
     and out == (([], [], []), ([], [], [])))
 
 # ------------ 11. two shapes: #dev-test-tasks for developers, #test-tasks plain --

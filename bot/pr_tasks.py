@@ -237,7 +237,7 @@ def _bot():
                                  TASK_BODY_ROOM=TASK_BODY_ROOM)
 
 
-def problems(body, read_issue=None, bot=None):
+def problems(body, read_issue=None, bot=None, require_filters=False):
     """[(block, [rule broken, ...]), ...] for every block in body, and a list
        of what was not checked. read_issue(n) returns the issue's JSON as
        GitHub gives it, or None when there is no such issue; None skips the
@@ -256,7 +256,7 @@ def problems(body, read_issue=None, bot=None):
             issue_stub, [{'body': comment_of(b)}], bot.TASK_MARK)[0]
         channel = 'dev' if b['kind'] == 'Dev' else 'main'
         rules = list(bot.post_problems(channel, b['title'], text, server=server,
-                                       fix_in_main=None))
+                                       fix_in_main=None, require_filters=require_filters))
         key = (b['issue'], b['kind'])
         if key in seen:
             rules.append('Duplicates: this pull request has another %s test task for '
@@ -498,7 +498,9 @@ def main(argv):
         body = os.environ.get('PR_BODY', '')
     reader = github_reader(repo, token) if token and repo else None
     try:
-        results, skipped = problems(body, reader)
+        minimum = os.environ.get('TEST_FILTERS_FIRST_PR', '').strip()
+        require_filters = minimum.isdecimal() and number.isdecimal() and int(number) >= int(minimum)
+        results, skipped = problems(body, reader, require_filters=require_filters)
         known, kskipped = known_problems(body, reader, head_ref=verified_head)
     except (urllib.error.URLError, OSError, ValueError) as e:
         print('FAIL  an issue the body names could not be read from GitHub, so the check did not finish: %s' % e)
