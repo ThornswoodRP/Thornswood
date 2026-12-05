@@ -978,7 +978,7 @@ pastes your invite link anywhere, so it is worth more than it looks:
 
 > A Skyrim roleplay server set in 4E 205, after the Civil War and the Dragon
 > Crisis. The holds are rebuilding while the Jarls choose a new High King.
-> Free, with Skyrim Special Edition.
+> Free, with Skyrim Special Edition. Ages 18+.
 
 ## Onboarding
 
