@@ -24,6 +24,7 @@ from bot_task_text import strip_footer
 from bot_notices import _github_time
 from bot_pings import UPDATES_PING_ROLE, ping_role
 from bot_github import GITHUB_API, KNOWN_REPO, _github_get, pass_failure
+from bot_main_news import main_release_range
 
 
 # A release's news is posted when it is deployed, not when somebody remembers
@@ -616,7 +617,6 @@ async def watch_release_news():
         known[tag] = info or {'areas': [], 'live': []}
         return known[tag]
     async def main_range(doc):
-        from bot_main_news import main_release_range
         try:
             history = await loop.run_in_executor(None, main_release_range, doc)
         except Exception as e:
