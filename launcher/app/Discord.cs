@@ -381,12 +381,8 @@ namespace Thornswood
             }
         }
 
+        // Both callers hold AccountLock until the account files are updated.
         static void Save(string t, string who, string pic)
-        {
-            lock (AccountLock) SaveAccount(t, who, pic);
-        }
-
-        static void SaveAccount(string t, string who, string pic)
         {
             // Only a real Discord hash is kept. Empty or junk must not leave a
             // bad file that blocks the default portrait, and must not paint
@@ -566,7 +562,7 @@ namespace Thornswood
                 return;
             }
 
-            Save(gotTicket, gotName, gotAvatar);
+            lock (AccountLock) Save(gotTicket, gotName, gotAvatar);
             if (onDone != null) onDone(true, gotName ?? "");
         }
 
@@ -678,7 +674,7 @@ namespace Thornswood
             // have marked looked at, whose snapshots Tidy may now delete.
             if (st.Ok && reply.Contains("\"lookedAt\"")) CrashDump.NoteLookedAt(Field(reply, "lookedAt"));
 
-            if (st.Ok && st.Name.Length > 0 && st.Name != Name) SaveAccount(askedTicket, st.Name, Avatar);
+            if (st.Ok && st.Name.Length > 0 && st.Name != Name) Save(askedTicket, st.Name, Avatar);
             string av = Field(reply, "avatar");
             if (st.Ok && av.Length > 0 && av != Avatar) NoteAvatar(av);
             if (!st.Ok && st.Message.Length == 0) st.Message = "Not allowed in.";
