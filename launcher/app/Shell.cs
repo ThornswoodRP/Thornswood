@@ -109,7 +109,7 @@ namespace Thornswood
         static Image galleryImage; static TextBlock galleryBy;
         // The pictures /api/public is showing and where the card is in turning
         // through them. Null until the feed has answered with at least one.
-        static List<Gallery.Shot> galleryShots;
+        static List<Gallery.Shot> galleryShots, galleryApproved;
         static int galleryAt = -1;
         static DispatcherTimer galleryTimer;
         // Gallery page tools (#731). Play keeps the rotating spotlight only.
@@ -1435,10 +1435,12 @@ namespace Thornswood
                 Dispatcher.UIThread.Post(new Action(delegate
                 {
                     galleryWho = who;
-                    galleryShots = (shots != null && shots.Count > 0) ? shots : null;
+                    galleryApproved = shots;
+                    galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
+                    if (galleryShots?.Count == 0) galleryShots = null;
                     galleryAt = -1;
                     PaintGalleryPage();
-                    if (galleryShots == null || !galleryShots.Exists(shot => !GalleryVideo.IsVideo(shot.Name))) return;
+                    if (galleryShots == null) return;
 
                     if (galleryTimer == null)
                     {
@@ -1533,12 +1535,13 @@ namespace Thornswood
                     // A list that could not be read leaves the pictures as
                     // they are rather than hiding Play's card; one that was
                     // read keeps every picture already loaded.
-                    if (shots == null) shots = galleryShots;
-                    else Gallery.KeepLoaded(shots, galleryShots);
+                    if (shots == null) shots = galleryApproved;
+                    else Gallery.KeepLoaded(shots, galleryApproved);
+                    galleryApproved = shots;
                     // Keep Play's rotation in step with what the Gallery page
                     // just learnt, without forcing a turn mid-page.
-                    galleryShots = shots != null && shots.Count > 0 ? shots : null;
-                    if (galleryShots != null && galleryShots.Exists(shot => !GalleryVideo.IsVideo(shot.Name)))
+                    galleryShots = shots?.FindAll(shot => !GalleryVideo.IsVideo(shot.Name));
+                    if (galleryShots?.Count > 0)
                     {
                         if (galleryAt < 0 || galleryAt >= galleryShots.Count) galleryAt = -1;
                         if (galleryTimer == null)
@@ -1554,6 +1557,7 @@ namespace Thornswood
                     }
                     else
                     {
+                        galleryShots = null;
                         galleryAt = -1;
                         if (galleryTimer != null) galleryTimer.Stop();
                         if (galleryCard != null) galleryCard.IsVisible = false;
@@ -2261,14 +2265,7 @@ namespace Thornswood
         static void ShowNextShot()
         {
             if (galleryShots == null || galleryShots.Count == 0) return;
-            int nextImage = galleryAt;
-            for (int i = 0; i < galleryShots.Count; i++)
-            {
-                nextImage = (nextImage + 1) % galleryShots.Count;
-                if (!GalleryVideo.IsVideo(galleryShots[nextImage].Name)) break;
-            }
-            if (GalleryVideo.IsVideo(galleryShots[nextImage].Name)) return;
-            galleryAt = nextImage;
+            galleryAt = (galleryAt + 1) % galleryShots.Count;
             Gallery.Shot shot = galleryShots[galleryAt];
 
             if (shot.Image != null) { ShowShot(shot); return; }
@@ -2302,9 +2299,8 @@ namespace Thornswood
         /// </summary>
         static void GalleryDecide()
         {
-            if (galleryTimer == null) return;
-            bool seen = galleryShots != null && galleryShots.Exists(shot => !GalleryVideo.IsVideo(shot.Name)) &&
-                        win.IsVisible && pages != null && pages[PagePlay] != null &&
+            if (galleryTimer == null || galleryShots == null) return;
+            bool seen = win.IsVisible && pages != null && pages[PagePlay] != null &&
                         pages[PagePlay].IsVisible &&
                         win.WindowState != WindowState.Minimized && !playing &&
                         !galleryPaused && !GalleryHeld();

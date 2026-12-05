@@ -5,6 +5,7 @@ $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 
 $driver = @'
 using System;
+using System.Text;
 
 namespace Thornswood
 {
@@ -37,6 +38,11 @@ namespace Thornswood
                 page.Contains("src=\"https://thornswood.net/up/windhelm.webm?ticket=test%26a\""));
             Check("the name is accessible and treated as text in the player",
                 page.Contains("aria-label=\"&lt;Windhelm&gt;.webm\"") && !page.Contains("<Windhelm>"));
+            Uri address = GalleryVideo.PageAddress(page);
+            int delimiter = address.AbsoluteUri.IndexOf(',');
+            Check("the allowed navigation exactly represents the generated player",
+                address.AbsoluteUri.StartsWith("data:text/html;charset=utf-8;base64,") &&
+                Encoding.UTF8.GetString(Convert.FromBase64String(address.AbsoluteUri.Substring(delimiter + 1))) == page);
         }
     }
 }

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Net;
+using System.Text;
 using System.Text.RegularExpressions;
 using Avalonia;
 using Avalonia.Controls;
@@ -64,6 +65,11 @@ namespace Thornswood
                    .Replace("{0}", WebUtility.HtmlEncode(name));
         }
 
+        internal static Uri PageAddress(string page)
+        {
+            return new Uri("data:text/html;charset=utf-8;base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(page)));
+        }
+
         public static bool TryShow(Window owner, string name, bool pending, out string error)
         {
             Uri source = Address(name, pending, pending ? Discord.Ticket : null);
@@ -81,6 +87,8 @@ namespace Thornswood
                 return false;
             }
 
+            string page = Page(source, name);
+            Uri pageAddress = PageAddress(page);
             var view = new NativeWebView { AdapterPreference = new[] { WebViewAdapterType.WebView2 } };
             view.EnvironmentRequested += (_, e) =>
             {
@@ -91,7 +99,8 @@ namespace Thornswood
                     windows.UserDataFolder = Path.Combine(Paths.ProfileDir, "GalleryPlayer");
                 }
             };
-            view.NavigationStarted += (_, e) => e.Cancel = e.Request != null && e.Request.AbsoluteUri != "about:blank";
+            view.NavigationStarted += (_, e) =>
+                e.Cancel = e.Request != null && e.Request.AbsoluteUri != "about:blank" && e.Request.AbsoluteUri != pageAddress.AbsoluteUri;
             view.NewWindowRequested += (_, e) => e.Handled = true;
             var status = new TextBlock { Text = "Opening video…", Margin = new Thickness(12, 6) };
             view.NavigationCompleted += (_, e) =>
@@ -132,12 +141,12 @@ namespace Thornswood
                 try
                 {
                     view.Stop();
-                    view.NavigateToString("");
+                    view.Navigate(new Uri("about:blank"));
                 }
                 catch (Exception ex) { Swallow.Note("GalleryVideo, closing the video player", ex); }
                 finally { panel.Children.Remove(view); }
             };
-            view.NavigateToString(Page(source, name));
+            view.NavigateToString(page);
             window.Show(owner);
             error = "";
             return true;
