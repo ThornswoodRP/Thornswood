@@ -546,28 +546,46 @@ else:
             check('made, with no load order on this PC: that is a failed check, said, and not called installed',
                   '  [MISS] Load order' in r['lines'] and r['bad'] == 1 and 'Installed.' not in r['lines'], r['lines'])
 
-        # -- interrupt a later copy after the first one, with real hard links
-        root, pkg, steam, game = fixture('made-copy-fails', made=True)
-        vortex = root.parent / 'Vortex'
-        steam_file = game / 'Data' / 'Steam.fixture'
-        vortex_file = vortex / 'Vortex.fixture'
-        write(steam_file, 'original Steam bytes')
-        write(vortex_file, 'original Vortex bytes')
-        own_data = root / 'Game' / 'Data'
-        os.link(steam_file, own_data / 'A.fixture')
-        os.link(vortex_file, own_data / 'B.fixture')
-        write(pkg / 'Game' / 'Data' / 'A.fixture', 'new first file')
-        write(pkg / 'Game' / 'Data' / 'B.fixture', 'new second file')
-        write(root / 'Profile' / 'Payload' / 'old.fixture', 'previous payload')
+        # -- replace two linked names in a made folder, with and without a copy error
+        def linked_replacement(name):
+            root, pkg, steam, game = fixture(name, made=True)
+            vortex = root.parent / 'Vortex'
+            steam_file = game / 'Data' / 'Steam.fixture'
+            vortex_file = vortex / 'Vortex.fixture'
+            write(steam_file, 'original Steam bytes')
+            write(vortex_file, 'original Vortex bytes')
+            own_data = root / 'Game' / 'Data'
+            os.link(steam_file, own_data / 'A.fixture')
+            os.link(vortex_file, own_data / 'B.fixture')
+            write(pkg / 'Game' / 'Data' / 'A.fixture', 'new first file')
+            write(pkg / 'Game' / 'Data' / 'B.fixture', 'new second file')
+            write(root / 'Profile' / 'Payload' / 'old.fixture', 'previous payload')
+            return root, pkg, steam, game, vortex, steam_file, vortex_file, own_data
+
+        root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-fails')
         before = tree(root)
         external = (tree(steam), tree(vortex))
-        r = run('install', root, pkg, steam, game, '0', '', pkg / 'Game' / 'Data' / 'B.fixture')
-        check('failed later copy stops without reporting success', r['stop'] is not None
+        later = pkg / 'Game' / 'Data' / 'B.fixture'
+        r = run('install', root, pkg, steam, game, '0', '', later)
+        check('failed later copy stops without reporting success', not later.exists() and r['stop'] is not None
               and 'B.fixture' in r['stop'] and 'Installed.' not in r['lines'])
         check('failed later copy leaves the whole install and both links intact', tree(root) == before
               and os.path.samefile(steam_file, own_data / 'A.fixture')
               and os.path.samefile(vortex_file, own_data / 'B.fixture'))
         check('failed later copy never writes through to Steam or Vortex', (tree(steam), tree(vortex)) == external)
+
+        root, pkg, steam, game, vortex, steam_file, vortex_file, own_data = linked_replacement('made-copy-succeeds')
+        external = (tree(steam), tree(vortex))
+        r = run('install', root, pkg, steam, game, '0', '')
+        installed = tree(own_data)
+        check('successful replacement puts both new files in the made folder', r['stop'] is None
+              and installed.get('A.fixture') == b'new first file'
+              and installed.get('B.fixture') == b'new second file'
+              and not (root / 'Profile' / 'Payload').exists())
+        check('successful replacement leaves both sources unchanged and breaks only the destination links',
+              (tree(steam), tree(vortex)) == external
+              and (own_data / 'A.fixture').is_file() and not os.path.samefile(steam_file, own_data / 'A.fixture')
+              and (own_data / 'B.fixture').is_file() and not os.path.samefile(vortex_file, own_data / 'B.fixture'))
 
         # -- an old Game folder with no record: parked, nothing deleted
         root, pkg, steam, game = fixture('leftover', leftover=True)
