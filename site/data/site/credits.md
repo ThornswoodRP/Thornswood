@@ -60,10 +60,10 @@ with no account.
 <!-- engine-pin:credits -->
 The server's engine recorded for the next release, `scam_native.node`, is
 built from one commit,
-[`c2df568e`](https://github.com/ThornswoodRP/skymp/tree/c2df568ebdc6f4a0564d654769d0fcc64c703c06).
+[`b52feb80`](https://github.com/ThornswoodRP/skymp/tree/b52feb8064a4acdd84e106896bd97d1aa9e4200a).
 That commit starts from
 [SkyMP](https://github.com/skyrim-multiplayer/skymp) at `2849e676`, and
-[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...c2df568e)
+[every change Thornswood made](https://github.com/ThornswoodRP/skymp/compare/2849e676...b52feb80)
 is the difference between the two.
 <!-- /engine-pin:credits -->
 
@@ -185,6 +185,9 @@ on GitHub: [.NET](https://github.com/dotnet/dotnet) at commit `8e0f8ed2`,
 [HarfBuzz](https://github.com/harfbuzz/harfbuzz),
 [MicroCom](https://github.com/kekekeks/MicroCom) at commit `cd2fa3c8` and
 [Velopack](https://github.com/velopack/velopack) at commit `92d6a1c9`.
+Gallery video playback uses [Avalonia.Controls.WebView](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/tree/3df9183123403dfb0d079f876bed03f8c8c78353) 12.1.2
+under the MIT licence, with the [WebView2 Runtime](https://learn.microsoft.com/microsoft-edge/webview2/)
+installed on Windows.
 
 **The Thornswood Client Runtime** is Thornswood's own mod on
 [Nexus Mods](https://www.nexusmods.com/skyrimspecialedition/mods/192762), and

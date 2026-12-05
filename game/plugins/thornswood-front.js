@@ -1297,6 +1297,7 @@
       menuChosenAt = Date.now();
       menuSaidAt = Date.now();
       menuSaidTimes = 0;
+      if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}');
     // The list the launcher wrote for the page. Gone now, so the page
@@ -1725,6 +1726,26 @@
     relogAt = 0;
   }
 
+  function returnedToTitle() {
+    // Esc can open the native Main Menu while Papyrus updates are paused.
+    // A deliberate return already cleared this flag and prepared its choice.
+    if (!globalThis.__thornswoodInWorld) { return; }
+    globalThis.__thornswoodInWorld = false;
+    try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the old connection:', e); }
+    const tags = nameTags();
+    if (tags) {
+      for (const id of Object.values(tags)) {
+        try { sp.destroyText(id); } catch (e) { log('menu: could not clear a name tag:', e); }
+      }
+      sp.storage.idTextNickname = {};
+    }
+    if (typeof clearCharacterNumberTags === 'function') { clearCharacterNumberTags(); }
+    clearOverhead();
+    T.js("var oldNeeds=document.getElementById('ts-hud');if(oldNeeds)oldNeeds.remove();");
+    if (chooseAtMenu && PROFILE > 0) {
+      backToChoice({ id: PROFILE, name: '', switched: true });
+    }
+  }
   /*
     THE GAME REFUSED TO BUILD THE PICK'S SAVE (#1994).
 
@@ -1755,6 +1776,13 @@
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the connection to the game server:', e); }
     backToChoice({ id: me, name: '', ended: LOAD_REFUSED_WORDS });
     return true;
+  }
+
+  try {
+    sp.on('mainMenuOpened', guard('return to title', returnedToTitle));
+  } catch (e) {
+    // Older SkyrimPlatform builds do not expose the native title event.
+    log('menu: this engine does not expose native main menu arrival');
   }
 
   /*
@@ -3622,31 +3650,18 @@
     Whiterun gate stays locked. So one press was one handover and every swing
     after it was free exercise.
 
-    The events do pass through here, so this is the only place that can count
-    them. Each one is reported as /chopped on the chat overlay socket, the same
-    channel a broken lockpick already rides, and the server decides whether it
-    is worth anything: choppedSwing credits nobody it has not just watched
-    press a block, and no faster than an axe can fall. Typing the word is
-    worth nothing.
-
-    WHICH EVENT IS THE FALL. The four IdleWoodChop records in Skyrim.esm are
-    Start, EnterInstant, Stop and Exit, and those are the session, not the
-    swing: the fall itself is an annotation inside the animation and it does
-    not have to be one of those names. So this matches a family rather than a
-    name, and WRITES DOWN, ONCE EACH, EVERY EVENT IT SAW DURING A SESSION THAT
-    IT DID NOT COUNT. After one session at a block the log names the real
-    event, and this can be narrowed to exactly it instead of guessed at again.
+    Skyrim's animation graph emits the actor clip's axe impact internally.
+    The native woodChopImpact event carries that annotation to JS. The
+    server still checks the player's active chopping block, tool and cadence.
   */
-  const CHOP_START = /woodchop.*(start|enter)/i;
-  const CHOP_END = /woodchop.*(stop|exit)|idlechairexitstart|idleforcedefaultstate/i;
-  // The fall. Broad on purpose until the log says what it actually is.
-  const CHOP_HIT = /chop|hit|impact|swing/i;
-  /* A session is only this long without another event, so somebody who walks
-     away mid animation is not left counted as chopping. */
-  const CHOP_IDLE_MS = 15000;
-  let chopping = 0;          // when the session started, 0 for none
-  let chopSeen = 0;          // when an event last arrived
-  const chopUnknown = {};    // event names seen and not counted, once each
+  let hasWoodChopImpact = false;
+  function reportWoodChopImpact() { tellServer('/chopped'); }
+  try {
+    sp.on('woodChopImpact', reportWoodChopImpact);
+    hasWoodChopImpact = true;
+  } catch (err) {
+    say('chopping: this client does not expose axe impacts');
+  }
 
   /*
     ---------------------------------------------- and every fall of the pick
@@ -3706,37 +3721,16 @@
           const now = Date.now();
 
           watchTheSwing(name, now);
-
-          if (CHOP_START.test(name)) {
-            chopping = now; chopSeen = now;
-            say('chopping: session started on ' + name);
-            return;
-          }
-          if (!chopping) { return; }
-          if (now - chopSeen > CHOP_IDLE_MS) { chopping = 0; return; }
-          chopSeen = now;
-
-          if (CHOP_END.test(name)) {
-            chopping = 0;
-            say('chopping: session ended on ' + name);
-            return;
-          }
-          if (CHOP_HIT.test(name)) {
-            tellServer('/chopped');
-            return;
-          }
-          // Not counted, and worth knowing about exactly once.
-          if (!chopUnknown[name]) {
-            chopUnknown[name] = true;
-            say('chopping: saw ' + name + ' and did not count it as a swing');
+          if (!hasWoodChopImpact && (name === 'SoundPlay.NPCHumanWoodChop' ||
+              name === 'SoundPlay . NPCHumanWoodChop')) {
+            reportWoodChopImpact();
           }
         } catch (err) { }
       },
       leave() { }
     }, 0x14, 0x14);
-    say('watching for the axe');
   } catch (e) {
-    say('could not watch for the axe, so wood comes per press only: ' + e);
+    say('could not watch for mining animation events: ' + e);
   }
 
   /*
@@ -4037,6 +4031,51 @@
     }
   }
 
+  // RaceMenu sends these through SKSE, while the multiplayer client blocks
+  // their stock Papyrus receivers. Write the same native appearance fields
+  // that SkyMP reads when the player accepts the menu.
+  sp.on('modEvent', guard('RaceMenu colors', (event) => {
+    const hair = event.eventName === 'RSM_HairColorChange';
+    if (!hair && event.eventName !== 'RSM_TintColorChange') { return; }
+    if (event.sender || !raceMenuOpen() || !/^-?\d{1,10}$/.test(event.strArg)) { return; }
+    const argb = Number(event.strArg);
+    if (argb < -0x80000000 || argb > 0xffffffff) { return; }
+
+    if (hair) {
+      const player = sp.Actor.from(sp.Game.getPlayer());
+      const base = player && sp.ActorBase.from(player.getBaseObject());
+      // Use RaceMenu's own reusable ColorForm. Creating a new form for
+      // every color-picker preview would accumulate forms.
+      const color = sp.ColorForm.from(sp.Game.getFormFromFile(0x801, 'RaceMenu.esp'));
+      if (base && color) {
+        color.setColor(argb & 0xffffff);
+        base.setHairColor(color);
+        sp.Game.updateHairColor();
+      }
+      return;
+    }
+
+    const argument = event.numArg;
+    // RaceMenu encodes type * 1000 + index. Only native tint types are
+    // captured by SkyMP, and the index must name that type's actual mask.
+    if (!Number.isInteger(argument) || argument < 0 || argument >= 15000) { return; }
+    const type = Math.floor(argument / 1000);
+    const index = argument % 1000;
+    const available = sp.Game.getNumTintsByType(type);
+    if (index >= available) { return; }
+    // RaceMenu selects one native warpaint at a time. Clear the alpha of
+    // the previously selected mask so observers never receive two.
+    if (type === 7 && (argb >>> 24)) {
+      for (let i = 0; i < available; i++) {
+        if (i === index) { continue; }
+        const previous = sp.Game.getTintMaskColor(type, i) | 0;
+        if (previous >>> 24) { sp.Game.setTintMaskColor(previous & 0xffffff, type, i); }
+      }
+    }
+    sp.Game.setTintMaskColor(argb | 0, type, index);
+    sp.Game.updateTintMaskColors();
+  }));
+
   /*
     The race menu closing, told to the server as a line. The server waits
     for the face to arrive on the change form and reads it as new when its
@@ -4063,6 +4102,22 @@
   let raceToldAt = 0;
   const RACE_BEAT_MS = 60000;
   sp.on('update', guard('race', () => {
+    if (sp.storage?.thornswoodRaceHeightReset === true) {
+      sp.storage.thornswoodRaceHeightReset = false;
+      // Change character can reuse the same Skyrim player reference without a
+      // save load. Clear its old RaceMenu key before the new actor uses it.
+      try {
+        const pc = sp.Game.getPlayer();
+        if (pc) {
+          for (const female of [false, true]) {
+            for (const firstPerson of [false, true]) {
+              const removed = sp.callNative('NiOverride', 'RemoveNodeTransformScale', undefined, pc, firstPerson, female, 'NPC', 'RSMPlugin');
+              if (removed) { sp.callNative('NiOverride', 'UpdateNodeTransform', undefined, pc, firstPerson, female, 'NPC'); }
+            }
+          }
+        }
+      } catch (e) { log('could not clear the previous RaceMenu height:', e); }
+    }
     const open = raceMenuOpen();
     if (open && T.ready && Date.now() - raceToldAt >= RACE_BEAT_MS) {
       if (!raceToldAt) { log('the race menu is up, telling the server once a minute while it is'); }
@@ -4083,9 +4138,119 @@
         return;
       }
       log('the race menu closed, telling the server');
-      tellServer('/face done');
+      let height = '';
+      try {
+        const pc = sp.Game.getPlayer();
+        const base = pc && sp.ActorBase.from(pc.getBaseObject());
+        if (base) {
+          // RaceMenu uses the NPC node override, separate from actor scale.
+          const scale = sp.callNative('NiOverride', 'GetNodeTransformScale', undefined, pc, false, base.getSex() === 1, 'NPC', 'RSMPlugin');
+          if (scale === 0) { height = ' 1.00'; } // NiOverride has no custom height.
+          else if (typeof scale === 'number' && scale >= 0.25 && scale <= 2) { height = ' ' + scale.toFixed(2); }
+        }
+      } catch (e) { log('could not read the RaceMenu height:', e); }
+      tellServer('/face done' + height);
     }
   }));
+
+  // RaceMenu preview light. Its SWF sends these SKSE events even when the
+  // stock Papyrus menu-open handler did not run. Use its own light and move
+  // it to the same spot, with no change to the general Papyrus event block.
+  let previewLight = null;
+  let previewLightWanted = true;
+
+  function previewLightRef(light) {
+    return sp.ObjectReference.from(sp.Game.getFormEx(light.id));
+  }
+  function clearPreviewLight() {
+    const light = previewLight;
+    previewLight = null;
+    previewLightWanted = true;
+    if (!light || !light.owned) { return; }
+    const ref = previewLightRef(light);
+    if (!ref) { return; }
+    ref.disableNoWait(false);
+    void ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
+  }
+
+  function startPreviewLight() {
+    const player = sp.Game.getPlayer();
+    const base = sp.Game.getFormFromFile(0x803, 'RaceMenu.esp');
+    if (!player || !base) { return; }
+    // The initialized event comes after the menu opens. Reuse the stock
+    // light if RaceMenu already made one, and leave ownership with its script.
+    const cell = player.getParentCell();
+    if (!cell) { return; }
+    const formId = base.getFormID(), formType = base.getType();
+    const count = cell.getNumRefs(formType);
+    let existing = null, nearest = 256 * 256;
+    for (let i = 0; i < count; i++) {
+      const candidate = cell.getNthRef(i, formType);
+      const candidateBase = candidate && candidate.getBaseObject();
+      if (!candidateBase || candidateBase.getFormID() !== formId) { continue; }
+      const dx = candidate.getPositionX() - player.getPositionX();
+      const dy = candidate.getPositionY() - player.getPositionY();
+      const dz = candidate.getPositionZ() - player.getPositionZ();
+      const distance = dx * dx + dy * dy + dz * dz;
+      if (distance < nearest) { existing = candidate; nearest = distance; }
+    }
+    if (existing) {
+      previewLight = { id: existing.getFormID(), owned: false, ready: true };
+      if (!previewLightWanted) { existing.disableNoWait(false); }
+      return;
+    }
+    const ref = player.placeAtMe(base, 1, false, true);
+    if (!ref) { return; }
+    // SkyrimPlatform's Papyrus wrappers belong to the current update.
+    const light = { id: ref.getFormID(), owned: true, ready: false };
+    previewLight = light;
+    const heading = player.getAngleZ() * Math.PI / 180;
+    const onMoveFailed = e => {
+      if (previewLight === light) { clearPreviewLight(); }
+      log('could not position the RaceMenu preview light:', e);
+    };
+    try {
+      void ref.moveTo(player, 60 * Math.sin(heading), 60 * Math.cos(heading), player.getHeight(), false).then(
+        () => sp.once('update', guard('race menu preview light placed', () => {
+          if (previewLight !== light || !raceMenuOpen()) { return; }
+          const placed = previewLightRef(light);
+          if (!placed) { previewLight = null; return; }
+          light.ready = true;
+          if (previewLightWanted) { placed.enableNoWait(false); }
+        })),
+        e => sp.once('update', guard('race menu preview light placement failed', () => onMoveFailed(e))),
+      );
+    } catch (e) { onMoveFailed(e); }
+  }
+
+  sp.on('modEvent', guard('race menu preview light', e => {
+    if (!e || e.sender || !raceMenuOpen()) { return; }
+    if (e.eventName === 'RSM_Initialized' || e.eventName === 'RSM_Reinitialized') {
+      if (!previewLight) { startPreviewLight(); }
+      return;
+    }
+    if (e.eventName !== 'RSM_ToggleLight' || e.strArg !== '' || (e.numArg !== 0 && e.numArg !== 1)) { return; }
+    previewLightWanted = e.numArg === 1;
+    if (!previewLight) {
+      if (previewLightWanted) { startPreviewLight(); }
+      return;
+    }
+    if (!previewLight.ready) { return; }
+    const active = previewLightRef(previewLight);
+    if (!active) { previewLight = null; return; }
+    if (previewLightWanted) { active.enableNoWait(false); }
+    else { active.disableNoWait(false); }
+  }));
+  sp.on('menuClose', guard('race menu preview light close', e => {
+    if (e && e.name === 'RaceSex Menu') { clearPreviewLight(); }
+  }));
+  sp.on('preLoadGame', guard('race menu preview light before load', () => {
+    // The old world owns the temporary reference. This event has no VM,
+    // so invalidate it without touching it once a save transition begins.
+    previewLight = null;
+    previewLightWanted = true;
+  }));
+  // End RaceMenu preview light.
 
   /*
     ------------------------------------------ closing Skyrim while making a face
@@ -7403,6 +7568,10 @@
     never reuses an old id.
   */
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
+  const characterNumberTags = {};
+  const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
+  const CHARACTER_NUMBER_SIZE = 0.32;
+  const CHARACTER_NUMBER_OFFSET = 14;
   let tagParty = {};          // form id hex -> true: in your party (the server's party list)
   let tagHide = {};           // form id hex -> true: you hid their name (near list or party row h)
 
@@ -7427,6 +7596,44 @@
       const t = sp.storage['idTextNickname'];
       return (t && typeof t === 'object') ? t : null;
     } catch (e) { return null; }
+  }
+
+  function removeCharacterNumberTag(hex) {
+    const tag = characterNumberTags[hex];
+    if (!tag) { return; }
+    sp.destroyText(tag.id);
+    delete characterNumberTags[hex];
+  }
+
+  function clearCharacterNumberTags() {
+    for (const hex of Object.keys(characterNumberTags)) {
+      removeCharacterNumberTag(hex);
+    }
+  }
+
+  function drawCharacterNumberTag(hex, textId, profileId) {
+    let tag = characterNumberTags[hex];
+    if (tag && (tag.parent !== textId || tag.profileId !== profileId)) {
+      removeCharacterNumberTag(hex);
+      tag = null;
+    }
+    // Use the parent's actual position so the number follows the name through
+    // camera motion and uses the same line-of-sight and distance checks.
+    const [x, nameY] = sp.getTextPos(textId);
+    if (!Number.isFinite(x) || !Number.isFinite(nameY)) {
+      removeCharacterNumberTag(hex);
+      return;
+    }
+    const y = nameY + CHARACTER_NUMBER_OFFSET;
+    if (!tag) {
+      const id = sp.createText(x, y, '#' + profileId, CHARACTER_NUMBER_COLOUR);
+      characterNumberTags[hex] = { id, parent: textId, profileId, x, y };
+      sp.setTextSize(id, CHARACTER_NUMBER_SIZE);
+    } else if (tag.x !== x || tag.y !== y) {
+      sp.setTextPos(tag.id, x, y);
+      tag.x = x;
+      tag.y = y;
+    }
   }
 
   /*
@@ -7468,7 +7675,11 @@
   */
   sp.on('update', guard('name tags', () => {
     const tags = nameTags();
-    if (!tags) { return; }
+    if (!tags) {
+      clearCharacterNumberTags();
+      return;
+    }
+    const near = nearList() || {};
     let hideAll = false;
     try { hideAll = !!globalThis.thornswoodHideAllNames; } catch (e) { hideAll = false; }
     const seen = {};
@@ -7479,7 +7690,14 @@
       if (textId === undefined || textId === null) { continue; }
       const hex = Number(key).toString(16);
       seen[hex] = true;
+      const person = near[hex];
       const colour = (hideAll || tagHide[hex]) ? 'hidden' : (tagParty[hex] ? 'party' : 'plain');
+      const profileId = person && person.p;
+      if (colour !== 'hidden' && person && !person.h && Number.isSafeInteger(profileId) && profileId > 0) {
+        drawCharacterNumberTag(hex, textId, profileId);
+      } else {
+        removeCharacterNumberTag(hex);
+      }
       const had = tagWrote[hex];
       if (had && had.id === textId && had.colour === colour) { continue; }
       // A brand new tag that should be plain already is: the client made it white.
@@ -7493,6 +7711,9 @@
     for (const hex in tagWrote) {
       if (!Object.prototype.hasOwnProperty.call(tagWrote, hex)) { continue; }
       if (!seen[hex]) { delete tagWrote[hex]; }
+    }
+    for (const hex of Object.keys(characterNumberTags)) {
+      if (!seen[hex]) { removeCharacterNumberTag(hex); }
     }
     if (wrote) {
       const said = Object.keys(tagWrote).filter(h => tagWrote[h].colour !== 'plain')
@@ -7633,6 +7854,15 @@
     } catch (e) { }
     rec.id = 0;
     rec.said = '';
+  }
+
+  function clearOverhead() {
+    for (const records of [overheadHeads, overheadMarks]) {
+      for (const key of Object.keys(records)) {
+        overheadDrop(records[key]);
+        delete records[key];
+      }
+    }
   }
 
   /*
@@ -10600,6 +10830,10 @@
     if (what === 'help:ready') { log('the help panel is in'); helpToPage(); return; }
     // Report a problem (#3155): to the game server as /problem, which takes
     // where the character stands itself and sends it on to the site.
+    if (what.indexOf('help:prayer ') === 0) {
+      tellServer('/shrine-prayer ' + what.slice('help:prayer '.length));
+      return;
+    }
     if (what.indexOf('help:problem ') === 0) {
       const text = what.slice(13).replace(/\s+/g, ' ').trim().slice(0, 1000);
       if (text) { log('help: a problem report sent,', text.length, 'characters'); tellServer('/problem ' + text); }
@@ -10816,7 +11050,7 @@
     Patrick, 22 Oct 2026, on his page: C, on the map menu. A strip at the top
     of the screen while MapMenu is up, gone the moment it closes:
 
-      26th of Frostfall, 4E 252
+      26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
 

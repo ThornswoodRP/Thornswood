@@ -489,7 +489,8 @@ for (const at of Object.keys(WRITERS)) {
   const handLand = lift('  function landParcelHand(row, landed) {', '\n  }\n') || '';
   const parcelLand = lift('  function landParcel(row, landed) {', '\n  }\n') || '';
   yes('a parcel\'s hand over puts in only the stack its notice holds, which a saved pack gave up, and the notice comes down with it',
-    /var give = JSON\.parse\(JSON\.stringify\(p\.entry\)\);\s*\n\s*give\.count = Number\(p\.count\);/.test(hand) &&
+    /var give = recoverPropertyItem\(Object\.assign\(\{\}, p\.entry, \{ count: Number\(p\.count\) \}\)\);/.test(hand) &&
+    /if \(!give\) \{ return 'The parcel holds something unavailable/.test(hand) &&
     /entries\.push\(give\);\s*\n\s*return \{ entries: entries, taken: \[\] \};/.test(hand) &&
     (hand.match(/entries\.push\(/g) || []).length === 1 &&
     /var kept = JSON\.parse\(JSON\.stringify\(row\.taken\[1\] \|\| \{\}\)\);/.test(parcelLand) &&
@@ -542,8 +543,8 @@ for (const at of Object.keys(WRITERS)) {
   callers.sort();
   // A fish trap taken up hands back the trap and its water's catch, a
   // FISH_BY_BASE row, in one write (#4655).
-  yes('atomic item bundles are only paid by the checked dungeon reward, three harvests and a fish trap',
-      callers.join(',') === 'dungeon loot/give,outer/collectFishTrap,outer/fish,outer/game,outer/loot');
+  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, and starter supplies',
+      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/collectFishTrap,outer/fish,outer/game,outer/loot');
   const reward=bodyOf('dungeon loot/give') || '';
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
@@ -692,7 +693,8 @@ for (const at of Object.keys(WRITERS)) {
   });
   const holds = lift('  var LEDGER_HOLDS = [', ';\n');
   yes('the ledger\'s withdrawal and the haul\'s hand over are in the gamemode', drive.every(Boolean) && !!holds);
-  if (drive.every(Boolean) && holds) {
+  const propertyBase = lift('  function propertyBase(base) {', '\n  }\n');
+  if (drive.every(Boolean) && holds && propertyBase) {
     attempt('driving a haul\'s payout', function () {
       const A = 0xff000058;
       const store = {};
@@ -706,7 +708,7 @@ for (const at of Object.keys(WRITERS)) {
       const owing = {};
       let ids = 0;
       const api = new Function('mp', 'GOLD_ID', 'funds', 'notices', 'plog', 'save', 'onlineActorOf', 'owing', 'newId',
-        holds + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
+        holds + '\n' + propertyBase + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
         fakeMp(store), GOLD, funds, notices, function () { }, function () { },
         function (pid) { return pid === 7 ? A : 0; }, owing, function () { return 'id-' + (++ids); });
       const owedTo = function (pid) {
@@ -728,7 +730,8 @@ for (const at of Object.keys(WRITERS)) {
           api.withdraw('riften', 1, 'x') === false);
     });
   }
-  const pay = lift('  function owe(profileId, entry, line) {', '\n  }\n');
+  const owe = lift('  function owe(profileId, entry, line) {', '\n  }\n');
+  const pay = propertyBase && owe ? propertyBase + '\n' + owe : null;
   const held = lift('  function payHeld(hold, n, actorId) {', '\n  }\n');
   const who = lift('  function profileOf(actorId) {', '\n  }\n');
   yes('what is owed and the held pay are in the gamemode', pay !== null && held !== null && who !== null);
@@ -862,11 +865,13 @@ function goldDescriptors(text) {
       dungeonGold.gold.length===1 && /var GOLD_DESC = 'f:Skyrim.esm';/.test(dungeon || ''));
   const sceneQuest = lift('// ==== thornswood custom quests ====','// ==== end thornswood custom quests ====');
   const sceneGold = goldDescriptors(sceneQuest || '');
-  yes('scene finish gold is the named GOLD_DESC row, and those lines stay in the scan',
+  yes('quest rewards use the named GOLD_DESC row and each payout stays in the scan',
       !!sceneQuest && sceneGold.gold.length === 0 &&
-      (sceneQuest.match(/\bitem:\s*GOLD_DESC\b/g) || []).length === 3 &&
+      (sceneQuest.match(/\bitem:\s*GOLD_DESC\b/g) || []).length === 5 &&
       (sceneQuest.match(/\{item: GOLD_DESC, count: row\.gold\}/g) || []).length === 2 &&
       (sceneQuest.match(/\{item:GOLD_DESC,count:open\.terms\.gold\}/g) || []).length === 1 &&
+      /changes\.push\(\{item:GOLD_DESC,count:row\.gold\}\);[\s\S]+?keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
+      /return keep\(actor,b,\[\{item:GOLD_DESC,count:row\.gold\}\],eligible\)/.test(sceneQuest) &&
       /!paid\.ok \|\| paid\.gold!==open\.terms\.gold/.test(sceneQuest) &&
       !/addItem\(actor, GOLD_DESC/.test(sceneQuest) &&
       /if \(!keep\(actor, b, changes,eligible\)\)/.test(sceneQuest) &&

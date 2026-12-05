@@ -1,4 +1,5 @@
 'use strict';
+const PACK_IDS = require('../../tests/fixtures/pack-ids-engine');
 /*
   test-511-trade-cargo.js
 
@@ -287,14 +288,14 @@ try {
       log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); },
       // The loads' packFirst settles on a timer (#5908); nothing here loads.
       setInterval: function () { return 1; }, clearInterval: function () { },
-      mp: { getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } }
+      mp: { ...PACK_IDS, getServerSettings: function () { return Object.assign({ privDir: 'private' }, opt.settings || {}); } }
     };
     if (opt.release) { box.__thornswoodRelease = opt.release; }
     box.globalThis = box;
     vm.createContext(box);
     const back = process.cwd();
     process.chdir(dir);
-    try { vm.runInContext(blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
+    try { vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + blockSrc, box, { filename: 'gamemode.js (trade ships)' }); } finally { process.chdir(back); }
     return { box: box, logged: logged.filter(function (l) { return /^\[ships\]/.test(l); }) };
   }
   function server(name, register) {

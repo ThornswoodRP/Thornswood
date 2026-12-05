@@ -192,10 +192,10 @@ WHAT IT PUTS IN THE PLUGIN
       reference carries, then its cell's, then the ground under a world's
       persistent cell, then the nearest ground within six cells that names a
       place, with the policy's place holds (4) read in. A Thornswood
-      plugin's own placement outside its hold, and one a quest or trade
-      table draws from (SOURCE_TABLES), stop the build. Which ones was
-      measured by scripts/dev/Measure-HoldResources.py, and the policy says
-      what it found beside each.
+      plugin's own placement outside its hold stops this step. The retrieval
+      step checks the manifest against all four protected source tables
+      once they are available (#6364). The policy records the measurements
+      from scripts/dev/Measure-HoldResources.py beside each resource.
       An ore seam outside its hold is not switched off but turned (#7477):
       the same placement, its place, scale, location and enable parent its
       own, with the same vein of an ordinary ore as its base (seam_target),
@@ -364,6 +364,7 @@ import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overr
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
+import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
 import own_plugins  # noqa: E402  (where each plugin of the load order is read from, #2923)
 
@@ -406,7 +407,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
+GROUP_ORDER = [b'HDPT', b'RACE', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -804,6 +805,27 @@ COIN_PURSES = (('skyrim.esm', 0x0D790C),   # CoinPurseSmall
 # a field this does not know would keep its old plugin's numbering, which is
 # the one mistake that would be found months later.
 FIELDS = {
+    b'RACE': {
+        'fid': {b'AHCF', b'AHCM', b'ATKR', b'DFTF', b'DFTM', b'FLMV', b'FTSF', b'FTSM', b'GNAM', b'HEAD',
+                b'LNAM', b'MTYP', b'NAM4', b'NAM5', b'NAM7', b'NAM8', b'ONAM', b'QNAM', b'RNAM', b'RNMV',
+                b'RPRF', b'RPRM', b'SNMV', b'SPLO', b'SPMV', b'SWMV', b'TINC', b'TIND', b'UNES', b'WKMV', b'WNAM'},
+        'array': {b'DNAM', b'ENAM', b'HCLF', b'HNAM', b'KWDA', b'VTCK'},
+        'structs': {b'ATKD': (44, (8, 28))},
+        'plain': {b'ANAM', b'ATKE', b'BOD2', b'BODT', b'DATA', b'EDID', b'FNAM', b'INDX', b'KSIZ',
+                  b'MNAM', b'MODL', b'MODT', b'MPAI', b'MPAV', b'MTNM', b'NAM0', b'NAM1', b'NAM2',
+                  b'NAM3', b'NAME', b'PHTN', b'PHWT', b'PNAM', b'SPCT', b'SPED', b'TINI', b'TINL',
+                  b'TINP', b'TINT', b'TINV', b'TIRS', b'UNAM', b'VNAM'},
+        'strings': {b'FULL'},
+        'dlstrings': {b'DESC'},
+        'drop': set(),
+    },
+    b'HDPT': {
+        'fid': {b'CNAM', b'HNAM', b'RNAM', b'TNAM'},
+        'array': set(),
+        'plain': {b'DATA', b'EDID', b'MODL', b'MODT', b'NAM0', b'NAM1', b'PNAM'},
+        'strings': {b'FULL'},
+        'drop': set(),
+    },
     b'ALCH': {
         'fid': {b'YNAM', b'ZNAM', b'EFID'},
         'array': {b'KWDA'},
@@ -1412,9 +1434,8 @@ HOLD_NEAREST = 6
 # The nine holds. Solstheim is a hold location in the records but not one of
 # Skyrim's holds, so nothing grows only there.
 NINE_HOLDS = HOLD_LOCATIONS[:9]
-# The tables whose rows name a placed reference a quest or a trade draws from,
-# by its reference field. A hold-only switch-off that reaches one stops the
-# build, so the quest is decided rather than emptied.
+# Source tables used by the rare-seam rule (10b). The hold-only guard runs
+# separately in the retrieval step, where all four tables are available.
 SOURCE_TABLES = ('merchant-scarce-harvest.json', 'merchant-scarce-geodes.json', 'merchant-scarce-fishing.json',
                  'merchant-orchard.json')
 
@@ -1748,6 +1769,47 @@ def ref_holds(plugins, win, planned=None, rooms=None):
     return place
 
 
+def color_overrides(variants, plugins, rn, strings):
+    races, eyes = variants
+    hair = [rn.gid((character_colors.CONTENT, fid)) for fid, *_ in character_colors.HAIR_COLORS]
+    scales = [(rn.gid((character_colors.CONTENT, fid)), character_colors.SCALE_PRESET_START + i,
+               character_colors.SCALE_STRENGTH) for i, (fid, *_) in enumerate(character_colors.SCALE_COLORS)]
+    for entry, argonian in races:
+        src = plugins[entry.pi]
+        what = '%s RACE 0x%08X' % (src.name, entry.fid)
+        pairs = copy_record(src, entry, rn, strings, what)
+        try:
+            pairs = character_colors.add_palette(pairs, hair, scales if argonian else [])
+        except ValueError as error:
+            raise SystemExit(f'STOP. {what}: {error}. Nothing was written.') from error
+        yield entry.tag, (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED, pack_subrecords(pairs), entry)
+    for entry in eyes:
+        src = plugins[entry.pi]
+        if rn.masters is None:
+            # The restored flags can match Skyrim exactly. Require the mod
+            # whose winning record disabled them even if its IDs are all Skyrim's.
+            rn.named.add(src.name.lower())
+            rn.named.update(name.lower() for name in src.masters)
+        what = '%s HDPT 0x%08X' % (src.name, entry.fid)
+        pairs = character_colors.make_eye_playable(copy_record(src, entry, rn, strings, what))
+        flags = entry.flags & ~(COMPRESSED | character_colors.NON_PLAYABLE)
+        yield entry.tag, (rn.one(src, entry.fid, what), flags, pack_subrecords(pairs), entry)
+
+
+def color_variants(plugins, policy):
+    winning = winners(plugins, {b'RACE', b'HDPT', b'FLST', b'TXST', b'CLFM'})
+    try:
+        races, eyes = character_colors.variants(plugins, winning, subrecords)
+    except ValueError as error:
+        raise SystemExit(f'STOP. Character creation colors: {error}. Nothing was written.') from error
+    denied = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
+    for entry in [e for e, _ in races] + eyes:
+        if plugins[entry.pi].name.lower() in denied:
+            raise SystemExit(f'STOP. A character color needs a record from {plugins[entry.pi].name}, '
+                             'which the build does not copy. Nothing was written.')
+    return races, eyes
+
+
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
@@ -1760,6 +1822,8 @@ def build(data_dir, tables_dir=None):
         if key not in tables:
             tables[key] = string_table(data_dir, src.name, kind)
         return tables[key]
+
+    colors = color_variants(plugins, policy)
 
     # 1. The cut actors.
     keep_corpses = policy['corpses']['action'] == 'keep'
@@ -2025,9 +2089,9 @@ def build(data_dir, tables_dir=None):
     # answer A): each hold has 2 to 3 hold-only plants, ores or animals, which
     # grow only in their own hold. Every placed one of them standing anywhere
     # but its own hold is switched off the way a floor item is; the ones in
-    # their hold stay. A Thornswood plugin's own placement outside its hold,
-    # and one a quest or trade table draws from, stop the build, so each is
-    # decided rather than switched off unasked.
+    # their hold stay. A Thornswood plugin's own placement outside its hold
+    # stops this step; the merchant retrieval step checks the other placements
+    # against the quest and trade source tables (#6364).
     hold_planned = {ref_key(r['location']): ref_key(r['parent'])
                     for r in (policy.get('placeHolds') or {}).get('locations', [])}
     hold_rooms = {ref_key(r['cell']): ref_key(r['location'])
@@ -2083,11 +2147,6 @@ def build(data_dir, tables_dir=None):
                              'is Patrick\'s to keep or take out (#3150), never switched off unasked. '
                              'Nothing was written.' % (src.name, row['name'], desc_of(g, canon), where or 'no hold',
                                                        row['holdEdid']))
-        if g in sources:
-            raise SystemExit('STOP. %s %s stands in %s, outside %s, and a quest or trade table draws from it '
-                             '(game/data/%s). Decide it on #3150. Nothing was written.'
-                             % (row['name'], desc_of(g, canon), where or 'no hold', row['holdEdid'],
-                                ' or '.join(SOURCE_TABLES)))
         hold_count[row['produce']]['outside'] += 1
         if row['kind'] != 'ore':
             sort_off(g, e, row['name'], hold_off, hold_left, hold_server)
@@ -2304,7 +2363,9 @@ def build(data_dir, tables_dir=None):
 
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
-               'alch': []}
+               'alch': [], 'race': [], 'hdpt': []}
+        for tag, row in color_overrides(colors, plugins, rn, strings):
+            out[tag.decode('ascii').lower()].append(row)
         for e, pairs, what in foods:
             src = plugins[e.pi]
             cooked = copy_record(src, e, rn, strings, what, pairs)
@@ -2667,7 +2728,8 @@ def make_recipe(plugin, made, plugins):
     """The recipe for the plugin (scripts/mods/last_recipe.py, #2791), held
     to make these exact bytes back from the plugins and tables it read."""
     index = {}
-    for tag, rows in ((b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
+    for tag, rows in ((b'RACE', made.get('race', [])), (b'HDPT', made.get('hdpt', [])),
+                      (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
                       (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
         for fid, flags, data, e in rows:
@@ -3206,6 +3268,12 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
 
+    for tag in (b'HDPT', b'RACE'):
+        rows = made.get(tag.decode('ascii').lower(), [])
+        if rows:
+            out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
+                                        for fid, flags, data, _ in sorted(rows, key=lambda row: row[0])))
+
     head = [(b'HEDR', struct.pack('<fiI', 1.71, count, max([0x800] + [o + 1 for o in own]))),
             (b'CNAM', b'Thornswood\x00'),
             (b'SNAM', b'Built by scripts/mods/Build-LastPlugin.py. Loads last. Do not edit.\x00')]
@@ -3274,6 +3342,13 @@ def verify(data_dir, plugin_bytes, manifest):
     else:
         fails.extend(claimable_doors.verify(plugins, source_win, win, last, manifest, policy,
                                            subrecords, vmad_parse, rn))
+    colors = color_variants(source_plugins, policy)
+    final_colors = {(e.tag, e.fid): e for e in last.walk({b'RACE', b'HDPT'})}
+    for tag, (fid, flags, data, _) in color_overrides(
+            colors, source_plugins, rn, lambda src, kind: string_table(data_dir, src.name, kind)):
+        entry = final_colors.get((tag, fid))
+        if entry is None or entry.flags != flags or last.data(entry) != data:
+            fails.append('%s 0x%08X has no correct character color override' % (tag.decode(), fid))
     for row in expected_seasoned:
         actual = win.get((b'COBJ', ref_key(row['recipe'])))
         if actual is None or actual.pi != last.index:

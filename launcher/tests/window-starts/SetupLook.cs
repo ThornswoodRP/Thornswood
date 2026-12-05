@@ -202,7 +202,7 @@ namespace Thornswood.Tests
             bar.IsVisible = true;
             bar.Value = 400;
             ((TextBlock)Field(w, "txtStat")).Text = "Copying C:\\Thornswood\\Profile\\Payload\\Data\\Thornswood-Content.esp into the game folder, 412 of 1,024 MB";
-            ((TextBlock)Field(w, "txtBody")).Text = "Installing. What it is doing shows below, and Thornswood opens by itself when it is done.";
+            ((TextBlock)Field(w, "txtBody")).Text = "Installing. You can follow the progress below.";
             Settle(w);
         }
 

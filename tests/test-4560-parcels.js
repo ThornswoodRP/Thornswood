@@ -68,6 +68,8 @@ const GOLD = 0xF;
 const DAGGER = 0x1397e;
 const HOLD = 'whiterun';
 const CELL = '3c:Skyrim.esm';
+const PARCEL_ITEM = '811:ParcelGoods.esp';
+const PARCEL_BEFORE = 0x01000811, PARCEL_AFTER = 0x03000811;
 const ALICE = { a: 0xff000303, pid: 303, name: 'Alice Brightwater', pos: [50, 0, 0] };
 const BOB = { a: 0xff000404, pid: 404, name: 'Bob Carter', pos: [60, 0, 0] };
 const CARA = { a: 0xff000505, pid: 505, name: 'Cara Stone', pos: [100, 0, 0] };
@@ -93,6 +95,23 @@ function engine() {
 }
 function mpOf(e) {
   return {
+    encodeInventory: function (inv) {
+      const out = copy(inv);
+      for (const entry of out.entries) {
+        if (e.parcelId && entry.baseId === e.parcelId) { entry.baseId = PARCEL_ITEM; }
+      }
+      return out;
+    },
+    decodeInventory: function (inv) {
+      const out = copy(inv);
+      out.entries = out.entries.filter(function (entry) {
+        if (entry.baseId !== PARCEL_ITEM) { return true; }
+        if (!e.parcelId) { return false; }
+        entry.baseId = e.parcelId;
+        return true;
+      });
+      return out;
+    },
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }
@@ -112,6 +131,7 @@ function mpOf(e) {
     // People are made by the server; the things in a pack are Skyrim.esm's (#6245).
     getDescFromId: function (id) { return (id >>> 0).toString(16) + (e.people[id >>> 0] ? '' : ':Skyrim.esm'); },
     getIdFromDesc: function (desc) {
+      if (desc === PARCEL_ITEM) { return e.parcelId || 0; }
       const d = String(desc), n = parseInt(d.split(':')[0], 16) >>> 0;
       return d.indexOf(':') >= 0 ? n : (e.people[n] ? n : 0);
     },
@@ -336,6 +356,37 @@ try {
         parcels(register(dir))[0].taken === BOB.pid);
   }
   // ------------------------------------------------------------------ D
+  {
+    const dir = folder(), e = engine();
+    e.parcelId = PARCEL_BEFORE;
+    e.people[ALICE.a].live.inv.entries.push({ baseId: PARCEL_BEFORE, count: 1, name: 'Keepsake', health: 1.2 });
+    e.savePack(ALICE.a);
+    const first = boot(dir, e);
+    sendParcel(dir, first, { slot: '3', baseId: encodeURIComponent(PARCEL_ITEM) });
+    e.savePack(ALICE.a);
+    e.restart();
+    e.parcelId = 0;
+    const absent = boot(dir, e);
+    settle(dir, absent);
+    yes('the parcel posts after restart with its unavailable stack still sealed',
+        parcels(register(dir))[0]?.parcel.entry.baseId === PARCEL_ITEM);
+    command(dir, absent, BOB, '/take 1');
+    const deliver = '/deliver ' + CARA.a.toString(16);
+    const stopped = command(dir, absent, BOB, deliver);
+    yes('a courier keeps a parcel whose item cannot be handed over',
+        /unavailable/.test(stopped) && !parcels(register(dir))[0]?.down &&
+        e.people[CARA.a].live.inv.entries.length === 0);
+    e.parcelId = PARCEL_AFTER;
+    const restored = boot(dir, e);
+    command(dir, restored, BOB, deliver);
+    e.savePack(CARA.a);
+    settle(dir, restored);
+    settle(dir, restored);
+    const item = e.people[CARA.a].saved.inv.entries.find(function (entry) { return entry.baseId === PARCEL_AFTER; });
+    yes('the available parcel reaches its recipient once at the new slot',
+        item?.count === 1 && item.name === 'Keepsake' && item.health === 1.2 &&
+        parcels(register(dir))[0]?.deliveredTo === CARA.pid);
+  }
   for (const stage of ['before her pack is saved', 'after her pack is saved']) {
     const dir = folder();
     const s = posted(dir);

@@ -128,14 +128,6 @@
   first, with the names it has always had. -Status and -Remove take -Number
   the same way; -Lock does every runner on the box.
 
-  HOW MANY BUILD AT ONCE (#2994). More runners than the box's six cores can
-  carry only slow every build down: with seven at once on 21 October each
-  harness step took 34 to 39 minutes and the 40-minute limit cancelled
-  builds that were passing. The heavy jobs ask for a second label,
-  thornswood-build, which only the runners records\build-runners.json lists
-  carry (1 and 2 since 22 Oct 2026, #3114). This install registers a listed runner with it;
-  Set-BuildRunners.ps1 puts GitHub right for runners already there.
-
   BUILD RUNNERS ON ONE (Patrick, 26 Oct 2026; history since #4983, when the
   public repository's builds left every runner of ours). The pull request
   build's fallback (build-pr.yml, launcher-vps) needed nothing of the box, so it asked
@@ -143,8 +135,7 @@
   traces the gate (#3114, #3874). An -OffBox runner whose name
   records\pr-build-runners.json's offBox lists (thornswood-pr-one,
   thornswood-pr-one-2, ... on One) is registered with thornswood-pr-build
-  too and takes them, on One's own cores. It never carries thornswood-build,
-  which only ever means one of the box's build slots (#4010), nor
+  too and takes them, on One's own cores. It never carries
   thornswood-vps, so staff notices, the admin service, the release jobs and
   every other job that needs the box never reach it. Pass -AllowHost pypi.org,files.pythonhosted.org, or the build's
   ruff install fails closed (WHAT A PULL REQUEST JOB MAY REACH, above).
@@ -425,15 +416,7 @@ if ($OffBox) {
   if ($rootDrive -ne 'C:' -and $rootDrive -ne $runnerDrive.ToUpper() -and -not $DryRunTo) { Write-Host ('STOP. ' + $Root + ' is on ' + $rootDrive + ', which is not the runner drive (New-RunnerDrive.ps1). A runner goes on C: or on that drive only: the read denies shut its account out of every other drive.') -ForegroundColor Red; exit 1 }
   if ($Label -match 'thornswood-vps' -and -not $NetworkOnly) { Write-Host 'STOP. -OffBox never takes the VPS label: every job that needs the box itself (staff notices, the admin service, the release jobs) asks for it.' -ForegroundColor Red; exit 1 }
 }
-# HOW MANY BUILD AT ONCE (#2994). A VPS runner that records\build-runners.json
-# lists is registered with its build label as well, so a reinstall keeps the
-# cap Set-BuildRunners.ps1 put on GitHub. An off-box runner never carries it:
-# One's take the pull request build's fallback by the label below (#4010).
 $registerLabels = $Label
-$buildRecord = Get-Content -LiteralPath (Join-Path $Here '..\..\records\build-runners.json') -Raw | ConvertFrom-Json
-if (-not $OffBox -and -not $PSBoundParameters.ContainsKey('Label')) {
-  if (@($buildRecord.runners | ForEach-Object { [int]$_ }) -contains $Number) { $registerLabels = $Label + ',' + $buildRecord.label }
-}
 # PULL REQUEST BUILDS (#4010). records\pr-build-runners.json's label is the
 # one the pull request build's fallback asks for: a VPS runner its runners
 # list names carries it (2, not 1, which is kept for main's builds), and so
@@ -1513,16 +1496,16 @@ if ($Migrate) {
 
 # ----------------------------------------------------------------- install --
 # RENEW ONLY through the gate (THROUGH THE DEPLOY GATE): an install there is
-# for a runner records\build-runners.json or records\pr-build-runners.json
-# names, or one GitHub already has registered under this name, put back in
-# its place. A runner nobody wrote down is a pull request to a record first.
+# for a runner records\pr-build-runners.json names, or one GitHub already
+# has registered under this name, put back in its place. A runner nobody
+# wrote down is a pull request to a record first.
 if ($FromGate) {
-  $named = @(@($buildRecord.runners) + @($prRecord.runners) | ForEach-Object { [int]$_ }) -contains $Number
+  $named = @(@($prRecord.runners) | ForEach-Object { [int]$_ }) -contains $Number
   if (-not $named) {
     $known = @()
     try { $known = @(((Invoke-Gh api "repos/$Repo/actions/runners" --paginate --slurp | Out-String) | ConvertFrom-Json) | ForEach-Object { $_.runners } | ForEach-Object { [string]$_.name }) }
     catch { Write-Host ('STOP. GitHub did not list the runners of ' + $Repo + ': ' + $_.Exception.Message + ' Nothing was changed.') -ForegroundColor Red; exit 1 }
-    if ($known -notcontains $RunnerName) { Write-Host ('STOP. ' + $RunnerName + ' is in no runner record and not registered on ' + $Repo + ', and the gate only puts back a runner that is. A new runner goes into records\build-runners.json by pull request first. Nothing was changed.') -ForegroundColor Red; exit 1 }
+    if ($known -notcontains $RunnerName) { Write-Host ('STOP. ' + $RunnerName + ' is in no runner record and not registered on ' + $Repo + ', and the gate only puts back a runner that is. A new runner goes into a records\*-runners.json by pull request first. Nothing was changed.') -ForegroundColor Red; exit 1 }
   }
 }
 Head 'The runner release'
