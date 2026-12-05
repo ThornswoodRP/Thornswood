@@ -163,7 +163,7 @@ if (block) {
   yes('B2: the view names the five permissions, for the role buttons',
       JSON.stringify(ownerView.permNames) === '["Read","Prices","Invite","Roles","Speak"]');
   yes('B3: and whoever sets roles gets each role with what it may do',
-      JSON.stringify(ob.roles) === '[{"name":"Member","perms":["Read","Speak"]}]');
+      JSON.stringify(ob.roles) === '[{"name":"Member","perms":["Read","Speak"],"locked":false}]');
 
   const asked = say(1, '/book invite ' + bee.id + ' ff000004');
   yes('B4: Invite for the person in front of you sends their form id, and the server finds them',
@@ -351,7 +351,8 @@ function parse(html) {
     id: 'g1', name: 'The Bee', kind: 'business', read: true, speak: true, canPrices: true,
     invite: true, canRoles: true, owner: true, staff: false, leave: false,
     people: [{ name: 'Ada', role: 'Owner', on: true, left: 0 }], chat: [], priceList: [], submitted: [],
-    roles: [{ name: 'Member', perms: ['Read', 'Speak'] }, { name: 'The "Hand"', perms: [] }]
+    roles: [{ name: 'Member', perms: ['Read', 'Speak'], locked: false }, { name: 'The "Hand"', perms: [], locked: false }],
+    grant: PERMS.slice()
   };
   J.setData(view(owned));
   J.open();
@@ -404,6 +405,22 @@ function parse(html) {
   const missing = wanted.filter(function (v) { return verbs.indexOf(v) === -1; });
   yes('E13: every verb the owner has on factions.md has a button' + (missing.length ? ' (not: ' + missing.join(', ') + ')' : ''),
       missing.length === 0);
+
+  // #4304: a Roles holder without Prices, beside a role that holds Prices.
+  const steward = Object.assign({}, owned, {
+    owner: false, canPrices: false, leave: true, grant: ['Read', 'Roles', 'Speak'],
+    roles: [{ name: 'Member', perms: ['Read', 'Speak'], locked: false },
+            { name: 'Clerk', perms: ['Read', 'Prices', 'Speak'], locked: true }]
+  });
+  J.setData(view(steward));
+  yes('E13a: a permission the Roles holder lacks is a shut button on every role',
+      perm('Member', 'Prices').getAttribute('disabled') !== null && perm('Member', 'Invite').getAttribute('disabled') !== null &&
+      perm('Member', 'Roles').getAttribute('disabled') === null && perm('Member', 'Read').getAttribute('disabled') === null);
+  yes('E13b: and a role holding one is shut whole',
+      PERMS.every(function (p) { return perm('Clerk', p).getAttribute('disabled') !== null; }));
+  J.setData(view(owned));
+  yes('E13c: the owner has no shut permission button',
+      buttons('perm').every(function (b) { return b.getAttribute('disabled') === null; }));
 
   // Someone whose role holds Invite and not Roles.
   const inviter = Object.assign({}, owned, { canRoles: false, owner: false, canPrices: false, leave: true, roles: [] });
