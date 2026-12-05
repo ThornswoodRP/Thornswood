@@ -2947,8 +2947,14 @@
       eachOwned(row => observe(row.ref));
       scanHere();
     }
-    function reset() { classKey = null; eachOwned(row => observe(row.ref)); scanHere(); }
-    function selectProfile(id) { if (profileId !== id) { profileId = id; reset(); } }
+    function selectProfile(id) {
+      if (profileId === id) return;
+      profileId = id;
+      classKey = null;
+      // The title's browser callback runs while Papyrus is paused. Its pick
+      // must finish before the new world can load and supply an update.
+      sp.once('update', guard('torchbug profile', scanHere));
+    }
     function beforeLoad() {
       eachOwned(row => release(row));
       tracked.clear(); classKey = null; baseId = 0; resolved = false;
@@ -2968,7 +2974,7 @@
       // a lever needing the generic ACTI reactivation below.
       return true;
     }
-    return { setClass, reset, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
+    return { setClass, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
   }
   const localTorchbugs = createLocalTorchbugGate();
   T.localCritterGate = localTorchbugs;
