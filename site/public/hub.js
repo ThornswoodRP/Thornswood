@@ -2777,6 +2777,9 @@ function drawInbox() {
         (n.detail ? '<div class="d">' + esc(n.detail) + '</div>' : '') +
         '<div class="m">' + (n.by ? esc(n.by) + '  &middot;  ' : '') +
           new Date(n.at).toLocaleString() +
+          // A problem's issue on the public board names this row by its id
+          // rather than who sent it or where (#5505), so the row shows it.
+          (n.kind === 'problem' ? '  &middot;  report ' + esc(n.id) : '') +
           (n.state !== 'new' ? '  &middot;  ' + esc(n.state) : '') + '</div>' +
         (n.state === 'new' ? '<div class="acts">' +
           '<button class="btn small" data-dismiss="' + n.id + '" aria-label="Not doing this: ' + esc(inboxName(n)) + '">Not doing this</button>' +
