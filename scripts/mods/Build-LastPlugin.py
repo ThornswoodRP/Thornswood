@@ -378,6 +378,10 @@ POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
 CHARGEN = os.path.join(ROOT, 'game', 'data', 'chargen.json')
 HALL = ('skyrim unbound.esp', 0x19BAD4)
 HALL_DOOR_MODEL = ('dawnguard.esm', 0x13B83)
+WINDHELM_THRONE = ('skyrim.esm', 0x10F636)
+WINDHELM_THRONE_REF = ('skyrim.esm', 0x094124)
+PALACE_OF_THE_KINGS = ('skyrim.esm', 0x01677C)
+FURNITURE_FORCE_3RD_PERSON = ('skyrim.esm', 0x0A56D8)
 HALL_DOOR_SCALE = 0.53
 MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
 RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
@@ -412,7 +416,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'RACE', b'ACTI', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
+GROUP_ORDER = [b'HDPT', b'RACE', b'ACTI', b'FURN', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -836,6 +840,13 @@ FIELDS = {
         'array': {b'KWDA'},
         'structs': {b'ENIT': (20, (8, 16))},
         'plain': {b'EDID', b'OBND', b'KSIZ', b'MODL', b'MODT', b'DATA', b'EFIT'},
+        'strings': {b'FULL'},
+        'drop': set(),
+    },
+    b'FURN': {
+        'fid': {b'KNAM'},
+        'array': {b'KWDA'},
+        'plain': {b'EDID', b'OBND', b'MODL', b'MODT', b'KSIZ', b'PNAM', b'FNAM', b'MNAM', b'WBDT', b'FNPR'},
         'strings': {b'FULL'},
         'drop': set(),
     },
@@ -1839,11 +1850,49 @@ def hall_door_ref(row, base):
                             (b'DATA', struct.pack('<6f', *row['pos'], 0, 0, math.radians(row['yaw'])))])
 
 
+def windhelm_throne_source(plugins, win):
+    """The base override is local to the Palace only while this is its sole placement."""
+    entry = win.get((b'FURN', WINDHELM_THRONE))
+    if entry is None or entry.flags & DELETED or plugins[entry.pi].name.lower() != 'skyrim.esm':
+        raise SystemExit('STOP. Skyrim no longer supplies the winning Windhelm throne. Nothing was written.')
+    refs = []
+    for (tag, gid), ref in win.items():
+        if tag != b'REFR' or ref.flags & DELETED:
+            continue
+        src = plugins[ref.pi]
+        base = next((body for field, body in subrecords(src.data(ref)) if field == b'NAME'), None)
+        if base is not None and len(base) == 4 and src.gid(struct.unpack('<I', base)[0]) == WINDHELM_THRONE:
+            refs.append((gid, src.gid(ref.ctx[1])))
+    if refs != [(WINDHELM_THRONE_REF, PALACE_OF_THE_KINGS)]:
+        raise SystemExit('STOP. WindhelmThrone must be used only by the Palace of the Kings seat. Nothing was written.')
+    return entry
+
+
+def windhelm_throne_override(plugins, entry, rn, strings):
+    src = plugins[entry.pi]
+    pairs = subrecords(src.data(entry))
+    fields = dict(pairs)
+    count = fields.get(b'KSIZ', b'')
+    keywords = fields.get(b'KWDA', b'')
+    if (fields.get(b'EDID') != b'WindhelmThrone\0' or len(count) != 4 or
+            len(keywords) != 4 * struct.unpack('<I', count)[0]):
+        raise SystemExit('STOP. The Windhelm throne has unexpected keyword fields. Nothing was written.')
+    ids = struct.unpack('<%dI' % (len(keywords) // 4), keywords)
+    kept = [fid for fid in ids if src.gid(fid) != FURNITURE_FORCE_3RD_PERSON]
+    if not kept or len(ids) - len(kept) != 1:
+        raise SystemExit('STOP. The Windhelm throne must have one furniture camera keyword. Nothing was written.')
+    changed = {b'KSIZ': struct.pack('<I', len(kept)), b'KWDA': struct.pack('<%dI' % len(kept), *kept)}
+    edited = [(tag, changed.get(tag, body)) for tag, body in pairs]
+    what = 'WindhelmThrone 10f636:Skyrim.esm'
+    return (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED,
+            pack_subrecords(copy_record(src, entry, rn, strings, what, edited)), entry)
+
+
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
     order, canon, plugins = load(data_dir, catalogue)
-    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI'} | set(FLOOR_TYPES))
+    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI', b'FURN'} | set(FLOOR_TYPES))
     tables = {}
 
     def strings(src, kind):
@@ -1858,6 +1907,7 @@ def build(data_dir, tables_dir=None):
     hall_model = win.get((b'DOOR', HALL_DOOR_MODEL))
     if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
         raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
+    throne = windhelm_throne_source(plugins, win)
 
     # 1. The cut actors.
     keep_corpses = policy['corpses']['action'] == 'keep'
@@ -2398,7 +2448,8 @@ def build(data_dir, tables_dir=None):
 
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
-               'alch': [], 'race': [], 'hdpt': [], 'acti': []}
+               'alch': [], 'race': [], 'hdpt': [], 'acti': [],
+               'furn': [windhelm_throne_override(plugins, throne, rn, strings)]}
         for row in hall_doors:
             base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
             if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
@@ -2772,7 +2823,7 @@ def make_recipe(plugin, made, plugins):
     to make these exact bytes back from the plugins and tables it read."""
     index = {}
     for tag, rows in ((b'RACE', made.get('race', [])), (b'HDPT', made.get('hdpt', [])),
-                      (b'ACTI', made.get('acti', [])),
+                      (b'ACTI', made.get('acti', [])), (b'FURN', made.get('furn', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
                       (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
@@ -3315,7 +3366,7 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
 
-    for tag in (b'HDPT', b'RACE', b'ACTI'):
+    for tag in (b'HDPT', b'RACE', b'ACTI', b'FURN'):
         rows = made.get(tag.decode('ascii').lower(), [])
         if rows:
             out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
@@ -3358,7 +3409,7 @@ def verify(data_dir, plugin_bytes, manifest):
     if not last.hflags & LIGHT:
         return ['the plugin is not flagged light']
     source_plugins = plugins
-    source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST', b'CELL'})
+    source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST', b'CELL', b'FURN'})
     plugins = plugins + [last]
     win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ', b'DOOR', b'ACTI'} | set(FLOOR_TYPES))
     policy = json.load(open(POLICY, encoding='utf-8'))
@@ -3385,6 +3436,13 @@ def verify(data_dir, plugin_bytes, manifest):
     if {row['recipe'] for row in manifest.get('seasonedRecipes', [])} != expected_ids:
         fails.append('seasoned recipe manifest does not cover the complete source plan')
     rn = Renumber(); rn.masters = [name.lower() for name in last.masters]
+    throne = windhelm_throne_source(source_plugins, source_win)
+    fid, flags, data, _ = windhelm_throne_override(
+        source_plugins, throne, rn, lambda src, kind: string_table(data_dir, src.name, kind))
+    furniture = [entry for entry in last.walk({b'FURN'}) if entry.fid == fid]
+    if (len(furniture) != 1 or furniture[0].flags != flags or
+            last.data(furniture[0]) != data or win[(b'REFR', WINDHELM_THRONE_REF)].pi == last.index):
+        fails.append('the Windhelm throne must keep its placement and differ only in its furniture camera keyword')
     fails.extend(cistern_passage.verify(plugins, source_win, win, last, manifest, policy,
                                        subrecords, vmad_parse, rn))
     fails.extend(riftweald.verify(plugins, source_win, win, last, manifest, policy,
