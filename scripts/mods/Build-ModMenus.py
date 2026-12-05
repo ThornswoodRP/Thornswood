@@ -671,6 +671,9 @@ def _save_race_categories():
         ('reg', 1), ('push', '_thornswoodCategories'),
         ('push', 0), ('push', 0), ('reg', 1), ('push', 'categoryList'), 'member',
         ('push', '__get__entryList'), 'call', ('push', 'slice'), 'call', 'set',
+        # Categories may be delivered after the first item-list refresh.
+        ('push', 0), ('reg', 1), ('push', 'itemList'), 'member',
+        ('push', 'requestInvalidate'), 'call', 'pop',
     )
 
 
