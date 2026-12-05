@@ -1746,13 +1746,6 @@
       backToChoice({ id: PROFILE, name: '', switched: true });
     }
   }
-  try {
-    sp.on('mainMenuOpened', guard('return to title', returnedToTitle));
-  } catch (e) {
-    // Older SkyrimPlatform builds do not expose the native title event.
-    log('menu: this engine does not expose native main menu arrival');
-  }
-
   /*
     THE GAME REFUSED TO BUILD THE PICK'S SAVE (#1994).
 
@@ -1783,6 +1776,13 @@
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the connection to the game server:', e); }
     backToChoice({ id: me, name: '', ended: LOAD_REFUSED_WORDS });
     return true;
+  }
+
+  try {
+    sp.on('mainMenuOpened', guard('return to title', returnedToTitle));
+  } catch (e) {
+    // Older SkyrimPlatform builds do not expose the native title event.
+    log('menu: this engine does not expose native main menu arrival');
   }
 
   /*
