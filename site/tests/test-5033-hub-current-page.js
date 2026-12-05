@@ -299,8 +299,6 @@ const KNOWN = {
   '#gate .err': ['ink'],
   '.prov .warn': ['panel'],
   '.cmd .copy.done': ['raised'],
-  'table.board th .x:hover': ['raised'],
-  'td.rowacts button.del:hover': ['raised'],
   '.res .mark.on[data-v=pass]': ['own'], '.res .mark.on[data-v=fail]': ['own'], '.res .mark.on[data-v=skip]': ['own']
 };
 const WATCHED = /^var\(--(pass|fail|skip|gold-dim)\)$/;
@@ -334,11 +332,11 @@ function measure(css) {
   const faded = s.rules.filter(function (r) {
     return r.decl.opacity !== undefined && Number(r.decl.opacity) < 1 && !/:disabled/.test(r.sel);
   }).map(function (r) { return r.sel + ' opacity ' + r.decl.opacity; });
-  // The edit tint under the pointer stacks on a row's own tint and a pill's,
-  // so it may only be where a cell can be edited.
+  // A tint under the pointer stacks on a row's own tint and a pill's, and
+  // since the board editor went (#4359, #5652) no cell on the hub can be
+  // edited, so no cell takes one.
   const tinted = s.rules.filter(function (r) {
-    return /\.cell:hover/.test(r.sel) && r.decl.background && r.decl.background !== 'none' &&
-      !r.sel.split(',').every(function (one) { return /^\.edit /.test(one.trim()); });
+    return /\.cell:hover/.test(r.sel) && r.decl.background && r.decl.background !== 'none';
   }).map(function (r) { return r.sel; });
   return { lines, low, unknown, gone, faded, tinted };
 }
@@ -360,7 +358,7 @@ function measure(css) {
   yes('D4 nothing with text in it is faded with opacity, which no colour check can see' +
       (now.faded.length ? ' (' + now.faded.join(' | ') + ')' : ''), now.faded.length === 0);
   yes('D5 the measure covers ' + now.lines.length + ' pairs', now.lines.length >= 50);
-  yes('D6 the edit tint under the pointer is only on a board an admin can edit' +
+  yes('D6 no cell takes a tint under the pointer, since none can be edited' +
       (now.tinted.length ? ' (also on: ' + now.tinted.join(' | ') + ')' : ''), now.tinted.length === 0);
   // The board editor, the one table an admin could edit, went in #4359, so
   // no table on the hub is marked .edit now.
@@ -384,7 +382,7 @@ function measure(css) {
   yes('E4 and the old dull gold level word on the open tab', has('nav a.tab .key'));
   yes('E5 and the old red inbox kind and the sign in\'s error', has('.note .kind.bug') && has('#gate .err'));
   yes('E6 and the old faded inbox note', was.faded.some(function (f) { return f.indexOf('.note.done') === 0; }));
-  const tint = measure(HUB_CSS.replace(/\.edit \.cell:hover\{/, '.cell:hover{'));
+  const tint = measure(HUB_CSS + '\n.cell:hover{background:rgba(201,162,75,.05)}\n');
   yes('E7 and the old edit tint on every cell', tint.tinted.indexOf('.cell:hover') >= 0);
 }
 
