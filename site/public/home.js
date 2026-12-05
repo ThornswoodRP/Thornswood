@@ -415,6 +415,7 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         '<span class="file-name" id="galFileName">No file chosen</span>' +
         '</div>' +
         '<ul class="gal-chosen" id="galChosen" hidden></ul>' +
+        '<p class="hint" id="galAltHint">Each picture needs a short description of what it shows, up to 200 characters. Someone using a screen reader hears it in place of the picture, and staff check it before it goes up.</p>' +
         '</div></div>' +
         '<div class="gal-field">' +
         '<label class="gal-label" for="galBy">By</label>' +
@@ -520,6 +521,8 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
     var chosenEl = document.getElementById('galChosen');
     var box = document.getElementById('galDrop');
     var picked = [];
+    // Each chosen picture's description, by its file (#4575).
+    var altOf = new WeakMap();
     var previewUrls = [];
 
     function clearPreviews() {
@@ -579,6 +582,27 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         sz.textContent = fmtSize(file.size);
         meta.appendChild(nm);
         meta.appendChild(sz);
+
+        /* What the picture shows (#4575): required, one box for each
+           picture, since it is that picture's alt text once staff put it
+           up. The rule is the site's own (galleryAlt in lib/uploads.js),
+           which refuses the picture without one. */
+        var altId = 'galAlt' + idx;
+        var altLabel = document.createElement('label');
+        altLabel.className = 'gal-label';
+        altLabel.setAttribute('for', altId);
+        altLabel.textContent = 'What it shows';
+        var altBox = document.createElement('input');
+        altBox.type = 'text';
+        altBox.id = altId;
+        altBox.maxLength = 200;
+        altBox.required = true;
+        altBox.setAttribute('aria-describedby', 'galAltHint');
+        altBox.placeholder = 'a short description, read out in its place';
+        altBox.value = altOf.get(file) || '';
+        altBox.addEventListener('input', function () { altOf.set(file, altBox.value); });
+        meta.appendChild(altLabel);
+        meta.appendChild(altBox);
 
         var rm = document.createElement('button');
         rm.className = 'btn ghost gal-chosen-x';
@@ -646,6 +670,18 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
         var list = picked.length ? picked.slice() :
           (f && f.files ? Array.prototype.slice.call(f.files) : []);
         if (!list.length) { said('Choose a picture first.', true); return; }
+        // Every picture needs its description before any goes (#4575).
+        var alts = [];
+        for (var a = 0; a < list.length; a++) {
+          var text = String(altOf.get(list[a]) || '').replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim();
+          if (!text) {
+            said('Say in a few words what ' + (list[a].name || 'each picture') + ' shows. It is what someone using a screen reader hears in its place.', true);
+            var empty = document.getElementById('galAlt' + a);
+            if (empty) empty.focus();
+            return;
+          }
+          alts.push(text);
+        }
         var by = (document.getElementById('galBy').value || '').trim();
         var note = (document.getElementById('galNote').value || '').trim();
         send.disabled = true; send.textContent = 'Sending';
@@ -667,10 +703,11 @@ if (AGE_PAGES[here] && document.getElementById('ageGate')) {
             send.disabled = false; send.textContent = 'Send pictures';
             return;
           }
-          var sent;
+          var sent, alt = alts[i];
           preparePicture(list[i++]).then(function (file) {
             sent = file;
             var q = '/api/gallery/submit?name=' + encodeURIComponent(file.name) +
+            '&alt=' + encodeURIComponent(alt) +
             (by ? '&by=' + encodeURIComponent(by) : '') +
             (note ? '&note=' + encodeURIComponent(note) : '');
             return request(q, { method: 'POST', credentials: 'same-origin',

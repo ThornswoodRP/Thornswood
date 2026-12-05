@@ -141,7 +141,7 @@ fs.writeFileSync(path.join(dir, 'uploads', 'uploads.json'), JSON.stringify({
   'a-log.txt': { orig: 'launcher.log', by: 'Djinn', note: '', at: Date.now() }
 }));
 fs.writeFileSync(path.join(dir, 'data', 'gallery-pending.json'), JSON.stringify([
-  { name: 'a-shot.png', by: 'Djinn', note: '', at: Date.now(), from: 'web' }
+  { name: 'a-shot.png', by: 'Djinn', note: '', alt: 'A test picture', at: Date.now(), from: 'web' }
 ]));
 
 /* Loaded into the site with -r, ahead of server.js, the way
