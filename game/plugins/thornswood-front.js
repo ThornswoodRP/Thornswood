@@ -4132,13 +4132,18 @@
   let previewLight = null;
   let previewLightWanted = true;
 
+  function previewLightRef(light) {
+    return sp.ObjectReference.from(sp.Game.getFormEx(light.id));
+  }
   function clearPreviewLight() {
     const light = previewLight;
     previewLight = null;
     previewLightWanted = true;
     if (!light || !light.owned) { return; }
-    light.ref.disableNoWait(false);
-    void light.ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
+    const ref = previewLightRef(light);
+    if (!ref) { return; }
+    ref.disableNoWait(false);
+    void ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
   }
 
   function startPreviewLight() {
@@ -4163,13 +4168,14 @@
       if (distance < nearest) { existing = candidate; nearest = distance; }
     }
     if (existing) {
-      previewLight = { ref: existing, owned: false, ready: true };
+      previewLight = { id: existing.getFormID(), owned: false, ready: true };
       if (!previewLightWanted) { existing.disableNoWait(false); }
       return;
     }
     const ref = player.placeAtMe(base, 1, false, true);
     if (!ref) { return; }
-    const light = { ref, owned: true, ready: false };
+    // SkyrimPlatform's Papyrus wrappers belong to the current update.
+    const light = { id: ref.getFormID(), owned: true, ready: false };
     previewLight = light;
     const heading = player.getAngleZ() * Math.PI / 180;
     const onMoveFailed = e => {
@@ -4180,8 +4186,10 @@
       void ref.moveTo(player, 60 * Math.sin(heading), 60 * Math.cos(heading), player.getHeight(), false).then(
         () => sp.once('update', guard('race menu preview light placed', () => {
           if (previewLight !== light || !raceMenuOpen()) { return; }
+          const placed = previewLightRef(light);
+          if (!placed) { previewLight = null; return; }
           light.ready = true;
-          if (previewLightWanted) { ref.enableNoWait(false); }
+          if (previewLightWanted) { placed.enableNoWait(false); }
         })),
         e => sp.once('update', guard('race menu preview light placement failed', () => onMoveFailed(e))),
       );
@@ -4201,8 +4209,10 @@
       return;
     }
     if (!previewLight.ready) { return; }
-    if (previewLightWanted) { previewLight.ref.enableNoWait(false); }
-    else { previewLight.ref.disableNoWait(false); }
+    const active = previewLightRef(previewLight);
+    if (!active) { previewLight = null; return; }
+    if (previewLightWanted) { active.enableNoWait(false); }
+    else { active.disableNoWait(false); }
   }));
   sp.on('menuClose', guard('race menu preview light close', e => {
     if (e && e.name === 'RaceSex Menu') { clearPreviewLight(); }
