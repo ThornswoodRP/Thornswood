@@ -145,6 +145,7 @@ names the ones in the first table, and the others come with them.
 | Avalonia | 12.2.0 | The window, its controls and the compiled markup | MIT | `96fa028b631d1fc9f64933be2c1995ff0c2407ddffd0e115ab4e7760d9b377bf` |
 | Avalonia.Desktop | 12.2.0 | Picks the Windows platform at start | MIT | `381805cba27ff17fd0632f8f12e3628601cbe7696f614cc2be8af0433bf7f7fc` |
 | Avalonia.Themes.Fluent | 12.2.0 | The controls' base look (App.axaml) | MIT | `f4f2d7554ba3c45858d3a5d7ce1e3bcd1bf5820a475983b9b52f2fcf11c3aa15` |
+| Avalonia.Controls.WebView | 12.1.2 | Gallery video playback on demand using the installed Windows WebView2 Runtime | [MIT](https://github.com/AvaloniaUI/Avalonia.Controls.WebView/blob/3df9183123403dfb0d079f876bed03f8c8c78353/LICENSE) | `4a6f722decc41a68174239e08f97583dbeaadd1413c517be74853ac3ddb86fce` |
 | Velopack | 1.2.161 | The install's hand over at the first start, the update check, download and apply (Velo*.cs) | MIT | `d57275692b299751a12ee3e18283b5f7fe3e55339f96b1623345da095dc484ed` |
 
 Brought in by those:

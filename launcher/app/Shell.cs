@@ -1438,7 +1438,7 @@ namespace Thornswood
                     galleryShots = (shots != null && shots.Count > 0) ? shots : null;
                     galleryAt = -1;
                     PaintGalleryPage();
-                    if (galleryShots == null) return;
+                    if (galleryShots == null || !galleryShots.Exists(shot => !GalleryVideo.IsVideo(shot.Name))) return;
 
                     if (galleryTimer == null)
                     {
@@ -1537,9 +1537,9 @@ namespace Thornswood
                     else Gallery.KeepLoaded(shots, galleryShots);
                     // Keep Play's rotation in step with what the Gallery page
                     // just learnt, without forcing a turn mid-page.
-                    if (shots != null && shots.Count > 0)
+                    galleryShots = shots != null && shots.Count > 0 ? shots : null;
+                    if (galleryShots != null && galleryShots.Exists(shot => !GalleryVideo.IsVideo(shot.Name)))
                     {
-                        galleryShots = shots;
                         if (galleryAt < 0 || galleryAt >= galleryShots.Count) galleryAt = -1;
                         if (galleryTimer == null)
                         {
@@ -1554,8 +1554,8 @@ namespace Thornswood
                     }
                     else
                     {
-                        galleryShots = null;
                         galleryAt = -1;
+                        if (galleryTimer != null) galleryTimer.Stop();
                         if (galleryCard != null) galleryCard.IsVisible = false;
                     }
 
@@ -1632,29 +1632,29 @@ namespace Thornswood
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
-            var img = new Image();
-            img.Stretch = Stretch.UniformToFill;
-            img.HorizontalAlignment = HorizontalAlignment.Stretch;
-            img.VerticalAlignment = VerticalAlignment.Stretch;
-            RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
-            if (shot.Image != null) img.Source = shot.Image;
-            frame.Child = img;
-            stack.Children.Add(frame);
-
-            if (shot.Image == null && shot.ImageUrl != null && shot.ImageUrl.Length > 0)
+            if (GalleryVideo.IsVideo(shot.Name))
             {
-                Gallery.Shot hold = shot;
-                Image holdImg = img;
-                ThreadPool.QueueUserWorkItem(delegate
-                {
-                    Bitmap bi = Gallery.Fetch(hold);
-                    if (bi == null) return;
-                    Dispatcher.UIThread.Post(new Action(delegate
-                    {
-                        if (holdImg != null) holdImg.Source = bi;
-                    }));
-                });
+                frame.Child = GalleryVideoButton(shot.Name, shot.By, false);
             }
+            else
+            {
+                var img = new Image();
+                img.Stretch = Stretch.UniformToFill;
+                img.HorizontalAlignment = HorizontalAlignment.Stretch;
+                img.VerticalAlignment = VerticalAlignment.Stretch;
+                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+                if (shot.Image != null) img.Source = shot.Image;
+                frame.Child = img;
+                if (shot.Image == null && !string.IsNullOrEmpty(shot.ImageUrl))
+                {
+                    ThreadPool.QueueUserWorkItem(delegate
+                    {
+                        Bitmap bi = Gallery.Fetch(shot);
+                        if (bi != null) Dispatcher.UIThread.Post(() => img.Source = bi);
+                    });
+                }
+            }
+            stack.Children.Add(frame);
 
             var meta = new StackPanel();
             meta.Margin = new Thickness(12, 10, 12, 12);
@@ -1709,8 +1709,33 @@ namespace Thornswood
         /// </summary>
         static string GalleryPictureName(string name, string by)
         {
-            string what = "the picture " + (name ?? "");
+            string what = (GalleryVideo.IsVideo(name) ? "the video " : "the picture ") + (name ?? "");
             return string.IsNullOrEmpty(by) ? what : what + " by " + by;
+        }
+
+        static Button GalleryVideoButton(string name, string by, bool pending)
+        {
+            var button = new Button
+            {
+                Theme = Look("Solid"),
+                Content = "Play video",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            AutomationProperties.SetName(button, "Play " + GalleryPictureName(name, by));
+            button.Click += delegate
+            {
+                try
+                {
+                    if (!GalleryVideo.TryShow(win, name, pending, out string error)) SayGallery(error);
+                }
+                catch (Exception ex)
+                {
+                    Swallow.Note("Shell, opening a gallery video", ex);
+                    SayGallery("Could not open the video player. Try again or play approved videos on the Gallery website.");
+                }
+            };
+            return button;
         }
 
         static Border BuildPendingCard(Gallery.Pending item)
@@ -1729,24 +1754,25 @@ namespace Thornswood
             frame.Background = Res("Line");
             frame.ClipToBounds = true;
 
-            var img = new Image();
-            img.Stretch = Stretch.UniformToFill;
-            RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
-            if (item.Image != null) img.Source = item.Image;
-            frame.Child = img;
-            stack.Children.Add(frame);
-
             Gallery.Pending holdItem = item;
-            Image holdImg = img;
-            ThreadPool.QueueUserWorkItem(delegate
+            if (GalleryVideo.IsVideo(item.Name))
             {
-                Bitmap bi = Gallery.FetchPending(holdItem);
-                if (bi == null) return;
-                Dispatcher.UIThread.Post(new Action(delegate
+                frame.Child = GalleryVideoButton(item.Name, item.By, true);
+            }
+            else
+            {
+                var img = new Image();
+                img.Stretch = Stretch.UniformToFill;
+                RenderOptions.SetBitmapInterpolationMode(img, BitmapInterpolationMode.HighQuality);
+                if (item.Image != null) img.Source = item.Image;
+                frame.Child = img;
+                ThreadPool.QueueUserWorkItem(delegate
                 {
-                    if (holdImg != null) holdImg.Source = bi;
-                }));
-            });
+                    Bitmap bi = Gallery.FetchPending(holdItem);
+                    if (bi != null) Dispatcher.UIThread.Post(() => img.Source = bi);
+                });
+            }
+            stack.Children.Add(frame);
 
             var meta = new StackPanel();
             meta.Margin = new Thickness(12, 10, 12, 12);
@@ -2235,7 +2261,14 @@ namespace Thornswood
         static void ShowNextShot()
         {
             if (galleryShots == null || galleryShots.Count == 0) return;
-            galleryAt = (galleryAt + 1) % galleryShots.Count;
+            int nextImage = galleryAt;
+            for (int i = 0; i < galleryShots.Count; i++)
+            {
+                nextImage = (nextImage + 1) % galleryShots.Count;
+                if (!GalleryVideo.IsVideo(galleryShots[nextImage].Name)) break;
+            }
+            if (GalleryVideo.IsVideo(galleryShots[nextImage].Name)) return;
+            galleryAt = nextImage;
             Gallery.Shot shot = galleryShots[galleryAt];
 
             if (shot.Image != null) { ShowShot(shot); return; }
@@ -2269,8 +2302,9 @@ namespace Thornswood
         /// </summary>
         static void GalleryDecide()
         {
-            if (galleryTimer == null || galleryShots == null) return;
-            bool seen = win.IsVisible && pages != null && pages[PagePlay] != null &&
+            if (galleryTimer == null) return;
+            bool seen = galleryShots != null && galleryShots.Exists(shot => !GalleryVideo.IsVideo(shot.Name)) &&
+                        win.IsVisible && pages != null && pages[PagePlay] != null &&
                         pages[PagePlay].IsVisible &&
                         win.WindowState != WindowState.Minimized && !playing &&
                         !galleryPaused && !GalleryHeld();
