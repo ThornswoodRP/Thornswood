@@ -1726,12 +1726,17 @@
     relogAt = 0;
   }
 
+  let outageTitlePending = false;
   function returnedToTitle() {
     // Esc can open the native Main Menu while Papyrus updates are paused.
-    // A deliberate return already cleared this flag and prepared its choice.
-    if (!globalThis.__thornswoodInWorld) { return; }
+    // The outage countdown already closed the connection but still needs choice.
+    const wasInWorld = !!globalThis.__thornswoodInWorld;
+    if (!wasInWorld && !outageTitlePending) { return; }
+    outageTitlePending = false;
     globalThis.__thornswoodInWorld = false;
-    try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the old connection:', e); }
+    if (wasInWorld) {
+      try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the old connection:', e); }
+    }
     const tags = nameTags();
     if (tags) {
       for (const id of Object.values(tags)) {
@@ -10258,6 +10263,7 @@
       quitFor = true;
       // No longer in the world, and said so before the quit rather than after,
       // because after it there is no tick to say it in.
+      outageTitlePending = !!globalThis.__thornswoodInWorld;
       try { globalThis.__thornswoodInWorld = false; } catch (e) { }
       try {
         if (sp.mpClientPlugin && sp.mpClientPlugin.destroyClient) {
@@ -10267,6 +10273,7 @@
       try {
         sp.Game.quitToMainMenu();
       } catch (e) {
+        outageTitlePending = false;
         log('could not quit to the main menu:', e);
         // On screen, because this is the one path where the person is left
         // standing in a world with no server behind it.
