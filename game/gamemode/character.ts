@@ -805,7 +805,7 @@
       // moment the home is chosen this flips and the panel closes.
       creating: !!creating,
       towns: (creating && chargen) ? chargen.towns() : [],
-      hallDoors: (creating && chargen.hallDoorView) ? chargen.hallDoorView(actorId) : undefined
+      hallDoors: creating ? chargen?.hallDoorView?.(actorId) : undefined
     };
     // And a running skill perk on top of all of that (#1385): see withPerks.
     view.effects = withPerks(actorId, view.effects);
