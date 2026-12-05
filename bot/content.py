@@ -434,11 +434,11 @@ LORE_RULES = """\
 # Lore
 
 **What Loremasters do.** Write the lore of Thornswood, keep it straight, and
-watch that what happens in the world stays inside it. The world is fifty
-years after the civil war the Stormcloaks won: a High King over the Jarls,
-the Thalmor expelled, and the Empire back under a trade treaty with one
-embassy. What is written is in the lore folder of the repository and in
-#lore.
+keep events and characters consistent with it. The setting is 4E 205,
+after the Skyrim Civil War and the Dragon Crisis. Eirik Ravensgard died
+after six months on the throne. The Jarls have spent six months choosing
+a successor, and the Greybeards have disappeared. The world guide and
+#lore carry the current history.
 
 **Events.** Loremasters help with events when asked. They read the
 Gamemasters' #gm-announcements, #gm-event-plans and #gm-scene-summaries, so
@@ -635,6 +635,7 @@ CHANGES = {
     ],
     'LORERULES': [
         ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', '98b8ef0f6914'),
+        ('2026-12-04', 'Loremasters use Skyrim in 4E 205 and the current succession Moot when checking events and character histories.', '32f39cce7202'),
     ],
     'MODRULES': [
         ('2026-11-17', 'The staff rules are now available: responsibilities, access, council decisions and changes to these rules.', 'b104eaeb805d'),
