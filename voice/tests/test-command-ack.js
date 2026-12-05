@@ -309,12 +309,23 @@ function done() {
 
   // ---- a full queue refuses the newest and says so -------------------------
   console.log('\na full queue refuses the newest, keeps the oldest, and tells the sender:');
+  // One connection holds at most its share (#4528, test-4528-command-share),
+  // so the queue is filled by CAP / SHARE of them, each to its share.
+  const shareMatch = /const COMMAND_SHARE = (\d+);/.exec(voiceSrc);
+  const SHARE = shareMatch ? Number(shareMatch[1]) : 0;
+  yes('a connection\'s share divides the cap', SHARE > 0 && CAP % SHARE === 0);
   // Each slash line does a sync chat log write in the service. Under load
   // (a full harness sweep) two hundred of those can take longer than five
   // seconds to land, and the refusal checks below cascade from this one.
-  for (let i = 1; i <= CAP; i++) {
-    djinn.say('/n ' + i);
-    if (i % 25 === 0) { await wait(0); }
+  const fillers = [];
+  for (let k = 0; SHARE > 0 && k < CAP / SHARE; k++) { fillers.push(await join(5000 + k, 'Filler ' + k)); }
+  let n = 0;
+  for (const f of fillers) {
+    for (let i = 0; i < SHARE; i++) { f.say('/n ' + (++n)); }
+    // The first filler's lines are in before any other's, so '/n 1' is the
+    // oldest whatever order the other sockets are read in.
+    if (n === SHARE) { await until(async () => (await queued()) === SHARE, 30000); }
+    await wait(0);
   }
   yes('the queue fills to its cap', await until(async () => (await queued()) === CAP, 30000));
   const heardBefore = djinn.heard.length;
