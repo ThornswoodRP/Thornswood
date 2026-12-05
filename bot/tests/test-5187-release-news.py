@@ -163,6 +163,43 @@ p = bot.news_post_parts('dev', doc('dev', 'build-6', body=long))
 yes('long notes are cut at a line, under Discord\'s 4096', len(p['description']) <= 4004
     and p['description'].endswith('\n...') and '\n- line' in p['description'])
 
+# A Main promotion can skip several releases issued to Dev.
+promoted = doc('main', 'build-1.3.171', body='Current work\n- The latest change.')
+history = {'previous': 'build-1.3.150', 'kind': 'forward', 'releases': [
+    {'tag_name': 'build-1.3.160', 'body': 'Earlier work\n- An earlier change.'},
+    {'tag_name': 'build-1.3.171', 'body': promoted['body']},
+]}
+
+
+async def have_history(_doc):
+    return history
+
+
+async def missing_history(_doc):
+    return None
+
+
+state, w = {}, World()
+done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, main_range=missing_history))
+yes('Main waits for verified release notes before recording a news receipt', not done and not w.posts and w.saves == 0)
+done = asyncio.run(bot.news_once(state, [promoted], w.send, w.save, now=NOW, main_range=have_history))
+all_notes = w.posts[0][1]['description'] + w.posts[0][1].get('full_notes', '')
+yes('one Main post covers all builds since the previous Main promotion',
+    len(w.posts) == 1 and done == [('main', promoted['tag'], 'post')]
+    and '1.3.150' in all_notes and 'An earlier change.' in all_notes and 'The latest change.' in all_notes)
+
+
+large = {'previous': history['previous'], 'kind': 'forward', 'releases': [
+    {'tag_name': 'build-1.3.160', 'body': 'Earlier work\n' + '\n'.join(
+        '- Earlier change %d with a full description.' % n for n in range(150))},
+    {'tag_name': 'build-1.3.171', 'body': promoted['body']},
+]}
+parts = bot.main_news_parts(promoted, large)
+yes('a long promotion has one short embed and complete notes in an attachment',
+    len(parts['description']) < 4096 and 'attached file' in parts['description']
+    and 'Earlier change 149' in parts['full_notes'] and 'The latest change.' in parts['full_notes'])
+
+
 # ---- what a Release carries, from GitHub (release_about) --------------------
 API = bot.GITHUB_API + '/repos/' + bot.KNOWN_REPO
 BODY = ('## What changed\n\nWords.\n\n## Release note\n\n<!-- say it -->\n\n'
@@ -329,6 +366,7 @@ class NewsPictureChannel:
     guild = None
     async def send(self, **kwargs):
         self.sent = kwargs
+        self.attachment = kwargs['file'].fp.read().decode('utf-8') if kwargs.get('file') else None
         return object()
 ch = NewsPictureChannel()
 before_channel = bot.client.get_channel
@@ -350,6 +388,11 @@ try:
         return False
     bot._news_picture_ready = picture_missing
     yes('Discord waits rather than posting a missing screenshot', asyncio.run(bot._news_send('dev', parts, set())) is None and ch.sent is None)
+    large_parts = bot.main_news_parts(promoted, large)
+    asyncio.run(bot._news_send('main', large_parts, set()))
+    yes('Discord sends the long notes in the same message as the Main embed',
+        ch.attachment == large_parts['full_notes']
+        and ch.sent['file'].filename == 'main-1.3.171-notes.txt')
 finally:
     bot.client.get_channel = before_channel
     bot._news_picture_ready = before_picture_ready
