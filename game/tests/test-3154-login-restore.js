@@ -49,8 +49,8 @@
        and not at all for the reload;
     X  and no other property of the character moved, apart from the views
        the server sends their game again, worked out from what is kept, and
-       the stamp of the two records a login restamps on purpose (the alchemy
-       lesson and the pack's spoil clock), whose contents must not move.
+       the stamp of the records a login restamps on purpose (the alchemy
+       lesson, the pack's spoil clock and the down state), whose contents must not move.
 
   And somebody in the creation hall at a reload is not taken for a
   reconnect: their wait is not started over (the hall's own first sight).
@@ -296,8 +296,9 @@ const VIEWS = ['thornswoodCharacter', 'thornswoodNeeds', 'thornswoodNear', 'thor
 // Records whose at is a stamp that a login moves on purpose: the alchemy
 // lesson goes out under a new stamp so the game is taught it again at each
 // arrival (#3480), and the pack's spoil clock looks at the pack at a login
-// and counts none of the time away (#4978). Everything else in them is kept.
-const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack'];
+// and counts none of the time away (#4978). The down state is republished so
+// it does not inherit another character's controls.
+const CLOCKS = ['thornswoodAlchemyLearn', 'thornswoodSpoilPack', 'thornswoodDown'];
 function unstamped(v) {
   if (!v || typeof v !== 'object') { return v; }
   const o = Object.assign({}, v); delete o.at; return o;
@@ -322,6 +323,9 @@ function said(text) { return did.filter(function (d) { return d[1] === 'said' &&
 function check(way, before, claims, back, away) {
   const after = store.get(ME);
   const atLogin = did.filter(function (d) { return d[0] === ME && d[1] === 'set'; }).map(function (d) { return d[2]; });
+  yes(way + ' sends the healthy owner state once on login and leaves it alone on reload',
+      after.thornswoodDown?.down === false && after.thornswoodDown.actorId === ME &&
+      atLogin.filter(function (k) { return k === 'thornswoodDown'; }).length === (away ? 1 : 0));
 
   yes(way + ' L the place, facing and cell are what they were',
       same(after.pos, before.pos) && same(after.angle, before.angle) && after.worldOrCellDesc === before.worldOrCellDesc);
