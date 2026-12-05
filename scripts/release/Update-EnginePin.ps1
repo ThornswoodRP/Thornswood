@@ -40,6 +40,11 @@ param(
     [Parameter(Mandatory = $true)][long]$Run,
     [string]$TitleFile,
     [string]$BodyFile,
+    # The engine of the Release Main runs (EnginePin.ps1, Get-EngineMainRuns),
+    # which engine-pin.yml's look reads, so the pin writes the page's Main
+    # line from Main and not from the page (#6464). Without it the page's own
+    # line is kept, as by hand.
+    [string]$MainCommit,
     [string]$Gh = 'gh'
 )
 $ErrorActionPreference = 'Stop'
@@ -92,7 +97,8 @@ if (Test-Path -LiteralPath (Join-Path $repo 'engine/skymp/.git')) {
 # 3 to 6.
 Invoke-Step 'the records engine.yml handed back' { & pwsh -NoProfile -File (Join-Path $here 'Get-EngineRecords.ps1') -Run $Run -Gh $Gh -NoPause }
 Invoke-Step 'the front at this commit' { & pwsh -NoProfile -File (Join-Path $here 'Build-Front.ps1') -Record -Commit $Commit }
-Invoke-Step 'the pin lines of THIRD-PARTY.md and credits.md' { & pwsh -NoProfile -File (Join-Path $here 'Write-EnginePinText.ps1') }
+$textArgs = @(); if ($MainCommit) { $textArgs = @('-MainCommit', $MainCommit.Trim().ToLowerInvariant()) }
+Invoke-Step 'the pin lines of THIRD-PARTY.md and credits.md' { & pwsh -NoProfile -File (Join-Path $here 'Write-EnginePinText.ps1') @textArgs }
 Invoke-Step 'Check-Records.ps1' { & pwsh -NoProfile -File (Join-Path $here 'Check-Records.ps1') }
 Invoke-Step 'tests/test-one-engine.js' { & node (Join-Path $repo 'tests/test-one-engine.js') }
 Invoke-Step 'tests/test-third-party.js' { & node (Join-Path $repo 'tests/test-third-party.js') }

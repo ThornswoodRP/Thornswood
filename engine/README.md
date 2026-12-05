@@ -407,10 +407,13 @@ choice:
   servers", "Where the source is") and `site\data\site\credits.md` sit
   between `<!-- engine-pin:<name> -->` and `<!-- /engine-pin:<name> -->` lines.
   `Write-EnginePinText.ps1` writes them from the records; never edit inside
-  one. Which engine main runs is read from "On our servers" and kept by a pin
-  move; after a main Ship that carried a new engine,
-  `pwsh scripts/release/Write-EnginePinText.ps1 -MainCommit <that commit>`
-  says so.
+  one. Which engine Main runs is read from GitHub (#6464): the newest
+  Deployment to Main that ended in success and `records\server-build.json`
+  at its commit (`EnginePin.ps1`, `Get-EngineMainRuns`). Every pin writes
+  "On our servers" and "Where the source is" from it, and promote-main.yml
+  starts a look once Main runs a new Release, so when the pin needs nothing
+  and the page names another engine, engine-pin/next carries the fix
+  (`Update-EngineNotice.ps1`) in a pull request of its own. Nobody types it.
 - A fork pull request that fixes a Thornswood issue names it as
   `Thornswood #N` in its title or body, and carries its Test task as
   `Test task for Thornswood #N: <title>` with the steps under it, in the shape
