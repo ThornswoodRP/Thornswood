@@ -285,10 +285,14 @@ real-game operation; preparing this file does not run it.
 
 `throne-camera.json` is the one #7468 reading Patrick asked for (29 Nov,
 6:57 PM MT). It is not added to any automatic run. It goes to the Palace of
-the Kings in Windhelm, sits on the throne the tester sat on, reads the camera
-state and whether looking and the camera switch are enabled while seated,
-presses the view key once and stands up, then does the same on an ordinary
-chair. Its camera trace stays local, so it runs without `-Publish`.
+the Kings in Windhelm and tests looking while on the throne, while standing,
+and while on an ordinary chair. Each test takes paired screenshots around
+one `{"do":"turn","delta":96,"cameraTrace":true}` step. The runner sends one
+relative horizontal mouse event to the focused game. The trace records
+Windows acceptance and whether Skyrim reported a matching mouse movement.
+Compare room landmarks in each screenshot pair to see whether the camera
+actually turned. The plan tests the view key separately on each seat. Its
+trace stays local, so run it without `-Publish`.
 
 `face` with `what: seat` and `ref: "<id>:<plugin>"` stands before that placed
 reference, whatever its name: a jarl's throne is no chair, bench or stool.
