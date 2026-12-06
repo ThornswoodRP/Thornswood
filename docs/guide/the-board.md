@@ -282,7 +282,10 @@ One post per issue per forum. The bot's token needs issues write to comment.
 A Main test task refused because no main Release carries its fix yet, or
 because another issue's post holds its title, is read again by itself once
 a newer main Release is out or that title is free, with no edit to the issue
-(#8128).
+(#8128). A post is never deleted by hand: one deleted in Discord while its
+comment stands is made again on the bot's next pass, whoever deleted it. A
+post comes down through its issue: "Checked: passed", or the test task
+taken back.
 
 The same rules run on a pull request before it merges (#5199). The check
 `Test tasks in the pull request` (`.github\workflows\test-tasks.yml`, with

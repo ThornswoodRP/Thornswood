@@ -167,22 +167,73 @@ class _BotTitles(object):
         self.forum = forum
         self.me_id = me_id
         self.by = None
+        self.listed = set()
 
-    async def find(self, title):
+    async def _list(self):
         if self.by is None:
             self.by = {}
             for th in await _bot_threads(self.forum, self.me_id):
                 self.by.setdefault(str(getattr(th, 'name', '')), th)   # the oldest
+                self.listed.add(th.id)
+
+    async def find(self, title):
+        await self._list()
         return self.by.get(title)
+
+    async def ids(self):
+        """The id of every post of the bot's in the forum, open and closed."""
+        await self._list()
+        return set(self.listed)
 
     def add(self, title, th):
         if self.by is not None:
             self.by.setdefault(title, th)
+            self.listed.add(th.id)
 
     def forget(self, tid):
         if self.by is not None:
             for title in [t for t, th in self.by.items() if getattr(th, 'id', None) == tid]:
                 del self.by[title]
+            self.listed.discard(tid)
+
+
+# Posts Discord said were deleted, by forum id (#8128): the bot hears each
+# deletion as it happens (on_raw_thread_delete, bot_roadmap.py), and the
+# next pass over that forum asks whether a record still points at one.
+_DELETED = {}
+# The forums whose records this process has checked against Discord's own
+# list of the bot's posts. Once per forum per start, since a deletion made
+# while the bot was down was never heard.
+_LISTED = set()
+
+
+def thread_deleted(forum_id, thread_id):
+    """Discord deleted thread_id from the channel forum_id."""
+    _DELETED.setdefault(forum_id, set()).add(thread_id)
+
+
+async def gone_posts(forum, rec, titles):
+    """
+    The keys of rec whose post is no longer in the forum: deleted since the
+    last pass, or, on this process's first pass over the forum, missing from
+    the bot's list of its posts there. Until 6 Dec a record was kept after
+    its post was gone, so the pass took the issue as posted for good: 54
+    Main test tasks deleted on 21 Nov at 8:00 PM, under the bot's token but
+    not by its pass, never went up again (#8128). A pass forgets each of
+    these, so the issue is read again and its post made again when its
+    comment still stands; a post comes down through its issue, never by hand.
+    """
+    fid = getattr(forum, 'id', None)
+    listed = None
+    if fid not in _LISTED and rec:
+        listed = await titles.ids()     # with no record, the forum is not read
+    _LISTED.add(fid)
+    # Taken after the list: a post deleted while it was being read is in one
+    # of the two.
+    deleted = _DELETED.pop(fid, set())
+    return sorted((k for k, v in rec.items()
+                   if v.get('thread_id') in deleted
+                   or (listed is not None and v.get('thread_id') not in listed)), key=int)
 
 
 async def _forum_post(forum, title, body, tags, me_id=None, titles=None):
@@ -481,6 +532,11 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
         if have.get('channel_id') != getattr(forum, 'id', None) or 'thread_id' not in have:
             rec.pop(key, None)
             state['_dirty'] = True
+    for key in await gone_posts(forum, rec, titles):
+        log('known issues: the post for #%s is gone from Discord; its issue is read again' % key)
+        rec.pop(key, None)
+        read.pop(key, None)
+        state['_dirty'] = True
     for key, have in list(retired.items()):
         if have.get('channel_id') != getattr(forum, 'id', None) or type(have.get('thread_id')) is not int:
             retired.pop(key, None)
@@ -736,6 +792,11 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
     # passes (#4331, #5184).
     read = state.setdefault('tasks_read', {})
     for key in [k for k in read if int(k) not in closed]:
+        read.pop(key, None)
+        state['_dirty'] = True
+    for key in await gone_posts(forum, rec, titles):
+        log('test tasks: the post for #%s is gone from Discord; its issue is read again' % key)
+        rec.pop(key, None)
         read.pop(key, None)
         state['_dirty'] = True
 
@@ -1028,6 +1089,21 @@ async def dev_tasks_once(forum, state, get=None, save=None, me_id=None, now=None
     rec = state.setdefault('dev', {})
     read = state.setdefault('dev_read', {})
     changed = await loop.run_in_executor(None, github_changed_since, mark, get)
+    for key in await gone_posts(forum, rec, titles):
+        # Only a changed issue is read, so a gone post's issue is read here.
+        if int(key) not in changed:
+            try:
+                changed[int(key)] = await loop.run_in_executor(
+                    None, github_issue, int(key), get)
+            except Exception:
+                # Not read this pass: asked again on the next one.
+                thread_deleted(getattr(forum, 'id', None), rec[key].get('thread_id'))
+                continue
+        log('dev test tasks: the post for #%s is gone from Discord; its issue is '
+            'read again' % key)
+        rec.pop(key, None)
+        read.pop(key, None)
+        state['_dirty'] = True
     posted, edited, removed, refused = [], [], [], []
     newest = mark
     for num in sorted(changed):

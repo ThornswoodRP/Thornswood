@@ -51,6 +51,10 @@ This holds:
  10. A post in #test-tasks or #dev-test-tasks whose issue GitHub deleted
      comes down (#5197): the deleted issue is in no list, so #test-tasks reads
      each post's issue it did not list, and #dev-test-tasks asks once an hour.
+ 11. A refused Main test task is read again when what refused it changes,
+     and a post gone from Discord while its record stays is made again
+     while its test task stands (#8128): heard deleted while the bot is up,
+     or missing from the forum's list on the first pass after a start.
 
 The real bot module is imported. Discord and GitHub are stand-ins that
 count what is asked of them. Never connects to anything.
@@ -2864,6 +2868,88 @@ posted = pass8128()[0] + pass8128()[0]
 yes('  when the first one\'s post is taken back, the second goes up with its '
     'issue untouched, once',
     posted == [6721] and '6721' in st8128['tasks'] and '6720' not in st8128['tasks'])
+
+# #8128: a post that is gone from Discord while its record stays is noticed,
+# and made again while its test task stands. On 21 Nov at 8:00 PM, 54 Main
+# test task posts were deleted under the bot's token, not by its pass, and
+# the records the pass kept said they were up until 6 Dec.
+def by_hand(forum, title):
+    th = [t for t in forum.threads if t.name == title][0]
+    forum.threads.remove(th)
+    del forum.guild.threads[th.id]
+    return th
+
+
+LOGGED = []
+for tag in ('main-build-3', 'main-build-4'):
+    IN_MAIN[(tag, 'sha-7101')] = 'behind'     # a later Release still carries it
+real_log = bot.bot_forums.log
+bot.bot_forums.log = lambda *a: (LOGGED.append(' '.join(map(str, a))), real_log(*a))
+gone = by_hand(tf, 'A blank mold stamps at your door')
+posted = pass8128()[0]
+yes('8128: a post deleted by hand while the bot was up is not seen by a pass '
+    'that heard nothing of it',
+    posted == [] and st8128['tasks']['6711']['thread_id'] == gone.id)
+bot.bot_forums._LISTED.clear()          # the bot starts again
+before = comments_read()
+posted = pass8128()[0]
+again = [t for t in tf.threads if t.name == 'A blank mold stamps at your door']
+yes('  the first pass after a start finds it gone from the forum\'s list, '
+    'reads its issue again and makes the post again, once',
+    posted == [6711] and len(again) == 1 and again[0].id != gone.id
+    and st8128['tasks']['6711']['thread_id'] == again[0].id
+    and comments_read() == before + 1
+    and any('the post for #6711 is gone from Discord' in line for line in LOGGED))
+listed = counted(tf)
+posted = pass8128()[0]
+yes('  a later pass of the same start does not list the forum again',
+    posted == [] and listed['lists'] == 0)
+
+gone = by_hand(tf, 'A blank mold stamps at your door')
+bot.thread_deleted(tf.id, gone.id)      # what on_raw_thread_delete hands over
+posted = pass8128()[0]
+yes('  a deletion the bot hears while it is up is made good on the next pass',
+    posted == [6711]
+    and len([t for t in tf.threads if t.name == 'A blank mold stamps at your door']) == 1)
+
+COMMENTS[6721].append({'body': 'Checked: passed', 'created_at': tick()})
+gone = by_hand(tf, 'Ring the shared bell')
+bot.thread_deleted(tf.id, gone.id)
+posted = pass8128()[0]
+yes('  a gone post whose test task was checked and passed is forgotten, not '
+    'made again',
+    posted == [] and '6721' not in st8128['tasks']
+    and 'Ring the shared bell' not in [t.name for t in tf.threads])
+
+mold = [t for t in tf.threads if t.name == 'A blank mold stamps at your door'][0]
+COMMENTS[6711][0]['body'] = 'Taken back: the mold is not for testers.'
+bump(6711)
+removed = pass8128()[2]
+bot.thread_deleted(tf.id, mold.id)      # the bot's own delete, heard after it
+posted = pass8128()[0]
+yes('  a post the pass took down itself is not made again when its deletion '
+    'is heard',
+    removed == [6711] and posted == [] and '6711' not in st8128['tasks']
+    and 'A blank mold stamps at your door' not in [t.name for t in tf.threads])
+bot.bot_forums.log = real_log
+
+# The same in #dev-test-tasks, which reads only the issues GitHub says
+# changed: a gone post's issue is read there by itself.
+dfx = bot._channel_named(g, 'dev-test-tasks', ('forum',))
+dsx = {'dev_since': tick()}          # only what follows is read
+COMMENTS[6730] = [task('Stamp a mold with dev commands', 'Dev', '1. Use /mold.',
+                       'What should happen: a mold.')]
+issue(6730, 'Mold dev check', ['Dev Findings'])
+posted = run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))[0]
+issue(6731, 'Another change', ['bug'])     # the changed list moves past #6730
+run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))
+gone = by_hand(dfx, 'Stamp a mold with dev commands')
+bot.thread_deleted(dfx.id, gone.id)
+posted2 = run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))[0]
+yes('8128: a #dev-test-tasks post deleted by hand is made again on the next '
+    'pass, though its issue did not change',
+    posted == [6730] and posted2 == [6730] and dsx['dev_seen'] > ISSUES[6730]['updated_at']
+    and len([t for t in dfx.threads if t.name == 'Stamp a mold with dev commands']) == 1)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print('')
