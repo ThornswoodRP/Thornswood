@@ -129,21 +129,30 @@ try {
     # The shell in the job starts a child, which starts a grandchild and
     # prints its number; reading that line is what orders Stop-RunJob after
     # the grandchild is there.
-    $q = $ps.Replace("'", "''")
-    $inJob = @"
-. '$((Join-Path $PSScriptRoot 'OwnProcesses.ps1').Replace("'", "''"))'
-`$job = Enter-RunJob
-`$si = New-Object Diagnostics.ProcessStartInfo '$q'
-foreach (`$w in '-NoProfile', '-NonInteractive', '-Command', "`$g = Start-Process -FilePath '$q' -ArgumentList '-NoProfile','-NonInteractive','-Command','Start-Sleep -Seconds 120' -WindowStyle Hidden -PassThru; [Console]::Out.WriteLine(`$g.Id); [Console]::Out.Flush(); Start-Sleep -Seconds 120") { `$si.ArgumentList.Add(`$w) }
-`$si.UseShellExecute = `$false; `$si.RedirectStandardOutput = `$true; `$si.CreateNoWindow = `$true
-`$kid = [Diagnostics.Process]::Start(`$si)
-`$g = Get-Process -Id ([int]`$kid.StandardOutput.ReadLine().Trim()); `$null = `$g.Handle
-Stop-RunJob `$job
-Set-Content -LiteralPath '$($said.Replace("'", "''"))' -Value ('{0} {1} {2} {3}' -f `$kid.Id, `$kid.HasExited, `$g.Id, `$g.HasExited)
-"@
+    # Each shell's script is a file of its own and takes what it needs as
+    # parameters, so nothing in one is quoted inside another.
+    $kidFile = Join-Path $work 'kid.ps1'
+    [IO.File]::WriteAllText($kidFile, @'
+param([string]$ps)
+$g = Start-Process -FilePath $ps -ArgumentList '-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 120' -WindowStyle Hidden -PassThru
+[Console]::Out.WriteLine($g.Id)
+[Console]::Out.Flush()
+Start-Sleep -Seconds 120
+'@)
     $f = Join-Path $work 'in-job.ps1'
-    [IO.File]::WriteAllText($f, $inJob)
-    $out = @(& $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $f 2>&1 | ForEach-Object { "$_" })
+    [IO.File]::WriteAllText($f, @'
+param([string]$own, [string]$ps, [string]$kidFile, [string]$said)
+. $own
+$job = Enter-RunJob
+$si = New-Object Diagnostics.ProcessStartInfo $ps
+foreach ($w in '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $kidFile, $ps) { $si.ArgumentList.Add($w) }
+$si.UseShellExecute = $false; $si.RedirectStandardOutput = $true; $si.CreateNoWindow = $true
+$kid = [Diagnostics.Process]::Start($si)
+$g = Get-Process -Id ([int]$kid.StandardOutput.ReadLine().Trim()); $null = $g.Handle
+Stop-RunJob $job
+Set-Content -LiteralPath $said -Value ('{0} {1} {2} {3}' -f $kid.Id, $kid.HasExited, $g.Id, $g.HasExited)
+'@)
+    $out = @(& $ps -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $f (Join-Path $PSScriptRoot 'OwnProcesses.ps1') $ps $kidFile $said 2>&1 | ForEach-Object { "$_" })
     foreach ($l in $out) { Write-Host ('      ' + $l) -ForegroundColor DarkGray }
     $words = if (Test-Path -LiteralPath $said) { @(((Get-Content -LiteralPath $said -Raw).Trim()) -split ' ') } else { @() }
     Yes ('a shell in a run job stops the process it started with Stop-RunJob (' + ($words -join ' ') + ')') ($words.Count -eq 4 -and $words[1] -eq 'True')
