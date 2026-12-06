@@ -405,7 +405,8 @@
         // c, not s: s is the holder's sleep key (#1603).
         if (them.scar) { w[them.id.toString(16)].c = them.scar; }
         // d: you carry a letter for them, and the prompt offers to hand it over (#1595).
-        if (letters && letters.carries(me.pid, them.name)) { w[them.id.toString(16)].d = 1; }
+        // The character the letter is for, by profile, not by name (#4834).
+        if (letters && letters.carries(me.pid, them.pid)) { w[them.id.toString(16)].d = 1; }
         // a: the halves this Master could take them on in (#1634).
         var canTake = teacher ? ch.takeOnMark(teacher, them.id) : null;
         if (canTake) { w[them.id.toString(16)].a = canTake; }

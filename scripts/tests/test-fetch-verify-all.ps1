@@ -65,7 +65,9 @@ $node = $node.Source
 Set-Content -LiteralPath (Join-Path $bin 'ssh.js') -Encoding ASCII -Value @'
 const fs = require('fs');
 const cmd = String(process.argv[process.argv.length - 1]);
-const said = Buffer.from(cmd.slice(cmd.lastIndexOf(' ') + 1), 'base64').toString('utf16le');
+// The script is the word after -EncodedCommand (#7674: -OutputFormat Text follows it).
+const enc = /-EncodedCommand (\S+)/.exec(cmd);
+const said = enc ? Buffer.from(enc[1], 'base64').toString('utf16le') : '';
 const m = /offbox\.txt' -Value '([^']+)'/.exec(said);
 if (m) {
   if (process.env.FAKE_MARK_REFUSE) { process.exitCode = 1; return; }
@@ -121,6 +123,7 @@ function Scene([hashtable]$files, [switch]$NoRestore, [switch]$NoKey, [string[]]
     $null = New-Item -ItemType Directory -Force -Path $scripts, $src, $to
     Copy-Item -LiteralPath (Join-Path $Vps 'Fetch-Backups.ps1') -Destination $scripts
     Copy-Item -LiteralPath (Join-Path $Vps 'Vps.ps1') -Destination $scripts
+    Copy-Item -LiteralPath (Join-Path $Vps 'Send-Script.ps1') -Destination $scripts
     $vj = Join-Path $Vps 'vps.json'
     if (Test-Path -LiteralPath $vj) { Copy-Item -LiteralPath $vj -Destination $scripts }
     if (-not $NoRestore) { Set-Content -LiteralPath (Join-Path $scripts 'Restore-Backup.ps1') -Value $fakeRestore -Encoding UTF8 }

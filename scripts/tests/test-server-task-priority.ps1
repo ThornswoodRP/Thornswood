@@ -138,6 +138,7 @@ Yes '  and hands the server''s exit code back as the task''s' ($format -and $for
 
 # ---- 2. run, through Task Scheduler ----------------------------------------------
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'ScratchTask.ps1')
 if (-not $OnWindows) { Write-Host 'SKIP  the task part needs Windows and its Task Scheduler'; Done }
 Import-Module ScheduledTasks -ErrorAction SilentlyContinue
 if (-not (Get-Module ScheduledTasks)) { Write-Host 'SKIP  the ScheduledTasks module did not load'; Done }
@@ -271,8 +272,7 @@ try {
     }
 }
 finally {
-    Stop-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
-    Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction SilentlyContinue
+    Remove-ScratchTask $name
     if ($server) { Stop-Process -Id ([int]$server.ProcessId) -Force -ErrorAction SilentlyContinue }
     if ($child) { Stop-Process -Id ([int]$child.ProcessId) -Force -ErrorAction SilentlyContinue }
     if ($parent) { Stop-Process -Id ([int]$parent.ProcessId) -Force -ErrorAction SilentlyContinue }
@@ -284,7 +284,7 @@ finally {
     }
 }
 if ($skip) { Write-Host ('SKIP  ' + $skip) }
-Yes 'the scratch task is gone again' (-not (Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue))
+Yes 'the scratch task is gone again' (-not (Test-ScratchTask $name))
 if ($child) {
     $ids = @([int]$child.ProcessId, [int]$child.ParentProcessId) + @(if ($server) { [int]$server.ProcessId })
     Yes '  and so are its processes' (-not (Get-Process -Id $ids -ErrorAction SilentlyContinue))

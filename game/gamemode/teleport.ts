@@ -1014,7 +1014,7 @@
       try {
         var cg = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodChargen;
         var faceActor = actorOf(profileId);
-        if (cg && cg.faceDone && faceActor) { cg.faceDone(faceActor); }
+        if (cg && cg.faceDone && faceActor) { cg.faceDone(faceActor, arg === 'done' && parts.length === 3 ? parts[2] : undefined); }
       } catch (eFace) { log('/face failed:', eFace); }
       return;
     }
@@ -1216,11 +1216,13 @@
     */
     /*
       NOT A COMMAND ANYBODY TYPES. The client reports where somebody is
-      standing, as far as temperature cares: fire, indoors, rain, snow, water.
-      The server cannot know any of it, the same way it cannot see the axe
-      fall at a chopping block, so it is told. Registered in WORDS so the
-      dispatcher answers it, and kept out of PLAYER_WORDS so /help never
-      invites anybody to type it.
+      standing, as far as temperature cares: indoors, rain, snow, water. The
+      server cannot see the weather or the water around them, the same way it
+      cannot see the axe fall at a chopping block, so it is told. Registered
+      in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
+      /help never invites anybody to type it. The fire is the server's own
+      measure (#4940): the client's fire distance, the line's last field, is
+      not passed on, so a typed one changes nothing.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
@@ -1230,7 +1232,7 @@
         // existed sends the word alone and simply has no wind.
         try {
           pl.place(actorId, String(parts[1] || ''), parts[2], parts[3],
-                   parts[4], parts[5], parts[6]);
+                   parts[4], parts[5]);
         } catch (e) { }
       }
       return true;
@@ -1239,16 +1241,22 @@
     /*
       The client saying it is on fire, so the server can pass it on.
 
-      Not something anybody types, the same as /place: the server cannot see a
-      fire and the client cannot see who is standing next to it, so each end
-      reports the half it can. Kept out of PLAYER_WORDS for the same reason,
-      and typing it by hand sets you alight, which is its own answer.
+      Not something anybody types, the same as /place, and kept out of
+      PLAYER_WORDS for the same reason. Anybody can type it all the same, so
+      the server takes "I am alight" only where it can show the fire: in a
+      flame's coals where it has them, or inside a catch it gave them
+      (reportBurning in the needs block, #4722). A typed /burn 1 anywhere
+      else sets nobody alight, warms nobody and times no burn. /burn 0 is
+      always taken: it only ever puts a fire out.
     */
     if (word === '/burn') {
       var bn = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
-      if (bn && bn.setBurning && actorId) {
-        try { bn.setBurning(actorId, String(parts[1] || '') === '1'); } catch (e) { }
+      var burnOn = String(parts[1] || '') === '1';
+      var burnTaken = false;
+      if (bn && bn.reportBurning && actorId) {
+        try { burnTaken = bn.reportBurning(actorId, burnOn); } catch (e) { log('/burn could not be judged:', e); }
       }
+      if (!burnTaken) { return true; }
       /*
         AND THE SAME TWO REPORTS TIME THE FIRE, so a fire that dealt 30 or
         more is a bad burn afterwards (#1383). See burning() in the injury
@@ -1275,6 +1283,21 @@
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
+        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+      }
+      return true;
+    }
+
+    /*
+      The door into a dungeon (#8088). Sent by the dungeon panel's Enter and
+      Turn back as /dungeon enter and /dungeon back; nobody types it. The
+      dungeon entry block answers it.
+    */
+    if (word === '/dungeon') {
+      var dungeonDoor = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonEntry;
+      if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
+        log('/dungeon threw:', eDungeon);
         toProfile(profileId, 'That did not work. Say so in the dev channel.');
       }
       return true;
@@ -2367,6 +2390,15 @@
 
     // Report a problem on the help panel (#3155), the same block's third
     // kind: to the site, and from there onto the board.
+    if (word === '/shrine-prayer') {
+      if (cmd.proven !== true || !needCharacter()) { return; }
+      var prayers = g.__thornswoodAskStaff;
+      if (prayers && prayers.submitPrayer) {
+        prayers.submitPrayer(actorId, profileId, parts[1], parts.slice(2).join(' '), toProfile);
+      }
+      return;
+    }
+
     if (word === '/problem') {
       if (!needCharacter()) { return; }
       var askBoard = g.__thornswoodAskStaff;

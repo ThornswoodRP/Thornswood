@@ -148,6 +148,13 @@ function ConvertFrom-ThornswoodServerContentLines($Lines) {
     return $o
 }
 
+# Build the read-only probe shared by standalone reads and the deploy check.
+function Get-ThornswoodServerContentProbe([string]$Root) {
+    $others = @($ThornswoodRepoPlugins | Where-Object { $_ -ine $ThornswoodContentPlugin } | ForEach-Object { "'" + $_.Replace("'", "''") + "'" })
+    return "`$root = '" + $Root.Replace("'", "''") + "'`r`n" +
+           "`$ours = @(" + ($others -join ', ') + ")`r`n" + $ThornswoodServerContentText
+}
+
 # What the channel's server holds. -Root is the server folder on the box
 # (Get-ThornswoodServerContentRoot when left out), -Target user@host and
 # -SshArgs the caller's ssh options. Left out, the VPS from scripts\vps\vps.json.
@@ -166,9 +173,7 @@ function Read-ThornswoodServerContent {
         $Target = (Get-ThornswoodVpsUser) + '@' + (Get-ThornswoodVpsAddress)
     }
     $standIn = Get-ThornswoodServerContentStandIn $Target
-    $others = @($ThornswoodRepoPlugins | Where-Object { $_ -ine $ThornswoodContentPlugin } | ForEach-Object { "'" + $_.Replace("'", "''") + "'" })
-    $text = "`$root = '" + $(if ($standIn) { $standIn } else { $Root }).Replace("'", "''") + "'`r`n" +
-            "`$ours = @(" + ($others -join ', ') + ")`r`n" + $ThornswoodServerContentText
+    $text = Get-ThornswoodServerContentProbe $(if ($standIn) { $standIn } else { $Root })
     $lines = @()
     if ($standIn) {
         $lines = @(& ([scriptblock]::Create($text)) | ForEach-Object { [string]$_ })

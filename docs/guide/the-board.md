@@ -74,7 +74,8 @@ How to use it:
   marks an issue whose title did not say which part it is:
   `.github\workflows\area-label.yml` gives a new issue with no `area:` label
   the one its title names, or this one, and a person swaps it for the right
-  area. A report from one of the forms gets its area from its own answer
+  area. Taking the last `area:` label off an open issue puts one back the
+  same way (#5607), so swap it rather than only removing it. A report from one of the forms gets its area from its own answer
   first, and never `area: triage` ("Sorting a report", below). Every `area:` label is in "Area labels", below, and no other is
   used. `weekly-review` marks what the weekly project review found,
   `Suggestion` an idea somebody asked for, and `bug` something broken;
@@ -329,7 +330,12 @@ fix gets a fresh test task.
   Plain words for testers: no issue numbers, links, commit ids, file
   names, commands they cannot type, or "dev". Commands anyone can type,
   such as `/stuck` or `/needs`, are fine. Nothing else goes in the comment; what
-  shipped and where is said in a separate comment.
+  shipped and where is said in a separate comment. The bot and the pull
+  request's check refuse a Main test task with no What should happen line,
+  a Release note line, a Whose work line or a review or draft note (#8127).
+  The merge copies only the test task's own lines from the pull request: a
+  Release note or Whose work line ends it, and after a blank line it goes on
+  only with a step, What should happen, What it checks, Server or Build.
 - **#dev-test-tasks, Dev test tasks.** A check only a dev can do: it needs
   staff or dev commands, the dev server, logs, the box, or a setup testers
   cannot make (a planted record or a hand-edited file counts; owning two
@@ -361,13 +367,11 @@ fix gets a fresh test task.
 ### The known issues
 
 - **#known-issues.** An open issue labelled `Main Findings` or `Dev
-  Findings` whose fix has not landed: it has no test task and is not in
-  Done. The bot takes the post down the moment a `Test task:` comment is
-  written on it, Done on merge writes its `Pull request #N merged` comment
-  on it, or it closes or loses its label. Nobody moves a card by hand since
-  #5185, so the comment and the board's Done always come together. A merged
-  pull request alone does not take it down (Patrick, 26 Oct, #3140), so a
-  measuring step or a partial fix leaves the post up. Every known issue is
+  Findings`. It stays visible until a successful Dev deployment carries its
+  issue-specific fix and the issue has a valid Main test task. The deployment
+  workflow records that handoff. The bot archives the known-issue thread
+  with its discussion and waits for Main to ship before posting the test
+  task. Diagnostic and partial fixes leave the known issue visible. Every known issue is
   in the threads' work queue, so one is fixed in its turn and none waits
   for somebody to remember it (Patrick, 26 Oct). The site's Known Issues
   page is the same list. Its words come from the last `Known

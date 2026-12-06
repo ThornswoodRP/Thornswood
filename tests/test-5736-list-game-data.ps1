@@ -22,6 +22,14 @@
         runs a lister from a commit, where built content is not (#5191), and
         List-CellRefs.py stopped on a missing last-plugin.json on its first
         run there (#7483)
+    L7  every lister is run -AsTheServerRuns, so the run's Data folder keeps
+        the server's own Thornswood-Content.esp: CellRefs stopped on it
+        missing on its second run (#7483)
+    L8  ModelNodes (#7483) runs List-ModelNodes.py --models with the paths
+        -Models gives; -Models goes with ModelNodes only, ModelNodes needs
+        it, a path out of meshes or with a backslash is refused, the gate's
+        rule for -Models is the script's own pattern, and the verb reads
+        the lister and bsa.py
 
   Runs anywhere in PowerShell 7. Nothing connects to anything; the stand-in
   writes into a temp folder of its own.
@@ -42,8 +50,8 @@ try {
     $runner = Join-Path $work 'Runner.ps1'
     # Writes what it was given and exits with THORNSWOOD_TEST_EXIT.
     @"
-param([string]`$Script, [string[]]`$Arguments = @(), [string]`$Server = 'dev')
-@{ script = `$Script; arguments = @(`$Arguments); server = `$Server } | ConvertTo-Json | Set-Content -LiteralPath '$said'
+param([string]`$Script, [string[]]`$Arguments = @(), [string]`$Server = 'dev', [switch]`$AsTheServerRuns)
+@{ script = `$Script; arguments = @(`$Arguments); server = `$Server; asTheServerRuns = [bool]`$AsTheServerRuns } | ConvertTo-Json | Set-Content -LiteralPath '$said'
 Write-Output 'a line the lister printed'
 exit [int]`$env:THORNSWOOD_TEST_EXIT
 "@ | Set-Content -LiteralPath $runner
@@ -57,7 +65,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         return [pscustomobject]@{ Code = $code; Out = $out; Got = $got }
     }
 
-    foreach ($name in 'ArmourMaterials', 'KillMoveIdles', 'ToolRecords') {
+    foreach ($name in 'ArmourMaterials', 'CellFlags', 'KillMoveIdles', 'ToolRecords') {
         $r = Run @('-Lister', $name)
         $tool = "scripts/dev/List-$name.py"
         # ArmourMaterials reads the whole load order, so it takes the plugin list too (#4650).
@@ -67,6 +75,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
         Yes "L1 $tool is in the repository" (Test-Path -LiteralPath (Join-Path $repo $tool))
         Yes "L2 $name reads the live server's plugins when no server is asked" ($r.Got -and $r.Got.server -ceq 'main')
         Yes "L3 $name prints what the lister printed and exits 0 with it" ($r.Code -eq 0 -and ($r.Out -contains 'a line the lister printed'))
+        Yes "L7 $name reads the plugins as the server runs them (-AsTheServerRuns)" ($r.Got -and $r.Got.asTheServerRuns -eq $true)
     }
     $r = Run @('-Lister', 'KillMoveIdles', '-Server', 'dev')
     Yes 'L2 -Server dev reaches the runner' ($r.Got -and $r.Got.server -ceq 'dev')
@@ -82,6 +91,7 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     $r = Run @('-Lister', 'CellRefs', '-Near', $spot)
     Yes 'L5 CellRefs runs scripts/dev/List-CellRefs.py --data {data} --near <the spot>' ($r.Got -and
         $r.Got.script -ceq 'scripts/dev/List-CellRefs.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --near ' + $spot))
+    Yes 'L7 CellRefs reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
     Yes 'L5 scripts/dev/List-CellRefs.py is in the repository and has --near' (
         (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-CellRefs.py') -Raw).Contains("'--near'"))
     $r = Run @('-Lister', 'CellRefs')
@@ -90,6 +100,22 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L5 -Near with another lister is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
     $r = Run @('-Lister', 'CellRefs', '-Near', '1a26f:Skyrim.esm,29255,-1992')
     Yes 'L5 a -Near that is not world,x,y,reach is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+
+    $models = 'Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif,Effects/FXfireWithEmbers03.nif'
+    $r = Run @('-Lister', 'ModelNodes', '-Models', $models)
+    Yes 'L8 ModelNodes runs scripts/dev/List-ModelNodes.py --data {data} --models <the paths>' ($r.Got -and
+        $r.Got.script -ceq 'scripts/dev/List-ModelNodes.py' -and (@($r.Got.arguments) -join ' ') -ceq ('--data {data} --models ' + $models))
+    Yes 'L7 ModelNodes reads the plugins as the server runs them (-AsTheServerRuns)' ($r.Got -and $r.Got.asTheServerRuns -eq $true)
+    Yes 'L8 scripts/dev/List-ModelNodes.py is in the repository and has --models' (
+        (Get-Content -LiteralPath (Join-Path $repo 'scripts/dev/List-ModelNodes.py') -Raw).Contains("'--models'"))
+    $r = Run @('-Lister', 'ModelNodes')
+    Yes 'L8 ModelNodes without -Models is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    $r = Run @('-Lister', 'CellRefs', '-Near', $spot, '-Models', $models)
+    Yes 'L8 -Models with another lister is refused and the runner is never started' ($r.Code -ne 0 -and -not $r.Got)
+    foreach ($bad in '../Thornswood-Last.esp', 'Architecture/../../x.nif', 'Architecture\WRSkyForge01.nif', 'Architecture/WRSkyForge01.dds', ((@('a.nif') * 5) -join ',')) {
+        $r = Run @('-Lister', 'ModelNodes', '-Models', $bad)
+        Yes "L8 -Models $bad is refused and the runner is never started" ($r.Code -ne 0 -and -not $r.Got)
+    }
 
     $tracked = @(& git -C $repo ls-files -- game/data | ForEach-Object { "$_" })
     foreach ($name in @((Get-Command $script).Parameters['Lister'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | ForEach-Object { $_.ValidValues })) {
@@ -112,6 +138,14 @@ exit [int]`$env:THORNSWOOD_TEST_EXIT
     Yes 'L5 the verb names List-CellRefs.py and the module it loads among what it reads' (
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-CellRefs.py' -and
         @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/Build-WoodworkingBenches.py')
+    Yes 'L1 the verb names List-CellFlags.py (#6712) and the module it loads among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-CellFlags.py' -and
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/own_plugins.py')
+    $pattern = @((Get-Command $script).Parameters['Models'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidatePatternAttribute] } | ForEach-Object { $_.RegexPattern })
+    Yes 'L8 the gate''s rule for -Models is the script''s own pattern' ($pattern.Count -eq 1 -and $verbs.verbs.'List-GameData'.params.Models -ceq $pattern[0])
+    Yes 'L8 the verb names List-ModelNodes.py and bsa.py among what it reads' (
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/List-ModelNodes.py' -and
+        @($verbs.verbs.'List-GameData'.reads) -contains 'scripts/dev/bsa.py')
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
     Remove-Item Env:\THORNSWOOD_TEST_EXIT -ErrorAction SilentlyContinue

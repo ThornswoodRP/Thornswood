@@ -74,6 +74,8 @@ const PIECES = {
   storeRead: 'function storeRead(file, what) {',
   storeWrite: 'function storeWrite(file, text, read) {',
   loadPart: 'function loadPart(key, fallback) {',
+  keepPropertyItems: 'function keepPropertyItems(doc) {',
+  hasNumericPluginIds: 'function hasNumericPluginIds(value) {',
   save: 'function save(durable) {',
   // A job's reward comes back to its poster on a take down (#2554), owed
   // into their pack and paid on the server's tick (#4258).

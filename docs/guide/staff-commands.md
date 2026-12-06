@@ -16,7 +16,7 @@ An admin is staff and staff are testers, so nobody is listed twice. Anybody else
 
 A staff command also needs the chat to have proved who you are. When it has not, the answer says so: "Staff commands need the chat to have proved who you are" means close the game, open the launcher and press Play; "Staff commands need your launcher's pass" means the launcher was closed, so open it and wait a minute.
 
-A person, wherever these say `<person>`, is their name or the start of it while only one name starts that way, the form id the crosshair gives, or their profile number. A profile number reaches somebody who has left, for a ban, a note or `/unsilence`.
+A person, wherever these say `<person>`, is their name, a unique start of their name, the form ID the crosshair gives, or the character number displayed as `#123456789`. The leading `#` selects only that character. Commands that already work offline, such as a ban, a note or `/unsilence`, can use a known offline character's number. `/unpk #123456789 <reason>` selects the exact permanent-death record.
 
 Each staff command answers you in your chat, tells the person it was done to, writes a line to `thornswood.log`, and writes a line to `for-bot\moderation.log` beside the server, which the bot says in the staff channel.
 
@@ -83,6 +83,8 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | `/tp <person> <place or person>` | Sends them to a place, or to somebody else |
 | `/bring <person>` | Moves them to you |
 | `/goto <person>` | Moves you to them |
+
+For example, `/give #123456789 iron ore 5` adds iron ore to that character's pack, and `/tp #123456789 #234567890` moves the first character to the second. Use `/goto #234567890` to move yourself to the second character.
 
 Somebody frozen stays frozen where another staff member sends them. Their own teleport commands are refused until they are released.
 

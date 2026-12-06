@@ -98,7 +98,7 @@ function cut(text, start, end) {
 
 const LANDINGS = ['landBoxGold', 'landBoxLeft', 'landPost', 'landLetter', 'landHaul', 'landOwed'];
 // What is owed into a pack and the tick that pays it (#4258).
-const OWING = ['owe', 'giveCut', 'payOwed', 'packTick'];
+const OWING = ['propertyBase', 'recoverPropertyItem', 'owe', 'giveCut', 'payOwed', 'packTick'];
 
 function pieces(prop) {
   return [
