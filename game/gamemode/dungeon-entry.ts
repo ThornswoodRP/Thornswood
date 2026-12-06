@@ -66,7 +66,7 @@
   function dlog() {
     var a = ['[dungeon door]'];
     for (var i = 0; i < arguments.length; i++) a.push(arguments[i]);
-    try { log.apply(null, a); } catch (e) { }
+    log.apply(null, a);
   }
 
   function loot() { return g.__thornswoodDungeonLoot || null; }
@@ -216,9 +216,9 @@
         '    var src = "(function(){try{" +',
         '      "var d=" + body + ";" +',
         '      "if(window.thornswoodDungeon&&window.thornswoodDungeon.setData){window.thornswoodDungeon.setData(d);}" +',
-        '      "}catch(e){}})();";',
-        '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { }',
-        '  } catch (e) { }',
+        '      "}catch(e){/* no panel on the page yet: the next send draws it */}})();";',
+        '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { /* the page is not up: the next send draws it */ }',
+        '  } catch (e) { /* an owner script has nowhere to say it; the server logs each send */ }',
         '})();'
       ].join('\n'),
       updateNeighbor: ''

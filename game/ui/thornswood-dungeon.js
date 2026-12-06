@@ -31,7 +31,7 @@
 
   function tell(what) {
     try { window.skyrimPlatform.sendMessage('thornswood-front', 'dungeon:' + what); }
-    catch (e) { }
+    catch (e) { /* no plugin to tell, outside the game: nothing holds the keyboard for it */ }
   }
 
   function net(line) {
@@ -40,7 +40,7 @@
         window.thornswoodNet.say(line);
         return true;
       }
-    } catch (e) { }
+    } catch (e) { /* the line is not sent; false says so and the server's view never comes */ }
     return false;
   }
 

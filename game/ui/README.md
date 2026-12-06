@@ -24,6 +24,7 @@ overlays into that one page:
 - the wounds panel that a key in the inventory, or X on somebody hurt, opens (`thornswood-treat.js`),
 - combat maneuvers (`thornswood-maneuvers.js`, #1386),
 - carriage and ferry rides that E on a driver opens (`thornswood-ride.js`),
+- the panel E on a door into a dungeon with a tier opens, Enter or Turn back (`thornswood-dungeon.js`, #8088),
 - the hold's drop box on a notice board (`thornswood-box.js`),
 - trade ships and trade carts (`thornswood-ship.js`, #2700, #3158),
 - food preservation for cooks (`thornswood-preserve.js`, #3163),
