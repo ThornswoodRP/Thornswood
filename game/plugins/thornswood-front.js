@@ -2994,8 +2994,8 @@
   /*
     Beds are sleepable for everybody (#839).
 
-    Vanilla marks most beds Owned by an NPC or a faction, and Sleep/Wait then
-    refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
+    Vanilla marks most beds Owned by an NPC or a faction, and the game's
+    sleep check then refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
     just a bed nobody can rest in. Clear the owner when the bed comes into the
     world here (its 3D loads, or its cell finishes loading), and when somebody actually lies down tell the
     server /rest bed so the exhaustion meter recovers the way Blade's pitch
@@ -3600,8 +3600,13 @@
   /*
     ------------------------------------------------- lying down in a bed (#839)
 
-    The owner cleared when a bed loads makes Sleep/Wait open. This half tells the
-    exhaustion meter: furnitureEnter on a bed is /rest bed, on any other
+    In a live world a bed press lies the character down like any furniture
+    (#6712): the engine fork sends it down the game's own furniture branch
+    instead of the Sleep/Wait picker, whose OK cannot skip hours here
+    (engine/skymp, GameplayMenuPatches.h kBedWindow), and the client no
+    longer turns waiting off, which made the game answer every bed with
+    "You cannot sleep in this location". This half tells the exhaustion
+    meter: furnitureEnter on a bed is /rest bed, on any other
     furniture /rest sit, and furnitureExit is /rest up. Nobody types them
     (#1603). The server answers by the furniture it saw pressed, so a chair
     is a seat, a chair by a fire is a campfire, and a forge or a chopping
