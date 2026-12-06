@@ -12,7 +12,7 @@ measurements. Patrick chose this on 6 December 2026 (answer A on #4555).
 
 | File | What it is |
 |---|---|
-| `upstream.json` | Ersh's repository and the commit built, and the CommonLibSSE-NG commit it builds against |
+| `upstream.json` | Ersh's repository and the commit built, and the CommonLibSSE-NG and vcpkg commits it builds against |
 | `0001-recent-loot-anchor-and-width.patch` | Thornswood's change, applied to that commit |
 
 The source of the build is that commit with the patch applied. Both are
@@ -34,8 +34,8 @@ as the collection installs them.
 
 `.github/workflows/truehud.yml` builds it on GitHub's Windows runner when
 anything here changes: it takes the commit named in `upstream.json`, applies
-the patches in name order, builds `TrueHUD.dll` with CommonLibSSE-NG at its
-commit, and lists the file by sha256 in `truehud-build.json`. A build of main
+the patches in name order, builds `TrueHUD.dll` with CommonLibSSE-NG and vcpkg at
+their commits, and lists the file by sha256 in `truehud-build.json`. A build of main
 also signs an attestation of that list.
 
 To change the build, change the patch: make the change in a clone of Ersh's

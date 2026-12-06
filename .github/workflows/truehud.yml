@@ -2,8 +2,8 @@
 #
 # WHAT IT DOES. Takes Ersh's TrueHUD at the commit game/truehud/upstream.json
 # names, applies the patches in game/truehud in name order, builds TrueHUD.dll
-# with CommonLibSSE-NG at the commit the same file names, and lists the file by
-# sha256 in truehud-build.json. A build of main also signs a build attestation
+# with CommonLibSSE-NG and vcpkg at the commits the same file names, and lists
+# the file by sha256 in truehud-build.json. A build of main also signs a build attestation
 # of that list with the run's OIDC identity, so whatever takes the file can hold
 # it to this workflow, this commit and main. The file and its list are kept as
 # the run's artifact.
@@ -71,6 +71,15 @@ jobs:
           $lib = Join-Path $env:RUNNER_TEMP 'CommonLibSSE'
           Take $up.repository $up.commit $src
           Take $up.commonlib.repository $up.commonlib.commit $lib
+          # vcpkg at a fixed commit too: the runner's own vcpkg moves, and a newer
+          # spdlog than the CommonLib release was written for does not compile.
+          $vcpkg = Join-Path $env:RUNNER_TEMP 'vcpkg'
+          git clone -q https://github.com/microsoft/vcpkg $vcpkg
+          if ($LASTEXITCODE) { throw 'Could not clone vcpkg.' }
+          git -C $vcpkg checkout -q --detach $up.vcpkg.commit
+          if ($LASTEXITCODE) { throw "vcpkg has no commit $($up.vcpkg.commit)." }
+          & (Join-Path $vcpkg 'bootstrap-vcpkg.bat') -disableMetrics
+          if ($LASTEXITCODE) { throw 'Could not bootstrap vcpkg.' }
           foreach ($patch in Get-ChildItem game/truehud -Filter *.patch | Sort-Object Name) {
             git -C $src apply --whitespace=nowarn $patch.FullName
             if ($LASTEXITCODE) { throw "$($patch.Name) does not apply to $($up.commit)." }
@@ -79,7 +88,7 @@ jobs:
           "TRUEHUD_SRC=$src" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "CommonLibSSEPath=$lib" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "CompiledPluginsPath=$(Join-Path $env:RUNNER_TEMP 'plugins')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "VCPKG_ROOT=$vcpkg" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Build TrueHUD.dll
         shell: pwsh
@@ -109,6 +118,7 @@ jobs:
             run = $env:GITHUB_RUN_ID
             upstream = [ordered]@{ repository = $up.repository; commit = $up.commit }
             commonlib = [ordered]@{ repository = $up.commonlib.repository; commit = $up.commonlib.commit }
+            vcpkg = [ordered]@{ repository = $up.vcpkg.repository; commit = $up.vcpkg.commit }
             patches = $patches
             files = @([ordered]@{
               path = 'Data\SKSE\Plugins\TrueHUD.dll'
