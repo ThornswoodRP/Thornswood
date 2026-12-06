@@ -1,0 +1,278 @@
+{
+  "issue": 8100,
+  "decided": "Patrick, 6 Dec 2026: one copy of each tier per dungeon, live on the server only while someone is in it; the prototype list, A on the page card q-dungeon-tier-prototypes (2:47 PM MT).",
+  "about": "The dungeons that offer a pick of tiers at the door. A place as Skyrim has it is its lowest tier; every other tier it offers is a copy of all its rooms in Thornswood-Content.esp, which scripts/mods/Add-ContentRecords.py writes. A copy's own records take form ids from first: its rooms in the order cells lists them, then its navmeshes, then its placed things, each in form id order. copyIds says where each copy's ids start: the first copy at first, each next one step on. A place that offers one tier only is that tier as it stands and has no copy.",
+  "copyIds": {
+    "first": "200000",
+    "step": "4000"
+  },
+  "places": [
+    {
+      "name": "Redbelly Mine",
+      "hold": "the Rift",
+      "location": "1382e:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "1382e:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "200000",
+          "cells": {
+            "1382e:Skyrim.esm": "200000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Pinewatch",
+      "hold": "Falkreath",
+      "location": "1928a:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "1522f:Skyrim.esm",
+        "1f359:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "204000",
+          "cells": {
+            "1522f:Skyrim.esm": "204000:Thornswood-Content.esp",
+            "1f359:Skyrim.esm": "204001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Folgunthur",
+      "hold": "Hjaalmarch",
+      "location": "19179:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "15280:Skyrim.esm",
+        "ab531:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "208000",
+          "cells": {
+            "15280:Skyrim.esm": "208000:Thornswood-Content.esp",
+            "ab531:Skyrim.esm": "208001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Chillwind Depths",
+      "hold": "Hjaalmarch",
+      "location": "19154:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "3e908:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "20c000",
+          "cells": {
+            "3e908:Skyrim.esm": "20c000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Harmugstahl",
+      "hold": "the Reach",
+      "location": "19194:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "5f536:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "210000",
+          "cells": {
+            "5f536:Skyrim.esm": "210000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Serpent's Bluff Redoubt",
+      "hold": "Whiterun",
+      "location": "192c4:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "151fa:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "214000",
+          "cells": {
+            "151fa:Skyrim.esm": "214000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Haemar's Shame",
+      "hold": "Falkreath",
+      "location": "1918f:Skyrim.esm",
+      "tiers": [
+        1,
+        2
+      ],
+      "cells": [
+        "216bb:Skyrim.esm",
+        "15268:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "218000",
+          "cells": {
+            "216bb:Skyrim.esm": "218000:Thornswood-Content.esp",
+            "15268:Skyrim.esm": "218001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Geirmund's Hall",
+      "hold": "the Rift",
+      "location": "19188:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "a5a71:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "21c000",
+          "cells": {
+            "a5a71:Skyrim.esm": "21c000:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "220000",
+          "cells": {
+            "a5a71:Skyrim.esm": "220000:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Kilkreath Ruins",
+      "hold": "Haafingar",
+      "location": "19260:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3
+      ],
+      "cells": [
+        "4624f:Skyrim.esm",
+        "27d1c:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "224000",
+          "cells": {
+            "4624f:Skyrim.esm": "224000:Thornswood-Content.esp",
+            "27d1c:Skyrim.esm": "224001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "228000",
+          "cells": {
+            "4624f:Skyrim.esm": "228000:Thornswood-Content.esp",
+            "27d1c:Skyrim.esm": "228001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Bleak Falls Barrow",
+      "hold": "Falkreath",
+      "location": "18ee9:Skyrim.esm",
+      "tiers": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "cells": [
+        "371dd:Skyrim.esm",
+        "371de:Skyrim.esm"
+      ],
+      "copies": {
+        "2": {
+          "first": "22c000",
+          "cells": {
+            "371dd:Skyrim.esm": "22c000:Thornswood-Content.esp",
+            "371de:Skyrim.esm": "22c001:Thornswood-Content.esp"
+          }
+        },
+        "3": {
+          "first": "230000",
+          "cells": {
+            "371dd:Skyrim.esm": "230000:Thornswood-Content.esp",
+            "371de:Skyrim.esm": "230001:Thornswood-Content.esp"
+          }
+        },
+        "4": {
+          "first": "234000",
+          "cells": {
+            "371dd:Skyrim.esm": "234000:Thornswood-Content.esp",
+            "371de:Skyrim.esm": "234001:Thornswood-Content.esp"
+          }
+        }
+      }
+    },
+    {
+      "name": "Labyrinthian",
+      "hold": "Hjaalmarch",
+      "location": "19262:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "83559:Skyrim.esm",
+        "91872:Skyrim.esm",
+        "f2cab:Skyrim.esm"
+      ],
+      "copies": {}
+    },
+    {
+      "name": "Ysgramor's Tomb",
+      "hold": "Winterhold",
+      "location": "19265:Skyrim.esm",
+      "tiers": [
+        5
+      ],
+      "cells": [
+        "15254:Skyrim.esm"
+      ],
+      "copies": {}
+    }
+  ]
+}

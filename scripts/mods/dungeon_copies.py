@@ -1,0 +1,393 @@
+"""
+THE DUNGEON TIER COPIES (#8100), written into Thornswood-Content.esp by
+scripts/mods/Add-ContentRecords.py.
+
+WHY. Patrick, 6 Dec 2026, on the dungeon tier design: a dungeon offers a pick
+of tiers at its door, and "one copy of each tier per dungeon, only open and
+live with the server when someone enters it". SkyMP has no instances: a cell
+is one place that everybody in it shares (measured in the fork at its pin, the
+engine keys every placed thing by its cell or world and its position). So each
+tier a place offers past its lowest is a copy of all its rooms, a cell of this
+plugin's own with every placed thing, actor and navmesh of the original in it.
+The server reads a cell's placed things only when somebody first comes near
+(WorldState::GetNeighborsByPosition loads them chunk by chunk), so a copy is
+live only once somebody goes in. The place as Skyrim has it is its lowest tier.
+
+WHAT IS COPIED. game/data/dungeon-tiers.json names each place, the rooms it
+has (cells, the first being where its door from outside leads) and the tiers it
+offers. A place's rooms are every interior cell joined to the first by doors,
+and the build stops when the table's list is not that (a room added or lost in
+the masters is a new measurement, not a silent change). Of every room the
+winning record among the five masters is copied: the cell, its placed things
+(REFR), its actors (ACHR) and its navmeshes (NAVM). The plugin's masters are
+those five in their order, which is every master's own order of them, so a
+form id copied from any of them means the same record here and is kept as it
+is. Only a form id that names a room, a placed thing or a navmesh of the same
+place is moved to its copy: the doors between rooms lead between the copy's
+rooms, a lever opens the copy's gate, a navmesh's door is the copy's door. The
+door out of the first room still leads to the world door, so leaving a copy
+comes out where the place's door stands; the way in is the server's (#8101).
+A copy's editor ids are the original's with Tier and the tier after them.
+
+THE NAVMESH INFO. Every navmesh has an entry in the navmesh info map (NAVI),
+which the game reads from every plugin that has one and puts together: the
+masters and 23 plugins of the load order carry a NAVI of their own entries
+only (measured 6 Dec 2026 on the load order, Skyrim.esm's holds 15,462
+entries, a mod's a few). This plugin's NAVI holds an entry for each copied
+navmesh, its original's entry with its ids moved, and the preferred pathing
+list (NVPP) of the last master that has one, which is in this plugin's
+numbering for the reason above.
+
+WHAT STOPS IT. A placed thing with a subrecord this does not know, a known
+subrecord of a size it does not know, or any other subrecord holding the form
+id of something in the same place (it would be left naming the original), a
+navmesh or an info entry that does not read back to its own length, and a copy
+that runs past its share of ids.
+"""
+
+import collections
+import json
+import os
+import struct
+
+TABLE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
+                                      'game', 'data', 'dungeon-tiers.json'))
+COMPRESSED = 0x00040000
+INTERIOR = 0x01
+NVNM_MAGIC = 0xA5E9A03C
+
+# The subrecords of a placed thing or actor that name another placed thing (or
+# a navmesh): its size, or the size of each entry of a list, and the byte
+# offsets of the form ids in it. Measured 6 Dec 2026 over the twelve places'
+# 36,298 records: these are all such subrecords they carry.
+REF_FIELDS = {
+    b'XTEL': (32, (0,)),     # door: the door it leads to
+    b'XLKR': (8, (4,)),      # linked reference: keyword, reference
+    b'XESP': (8, (0,)),      # enable parent, flags
+    b'XAPR': (8, (0,)),      # activate parents: reference, delay
+    b'XNDP': (8, (0,)),      # door's navmesh: navmesh, triangle
+    b'XPOD': (8, (0, 4)),    # portal: the two rooms
+    b'XLRM': (4, (0,)),      # linked room
+    b'XMBR': (4, (0,)),      # multibound
+    b'XLTW': (4, (0,)),      # lit water
+}
+# Subrecords that are copied as they are, after the check that they name
+# nothing of the place. Their sizes are the ones measured.
+PLAIN = {
+    b'EDID', b'NAME', b'DATA', b'XSCL', b'XRGD', b'XRGB', b'XLCM', b'XLCN', b'XLRT', b'XAPD',
+    b'XOWN', b'XRNK', b'XLOC', b'XLIB', b'XEMI', b'XLIG', b'XPRM', b'XRDS', b'XMBO', b'XRMR',
+    b'LNAM', b'INAM', b'PDTO', b'XPPA', b'XPRD', b'ONAM', b'XACT', b'XALP', b'XCNT', b'XIS2',
+    b'XTNM', b'XTRI',
+}
+
+
+def load(path=TABLE):
+    return json.load(open(path, encoding='utf-8'))
+
+
+def plan(table, fid_of, own_index):
+    """Every copy the table asks for, in order: (place, tier, first id, {original
+    cell: copy cell}), with the ids checked against copyIds."""
+    first = int(table['copyIds']['first'], 16)
+    step = int(table['copyIds']['step'], 16)
+    out, n = [], 0
+    for place in table['places']:
+        tiers = place['tiers']
+        if tiers != sorted(set(tiers)) or not all(t in (1, 2, 3, 4, 5) for t in tiers):
+            raise ValueError('%s offers tiers %r, not rising tiers from 1 to 5' % (place['name'], tiers))
+        if set(place.get('copies', {})) != {str(t) for t in tiers[1:]}:
+            raise ValueError('%s has a copy for each tier but its lowest: %r'
+                             % (place['name'], sorted(place.get('copies', {}))))
+        for t in tiers[1:]:
+            copy = place['copies'][str(t)]
+            at = first + n * step
+            if int(copy['first'], 16) != at:
+                raise ValueError('%s tier %d starts at %s, and copy %d starts at %x'
+                                 % (place['name'], t, copy['first'], n, at))
+            cells = collections.OrderedDict()
+            if list(copy['cells']) != place['cells']:
+                raise ValueError('%s tier %d does not copy its rooms in the order cells has them' % (place['name'], t))
+            for i, c in enumerate(place['cells']):
+                if fid_of(copy['cells'][c]) != (own_index << 24) | (at + i):
+                    raise ValueError('%s tier %d copies %s to %s, not to %x'
+                                     % (place['name'], t, c, copy['cells'][c], at + i))
+                cells[fid_of(c)] = fid_of(copy['cells'][c])
+            out.append((place, t, at, step, cells))
+            n += 1
+    return out
+
+
+def subrecords(data):
+    out, i, big = [], 0, None
+    while i + 6 <= len(data):
+        tag = data[i:i + 4]
+        size = struct.unpack_from('<H', data, i + 4)[0]
+        if tag == b'XXXX':
+            big = struct.unpack_from('<I', data, i + 6)[0]
+            i += 6 + size
+            continue
+        if big is not None:
+            size, big = big, None
+        if i + 6 + size > len(data):
+            raise ValueError('a subrecord runs past the end of its record')
+        out.append((tag, data[i + 6:i + 6 + size]))
+        i += 6 + size
+    if i != len(data):
+        raise ValueError('a record ends inside a subrecord header')
+    return out
+
+
+def pack(pairs):
+    out = []
+    for t, b in pairs:
+        if len(b) > 0xFFFF:
+            out.append(b'XXXX' + struct.pack('<HI', 4, len(b)) + t + struct.pack('<H', 0) + b)
+        else:
+            out.append(t + struct.pack('<H', len(b)) + b)
+    return b''.join(out)
+
+
+def names_any(b, moved):
+    """Whether any four bytes on a four byte boundary are a form id that moves."""
+    n = len(b) // 4
+    return any(v in moved for v in struct.unpack_from('<%dI' % n, b)) if n else False
+
+
+def renamed(body, tier):
+    return body.rstrip(b'\x00') + b'Tier%d\x00' % tier
+
+
+class Walked(object):
+    """The five masters' winning cells, placed things, actors and navmeshes, and
+    their navmesh info, in this plugin's numbering (which is theirs)."""
+
+    def __init__(self, last, masters_dir, plugin_masters):
+        names = [m.lower() for m in plugin_masters]
+        self.cells, self.refs, self.navms, self.nvmi = {}, {}, {}, {}
+        self.navi = self.navi_fid = None
+        for i, m in enumerate(plugin_masters):
+            src = last.Plugin(os.path.join(masters_dir, m), m, i)
+            if [x.lower() for x in src.masters] != names[:len(src.masters)]:
+                raise ValueError('%s has masters %r, not the first of %r' % (m, src.masters, plugin_masters))
+
+            def ours(fid):
+                g = src.gid(fid)
+                return (names.index(g[0]) << 24) | g[1]
+            for e in src.walk({b'CELL', b'REFR', b'ACHR', b'NAVM', b'NAVI'}):
+                if e.tag == b'CELL':
+                    self.cells[ours(e.fid)] = (src, e)
+                elif e.tag in (b'REFR', b'ACHR'):
+                    world, cell, child, _, _ = e.ctx
+                    if world is None and cell is not None:
+                        self.refs[ours(e.fid)] = (src, e, ours(cell), child)
+                elif e.tag == b'NAVM':
+                    self.navms[ours(e.fid)] = (src, e)
+                else:
+                    pairs = subrecords(src.data(e))
+                    self.navi = (src, e, pairs)
+                    self.navi_fid = ours(e.fid)
+                    for t, b in pairs:
+                        if t == b'NVMI':
+                            self.nvmi[ours(struct.unpack_from('<I', b)[0])] = b
+        self.by_cell = collections.defaultdict(list)
+        for fid, (src, e, cell, child) in self.refs.items():
+            self.by_cell[cell].append(fid)
+        self.navm_cell = {}
+        for fid, (src, e) in self.navms.items():
+            nv = dict(subrecords(src.data(e))).get(b'NVNM', b'')
+            if len(nv) >= 16 and struct.unpack_from('<I', nv, 8)[0] == 0:
+                cell = struct.unpack_from('<I', nv, 12)[0]
+                self.navm_cell[fid] = cell
+                self.by_cell[cell].append(fid)
+
+    def interior(self, cell):
+        got = self.cells.get(cell)
+        if got is None:
+            return False
+        src, e = got
+        data = dict(subrecords(src.data(e))).get(b'DATA', b'\x00')
+        return bool(data[0] & INTERIOR)
+
+    def rooms(self, first):
+        """Every interior cell joined to first by doors, in form id order."""
+        seen, todo = {first}, [first]
+        while todo:
+            c = todo.pop()
+            for fid in self.by_cell.get(c, ()):
+                if fid not in self.refs:
+                    continue
+                src, e, _, _ = self.refs[fid]
+                tel = dict(subrecords(src.data(e))).get(b'XTEL')
+                if not tel:
+                    continue
+                to = self.refs.get(struct.unpack_from('<I', tel)[0])
+                if to is not None and to[2] not in seen and self.interior(to[2]):
+                    seen.add(to[2])
+                    todo.append(to[2])
+        return sorted(seen)
+
+
+def copy_ref(src, e, tier, moved, what, last):
+    out = []
+    for t, b in subrecords(src.data(e)):
+        if t in REF_FIELDS:
+            size, offsets = REF_FIELDS[t]
+            if len(b) % size:
+                raise ValueError('%s %s is %d bytes, not entries of %d' % (what, t.decode(), len(b), size))
+            b = bytearray(b)
+            for at in range(0, len(b), size):
+                for o in offsets:
+                    v = struct.unpack_from('<I', b, at + o)[0]
+                    struct.pack_into('<I', b, at + o, moved.get(v, v))
+            b = bytes(b)
+        elif t == b'VMAD':
+            tree = last.vmad_parse(b, False)
+            if last.vmad_write(tree) != b:
+                raise ValueError('%s: its scripts do not read back as their own bytes' % what)
+            for o in last.vmad_objects(tree):
+                o['fid'] = moved.get(o['fid'], o['fid'])
+            b = last.vmad_write(tree)
+        elif t in PLAIN:
+            if names_any(b, moved):
+                raise ValueError('%s %s names something of its own place, and this does not move it'
+                                 % (what, t.decode()))
+            if t == b'EDID':
+                b = renamed(b, tier)
+        else:
+            raise ValueError('%s carries %s, which this does not know how to copy' % (what, t.decode()))
+        out.append((t, b))
+    return pack(out)
+
+
+def copy_nvnm(nv, moved, what):
+    b = bytearray(nv)
+    ver, magic, world, cell = struct.unpack_from('<IIII', b, 0)
+    if ver != 12 or magic != NVNM_MAGIC or world != 0:
+        raise ValueError('%s is not an interior navmesh of version 12' % what)
+    struct.pack_into('<I', b, 12, moved[cell])
+    p = 16
+    n = struct.unpack_from('<I', b, p)[0]
+    p += 4 + 12 * n
+    n = struct.unpack_from('<I', b, p)[0]
+    p += 4 + 16 * n
+    n = struct.unpack_from('<I', b, p)[0]
+    p += 4
+    for i in range(n):  # edge links: type, navmesh, triangle
+        v = struct.unpack_from('<I', b, p + 4)[0]
+        struct.pack_into('<I', b, p + 4, moved.get(v, v))
+        p += 10
+    n = struct.unpack_from('<I', b, p)[0]
+    p += 4
+    for i in range(n):  # door triangles: triangle, door kind, door
+        v = struct.unpack_from('<I', b, p + 6)[0]
+        struct.pack_into('<I', b, p + 6, moved.get(v, v))
+        p += 10
+    n = struct.unpack_from('<I', b, p)[0]
+    p += 4 + 2 * n  # cover triangles
+    n = struct.unpack_from('<I', b, p)[0]
+    p += 4 + 8 + 24  # the grid: divisor, its size, its bounds
+    for i in range(n * n):
+        k = struct.unpack_from('<I', b, p)[0]
+        p += 4 + 2 * k
+    if p != len(b):
+        raise ValueError('%s reads %d of its %d bytes' % (what, p, len(b)))
+    return bytes(b)
+
+
+def copy_nvmi(b, moved, what):
+    b = bytearray(b)
+    v = struct.unpack_from('<I', b, 0)[0]
+    struct.pack_into('<I', b, 0, moved[v])
+    p = 4 + 4 + 12 + 4
+    for _ in range(2):  # merged into, preferred merges
+        n = struct.unpack_from('<I', b, p)[0]
+        p += 4
+        for i in range(n):
+            v = struct.unpack_from('<I', b, p)[0]
+            struct.pack_into('<I', b, p, moved.get(v, v))
+            p += 4
+    n = struct.unpack_from('<I', b, p)[0]
+    p += 4
+    for i in range(n):  # linked doors: door kind, door
+        v = struct.unpack_from('<I', b, p + 4)[0]
+        struct.pack_into('<I', b, p + 4, moved.get(v, v))
+        p += 8
+    island = b[p]
+    p += 1
+    if island:
+        p += 24
+        n = struct.unpack_from('<I', b, p)[0]
+        p += 4 + 6 * n
+        n = struct.unpack_from('<I', b, p)[0]
+        p += 4 + 12 * n
+    p += 4
+    world, cell = struct.unpack_from('<II', b, p)
+    if world != 0:
+        raise ValueError('%s is not an interior navmesh\'s' % what)
+    struct.pack_into('<I', b, p + 4, moved[cell])
+    p += 8
+    if p != len(b):
+        raise ValueError('%s reads %d of its %d bytes' % (what, p, len(b)))
+    return bytes(b)
+
+
+def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None):
+    """The copies: (cells, navi, places), where cells is a list of (cell record
+    tuple (fid, flags, data), [(fid, tag, flags, data, persistent)]) and navi is
+    (fid, flags, data) or None. cell_records(fids) gives the winning masters'
+    cell records with their names in plain (Add-ContentRecords.py's
+    bethesdas_world_records)."""
+    table = table or load()
+    copies = plan(table, fid_of, own_index)
+    if not copies:
+        return [], None, []
+    w = Walked(last, masters_dir, plugin_masters)
+    for place in table['places']:
+        if len(place['tiers']) < 2:
+            continue
+        cells = [fid_of(c) for c in place['cells']]
+        found = w.rooms(cells[0])
+        if sorted(cells) != found:
+            raise ValueError('%s has the rooms %s, and the table names %s'
+                             % (place['name'], ', '.join('%x' % c for c in found),
+                                ', '.join('%x' % c for c in sorted(cells))))
+    plain_cells = cell_records(sorted({c for _, _, _, _, m in copies for c in m}))
+    out, nvmi = [], []
+    for place, tier, at, step, cellmap in copies:
+        what = '%s tier %d' % (place['name'], tier)
+        moved = dict(cellmap)
+        navms = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.navms)
+        refs = sorted(f for c in cellmap for f in w.by_cell[c] if f in w.refs)
+        nxt = at + len(cellmap)
+        for f in navms + refs:
+            moved[f] = (own_index << 24) | nxt
+            nxt += 1
+        if nxt - at > step:
+            raise ValueError('%s needs %d ids, more than its %d' % (what, nxt - at, step))
+        kids = collections.defaultdict(list)
+        for f in navms:
+            src, e = w.navms[f]
+            pairs = []
+            for t, b in subrecords(src.data(e)):
+                if t != b'NVNM':
+                    raise ValueError('%s navmesh %x carries %s' % (what, f, t.decode()))
+                pairs.append((t, copy_nvnm(b, moved, '%s navmesh %x' % (what, f))))
+            kids[moved[w.navm_cell[f]]].append((moved[f], b'NAVM', e.flags & ~COMPRESSED, pack(pairs), False))
+            if f not in w.nvmi:
+                raise ValueError('%s navmesh %x has no navmesh info' % (what, f))
+            nvmi.append((moved[f], copy_nvmi(w.nvmi[f], moved, '%s navmesh %x info' % (what, f))))
+        for f in refs:
+            src, e, cell, child = w.refs[f]
+            data = copy_ref(src, e, tier, moved, '%s %s %x' % (what, e.tag.decode(), f), last)
+            kids[moved[cell]].append((moved[f], e.tag, e.flags & ~COMPRESSED, data, child == 8))
+        for c, to in cellmap.items():
+            flags, data, _, _ = plain_cells[(b'CELL', c)]
+            pairs = [(t, renamed(b, tier) if t == b'EDID' else b) for t, b in subrecords(data)]
+            out.append(((to, flags, pack(pairs)), sorted(kids[to])))
+    navi = None
+    if nvmi:
+        src, e, pairs = w.navi
+        body = [(b'NVER', dict(pairs)[b'NVER'])] + [(b'NVMI', b) for _, b in sorted(nvmi)]
+        body.append((b'NVPP', dict(pairs)[b'NVPP']))
+        navi = (w.navi_fid, e.flags & ~COMPRESSED, pack(body))
+    return out, navi, copies
