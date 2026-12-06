@@ -35,6 +35,8 @@ The helpers are the form ids by plugin block in `game/gamemode/small-helpers.ts`
 is not a row here, and when a script hands a value it was sent to
 `Game.getFormEx`.
 
+## The properties
+
 Kind: **state** is read back by the server; a **view** is drawn by a page;
 an **order** is acted on by the owner's or a neighbour's script.
 
@@ -143,6 +145,8 @@ upgrades the current ledger and loaded merchant copies. Deploy this first
 under the existing order. A pending trade from before plugin-based hashes must
 finish under the order that wrote it.
 `dungeon-rewards-ledger.json` keeps descriptors already.
+
+## Registers outside the properties
 
 `cargo-pack-debits.json` also keeps items by plugin while a ship or cart load
 waits for the character's pack save. Upgrade legacy debits under the order
