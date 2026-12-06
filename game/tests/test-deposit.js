@@ -170,9 +170,9 @@ if (block !== null) {
   */
   yes('mining plays one animation, not the engine\'s as well',
       mineBody.indexOf('return ALLOW') === -1);
-  yes('the swing script only fires when the stamp moves, or for a start still waiting on its sheathe (#4549)',
+  yes('the swing script only fires when the stamp moves, or for a start still waiting on the animation graph (#4549)',
       /var fresh = st\.thornswoodSwingAt !== v\.at;/.test(code) &&
-      /if \(!fresh && st\.thornswoodSwingSheathing !== v\.at\) \{ return; \}/.test(code));
+      /if \(!fresh && st\.thornswoodSwingPendingAt !== v\.at\) \{ return; \}/.test(code));
   yes('and it gives up when there is no state to remember the stamp in',
       /var st = ctx\.state;[\s\S]{0,40}if \(!st\) \{ return; \}/.test(code));
   yes('a swing is taken off the character once it is swung',
@@ -241,7 +241,7 @@ if (block !== null) {
   // for pc.equipItem(it, false, true), which since #611 only the wear script
   // had, so it was holding the wrong code; the wear script is gone (#1560).
   yes('the client takes the pick off for the swing and puts it back after, if it was on',
-      /if \(had\) \{ pc\.unequipItem\(it, false, true\); \}/.test(code) &&
+      /if \(equipped\) \{\x27,\s*\x27\s*pc\.unequipItem\(it, false, true\);/.test(code) &&
       /if \(back\) \{ pc\.equipItem\(back, false, true\); \}/.test(code));
   yes('a held swing is not ended by a timer, because the spell ends it',
       /if \(o\.hold\) \{/.test(code) && /function swingEnd\(actorId, tool\)/.test(code));

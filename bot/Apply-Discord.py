@@ -510,7 +510,7 @@ for _name in OFFICE_ROLES:
     ROLES.append((_name, 0xA8977A, False, NONE))
 
 # THE FACTIONS' MEMBERS (#3317, Patrick, 22 Oct: 16 factions, page card
-# q-3317-faction-roster B, each with its 4E 252 entry in lore/factions.md,
+# q-3317-faction-roster B, each with its entry in lore/factions.md,
 # approved by him the same day). One role per faction, its short name, given
 # and taken by that faction's Leader. Not shown on their own.
 #
@@ -561,17 +561,19 @@ ROLES.append(('Banned', 0x4A4A4A, False, NONE))
 # (bot_pings.py, PING_WAS).
 ROLES.append(('Updates Pings',       0x8D9682, False, NONE))
 ROLES.append(('Announcements Pings', 0x8D9682, False, NONE))
+ROLES.append(('Roleplay Connections Pings', 0x8D9682, False, NONE))
 
 # ROLES THIS NEVER MAKES, only puts in order.
 #
 # Discord makes Server Booster itself the first time somebody boosts, Patreon
 # makes its own when the shop is connected in its settings, and the bot makes
-# the two ping roles its buttons in #welcome hand out (bot_pings.py). Creating any of them
+# the ping roles its buttons in #welcome hand out (bot_pings.py). Creating any of them
 # here would leave a second role of the same name that nothing hands out, and
 # whichever of the two Discord shows is a coin toss. Nor are their
 # permissions changed: the build leaves those to whatever made them. Their
 # member-list group is the plan's (#3317, keep_role).
-NOT_MADE = ('Server Booster', 'Patreon', 'Updates Pings', 'Announcements Pings')
+PING_ROLES = ('Updates Pings', 'Announcements Pings', 'Roleplay Connections Pings')
+NOT_MADE = ('Server Booster', 'Patreon') + PING_ROLES
 
 # Who sees every hold. The gamemaster ranks and the Loremasters run things in
 # the holds, Moderators keep the talk there civil, and the council sees
@@ -791,14 +793,13 @@ PLAN = [
    # you a lore master since that is technically lore"). Everybody else
    # reads, and the council posts the words above them.
    dict(kind='text',  name='lore',        key='LORE',     mode='membersread',
-        topic='4E 252. What happened and who you can be.', post=True,
+        topic='4E 205. Skyrim after the Civil War and Dragon Crisis.', post=True,
         extra_roles=('Loremaster',),
         was=(('In Character', 'lore'),)),
-   # The sixteen factions, lore/factions.md as Patrick approved it on 22 Oct
-   # (#3317), with its changelog like the rest.
+   # The faction guide follows lore/factions.md, with its own changelog.
    dict(kind='text',  name='factions',    key='FACTIONS', mode='membersread',
-        topic='The sixteen factions of 4E 252: who they are, where they keep, '
-              'who leads them.', post=True),
+        topic='Factions of Skyrim in 4E 205. Background and character ideas.',
+        post=True),
    # A guide with its discussion under it: how the server grows and how its
    # economy works. It was in Out of Character, between #media and
    # #suggestions, and sits with the other guides since (Patrick, 29 Nov
@@ -843,6 +844,9 @@ PLAN = [
         was=(('Thornswood', 'media'),)),
    dict(kind='forum', name='suggestions', key='SUGGESTIONS', mode='open',
         topic=C.SUGGEST_TOPIC, was=(('Help', 'suggestions'),)),
+   dict(kind='text', name='roleplay-connections', mode='chatread',
+        extra_roles=('Member',),
+        topic='Find people to plan scenes, character ties, and roleplay before joining the game.'),
    # Where the Disboard listing is bumped. It was #say-hello until Patrick
    # renamed it #dishboard on 10 Nov 2026, and #disboard by 12 Nov (the audit
    # of 12 Nov found it so). Members read it, staff bump (Patrick, 12 Nov).
@@ -1076,6 +1080,8 @@ PLAN = [
         topic='Ideas for scenes, events and how we run them.'),
    dict(kind='text',  name='gm-discipline',      mode='space', space='Gamemasters',
         topic='Reprimands, punishments and bans only. Nothing else.'),
+   dict(kind='text',  name='aetherial-prayers', mode='space', space='Gamemasters',
+        topic='In-character prayers from shrines for the Aetherials to take up.'),
    dict(kind='voice', name='GM Voice',           mode='space', space='Gamemasters'),
    dict(kind='text',  name='gm',                 mode='space', space='Gamemasters',
         make=False),
@@ -2328,13 +2334,40 @@ def change_lines(key):
     return ['**%s**: %s' % (nice_date(d), line) for d, line, _ in C.CHANGES.get(key) or []]
 
 
+def wrap_doc_prose(text):
+    """Let Discord wrap source prose while retaining Markdown block breaks."""
+    lines = []
+    fence = None
+    continue_line = False
+    for line in text.split('\n'):
+        marker = re.match(r'^ {0,3}(`{3,}|~{3,})(.*)$', line)
+        if fence:
+            lines.append(line)
+            if marker and marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
+                fence = None
+            continue
+        if marker:
+            fence = marker[1]
+        list_item = re.match(r'^ {0,3}(?:[-+*]|\d+[.)])\s+', line)
+        block = (not line.strip() or marker or list_item
+                 or re.match(r'^(?: {4}|\t| {0,3}(?:#{1,6}(?:\s|$)|>|\||-#\s))', line)
+                 or re.fullmatch(r'\*\*.+\*\*', line.strip()))
+        if continue_line and not block:
+            lines[-1] += ' ' + line.lstrip()
+        else:
+            lines.append(line)
+        # Two trailing spaces and a backslash are explicit Markdown breaks.
+        continue_line = bool((not block or list_item) and not line.endswith(('  ', '\\')))
+    return '\n'.join(lines)
+
+
 def doc_with_footer(key, thread=None):
     """A doc's words, ending on its newest change and a link to the
        channel's Changelog thread. The link is the way in: the thread's own
        "started a thread" line can be lost, and Discord archives a quiet
        thread out of the channel's list, but a mention always opens it."""
     lines = C.CHANGES.get(key) or []
-    text = C.DOCS[key]
+    text = wrap_doc_prose(C.DOCS[key])
     if lines:
         d, line, _ = lines[-1]
         where = ('in the Changelog thread, ' + thread.mention) if thread is not None else 'in the Changelog thread'
@@ -3556,7 +3589,7 @@ def _made_by(name):
         return 'Discord'
     if name == 'Patreon':
         return 'Patreon'
-    if name in ('Updates Pings', 'Announcements Pings'):
+    if name in PING_ROLES:
         return 'the bot (bot_pings.py)'
     return 'the build'
 

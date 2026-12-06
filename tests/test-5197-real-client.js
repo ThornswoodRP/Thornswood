@@ -1067,6 +1067,79 @@ foreach ($scan in @(1,23,36)) {
   const missing = run(true, '123:CFTO.esp').steps()[0];
   yes('a reference not in the load order fails and says so', !!missing && missing.ok === false && /no reference 123:CFTO\.esp/.test(missing.note));
 }
+// Facing a named reference and reading what the game holds for references
+// (#7480): the Helgen gates, which the console would have read, but the
+// console is switched off on Thornswood.
+{
+  const WS = { getFormID: function () { return 0x3c; } };
+  const cell = { getFormID: function () { return 0x9999; }, getName: function () { return 'Helgen'; } };
+  function gate(id, x, y, opts) {
+    const o = opts || {};
+    return {
+      getFormID: function () { return id; },
+      getBaseObject: function () { return { getFormID: function () { return 0xe41da; }, getName: function () { return 'Gate'; } }; },
+      getParentCell: function () { return cell; }, getWorldSpace: function () { return o.ws === undefined ? WS : o.ws; },
+      getPositionX: function () { return x; }, getPositionY: function () { return y; }, getPositionZ: function () { return 100; },
+      getAngleX: function () { return 0; }, getAngleY: function () { return 0; }, getAngleZ: function () { return o.heading || 0; },
+      isDisabled: function () { return !!o.disabled; }, getOpenState: function () { return o.open || 3; },
+      is3DLoaded: function () { return o.loaded !== false; }, isDeleted: function () { return false; },
+      isLocked: function () { if (o.lockThrows) { throw new Error('no lock'); } return false; }, getScale: function () { return 1; }
+    };
+  }
+  function run(steps, refs) {
+    const asked = [];
+    const g = game({ steps: steps });
+    g.box.skyrimPlatform.Game.getFormFromFile = function (id, file) { asked.push(id.toString(16) + ':' + file); return refs[id.toString(16) + ':' + file] || null; };
+    g.box.skyrimPlatform.ObjectReference = { from: function (f) { return f; } };
+    const at = { x: 0, y: 0, z: 0, angle: null };
+    g.world.cell = cell;
+    g.world.pc = {
+      getFormID: function () { return 0x14; },
+      getParentCell: function () { return cell; }, getWorldSpace: function () { return WS; },
+      getPositionX: function () { return at.x; }, getPositionY: function () { return at.y; }, getPositionZ: function () { return at.z; },
+      isSprinting: function () { return false; }, isWeaponDrawn: function () { return false; },
+      setPosition: function (x, y, z) { at.x = x; at.y = y; at.z = z; },
+      setAngle: function (x, y, z) { at.angle = [x, y, z]; }
+    };
+    for (let i = 0; i < 6; i++) { g.frame(16); }
+    const st = g.lines().filter(function (l) { return l.t === 'step'; });
+    return { g: g, at: at, asked: asked, st: st };
+  }
+  const north = gate(0xa9d96, 1000, 2000, { heading: 90 });
+  const front = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', out: 250, side: 1 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
+  yes('face ref asks for the reference the step names', front.asked[0] === 'a9d96:Skyrim.esm');
+  yes('  passes and names it, with how far it was', !!front.st[0] && front.st[0].ok && /before a9d96 "Gate", 250 units in front, it was 2236 units off/.test(front.st[0].note));
+  yes('  stands 250 units out along its own facing, above its feet', Math.round(front.at.x) === 1250 && Math.round(front.at.y) === 2000 && front.at.z === 110);
+  yes('  turned to it, heading west (-90), looking level', !!front.at.angle && Math.round(front.at.angle[2]) === -90 && front.at.angle[0] === 0);
+  const back = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm', side: -1 }, { do: 'end' }], { 'a9d96:Skyrim.esm': north });
+  yes('  side -1 stands behind it, 250 units when out is not given', Math.round(back.at.x) === 750 && Math.round(back.at.y) === 2000 && /behind/.test(back.st[0].note));
+  const away = run([{ do: 'face', what: 'ref', ref: 'a9d96:Skyrim.esm' }, { do: 'end' }], { 'a9d96:Skyrim.esm': gate(0xa9d96, 0, 0, { ws: null }) });
+  yes('a reference in another world space fails the face and says so', !!away.st[0] && away.st[0].ok === false && /not in the world space the character is in/.test(away.st[0].note));
+  const bad = run([{ do: 'face', what: 'ref', ref: 'gate' }, { do: 'end' }], {});
+  yes('a ref face without <id>:<plugin> fails and says so', !!bad.st[0] && bad.st[0].ok === false && /names its reference as <id>:<plugin>/.test(bad.st[0].note));
+
+  const got = run([{ do: 'refs', refs: ['a9d96:Skyrim.esm', 'aa79f:Skyrim.esm', '1041b0:Skyrim.esm'], label: 'north gate' }, { do: 'end' }],
+    { 'a9d96:Skyrim.esm': north, 'aa79f:Skyrim.esm': gate(0xaa79f, 3000, 0, { disabled: true, open: 1, loaded: false, lockThrows: true }) });
+  const line = got.g.lines().filter(function (l) { return l.t === 'refs'; })[0];
+  yes('refs writes one line with the label, the spot and every reference asked', !!line && line.label === 'north gate' && line.stood.length === 3 && line.rows.length === 3);
+  const n = line && line.rows[0], e = line && line.rows[1], m = line && line.rows[2];
+  yes('  a reference row holds its base, disabled, open state, 3D, spot, angle, cell and distance',
+      !!n && n.found && n.id === 'a9d96' && n.base === 'e41da' && n.disabled === false && n.open === 3 && n.loaded === true &&
+      n.pos.join() === '1000,2000,100' && n.angle[2] === 90 && n.cell === '9999' && n.dist === 2238);
+  yes('  a disabled, open, unloaded one says so, and a read that throws is the row\'s answer, not the step\'s failure',
+      !!e && e.disabled === true && e.open === 1 && e.loaded === false && /^threw: /.test(String(e.locked)));
+  yes('  a reference not in the load order is a row that says so', !!m && m.found === false && m.ref === '1041b0:Skyrim.esm');
+  yes('  and the step passes, a measurement', !!got.st[0] && got.st[0].do === 'refs' && got.st[0].ok && /north gate: a9d96 "Gate" disabled false, open 3/.test(got.st[0].note));
+  const badRefs = run([{ do: 'refs', refs: ['north gate'] }, { do: 'end' }], {});
+  yes('refs fails a reference not named as <id>:<plugin>, naming it', !!badRefs.st[0] && badRefs.st[0].ok === false && /"north gate"/.test(badRefs.st[0].note));
+
+  let list = [];
+  try { list = JSON.parse(read(path.join('tests', 'real-client', 'helgen-gate.json')) || '{}').steps || []; } catch (e2) { list = []; }
+  const faces = list.filter(function (x) { return x.do === 'face' && x.what === 'ref'; });
+  yes('helgen-gate.json stands on both sides of both gates and reads after each',
+      faces.length === 4 && ['a9d96:Skyrim.esm', 'aa79f:Skyrim.esm'].every(function (r) { return faces.filter(function (f) { return f.ref === r; }).length === 2; }) &&
+      faces.every(function (f) { const i = list.indexOf(f); return list.slice(i, i + 4).some(function (x) { return x.do === 'refs'; }); }));
+}
 {
   let list = [];
   try { list = JSON.parse(read(path.join('tests', 'real-client', 'dev-release.json')) || '{}').steps || []; } catch (e) { list = []; }
@@ -1503,9 +1576,17 @@ foreach ($scan in @(1,23,36)) {
   const ts = throne.steps;
   const at = ts.findIndex(function (x) { return x.do === 'face' && x.what === 'seat' && x.ref === '94124:Skyrim.esm'; });
   const traced = ts.filter(function (x) { return x.cameraTrace === true; });
-  yes('throne-camera.json sits on the Windhelm throne, traces the camera, presses the view key and stands, then the same on a chair',
+  const turnBefore = { 'throne-seated': 'throne-after-turn', 'throne-stood': 'stood-after-turn', 'chair-seated': 'chair-after-turn' };
+  const turns = ts.filter(function (x) { return x.do === 'turn'; });
+  yes('the throne, standing and ordinary chair each have the same mouse turn between two local screenshots',
+      turns.length === Object.keys(turnBefore).length && Object.keys(turnBefore).every(function (name) {
+        const shot = ts.findIndex(function (x) { return x.do === 'shot' && x.name === name; });
+        return shot >= 0 && ts[shot + 1].do === 'turn' && ts[shot + 1].delta === 96 && ts[shot + 1].cameraTrace === true &&
+          ts[shot + 2].do === 'shot' && ts[shot + 2].name === turnBefore[name];
+      }));
+  yes('the throne test also checks the separate POV key on both seats',
       at > 0 && ts[at + 2].do === 'key' && ts[at + 2].code === 18 && ts[at + 3].for === 'furniture' && ts[at + 3].enter === true &&
-      traced.length === 4 && ts.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
+      traced.length === 7 && ts.filter(function (x) { return x.do === 'key' && x.code === 33; }).length === 2 &&
       ts.filter(function (x) { return x.for === 'furniture' && x.enter === false; }).length === 2 &&
       ts.some(function (x, i) { return i > at && x.do === 'face' && x.what === 'seat' && !x.ref; }) && ts[ts.length - 1].do === 'end');
 }

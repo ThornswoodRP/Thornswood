@@ -601,6 +601,8 @@ if (beat) {
                  packetLoss: 0, limitedByCongestion: false };
   });
   mpBase.getUserByActor = function (id) { return ids.indexOf(id); };
+  const runtime = ids.map(function (id, i) { return String(100 + i); });
+  mpBase.getActorRuntimeIdentity = function (id) { return runtime[ids.indexOf(id)]; };
   mpBase.getConnectionStats = function (user) {
     if (!stats[user]) { throw new Error('User with id ' + user + " doesn't exist"); }
     return JSON.parse(JSON.stringify(stats[user]));
@@ -630,6 +632,37 @@ if (beat) {
   const rate = /sent ([\d.]+) KiB\/s, resent ([\d.]+) KiB\/s, received ([\d.]+) KiB\/s/.exec(second[0] || '');
   yes('and the rates are the minute\'s difference: 60 KiB/s sent, 1 resent, 2 received (' + (rate ? rate.slice(1).join(', ') : 'none') + ')',
       !!rate && Math.abs(Number(rate[1]) - 60) <= 1.5 && Math.abs(Number(rate[2]) - 1) <= 0.1 && Math.abs(Number(rate[3]) - 2) <= 0.1);
+  // Reconnecting to the same actor and user slot can keep the same peer GUID.
+  // If the new counters already exceed the old sample they must not be subtracted.
+  runtime[0] = "9001";
+  stats[0].bytesSent += 200 * 1024;
+  stats[0].bytesReceived += 400 * 1024;
+  const rejoined = netLinesOf();
+  yes('one reconnect starts fresh while everybody else stays online',
+      /its first minute/.test(rejoined[0] || '') &&
+      /sent 0\.0 KiB\/s/.test(rejoined[1] || ''));
+  yes('the runtime identity only selects the sample and never appears in the log',
+      rejoined.length === PEOPLE && !rejoined.some(function (line) { return line.includes("9001"); }));
+
+  const get = mpBase.get;
+  mpBase.get = function (id, key) {
+    if (id === 0 && key === 'onlinePlayers') return [];
+    return get.apply(this, arguments);
+  };
+  const empty = netLinesOf();
+  mpBase.get = get;
+  const afterEmpty = netLinesOf();
+  yes('an idle tick clears cached connection samples without logging a connection',
+      empty.length === 0 && afterEmpty.length === PEOPLE &&
+      afterEmpty.every(function (line) { return line.includes('its first minute'); }));
+
+  delete mpBase.getActorRuntimeIdentity;
+  const unknown = netLinesOf();
+  yes('without a runtime identity the server still reports ping but cannot compare counters',
+      unknown.length === PEOPLE && unknown.every(function (line) {
+        return line.includes('rate not measured') && line.includes('ping');
+      }));
+
   // A person the transport no longer knows is left out, never a broken line.
   delete stats[1];
   const third = netLinesOf();

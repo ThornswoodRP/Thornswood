@@ -94,7 +94,8 @@ const want = [
   ['the site secret', /^Site `secret`$/],
   ['the Discord client secret', /client secret/i],
   ['the Discord bot token', /bot token/i],
-  ['the #news webhook', /#news webhook/i],
+  // #7494 renamed #news to #updates in the Discord; the row says so.
+  ['the #updates webhook', /#updates webhook/i],
   ['the #staff-news webhook', /#staff-news webhook/i],
   ['the voice join token key', /voice/i],
   ['the backup passphrase', /backup passphrase/i],

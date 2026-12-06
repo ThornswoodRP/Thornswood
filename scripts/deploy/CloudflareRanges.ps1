@@ -8,7 +8,7 @@
 
   The box script (vps-web-firewall.ps1) and Watch-Outside.ps1 run with
   nothing beside them, so each carries its own few lines of the same rule;
-  tests\test-2995-cloudflare-front.ps1 holds all three to the same answers.
+  scripts\tests\test-2995-cloudflare-front.ps1 holds all three to the same answers.
 #>
 
 # The ranges in the file, in its order. Throws, naming the line, when an

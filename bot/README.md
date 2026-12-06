@@ -114,6 +114,10 @@ name and no run makes them again.
 
 ### Out of Character
 
+Members can post in `#roleplay-connections` to find people for scenes and
+character ties. The Roleplay connections pings button in `#welcome` lets
+people opt into meetup notifications from staff.
+
 One general, `#general-chat`: a second one only ever splits the same
 conversation in half. Its topic is written by the builder, from the plan.
 `#welcome-travelers` is
@@ -385,8 +389,12 @@ board themselves, from two places, and each one becomes an issue in
 
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
-hub's Sessions page at that session (`/sessions?find=<session>`), or, from
-Discord, at the account's sessions. What the tester typed goes into the
+hub's Sessions page at that session (`/sessions?find=<session>`). The
+repository is public, so no Discord id goes in the issue, not even in a link
+(#7820): the issue names the character and profile, and the bot's post for
+the report in the staff channel links the account's sessions by Discord id,
+which is where a report from Discord, or one with no open session, sends
+staff. What the tester typed goes into the
 issue inside a `<pre>` block, so nothing in it can mention anybody or turn
 into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
 `tests\test-3155-report-problem.js` the game's and the site's.
@@ -466,7 +474,8 @@ whole file at once.
 
 **Report and action copies.** The report and moderation watchers keep their
 confirmed message IDs in `data\report-posts.json` and
-`data\moderation-posts.json`. Unacknowledged input from while the bot was down
+`data\moderation-posts.json`, and keeps shrine prayer receipts in
+`data\prayer-posts.json`. Unacknowledged input from while the bot was down
 is delivered on the next pass. A burst can share one summary message; its
 copy stays until the last retained source item expires.
 
@@ -967,9 +976,9 @@ else.
 **Server description.** This is what shows in the embed whenever somebody
 pastes your invite link anywhere, so it is worth more than it looks:
 
-> A Skyrim roleplay server set fifty years after the civil war. Fewer NPCs, not
-> none, so the world is still alive at three in the morning. Free, and Special
-> Edition is all you need.
+> A Skyrim roleplay server set in 4E 205, after the Civil War and the Dragon
+> Crisis. The holds are rebuilding while the Jarls choose a new High King.
+> Free, with Skyrim Special Edition. Ages 18+.
 
 ## Onboarding
 
