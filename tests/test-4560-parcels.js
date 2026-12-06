@@ -208,6 +208,10 @@ function boot(dir, e, said, deleted) {
       },
       nameOfPerson: function (a) { return byA[a] ? byA[a].name : ''; },
       profileOf: function (a) { return byA[a] ? byA[a].pid : 0; },
+      // Alice's friends (#7476): Cara, so a parcel can be for her (#4834). Nobody else knows anybody.
+      read: function (a) { return { friends: a === ALICE.a ? { 505: { name: 'Cara Stone', since: 1 } } : {} }; },
+      actorForProfile: function (pid) { const p = PEOPLE.filter(function (x) { return x.pid === pid; })[0]; return p ? p.a : 0; },
+      nameInLine: function (viewer, other, first) { return viewer === other ? byA[other].name : (first ? 'A stranger' : 'a stranger'); },
       push: function () { }
     }
   };
@@ -233,7 +237,7 @@ function ownerOf(W, who) {
 }
 let ids = 0;
 function sendParcel(dir, W, fields) {
-  const f = Object.assign({ to: 'Cara', words: 'For the road.', pay: '25', slot: '1', baseId: word(DAGGER), count: '1' }, fields || {});
+  const f = Object.assign({ to: String(CARA.pid), words: 'For the road.', pay: '25', slot: '1', baseId: word(DAGGER), count: '1' }, fields || {});
   const id = (++ids).toString(16).padStart(32, 'c');
   const said = [];
   inDir(dir, function () {
@@ -282,7 +286,7 @@ try {
     yes('A1 a parcel leaves the pack with its gold, 20 and the 25 pay, and one dagger ("' + said.slice(0, 80) + '")', live);
     yes('A2 it is on the board only once the pack is saved, then once, holding the dagger',
         before === 0 && p.length === 1 && p[0].parcel.count === 1 && p[0].parcel.entry.baseId === DAGGER &&
-        p[0].pay === 25 && p[0].to === 'Cara' && p[0].letter === true && p[0].job === true);
+        p[0].pay === 25 && p[0].to === 'Cara Stone' && p[0].toPid === CARA.pid && p[0].letter === true && p[0].job === true);
     yes('A3 the 45 is on Whiterun\'s ledger, and the pack was written once with a receipt',
         doc.funds[HOLD] === 45 && e.writes === 1 && e.plain === 0 && e.count(ALICE.a, DAGGER) === 1);
     const wall = (W.boardPanel ? W.boardPanel(ALICE.a, ALICE.pid) : null);
@@ -303,6 +307,17 @@ try {
     yes('A6 a pay under 15, a worn piece, more than the pack holds or a changed slot are refused, nothing taken (' +
         [low, worn, many, wrong].map(function (s) { return s.slice(0, 40); }).join(' | ') + ')',
         /15 or more/.test(low) && /Nothing was taken/.test(worn) && /Nothing was taken/.test(many) && /Nothing was taken/.test(wrong) &&
+        e.count(ALICE.a, DAGGER) === 2 && e.count(ALICE.a, GOLD) === 500 && parcels(register(dir)).length === 0 && e.writes === 0);
+  }
+  {
+    // A parcel is for one friend, picked by profile (#4834): anybody else, or a typed name, is refused.
+    const dir = folder(), e = engine();
+    const W = boot(dir, e);
+    const stranger = sendParcel(dir, W, { to: String(BOB.pid) });
+    const typed = sendParcel(dir, W, { to: 'Cara' });
+    yes('A7 a parcel for somebody who is not the sender\'s friend, or for a typed name, is refused, nothing taken (' +
+        [stranger, typed].map(function (s) { return s.slice(0, 50); }).join(' | ') + ')',
+        /Pick who the parcel is for from your friends/.test(stranger) && /invalid/.test(typed) &&
         e.count(ALICE.a, DAGGER) === 2 && e.count(ALICE.a, GOLD) === 500 && parcels(register(dir)).length === 0 && e.writes === 0);
   }
   // ------------------------------------------------------------------ B
@@ -348,7 +363,7 @@ try {
     const dir = folder();
     const s = posted(dir);
     const wrong = command(dir, s.W, BOB, '/deliver ' + (ALICE.a >>> 0).toString(16));
-    yes('C5 the wrong person is refused and nothing moves', /What you carry is for Cara/.test(wrong) &&
+    yes('C5 the wrong person is refused and nothing moves', /A stranger is not who it is for. What you carry is for Cara Stone/.test(wrong) &&
         s.e.count(ALICE.a, DAGGER) === 1 && s.e.count(CARA.a, DAGGER) === 0 && !parcels(register(dir))[0].down);
     command(dir, s.W, BOB, '/deliver ' + (CARA.a >>> 0).toString(16));
     const drop = command(dir, s.W, BOB, '/dropjob 1');
@@ -450,6 +465,19 @@ try {
     const p0 = parcels(doc)[0];
     yes('E3 the sender\'s character deleted: the parcel comes down and the dagger is in the drop box with no name on it, for the hold\'s officers',
         !!p0 && p0.down && boxDaggers(doc, 0) === 1 && places(e, doc).join() === '1,0,1');
+  }
+  {
+    // The character a parcel is for ends (#4834): its profile comes back as a new character,
+    // so the parcel is for nobody now. It stays up for its sender to take down.
+    const dir = folder(), e = engine();
+    const W = boot(dir, e);
+    sendParcel(dir, W);
+    e.savePack(ALICE.a);
+    settle(dir, W);
+    boot(dir, e, null, [CARA.pid]);
+    const p0 = parcels(register(dir))[0];
+    yes('E4 the recipient\'s character deleted: the parcel is for no profile now, still up for its sender',
+        !!p0 && !p0.down && p0.toPid === 0 && p0.by === ALICE.pid);
   }
 } finally {
   process.chdir(START);
