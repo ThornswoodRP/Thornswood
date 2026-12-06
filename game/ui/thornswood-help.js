@@ -74,6 +74,8 @@
       return [
         k.chat + ' opens the chat box, and Escape gives the keyboard back to the game. ' +
           'A line typed there reaches the people near you.',
+        'With the box open, Page Up reads back through the last 50 lines and Page Down ' +
+          'comes forward again. Shutting the box goes back to the newest line.',
         'Hold ' + k.talk + ' to talk out loud. ' + k.voiceMode + ' steps your voice between a ' +
           'whisper, your normal voice and a yell, and each carries a different distance. ' +
           k.voiceLock + ' locks the microphone open until you press it again, for a song or ' +
