@@ -417,7 +417,12 @@ hour.
 
 The post is answered with its issue at once, and again whenever the issue's
 outcome changes: put on the roadmap (with its column), closed as done,
-closed without the change, closed as a duplicate, or opened again. The board
+closed without the change, closed as a duplicate, or opened again. Once every
+issue a post is on is closed and the post has been told, the post is
+archived, so the forum's open list is what is still being worked on (Patrick,
+6 Dec 2026); an answer after that, for an issue opened again, brings it back
+up. `KEPT_UP` names the posts that stay up even when done: Kaltec's findings
+in #test-findings, at Patrick's word. The board
 is read as one list of the issues changed since the last pass.
 `data\forum-posts.json` is the record, written after every step. A post is
 marked as being filed before GitHub is asked, and the mark goes into the

@@ -93,6 +93,16 @@ class Thread(object):
             author=types.SimpleNamespace(id=owner, bot=author_bot, display_name='Kaltec'))
         self.sent = []
         self.refuse = 0
+        self.archived = False
+        self.archives = 0
+        self.refuse_archive = 0
+
+    async def edit(self, archived=None, **kw):
+        if self.refuse_archive:
+            self.refuse_archive -= 1
+            raise Refused()
+        self.archived = archived
+        self.archives += 1
 
     async def fetch_message(self, mid):
         if self.first is None or mid != self.id:
@@ -107,6 +117,7 @@ class Thread(object):
             kw.get('allowed_mentions') is not None and not kw['allowed_mentions'].everyone
             and not kw['allowed_mentions'].users and not kw['allowed_mentions'].roles)
         self.sent.append(text)
+        self.archived = False      # as Discord does: a message opens it again
 
 
 class Forum(object):
@@ -249,6 +260,11 @@ yes('a post filed by hand hears its issue and that it is done, in one answer',
     and 'What becomes of it' not in tavern.sent[0])
 yes('one post on four issues hears all four in one answer',
     len(kaltec.sent) == 1 and kaltec.sent[0].count(': done.') == 4)
+yes('a post whose issues are all done is archived after its answer',
+    tavern.archived and tavern.archives == 1 and read()['posts']['101'].get('archived'))
+yes('Kaltec\'s findings stay up though all four are done (Patrick, 6 Dec)',
+    not kaltec.archived and kaltec.archives == 0 and read()['posts']['104'].get('keep'))
+yes('a post whose issue is still open stays up', not rods.archived and not crash.archived)
 yes('the record on disk holds every post and the pass\'s stamp',
     read()['since'] == '2026-12-06T23:00:00Z' and sorted(read()['posts']) == ['101', '102', '104', '105'])
 
@@ -258,6 +274,7 @@ gets.clear()
 run_pass(guild, rec, '2026-12-06T23:05:00Z')
 yes('after a restart nothing is filed again', len(filed_asks) == 2)
 yes('and nothing is said again', [len(t.sent) for t in (tavern, rods, kaltec, crash)] == [1, 1, 1, 1])
+yes('and nothing archived is archived again', tavern.archives == 1 and kaltec.archives == 0)
 yes('the board is read as one list of changes, not an issue at a time',
     [g for g in gets if '/issues' in g and 'since=' in g] and not [g for g in gets if re.search(r'/issues/\d+$', g)])
 
@@ -273,10 +290,13 @@ board[9001]['state'], board[9001]['state_reason'] = 'closed', 'not_planned'
 run_pass(guild, read(), '2026-12-06T23:20:00Z')
 yes('then hears it was closed without the change, and where why is',
     len(rods.sent) == 3 and 'closed without this change. Why is on the issue: <https://github.com/' in rods.sent[2])
+yes('and, done, it is archived', rods.archived and rods.archives == 1)
 board[9001]['state'], board[9001]['state_reason'] = 'open', None
 board[9001]['labels'] = [l for l in board[9001]['labels'] if not l['name'].startswith('roadmap')]
 run_pass(guild, read(), '2026-12-06T23:25:00Z')
 yes('and that it is open again when it is reopened', len(rods.sent) == 4 and 'back to open work' in rods.sent[3])
+yes('which brings it out of the archive, and the record says so',
+    not rods.archived and not read()['posts']['102'].get('archived'))
 changed_now.clear()
 
 print('A stop between GitHub making the issue and the record holding it')
@@ -317,6 +337,21 @@ yes('the refusal is said once, in Discord\'s own words', any('Missing Permission
 run_pass(guild, read(), '2026-12-06T23:55:00Z')
 yes('the next pass still says it, though the list of changes no longer holds it',
     len(other.sent) == 2 and ': done.' in other.sent[1] and not read()['posts']['107'].get('unsaid'))
+yes('and archives it once it is told', other.archived and read()['posts']['107'].get('archived'))
+
+print('Discord refusing to archive')
+board[9003]['state'], board[9003]['state_reason'] = 'closed', 'duplicate'
+changed_now.add(9003)
+late.refuse_archive = 1
+staff.clear()
+run_pass(guild, read(), '2026-12-06T23:57:00Z')
+changed_now.clear()
+yes('the duplicate is said, and the refused archive is said once',
+    len(late.sent) == 2 and 'another issue already covers it' in late.sent[1]
+    and len([x for x in staff if 'refused to archive' in x]) == 1 and not late.archived)
+run_pass(guild, read(), '2026-12-06T23:58:00Z')
+yes('the next pass archives it, saying nothing again', late.archived and len(late.sent) == 2
+    and read()['posts']['106'].get('archived'))
 
 print('Discord holding back the words')
 blank = Thread(108, 'Nothing here', 17, '')

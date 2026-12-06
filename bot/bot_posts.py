@@ -42,6 +42,12 @@ from bot_problems import _issue_text, _issue_title, _issue_words, github_file
 #   - The post is answered with the issue it became, and again each time the
 #     issue's outcome changes: closed as done, closed without the change,
 #     closed as a duplicate, put on the roadmap, or opened again.
+#   - Once every issue a post is on is closed and the post has been told,
+#     the post goes to the forum's archive, so what stays up is what is still
+#     being worked on (Patrick, 6 Dec 2026: "all of the ... suggestions,
+#     test-findings, etc that are done need to be archived"). An answer
+#     after that, an issue opened again, brings it back up, as any message
+#     in an archived post does. KEPT_UP names the posts that stay up anyway.
 #
 # The board is public, so the issue holds what the post said and where it
 # is (the forum and the post's title), never who wrote it, a Discord id or
@@ -93,6 +99,11 @@ ON_THE_BOARD = {
     ('test-findings', 'discord links'): (7570, 7957),
     ('test-findings', 'kaltecs findings'): (7175, 7958, 7959, 7960),
 }
+# Posts that stay up when done: Kaltec's findings (Patrick, 6 Dec 2026:
+# "don't archive Kaltecs Test-Findings tho even if done"). Found by title
+# once, when the post is taken into the record; the record keeps it by the
+# post from then on, so a rename does not lose it.
+KEPT_UP = {('test-findings', 'kaltecs findings')}
 
 _ID = re.compile(r'(?<![\d.])\d{17,20}(?![\d.])')
 _EMAIL = re.compile(r'[\w.+-]+@[\w-]+(\.[\w-]+)+')
@@ -322,6 +333,8 @@ async def file_posts(forums, rec, me_id, *, file=None, get=None, save=None, area
                 if on:
                     posts[key] = {'forum': name, 'title': title, 'told': False,
                                   'issues': dict((str(n), '') for n in on)}
+                    if board_key(name, title) in KEPT_UP:
+                        posts[key]['keep'] = True
                     await loop.run_in_executor(None, save, rec)
                     log('posts: #%s "%s" was on the board by hand as %s'
                         % (name, title, ', '.join('#%d' % n for n in on)))
@@ -435,40 +448,70 @@ async def answer_posts(guild, rec, *, get=None, save=None, said=None, now=None):
             if isinstance(row, dict):
                 state[int(n)] = (str(row.get('title') or ''), outcome_of(row))
         text = answer_text(post, state)
-        if not text:
-            continue
-        try:
-            th = guild.get_thread(int(key)) or await guild.fetch_channel(int(key))
-        except discord.NotFound:
-            post['gone'] = True
+        th = None
+        if text:
+            th = await _post_thread(guild, key, post, rec, save, loop)
+            if th is None:
+                continue
+            try:
+                await th.send(text, allowed_mentions=discord.AllowedMentions.none(), suppress_embeds=True)
+            except discord.HTTPException as e:
+                await said.once('send:%s:%s' % (key, getattr(e, 'code', '?')),
+                                'Discord refused the answer on "%s" in #%s: %s %s (code %s). It is '
+                                'said once Discord takes it.' % (as_typed(post.get('title'), 100),
+                                                                post.get('forum'), getattr(e, 'status', '?'),
+                                                                as_typed(getattr(e, 'text', '') or str(e), 200),
+                                                                getattr(e, 'code', '?')))
+                if not post.get('unsaid'):
+                    post['unsaid'] = True
+                    await loop.run_in_executor(None, save, rec)
+                continue
+            post['told'] = True
+            post.pop('unsaid', None)
+            # A message in an archived post opens it again.
+            post.pop('archived', None)
+            for n in issues:
+                if int(n) in state:
+                    issues[n] = state[int(n)][1]
+                elif not issues[n]:
+                    issues[n] = 'open'
             await loop.run_in_executor(None, save, rec)
-            log('posts: #%s "%s" is gone, so it is not answered' % (post.get('forum'), post.get('title')))
-            continue
-        try:
-            await th.send(text, allowed_mentions=discord.AllowedMentions.none(), suppress_embeds=True)
-        except discord.HTTPException as e:
-            await said.once('send:%s:%s' % (key, getattr(e, 'code', '?')),
-                            'Discord refused the answer on "%s" in #%s: %s %s (code %s). It is '
-                            'said once Discord takes it.' % (as_typed(post.get('title'), 100),
-                                                            post.get('forum'), getattr(e, 'status', '?'),
-                                                            as_typed(getattr(e, 'text', '') or str(e), 200),
-                                                            getattr(e, 'code', '?')))
-            if not post.get('unsaid'):
-                post['unsaid'] = True
-                await loop.run_in_executor(None, save, rec)
-            continue
-        post['told'] = True
-        post.pop('unsaid', None)
-        for n in issues:
-            if int(n) in state:
-                issues[n] = state[int(n)][1]
-            elif not issues[n]:
-                issues[n] = 'open'
-        await loop.run_in_executor(None, save, rec)
-        answered.append(int(key))
+            answered.append(int(key))
+        # Done: every issue it is on closed, and the post told so. It goes
+        # to the forum's archive, so the open list is what is still being
+        # worked on (Patrick, 6 Dec 2026), unless it is a post kept up.
+        if (post.get('told') and not post.get('keep') and not post.get('archived')
+                and all(str(v).startswith('closed:') for v in issues.values())):
+            th = th or await _post_thread(guild, key, post, rec, save, loop)
+            if th is None:
+                continue
+            try:
+                if not getattr(th, 'archived', False):
+                    await th.edit(archived=True)
+            except discord.HTTPException as e:
+                await said.once('archive:%s:%s' % (key, getattr(e, 'code', '?')),
+                                'Discord refused to archive the done post "%s" in #%s: %s (code %s). '
+                                'It is archived once Discord takes it.'
+                                % (as_typed(post.get('title'), 100), post.get('forum'),
+                                   getattr(e, 'status', '?'), getattr(e, 'code', '?')))
+                continue
+            post['archived'] = True
+            await loop.run_in_executor(None, save, rec)
+            log('posts: #%s "%s" is done, so it is archived' % (post.get('forum'), post.get('title')))
     rec['since'] = start
     await loop.run_in_executor(None, save, rec)
     return answered
+
+
+async def _post_thread(guild, key, post, rec, save, loop):
+    """The post's thread, or None when it is gone (recorded so)."""
+    try:
+        return guild.get_thread(int(key)) or await guild.fetch_channel(int(key))
+    except discord.NotFound:
+        post['gone'] = True
+        await loop.run_in_executor(None, save, rec)
+        log('posts: #%s "%s" is gone, so it is not answered' % (post.get('forum'), post.get('title')))
+        return None
 
 
 def posts_forums(guild):
