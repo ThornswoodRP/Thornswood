@@ -21,6 +21,11 @@ help names them. There are no buttons for them on the chat box.
 Decided by Patrick on 4 Oct (#1639): "Allow those commands and don't
 do buttons."
 
+A line the server writes, such as a notice, an answer to a command or a
+roll, starts with Thornswood in a gold frame. Only the server's lines
+get the frame, so a character named Thornswood cannot write a line that
+looks like one (#4240).
+
 Speech is local. Two people on the Whiterun road are not read by a
 smith in Markarth.
 
