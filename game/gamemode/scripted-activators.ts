@@ -2563,6 +2563,24 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
   /*
+    THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
+    block. After the locks, so a door shut to this person says so and asks
+    nothing, and before the door they came in by, so a press the panel held
+    back is not one they came in by. The panel's Enter presses the door
+    again for them, and that press is let through here.
+  */
+  const dungeonDoor = globalThis.__thornswoodDungeonEntry;
+  if (dungeonDoor && dungeonDoor.pressed) {
+    let asked = '';
+    try {
+      asked = dungeonDoor.pressed(casterRefrId, refrId, mp.getDescFromId(refrId));
+    } catch (e) {
+      log('the dungeon door at', Number(refrId).toString(16), 'threw, so the press goes on:', e);
+      asked = '';
+    }
+    if (asked) return false;
+  }
+  /*
     THE DOOR THEY CAME IN BY (#1909), written on the character after the lock
     above, so a door that refused them is not one they came in by. Only for a
     person: a profileId is what tells one from the rest of Skyrim. It answers

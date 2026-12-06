@@ -13,6 +13,32 @@ of a dungeon or anywhere else. What this pays is created by the
 server, the same way a scene quest creates its reward, and goes into
 the pack of the person who opened the chest. See [Gold](gold.md).
 
+## The door asks first
+
+E on a door into a dungeon, a cave, or a sewer that has a tier does not
+open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
+names the place and says it is active. It shows the tier, out of four,
+and what that tier means: how much tougher its enemies are, and how much
+gold its chests hold and how soon they fill again. It says how many other
+people are inside now, and how many of them are in your party. Nobody is
+named. Enter goes in through that door. Turn back, or Escape, leaves the
+door shut.
+
+The tier is the one on the table below, so the panel and the chests say
+the same thing. The enemies there have that tier too:
+
+| Tier | Enemy health | Enemy damage |
+| --- | --- | --- |
+| 1 | as Skyrim made them | as Skyrim made them |
+| 2 | a quarter more | a tenth more |
+| 3 | half again | a fifth more |
+| 4 | twice | about a third more |
+
+A place is every room with a tier joined to it by doors. A door between
+two rooms of one place never asks, and neither does the way out. A
+locked door says it is locked and asks nothing. When you are no longer
+at the door by the time you press Enter, you are told to press it again.
+
 ## What opens
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a

@@ -1,0 +1,323 @@
+// test-8088-dungeon-door.js
+//
+// #8088. Patrick, 6 Dec 2026: a panel when somebody tries to go into a
+// dungeon, saying it is active and which tier it is. E on a door into a
+// cave, dungeon or sewer with a tier is held back and the panel goes up with
+// the place's name, its tier, what the tier means for its enemies and chests,
+// and how many people are inside (and of them, how many in your party).
+// Enter presses the same door again for that person, and that press is let
+// through; Turn back or Escape leaves it shut. A door between rooms of one
+// place, the way out, and a door into anywhere with no tier never ask.
+//
+// A. The dungeon entry block from game/gamemode.js, in a box with a world
+//    of two joined dungeon rooms, a house and three people.
+// B. Where onActivate asks it: after the locks, before the door they came in by.
+// C. The real door table and the real tiers: doors ask, and every tier has words.
+// D. The real panel, with the real bridge.
+// E. The front plugin loads it and holds the keyboard while it is up.
+//
+// Read only.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const REPO_DIR = path.join(__dirname, '..', '..');
+const makePage = require('../../tests/fixtures/panel-page');
+const CR = String.fromCharCode(13);
+function read(p) { return fs.readFileSync(path.join(REPO_DIR, p), 'utf8').split(CR).join(''); }
+
+let pass = 0, fail = 0;
+function yes(what, cond) {
+  if (cond) { pass++; console.log('PASS  ' + what); }
+  else { fail++; console.log('FAIL  ' + what); }
+}
+function slice(src, start, end) {
+  const a = src.indexOf(start);
+  if (a < 0) { return null; }
+  const b = src.indexOf(end, a + start.length);
+  return b < 0 ? null : src.slice(a, b + end.length);
+}
+const EM = String.fromCharCode(0x2014);
+const BANNED = new RegExp('pla' + 'yer', 'i');
+function clean(s) { return String(s).indexOf(EM) < 0 && !BANNED.test(String(s)); }
+
+const gm = read('game/gamemode.js');
+const front = read('game/plugins/thornswood-front.js');
+const page = read('game/ui/thornswood-dungeon.js');
+const block = slice(gm, '// ==== thornswood dungeon entry ====', '// ==== end thornswood dungeon entry ====');
+yes('the dungeon entry block is in the built gamemode', !!block);
+
+// ===================================================================== A. the block
+const WORLD = '3c:Skyrim.esm';
+const TEMPLE = 'A1:Skyrim.esm';   // tier 2, the first room
+const BARROW = 'B1:Skyrim.esm';   // tier 2, the room past it
+const HOUSE = 'C1:Skyrim.esm';    // no tier
+const DOOR_IN = 'd1:Skyrim.esm';      // on the road, into the temple
+const DOOR_OUT = 'd2:Skyrim.esm';     // in the temple, out to the road
+const DOOR_DEEPER = 'd3:Skyrim.esm';  // in the temple, into the barrow
+const DOOR_BACK = 'd4:Skyrim.esm';    // in the barrow, back to the temple
+const DOOR_HOUSE = 'd5:Skyrim.esm';   // on the road, into the house
+const REFS = {
+  [DOOR_IN]: { id: 0xd1, cell: WORLD, pos: [100, 0, 0] },
+  [DOOR_OUT]: { id: 0xd2, cell: TEMPLE, pos: [0, 0, 0] },
+  [DOOR_DEEPER]: { id: 0xd3, cell: TEMPLE, pos: [900, 0, 0] },
+  [DOOR_BACK]: { id: 0xd4, cell: BARROW, pos: [0, 0, 0] },
+  [DOOR_HOUSE]: { id: 0xd5, cell: WORLD, pos: [3000, 0, 0] }
+};
+const ME = 0x14, FRIEND = 0x15, STRANGER = 0x16, OTHER = 0x17;
+function world() {
+  const actors = {
+    [ME]: { profileId: 100, cell: WORLD, pos: [130, 0, 0] },
+    [FRIEND]: { profileId: 101, cell: BARROW, pos: [10, 0, 0] },
+    [STRANGER]: { profileId: 102, cell: TEMPLE, pos: [10, 0, 0] },
+    [OTHER]: { profileId: 103, cell: WORLD, pos: [5000, 0, 0] }
+  };
+  const byId = {};
+  for (const d of Object.keys(REFS)) { byId[REFS[d].id] = d; }
+  const sets = [], calls = [], logs = [], props = {};
+  const W = { actors: actors, sets: sets, calls: calls, logs: logs, props: props, onActivate: null, reads: 0 };
+  const mp = {
+    makeProperty: function (name, o) { props[name] = o; },
+    set: function (id, name, v) { sets.push({ id: id, name: name, v: v }); },
+    getIdFromDesc: function (d) { W.reads++; return REFS[d] ? REFS[d].id : 0; },
+    getDescFromId: function (id) { return byId[id] || ('ff' + Number(id).toString(16) + ':Skyrim.esm'); },
+    get: function (id, what) {
+      if (id === 0 && what === 'onlinePlayers') { return Object.keys(actors).map(Number); }
+      const a = actors[id];
+      if (a) {
+        if (what === 'profileId') { return a.profileId; }
+        if (what === 'worldOrCellDesc') { return a.cell; }
+        if (what === 'pos') { return a.pos.slice(); }
+      }
+      const d = byId[id];
+      if (d) {
+        if (what === 'worldOrCellDesc') { return REFS[d].cell; }
+        if (what === 'pos') { return REFS[d].pos.slice(); }
+      }
+      throw new Error('no ' + what + ' on ' + id);
+    },
+    callPapyrusFunction: function (kind, cls, fn, self, args) {
+      calls.push({ kind: kind, cls: cls, fn: fn, self: self, args: args });
+      // The engine's Activate fires onActivate again, inside this call.
+      const door = REFS[self.desc];
+      const actor = Number('0x' + String(args[0].desc).split(':')[0].replace(/^ff/, ''));
+      const answer = W.onActivate(actor, door.id, self.desc);
+      calls[calls.length - 1].letThrough = answer === '';
+      if (answer === '') { actors[actor].cell = door === REFS[DOOR_IN] ? TEMPLE : actors[actor].cell; }
+    }
+  };
+  const loot = {
+    tierOf: function (desc) { return { 'a1:skyrim.esm': 2, 'b1:skyrim.esm': 2 }[desc] || 0; },
+    GOLD_SPAN: { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120] },
+    RETURN_MIN: { 1: 30, 2: 45, 3: 60, 4: 90 }
+  };
+  const social = {
+    partyOf: function (pid) { return pid === 100 || pid === 101 ? { members: [100, 101] } : null; }
+  };
+  const box = {
+    mp: mp, console: console, JSON: JSON, Object: Object, Number: Number, String: String, Math: Math, Date: Date,
+    log: function () { logs.push(Array.prototype.slice.call(arguments).join(' ')); },
+    BUILDING_BY_DOOR: { [DOOR_IN]: TEMPLE, [DOOR_OUT]: TEMPLE, [DOOR_DEEPER]: BARROW, [DOOR_BACK]: TEMPLE, [DOOR_HOUSE]: HOUSE },
+    BUILDING_NAME: { [TEMPLE]: 'Bleak Falls Temple', [BARROW]: 'Bleak Falls Barrow', [HOUSE]: 'Riverwood Trader' }
+  };
+  box.globalThis = box;
+  box.__thornswoodDungeonLoot = loot;
+  box.__thornswoodSocial = social;
+  box.__thornswoodProperty = { wayOut: function (d) { return d === DOOR_OUT; } };
+  vm.createContext(box);
+  vm.runInContext(block, box);
+  W.api = box.__thornswoodDungeonEntry;
+  W.onActivate = function (actor, refrId, desc) { return W.api.pressed(actor, refrId, desc); };
+  W.views = function (who) { return sets.filter(function (s) { return s.id === who && s.name === 'thornswoodDungeonView'; }); };
+  return W;
+}
+
+if (block) {
+  const W = world();
+  const api = W.api;
+  yes('A1 the block hangs pressed and command on __thornswoodDungeonEntry', !!api && typeof api.pressed === 'function' &&
+      typeof api.command === 'function');
+  yes('A2 the panel\'s view is an owner-only property', !!W.props.thornswoodDungeonView &&
+      W.props.thornswoodDungeonView.isVisibleByOwner === true && W.props.thornswoodDungeonView.isVisibleByNeighbors === false);
+  yes('A3 and its owner script hands each send to window.thornswoodDungeon.setData once',
+      /thornswoodDungeonAt === v\.at/.test(W.props.thornswoodDungeonView.updateOwner) &&
+      /window\.thornswoodDungeon\.setData\(d\)/.test(W.props.thornswoodDungeonView.updateOwner));
+
+  // E on the door into the temple, from the road.
+  const asked = api.pressed(ME, 0xd1, DOOR_IN);
+  const v = (W.views(ME)[0] || {}).v || {};
+  yes('A4 E on the door into a tiered place from outside is held back and asks', asked === 'asked' && v.open === true);
+  yes('A5 the panel names the place and its tier, out of four',
+      v.name === 'Bleak Falls Temple' && v.tier === 2 && v.tierWord === 'Tier 2' && v.of === 4);
+  yes('A6 it says what tier 2 means for its enemies, as the engine has it (health 1.25, damage 1.1)',
+      v.enemies === 'Its enemies have a quarter more health and hit a tenth harder.');
+  yes('A7 and for its chests, from the dungeon loot table\'s gold and rest',
+      v.chests === 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.');
+  yes('A8 it counts everybody inside the whole place, the room past the first too, and who of them is in the party',
+      v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now, 1 of them from your party.');
+  yes('A9 and nobody is named', JSON.stringify(v).indexOf('101') < 0 && JSON.stringify(v).indexOf('102') < 0);
+
+  // The doors that never ask.
+  W.actors[ME].cell = TEMPLE;
+  yes('A10 the door between two rooms of one place does not ask', api.pressed(ME, 0xd3, DOOR_DEEPER) === '');
+  W.actors[ME].cell = BARROW;
+  yes('A11 nor the one back', api.pressed(ME, 0xd4, DOOR_BACK) === '');
+  W.actors[ME].cell = TEMPLE;
+  yes('A12 nor the way out', api.pressed(ME, 0xd2, DOOR_OUT) === '');
+  W.actors[ME].cell = WORLD;
+  yes('A13 nor a door into a house, which has no tier', api.pressed(ME, 0xd5, DOOR_HOUSE) === '');
+  yes('A14 nor a door the table does not know', api.pressed(ME, 0xd9, 'd9:Skyrim.esm') === '');
+  W.actors[0xff000001] = { profileId: -1, cell: WORLD, pos: [130, 0, 0] };
+  yes('A15 nor an NPC going through', api.pressed(0xff000001, 0xd1, DOOR_IN) === '');
+  delete W.actors[0xff000001];
+
+  // Enter.
+  W.sets.length = 0;
+  api.pressed(ME, 0xd1, DOOR_IN);
+  const said = [];
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { said.push(line); });
+  const call = W.calls[0] || {};
+  yes('A16 Enter presses the same door for the same person on the server (ObjectReference.Activate)',
+      W.calls.length === 1 && call.kind === 'method' && call.cls === 'ObjectReference' && call.fn === 'Activate' &&
+      call.self.type === 'form' && call.self.desc === DOOR_IN && call.args[0].type === 'form' && call.args[1] === false);
+  yes('A17 and that press comes back through onActivate and is let through, so the engine moves them',
+      call.letThrough === true && W.actors[ME].cell === TEMPLE);
+  yes('A18 the panel closes, and nothing is said', said.length === 0 &&
+      W.views(ME).length === 2 && W.views(ME)[1].v.open === false);
+  yes('A19 each send has a later at than the last, so the owner script draws every one',
+      W.views(ME)[1].v.at > W.views(ME)[0].v.at);
+  W.actors[ME].cell = WORLD;
+  yes('A20 and the next press on that door asks again', api.pressed(ME, 0xd1, DOOR_IN) === 'asked');
+
+  // Enter from too far away.
+  W.actors[ME].pos = [2000, 0, 0];
+  const far = [];
+  W.calls.length = 0;
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { far.push(line); });
+  yes('A21 Enter after walking away from the door presses nothing and says to press it again',
+      W.calls.length === 0 && far.length === 1 && /no longer at the door/.test(far[0]));
+  W.actors[ME].pos = [130, 0, 0];
+  const twice = [];
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { twice.push(line); });
+  yes('A22 an Enter with no door asked about presses nothing', W.calls.length === 0 && twice.length === 1);
+
+  // Turn back.
+  api.pressed(ME, 0xd1, DOOR_IN);
+  W.sets.length = 0;
+  api.command(['/dungeon', 'back'], ME, 100, function () { });
+  const after = [];
+  api.command(['/dungeon', 'enter'], ME, 100, function (p, line) { after.push(line); });
+  yes('A23 Turn back closes the panel and forgets the door, so a late Enter goes nowhere',
+      W.views(ME)[0].v.open === false && W.calls.length === 0 && after.length === 1);
+
+  // Alone, and a party all inside.
+  W.actors[STRANGER].cell = WORLD;
+  api.pressed(ME, 0xd1, DOOR_IN);
+  const last = W.views(ME)[W.views(ME).length - 1].v;
+  yes('A24 with only the party inside it says so', last.inside === '1 other person is inside now, from your party.');
+  W.actors[FRIEND].cell = WORLD;
+  api.pressed(ME, 0xd1, DOOR_IN);
+  yes('A25 and with nobody inside it says that', W.views(ME)[W.views(ME).length - 1].v.inside === 'Nobody else is inside now.');
+
+  const reads = W.reads;
+  api.pressed(ME, 0xd1, DOOR_IN);
+  yes('A26 where each door stands is read from the server once', W.reads === reads);
+
+  yes('A27 every tier has words for its enemies', [1, 2, 3, 4].every(function (t) { return !!api.ENEMIES[t]; }));
+  yes('A28 the words are clean', clean(block.split("'onlinePlayers'").join('')) && [1, 2, 3, 4].every(function (t) { return clean(api.ENEMIES[t]); }));
+}
+
+// ===================================================================== B. where onActivate asks
+{
+  const on = slice(gm, "mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {", '\n});');
+  const lock = on ? on.indexOf('was refused a locked door into') : -1;
+  const asks = on ? on.indexOf('dungeonDoor.pressed(casterRefrId, refrId, mp.getDescFromId(refrId))') : -1;
+  const cameIn = on ? on.indexOf('noteCameIn(casterRefrId') : -1;
+  yes('B1 onActivate asks the dungeon door after the locks', lock > 0 && asks > lock);
+  yes('B2 and before the door they came in by is written', asks > 0 && cameIn > asks);
+  yes('B3 a door it asked about is refused there', !!on && /if \(asked\) return false;/.test(on));
+  yes('B4 /dungeon reaches the block\'s command', /if \(word === '\/dungeon'\) \{[\s\S]{0,400}dungeonDoor\.command\(parts, actorId, profileId, toProfile\)/.test(gm));
+}
+
+// ===================================================================== C. the real tables
+{
+  const doors = JSON.parse(read('game/gamemode-tables/BUILDING_BY_DOOR.json'));
+  const out = JSON.parse(read('game/gamemode-tables/WAY_OUT.json'));
+  const names = JSON.parse(read('game/gamemode-tables/BUILDING_NAME.json'));
+  const lootSrc = read('game/gamemode/dungeon-loot.ts');
+  const cellsSrc = /var CELLS = \{([\s\S]*?)\};/.exec(lootSrc);
+  const cells = {};
+  if (cellsSrc) {
+    const re = /'([^']+)': (\d)/g;
+    let m;
+    while ((m = re.exec(cellsSrc[1]))) { cells[m[1]] = Number(m[2]); }
+  }
+  const tiered = Object.keys(cells);
+  const asking = Object.keys(doors).filter(function (d) { return cells[String(doors[d]).toLowerCase()] && !out[d]; });
+  const placesAsked = {};
+  asking.forEach(function (d) { placesAsked[String(doors[d]).toLowerCase()] = true; });
+  yes('C1 the real door table has doors into tiered places that ask (' + asking.length + ' doors into ' +
+      Object.keys(placesAsked).length + ' of ' + tiered.length + ' places)', asking.length > 100 && Object.keys(placesAsked).length > 100);
+  const unnamed = Object.keys(placesAsked).filter(function (c) {
+    return !Object.keys(names).some(function (k) { return k.toLowerCase() === c && names[k]; });
+  });
+  yes('C2 every place a door asks about has a name to show (' + unnamed.length + ' without)', unnamed.length === 0);
+  yes('C3 every place\'s tier is 1 to 4, the tiers the panel has words for',
+      tiered.every(function (c) { return cells[c] >= 1 && cells[c] <= 4; }));
+}
+
+// ===================================================================== D. the panel
+{
+  const view = { open: true, name: 'Bleak Falls Temple', tier: 2, tierWord: 'Tier 2', of: 4,
+    enemies: 'Its enemies have a quarter more health and hit a tenth harder.',
+    chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.',
+    inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '', at: 1 };
+  const p = makePage();
+  p.run('bridge', read('game/ui/thornswood-bridge.js'));
+  p.run('dungeon', page);
+  const api = p.win.thornswoodDungeon;
+  yes('D1 the page puts window.thornswoodDungeon up, says it is in, and shows nothing by itself',
+      !!api && p.told.indexOf('thornswood-front dungeon:ready') >= 0 && !api.isOpen());
+  api.setData(view);
+  const root = p.doc.getElementById('ts-dungeon');
+  yes('D2 the server\'s view opens it and says so', api.isOpen() && p.told.indexOf('thornswood-front dungeon:opened') >= 0);
+  const all = root ? root.innerHTML : '';
+  yes('D3 it says the place, that it is active, and its tier', /Bleak Falls Temple/.test(all) && /This place is active/.test(all) && /Tier 2/.test(all));
+  yes('D4 it says what the tier means and who is inside', /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
+      /2 other people are inside now, 1 of them from your party\./.test(all));
+  yes('D5 two tier marks of four are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 4);
+  const enter = p.doc.querySelector('[data-do="enter"]');
+  const back = p.doc.querySelector('[data-do="back"]');
+  yes('D6 it has Enter and Turn back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
+      /Turn back/.test(back.textContent + back._html));
+  enter.click();
+  yes('D7 Enter sends /dungeon enter, once, and waits for the server', p.sent.length === 1 && p.sent[0] === '/dungeon enter' &&
+      enter.disabled && back.disabled && api.isOpen());
+  enter.click();
+  yes('D8 a second press sends nothing', p.sent.length === 1);
+  api.setData({ open: false, at: 2 });
+  yes('D9 the server\'s open false closes it and says so', !api.isOpen() && p.told.indexOf('thornswood-front dungeon:closed') >= 0);
+  api.setData(Object.assign({}, view, { at: 3 }));
+  yes('D10 a new door asks again with live buttons', api.isOpen() && !p.doc.querySelector('[data-do="enter"]').disabled);
+  p.doc.querySelector('[data-do="back"]').click();
+  yes('D11 Turn back sends /dungeon back and closes it', !api.isOpen() && p.sent[p.sent.length - 1] === '/dungeon back');
+  api.setData(Object.assign({}, view, { at: 4 }));
+  p.key('Escape');
+  yes('D12 Escape does the same', !api.isOpen() && p.sent[p.sent.length - 1] === '/dungeon back' &&
+      p.sent.filter(function (l) { return l === '/dungeon back'; }).length === 2);
+  yes('D13 the page\'s words are clean', clean(page) && clean(all));
+}
+
+// ===================================================================== E. the front plugin
+{
+  const overlays = /const OVERLAYS = (\[[\s\S]*?\]);/.exec(front);
+  yes('E1 the front plugin loads the page', !!overlays && new Function('return ' + overlays[1])().indexOf('thornswood-dungeon.js') >= 0);
+  yes('E2 it holds the keyboard while the panel is up and lets it go when it closes',
+      /what === 'dungeon:opened'\) \{ T\.claimFocus\('dungeon', true\)/.test(front) &&
+      /what === 'dungeon:closed'\) \{ T\.claimFocus\('dungeon', false\)/.test(front));
+  yes('E3 and the keyboard cap can close it', /dungeon: 'thornswoodDungeon'/.test(front));
+}
+
+console.log('');
+console.log(pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);
