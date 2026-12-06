@@ -134,6 +134,25 @@
     if (fsm) { try { fsm.appendFileSync(LOG_FILE, line + '\n'); } catch (e) { fsm = null; } }
   }
 
+  /*
+    WHAT THE ENGINE'S WORLD CLEANER REMOVED (#8169, #7947). The cleaner takes
+    every actor the server does not own out of this game, one a frame, and
+    until now said nothing, so somebody flashing into a room could not be
+    matched to anybody: a kept trader's placed copy walking in on its own
+    schedule, or the shape seen in The Winking Skeever. The engine leaves one
+    note per removal in storage, and its n counts them from the start of the
+    game, so a note this missed shows as a gap in n.
+  */
+  let lastCleanerNote = '';
+  function logCleanerRemoval() {
+    try {
+      const note = sp.storage && sp.storage.worldCleanerRemoved;
+      if (typeof note !== 'string' || note === lastCleanerNote) { return; }
+      lastCleanerNote = note;
+      log('world cleaner removed:', note);
+    } catch (e) { }
+  }
+
   let lastOwnerOutfitNote = '';
   function logOwnerOutfitTransition() {
     try {
@@ -8665,6 +8684,7 @@
 
   sp.on('update', guard('pulse', () => {
     logOwnerOutfitTransition();
+    logCleanerRemoval();
     // One pass through the handlers is one frame. See frameWent above.
     frameWent();
 
