@@ -98,7 +98,7 @@
                     'thornswood-journal.js', 'thornswood-board.js', 'thornswood-trade.js', 'thornswood-merchant.js',
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
-                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js'];
+                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
   const CLIENT_SETTINGS = 'Data/Platform/Plugins/skymp5-client-settings.txt';
@@ -1726,6 +1726,31 @@
     relogAt = 0;
   }
 
+  let outageTitlePending = false;
+  function returnedToTitle() {
+    // Esc can open the native Main Menu while Papyrus updates are paused.
+    // The outage countdown already closed the connection but still needs choice.
+    const wasInWorld = !!globalThis.__thornswoodInWorld;
+    if (!wasInWorld && !outageTitlePending) { return; }
+    outageTitlePending = false;
+    globalThis.__thornswoodInWorld = false;
+    if (wasInWorld) {
+      try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the old connection:', e); }
+    }
+    const tags = nameTags();
+    if (tags) {
+      for (const id of Object.values(tags)) {
+        try { sp.destroyText(id); } catch (e) { log('menu: could not clear a name tag:', e); }
+      }
+      sp.storage.idTextNickname = {};
+    }
+    if (typeof clearCharacterNumberTags === 'function') { clearCharacterNumberTags(); }
+    clearOverhead();
+    T.js("var oldNeeds=document.getElementById('ts-hud');if(oldNeeds)oldNeeds.remove();");
+    if (chooseAtMenu && PROFILE > 0) {
+      backToChoice({ id: PROFILE, name: '', switched: true });
+    }
+  }
   /*
     THE GAME REFUSED TO BUILD THE PICK'S SAVE (#1994).
 
@@ -1756,6 +1781,13 @@
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the connection to the game server:', e); }
     backToChoice({ id: me, name: '', ended: LOAD_REFUSED_WORDS });
     return true;
+  }
+
+  try {
+    sp.on('mainMenuOpened', guard('return to title', returnedToTitle));
+  } catch (e) {
+    // Older SkyrimPlatform builds do not expose the native title event.
+    log('menu: this engine does not expose native main menu arrival');
   }
 
   /*
@@ -2526,7 +2558,7 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon'
   };
 
   T.claimFocus = function (who, on) {
@@ -2915,8 +2947,14 @@
       eachOwned(row => observe(row.ref));
       scanHere();
     }
-    function reset() { classKey = null; eachOwned(row => observe(row.ref)); scanHere(); }
-    function selectProfile(id) { if (profileId !== id) { profileId = id; reset(); } }
+    function selectProfile(id) {
+      if (profileId === id) return;
+      profileId = id;
+      classKey = null;
+      // The title's browser callback runs while Papyrus is paused. Its pick
+      // must finish before the new world can load and supply an update.
+      sp.once('update', guard('torchbug profile', scanHere));
+    }
     function beforeLoad() {
       eachOwned(row => release(row));
       tracked.clear(); classKey = null; baseId = 0; resolved = false;
@@ -2936,7 +2974,7 @@
       // a lever needing the generic ACTI reactivation below.
       return true;
     }
-    return { setClass, reset, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
+    return { setClass, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
   }
   const localTorchbugs = createLocalTorchbugGate();
   T.localCritterGate = localTorchbugs;
@@ -2956,8 +2994,8 @@
   /*
     Beds are sleepable for everybody (#839).
 
-    Vanilla marks most beds Owned by an NPC or a faction, and Sleep/Wait then
-    refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
+    Vanilla marks most beds Owned by an NPC or a faction, and the game's
+    sleep check then refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
     just a bed nobody can rest in. Clear the owner when the bed comes into the
     world here (its 3D loads, or its cell finishes loading), and when somebody actually lies down tell the
     server /rest bed so the exhaustion meter recovers the way Blade's pitch
@@ -3562,8 +3600,13 @@
   /*
     ------------------------------------------------- lying down in a bed (#839)
 
-    The owner cleared when a bed loads makes Sleep/Wait open. This half tells the
-    exhaustion meter: furnitureEnter on a bed is /rest bed, on any other
+    In a live world a bed press lies the character down like any furniture
+    (#6712): the engine fork sends it down the game's own furniture branch
+    instead of the Sleep/Wait picker, whose OK cannot skip hours here
+    (engine/skymp, GameplayMenuPatches.h kBedWindow), and the client no
+    longer turns waiting off, which made the game answer every bed with
+    "You cannot sleep in this location". This half tells the exhaustion
+    meter: furnitureEnter on a bed is /rest bed, on any other
     furniture /rest sit, and furnitureExit is /rest up. Nobody types them
     (#1603). The server answers by the furniture it saw pressed, so a chair
     is a seat, a chair by a fire is a campfire, and a forge or a chopping
@@ -4004,6 +4047,51 @@
     }
   }
 
+  // RaceMenu sends these through SKSE, while the multiplayer client blocks
+  // their stock Papyrus receivers. Write the same native appearance fields
+  // that SkyMP reads when the player accepts the menu.
+  sp.on('modEvent', guard('RaceMenu colors', (event) => {
+    const hair = event.eventName === 'RSM_HairColorChange';
+    if (!hair && event.eventName !== 'RSM_TintColorChange') { return; }
+    if (event.sender || !raceMenuOpen() || !/^-?\d{1,10}$/.test(event.strArg)) { return; }
+    const argb = Number(event.strArg);
+    if (argb < -0x80000000 || argb > 0xffffffff) { return; }
+
+    if (hair) {
+      const player = sp.Actor.from(sp.Game.getPlayer());
+      const base = player && sp.ActorBase.from(player.getBaseObject());
+      // Use RaceMenu's own reusable ColorForm. Creating a new form for
+      // every color-picker preview would accumulate forms.
+      const color = sp.ColorForm.from(sp.Game.getFormFromFile(0x801, 'RaceMenu.esp'));
+      if (base && color) {
+        color.setColor(argb & 0xffffff);
+        base.setHairColor(color);
+        sp.Game.updateHairColor();
+      }
+      return;
+    }
+
+    const argument = event.numArg;
+    // RaceMenu encodes type * 1000 + index. Only native tint types are
+    // captured by SkyMP, and the index must name that type's actual mask.
+    if (!Number.isInteger(argument) || argument < 0 || argument >= 15000) { return; }
+    const type = Math.floor(argument / 1000);
+    const index = argument % 1000;
+    const available = sp.Game.getNumTintsByType(type);
+    if (index >= available) { return; }
+    // RaceMenu selects one native warpaint at a time. Clear the alpha of
+    // the previously selected mask so observers never receive two.
+    if (type === 7 && (argb >>> 24)) {
+      for (let i = 0; i < available; i++) {
+        if (i === index) { continue; }
+        const previous = sp.Game.getTintMaskColor(type, i) | 0;
+        if (previous >>> 24) { sp.Game.setTintMaskColor(previous & 0xffffff, type, i); }
+      }
+    }
+    sp.Game.setTintMaskColor(argb | 0, type, index);
+    sp.Game.updateTintMaskColors();
+  }));
+
   /*
     The race menu closing, told to the server as a line. The server waits
     for the face to arrive on the change form and reads it as new when its
@@ -4069,7 +4157,7 @@
       let height = '';
       try {
         const pc = sp.Game.getPlayer();
-        const base = pc && pc.getActorBase();
+        const base = pc && sp.ActorBase.from(pc.getBaseObject());
         if (base) {
           // RaceMenu uses the NPC node override, separate from actor scale.
           const scale = sp.callNative('NiOverride', 'GetNodeTransformScale', undefined, pc, false, base.getSex() === 1, 'NPC', 'RSMPlugin');
@@ -4087,13 +4175,18 @@
   let previewLight = null;
   let previewLightWanted = true;
 
+  function previewLightRef(light) {
+    return sp.ObjectReference.from(sp.Game.getFormEx(light.id));
+  }
   function clearPreviewLight() {
     const light = previewLight;
     previewLight = null;
     previewLightWanted = true;
     if (!light || !light.owned) { return; }
-    light.ref.disableNoWait(false);
-    void light.ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
+    const ref = previewLightRef(light);
+    if (!ref) { return; }
+    ref.disableNoWait(false);
+    void ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
   }
 
   function startPreviewLight() {
@@ -4118,13 +4211,14 @@
       if (distance < nearest) { existing = candidate; nearest = distance; }
     }
     if (existing) {
-      previewLight = { ref: existing, owned: false, ready: true };
+      previewLight = { id: existing.getFormID(), owned: false, ready: true };
       if (!previewLightWanted) { existing.disableNoWait(false); }
       return;
     }
     const ref = player.placeAtMe(base, 1, false, true);
     if (!ref) { return; }
-    const light = { ref, owned: true, ready: false };
+    // SkyrimPlatform's Papyrus wrappers belong to the current update.
+    const light = { id: ref.getFormID(), owned: true, ready: false };
     previewLight = light;
     const heading = player.getAngleZ() * Math.PI / 180;
     const onMoveFailed = e => {
@@ -4135,8 +4229,10 @@
       void ref.moveTo(player, 60 * Math.sin(heading), 60 * Math.cos(heading), player.getHeight(), false).then(
         () => sp.once('update', guard('race menu preview light placed', () => {
           if (previewLight !== light || !raceMenuOpen()) { return; }
+          const placed = previewLightRef(light);
+          if (!placed) { previewLight = null; return; }
           light.ready = true;
-          if (previewLightWanted) { ref.enableNoWait(false); }
+          if (previewLightWanted) { placed.enableNoWait(false); }
         })),
         e => sp.once('update', guard('race menu preview light placement failed', () => onMoveFailed(e))),
       );
@@ -4156,8 +4252,10 @@
       return;
     }
     if (!previewLight.ready) { return; }
-    if (previewLightWanted) { previewLight.ref.enableNoWait(false); }
-    else { previewLight.ref.disableNoWait(false); }
+    const active = previewLightRef(previewLight);
+    if (!active) { previewLight = null; return; }
+    if (previewLightWanted) { active.enableNoWait(false); }
+    else { active.disableNoWait(false); }
   }));
   sp.on('menuClose', guard('race menu preview light close', e => {
     if (e && e.name === 'RaceSex Menu') { clearPreviewLight(); }
@@ -7486,6 +7584,10 @@
     never reuses an old id.
   */
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
+  const characterNumberTags = {};
+  const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
+  const CHARACTER_NUMBER_SIZE = 0.32;
+  const CHARACTER_NUMBER_OFFSET = 14;
   let tagParty = {};          // form id hex -> true: in your party (the server's party list)
   let tagHide = {};           // form id hex -> true: you hid their name (near list or party row h)
 
@@ -7510,6 +7612,44 @@
       const t = sp.storage['idTextNickname'];
       return (t && typeof t === 'object') ? t : null;
     } catch (e) { return null; }
+  }
+
+  function removeCharacterNumberTag(hex) {
+    const tag = characterNumberTags[hex];
+    if (!tag) { return; }
+    sp.destroyText(tag.id);
+    delete characterNumberTags[hex];
+  }
+
+  function clearCharacterNumberTags() {
+    for (const hex of Object.keys(characterNumberTags)) {
+      removeCharacterNumberTag(hex);
+    }
+  }
+
+  function drawCharacterNumberTag(hex, textId, profileId) {
+    let tag = characterNumberTags[hex];
+    if (tag && (tag.parent !== textId || tag.profileId !== profileId)) {
+      removeCharacterNumberTag(hex);
+      tag = null;
+    }
+    // Use the parent's actual position so the number follows the name through
+    // camera motion and uses the same line-of-sight and distance checks.
+    const [x, nameY] = sp.getTextPos(textId);
+    if (!Number.isFinite(x) || !Number.isFinite(nameY)) {
+      removeCharacterNumberTag(hex);
+      return;
+    }
+    const y = nameY + CHARACTER_NUMBER_OFFSET;
+    if (!tag) {
+      const id = sp.createText(x, y, '#' + profileId, CHARACTER_NUMBER_COLOUR);
+      characterNumberTags[hex] = { id, parent: textId, profileId, x, y };
+      sp.setTextSize(id, CHARACTER_NUMBER_SIZE);
+    } else if (tag.x !== x || tag.y !== y) {
+      sp.setTextPos(tag.id, x, y);
+      tag.x = x;
+      tag.y = y;
+    }
   }
 
   /*
@@ -7551,7 +7691,11 @@
   */
   sp.on('update', guard('name tags', () => {
     const tags = nameTags();
-    if (!tags) { return; }
+    if (!tags) {
+      clearCharacterNumberTags();
+      return;
+    }
+    const near = nearList() || {};
     let hideAll = false;
     try { hideAll = !!globalThis.thornswoodHideAllNames; } catch (e) { hideAll = false; }
     const seen = {};
@@ -7562,7 +7706,14 @@
       if (textId === undefined || textId === null) { continue; }
       const hex = Number(key).toString(16);
       seen[hex] = true;
+      const person = near[hex];
       const colour = (hideAll || tagHide[hex]) ? 'hidden' : (tagParty[hex] ? 'party' : 'plain');
+      const profileId = person && person.p;
+      if (colour !== 'hidden' && person && !person.h && Number.isSafeInteger(profileId) && profileId > 0) {
+        drawCharacterNumberTag(hex, textId, profileId);
+      } else {
+        removeCharacterNumberTag(hex);
+      }
       const had = tagWrote[hex];
       if (had && had.id === textId && had.colour === colour) { continue; }
       // A brand new tag that should be plain already is: the client made it white.
@@ -7576,6 +7727,9 @@
     for (const hex in tagWrote) {
       if (!Object.prototype.hasOwnProperty.call(tagWrote, hex)) { continue; }
       if (!seen[hex]) { delete tagWrote[hex]; }
+    }
+    for (const hex of Object.keys(characterNumberTags)) {
+      if (!seen[hex]) { removeCharacterNumberTag(hex); }
     }
     if (wrote) {
       const said = Object.keys(tagWrote).filter(h => tagWrote[h].colour !== 'plain')
@@ -7716,6 +7870,15 @@
     } catch (e) { }
     rec.id = 0;
     rec.said = '';
+  }
+
+  function clearOverhead() {
+    for (const records of [overheadHeads, overheadMarks]) {
+      for (const key of Object.keys(records)) {
+        overheadDrop(records[key]);
+        delete records[key];
+      }
+    }
   }
 
   /*
@@ -8204,7 +8367,8 @@
   let downSaid = {};
 
   sp.on('update', guard('held down', () => {
-    const d = !!sp.storage.thornswoodDown;
+    // Skyrim Platform returns a callable placeholder for unset storage keys.
+    const d = sp.storage.thornswoodDown === true;
     if (d !== heldDown) {
       heldDown = d;
       downSaid = {};
@@ -8786,6 +8950,11 @@
   sp.on('menuOpen', guard('journal shut', (e) => {
     if (!e || e.name !== JOURNAL_MENU) { return; }
     journalOpenAt = Date.now();
+    if (hallDoorEscapeAt && journalOpenAt - hallDoorEscapeAt < JOURNAL_PRESS_MS) {
+      hallDoorEscapeAt = 0;
+      shutJournal();
+      return;
+    }
     if (!journalPressAt) { return; }
     if (Date.now() - journalPressAt > JOURNAL_PRESS_MS) { journalPressAt = 0; return; }
     shutJournalForJ();
@@ -9573,6 +9742,8 @@
 
     if (!T.ready) return;
 
+    if (returnFromHallWalk(e)) return;
+
     // E on somebody you carry a letter for hands it over (#1595), before the
     // trader's E below takes any press on a person.
     if (deliverPress(e)) return;
@@ -10111,6 +10282,7 @@
       quitFor = true;
       // No longer in the world, and said so before the quit rather than after,
       // because after it there is no tick to say it in.
+      outageTitlePending = !!globalThis.__thornswoodInWorld;
       try { globalThis.__thornswoodInWorld = false; } catch (e) { }
       try {
         if (sp.mpClientPlugin && sp.mpClientPlugin.destroyClient) {
@@ -10120,6 +10292,7 @@
       try {
         sp.Game.quitToMainMenu();
       } catch (e) {
+        outageTitlePending = false;
         log('could not quit to the main menu:', e);
         // On screen, because this is the one path where the person is left
         // standing in a world with no server behind it.
@@ -10445,11 +10618,34 @@
     itself says is still creating, whatever the page thinks.
   */
   let skillsCreating = false;
+  let skillsHallWalking = false;
+  let hallDoorEscapeAt = 0;
+  function returnFromHallWalk(e) {
+    if (!skillsHallWalking || claims.chat || (e.code !== SKILLS_KEY && e.code !== ESC)) return false;
+    if (e.code === ESC) {
+      hallDoorEscapeAt = Date.now();
+      try {
+        if (sp.Ui.isMenuOpen(JOURNAL_MENU)) {
+          hallDoorEscapeAt = 0;
+          shutJournal();
+        }
+      } catch (error) { log('Could not check the hall exit key menu:', error); }
+    }
+    tellServer('/pick halldoor return');
+    return true;
+  }
+
   function skillsCreatingFrom(json) {
     try {
       const v = JSON.parse(String(json));
       const p = (v && v.panel && typeof v.panel === 'object') ? v.panel : v;
       skillsCreating = !!(p && p.creating);
+      const walking = skillsCreating && !!(p.hallDoors && p.hallDoors.walking);
+      const startedWalking = walking && !skillsHallWalking;
+      skillsHallWalking = walking;
+      if (startedWalking) {
+        sp.Debug.notification('Activate a hold door to choose it. Press ' + keyName(SKILLS_KEY) + ' or Escape to return.');
+      }
     } catch (e) { }
   }
 
@@ -10660,6 +10856,11 @@
     if (what === 'stall:opened') { T.claimFocus('stall', true); return; }
     if (what === 'stall:closed') { T.claimFocus('stall', false); return; }
     if (what === 'stall:ready') { log('the market stall panel is in'); return; }
+    // The door into a dungeon (#8088): the server's view, sent when E on the
+    // door was held back, opens it; Enter and Turn back go to the server.
+    if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
+    if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
+    if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
@@ -10903,7 +11104,7 @@
     Patrick, 22 Oct 2026, on his page: C, on the map menu. A strip at the top
     of the screen while MapMenu is up, gone the moment it closes:
 
-      26th of Frostfall, 4E 252
+      26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
 
@@ -12008,7 +12209,8 @@
       settingsToPage('Could not save that. Thornswood.ini could not be written.');
       return;
     }
-    applySettings(readText(INI));
+    const fovApplied = applySettings(readText(INI));
+    if (name === 'Fov' && !fovApplied) { said = 'Field of view saved. The camera could not be updated.'; }
     log('settings:', name, value === null ? '(default)' : value);
     settingsToPage(said);
   }
@@ -12031,7 +12233,7 @@
       try { sp.setMenuOpenKeyBlocked('Quick Stats', commandWas, false, KEYBOARD_MENUS); } catch (e) { }
       commandKeyKept = null;
     }
-    fovChanged(text);
+    const fovApplied = fovChanged(text);
     chatSettingsToPage();
     helpToPage();
     maneuversToPage();
@@ -12045,6 +12247,7 @@
     for (let n = 0; n < others.length; n++) {
       try { others[n](text); } catch (e) { log('settings: a plugin threw reading the new settings:', e); }
     }
+    return fovApplied;
   }
 
   // ---------------------------------------------- SkyUI's favourite groups (#4511)
@@ -12513,40 +12716,37 @@
   }
 
   let wantedFov = fovOf(readText(FOV_INI));
+  let fovOverrideApplied = false;
 
   function setFov(v) {
-    try {
-      if (typeof sp.Game.setCameraFOV === 'function') {
-        sp.Game.setCameraFOV(v, v);
-      } else if (typeof sp.setCameraFOV === 'function') {
-        sp.setCameraFOV(v, v);
-      } else {
-        log('this build has no setCameraFOV, leaving the field of view alone');
-        wantedFov = 0;
-      }
-    } catch (e) { }
+    if (typeof sp.setCameraFOV !== 'function') { return false; }
+    try { sp.setCameraFOV(v, v); }
+    catch (e) { return false; }
+    fovOverrideApplied = v !== FOV_DEFAULT;
+    return true;
   }
 
   function applyFov() {
-    if (!wantedFov) { return; }
-    setFov(wantedFov);
+    if (!wantedFov && !fovOverrideApplied) { return true; }
+    return setFov(wantedFov || FOV_DEFAULT);
   }
 
   /*
-    The panel changed it. Applied now, and a field of view put back to
-    Skyrim's own is set to that once, because the camera keeps whatever it
-    was last given until the game next resets it.
+    Apply a saved preference immediately. When removing one, restore the
+    default if the previous setting reached the camera.
   */
   function fovChanged(text) {
-    const was = wantedFov;
     wantedFov = fovOf(text);
-    if (wantedFov) { applyFov(); say('field of view set to ' + wantedFov); }
-    else if (was) { setFov(FOV_DEFAULT); say('field of view back to Skyrim\'s own ' + FOV_DEFAULT); }
+    if (!wantedFov && !fovOverrideApplied) { return true; }
+    const applied = applyFov();
+    if (applied) { say(wantedFov ? 'field of view set to ' + wantedFov : 'field of view back to Skyrim\'s own ' + FOV_DEFAULT); }
+    else { log('settings: Skyrim Platform could not set the field of view'); }
+    return applied;
   }
 
   let fovAt = 0;
   sp.on('update', guard('fov', () => {
-    if (!wantedFov) { return; }
+    if (!wantedFov && !fovOverrideApplied) { return; }
     // Cheap, and it has to be repeated: loading, a menu, mounting a horse
     // and anything that swaps the camera all put it back to the game's own
     // number. Once a second is under the noise floor and is not noticeable
@@ -12557,7 +12757,6 @@
     applyFov();
   }));
   try { sp.on('cameraStateChanged', guard('fovcam', () => { applyFov(); })); } catch (e) { }
-  if (wantedFov) { say('field of view set to ' + wantedFov); }
 
   /*
     HOW FAR PEOPLE AND NPCS ARE DRAWN, the same for everybody (#963).

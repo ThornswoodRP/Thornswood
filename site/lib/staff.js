@@ -349,6 +349,13 @@ async function undoPk(pid, by, byId, why, from) {
 */
 function findDead(o) {
   const table = jsonFile(PK, {}) || {};
+  if (Object.prototype.hasOwnProperty.call(o, 'characterProfileId')) {
+    const exact = o.characterProfileId;
+    if (!Number.isSafeInteger(exact) || exact < 1) return { message: 'Use a character number like #123456789.' };
+    return pkActive(table[String(exact)])
+      ? { pid: exact }
+      : { message: 'Character #' + exact + ' is not dead for good.' };
+  }
   const dead = Object.keys(table).filter((k) => pkActive(table[k])).map(Number).filter((n) => n > 0);
   const linked = jsonFile(LINKED, {});
   const nameOf = (n) => String((table[String(n)] || {}).name || '') || ('profile ' + n);

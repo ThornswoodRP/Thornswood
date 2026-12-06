@@ -156,6 +156,7 @@ on:
       - 'voice/voice-server.js'
       - 'voice/headlines.js'
       - 'scripts/vps/Server-Log.js'
+      - 'scripts/dev/Build-RecipeTable.ps1'
       - 'scripts/release/App-Part.ps1'
       - 'scripts/release/Build-GameFiles.ps1'
       - 'scripts/release/Build-Front.ps1'
@@ -205,8 +206,7 @@ jobs:
     outputs:
       found: ${{ steps.find.outputs.found }}
       key: ${{ steps.find.outputs.key }}
-      # The merge every job below checks out and the release names: the
-      # run's own commit, or the one a finished box build was made from.
+      # The merge every job below checks out and the release names.
       commit: ${{ steps.built.outputs.commit }}
     steps:
       - name: Check out the code
@@ -218,9 +218,8 @@ jobs:
       # box built once a merge landed during the build. Until 27 Nov that
       # run looked for main's newest key, found none and asked the box
       # again, so in a burst every finished build was thrown away and Dev
-      # waited 20 to 45 minutes. It releases the merge the box built
-      # instead (MergeRelease.ps1, Resolve-ContentBuiltCommit), and the
-      # merges after it come in the next release.
+      # waited 20 to 45 minutes. With changed inputs, release the merge the
+      # box built. With matching inputs, use the newer source and its tests.
       - name: Which merge the box built
         id: built
         shell: pwsh
@@ -236,8 +235,15 @@ jobs:
             return ([string]$status -in @('ahead', 'identical'))
           }
           try {
-            $rels = if ($env:GITHUB_EVENT_NAME -eq 'deployment_status') { @(Get-MergeReleaseList) } else { @() }
-            $r = Resolve-ContentBuiltCommit -Event $event -Head $env:GITHUB_SHA -Releases $rels -After $after
+            $rels = @()
+            $headKey = ''
+            if ($env:GITHUB_EVENT_NAME -eq 'deployment_status') {
+              $rels = @(Get-MergeReleaseList)
+              . ./scripts/mods/ContentPaths.ps1
+              $paths = (Get-ThornswoodContentPaths -Repo $PWD.Path -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+              $headKey = (Get-ThornswoodContentKey -Repo $PWD.Path -Commit $env:GITHUB_SHA -Server dev -Paths $paths).Key
+            }
+            $r = Resolve-ContentBuiltCommit -Event $event -Head $env:GITHUB_SHA -Releases $rels -After $after -HeadContentKey $headKey
           }
           catch { Write-Host ('::error::' + $_.Exception.Message); exit 1 }
           Write-Host "this run releases $($r.Commit): $($r.Why)"
@@ -318,7 +324,7 @@ jobs:
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Pick and split the content checks
@@ -364,7 +370,7 @@ jobs:
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python
@@ -440,7 +446,7 @@ jobs:
           ./scripts/release/Get-ContentBuild.ps1 -Server dev -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-taken') -BuildKey $env:CONTENT_KEY
           exit $LASTEXITCODE
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python

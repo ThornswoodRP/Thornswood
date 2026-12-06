@@ -230,8 +230,9 @@ const fakeMp = {
   }
 };
 const g = {};
+const characterNumber = /^function characterNumberFromToken\(word\) \{[\s\S]*?^\}/m.exec(src)?.[0] || '';
 const ask = block ? new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer',
-  block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer) : null;
+  characterNumber + '\n' + block + '\nreturn globalThis.__thornswoodAskStaff;')(fakeMp, require, g, { log() { } }, URL, Buffer) : null;
 const EVERY = [];
 function collector() {
   const s = [];

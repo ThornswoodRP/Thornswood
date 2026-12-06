@@ -173,8 +173,8 @@
       if(typeof deps.traderRole!=='function')return undefined;
       return typeof deps.traderAdmission==='function' ? deps.traderAdmission(actor,ref) || null : null;
     }
-    function admitted(guard) {
-      return guard===undefined || typeof guard==='function' && guard()===true;
+    function admitted(check) {
+      return check===undefined || typeof check==='function' && check()===true;
     }
     /*
       WHAT EACH PERSON HOLDS IS ON THE CHARACTER (#1621), not in a map here.

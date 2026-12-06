@@ -80,7 +80,8 @@ namespace Thornswood
 }
 '@
 
-$assembly = Add-LauncherType -File @((Join-Path $app 'Gallery.cs'), (Join-Path $app 'GalleryAlt.cs')) -Source $fixture
+$sources = @('Gallery.cs', 'GalleryAlt.cs', 'GalleryUpload.cs') | ForEach-Object { Join-Path $app $_ }
+$assembly = Add-LauncherType -File $sources -Source $fixture
 $driver = $assembly.GetType('Thornswood.GalleryQueueFixture', $true)
 $fail = 0
 $checks = [ordered]@{

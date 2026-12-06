@@ -311,11 +311,25 @@ namespace Thornswood
         /// </summary>
         internal static void SwapCopyIn(string path, string aside)
         {
-            DeleteName(aside);
-            File.Copy(path, aside, false);
-            File.SetAttributes(aside, File.GetAttributes(aside) & ~FileAttributes.ReadOnly);
-            FlushToDisk(aside);
+            StageCopy(path, aside);
             SwapNameIn(aside, path, false);
+        }
+
+        static void StageCopy(string from, string aside)
+        {
+            DeleteName(aside);
+            try
+            {
+                File.Copy(from, aside, false);
+                File.SetAttributes(aside, File.GetAttributes(aside) & ~FileAttributes.ReadOnly);
+                FlushToDisk(aside);
+            }
+            catch
+            {
+                try { DeleteName(aside); }
+                catch (Exception ex) { Swallow.Note("OwnGame.StageCopy, clean up " + aside, ex); }
+                throw;
+            }
         }
 
         /// <summary>ReplaceName, and if it is refused, next goes, so nothing is left beside path.</summary>

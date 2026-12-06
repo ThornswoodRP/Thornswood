@@ -13,8 +13,11 @@ function fixture({ nativeLight, failMove, missingBase } = {}) {
   const updates = [];
   const actions = [];
   let open = false;
+  let generation = 0;
+  const lightId = 0xff000831;
   const base = { getFormID: () => 0x803, getType: () => 31 };
   const light = {
+    getFormID: () => lightId,
     getBaseObject: () => base,
     getPositionX: () => 10, getPositionY: () => 80, getPositionZ: () => 150,
     moveTo: (actor, x, y, z, rotation) => {
@@ -26,16 +29,23 @@ function fixture({ nativeLight, failMove, missingBase } = {}) {
     disableNoWait: (fade) => actions.push(['disable', fade]),
     delete: () => { actions.push(['delete']); return Promise.resolve(); },
   };
+  function nativeLightRef() {
+    const created = generation;
+    return Object.fromEntries(Object.entries(light).map(([name, method]) => [name, (...args) => {
+      assert.equal(generation, created, 'a cached native object cannot cross an update');
+      return method(...args);
+    }]));
+  }
   const player = {
     getPositionX: () => 10, getPositionY: () => 20, getPositionZ: () => 30,
     getHeight: () => 120, getAngleZ: () => 0,
     getParentCell: () => ({
       getNumRefs: (type) => { assert.equal(type, base.getType()); return nativeLight ? 1 : 0; },
-      getNthRef: (index, type) => { assert.deepEqual([index, type], [0, base.getType()]); return light; },
+      getNthRef: (index, type) => { assert.deepEqual([index, type], [0, base.getType()]); return nativeLightRef(); },
     }),
     placeAtMe: (form, count, persists, disabled) => {
       actions.push(['place', form, count, persists, disabled]);
-      return light;
+      return nativeLightRef();
     },
   };
   const sp = {
@@ -43,11 +53,13 @@ function fixture({ nativeLight, failMove, missingBase } = {}) {
     once: (name, handler) => { assert.equal(name, 'update'); updates.push(handler); },
     Game: {
       getPlayer: () => player,
+      getFormEx: (id) => { assert.equal(id, lightId); return nativeLightRef(); },
       getFormFromFile: (id, plugin) => {
         assert.deepEqual([id, plugin], [0x803, 'RaceMenu.esp']);
         return missingBase ? null : base;
       },
     },
+    ObjectReference: { from: (form) => form },
   };
   new Function('sp', 'guard', 'raceMenuOpen', 'log', source.slice(first, last))(
     sp, (name, handler) => handler, () => open, (reason) => actions.push(['log', reason]),
@@ -55,10 +67,13 @@ function fixture({ nativeLight, failMove, missingBase } = {}) {
   return {
     actions,
     open: () => { open = true; },
-    event: (eventName, numArg, strArg = '', sender = null) => handlers.modEvent({ eventName, strArg, numArg, sender }),
-    close: () => { open = false; handlers.menuClose({ name: 'RaceSex Menu' }); },
+    event: (eventName, numArg, strArg = '', sender = null) => {
+      generation++;
+      handlers.modEvent({ eventName, strArg, numArg, sender });
+    },
+    close: () => { generation++; open = false; handlers.menuClose({ name: 'RaceSex Menu' }); },
     load: () => { open = false; handlers.preLoadGame(); },
-    update: () => updates.splice(0).forEach(handler => handler()),
+    update: () => { generation++; updates.splice(0).forEach(handler => handler()); },
     base,
   };
 }
