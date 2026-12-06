@@ -581,6 +581,23 @@
     }
     html += '</div>';
 
+    /*
+      A cart its driver left on the road, standing where they left it (#4677):
+      anybody this close may raid it until the driver comes back. Only shown
+      when there is one.
+    */
+    if (Array.isArray(data.leftCarts) && data.leftCarts.length) {
+      html += '<div><h3>Carts left on the road</h3>';
+      for (var li2 = 0; li2 < data.leftCarts.length; li2++) {
+        var lc = data.leftCarts[li2];
+        if (!lc || typeof lc.id !== 'string' || !/^[0-9a-f]{1,8}$/.test(lc.id)) { continue; }
+        html += '<div class="row"><span class="nm">' + esc(lc.name || 'somebody') + '\'s cart' +
+                (lc.to ? ', bound for ' + esc(lc.to) : '') + '</span>' +
+                '<span class="tools"><button data-do="raid" data-who="' + esc(lc.id) + '">Raid cart</button></span></div>';
+      }
+      html += '</div>';
+    }
+
     html += '<div><h3>Muted and hidden</h3>';
     if (!data.hidden || !data.hidden.length) {
       html += '<div class="none">Nobody. Mute stops their voice, Text their lines in the chat, ' +

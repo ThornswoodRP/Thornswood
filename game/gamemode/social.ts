@@ -1387,6 +1387,10 @@
       party: party,
       partyIntent: partyIntent(p),
       near: near,
+      // Carts left on the road near you, whose driver is not in the world (#4677): Raid cart on each.
+      leftCarts: (function () {
+        try { return (cartsNear && cartsNear.leftNear) ? cartsNear.leftNear(actorId) : []; } catch (eLeft) { return []; }
+      })(),
       hidden: hidden,
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
@@ -1502,6 +1506,14 @@
     }
     for (var i = 0; i < all.length; i++) {
       try { push(all[i]); } catch (e) { }
+    }
+    // A cart's driver back in the world is told what was taken from it while
+    // they were away (#4677). The carts block answers '' once told.
+    var cartsBack = g.__thornswoodTradeCarts;
+    if (cartsBack && cartsBack.back) {
+      for (var cb = 0; cb < all.length; cb++) {
+        try { cartsBack.back(all[cb], profileOf(all[cb])); } catch (eBack) { slog('cart driver back:', eBack); }
+      }
     }
     // Offers that nobody answered.
     var now = Date.now();
