@@ -280,5 +280,61 @@ class TheWriter(unittest.TestCase):
         self.assertLessEqual(len(text) + 1, CONTENT.DESCRIPTION_MOST)
 
 
+def population():
+    sys.path.insert(0, str(ROOT/'scripts/dev'))
+    spec = importlib.util.spec_from_file_location('tier_population', ROOT/'scripts/dev/Build-NpcPopulation.py')
+    module = importlib.util.module_from_spec(spec)
+    sys.modules['tier_population'] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+class TheCatalogue(unittest.TestCase):
+    """The NPC catalogue gives each room the table's tier and each copy a cap of its own."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.pop = population()
+
+    def test_every_room_has_the_tier_it_is_offered_at(self):
+        rooms, copies = self.pop.dungeon_tier_rooms()
+        real = DC.load()
+        for place in real['places']:
+            for c in place['cells']:
+                self.assertEqual(rooms[c.lower()], place['tiers'][0])
+            for tier, copy in (place.get('copies') or {}).items():
+                for original, c in copy['cells'].items():
+                    self.assertEqual(rooms[c.lower()], int(tier))
+                    self.assertIn((original.lower(), c.lower()), copies)
+        self.assertEqual(rooms['15268:skyrim.esm'], 1)             # Haemar's Shame
+        self.assertEqual(rooms['83559:skyrim.esm'], 5)             # Labyrinthian
+        self.assertIn(5, self.pop.TIERS)
+
+    def test_each_copy_has_an_encounter_cap_of_its_own(self):
+        rows = []
+        for tier, cell in ((1, '15268:Skyrim.esm'), (2, '218000:Thornswood-Content.esp')):
+            for i in range(self.pop.TIERS[tier]['cap']):
+                rows.append({'ref': '%x:%s' % (0x100 + i, cell.split(':')[1]) if tier == 1 else '%x:%s' % (0x218100 + i, 'Thornswood-Content.esp'),
+                             'keep': True, 'habitat': 'cave', 'role': 'enemy', 'species': 'vampire',
+                             'location': '1918f:Skyrim.esm', 'cell': cell, 'tier': tier, 'dungeonTier': tier})
+        self.pop.assign_caps(rows)
+        self.assertTrue(all(r['keep'] for r in rows), 'a copy takes no share of its original\'s cap')
+        self.assertEqual(len({r['populationBucket'] for r in rows}), 2)
+
+    def test_an_authored_habitat_holds_in_the_copies(self):
+        class Context(object):
+            cells = {'1382e:Skyrim.esm': {}, '200000:Thornswood-Content.esp': {}, '15268:Skyrim.esm': {},
+                     '218000:Thornswood-Content.esp': {}}
+            habitat_annotations = {
+                '1382e:Skyrim.esm': {'form': '1382e:Skyrim.esm', 'habitat': 'dungeon', 'location': '1382e:Skyrim.esm'},
+                '15268:Skyrim.esm': {'form': '15268:Skyrim.esm', 'habitat': 'cave', 'location': '1918f:Skyrim.esm'}}
+        self.pop.copy_habitat_annotations(Context, [('1382e:skyrim.esm', '200000:thornswood-content.esp'),
+                                                    ('15268:skyrim.esm', '218000:thornswood-content.esp')])
+        mine = Context.habitat_annotations['200000:Thornswood-Content.esp']
+        self.assertEqual((mine['habitat'], mine['location']), ('dungeon', '200000:Thornswood-Content.esp'))
+        cave = Context.habitat_annotations['218000:Thornswood-Content.esp']
+        self.assertEqual((cave['habitat'], cave['location']), ('cave', '1918f:Skyrim.esm'))
+
+
 if __name__ == '__main__':
     unittest.main()
