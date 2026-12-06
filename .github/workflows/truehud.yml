@@ -98,7 +98,9 @@ jobs:
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force $env:CompiledPluginsPath | Out-Null
           Set-Location $env:TRUEHUD_SRC
-          cmake --preset vs2022-windows
+          # COPY_OUTPUT off: its copy into a game folder is for Ersh's own
+          # machine; the file is taken from the build folder below.
+          cmake --preset vs2022-windows -DCOPY_OUTPUT=OFF
           if ($LASTEXITCODE) { throw 'cmake could not configure TrueHUD.' }
           cmake --build build --config Release
           if ($LASTEXITCODE) { throw 'TrueHUD did not build.' }
