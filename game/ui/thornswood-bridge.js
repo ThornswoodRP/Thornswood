@@ -404,7 +404,7 @@
   var back = false;
 
   function chatList() {
-    try { return document.querySelector('#chat .chat-list'); } catch (e) { return null; }
+    return document.querySelector('#chat .chat-list');
   }
 
   function lastTop(list) {
@@ -413,11 +413,9 @@
 
   function markBack(on) {
     back = !!on;
-    try { window.needToScroll = !back; } catch (e) { }
-    try {
-      if (back) document.documentElement.classList.add(BACK_CLASS);
-      else document.documentElement.classList.remove(BACK_CLASS);
-    } catch (e) { }
+    window.needToScroll = !back;
+    if (back) document.documentElement.classList.add(BACK_CLASS);
+    else document.documentElement.classList.remove(BACK_CLASS);
   }
 
   // One line's height, read off the list: the gap between two lines' tops.
@@ -439,7 +437,7 @@
 
   function toNewest() {
     markBack(false);
-    try { if (window.scrollToLastMessage) window.scrollToLastMessage(); } catch (e) { }
+    if (window.scrollToLastMessage) window.scrollToLastMessage();
   }
 
   // How far up the list moves when the oldest `count` lines are taken out:
