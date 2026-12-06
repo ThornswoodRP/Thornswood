@@ -139,8 +139,12 @@
     return out;
   }
 
+  // How many writes each actor's record has had on this load, so two writes
+  // inside one millisecond still mark it as changed (journalMark).
+  var wrote = {};
   function write(actorId, s) {
     s.at = Date.now();
+    wrote[actorId] = (wrote[actorId] || 0) + 1;
     try { mp.set(actorId, SOCIAL_PROPERTY, s); if (tickMemo) { tickMemo['s' + actorId] = s; } return true; }
     catch (e) { return false; }
   }
@@ -1093,6 +1097,10 @@
     return null;
   }
 
+  // Each save answer's mark, later than any before it (journalMark).
+  var lastSaveSeq = 0;
+  function saveSeqNow() { lastSaveSeq = Math.max(Date.now(), lastSaveSeq + 1); return lastSaveSeq; }
+
   // Kept through a gamemode reload, never persisted. One result per online
   // actor, fenced to the owner/runtime so recycled form ids expose no prose.
   var journalSaves = g.__thornswoodJournalSaveState || (g.__thornswoodJournalSaveState = {});
@@ -1167,6 +1175,7 @@
       if (status === 'uncertain') resultState.uncertain = true;
       else if (status === 'saved') { resultState.uncertain = false; resultState.confirmedDigest = digest; }
       resultState.result = {journalId:journalId,pageId:page.id,title:page.title,text:body,status:status};
+      resultState.seq = saveSeqNow();
     }
     if (!ok || status === 'uncertain') return status === 'uncertain'
       ? 'The page save could not be confirmed. Keep the unsaved draft and check it before trying again.'
@@ -1277,6 +1286,72 @@
     return out;
   }
 
+  /*
+    THE JOURNALS GO ON A PROPERTY OF THEIR OWN, SENT WHEN THEY CHANGE (#4485).
+
+    Every 1.5 seconds the tick builds each online person's P and J panel and
+    turns it into text to see whether it changed. That panel used to carry the
+    whole text of every journal they own and of every page shared with them,
+    so each pass made text of all of it, for everybody. Measured on 6 Dec
+    with the tick cost harness's stand-in, twenty people online and the first
+    journal of each shared with all the others: 3 ms a pass with no journals,
+    20 ms with three journals of ten 1,500 character pages each, and 405 ms
+    (27% of one core, all of it on the server's one thread) with full ones,
+    twelve journals of sixty 4,000 character pages.
+
+    So the panel carries no journal, and the journals are here: what this
+    person owns, what is shared with them and the answer to their last save,
+    written only when journalMark moves or the panel is opened (push with
+    force), never on a pass where nothing in them changed. The mark is small
+    and is made without a word of any page: their own state's at and how
+    many writes it has had (write moves both), the answer's seq, and for each
+    person online who shares something with them, that person, their name and
+    the same two of theirs.
+  */
+  var JOURNAL_PROPERTY = SOCIAL_PROPERTY + 'Journals';
+
+  /** The profiles this person shares a journal or a page with, once a pass. */
+  function sharesOf(actorId) {
+    return memo('h' + actorId, function () {
+      var out = {};
+      var s = read(actorId);
+      if (!s) { return out; }
+      for (var j = 0; j < s.journals.length; j++) {
+        var book = s.journals[j];
+        for (var pid in (book.shared || {})) { if (book.shared[pid]) { out[pid] = true; } }
+        for (var p = 0; p < book.pages.length; p++) {
+          var page = book.pages[p];
+          for (var pp in (page.shared || {})) { if (page.shared[pp]) { out[pp] = true; } }
+        }
+      }
+      return out;
+    });
+  }
+
+  function journalMark(actorId) {
+    var s = stateOf(actorId);
+    var mine = profileOf(actorId);
+    var save = journalSaveState(actorId, false);
+    var parts = [s.at + ':' + (wrote[actorId] || 0), save && save.result ? save.seq : 0];
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      if (all[i] === actorId || !sharesOf(all[i])[mine]) { continue; }
+      var theirs = read(all[i]);
+      parts.push(all[i] + ':' + (theirs ? theirs.at : 0) + ':' + (wrote[all[i]] || 0) + ':' + nameOfPerson(all[i]));
+    }
+    return parts.join('|');
+  }
+
+  function journalView(actorId) {
+    var s = stateOf(actorId);
+    var save = journalSaveState(actorId, false);
+    return {
+      journals: s.journals,
+      shared: sharedWithMe(actorId),
+      journalSave: save ? save.result : null
+    };
+  }
+
   // -------------------------------------------------------- the panel view --
 
   function view(actorId) {
@@ -1382,7 +1457,6 @@
     var offerNow = standingOffer(mine);
     return {
       me: mine,
-      journalSave: (function () { var save = journalSaveState(actorId, false); return save ? save.result : null; })(),
       friends: friends,
       party: party,
       partyIntent: partyIntent(p),
@@ -1400,8 +1474,6 @@
           return (HDv && HDv.carried) ? HDv.carried(actorId) : [];
         } catch (eDyes) { return []; }
       })(),
-      journals: s.journals,
-      shared: sharedWithMe(actorId),
       muted: s.muted,
       group: (function () {
         try {
@@ -1464,21 +1536,61 @@
     ].join('\n');
   }
 
+  /*
+    The journals' script: the same shape as the panel's, and the page takes
+    them beside the panel (setJournals in thornswood-journal.js).
+  */
+  function journalScript() {
+    return [
+      // No catch: a failure here is the client's to log, never dropped.
+      '(function(){',
+      '  var v = ctx.value;',
+      '  if (!v || typeof v !== "object") { return; }',
+      '  var st = ctx.state;',
+      '  if (st) {',
+      '    if ("thornswoodJournalsAt" in st && st.thornswoodJournalsAt === v.at) { return; }',
+      '    st.thornswoodJournalsAt = v.at;',
+      '  }',
+      '  var body = JSON.stringify(v);',
+      '  ctx.sp.browser.executeJavaScript("window.thornswoodJournalView=" + body + ";" +',
+      '    "if(window.thornswoodJournal&&window.thornswoodJournal.setJournals){" +',
+      '    "window.thornswoodJournal.setJournals(window.thornswoodJournalView);}");',
+      '})();'
+    ].join('\n');
+  }
+
   var panelWas = {};
   var panelAt = {};
+  var journalsWas = {};
+  var journalsAt = {};
 
   /** Push changes, or resend after a panel opens or mounts (#1275). */
   function push(actorId, force) {
     var v;
     try { v = view(actorId); } catch (e) { return; }
     var sig = JSON.stringify(v);
-    if (!force && panelWas[actorId] === sig) { return; }
-    v.at = Math.max(Date.now(), (panelAt[actorId] || 0) + 1);
+    if (force || panelWas[actorId] !== sig) {
+      v.at = Math.max(Date.now(), (panelAt[actorId] || 0) + 1);
+      try {
+        mp.set(actorId, SOCIAL_PROPERTY + 'View', v);
+        panelWas[actorId] = sig;
+        panelAt[actorId] = v.at;
+      } catch (e) { }
+    }
+    var mark;
+    try { mark = journalMark(actorId); } catch (e) { return; }
+    if (!force && journalsWas[actorId] === mark) { return; }
+    var j;
+    try { j = journalView(actorId); } catch (e) { return; }
+    j.at = Math.max(Date.now(), (journalsAt[actorId] || 0) + 1);
     try {
-      mp.set(actorId, SOCIAL_PROPERTY + 'View', v);
-      panelWas[actorId] = sig;
-      panelAt[actorId] = v.at;
-    } catch (e) { }
+      mp.set(actorId, JOURNAL_PROPERTY, j);
+      journalsWas[actorId] = mark;
+      journalsAt[actorId] = j.at;
+    } catch (e) {
+      // Not written, so journalsWas keeps the old mark and the next pass
+      // writes it: the mark moving is what sends the journals, not this try.
+    }
   }
 
   // ------------------------------------------------------------ the tick --
@@ -1548,6 +1660,13 @@
     });
   } catch (e) { }
 
+  try {
+    mp.makeProperty(JOURNAL_PROPERTY, {
+      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      updateOwner: journalScript(), updateNeighbor: ''
+    });
+  } catch (e) { /* already made by a previous load */ }
+
   /*
     Every name a stranger's game is told is Stranger, from before anybody
     joins (#7476). The engine holds it across a reload of this file.
@@ -1581,7 +1700,7 @@
     partyNear: partyNear, together: together, workBonus: workBonus, parties: parties, inParty: inParty,
     newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
     share: share, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
-    view: view, push: push, tick: tick, nearTick: nearTick,
+    view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
     partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY
   };
 
