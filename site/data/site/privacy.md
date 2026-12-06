@@ -58,7 +58,7 @@ was let in, so staff can see why somebody could not get in.
 
 **Your character.** Name, appearance, what you carry, where you are standing
 and the door you came in by, what you have built and claimed, and the ranks
-you have earned. With it the server keeps how the character lives: its
+you have earned. The server also keeps how the character lives: its
 needs, wounds and illnesses, whether it is in cuffs, what it has learned, the
 work and quests it has taken, the traps it tends, the last door and bench it
 used, and marks that say a step was already done. The panels the game shows
@@ -80,9 +80,9 @@ too, so a restart keeps them:
 A journal or a page you share is read only by the friends you shared it
 with, and only while you are both in the world. It is read from your
 character each time and never added to their journals, and taking somebody
-off your friends list ends every share with them. The last copy the server
-sent their game stays on their character on the server until they are next
-in the world. Your profile number and name are also on the friends and mute
+off your friends list ends every share with them. The last copy their game
+was sent stays on their character, on the server, until they are next in
+the world. Your profile number and name are also on the friends and mute
 lists of the people who added or muted you, on their characters.
 
 **Your list of characters and your settings.** Which characters are yours,
@@ -440,7 +440,7 @@ characters and your settings, your answer to the rules, the applications and cal
 help you sent through the site, your gallery pictures and your join number.
 Your name on other people's friends and mute lists, and the last copy of a
 page you shared that their game was sent, are on their characters, and a
-request does not take them off yet.
+deletion request does not remove them.
 A ticket in the Discord, and the bot's lines about it in the staff ticket
 log, are not deleted by a request: each stays until its 365 days above are
 up, because it is the record of what you were told. What cannot be undone is something you said that somebody
