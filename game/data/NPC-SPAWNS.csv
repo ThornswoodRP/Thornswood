@@ -219,9 +219,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 105a3f:Skyrim.esm,Snow Fox,ec96a:Skyrim.esm,Falkreath,POIPineForest23,9826:Skyrim.esm,wilderness,animal,fox,,6,20,1536,9826:Skyrim.esm,3c:Skyrim.esm,33438.44140625,-80221.390625,12117.8369140625
 105a40:Skyrim.esm,Fox,ec968:Skyrim.esm,Falkreath,open ground in Tamriel,9807:Skyrim.esm,wilderness,animal,fox,,6,20,1536,9807:Skyrim.esm,3c:Skyrim.esm,33759.51953125,-74393.53125,11638.9833984375
 105a41:Skyrim.esm,Snow Fox,ec96a:Skyrim.esm,Falkreath,North Skybound Watch,4b679:Skyrim.esm,dungeon,animal,fox,1,8,30,1536,97aa:Skyrim.esm,3c:Skyrim.esm,36083.55859375,-64091.859375,12777.4814453125
-105f2:Dawnguard.esm,Falmer,76249:Skyrim.esm,no hold,open ground in DLC1DarkfallPassageWorld,5aca:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,5aca:Dawnguard.esm,4bea:Dawnguard.esm,-159038.671875,69921.6484375,-1750.1485595703125
-105f5:Dawnguard.esm,Falmer,bdfae:Skyrim.esm,no hold,open ground in DLC1DarkfallPassageWorld,5aca:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,5aca:Dawnguard.esm,4bea:Dawnguard.esm,-159002.75,70086.6640625,-1774.79443359375
-105fb:Dawnguard.esm,Falmer,bdfae:Skyrim.esm,no hold,open ground in DLC1DarkfallPassageWorld,5aaa:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,5aaa:Dawnguard.esm,4bea:Dawnguard.esm,-157924.390625,69607.6796875,-1558.419189453125
 1060d1:Skyrim.esm,Slaughterfish,23ab8:Skyrim.esm,Falkreath,open ground in Tamriel,9b79:Skyrim.esm,wilderness,animal,slaughterfish,,6,20,1536,9b79:Skyrim.esm,3c:Skyrim.esm,-32979.8359375,-54797.60546875,533.2904052734375
 1060d2:Skyrim.esm,Slaughterfish,23ab8:Skyrim.esm,Falkreath,open ground in Tamriel,9b79:Skyrim.esm,wilderness,animal,slaughterfish,,6,20,1536,9b79:Skyrim.esm,3c:Skyrim.esm,-33108.65625,-54932.703125,533.2904052734375
 1060d3:Skyrim.esm,Slaughterfish,23ab8:Skyrim.esm,Falkreath,open ground in Tamriel,9b79:Skyrim.esm,wilderness,animal,slaughterfish,,6,20,1536,9b79:Skyrim.esm,3c:Skyrim.esm,-33172.88671875,-54707.87890625,449.4804992675781
@@ -790,10 +787,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 107de1:Skyrim.esm,Skeleton,9362b:Skyrim.esm,Winterhold,Ironbind Barrow,350bc:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,35604:Skyrim.esm,,4040.3759765625,5346.79150390625,-1313.962158203125
 107e0f:Skyrim.esm,Ice Wraith,84095:Skyrim.esm,Winterhold,POISnowy24,8fde:Skyrim.esm,wilderness,enemy,icewraith,,4,45,1536,8fde:Skyrim.esm,3c:Skyrim.esm,85428.0,64903.40234375,6548.67529296875
 107e11:Skyrim.esm,Ice Wraith,84095:Skyrim.esm,Winterhold,POISnowy24,8fde:Skyrim.esm,wilderness,enemy,icewraith,,4,45,1536,8fde:Skyrim.esm,3c:Skyrim.esm,84181.1015625,65046.5234375,6423.583984375
-10807:Dawnguard.esm,Ice Wraith,84095:Skyrim.esm,no hold,FalmerTempleExterior01,cdb:Dawnguard.esm,wilderness,enemy,icewraith,,4,45,1536,cdb:Dawnguard.esm,bb5:Dawnguard.esm,-8791.802734375,-8375.6337890625,3245.77392578125
-10809:Dawnguard.esm,Ice Wraith,84095:Skyrim.esm,no hold,open ground in DLC01FalmerValley,cd9:Dawnguard.esm,wilderness,enemy,icewraith,,4,45,1536,cd9:Dawnguard.esm,bb5:Dawnguard.esm,-9689.1455078125,-234.43421936035156,3013.767578125
-1080c:Dawnguard.esm,Ice Wraith,84095:Skyrim.esm,no hold,open ground in DLC01FalmerValley,cd7:Dawnguard.esm,wilderness,enemy,icewraith,,4,45,1536,cd7:Dawnguard.esm,bb5:Dawnguard.esm,-9693.6533203125,4573.5263671875,3007.6435546875
-1080f:Dawnguard.esm,Ice Wraith,84095:Skyrim.esm,no hold,open ground in DLC01FalmerValley,cd7:Dawnguard.esm,wilderness,enemy,icewraith,,4,45,1536,cd7:Dawnguard.esm,bb5:Dawnguard.esm,-8452.3720703125,4961.51025390625,3127.736328125
 1082fd:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Hjaalmarch,POITundra25,92fd:Skyrim.esm,wilderness,animal,mudcrab,,6,20,1536,92fd:Skyrim.esm,3c:Skyrim.esm,-59320.57421875,88934.859375,-13918.28515625
 1082fe:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Hjaalmarch,open ground in Tamriel,9360:Skyrim.esm,wilderness,animal,mudcrab,,6,20,1536,9360:Skyrim.esm,3c:Skyrim.esm,-61362.84375,74874.921875,-13982.72265625
 1082ff:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Hjaalmarch,open ground in Tamriel,9360:Skyrim.esm,wilderness,animal,mudcrab,,6,20,1536,9360:Skyrim.esm,3c:Skyrim.esm,-58828.4765625,76144.484375,-13988.189453125
@@ -995,7 +988,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 1092f4:Skyrim.esm,Novice Necromancer,1092f5:Skyrim.esm,the Rift,POIFallForest24,97f9:Skyrim.esm,wilderness,enemy,breton,,4,45,1536,97f9:Skyrim.esm,3c:Skyrim.esm,90909.234375,-74026.0390625,13593.02734375
 10962a:Skyrim.esm,Chicken,a91a0:Skyrim.esm,Whiterun,Riverwood,13163:Skyrim.esm,city,animal,chicken,,6,20,512,9731:Skyrim.esm,3c:Skyrim.esm,23095.109375,-46694.98046875,-24.0
 10a769:Skyrim.esm,Vampire Fledgling,2f9e1:Skyrim.esm,Falkreath,Haemar's Shame,1918f:Skyrim.esm,cave,enemy,bretonracevampire,1,8,30,1536,15268:Skyrim.esm,,2012.5362548828125,-3503.86767578125,-2145.838134765625
-10a96:Dawnguard.esm,Falmer,1e7b3:Skyrim.esm,no hold,DLC1FalmerValleyPOI04,c8d:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,c8d:Dawnguard.esm,bb5:Dawnguard.esm,18214.2109375,14723.390625,1065.001220703125
 10aa66:Skyrim.esm,Bandit,f62d8:Skyrim.esm,Eastmarch,POIVolcanicTundra03,9687:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,9687:Skyrim.esm,3c:Skyrim.esm,83447.046875,-26917.580078125,-6434.81787109375
 10b18b:Skyrim.esm,Skeleton,10b18a:Skyrim.esm,Whiterun,POITundra11b,9a2d:Skyrim.esm,wilderness,enemy,skeleton,,4,45,1536,9a2d:Skyrim.esm,3c:Skyrim.esm,-26825.5390625,-14994.4501953125,-5832.69970703125
 10beed:Skyrim.esm,Frostbite Spider,4b473:Skyrim.esm,the Reach,Dead Crone Rock,19160:Skyrim.esm,dungeon,animal,spider,1,8,30,1536,762a:Skyrim.esm,3c:Skyrim.esm,-179466.125,-15214.138671875,5483.1630859375
@@ -1024,7 +1016,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 10eb18:Skyrim.esm,Forsworn Shaman,317d5:Skyrim.esm,the Reach,POIReach34,67980:Skyrim.esm,wilderness,enemy,breton,,4,45,1536,9a64:Skyrim.esm,3c:Skyrim.esm,-115844.359375,-18774.35546875,-1687.455078125
 10eb1c:Skyrim.esm,Forsworn,317d8:Skyrim.esm,the Reach,POIReach34,67980:Skyrim.esm,wilderness,enemy,breton,,4,45,1536,9a64:Skyrim.esm,3c:Skyrim.esm,-115908.8671875,-18993.916015625,-1648.564697265625
 10ebc9:Skyrim.esm,Dwarven Centurion,9b94b:Skyrim.esm,no hold,BlackreachOverpass,237df:Skyrim.esm,wilderness,enemy,dwarvencenturion,,4,45,1536,237df:Skyrim.esm,1ee62:Skyrim.esm,-1875.894287109375,13107.333984375,603.5699462890625
-10ee4e:Skyrim.esm,Dwarven Spider Worker,10ee4d:Skyrim.esm,Falkreath,Warehouses,e9da7:Skyrim.esm,interior,animal,spider,,,20,1536,7e00f:Skyrim.esm,,285.7576904296875,2775.14404296875,5568.0
 10f138:Skyrim.esm,Horse,68d5b:Skyrim.esm,the Rift,open ground in Tamriel,bd4c:Skyrim.esm,wilderness,animal,horse,,6,20,1536,bd4c:Skyrim.esm,3c:Skyrim.esm,207574.21875,-111233.28125,7416.2578125
 10f41c:Skyrim.esm,Dwarven Spider Worker,a218f:Skyrim.esm,Winterhold,Alftand,18ee1:Skyrim.esm,dungeon,animal,spider,2,12,45,1536,56c1b:Skyrim.esm,,6181.0341796875,-7391.9873046875,-2593.904541015625
 10f490:Skyrim.esm,Dwarven Spider Worker,a218f:Skyrim.esm,the Pale,Raldbthar,90576:Skyrim.esm,dungeon,animal,spider,2,12,45,1536,15257:Skyrim.esm,,4267.30712890625,-9144.48046875,160.00039672851562
@@ -1038,30 +1029,10 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 112f9:Dawnguard.esm,Frostbite Spider,5d007:Skyrim.esm,the Reach,Darkfall Cave,4346:Dawnguard.esm,cave,animal,spider,2,12,45,1536,4346:Dawnguard.esm,,-2925.27587890625,-8699.6259765625,-2974.752197265625
 112fb:Dawnguard.esm,Frostbite Spider,5d007:Skyrim.esm,the Reach,Darkfall Cave,4346:Dawnguard.esm,cave,animal,spider,2,12,45,1536,4346:Dawnguard.esm,,-3217.52099609375,-8697.603515625,-2751.09375
 112fd:Dawnguard.esm,Frostbite Spider,5d007:Skyrim.esm,the Reach,Darkfall Cave,4346:Dawnguard.esm,cave,animal,spider,2,12,45,1536,4346:Dawnguard.esm,,-3223.423583984375,-8788.6220703125,-2769.1787109375
-11333:Dawnguard.esm,Vale Deer,2c02:Dawnguard.esm,no hold,open ground in DLC1DarkfallPassageWorld,5ac9:Dawnguard.esm,wilderness,animal,deer,,6,20,1536,5ac9:Dawnguard.esm,4bea:Dawnguard.esm,-157895.484375,77344.6796875,-2435.85009765625
-11334:Dawnguard.esm,Vale Deer,2c02:Dawnguard.esm,no hold,open ground in DLC1DarkfallPassageWorld,5ac9:Dawnguard.esm,wilderness,animal,deer,,6,20,1536,5ac9:Dawnguard.esm,4bea:Dawnguard.esm,-157827.3125,77480.0546875,-2447.888427734375
-11335:Dawnguard.esm,Vale Deer,2c02:Dawnguard.esm,no hold,open ground in DLC1DarkfallPassageWorld,5ac9:Dawnguard.esm,wilderness,animal,deer,,6,20,1536,5ac9:Dawnguard.esm,4bea:Dawnguard.esm,-158246.90625,77179.765625,-2445.1796875
-11339:Dawnguard.esm,Vale Sabre Cat,1063c:Dawnguard.esm,no hold,DLC1DarkfallPassageEndStart,5ac8:Dawnguard.esm,wilderness,animal,sabre-cat,,2,60,1536,5ac8:Dawnguard.esm,4bea:Dawnguard.esm,-155412.46875,73835.4609375,-1513.281005859375
-1135d:Dawnguard.esm,Vale Sabre Cat,1063c:Dawnguard.esm,no hold,open ground in DLC1DarkfallPassageWorld,5ac9:Dawnguard.esm,wilderness,animal,sabre-cat,,2,60,1536,5ac9:Dawnguard.esm,4bea:Dawnguard.esm,-158923.890625,74156.5859375,-1392.697998046875
 114db:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,Whiterun,WhiterunPLainsDistrict03,1a26f:Skyrim.esm,city,animal,chicken,,6,20,512,1a27a:Skyrim.esm,1a26f:Skyrim.esm,22312.994140625,-4498.7060546875,-2915.596923828125
 114dc:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,Whiterun,WhiterunPLainsDistrict03,1a26f:Skyrim.esm,city,animal,chicken,,6,20,512,1a27a:Skyrim.esm,1a26f:Skyrim.esm,22131.1875,-4535.5810546875,-2906.118408203125
 1150a:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,Whiterun,WhiterunPLainsDistrict03,1a26f:Skyrim.esm,city,animal,chicken,,6,20,512,1a27a:Skyrim.esm,1a26f:Skyrim.esm,23545.265625,-5422.423828125,-2987.84375
 1150b:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,Whiterun,WhiterunPLainsDistrict03,1a26f:Skyrim.esm,city,animal,chicken,,6,20,512,1a27a:Skyrim.esm,1a26f:Skyrim.esm,23207.091796875,-5370.38525390625,-2979.33544921875
-11969:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28be:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28be:Dawnguard.esm,1408:Dawnguard.esm,11694.01171875,-3113.30224609375,941.14013671875
-1196a:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2d42:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2d42:Dawnguard.esm,1408:Dawnguard.esm,11340.94921875,-4972.55419921875,941.139892578125
-1196b:Dawnguard.esm,Mistman,71af:Dawnguard.esm,no hold,SoulCairnTest2,2ca3:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2ca3:Dawnguard.esm,1408:Dawnguard.esm,12713.25390625,-1046.29443359375,218.68597412109375
-1196d:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2c94:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2c94:Dawnguard.esm,1408:Dawnguard.esm,17577.59765625,6978.78955078125,177.2255859375
-11971:Dawnguard.esm,Wrathman,71ad:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2c84:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2c84:Dawnguard.esm,1408:Dawnguard.esm,21551.7421875,16156.7587890625,151.8402099609375
-11974:Dawnguard.esm,Mistman,bf5c:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2c89:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2c89:Dawnguard.esm,1408:Dawnguard.esm,22412.56640625,-4381.67724609375,133.2832794189453
-11975:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2c89:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2c89:Dawnguard.esm,1408:Dawnguard.esm,24489.650390625,-6216.51318359375,201.41607666015625
-11976:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2c89:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2c89:Dawnguard.esm,1408:Dawnguard.esm,21907.361328125,-6295.2841796875,67.6509017944336
-11978:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,SoulCairnTest,28c3:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28c3:Dawnguard.esm,1408:Dawnguard.esm,-3631.803466796875,11619.3212890625,-442.7655334472656
-11979:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,SoulCairnTest,28c3:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28c3:Dawnguard.esm,1408:Dawnguard.esm,-3866.803466796875,11534.3212890625,-442.7655334472656
-11983:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2ce8:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ce8:Dawnguard.esm,1408:Dawnguard.esm,-8275.6875,-223.03070068359375,617.268798828125
-11984:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,SoulCairnPOI06,2b1e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2b1e:Dawnguard.esm,1408:Dawnguard.esm,-7243.12060546875,2068.546875,102.71533203125
-11987:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,SoulCairnPOIRJ09,2c97:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2c97:Dawnguard.esm,1408:Dawnguard.esm,17846.828125,-5745.39013671875,-31.223388671875
-11989:Dawnguard.esm,Boneman,150ae:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2cf4:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf4:Dawnguard.esm,1408:Dawnguard.esm,-12827.5595703125,17112.44921875,303.2509765625
-1198a:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2cf5:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf5:Dawnguard.esm,1408:Dawnguard.esm,-12862.59765625,15476.998046875,227.912109375
 11d00:Dawnguard.esm,Skeleton,1830e:Dawnguard.esm,Haafingar,open ground in Tamriel,1961:Skyrim.esm,wilderness,enemy,skeletonarmor,,4,45,1536,1961:Skyrim.esm,3c:Skyrim.esm,-164928.359375,134493.078125,-14062.234375
 11d01:Dawnguard.esm,Skeleton,da06b:Skyrim.esm,Haafingar,open ground in Tamriel,1961:Skyrim.esm,wilderness,enemy,skeleton,,4,45,1536,1961:Skyrim.esm,3c:Skyrim.esm,-164857.796875,134838.859375,-14072.7744140625
 11d02:Dawnguard.esm,Skeleton,da07b:Skyrim.esm,Haafingar,open ground in Tamriel,1961:Skyrim.esm,wilderness,enemy,skeleton,,4,45,1536,1961:Skyrim.esm,3c:Skyrim.esm,-165046.546875,134209.78125,-14085.8349609375
@@ -1073,40 +1044,21 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 1200f:JKs Skyrim.esp,Goat,4359c:Skyrim.esm,Whiterun,Whiterun,18a56:Skyrim.esm,city,animal,goat,,6,20,512,1a276:Skyrim.esm,1a26f:Skyrim.esm,26430.54296875,-7058.435546875,-3225.6015625
 12628:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,Whiterun,WhiterunPlainsDistrict02,1a26f:Skyrim.esm,city,animal,chicken,,6,20,512,1a277:Skyrim.esm,1a26f:Skyrim.esm,25118.44140625,-10100.8427734375,-3343.649658203125
 12629:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,Whiterun,WhiterunPlainsDistrict02,1a26f:Skyrim.esm,city,animal,chicken,,6,20,512,1a277:Skyrim.esm,1a26f:Skyrim.esm,25173.681640625,-10016.8564453125,-3339.902099609375
-12a8e:Dawnguard.esm,Chaurus Hunter Fledgling,29a3:Dawnguard.esm,no hold,Forgotten Vale Cave,10a8b:Dawnguard.esm,cave,animal,chaurus,2,12,45,1536,10a8b:Dawnguard.esm,,-1261.5882568359375,2155.2314453125,-1124.728271484375
-12a91:Dawnguard.esm,Chaurus Hunter Fledgling,29a3:Dawnguard.esm,no hold,Forgotten Vale Cave,10a8b:Dawnguard.esm,cave,animal,chaurus,2,12,45,1536,10a8b:Dawnguard.esm,,-2025.001953125,2599.107666015625,-1156.7353515625
-12ae2:Dawnguard.esm,Chaurus,1fa28:Skyrim.esm,no hold,Forgotten Vale Cave,10a8b:Dawnguard.esm,cave,animal,chaurus,2,12,45,1536,10a8b:Dawnguard.esm,,-1112.3375244140625,-47.27812194824219,-1270.74365234375
-12ae3:Dawnguard.esm,Chaurus,a5600:Skyrim.esm,no hold,Forgotten Vale Cave,10a8b:Dawnguard.esm,cave,animal,chaurus,2,12,45,1536,10a8b:Dawnguard.esm,,-1090.8480224609375,-202.5703125,-1267.156494140625
-12b97:Dawnguard.esm,Falmer Skulker,3e082:Skyrim.esm,no hold,Sharpslope Cave,8995:Dawnguard.esm,cave,enemy,falmer,2,12,45,1536,8995:Dawnguard.esm,,1018.8177490234375,355.16094970703125,-591.4630126953125
-12b9b:Dawnguard.esm,Chaurus,1fa28:Skyrim.esm,no hold,Sharpslope Cave,8995:Dawnguard.esm,cave,animal,chaurus,2,12,45,1536,8995:Dawnguard.esm,,758.8370361328125,736.8546142578125,-857.0206298828125
-12b9c:Dawnguard.esm,Chaurus,1fa28:Skyrim.esm,no hold,Sharpslope Cave,8995:Dawnguard.esm,cave,animal,chaurus,2,12,45,1536,8995:Dawnguard.esm,,630.1921997070312,464.1746520996094,-866.0775146484375
-12b9d:Dawnguard.esm,Falmer,1e7b3:Skyrim.esm,no hold,Sharpslope Cave,8995:Dawnguard.esm,cave,enemy,falmer,2,12,45,1536,8995:Dawnguard.esm,,2565.63671875,-1178.822021484375,794.6493530273438
-12b9e:Dawnguard.esm,Falmer,1e7b4:Skyrim.esm,no hold,Sharpslope Cave,8995:Dawnguard.esm,cave,enemy,falmer,2,12,45,1536,8995:Dawnguard.esm,,2418.638671875,-846.6739501953125,733.814697265625
 12f179:WindhelmSSE.esp,Riekling,26ec8:Dragonborn.esm,Eastmarch,Dockside Warehouse,1767cf:WindhelmSSE.esp,dungeon,enemy,dlc2riekling,1,8,30,1536,90232:WindhelmSSE.esp,,2272.641357421875,-1260.0609130859375,56.0
 1320a:Dawnguard.esm,Bear,42265:Skyrim.esm,the Rift,Mossy Glen Cave,8e52:Dawnguard.esm,cave,animal,bear,2,12,45,1536,8e52:Dawnguard.esm,,318.1802062988281,-2156.612548828125,-290.0948486328125
 1320b:Dawnguard.esm,Bear,42265:Skyrim.esm,the Rift,Mossy Glen Cave,8e52:Dawnguard.esm,cave,animal,bear,2,12,45,1536,8e52:Dawnguard.esm,,196.3634033203125,-3304.393798828125,-283.70477294921875
 1320c:Dawnguard.esm,Bear,42265:Skyrim.esm,the Rift,Mossy Glen Cave,8e52:Dawnguard.esm,cave,animal,bear,2,12,45,1536,8e52:Dawnguard.esm,,-321.51373291015625,-3275.8876953125,-282.526123046875
 1320d:Dawnguard.esm,Bear,42265:Skyrim.esm,the Rift,Mossy Glen Cave,8e52:Dawnguard.esm,cave,animal,bear,2,12,45,1536,8e52:Dawnguard.esm,,-1494.7265625,-2323.859375,-287.98583984375
 1320f:Dawnguard.esm,Skeever,23ab7:Skyrim.esm,the Rift,Mossy Glen Cave,8e52:Dawnguard.esm,cave,animal,skeever,2,12,45,1536,8e52:Dawnguard.esm,,1050.52392578125,-581.2789916992188,-271.7867126464844
-13382:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,TempleStart,c1d:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,c1d:Dawnguard.esm,bb5:Dawnguard.esm,-24806.005859375,-17928.22265625,4451.84521484375
-13389:Dawnguard.esm,Falmer,f21dd:Skyrim.esm,no hold,TempleStart,c1d:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,c1d:Dawnguard.esm,bb5:Dawnguard.esm,-24689.67578125,-17496.525390625,4364.89404296875
-1338a:Dawnguard.esm,Falmer,1e7b4:Skyrim.esm,no hold,TempleStart,c1d:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,c1d:Dawnguard.esm,bb5:Dawnguard.esm,-26981.693359375,-17801.634765625,3931.7705078125
-1338c:Dawnguard.esm,Falmer,f21de:Skyrim.esm,no hold,TempleStart,c1d:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,c1d:Dawnguard.esm,bb5:Dawnguard.esm,-25858.236328125,-17045.7578125,4555.47216796875
 13706:Skyrim.esm,Chaurus,1fa28:Skyrim.esm,Falkreath,Lost Echo Cave,19266:Skyrim.esm,cave,animal,chaurus,1,8,30,1536,15253:Skyrim.esm,,-771.294677734375,347.2012939453125,-378.8238830566406
 13707:Skyrim.esm,Chaurus,1fa28:Skyrim.esm,Falkreath,Lost Echo Cave,19266:Skyrim.esm,cave,animal,chaurus,1,8,30,1536,15253:Skyrim.esm,,-1159.912109375,-9.755172729492188,-390.92218017578125
 13708:Skyrim.esm,Chaurus,1fa28:Skyrim.esm,Falkreath,Lost Echo Cave,19266:Skyrim.esm,cave,animal,chaurus,1,8,30,1536,15253:Skyrim.esm,,-943.7005615234375,-83.14935302734375,-376.26031494140625
 13735:Skyrim.esm,Falmer,1e7b4:Skyrim.esm,Falkreath,Lost Echo Cave,19266:Skyrim.esm,cave,enemy,falmer,1,8,30,1536,15253:Skyrim.esm,,519.51025390625,-3216.53662109375,-340.7623291015625
-13bd7:Dawnguard.esm,Falmer,2b5a:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,c1e:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,c1e:Dawnguard.esm,bb5:Dawnguard.esm,-26217.857421875,-23603.087890625,6660.7119140625
 13c008:Arena - Markarth Side.esp,Tailor,13c004:Arena - Markarth Side.esp,Hjaalmarch,Markarth Side,122a30:Arena - Markarth Side.esp,city,trader,nord,,,360,512,f9a47:Arena - Markarth Side.esp,,-56.0,0.0,0.0
 13cbf:Dawnguard.esm,Skeleton,17e95:Dawnguard.esm,Haafingar,Castle Volkihar,4c20:Dawnguard.esm,wilderness,enemy,skeletonarmor,,4,45,1536,18de:Skyrim.esm,3c:Skyrim.esm,-172967.1875,153853.578125,-13939.0791015625
 13cc0:Dawnguard.esm,Skeleton,17e92:Dawnguard.esm,Haafingar,Castle Volkihar,4c20:Dawnguard.esm,wilderness,enemy,skeletonarmor,,4,45,1536,18de:Skyrim.esm,3c:Skyrim.esm,-173260.234375,153695.84375,-13171.1005859375
 13cc1:Dawnguard.esm,Skeleton,17e96:Dawnguard.esm,Haafingar,Castle Volkihar,4c20:Dawnguard.esm,wilderness,enemy,skeletonarmor,,4,45,1536,18de:Skyrim.esm,3c:Skyrim.esm,-174640.59375,153705.578125,-13426.2431640625
 13cc2:Dawnguard.esm,Skeleton,cadb:Dawnguard.esm,Haafingar,Castle Volkihar,4c20:Dawnguard.esm,wilderness,enemy,skeletonarmor,,4,45,1536,18de:Skyrim.esm,3c:Skyrim.esm,-172936.453125,155170.5625,-13442.8134765625
-13e2f:Dawnguard.esm,Ice Wraith,84095:Skyrim.esm,no hold,DLC1FalmerValleyPOI06,d0e:Dawnguard.esm,wilderness,enemy,icewraith,,4,45,1536,d0e:Dawnguard.esm,bb5:Dawnguard.esm,2243.875244140625,-3507.732421875,133.0792694091797
-13e40:Dawnguard.esm,Giant Frostbite Spider,424f6:Skyrim.esm,no hold,DLC1FalmerValleyPOI07,d07:Dawnguard.esm,wilderness,enemy,giant,,4,45,1536,d07:Dawnguard.esm,bb5:Dawnguard.esm,5169.875,9901.724609375,2883.53125
-13e60:Dawnguard.esm,Frostbite Spider,42264:Skyrim.esm,no hold,DLC1FalmerValleyPOI07,d07:Dawnguard.esm,wilderness,animal,spider,,6,20,1536,d07:Dawnguard.esm,bb5:Dawnguard.esm,5513.287109375,9936.0810546875,2854.348876953125
-13e61:Dawnguard.esm,Frostbite Spider,23aac:Skyrim.esm,no hold,DLC1FalmerValleyPOI07,d07:Dawnguard.esm,wilderness,animal,spider,,6,20,1536,d07:Dawnguard.esm,bb5:Dawnguard.esm,5881.02099609375,9891.7021484375,2816.12451171875
-13e62:Dawnguard.esm,Frostbite Spider,23aac:Skyrim.esm,no hold,DLC1FalmerValleyPOI07,d07:Dawnguard.esm,wilderness,animal,spider,,6,20,1536,d07:Dawnguard.esm,bb5:Dawnguard.esm,5839.8974609375,10272.46875,2822.0458984375
 1433:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,the Pale,Dawnstar,18a50:Skyrim.esm,city,animal,chicken,,6,20,512,8ed5:Skyrim.esm,3c:Skyrim.esm,28392.185546875,101761.4375,-13271.7451171875
 1434:JKs Skyrim.esp,Goat,4359c:Skyrim.esm,the Pale,Dawnstar,18a50:Skyrim.esm,city,animal,goat,,6,20,512,8ed5:Skyrim.esm,3c:Skyrim.esm,27938.8828125,101787.1640625,-13262.8095703125
 144bc:Skyrim.esm,Chaurus,1fa28:Skyrim.esm,the Rift,Tolvald's Cave,192bc:Skyrim.esm,cave,animal,chaurus,2,12,45,1536,275d8:Skyrim.esm,,3859.389892578125,-1321.8741455078125,916.188720703125
@@ -1143,31 +1095,12 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 15b95:Dawnguard.esm,Chaurus,1fa28:Skyrim.esm,Falkreath,Arkngthamz,4d6d:Dawnguard.esm,dungeon,animal,chaurus,2,12,45,1536,140a:Dawnguard.esm,,-1549.1375732421875,892.2979125976562,3262.8271484375
 15b97:Dawnguard.esm,Chaurus,1fa28:Skyrim.esm,Falkreath,Arkngthamz,4d6d:Dawnguard.esm,dungeon,animal,chaurus,2,12,45,1536,140a:Dawnguard.esm,,-4175.55126953125,-887.636474609375,3427.42822265625
 15c8:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,Whiterun,Rorikstead,18a47:Skyrim.esm,city,animal,chicken,,6,20,512,9597:Skyrim.esm,3c:Skyrim.esm,-84334.84375,4603.009765625,-4260.60107421875
-15c92:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SoulCairnStartAmbush,2cfb:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cfb:Dawnguard.esm,1408:Dawnguard.esm,-13806.833984375,-10703.326171875,451.7180480957031
-15c96:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2ceb:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ceb:Dawnguard.esm,1408:Dawnguard.esm,-12097.25,-15076.056640625,611.2088623046875
-15c98:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2ceb:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ceb:Dawnguard.esm,1408:Dawnguard.esm,-12006.630859375,-14714.8125,618.4818725585938
 15c9:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,Whiterun,Rorikstead,18a47:Skyrim.esm,city,animal,chicken,,6,20,512,9597:Skyrim.esm,3c:Skyrim.esm,-84484.0625,4681.1982421875,-4222.34228515625
-15c9a:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2ceb:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ceb:Dawnguard.esm,1408:Dawnguard.esm,-10925.4384765625,-14188.984375,552.8363647460938
 15ca:JKs Skyrim.esp,Chicken,a91a0:Skyrim.esm,Whiterun,Rorikstead,18a47:Skyrim.esm,city,animal,chicken,,6,20,512,9597:Skyrim.esm,3c:Skyrim.esm,-84610.859375,4890.71875,-4199.8212890625
-15d8b:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,SoulCairnPOIRJ02,2c8a:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2c8a:Dawnguard.esm,1408:Dawnguard.esm,22688.7578125,-11467.6943359375,51.38079833984375
-15d8e:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,SoulCairnPOIRJ02,2c8a:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2c8a:Dawnguard.esm,1408:Dawnguard.esm,23366.5859375,-10678.7060546875,51.38079833984375
 15dda:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,the Reach,Valthume,33da0:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,33d68:Skyrim.esm,,517.294677734375,5423.17333984375,-128.00001525878906
 15dec:Skyrim.esm,Restless Draugr,1e7ac:Skyrim.esm,the Reach,Valthume,33da0:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,33d68:Skyrim.esm,,-2433.798828125,11492.9296875,-896.0
-15def:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,SoulCairnPOIRJ07,2c93:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2c93:Dawnguard.esm,1408:Dawnguard.esm,17827.388671875,12176.1904296875,1863.0
 15df0:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,the Reach,Valthume,33da0:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,33d68:Skyrim.esm,,-1474.445556640625,10673.6513671875,-1216.0
 15df2:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,the Reach,Valthume,33da0:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,33d68:Skyrim.esm,,-3182.56689453125,11695.5458984375,-1216.0
-15df7:Dawnguard.esm,Mistman,bf5c:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2c92:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2c92:Dawnguard.esm,1408:Dawnguard.esm,16707.63671875,13102.5927734375,2184.0
-16030:Dawnguard.esm,Soul,1602c:Dawnguard.esm,no hold,SoulCairnPOIRJ05,2ca2:Dawnguard.esm,wilderness,animal,cow,,6,20,1536,2ca2:Dawnguard.esm,1408:Dawnguard.esm,16045.13671875,3373.13134765625,202.82070922851562
-16044:Dawnguard.esm,Soul,1602c:Dawnguard.esm,no hold,SoulCairnPOIRJ05,2ca2:Dawnguard.esm,wilderness,animal,cow,,6,20,1536,2ca2:Dawnguard.esm,1408:Dawnguard.esm,15515.0927734375,3200.15673828125,160.0391845703125
-16177:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,SoulCairnPOI04,2cec:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2cec:Dawnguard.esm,1408:Dawnguard.esm,-12260.2841796875,-19203.95703125,1571.2161865234375
-16182:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,SoulCairnPOI03,2ccf:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2ccf:Dawnguard.esm,1408:Dawnguard.esm,-1220.4874267578125,-14904.5830078125,188.0973663330078
-16189:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,SoulCairnPOI05,2cea:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2cea:Dawnguard.esm,1408:Dawnguard.esm,-11535.19921875,-10095.7919921875,370.4898681640625
-161a1:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,SoulCairnPOI08,2ce3:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2ce3:Dawnguard.esm,1408:Dawnguard.esm,-10425.70703125,16952.13671875,219.49508666992188
-161a3:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,SoulCairnPOIMaze,2ce4:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ce4:Dawnguard.esm,1408:Dawnguard.esm,-9721.2783203125,14351.2275390625,-92.05647277832031
-161a5:Dawnguard.esm,Mistman,bf5c:Dawnguard.esm,no hold,SoulCairnPOI08,2ce3:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2ce3:Dawnguard.esm,1408:Dawnguard.esm,-9444.3203125,16995.28125,206.02325439453125
-161a9:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SoulCairnPOI08,2ce3:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ce3:Dawnguard.esm,1408:Dawnguard.esm,-11740.7138671875,16431.837890625,278.6983642578125
-161ad:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SoulCairnPOIMaze,2ce4:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ce4:Dawnguard.esm,1408:Dawnguard.esm,-8742.4365234375,15540.8359375,252.7594451904297
-161b3:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2cd8:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2cd8:Dawnguard.esm,1408:Dawnguard.esm,-8179.318359375,17514.48828125,101.69819641113281
 161bc:Dawnguard.esm,Gargoyle,3dcf:Dawnguard.esm,Haafingar,Volkihar Ruins,285a:Dawnguard.esm,dungeon,enemy,dlc1gargoylevariantgreen,2,12,45,1536,285a:Dawnguard.esm,,-344.8438720703125,3167.174560546875,3026.09423828125
 163ff:Skyrim.esm,Mammoth,dd641:Skyrim.esm,the Pale,Tumble Arch Pass,192be:Skyrim.esm,giant-camp,animal,mammoth,,4,240,2048,90da:Skyrim.esm,3c:Skyrim.esm,65877.953125,31158.216796875,-7142.9765625
 1688e:Dawnguard.esm,Dwarven Sphere,10ee51:Skyrim.esm,Falkreath,Arkngthamz,4d6d:Dawnguard.esm,dungeon,enemy,dwarvensphere,2,12,45,1536,140a:Dawnguard.esm,,2140.38525390625,-8221.056640625,1307.6656494140625
@@ -1187,17 +1120,12 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 174ef:Dragonborn.esm,Reaver,34b7e:Dragonborn.esm,Solstheim,Nchardak,142b4:Dragonborn.esm,dungeon,enemy,darkelf,3,16,60,1536,eea8:Dragonborn.esm,800:Dragonborn.esm,83816.9765625,40263.8515625,674.9089965820312
 174f1:Dragonborn.esm,Reaver,34b7e:Dragonborn.esm,Solstheim,Nchardak,142b4:Dragonborn.esm,dungeon,enemy,darkelf,3,16,60,1536,eea8:Dragonborn.esm,800:Dragonborn.esm,83915.3125,38504.421875,800.0774536132812
 17514:Dragonborn.esm,Dwarven Centurion,1d4ee:Dragonborn.esm,Solstheim,Nchardak,142b4:Dragonborn.esm,dungeon,enemy,dwarvencenturion,3,16,60,1536,142f1:Dragonborn.esm,,80.91263580322266,-318.9944763183594,235.0355987548828
-17668:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,FalmerPlayground,ce5:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,ce5:Dawnguard.esm,bb5:Dawnguard.esm,-19840.91796875,21843.712890625,4771.189453125
-1766a:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,open ground in DLC01FalmerValley,ce6:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,ce6:Dawnguard.esm,bb5:Dawnguard.esm,-19057.189453125,19920.69140625,6434.82763671875
 176dd:Dawnguard.esm,Skeleton,da06b:Skyrim.esm,Haafingar,Volkihar Ruins,285a:Dawnguard.esm,dungeon,enemy,skeleton,2,12,45,1536,285a:Dawnguard.esm,,-2339.17529296875,4903.80859375,2642.09423828125
 1772b:Dawnguard.esm,Draugr,6f83a:Skyrim.esm,the Pale,Dimhollow Crypt,4ee8:Dawnguard.esm,cave,enemy,draugr,1,8,30,1536,eb7:Dawnguard.esm,,12202.193359375,1239.1339111328125,489.3704833984375
 1772c:Dawnguard.esm,Draugr,567c8:Skyrim.esm,the Pale,Dimhollow Crypt,4ee8:Dawnguard.esm,cave,enemy,draugr,1,8,30,1536,eb7:Dawnguard.esm,,12142.9716796875,1583.0467529296875,492.4251708984375
 1772f:Dawnguard.esm,Skeleton,da06b:Skyrim.esm,the Pale,Dimhollow Crypt,4ee8:Dawnguard.esm,cave,enemy,skeleton,1,8,30,1536,eb7:Dawnguard.esm,,10305.916015625,929.3379516601562,36.842010498046875
 17731:Dawnguard.esm,Skeleton,da07b:Skyrim.esm,the Pale,Dimhollow Crypt,4ee8:Dawnguard.esm,cave,enemy,skeleton,1,8,30,1536,eb7:Dawnguard.esm,,10866.009765625,1100.984619140625,227.22274780273438
 177da:Dragonborn.esm,Enchanter,1773a:Dragonborn.esm,Solstheim,Tel Mithryn,143bc:Dragonborn.esm,interior,trader,darkelf,,,360,1536,17787:Dragonborn.esm,,102.66351318359375,1159.6314697265625,-8.091889381408691
-1816b:Dawnguard.esm,Frost Troll,23abb:Skyrim.esm,no hold,open ground in DLC01FalmerValley,c9b:Dawnguard.esm,wilderness,animal,troll,,6,20,1536,c9b:Dawnguard.esm,bb5:Dawnguard.esm,-7620.41015625,31057.759765625,6645.6005859375
-1816e:Dawnguard.esm,Frost Troll,23abb:Skyrim.esm,no hold,open ground in DLC01FalmerValley,7cc6:Dawnguard.esm,wilderness,animal,troll,,6,20,1536,7cc6:Dawnguard.esm,bb5:Dawnguard.esm,-9209.7470703125,34562.609375,5902.404296875
-18170:Dawnguard.esm,Falmer Warmonger,fc80:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,ea6:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,ea6:Dawnguard.esm,bb5:Dawnguard.esm,-8146.03955078125,31360.40625,6689.22900390625
 1828f:Dragonborn.esm,Smith,1828e:Dragonborn.esm,Solstheim,Raven Rock,143b9:Dragonborn.esm,city,trader,breton,,,360,512,17ec4:Dragonborn.esm,,-663.4784545898438,-301.1336669921875,0.0
 18291:Dragonborn.esm,Cook,18290:Dragonborn.esm,Solstheim,Raven Rock,143b9:Dragonborn.esm,city,trader,darkelf,,,360,512,17ec0:Dragonborn.esm,,-39.04017639160156,-178.24331665039062,0.0
 18293:Dragonborn.esm,Woodworker,18292:Dragonborn.esm,Solstheim,Raven Rock,143b9:Dragonborn.esm,city,trader,darkelf,,,360,512,17ebf:Dragonborn.esm,,-149.79263305664062,-146.8022918701172,0.0
@@ -1213,13 +1141,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 183fa:Dawnguard.esm,Wolf,1e7a3:Skyrim.esm,the Pale,Dimhollow Crypt,4ee8:Dawnguard.esm,dungeon,animal,wolf,1,8,30,1536,eb8:Dawnguard.esm,,1932.6248779296875,1158.00341796875,59.98858642578125
 183fb:Dawnguard.esm,Wolf,1e7a3:Skyrim.esm,the Pale,Dimhollow Crypt,4ee8:Dawnguard.esm,dungeon,animal,wolf,1,8,30,1536,eb8:Dawnguard.esm,,2513.385009765625,941.940673828125,32.31280517578125
 183fc:Dawnguard.esm,Wolf,1e7a3:Skyrim.esm,the Pale,Dimhollow Crypt,4ee8:Dawnguard.esm,dungeon,animal,wolf,1,8,30,1536,eb8:Dawnguard.esm,,3257.9404296875,-849.284912109375,84.4276123046875
-1865a:Dawnguard.esm,Falmer,1e7b4:Skyrim.esm,no hold,open ground in DLC01FalmerValley,ca2:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,ca2:Dawnguard.esm,bb5:Dawnguard.esm,-15971.7783203125,24991.876953125,4809.9921875
-18665:Dawnguard.esm,Falmer Skulker,3e082:Skyrim.esm,no hold,open ground in DLC01FalmerValley,cef:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,cef:Dawnguard.esm,bb5:Dawnguard.esm,-24051.34765625,19452.7890625,6645.83154296875
-18671:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,open ground in DLC01FalmerValley,caf:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,caf:Dawnguard.esm,bb5:Dawnguard.esm,-24738.712890625,14714.306640625,6026.31005859375
-18675:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,open ground in DLC01FalmerValley,cef:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,cef:Dawnguard.esm,bb5:Dawnguard.esm,-23712.595703125,17594.6875,6347.9755859375
-18677:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,open ground in DLC01FalmerValley,caf:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,caf:Dawnguard.esm,bb5:Dawnguard.esm,-24998.962890625,12336.5439453125,4293.69384765625
-1867a:Dawnguard.esm,Falmer,1e7b4:Skyrim.esm,no hold,open ground in DLC01FalmerValley,cac:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,cac:Dawnguard.esm,bb5:Dawnguard.esm,-24731.83203125,3471.25732421875,4047.920654296875
-1867b:Dawnguard.esm,Falmer,6322c:Skyrim.esm,no hold,open ground in DLC01FalmerValley,cac:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,cac:Dawnguard.esm,bb5:Dawnguard.esm,-25175.208984375,3552.635009765625,4046.648681640625
 18726:Skyrim.esm,Restless Draugr,6f83e:Skyrim.esm,Hjaalmarch,Dead Men's Respite,19161:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,1529d:Skyrim.esm,,-5138.55078125,3400.3310546875,-1648.0
 1891e:Dawnguard.esm,Skeleton,cade:Dawnguard.esm,Haafingar,Volkihar Ruins,285a:Dawnguard.esm,dungeon,enemy,skeletonarmor,2,12,45,1536,285a:Dawnguard.esm,,535.4395751953125,1888.8046875,3216.6533203125
 18921:Dawnguard.esm,Skeleton,cadc:Dawnguard.esm,Haafingar,Volkihar Ruins,285a:Dawnguard.esm,dungeon,enemy,skeletonarmor,2,12,45,1536,285a:Dawnguard.esm,,537.4774780273438,2095.607666015625,3216.6533203125
@@ -1227,7 +1148,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 18cd3:Dawnguard.esm,Skeleton,2d1fc:Skyrim.esm,the Pale,Dimhollow Crypt,4ee8:Dawnguard.esm,cave,enemy,skeleton,1,8,30,1536,eb7:Dawnguard.esm,,9345.7138671875,6824.6845703125,-110.37371826171875
 18d31:Dragonborn.esm,Reaver,35360:Dragonborn.esm,Solstheim,Gyldenhul Barrow,142a8:Dragonborn.esm,dungeon,enemy,darkelf,4,20,90,1536,eda0:Dragonborn.esm,800:Dragonborn.esm,84499.0,72295.5625,506.8791198730469
 18d32:Dragonborn.esm,Reaver,3535f:Dragonborn.esm,Solstheim,Gyldenhul Barrow,142a8:Dragonborn.esm,dungeon,enemy,darkelf,4,20,90,1536,eda0:Dragonborn.esm,800:Dragonborn.esm,84634.7109375,72375.5625,506.8791809082031
-18d42:Dawnguard.esm,Frost Giant,e25a:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,ea6:Dawnguard.esm,wilderness,enemy,giant,,4,45,1536,ea6:Dawnguard.esm,bb5:Dawnguard.esm,-17049.521484375,17859.673828125,7234.61083984375
 18fc0:Dragonborn.esm,Tailor,18fbd:Dragonborn.esm,Solstheim,Skaal Village,143bb:Dragonborn.esm,city,trader,nord,,,360,512,18f4a:Dragonborn.esm,,-472.4573669433594,846.078857421875,40.82240295410156
 1931d:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,Solstheim,White Ridge Barrow,142bc:Dragonborn.esm,dungeon,animal,spider,4,20,90,1536,142ed:Dragonborn.esm,,5920.173828125,1743.7369384765625,499.742919921875
 1933b:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,Solstheim,White Ridge Barrow,142bc:Dragonborn.esm,dungeon,animal,spider,4,20,90,1536,142ed:Dragonborn.esm,,9195.041015625,1193.8345947265625,-524.3194580078125
@@ -1287,7 +1207,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 1a6be:Skyrim.esm,Smith,1361e:Skyrim.esm,the Pale,Dawnstar,18a50:Skyrim.esm,city,trader,nord,,,360,512,13a83:Skyrim.esm,,909.4266357421875,18.256004333496094,272.0
 1a6bf:Skyrim.esm,Tailor,1361f:Skyrim.esm,the Pale,Dawnstar,18a50:Skyrim.esm,city,trader,redguard,,,360,512,13a83:Skyrim.esm,,822.4622192382812,18.16551971435547,272.0
 1a6c3:Skyrim.esm,Enchanter,1361d:Skyrim.esm,the Pale,Dawnstar,18a50:Skyrim.esm,city,trader,breton,,,360,512,13a80:Skyrim.esm,,-776.2161865234375,1119.9918212890625,0.0
-1a8f2:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2d0c:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2d0c:Dawnguard.esm,1408:Dawnguard.esm,-17595.119140625,-12121.1123046875,651.0350952148438
 1aa5e:Skyrim.esm,Enchanter,135e9:Skyrim.esm,Hjaalmarch,Morthal,18a53:Skyrim.esm,city,trader,redguard,,,360,512,138d0:Skyrim.esm,,693.3634643554688,28.15774154663086,272.34967041015625
 1aa61:Skyrim.esm,Alchemist,135ef:Skyrim.esm,Hjaalmarch,Morthal,18a53:Skyrim.esm,city,trader,nord,,,360,512,138cf:Skyrim.esm,,860.4638671875,-160.4937744140625,272.0
 1aa62:Skyrim.esm,Cook,135ed:Skyrim.esm,Hjaalmarch,Morthal,18a53:Skyrim.esm,city,trader,redguard,,,360,512,138ce:Skyrim.esm,,794.4549560546875,-143.3380584716797,10.95335578918457
@@ -1656,19 +1575,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 2820e:Skyrim.esm,Novice Necromancer,713dd:Skyrim.esm,Hjaalmarch,Ustengrav,192bf:Skyrim.esm,bandit-camp,enemy,highelf,,7,45,2048,270ab:Skyrim.esm,,-154.10293579101562,1492.6278076171875,-4.820971488952637
 28450:Skyrim.esm,Forsworn Shaman,1e7b8:Skyrim.esm,the Reach,Deepwood Redoubt,19162:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,1529c:Skyrim.esm,,877.361083984375,-2688.18603515625,114.46614074707031
 28595:Skyrim.esm,Falmer,6322c:Skyrim.esm,Winterhold,Sightless Pit,192a8:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,81972:Skyrim.esm,,-4704.498046875,-2547.26416015625,780.5008544921875
-285ec:Dragonborn.esm,Jumping Flame Spider,1447a:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,1008.0,544.0,0.0
-285ed:Dragonborn.esm,Flame Cloaked Spider,17077:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,880.0,544.0,0.0
-28605:Dragonborn.esm,Jumping Flame Spider,1447a:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,-406.8733825683594,467.9537353515625,-56.42408752441406
-28606:Dragonborn.esm,Flame Cloaked Spider,17077:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,-758.0828247070312,416.30035400390625,-61.87013626098633
-2861c:Dragonborn.esm,Jumping Frost Spider,1dfec:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,1344.0,544.0000610351562,0.0
-2861d:Dragonborn.esm,Frost Cloaked Spider,206e1:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,1216.0,544.0000610351562,0.0
-28621:Dragonborn.esm,Jumping Poisonous Spider,14447:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,1008.0,208.00006103515625,0.0
-28622:Dragonborn.esm,Poisonous Cloaked Spider,1caad:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,880.0,208.00006103515625,0.0
-28626:Dragonborn.esm,Jumping Shock Spider,1dfed:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,1344.0,208.0000762939453,0.0
-28627:Dragonborn.esm,Shock Cloaked Spider,2095c:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,1216.0,208.00006103515625,0.0
-2863e:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,1136.0,-64.0,0.0
-28640:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,-322.59234619140625,751.9989013671875,-53.8712158203125
-28641:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,no hold,DLC2 WarehouseSpiders,285c6:Dragonborn.esm,interior,animal,spider,,,20,1536,285c6:Dragonborn.esm,,-387.3094482421875,697.412353515625,-54.0848503112793
 28743:Dragonborn.esm,Draugr,567c8:Skyrim.esm,Solstheim,Temple of Miraak,142b6:Dragonborn.esm,dungeon,enemy,draugr,4,20,90,1536,142f0:Dragonborn.esm,,4237.1865234375,1646.3232421875,-1982.178466796875
 28749:Dragonborn.esm,Draugr,6f837:Skyrim.esm,Solstheim,Temple of Miraak,142b6:Dragonborn.esm,dungeon,enemy,draugr,4,20,90,1536,142f0:Dragonborn.esm,,4050.83544921875,3148.46142578125,-2018.083984375
 2874c:Dragonborn.esm,Restless Draugr,1019bb:Skyrim.esm,Solstheim,Temple of Miraak,142b6:Dragonborn.esm,dungeon,enemy,draugr,4,20,90,1536,142f0:Dragonborn.esm,,4250.083984375,3150.070556640625,-2016.8997802734375
@@ -1688,16 +1594,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 28cb2:Dragonborn.esm,Dwarven Spider Worker,10ee4d:Skyrim.esm,Solstheim,Fahlbtharz,142a0:Dragonborn.esm,dungeon,animal,spider,3,16,60,1536,142fa:Dragonborn.esm,,4432.0,-3360.0,-1232.0
 28cb3:Dragonborn.esm,Dwarven Spider Worker,10ee4d:Skyrim.esm,Solstheim,Fahlbtharz,142a0:Dragonborn.esm,dungeon,animal,spider,3,16,60,1536,142fa:Dragonborn.esm,,4656.0,-3632.0,-1232.0
 28cf3:Dragonborn.esm,Dwarven Spider Worker,10ee4d:Skyrim.esm,Solstheim,Fahlbtharz,142a0:Dragonborn.esm,dungeon,animal,spider,3,16,60,1536,142fa:Dragonborn.esm,,4310.951171875,-8719.9248046875,-1946.3880615234375
-28f29:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,Eastmarch,Skuldafn,192ab:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,28edf:Skyrim.esm,,781.3826904296875,-173.6095428466797,-3.814697265625e-06
-28f2a:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,Eastmarch,Skuldafn,192ab:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,28edf:Skyrim.esm,,872.0115356445312,-364.13751220703125,0.0
-28f2b:Skyrim.esm,Draugr,a6851:Skyrim.esm,Eastmarch,Skuldafn,192ab:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,28edf:Skyrim.esm,,175.15184020996094,-492.44354248046875,382.52685546875
-28f2c:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,Eastmarch,Skuldafn,192ab:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,28edf:Skyrim.esm,,-269.24566650390625,504.8473205566406,768.0
-28f2d:Skyrim.esm,Draugr,25eae:Skyrim.esm,Eastmarch,Skuldafn,192ab:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,28edf:Skyrim.esm,,48.152099609375,573.9981079101562,768.0
-28f3e:Skyrim.esm,Draugr,c3b26:Skyrim.esm,Eastmarch,Skuldafn,192ab:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,27958:Skyrim.esm,278dd:Skyrim.esm,199285.59375,-40255.734375,-873.20947265625
-28fdc:Skyrim.esm,Draugr,c3b26:Skyrim.esm,Eastmarch,Skuldafn,192ab:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,27958:Skyrim.esm,278dd:Skyrim.esm,199705.421875,-38330.0625,-797.6676025390625
-28fe5:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,Eastmarch,Skuldafn,192ab:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,27952:Skyrim.esm,278dd:Skyrim.esm,201376.234375,-41871.59375,-641.2578125
-291acf:WindhelmSSE.esp,Horse,72a08:Skyrim.esm,no hold,0BearQOrigin,29183c:WindhelmSSE.esp,wilderness,animal,horse,,6,20,1536,29183c:WindhelmSSE.esp,291835:WindhelmSSE.esp,-4957.90625,2488.770751953125,2373.9384765625
-291ad1:WindhelmSSE.esp,Horse,72a08:Skyrim.esm,no hold,0BearQOrigin,29183c:WindhelmSSE.esp,wilderness,animal,horse,,6,20,1536,29183c:WindhelmSSE.esp,291835:WindhelmSSE.esp,-5588.12744140625,2399.189208984375,2520.287109375
 29600:Skyrim.esm,Bandit,1e79e:Skyrim.esm,Falkreath,Bleak Falls Barrow,18ee9:Skyrim.esm,dungeon,enemy,imperial,1,8,30,1536,9b0e:Skyrim.esm,3c:Skyrim.esm,-2307.834228515625,-44525.73828125,6144.609375
 29602:Skyrim.esm,Bandit,1e79d:Skyrim.esm,Falkreath,Bleak Falls Barrow,18ee9:Skyrim.esm,dungeon,enemy,nord,1,8,30,1536,9b0e:Skyrim.esm,3c:Skyrim.esm,-830.98046875,-44408.63671875,5672.61669921875
 29613:Skyrim.esm,Bandit,1e79e:Skyrim.esm,Falkreath,Bleak Falls Barrow,18ee9:Skyrim.esm,dungeon,enemy,imperial,1,8,30,1536,9b0d:Skyrim.esm,3c:Skyrim.esm,2058.97705078125,-43394.4609375,5376.0
@@ -1707,12 +1603,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 29833:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,Solstheim,White Ridge Barrow,142bc:Dragonborn.esm,dungeon,animal,spider,4,20,90,1536,3c7f5:Dragonborn.esm,,8366.7646484375,-5604.80615234375,-834.6344604492188
 29885:Skyrim.esm,Wolf,1e7a3:Skyrim.esm,the Rift,Tolvald's Cave,192bc:Skyrim.esm,cave,animal,wolf,2,12,45,1536,15201:Skyrim.esm,,-1987.2208251953125,1893.842041015625,89.90907287597656
 29893:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,Solstheim,White Ridge Barrow,142bc:Dragonborn.esm,dungeon,animal,spider,4,20,90,1536,3c7f5:Dragonborn.esm,,13534.9599609375,-3880.35888671875,131.96298217773438
-29b55:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f4:Dragonborn.esm,,2050.1845703125,-1559.5772705078125,0.0
-29b56:Dragonborn.esm,Lurker,2b0ea:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2lurker,3,16,60,1536,142f4:Dragonborn.esm,,8185.16552734375,630.005859375,-0.000244140625
-29b57:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f4:Dragonborn.esm,,12119.822265625,1627.486572265625,672.0
-29b58:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f4:Dragonborn.esm,,8447.71484375,4194.08349609375,216.09503173828125
-29b5a:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f4:Dragonborn.esm,,8120.86181640625,-11798.0546875,80.00601196289062
-29cc0:Dragonborn.esm,Lurker,2a9ca:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2lurker,3,16,60,1536,142f4:Dragonborn.esm,,8249.1923828125,-5964.7568359375,534.3991088867188
 2a0d2:Dragonborn.esm,Riekling,1b655:Dragonborn.esm,Solstheim,Bristleback Cave,32892:Dragonborn.esm,cave,enemy,dlc2riekling,1,8,30,1536,1bbfb:Dragonborn.esm,,889.442626953125,283.26422119140625,3390.63427734375
 2a0f6:Dragonborn.esm,Riekling,1b656:Dragonborn.esm,Solstheim,Bristleback Cave,32892:Dragonborn.esm,cave,enemy,dlc2riekling,1,8,30,1536,1bbfb:Dragonborn.esm,,712.4561767578125,96.89032745361328,3402.46484375
 2a550:Skyrim.esm,Forsworn Shaman,1e7b8:Skyrim.esm,the Reach,Blind Cliff Cave,18eed:Skyrim.esm,cave,enemy,breton,1,8,30,1536,152b7:Skyrim.esm,,-1188.721923828125,1879.6248779296875,351.970703125
@@ -1745,12 +1635,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 2bcdf:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,Winterhold,Sightless Pit,192a8:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,81972:Skyrim.esm,,-5152.7890625,-2459.075439453125,752.2792358398438
 2bce0:Skyrim.esm,Bandit,3decb:Skyrim.esm,Haafingar,Volskygge,192c2:Skyrim.esm,dungeon,enemy,imperial,3,16,60,1536,6ee6:Skyrim.esm,3c:Skyrim.esm,-131126.328125,91494.515625,-6835.232421875
 2bce2:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,Winterhold,Sightless Pit,192a8:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,81972:Skyrim.esm,,-3614.70849609375,-2763.072265625,505.49658203125
-2c05:Dawnguard.esm,Vale Deer,2c02:Dawnguard.esm,no hold,FalmerValleyStart,cfd:Dawnguard.esm,wilderness,animal,deer,,6,20,1536,cfd:Dawnguard.esm,bb5:Dawnguard.esm,18442.828125,6134.6455078125,-55.3038330078125
-2c06:Dawnguard.esm,Vale Deer,2c02:Dawnguard.esm,no hold,FalmerValleyStart,cfd:Dawnguard.esm,wilderness,animal,deer,,6,20,1536,cfd:Dawnguard.esm,bb5:Dawnguard.esm,18442.828125,6511.470703125,-158.9310302734375
 2c124:Skyrim.esm,Falmer,6322c:Skyrim.esm,Winterhold,Sightless Pit,192a8:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,81972:Skyrim.esm,,-4704.498046875,-2547.26416015625,780.5008544921875
-2c328:Dragonborn.esm,Seeker,3d3b2:Dragonborn.esm,no hold,Apocrypha,142b0:Dragonborn.esm,wilderness,enemy,dlc2seeker,,4,45,1536,1c165:Dragonborn.esm,1c0b2:Dragonborn.esm,41249.875,18875.302734375,789.135009765625
-2c329:Dragonborn.esm,Seeker,3d3b2:Dragonborn.esm,no hold,Apocrypha,142b0:Dragonborn.esm,wilderness,enemy,dlc2seeker,,4,45,1536,1c165:Dragonborn.esm,1c0b2:Dragonborn.esm,41316.4453125,18266.619140625,789.135009765625
-2c375:Dragonborn.esm,Lurker,2a9ca:Dragonborn.esm,no hold,Apocrypha,142b0:Dragonborn.esm,wilderness,enemy,dlc2lurker,,4,45,1536,1c165:Dragonborn.esm,1c0b2:Dragonborn.esm,42658.46875,18576.36328125,741.135009765625
 2c79d:Skyrim.esm,Spriggan,2b710:Skyrim.esm,Falkreath,Evergreen Grove,19174:Skyrim.esm,dungeon,enemy,spriggan,1,8,30,1536,9be0:Skyrim.esm,3c:Skyrim.esm,-51799.02734375,-68364.71875,-954.501708984375
 2c79e:Skyrim.esm,Spriggan,2b710:Skyrim.esm,Falkreath,Evergreen Grove,19174:Skyrim.esm,dungeon,enemy,spriggan,1,8,30,1536,9be0:Skyrim.esm,3c:Skyrim.esm,-50074.9140625,-68564.921875,-840.773193359375
 2c7a8:Skyrim.esm,Bandit,1e79d:Skyrim.esm,Haafingar,Orphan's Tear,192a5:Skyrim.esm,dungeon,enemy,nord,1,8,30,1536,91c2:Skyrim.esm,3c:Skyrim.esm,-119070.3203125,130615.15625,-13954.244140625
@@ -1874,7 +1759,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 3196:OarsRest.esp,Cow,23a90:Skyrim.esm,Falkreath,POITundra08,9b3a:Skyrim.esm,wilderness,animal,cow,,6,20,1536,9b3a:Skyrim.esm,3c:Skyrim.esm,-48318.58984375,-47052.03125,1105.50390625
 3198:OarsRest.esp,Cow,23a90:Skyrim.esm,Falkreath,POITundra08,9b3a:Skyrim.esm,wilderness,animal,cow,,6,20,1536,9b3a:Skyrim.esm,3c:Skyrim.esm,-48103.3203125,-47113.05078125,1118.5595703125
 31efc3:Riften Expansion.esp,Tailor,1d0769:Riften Expansion.esp,the Rift,Riften,18a58:Skyrim.esm,city,trader,nord,,,360,512,cc3f6:Riften Expansion.esp,,-273.2473449707031,-81.94912719726562,63.99998474121094
-3253e:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f4:Dragonborn.esm,,2400.664306640625,-1231.5145263671875,80.0
 32798:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,the Pale,High Gate Ruins,19195:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,15262:Skyrim.esm,,12.593674659729004,3998.422119140625,319.9998779296875
 3279a:Skyrim.esm,Restless Draugr,1e7ac:Skyrim.esm,the Pale,High Gate Ruins,19195:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,15262:Skyrim.esm,,256.0,5536.0,640.0
 3279b:Skyrim.esm,Draugr,28f52:Skyrim.esm,the Pale,High Gate Ruins,19195:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,15262:Skyrim.esm,,1400.926513671875,4296.76611328125,640.0
@@ -1892,8 +1776,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 32b96:Skyrim.esm,Skeever,1e7a0:Skyrim.esm,Hjaalmarch,Brood Cavern,19150:Skyrim.esm,cave,animal,skeever,1,8,30,1536,152ae:Skyrim.esm,,1403.5079345703125,2500.1357421875,-13.212169647216797
 32b97:Skyrim.esm,Skeever,1e7a0:Skyrim.esm,Hjaalmarch,Brood Cavern,19150:Skyrim.esm,cave,animal,skeever,1,8,30,1536,152ae:Skyrim.esm,,1260.0643310546875,2683.601318359375,-9.93658447265625
 32bf5:Skyrim.esm,Hagraven,45d7c:Skyrim.esm,the Reach,Cradle Stone Tower,b239f:Skyrim.esm,wilderness,enemy,hagraven,,4,45,1536,9ae4:Skyrim.esm,3c:Skyrim.esm,-100137.6484375,-34000.6015625,2928.073486328125
-33023:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f4:Dragonborn.esm,,-8014.59326171875,-9975.001953125,145.39910888671875
-33026:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f4:Dragonborn.esm,,11288.4208984375,-5732.1044921875,-5.8822021484375
 331a6:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,Solstheim,White Ridge Barrow,142bc:Dragonborn.esm,dungeon,animal,spider,4,20,90,1536,142ed:Dragonborn.esm,,12034.6591796875,2768.557861328125,-524.3193359375
 331a7:Dragonborn.esm,Albino Spider,145c5:Dragonborn.esm,Solstheim,White Ridge Barrow,142bc:Dragonborn.esm,dungeon,animal,spider,4,20,90,1536,142ed:Dragonborn.esm,,12619.8359375,3287.658203125,-460.3193359375
 33215:Skyrim.esm,Frost Troll,23abb:Skyrim.esm,Winterhold,Bleakcoast Cave,18eea:Skyrim.esm,cave,animal,troll,1,8,30,1536,152ba:Skyrim.esm,,-3333.19921875,1803.58837890625,-1128.36669921875
@@ -1905,19 +1787,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 334e9:Skyrim.esm,Wolf,1e7c6:Skyrim.esm,the Rift,Autumnshade Clearing,18ee4:Skyrim.esm,dungeon,animal,wolf,1,8,30,1536,bc51:Skyrim.esm,3c:Skyrim.esm,153321.203125,-79850.9296875,-14000.0
 334ee:Skyrim.esm,Wolf,22837:Skyrim.esm,the Rift,Autumnshade Clearing,18ee4:Skyrim.esm,dungeon,animal,wolf,1,8,30,1536,bc51:Skyrim.esm,3c:Skyrim.esm,152423.796875,-79016.1015625,9405.494140625
 335f3:Skyrim.esm,Draugr Overlord,b7988:Skyrim.esm,the Reach,Soljund's Sinkhole,192b1:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f3:Skyrim.esm,,-2177.86279296875,1453.2711181640625,678.9498291015625
-335f:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,-830.502685546875,-13212.57421875,197.9892578125
-33647:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3109d:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3109d:Dragonborn.esm,,-7247.65283203125,3443.15087890625,967.64306640625
-336cb:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3109d:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3109d:Dragonborn.esm,,-8142.1474609375,1557.2308349609375,967.64306640625
-336cc:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3109d:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3109d:Dragonborn.esm,,-7447.728515625,1630.258056640625,2150.728515625
-336cd:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3109d:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3109d:Dragonborn.esm,,-8884.4970703125,2071.864990234375,2147.65673828125
-336ce:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3109d:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3109d:Dragonborn.esm,,-5644.51513671875,1620.3580322265625,2145.316162109375
-336cf:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3109d:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3109d:Dragonborn.esm,,-5280.22802734375,7038.154296875,480.0
-336d0:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3109d:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3109d:Dragonborn.esm,,-6166.28759765625,8371.7490234375,480.0
 336f2:Skyrim.esm,Draugr,7d8f8:Skyrim.esm,Winterhold,Yngvild,192ca:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f4:Skyrim.esm,,-5350.1357421875,3788.44921875,2071.3974609375
-33746:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f4:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f4:Dragonborn.esm,,-8277.7314453125,-10469.505859375,123.39910888671875
-3378:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,-189.404052734375,-14018.53515625,220.49053955078125
-337a:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,-409.42755126953125,-13662.9658203125,199.71421813964844
-339ce:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3109d:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3109d:Dragonborn.esm,,-5927.0546875,2768.446044921875,-519.9501953125
 33a2:JKs Skyrim.esp,Woodworker,342f:JKs Skyrim.esp,the Pale,Dawnstar,18a50:Skyrim.esm,city,trader,nord,,,360,512,32b8:JKs Skyrim.esp,,1486.3250732421875,1923.6727294921875,228.70834350585938
 33b0a:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,the Reach,Gloomreach,1918a:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,33779:Skyrim.esm,,2574.25830078125,920.0641479492188,-548.8157958984375
 33b0b:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,the Reach,Gloomreach,1918a:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,33779:Skyrim.esm,,1468.9383544921875,318.61114501953125,-649.2584838867188
@@ -1947,16 +1817,12 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 344f6:Dragonborn.esm,Reaver,1aa2e:Dragonborn.esm,Solstheim,Damphall Mine,296da:Dragonborn.esm,bandit-camp,enemy,darkelf,,7,45,2048,ee32:Dragonborn.esm,800:Dragonborn.esm,26386.4296875,54428.5234375,2488.630859375
 3489f:Skyrim.esm,Giant,3053f:Skyrim.esm,Eastmarch,Cradlecrush Rock,19158:Skyrim.esm,giant-camp,enemy,giant,,2,240,2048,95ea:Skyrim.esm,3c:Skyrim.esm,92241.6640625,-6026.529296875,-8696.80078125
 348e8:Skyrim.esm,Giant,3053f:Skyrim.esm,Eastmarch,Steamcrag Camp,1916d:Skyrim.esm,giant-camp,enemy,giant,,2,240,2048,ba23:Skyrim.esm,3c:Skyrim.esm,142125.875,-9304.3896484375,-10050.8671875
-34af7:Dragonborn.esm,Lurker,2a9ca:Dragonborn.esm,no hold,Apocrypha,142f3:Dragonborn.esm,dungeon,enemy,dlc2lurker,3,16,60,1536,142f3:Dragonborn.esm,,-4743.4384765625,-12422.80859375,1322.203369140625
-34b9f:Dragonborn.esm,Lurker,2a9ca:Dragonborn.esm,no hold,Apocrypha,142f3:Dragonborn.esm,dungeon,enemy,dlc2lurker,3,16,60,1536,142f3:Dragonborn.esm,,-9577.583984375,-12696.9599609375,1322.203369140625
 34d04:Skyrim.esm,Wolf,23abe:Skyrim.esm,Hjaalmarch,POISnowy09,9048:Skyrim.esm,wilderness,animal,wolf,,3,30,1536,9048:Skyrim.esm,3c:Skyrim.esm,31923.67578125,50744.79296875,-9118.4208984375
 34d12:Skyrim.esm,Wolf,23abe:Skyrim.esm,Hjaalmarch,POISnowy09,9048:Skyrim.esm,wilderness,animal,wolf,,3,30,1536,9048:Skyrim.esm,3c:Skyrim.esm,31914.142578125,51111.33984375,-9101.541015625
 34d13:Skyrim.esm,Wolf,23abe:Skyrim.esm,Hjaalmarch,POISnowy09,9048:Skyrim.esm,wilderness,animal,wolf,,3,30,1536,9048:Skyrim.esm,3c:Skyrim.esm,32488.458984375,50963.52734375,-9057.72265625
 34f45:Skyrim.esm,Pit Wolf,e160d:Skyrim.esm,Eastmarch,Cragslane Cavern,19159:Skyrim.esm,bandit-camp,animal,wolf,,,45,2048,bae3:Skyrim.esm,3c:Skyrim.esm,167134.421875,-33933.09375,-1829.544921875
 34f46:Skyrim.esm,Pit Wolf,e160d:Skyrim.esm,Eastmarch,Cragslane Cavern,19159:Skyrim.esm,bandit-camp,animal,wolf,,,45,2048,bae3:Skyrim.esm,3c:Skyrim.esm,166870.390625,-33986.5,-1810.486328125
 350bd:Skyrim.esm,Draugr Overlord,b7989:Skyrim.esm,Winterhold,Ironbind Barrow,350bc:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,35604:Skyrim.esm,,4035.01123046875,6071.66259765625,-895.4005126953125
-3512a:Dragonborn.esm,Lurker,2b0ea:Dragonborn.esm,no hold,Apocrypha,142f3:Dragonborn.esm,dungeon,enemy,dlc2lurker,3,16,60,1536,142f3:Dragonborn.esm,,-5177.4443359375,6345.83984375,2003.6226806640625
-3512d:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f3:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f3:Dragonborn.esm,,-6869.3388671875,10176.111328125,1792.0
 3513a:Dragonborn.esm,Reaver,374bd:Dragonborn.esm,Solstheim,Hrodulf's House,142c3:Dragonborn.esm,bandit-camp,enemy,darkelf,,7,45,2048,21074:Dragonborn.esm,,808.4817504882812,-829.1856079101562,546.1442260742188
 351a6:Skyrim.esm,Pit Wolf,e160d:Skyrim.esm,Eastmarch,Cragslane Cavern,19159:Skyrim.esm,cave,animal,wolf,1,8,30,1536,152a5:Skyrim.esm,,736.0478515625,-2308.850341796875,-3872.62158203125
 3535b:Dragonborn.esm,Reaver,3535f:Dragonborn.esm,Solstheim,DLC2POIAsh01,eead:Dragonborn.esm,wilderness,enemy,darkelf,,4,45,1536,eead:Dragonborn.esm,800:Dragonborn.esm,61873.921875,40386.8125,3201.0556640625
@@ -2005,7 +1871,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 37544:Dragonborn.esm,Reaver,1aa2d:Dragonborn.esm,Solstheim,Damphall Mine,296da:Dragonborn.esm,bandit-camp,enemy,darkelf,,7,45,2048,ee32:Dragonborn.esm,800:Dragonborn.esm,25529.69140625,55352.13671875,2638.228515625
 3785:OarsRest.esp,Chicken,4d081:OarsRest.esp,Falkreath,POITundra08,9b3a:Skyrim.esm,wilderness,animal,chicken,,6,20,1536,9b3a:Skyrim.esm,3c:Skyrim.esm,-48300.08984375,-46864.89453125,1092.684814453125
 3786:OarsRest.esp,Chicken,4d081:OarsRest.esp,Falkreath,POITundra08,9b3a:Skyrim.esm,wilderness,animal,chicken,,6,20,1536,9b3a:Skyrim.esm,3c:Skyrim.esm,-48003.765625,-46940.671875,1106.69580078125
-37c6:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SoulCairnStartAmbush,2cfb:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cfb:Dawnguard.esm,1408:Dawnguard.esm,-14003.6572265625,-10318.0029296875,398.2496337890625
 37c77:Skyrim.esm,Draugr,7d8f9:Skyrim.esm,Winterhold,Yngvild,192ca:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f4:Skyrim.esm,,-3887.248046875,4458.45263671875,2074.5830078125
 37c7a:Skyrim.esm,Restless Draugr,7d8fa:Skyrim.esm,Winterhold,Yngvild,192ca:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f4:Skyrim.esm,,-1528.9248046875,4454.87548828125,1869.6973876953125
 37c82:Skyrim.esm,Restless Draugr,7d8fa:Skyrim.esm,Winterhold,Yngvild,192ca:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f4:Skyrim.esm,,-4264.62451171875,7260.728515625,1955.1917724609375
@@ -2043,29 +1908,14 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 380b7:Skyrim.esm,Draugr,bf7b3:Skyrim.esm,Falkreath,Bleak Falls Barrow,18ee9:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,371de:Skyrim.esm,,7472.08203125,-6612.90673828125,-2309.351806640625
 380b8:Skyrim.esm,Draugr,a6850:Skyrim.esm,Falkreath,Bleak Falls Barrow,18ee9:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,371de:Skyrim.esm,,6987.4873046875,-7285.60498046875,-2306.182373046875
 3816a:Dragonborn.esm,Reaver,374bf:Dragonborn.esm,Solstheim,Damphall Mine,296da:Dragonborn.esm,dungeon,enemy,darkelf,2,12,45,1536,1c080:Dragonborn.esm,,-1800.3800048828125,4750.17138671875,-4.165489196777344
-382d0:Dragonborn.esm,Lurker,2b0ea:Dragonborn.esm,no hold,Apocrypha,382f5:Dragonborn.esm,wilderness,enemy,dlc2lurker,,4,45,1536,1c226:Dragonborn.esm,1c0b2:Dragonborn.esm,23911.34375,27912.02734375,1656.9425048828125
-382d3:Dragonborn.esm,Seeker,28e88:Dragonborn.esm,no hold,Apocrypha,382f5:Dragonborn.esm,wilderness,enemy,dlc2seeker,,4,45,1536,1c230:Dragonborn.esm,1c0b2:Dragonborn.esm,24845.42578125,28897.861328125,1670.8463134765625
-382d4:Dragonborn.esm,Seeker,28e88:Dragonborn.esm,no hold,Apocrypha,382f5:Dragonborn.esm,wilderness,enemy,dlc2seeker,,4,45,1536,1c226:Dragonborn.esm,1c0b2:Dragonborn.esm,22260.076171875,26356.86328125,1976.5623779296875
 38540:Skyrim.esm,Troll,23aba:Skyrim.esm,Whiterun,Graywinter Watch,1918b:Skyrim.esm,dungeon,animal,troll,1,8,30,1536,1526c:Skyrim.esm,,1563.259033203125,-1943.8958740234375,709.431396484375
 38541:Skyrim.esm,Troll,23aba:Skyrim.esm,Whiterun,Graywinter Watch,1918b:Skyrim.esm,dungeon,animal,troll,1,8,30,1536,1526c:Skyrim.esm,,523.0502319335938,-932.878662109375,416.0
-38ad:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,SoulCairnPOI04,2cec:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cec:Dawnguard.esm,1408:Dawnguard.esm,-11645.6455078125,-18540.369140625,1485.5283203125
 38c61:Skyrim.esm,Bandit,15be5:Skyrim.esm,the Pale,POISnowy16,8ed9:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,8ed9:Skyrim.esm,3c:Skyrim.esm,11310.052734375,101681.21875,-13176.0
 38c62:Skyrim.esm,Bandit,1e79e:Skyrim.esm,the Pale,open ground in Tamriel,8eba:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,8eba:Skyrim.esm,3c:Skyrim.esm,11929.9990234375,102555.7734375,-13164.638671875
 38c63:Skyrim.esm,Bandit,1e79e:Skyrim.esm,the Pale,POISnowy16,8ed9:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,8ed9:Skyrim.esm,3c:Skyrim.esm,10771.80078125,100453.375,-12406.7626953125
 38fab:Dragonborn.esm,Ash Spawn,35e61:Dragonborn.esm,Solstheim,Hrodulf's House,142c3:Dragonborn.esm,bandit-camp,enemy,dlc2ashspawn,,7,45,2048,ef57:Dragonborn.esm,800:Dragonborn.esm,43255.671875,19815.12109375,1244.219970703125
 38fac:Dragonborn.esm,Ash Spawn,35e5e:Dragonborn.esm,Solstheim,Hrodulf's House,142c3:Dragonborn.esm,bandit-camp,enemy,dlc2ashspawn,,7,45,2048,ef57:Dragonborn.esm,800:Dragonborn.esm,43378.44921875,19741.87890625,1251.6309814453125
-38fcb:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,-153.24261474609375,11950.107421875,-2176.2314453125
-38fd0:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,1046.929443359375,10325.037109375,-1932.0809326171875
-38ff9:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,9497.2392578125,12604.390625,-395.2434387207031
-38ffa:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,9465.2587890625,12907.19140625,-395.2434387207031
 390a0:Skyrim.esm,Frostbite Spider,5cfd4:Skyrim.esm,Hjaalmarch,Ustengrav,192bf:Skyrim.esm,bandit-camp,animal,spider,,,45,2048,152aa:Skyrim.esm,,5835.8203125,1469.7337646484375,-641.2859497070312
-390ab:Dragonborn.esm,Lurker,2b0ea:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2lurker,3,16,60,1536,1ede2:Dragonborn.esm,,6687.658203125,14174.07421875,-377.6257019042969
-390b4:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,10613.744140625,-9288.4521484375,-2663.890869140625
-390ce:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,10570.81640625,-10882.2578125,-2673.96240234375
-390d6:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,5350.12451171875,6934.662109375,-384.0
-390d9:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,5196.99072265625,6592.48291015625,-372.00213623046875
-390db:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,5314.22607421875,4558.43212890625,-383.72430419921875
-390dd:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,5191.64013671875,4180.9970703125,-383.72430419921875
 3947e:Dragonborn.esm,Ash Spawn,1c06d:Dragonborn.esm,Solstheim,Colcinder Cave,3a42f:Dragonborn.esm,cave,enemy,dlc2ashspawn,3,16,60,1536,3929e:Dragonborn.esm,,2085.0791015625,-7459.65380859375,-622.7348022460938
 3948c:Dragonborn.esm,Ash Spawn,35e5f:Dragonborn.esm,Solstheim,Colcinder Cave,3a42f:Dragonborn.esm,cave,enemy,dlc2ashspawn,3,16,60,1536,3929e:Dragonborn.esm,,479.8133239746094,-9500.794921875,-123.04502868652344
 394a8:Dragonborn.esm,Ash Spawn,35e60:Dragonborn.esm,Solstheim,Colcinder Cave,3a42f:Dragonborn.esm,cave,enemy,dlc2ashspawn,3,16,60,1536,3929e:Dragonborn.esm,,83.278564453125,-9063.0732421875,-172.39971923828125
@@ -2075,9 +1925,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 3959c:Dragonborn.esm,Betty Netch,1b649:Dragonborn.esm,Solstheim,Colcinder Cave,3a42f:Dragonborn.esm,cave,animal,netch,3,16,60,1536,3929e:Dragonborn.esm,,7694.96435546875,-1185.233642578125,-1075.9332275390625
 39635:Skyrim.esm,Frostbite Spider,39662:Skyrim.esm,Hjaalmarch,Ustengrav,192bf:Skyrim.esm,bandit-camp,animal,spider,,,45,2048,152aa:Skyrim.esm,,6047.93115234375,1782.4525146484375,-644.9467163085938
 39638:Skyrim.esm,Frostbite Spider,39662:Skyrim.esm,Hjaalmarch,Ustengrav,192bf:Skyrim.esm,bandit-camp,animal,spider,,,45,2048,152aa:Skyrim.esm,,6180.18798828125,1367.901123046875,-640.1097412109375
-397cc:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,5436.76220703125,16542.7734375,-687.0800170898438
-397d1:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,1ede2:Dragonborn.esm,,4429.67626953125,16091.806640625,-687.0800170898438
-397d6:Dragonborn.esm,Lurker,2b0ea:Dragonborn.esm,no hold,Apocrypha,1ede2:Dragonborn.esm,dungeon,enemy,dlc2lurker,3,16,60,1536,1ede2:Dragonborn.esm,,8587.9306640625,-9236.0869140625,-2658.232177734375
 39b99:Dragonborn.esm,Lurker,2a9ca:Dragonborn.esm,Solstheim,DLC2POINorth01DB,ed42:Dragonborn.esm,wilderness,enemy,dlc2lurker,,4,45,1536,ed42:Dragonborn.esm,800:Dragonborn.esm,61748.24609375,85050.0078125,248.57034301757812
 39f14:Dragonborn.esm,Riekling,1b655:Dragonborn.esm,Solstheim,DLC2POINorth03DB,ecff:Dragonborn.esm,wilderness,enemy,dlc2riekling,,4,45,1536,ecff:Dragonborn.esm,800:Dragonborn.esm,66550.5625,92471.8203125,1607.40576171875
 39f15:Dragonborn.esm,Riekling,1b655:Dragonborn.esm,Solstheim,DLC2POINorth03DB,ecff:Dragonborn.esm,wilderness,enemy,dlc2riekling,,4,45,1536,ecff:Dragonborn.esm,800:Dragonborn.esm,66878.171875,93246.9609375,1171.8359375
@@ -2162,25 +2009,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 3aa83:Dragonborn.esm,Ash Hopper,1b657:Dragonborn.esm,Solstheim,open ground in DLC2SolstheimWorld,eef1:Dragonborn.esm,wilderness,enemy,dlc2ashhopper,,4,45,1536,eef1:Dragonborn.esm,800:Dragonborn.esm,55231.13671875,31449.39453125,2646.75732421875
 3aa8a:Dragonborn.esm,Ash Hopper,30f26:Dragonborn.esm,Solstheim,DLC2POISpider02,ee6e:Dragonborn.esm,wilderness,enemy,dlc2ashhopper,,4,45,1536,ee6e:Dragonborn.esm,800:Dragonborn.esm,49154.640625,45105.51953125,3913.31494140625
 3aa8c:Dragonborn.esm,Ash Hopper,30f26:Dragonborn.esm,Solstheim,DLC2POISpider02,ee6e:Dragonborn.esm,wilderness,enemy,dlc2ashhopper,,4,45,1536,ee6e:Dragonborn.esm,800:Dragonborn.esm,49358.05078125,45193.796875,3878.5048828125
-3ae1:Dawnguard.esm,Chaurus Hunter Fledgling,29a4:Dawnguard.esm,no hold,Forgotten Vale Cave,10a8b:Dawnguard.esm,cave,animal,chaurus,2,12,45,1536,10a8b:Dawnguard.esm,,-1721.4085693359375,2200.224365234375,-1369.6478271484375
-3af7:Dawnguard.esm,Chaurus Hunter Fledgling,2b58:Dawnguard.esm,no hold,open ground in DLC1DarkfallPassageWorld,4beb:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,4beb:Dawnguard.esm,4bea:Dawnguard.esm,-153022.40625,68732.5078125,-1875.53466796875
-3b0f:Dawnguard.esm,Chaurus Hunter Fledgling,2b58:Dawnguard.esm,no hold,open ground in DLC1DarkfallPassageWorld,4beb:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,4beb:Dawnguard.esm,4bea:Dawnguard.esm,-153765.734375,67749.890625,-635.7439575195312
-3b14:Dawnguard.esm,Chaurus Hunter Fledgling,2b58:Dawnguard.esm,no hold,open ground in DLC1DarkfallPassageWorld,4beb:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,4beb:Dawnguard.esm,4bea:Dawnguard.esm,-153886.21875,68378.96875,-658.7283325195312
-3b19:Dawnguard.esm,Chaurus Hunter Fledgling,2b58:Dawnguard.esm,no hold,open ground in DLC1DarkfallPassageWorld,4beb:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,4beb:Dawnguard.esm,4bea:Dawnguard.esm,-153129.40625,65551.3515625,-1800.83447265625
-3b20:Dawnguard.esm,Chaurus Hunter Fledgling,2b58:Dawnguard.esm,no hold,open ground in DLC1DarkfallPassageWorld,4beb:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,4beb:Dawnguard.esm,4bea:Dawnguard.esm,-154636.390625,68509.9921875,-1889.057861328125
-3b2ae:Dragonborn.esm,Lurker,2a9ca:Dragonborn.esm,no hold,Apocrypha,3b065:Dragonborn.esm,dungeon,enemy,dlc2lurker,3,16,60,1536,3b065:Dragonborn.esm,,-6832.38037109375,-10079.630859375,-580.572265625
-3b3d:Dawnguard.esm,Chaurus Hunter Fledgling,29a4:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,cee:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,cee:Dawnguard.esm,bb5:Dawnguard.esm,-22543.333984375,20752.78515625,3278.23681640625
-3b43:Dawnguard.esm,Chaurus Hunter Fledgling,29a4:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,cee:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,cee:Dawnguard.esm,bb5:Dawnguard.esm,-22364.16015625,20932.78515625,3247.51025390625
-3b4e:Dawnguard.esm,Chaurus Hunter Fledgling,29a4:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,cf0:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,cf0:Dawnguard.esm,bb5:Dawnguard.esm,-24468.091796875,15975.119140625,3151.10205078125
-3b53:Dawnguard.esm,Chaurus Hunter Fledgling,29a4:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,cf0:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,cf0:Dawnguard.esm,bb5:Dawnguard.esm,-24379.541015625,16079.080078125,3145.954345703125
-3b55:Dawnguard.esm,Chaurus Hunter Fledgling,29a4:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,caf:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,caf:Dawnguard.esm,bb5:Dawnguard.esm,-24879.67578125,15351.3857421875,3195.25146484375
-3b61:Dawnguard.esm,Chaurus Hunter Fledgling,29a4:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,c19:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,c19:Dawnguard.esm,bb5:Dawnguard.esm,-23777.82421875,-18295.88671875,3452.906494140625
-3b63:Dawnguard.esm,Chaurus Hunter Fledgling,29a4:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,c19:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,c19:Dawnguard.esm,bb5:Dawnguard.esm,-23700.87890625,-17745.650390625,3445.834716796875
-3bc83:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3b065:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3b065:Dragonborn.esm,,-9730.8017578125,-10969.00390625,-1042.8509521484375
-3bc84:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3b065:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3b065:Dragonborn.esm,,-11343.5830078125,-10684.556640625,-1002.117919921875
-3bc90:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3b065:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3b065:Dragonborn.esm,,-10151.16796875,-15209.2158203125,-1057.9617919921875
-3bcc3:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3b065:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3b065:Dragonborn.esm,,-7472.44482421875,-13238.580078125,-693.7753295898438
-3bcc9:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,3b065:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,3b065:Dragonborn.esm,,-8825.5888671875,-13063.6611328125,-886.7577514648438
 3bd78:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,the Pale,Duskglow Crevice,19172:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,15290:Skyrim.esm,,2412.367431640625,10814.697265625,-1450.1728515625
 3bd79:Skyrim.esm,Falmer,1e7b2:Skyrim.esm,the Pale,Duskglow Crevice,19172:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,15290:Skyrim.esm,,3369.860595703125,10261.6162109375,-1452.23876953125
 3bd92:Dragonborn.esm,Cultist,3bd91:Dragonborn.esm,Solstheim,Beast Stone,14296:Dragonborn.esm,wilderness,enemy,darkelf,,4,45,1536,ee08:Dragonborn.esm,800:Dragonborn.esm,63367.734375,57914.32421875,6508.09765625
@@ -2197,9 +2025,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 3c492:Dragonborn.esm,Ash Spawn,35e5e:Dragonborn.esm,Solstheim,Highpoint Tower,184fc:Dragonborn.esm,dungeon,enemy,dlc2ashspawn,3,16,60,1536,184f0:Dragonborn.esm,,4774.7333984375,-1347.4986572265625,-329.9442138671875
 3c65d:Skyrim.esm,Forsworn,3e08a:Skyrim.esm,the Reach,Blind Cliff Cave,18eed:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,21ef9:Skyrim.esm,20dcb:Skyrim.esm,-145393.640625,23088.134765625,79.37890625
 3c65e:Skyrim.esm,Forsworn,442cb:Skyrim.esm,the Reach,Blind Cliff Cave,18eed:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,20dcc:Skyrim.esm,20dcb:Skyrim.esm,-145439.546875,25225.470703125,1170.52001953125
-3c6a:Dawnguard.esm,Vale Sabre Cat,3c67:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,cfc:Dawnguard.esm,wilderness,animal,sabre-cat,,2,60,1536,cfc:Dawnguard.esm,bb5:Dawnguard.esm,18378.298828125,10153.9130859375,-18.33935546875
-3c6b:Dawnguard.esm,Vale Sabre Cat,3c67:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,c84:Dawnguard.esm,wilderness,animal,sabre-cat,,2,60,1536,c84:Dawnguard.esm,bb5:Dawnguard.esm,20888.583984375,9066.1650390625,1302.31787109375
-3c6c:Dawnguard.esm,Vale Sabre Cat,3c67:Dawnguard.esm,no hold,FalmerValleyStart,cfd:Dawnguard.esm,wilderness,animal,sabre-cat,,2,60,1536,cfd:Dawnguard.esm,bb5:Dawnguard.esm,17826.1875,4499.12158203125,607.9891357421875
 3c738:Dragonborn.esm,Goat,3a9c3:Dragonborn.esm,Solstheim,open ground in DLC2SolstheimWorld,edae:Dragonborn.esm,wilderness,animal,goat,,6,20,1536,edae:Dragonborn.esm,800:Dragonborn.esm,25723.17578125,72297.84375,6406.06103515625
 3c962:Skyrim.esm,Wolf,1e7a3:Skyrim.esm,the Rift,Tolvald's Cave,192bc:Skyrim.esm,cave,animal,wolf,2,12,45,1536,15201:Skyrim.esm,,1562.05810546875,2061.1376953125,-326.979248046875
 3c966:Skyrim.esm,Wolf,1e7a3:Skyrim.esm,the Rift,Tolvald's Cave,192bc:Skyrim.esm,cave,animal,wolf,2,12,45,1536,15201:Skyrim.esm,,106.22955322265625,2221.447998046875,-177.65374755859375
@@ -2212,22 +2037,9 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 3ca2b:Dragonborn.esm,Reaver,3ca27:Dragonborn.esm,Solstheim,Sun Stone,142dc:Dragonborn.esm,wilderness,enemy,darkelf,,4,45,1536,eecc:Dragonborn.esm,800:Dragonborn.esm,72655.9375,35297.40625,1407.53125
 3ca2c:Dragonborn.esm,Reaver Outlaw,3ca28:Dragonborn.esm,Solstheim,Sun Stone,142dc:Dragonborn.esm,wilderness,enemy,darkelf,,4,45,1536,eecc:Dragonborn.esm,800:Dragonborn.esm,72802.953125,35295.984375,1401.8115234375
 3ca4e:Dragonborn.esm,Reaver Outlaw,3ca28:Dragonborn.esm,Solstheim,Sun Stone,142dc:Dragonborn.esm,wilderness,enemy,darkelf,,4,45,1536,eecc:Dragonborn.esm,800:Dragonborn.esm,73225.296875,35409.5546875,1401.8115234375
-3cc0a:Skyrim.esm,Blood Horker,e6d71:Skyrim.esm,Winterhold,Sea Cave,15281:Skyrim.esm,cave,enemy,imperial,1,8,30,1536,15281:Skyrim.esm,,955.216552734375,-2632.899658203125,420.0972900390625
-3cc0c:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Winterhold,Sea Cave,15281:Skyrim.esm,cave,animal,mudcrab,1,8,30,1536,15281:Skyrim.esm,,1259.9793701171875,113.19334411621094,65.84492492675781
-3cc11:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Winterhold,Sea Cave,15281:Skyrim.esm,cave,animal,mudcrab,1,8,30,1536,15281:Skyrim.esm,,1333.355712890625,562.673095703125,-0.709747314453125
-3cc2c:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Winterhold,Sea Cave,15281:Skyrim.esm,cave,animal,mudcrab,1,8,30,1536,15281:Skyrim.esm,,1544.45361328125,-1433.1031494140625,382.60418701171875
-3cc8f:Skyrim.esm,Blood Horker,e6d76:Skyrim.esm,no hold,JaphetsFollyMarkers,94b4b:Skyrim.esm,wilderness,enemy,breton,,4,45,1536,94b4b:Skyrim.esm,94b35:Skyrim.esm,-1141.5828857421875,407.91558837890625,1159.348876953125
-3cc9f:Skyrim.esm,Blood Horker,e6d71:Skyrim.esm,no hold,JaphetsFollyMarkers,94b4b:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,94b4b:Skyrim.esm,94b35:Skyrim.esm,-1126.478759765625,1038.889892578125,1174.827880859375
-3cca6:Skyrim.esm,Blood Horker,e6d73:Skyrim.esm,no hold,JaphetsFollyOrigin,94b4e:Skyrim.esm,wilderness,enemy,nord,,4,45,1536,94b4e:Skyrim.esm,94b35:Skyrim.esm,574.3125,1866.796875,743.87109375
-3ccb0:Skyrim.esm,Blood Horker,e6d76:Skyrim.esm,no hold,JaphetsFollyOrigin,94b4e:Skyrim.esm,wilderness,enemy,breton,,4,45,1536,94b4e:Skyrim.esm,94b35:Skyrim.esm,1853.5596923828125,2914.119140625,531.0853271484375
-3ccb6:Skyrim.esm,Blood Horker,e6d75:Skyrim.esm,no hold,JaphetsFollyOrigin,94b4e:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,94b4e:Skyrim.esm,94b35:Skyrim.esm,3581.9375,3923.421875,167.87109375
-3cf46:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f3:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f3:Dragonborn.esm,,-7697.4443359375,-3496.609130859375,1600.0
-3cf47:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f3:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f3:Dragonborn.esm,,-6719.96630859375,-4064.99365234375,1600.0
-3cf48:Dragonborn.esm,Seeker,38fca:Dragonborn.esm,no hold,Apocrypha,142f3:Dragonborn.esm,dungeon,enemy,dlc2seeker,3,16,60,1536,142f3:Dragonborn.esm,,-6536.556640625,-3499.07275390625,1600.0
 3d268:Skyrim.esm,Hagraven,23ab0:Skyrim.esm,Haafingar,Ravenscar Hollow,19291:Skyrim.esm,dungeon,enemy,hagraven,2,12,45,1536,a87c5:Skyrim.esm,,707.2499389648438,2976.025634765625,8243.6171875
 3d269:Skyrim.esm,Frostbite Spider,4b473:Skyrim.esm,Haafingar,Ravenscar Hollow,19291:Skyrim.esm,dungeon,animal,spider,2,12,45,1536,a87c5:Skyrim.esm,,647.8275146484375,3114.806640625,8242.955078125
 3d277:Skyrim.esm,Sabre Cat,3d278:Skyrim.esm,Haafingar,Ravenscar Hollow,19291:Skyrim.esm,dungeon,animal,sabre-cat,2,12,45,1536,91dc:Skyrim.esm,3c:Skyrim.esm,-91624.015625,126445.65625,-13859.6591796875
-3d2a89:WindhelmSSE.esp,Snow Fox,ec96a:Skyrim.esm,no hold,open ground in 0WHMiniBearQuestWorld,29183e:WindhelmSSE.esp,wilderness,animal,fox,,6,20,1536,29183e:WindhelmSSE.esp,291835:WindhelmSSE.esp,-5920.46337890625,4828.62158203125,2545.846923828125
 3d30f:Dragonborn.esm,Ice Wolf,3a9c1:Dragonborn.esm,Solstheim,open ground in DLC2SolstheimWorld,ed43:Dragonborn.esm,wilderness,animal,wolf,,3,30,1536,ed43:Dragonborn.esm,800:Dragonborn.esm,58589.48046875,83432.4609375,2448.6298828125
 3d312:Dragonborn.esm,Horker,23ab1:Skyrim.esm,Solstheim,DLC2POINorth01DB,ed42:Dragonborn.esm,wilderness,animal,horker,,6,20,1536,ed42:Dragonborn.esm,800:Dragonborn.esm,62889.46484375,82106.90625,298.13818359375
 3d313:Dragonborn.esm,Horker,23ab1:Skyrim.esm,Solstheim,open ground in DLC2SolstheimWorld,ed63:Dragonborn.esm,wilderness,animal,horker,,6,20,1536,ed63:Dragonborn.esm,800:Dragonborn.esm,62771.33984375,81792.1640625,291.19580078125
@@ -2294,14 +2106,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 402c0:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,the Pale,Silverdrift Lair,192aa:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,15210:Skyrim.esm,,4028.9716796875,4949.5771484375,-827.2011108398438
 402c1:Skyrim.esm,Draugr,55957:Skyrim.esm,the Pale,Silverdrift Lair,192aa:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,15210:Skyrim.esm,,362.07061767578125,5391.22900390625,-832.0
 402c2:Skyrim.esm,Draugr,bf7b9:Skyrim.esm,the Pale,Silverdrift Lair,192aa:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,15210:Skyrim.esm,,-2556.6533203125,4789.84326171875,-599.8489379882812
-409c:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,SoulCairnPOI01,2cf9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf9:Dawnguard.esm,1408:Dawnguard.esm,-14955.4931640625,-1650.19384765625,382.5820617675781
-409d:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SoulCairnPOI01,2cf9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf9:Dawnguard.esm,1408:Dawnguard.esm,-14534.1640625,-3659.917724609375,303.36468505859375
-409f:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SoulCairnPOI01,2cf9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf9:Dawnguard.esm,1408:Dawnguard.esm,-13830.869140625,-3542.055908203125,331.11456298828125
-40a3:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,SoulCairnPOI01,2cf9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf9:Dawnguard.esm,1408:Dawnguard.esm,-15524.109375,-2804.140380859375,211.8191680908203
 40cde:Skyrim.esm,Skeever,1e7a0:Skyrim.esm,the Rift,Crystaldrift Cave,1915c:Skyrim.esm,cave,animal,skeever,1,8,30,1536,152a0:Skyrim.esm,,-259.76104736328125,2179.634521484375,96.97293090820312
-40ee:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,4045.215087890625,-3055.689208984375,288.0100402832031
-40f0:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,3197.682373046875,-3865.660888671875,208.13314819335938
-4101:Dawnguard.esm,Mistman,bf5c:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,3290.505859375,-2658.9609375,275.0873107910156
 4125b:Skyrim.esm,Skeleton,2d1e0:Skyrim.esm,Falkreath,Ilinalta's Deep,1919c:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,15258:Skyrim.esm,,-1957.56640625,5999.6875,-144.46710205078125
 4133a:Skyrim.esm,Skeleton,2d1e0:Skyrim.esm,Falkreath,Ilinalta's Deep,1919c:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,15258:Skyrim.esm,,-1859.8646240234375,3760.28662109375,-180.3797149658203
 4133b:Skyrim.esm,Novice Necromancer,1e7ca:Skyrim.esm,Falkreath,Ilinalta's Deep,1919c:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,15258:Skyrim.esm,,2868.8544921875,4000.038330078125,-147.63124084472656
@@ -2369,9 +2174,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 44bc9:Skyrim.esm,Bandit,1e79c:Skyrim.esm,Winterhold,Fort Fellhammer,1917f:Skyrim.esm,dungeon,enemy,imperial,1,8,30,1536,446bf:Skyrim.esm,,798.2008666992188,974.1245727539062,-1072.68798828125
 44ca6:Skyrim.esm,Bear,1e7a4:Skyrim.esm,the Rift,Honeystrand Grove,19199:Skyrim.esm,cave,animal,bear,1,8,30,1536,1525d:Skyrim.esm,,1754.214111328125,1578.6806640625,-0.5348281860351562
 44cbd:Skyrim.esm,Bear,1e7a4:Skyrim.esm,the Rift,Honeystrand Grove,19199:Skyrim.esm,cave,animal,bear,1,8,30,1536,1525d:Skyrim.esm,,759.4752197265625,1373.1527099609375,-131.97152709960938
-4574:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SoulCairnPOI05,2cea:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cea:Dawnguard.esm,1408:Dawnguard.esm,-11772.9130859375,-10675.658203125,465.8323974609375
-457a:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2ceb:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2ceb:Dawnguard.esm,1408:Dawnguard.esm,-11338.875,-15126.51953125,632.8511962890625
-457e:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,SoulCairnStartAmbush,2cfb:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2cfb:Dawnguard.esm,1408:Dawnguard.esm,-15716.259765625,-11283.4560546875,520.4558715820312
 458bd:Skyrim.esm,Giant,3053f:Skyrim.esm,the Pale,Red Road Pass,19294:Skyrim.esm,giant-camp,enemy,giant,,2,240,2048,8f71:Skyrim.esm,3c:Skyrim.esm,21304.59765625,80094.328125,-10229.134765625
 458e9:Skyrim.esm,Mammoth,dd641:Skyrim.esm,the Pale,Red Road Pass,19294:Skyrim.esm,giant-camp,animal,mammoth,,4,240,2048,8f71:Skyrim.esm,3c:Skyrim.esm,21158.697265625,81366.578125,-10293.5810546875
 4598b:Skyrim.esm,Deer,422af:Skyrim.esm,Falkreath,POIPineForest10,9afc:Skyrim.esm,wilderness,animal,deer,,6,20,1536,9afc:Skyrim.esm,3c:Skyrim.esm,-62128.9375,-37327.36328125,-1312.412353515625
@@ -2480,13 +2282,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 47953:Skyrim.esm,Bandit,3decb:Skyrim.esm,the Rift,Treva's Watch,192bd:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,15200:Skyrim.esm,,7323.0,368.0,776.0
 47954:Skyrim.esm,Bandit Chief,3df17:Skyrim.esm,the Rift,Treva's Watch,192bd:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,15200:Skyrim.esm,,6638.0,-2139.0,905.0
 47959:Skyrim.esm,Bandit,3decc:Skyrim.esm,the Rift,Treva's Watch,192bd:Skyrim.esm,bandit-camp,enemy,nord,,7,45,2048,15200:Skyrim.esm,,6751.224609375,-1189.312744140625,904.12158203125
-4819d:Skyrim.esm,Skeever,481a0:Skyrim.esm,Haafingar,The Mind Of A Madman,1914a:Skyrim.esm,interior,animal,skeever,,,20,1536,152b4:Skyrim.esm,,-3488.0,-416.0,-64.25016021728516
 48599:Skyrim.esm,Draugr,1e7ad:Skyrim.esm,the Pale,Forsaken Cave,1917b:Skyrim.esm,cave,enemy,draugr,1,8,30,1536,2fd85:Skyrim.esm,,358.78765869140625,5475.4140625,-1010.8472290039062
-4884:Dawnguard.esm,Mistman,bf5c:Dawnguard.esm,no hold,SoulCairnPOIRJ08,2c76:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2c76:Dawnguard.esm,1408:Dawnguard.esm,28483.23828125,11309.8642578125,53.76849365234375
-48b7:Dawnguard.esm,Mistman,bf5c:Dawnguard.esm,no hold,SoulCairnPOIRJ08,2c76:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2c76:Dawnguard.esm,1408:Dawnguard.esm,28489.470703125,10948.2236328125,92.44613647460938
-48ba:Dawnguard.esm,Boneman,71aa:Dawnguard.esm,no hold,SoulCairnPOIRJ08,2c76:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2c76:Dawnguard.esm,1408:Dawnguard.esm,26950.63671875,9266.275390625,1526.1351318359375
-4910:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,SoulCairnPOIRJ08,2c76:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2c76:Dawnguard.esm,1408:Dawnguard.esm,26781.55859375,8940.9345703125,1526.1351318359375
-4980:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,24342.162109375,-6283.88037109375,141.0
 49b12:Skyrim.esm,Forsworn,442ca:Skyrim.esm,the Reach,Broken Tower Redoubt,1914f:Skyrim.esm,dungeon,enemy,breton,2,12,45,1536,9494:Skyrim.esm,3c:Skyrim.esm,-106377.1953125,39691.83203125,-5494.52099609375
 49b16:Skyrim.esm,Forsworn,3f8d4:Skyrim.esm,the Reach,Broken Tower Redoubt,1914f:Skyrim.esm,dungeon,enemy,breton,2,12,45,1536,9495:Skyrim.esm,3c:Skyrim.esm,-107000.03125,38706.0390625,-5051.27880859375
 49b1a:Skyrim.esm,Forsworn,442ca:Skyrim.esm,the Reach,Broken Tower Redoubt,1914f:Skyrim.esm,dungeon,enemy,breton,2,12,45,1536,9495:Skyrim.esm,3c:Skyrim.esm,-109936.6875,39975.2265625,-4769.8369140625
@@ -2506,10 +2302,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 4c08e:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Falkreath,Ilinalta's Deep,1919c:Skyrim.esm,dungeon,animal,mudcrab,1,8,30,1536,9b36:Skyrim.esm,3c:Skyrim.esm,-30219.787109375,-48040.28515625,649.9599609375
 4c287:Skyrim.esm,Skeleton,2d1de:Skyrim.esm,Falkreath,POITundra26,9bdb:Skyrim.esm,wilderness,enemy,skeleton,,4,45,1536,9bdb:Skyrim.esm,3c:Skyrim.esm,-31749.783203125,-66366.03125,912.0
 4c28c:Skyrim.esm,Skeleton,2d1de:Skyrim.esm,Falkreath,POITundra26,9bdb:Skyrim.esm,wilderness,enemy,skeleton,,4,45,1536,9bdb:Skyrim.esm,3c:Skyrim.esm,-32358.599609375,-67190.078125,912.0
-4c6f:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,DLC01SoulCairnOrigin,28ca:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28ca:Dawnguard.esm,1408:Dawnguard.esm,1991.072509765625,3584.5048828125,-3.0282535552978516
-4c72:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,DLC01SoulCairnOrigin,28ca:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28ca:Dawnguard.esm,1408:Dawnguard.esm,3894.5546875,1727.9205322265625,162.21408081054688
-4c75:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,DLC01SoulCairnOrigin,28ca:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28ca:Dawnguard.esm,1408:Dawnguard.esm,3767.090087890625,2239.621826171875,45.20319366455078
-4c77:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,DLC01SoulCairnOrigin,28ca:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28ca:Dawnguard.esm,1408:Dawnguard.esm,3640.664306640625,2145.86083984375,41.086673736572266
 4cbf9:Skyrim.esm,Draugr,567c8:Skyrim.esm,the Reach,Valthume,33da0:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,336fb:Skyrim.esm,,4206.7080078125,1072.93896484375,7428.529296875
 4cbfa:Skyrim.esm,Draugr,6f837:Skyrim.esm,the Reach,Valthume,33da0:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,336fb:Skyrim.esm,,2294.218017578125,782.7166748046875,7424.0
 4cef2:Skyrim.esm,Master Vampire,2f9e2:Skyrim.esm,Haafingar,Pinemoon Cave,19288:Skyrim.esm,cave,enemy,bretonracevampire,1,8,30,1536,15231:Skyrim.esm,,1084.1873779296875,3325.06640625,-367.0830078125
@@ -2548,11 +2340,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 50c49:Skyrim.esm,Forsworn,b41fd:Skyrim.esm,the Reach,Karthspire,1925f:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,7171:Skyrim.esm,3c:Skyrim.esm,-131319.546875,7488.5166015625,-7840.5283203125
 50c4a:Skyrim.esm,Forsworn,c24bb:Skyrim.esm,the Reach,Karthspire,1925f:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,9581:Skyrim.esm,3c:Skyrim.esm,-130503.03125,9571.017578125,-8089.64306640625
 50d2e:Skyrim.esm,Falmer,1e7b2:Skyrim.esm,Winterhold,Blackreach,18ee8:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,237d0:Skyrim.esm,1ee62:Skyrim.esm,3630.203857421875,17553.56640625,864.353759765625
-514c:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,SoulCairnPOI04,2cec:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2cec:Dawnguard.esm,1408:Dawnguard.esm,-9238.1240234375,-16388.03515625,632.8511962890625
 516ac:SkyrimSewers.esp,Dwarven Centurion,10fce7:Skyrim.esm,the Reach,Markarth Sewers,4f1ce:SkyrimSewers.esp,sewer,enemy,dwarvencenturion,1,8,30,1536,4fcdf:SkyrimSewers.esp,,18863.81640625,5429.53564453125,5970.72216796875
-516c:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,SoulCairnHuskMerchant,2d45:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2d45:Dawnguard.esm,1408:Dawnguard.esm,-3886.51513671875,-4383.73291015625,160.92388916015625
-5173:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,SoulCairnTome03,2c98:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2c98:Dawnguard.esm,1408:Dawnguard.esm,16501.82421875,-11518.1787109375,120.15109252929688
-5177:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,SoulCairnTome03,2c98:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2c98:Dawnguard.esm,1408:Dawnguard.esm,16508.056640625,-11879.8193359375,158.8287353515625
 51844:Skyrim.esm,Vampire Fledgling,2f9e1:Skyrim.esm,Falkreath,Haemar's Shame,1918f:Skyrim.esm,cave,enemy,bretonracevampire,1,8,30,1536,15268:Skyrim.esm,,6220.53271484375,-3326.826904296875,-1044.22021484375
 51845:Skyrim.esm,Vampire Fledgling,2f9e1:Skyrim.esm,Falkreath,Haemar's Shame,1918f:Skyrim.esm,cave,enemy,bretonracevampire,1,8,30,1536,15268:Skyrim.esm,,5318.32421875,-732.2708740234375,-725.6277465820312
 51846:Skyrim.esm,Vampire's Thrall,2ee9e:Skyrim.esm,Falkreath,Haemar's Shame,1918f:Skyrim.esm,cave,enemy,nord,1,8,30,1536,15268:Skyrim.esm,,6275.02880859375,-2220.8583984375,-1233.472412109375
@@ -2596,15 +2384,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 547b6:Skyrim.esm,Flame Atronach,42479:Skyrim.esm,Eastmarch,Cragwallow Slope,1915a:Skyrim.esm,dungeon,enemy,atronachflame,1,8,30,1536,152a8:Skyrim.esm,,3165.119140625,3220.803466796875,743.9017333984375
 54d31:Skyrim.esm,Frost Troll,23abb:Skyrim.esm,Whiterun,Cold Rock Pass,bc0a3:Skyrim.esm,dungeon,animal,troll,1,8,30,1536,54d0e:Skyrim.esm,,358.5289001464844,3725.1015625,7161.6064453125
 54dcd:Skyrim.esm,Bear,1e7a4:Skyrim.esm,Falkreath,Moss Mother Cavern,1927e:Skyrim.esm,dungeon,animal,bear,1,8,30,1536,1e49e:Skyrim.esm,1e49d:Skyrim.esm,-54843.31640625,-54702.578125,2142.590576171875
-5624:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,-19601.80078125,16312.9326171875,1480.24658203125
-5626:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,-18832.9375,16403.1875,1480.24658203125
-5643:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,-19174.01171875,16464.953125,1480.24658203125
-565e:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2d17:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2d17:Dawnguard.esm,1408:Dawnguard.esm,-23840.203125,9925.771484375,838.2317504882812
-5660:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2d17:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2d17:Dawnguard.esm,1408:Dawnguard.esm,-24037.02734375,10311.0947265625,866.7319946289062
-56d4:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SoulCairnTome02,2cf6:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf6:Dawnguard.esm,1408:Dawnguard.esm,-13071.3310546875,9554.958984375,160.77215576171875
-56d5:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,SoulCairnTome02,2cf6:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf6:Dawnguard.esm,1408:Dawnguard.esm,-13722.4033203125,9125.046875,192.103271484375
-56e3:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SoulCairnTome02,2cf6:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf6:Dawnguard.esm,1408:Dawnguard.esm,-14530.9033203125,9975.47265625,194.75262451171875
-56e9:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,SoulCairnTome02,2cf6:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2cf6:Dawnguard.esm,1408:Dawnguard.esm,-14063.4140625,10912.29296875,254.20828247070312
 5776e:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,the Pale,Brinehammer,192a0:Skyrim.esm,dungeon,animal,mudcrab,1,8,30,1536,91e7:Skyrim.esm,3c:Skyrim.esm,-1757.9036865234375,118979.2265625,-13409.1728515625
 5776f:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,the Pale,Brinehammer,192a0:Skyrim.esm,dungeon,animal,mudcrab,1,8,30,1536,9208:Skyrim.esm,3c:Skyrim.esm,-3207.7900390625,118464.0859375,-13752.9951171875
 579e2:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,Winterhold,Blackreach,18ee8:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,237db:Skyrim.esm,1ee62:Skyrim.esm,5446.43310546875,8617.0859375,2120.2265625
@@ -2620,12 +2399,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 57ca4:Skyrim.esm,Falmer,1e7b2:Skyrim.esm,Eastmarch,Mzulft,19281:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,54b70:Skyrim.esm,,-399.744140625,-979.5909423828125,-1014.2380981445312
 57cb0:Skyrim.esm,Falmer,1e7b4:Skyrim.esm,Eastmarch,Mzulft,19281:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,54b70:Skyrim.esm,,-1151.001220703125,16896.99609375,-640.0
 57cb7:Skyrim.esm,Chaurus,1fa28:Skyrim.esm,Eastmarch,Mzulft,19281:Skyrim.esm,dungeon,animal,chaurus,2,12,45,1536,54b70:Skyrim.esm,,-2625.0107421875,16904.99609375,-352.0
-57d5:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,SCTest1,2ce5:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ce5:Dawnguard.esm,1408:Dawnguard.esm,-8684.3984375,8549.7412109375,499.2493896484375
-57d7:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,SCTest1,2ce5:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ce5:Dawnguard.esm,1408:Dawnguard.esm,-9158.037109375,8343.1494140625,499.2493896484375
-57d9:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2ce6:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ce6:Dawnguard.esm,1408:Dawnguard.esm,-8796.5546875,7980.224609375,499.2493896484375
-57db:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2ce6:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2ce6:Dawnguard.esm,1408:Dawnguard.esm,-8748.8359375,7701.39306640625,499.2493896484375
-57df:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2b1c:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,2b1c:Dawnguard.esm,1408:Dawnguard.esm,-8141.14453125,8229.7236328125,499.2493896484375
-5811:Dawnguard.esm,Mistman,bf5c:Dawnguard.esm,no hold,DLC01SoulCairnCemetaryKeeper01,2d16:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2d16:Dawnguard.esm,1408:Dawnguard.esm,-22988.65625,15133.8134765625,2240.0
 58782:Skyrim.esm,Bandit,1e79e:Skyrim.esm,Hjaalmarch,Mzinchaleft,19280:Skyrim.esm,dungeon,enemy,imperial,2,12,45,1536,1523d:Skyrim.esm,,790.6880493164062,2623.863037109375,-511.9999694824219
 58783:Skyrim.esm,Bandit,15be5:Skyrim.esm,Hjaalmarch,Mzinchaleft,19280:Skyrim.esm,dungeon,enemy,imperial,2,12,45,1536,1523d:Skyrim.esm,,1186.6328125,2545.920166015625,-512.0
 58784:Skyrim.esm,Bandit,1e79f:Skyrim.esm,Hjaalmarch,Mzinchaleft,19280:Skyrim.esm,dungeon,enemy,breton,2,12,45,1536,1523d:Skyrim.esm,,-2048.61474609375,5766.013671875,-1019.83203125
@@ -2656,14 +2429,9 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 5b0e8:Skyrim.esm,Bandit,5b0e6:Skyrim.esm,the Pale,Duskglow Crevice,19172:Skyrim.esm,dungeon,enemy,nord,2,12,45,1536,15290:Skyrim.esm,,874.9716186523438,2059.1162109375,-260.44970703125
 5b0e9:Skyrim.esm,Bandit,5b0e7:Skyrim.esm,the Pale,Duskglow Crevice,19172:Skyrim.esm,dungeon,enemy,orc,2,12,45,1536,15290:Skyrim.esm,,862.7407836914062,2242.90869140625,-256.72943115234375
 5b824:Skyrim.esm,Master Vampire,5b830:Skyrim.esm,Falkreath,Bloodlet Throne,16f85:Skyrim.esm,dungeon,enemy,elderracevampire,1,8,30,1536,16ea1:Skyrim.esm,,-1662.0423583984375,-2273.1943359375,873.119873046875
-5ba31:Skyrim.esm,Skeever,23ab7:Skyrim.esm,the Reach,Obscured Passage,5a01a:Skyrim.esm,dungeon,animal,skeever,1,8,30,1536,5a01a:Skyrim.esm,,-1932.0977783203125,-69.8018569946289,547.330322265625
-5ba32:Skyrim.esm,Skeever,23ab7:Skyrim.esm,the Reach,Obscured Passage,5a01a:Skyrim.esm,dungeon,animal,skeever,1,8,30,1536,5a01a:Skyrim.esm,,-1665.500244140625,751.187255859375,974.7593994140625
-5ba34:Skyrim.esm,Skeever,23ab7:Skyrim.esm,the Reach,Obscured Passage,5a01a:Skyrim.esm,dungeon,animal,skeever,1,8,30,1536,5a01a:Skyrim.esm,,-2543.782958984375,2039.6671142578125,973.8216552734375
-5ba3a:Skyrim.esm,Skeever,23ab7:Skyrim.esm,the Reach,Obscured Passage,5a01a:Skyrim.esm,dungeon,animal,skeever,1,8,30,1536,5a01a:Skyrim.esm,,-2769.742431640625,2020.856201171875,971.4146728515625
 5bed8:Skyrim.esm,Falmer,1e7b3:Skyrim.esm,the Pale,Duskglow Crevice,19172:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,15290:Skyrim.esm,,1589.8040771484375,5635.63671875,-778.28515625
 5beda:Skyrim.esm,Falmer,1e7b2:Skyrim.esm,the Pale,Duskglow Crevice,19172:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,15290:Skyrim.esm,,1670.8302001953125,5458.4912109375,-778.28515625
 5c3d6:Skyrim.esm,Draugr,4a04e:Skyrim.esm,the Reach,Dustman's Cairn,19173:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,1528c:Skyrim.esm,,-2733.012939453125,5573.36669921875,-927.8313598632812
-5cfa6:Skyrim.esm,Frostbite Spider,5cfd4:Skyrim.esm,Falkreath,Warehouses,e9da7:Skyrim.esm,interior,animal,spider,,,20,1536,7e00f:Skyrim.esm,,2460.978271484375,-911.7862548828125,5568.0
 5d00e:Skyrim.esm,Forsworn,106e39:Skyrim.esm,Whiterun,Serpent's Bluff Redoubt,192c4:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,151fa:Skyrim.esm,,3292.44580078125,-636.353759765625,576.5845336914062
 5d366:Skyrim.esm,Horker,23ab1:Skyrim.esm,no hold,BrinewaterGrottoStart,5001c:Skyrim.esm,wilderness,animal,horker,,6,20,1536,5001c:Skyrim.esm,50015:Skyrim.esm,1823.113525390625,2430.809814453125,244.1438751220703
 5d4c7:Skyrim.esm,Forsworn,3e085:Skyrim.esm,the Reach,Dead Crone Rock,19160:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,15295:Skyrim.esm,,-1021.4700927734375,-1049.645263671875,-1280.0
@@ -2674,7 +2442,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 5e93a:Skyrim.esm,Skeleton,bccc7:Skyrim.esm,Winterhold,Fort Kastav,19182:Skyrim.esm,wilderness,enemy,skeleton,,4,45,1536,9014:Skyrim.esm,3c:Skyrim.esm,116632.0078125,56312.671875,-2907.04052734375
 5e97c:Skyrim.esm,Novice Necromancer,1e7ca:Skyrim.esm,Winterhold,Fort Kastav,19182:Skyrim.esm,wilderness,enemy,breton,,4,45,1536,9014:Skyrim.esm,3c:Skyrim.esm,116627.5390625,56419.35546875,-2917.4990234375
 5e9e6:Skyrim.esm,Skeleton,2d1fc:Skyrim.esm,Winterhold,Fort Kastav,19182:Skyrim.esm,wilderness,enemy,skeleton,,4,45,1536,9014:Skyrim.esm,3c:Skyrim.esm,116441.328125,56249.4140625,-2936.42236328125
-5ea9:Dawnguard.esm,Falmer,1e7b2:Skyrim.esm,no hold,FalmerPlayground,ce5:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,ce5:Dawnguard.esm,bb5:Dawnguard.esm,-19928.9765625,22418.2578125,4846.31103515625
 5ed5c:Skyrim.esm,Draugr,c3b26:Skyrim.esm,the Reach,Soljund's Sinkhole,192b1:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f3:Skyrim.esm,,867.851318359375,2029.008544921875,8.459678649902344
 5ed5f:Skyrim.esm,Draugr,55953:Skyrim.esm,the Reach,Soljund's Sinkhole,192b1:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f3:Skyrim.esm,,-867.2037353515625,-453.428466796875,1088.0
 5ed60:Skyrim.esm,Draugr,55953:Skyrim.esm,the Reach,Soljund's Sinkhole,192b1:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,151f3:Skyrim.esm,,-971.2791137695312,-1111.272216796875,815.3409423828125
@@ -2729,13 +2496,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 628f3:Skyrim.esm,Skeleton,739a8:Skyrim.esm,Whiterun,Fellglow Keep,19177:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,15283:Skyrim.esm,,3438.646728515625,6946.9638671875,42.669219970703125
 628f4:Skyrim.esm,Skeleton,739a8:Skyrim.esm,Whiterun,Fellglow Keep,19177:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,15283:Skyrim.esm,,3877.33740234375,7526.0478515625,58.61228942871094
 62b71:Skyrim.esm,Draugr,567c8:Skyrim.esm,Winterhold,Saarthal,19299:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,1aec3:Skyrim.esm,,4693.1337890625,-1693.5281982421875,249.7502899169922
-6351:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2d0c:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2d0c:Dawnguard.esm,1408:Dawnguard.esm,-16537.349609375,-10432.890625,565.574951171875
-6361:Dawnguard.esm,Wrathman,4575:Dawnguard.esm,no hold,SoulCairnTest2,2ca3:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2ca3:Dawnguard.esm,1408:Dawnguard.esm,12943.435546875,-1943.904541015625,205.14004516601562
-6383:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,SoulCairnPOIRJ09,2c97:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2c97:Dawnguard.esm,1408:Dawnguard.esm,17994.2578125,-6307.560546875,-41.116973876953125
-6393:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2c95:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2c95:Dawnguard.esm,1408:Dawnguard.esm,17242.40625,3870.89501953125,275.0986328125
-639d:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28c8:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,28c8:Dawnguard.esm,1408:Dawnguard.esm,7290.15771484375,-2426.0283203125,-80.38916015625
-63a2:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28c7:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,28c7:Dawnguard.esm,1408:Dawnguard.esm,5828.4033203125,3362.209228515625,69.19631958007812
-63a7:Dawnguard.esm,Whispering Spirit,1a8ef:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,2b1b:Dawnguard.esm,wilderness,enemy,dlc1soulcairnsoulwisp,,4,45,1536,2b1b:Dawnguard.esm,1408:Dawnguard.esm,-8048.52978515625,14688.369140625,84.08935546875
 63d7f:Skyrim.esm,Bandit,1e79e:Skyrim.esm,Hjaalmarch,open ground in Tamriel,8f37:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,8f37:Skyrim.esm,3c:Skyrim.esm,5664.4501953125,86023.859375,-11350.5703125
 63d80:Skyrim.esm,Bandit,1e79c:Skyrim.esm,Hjaalmarch,Mzinchaleft,19280:Skyrim.esm,dungeon,enemy,imperial,2,12,45,1536,8f56:Skyrim.esm,3c:Skyrim.esm,6886.33056640625,84892.484375,-11990.5703125
 63d94:Skyrim.esm,Bandit,1e79c:Skyrim.esm,Hjaalmarch,Mzinchaleft,19280:Skyrim.esm,dungeon,enemy,imperial,2,12,45,1536,8f56:Skyrim.esm,3c:Skyrim.esm,7580.70458984375,83655.203125,-11990.5703125
@@ -2759,13 +2519,8 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 648a6:Skyrim.esm,Skeleton,bccc7:Skyrim.esm,the Rift,Lost Tongue Overlook,1916a:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,bdcf:Skyrim.esm,3c:Skyrim.esm,171318.265625,-123183.7421875,16466.12890625
 648a7:Skyrim.esm,Skeleton,bccc7:Skyrim.esm,the Rift,open ground in Tamriel,bdd1:Skyrim.esm,wilderness,enemy,skeleton,,4,45,1536,bdd1:Skyrim.esm,3c:Skyrim.esm,167643.71875,-122902.640625,14657.171875
 648b8:Skyrim.esm,Skeleton,bccc7:Skyrim.esm,the Rift,Lost Tongue Overlook,1916a:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,bdcd:Skyrim.esm,3c:Skyrim.esm,174850.515625,-123398.0859375,16623.08203125
-64ab:Dawnguard.esm,Keeper,7b0f:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1soulcairnkeeper,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,-21787.16015625,13395.4482421875,832.0
 664f4:Skyrim.esm,Giant,3053f:Skyrim.esm,Whiterun,Guldun Rock,1918e:Skyrim.esm,giant-camp,enemy,giant,,2,240,2048,960e:Skyrim.esm,3c:Skyrim.esm,73150.03125,-10533.326171875,-496.24609375
-670d:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,Reaper's Lair,6429:Dawnguard.esm,dungeon,enemy,dlc1blackskeleton,2,12,45,1536,6429:Dawnguard.esm,,-1013.501708984375,761.5406494140625,271.85546875
-6719:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,Reaper's Lair,6429:Dawnguard.esm,dungeon,enemy,dlc1blackskeleton,2,12,45,1536,6429:Dawnguard.esm,,-304.05316162109375,870.2061767578125,271.85546875
 671a0:Skyrim.esm,Falmer,9c959:Skyrim.esm,Winterhold,Alftand,18ee1:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,56c1b:Skyrim.esm,,6506.19091796875,-5287.5087890625,-3696.32421875
-671d:Dawnguard.esm,Boneman,bf5e:Dawnguard.esm,no hold,Reaper's Lair,6429:Dawnguard.esm,dungeon,enemy,dlc1blackskeleton,2,12,45,1536,6429:Dawnguard.esm,,-112.33853149414062,720.664794921875,271.85546875
-671e:Dawnguard.esm,Boneman,150af:Dawnguard.esm,no hold,Reaper's Lair,6429:Dawnguard.esm,dungeon,enemy,dlc1blackskeleton,2,12,45,1536,6429:Dawnguard.esm,,-1361.1767578125,736.48876953125,271.85546875
 675a:Dawnguard.esm,Master Vampire,14c7c:Dawnguard.esm,the Rift,Redwater Den,4d6f:Dawnguard.esm,dungeon,enemy,imperialracevampire,1,8,30,1536,5eaa:Dawnguard.esm,,4166.294921875,3851.96337890625,6906.63330078125
 67f2c:Skyrim.esm,Frostbite Spider,4b473:Skyrim.esm,Eastmarch,Snapleg Cave,192ae:Skyrim.esm,cave,animal,spider,2,12,45,1536,67f2a:Skyrim.esm,,1495.32861328125,1587.3106689453125,-2324.926025390625
 681e9:Skyrim.esm,Mammoth,dd641:Skyrim.esm,Eastmarch,Steamcrag Camp,1916d:Skyrim.esm,giant-camp,animal,mammoth,,4,240,2048,ba23:Skyrim.esm,3c:Skyrim.esm,140895.671875,-10394.6923828125,-9909.9794921875
@@ -2836,8 +2591,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 70a2a:Arena - Markarth Side.esp,Skeever,23ab7:Skyrim.esm,Eastmarch,Morvunskar Crypts,6b8ce:Arena - Markarth Side.esp,dungeon,animal,skeever,2,12,45,1536,5900:Arena - Markarth Side.esp,,2504.439697265625,4210.96240234375,377.3111572265625
 70a2c:Arena - Markarth Side.esp,Draugr,25eaf:Skyrim.esm,Eastmarch,Morvunskar Crypts,6b8ce:Arena - Markarth Side.esp,dungeon,enemy,draugr,2,12,45,1536,5900:Arena - Markarth Side.esp,,-1929.67236328125,4163.6923828125,-124.47105407714844
 71be4:Skyrim.esm,Werewolf,1e7cc:Skyrim.esm,Winterhold,Driftshade Sanctuary,1916e:Skyrim.esm,dungeon,animal,wolf,1,8,30,1536,3dd34:Skyrim.esm,,3699.52783203125,4843.1669921875,7722.96484375
-71eb:Dawnguard.esm,Keeper,74f9:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1soulcairnkeeper,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,27619.150390625,15446.546875,4155.49951171875
-71ec:Dawnguard.esm,Keeper,74f8:Dawnguard.esm,no hold,open ground in DLC01SoulCairn,28b9:Dawnguard.esm,wilderness,enemy,dlc1soulcairnkeeper,,4,45,1536,28b9:Dawnguard.esm,1408:Dawnguard.esm,14090.599609375,-11440.9482421875,359.6475524902344
 7261f:Skyrim.esm,Skeleton,2d1e0:Skyrim.esm,the Rift,Northwind Summit,19169:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,bb8c:Skyrim.esm,3c:Skyrim.esm,150589.921875,-53918.83203125,13176.4072265625
 72620:Skyrim.esm,Skeleton,2d1fd:Skyrim.esm,the Rift,Northwind Summit,19169:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,bb8c:Skyrim.esm,3c:Skyrim.esm,151123.875,-53860.9375,13176.4072265625
 72621:Skyrim.esm,Skeleton,2d1fc:Skyrim.esm,the Rift,Northwind Summit,19169:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,bb8c:Skyrim.esm,3c:Skyrim.esm,150894.53125,-53976.921875,13176.0
@@ -2866,14 +2619,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 74f29:Skyrim.esm,Witch,b82fb:Skyrim.esm,the Rift,Darklight Tower,1915d:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,1529f:Skyrim.esm,,58.5826416015625,-3007.83447265625,1011.232666015625
 74f2b:Skyrim.esm,Witch,b82fb:Skyrim.esm,the Rift,Darklight Tower,1915d:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,3cbcb:Skyrim.esm,,2298.75,2251.44580078125,6017.64990234375
 7502a:Skyrim.esm,Skeleton,52543:Skyrim.esm,Winterhold,open ground in Tamriel,d74:Skyrim.esm,wilderness,enemy,skeleton,,4,45,1536,d74:Skyrim.esm,3c:Skyrim.esm,99114.8984375,76225.34375,-3071.683837890625
-759ed:Skyrim.esm,Draugr,ebc2d:Skyrim.esm,Falkreath,E3 Bleak Falls Barrow,998be:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,75669:Skyrim.esm,,6501.2119140625,-8107.35009765625,-2562.611083984375
-759f3:Skyrim.esm,Draugr,ebc2c:Skyrim.esm,Falkreath,E3 Bleak Falls Barrow,998be:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,75669:Skyrim.esm,,7339.505859375,-7666.91796875,-2562.8662109375
-759fe:Skyrim.esm,Restless Draugr,ebc2b:Skyrim.esm,Falkreath,E3 Bleak Falls Barrow,998be:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,75669:Skyrim.esm,,7657.94140625,-7278.5458984375,-2309.333984375
-75a57:Skyrim.esm,Draugr,ebc28:Skyrim.esm,Falkreath,E3 Bleak Falls Barrow,998be:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,75669:Skyrim.esm,,8496.6279296875,-6760.8193359375,-2056.009521484375
-75a94:Skyrim.esm,Draugr,ea513:Skyrim.esm,Falkreath,E3 Bleak Falls Barrow,998be:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,75669:Skyrim.esm,,8707.2998046875,-5703.05126953125,-2049.77490234375
-75d0b:Skyrim.esm,Draugr,ea50d:Skyrim.esm,Falkreath,E3 Bleak Falls Barrow,998be:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,75669:Skyrim.esm,,6637.6826171875,-8671.884765625,-2567.86572265625
-75d0d:Skyrim.esm,Restless Draugr,ea512:Skyrim.esm,Falkreath,E3 Bleak Falls Barrow,998be:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,75669:Skyrim.esm,,6653.68994140625,-8732.5068359375,-2567.86572265625
-75e0e:Skyrim.esm,Draugr Wight,ea50f:Skyrim.esm,Falkreath,E3 Bleak Falls Barrow,998be:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,75669:Skyrim.esm,,8677.81640625,-4699.76171875,-2053.701171875
 76244:Skyrim.esm,Falmer,7625c:Skyrim.esm,Hjaalmarch,Chillwind Depths,19154:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,3e908:Skyrim.esm,,-101.67155456542969,2466.660400390625,5919.07958984375
 76255:Skyrim.esm,Falmer,7625c:Skyrim.esm,Hjaalmarch,Chillwind Depths,19154:Skyrim.esm,dungeon,enemy,falmer,2,12,45,1536,3e908:Skyrim.esm,,-1381.864990234375,3140.602294921875,5961.64990234375
 7673e:Skyrim.esm,Bandit,3decc:Skyrim.esm,the Pale,Raldbthar,90576:Skyrim.esm,dungeon,enemy,nord,2,12,45,1536,15257:Skyrim.esm,,3314.92822265625,-3267.99951171875,160.0
@@ -2882,8 +2627,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 767f6:Skyrim.esm,Bandit,15be5:Skyrim.esm,the Pale,Raldbthar,90576:Skyrim.esm,dungeon,enemy,imperial,2,12,45,1536,15257:Skyrim.esm,,3375.00048828125,-5300.0,144.0001220703125
 7683d:Skyrim.esm,Falmer,9c959:Skyrim.esm,the Pale,Irkngthand,1919d:Skyrim.esm,cave,enemy,falmer,2,12,45,1536,7614c:Skyrim.esm,,6632.0205078125,2133.300048828125,14727.185546875
 76898:Skyrim.esm,Dwarven Sphere,10ee51:Skyrim.esm,the Pale,Irkngthand,1919d:Skyrim.esm,cave,enemy,dwarvensphere,2,12,45,1536,7614c:Skyrim.esm,,8415.9189453125,-355.14569091796875,13225.05859375
-768e:Dawnguard.esm,Mistman,71af:Dawnguard.esm,no hold,DLC01SoulCairnCraterKeeper,2c75:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2c75:Dawnguard.esm,1408:Dawnguard.esm,27115.115234375,14096.859375,120.0
-7690:Dawnguard.esm,Mistman,71af:Dawnguard.esm,no hold,DLC01SoulCairnCraterKeeper,2c75:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2c75:Dawnguard.esm,1408:Dawnguard.esm,25435.4296875,12536.0673828125,-84.268798828125
 76ff4:Skyrim.esm,Forsworn,3f8d4:Skyrim.esm,the Reach,Broken Tower Redoubt,1914f:Skyrim.esm,dungeon,enemy,breton,2,12,45,1536,9495:Skyrim.esm,3c:Skyrim.esm,-108407.1875,38671.23046875,-3832.380859375
 7732a:Skyrim.esm,Goat,2ebe2:Skyrim.esm,the Reach,DragonMoundReach03,6fa1:Skyrim.esm,wilderness,animal,goat,,6,20,1536,6fa1:Skyrim.esm,3c:Skyrim.esm,-137083.078125,67600.0,-7055.3203125
 7732b:Skyrim.esm,Goat,2ebe2:Skyrim.esm,the Reach,DragonMoundReach03,6fa1:Skyrim.esm,wilderness,animal,goat,,6,20,1536,6fa1:Skyrim.esm,3c:Skyrim.esm,-137159.5625,68470.53125,-7097.49853515625
@@ -2929,7 +2672,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 78f62:Skyrim.esm,Spellsword,b11ef:Skyrim.esm,Falkreath,Southfringe Sanctum,1914c:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,20c1b:Skyrim.esm,20bfe:Skyrim.esm,139701.84375,-62723.5703125,10782.583984375
 78f63:Skyrim.esm,Spellsword,b11ef:Skyrim.esm,Falkreath,Southfringe Sanctum,1914c:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,20c32:Skyrim.esm,20bfe:Skyrim.esm,135454.25,-64659.19921875,9600.0791015625
 78f64:Skyrim.esm,Spellsword,b11ef:Skyrim.esm,Falkreath,Southfringe Sanctum,1914c:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,20c33:Skyrim.esm,20bfe:Skyrim.esm,135477.375,-65980.203125,9578.861328125
-792a:Dawnguard.esm,Frostbite Spider,5d007:Skyrim.esm,no hold,Quick Test Cell,74f5:Dawnguard.esm,interior,animal,spider,,,20,1536,74f5:Dawnguard.esm,,1252.6002197265625,1826.1239013671875,6784.0
 7aaa1:Skyrim.esm,Wolf,1e7a3:Skyrim.esm,the Pale,open ground in Tamriel,916f:Skyrim.esm,wilderness,animal,wolf,,3,30,1536,916f:Skyrim.esm,3c:Skyrim.esm,90595.1640625,10307.091796875,-1699.38427734375
 7aaa2:Skyrim.esm,Wolf,1e7a3:Skyrim.esm,Eastmarch,open ground in Tamriel,9130:Skyrim.esm,wilderness,animal,wolf,,3,30,1536,9130:Skyrim.esm,3c:Skyrim.esm,94871.3359375,17522.5390625,-5282.43359375
 7aaa3:Skyrim.esm,Wolf,1e7a3:Skyrim.esm,Eastmarch,open ground in Tamriel,d74:Skyrim.esm,wilderness,animal,wolf,,3,30,1536,d74:Skyrim.esm,3c:Skyrim.esm,94887.4765625,17973.515625,-5207.67431640625
@@ -3025,7 +2767,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 7ac68:Skyrim.esm,Goat,422b2:Skyrim.esm,Winterhold,POISnowy31,8f1a:Skyrim.esm,wilderness,animal,goat,,6,20,1536,8f1a:Skyrim.esm,3c:Skyrim.esm,125510.9609375,86079.4453125,-9357.3525390625
 7ac69:Skyrim.esm,Goat,422b2:Skyrim.esm,Winterhold,POISnowy31,8f1a:Skyrim.esm,wilderness,animal,goat,,6,20,1536,8f1a:Skyrim.esm,3c:Skyrim.esm,125687.4609375,86460.359375,-9412.23828125
 7ad8e:Skyrim.esm,Horse,8b5d1:Skyrim.esm,the Pale,Loreius Farm,18e3b:Skyrim.esm,farm,animal,horse,,8,20,512,d74:Skyrim.esm,3c:Skyrim.esm,36124.1796875,24281.400390625,-7429.076171875
-7b04:Dawnguard.esm,Mistman,71af:Dawnguard.esm,no hold,DLC01SoulCairnCraterKeeper,2c75:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonnecro,,4,45,1536,2c75:Dawnguard.esm,1408:Dawnguard.esm,27003.2109375,15777.6181640625,239.595458984375
 7b06e:Skyrim.esm,Death Hound,17ec2:Dawnguard.esm,Falkreath,Bloodlet Throne,16f85:Skyrim.esm,dungeon,enemy,dlc1deathhound,1,8,30,1536,16ea1:Skyrim.esm,,-1269.556884765625,-2375.113037109375,486.26495361328125
 7b071:Skyrim.esm,Death Hound,17ec2:Dawnguard.esm,Falkreath,Bloodlet Throne,16f85:Skyrim.esm,dungeon,enemy,dlc1deathhound,1,8,30,1536,16ea1:Skyrim.esm,,-657.8803100585938,-1872.7908935546875,496.3771057128906
 7b074:Skyrim.esm,Death Hound,17ec2:Dawnguard.esm,Falkreath,Bloodlet Throne,16f85:Skyrim.esm,dungeon,enemy,dlc1deathhound,1,8,30,1536,16ea1:Skyrim.esm,,-660.8070068359375,-1771.4124755859375,492.9830322265625
@@ -3961,9 +3702,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 8704c:Skyrim.esm,Draugr,567c8:Skyrim.esm,the Reach,Ragnvald,1928f:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,1b7c0:Skyrim.esm,,734.58056640625,-2464.051025390625,4318.8271484375
 87659:Skyrim.esm,Draugr,55956:Skyrim.esm,the Reach,Ragnvald,1928f:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,1b7c0:Skyrim.esm,,439.19891357421875,79.95256042480469,4536.67431640625
 8765c:Skyrim.esm,Restless Draugr,1e7ac:Skyrim.esm,the Reach,Ragnvald,1928f:Skyrim.esm,dungeon,enemy,draugr,3,16,60,1536,1d09a:Skyrim.esm,,4728.7294921875,1294.1688232421875,7544.0087890625
-88f25:Skyrim.esm,Blackblood Marauder,dc8da:Skyrim.esm,Hjaalmarch,The Icerunner,1929e:Skyrim.esm,dungeon,enemy,nord,1,8,30,1536,1521b:Skyrim.esm,,-139.8943328857422,314.7880859375,375.566650390625
-88f2d:Skyrim.esm,Blackblood Marauder,dc8db:Skyrim.esm,Hjaalmarch,The Icerunner,1929e:Skyrim.esm,dungeon,enemy,nord,1,8,30,1536,1521b:Skyrim.esm,,-269.3517761230469,-483.3302917480469,378.6053161621094
-88f4f:Skyrim.esm,Blackblood Marauder,dc8d9:Skyrim.esm,Hjaalmarch,The Icerunner,1929e:Skyrim.esm,dungeon,enemy,nord,1,8,30,1536,1521b:Skyrim.esm,,-285.49456787109375,-1188.24609375,416.3497314453125
 88f54:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Whiterun,POITundra12,956b:Skyrim.esm,wilderness,animal,mudcrab,,6,20,1536,956b:Skyrim.esm,3c:Skyrim.esm,-40697.31640625,8925.44921875,-7594.01416015625
 88f55:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Whiterun,open ground in Tamriel,956c:Skyrim.esm,wilderness,animal,mudcrab,,6,20,1536,956c:Skyrim.esm,3c:Skyrim.esm,-41287.265625,8936.8876953125,-7594.01416015625
 88f56:Skyrim.esm,Mudcrab,8cacc:Skyrim.esm,Whiterun,POITundra12,956b:Skyrim.esm,wilderness,animal,mudcrab,,6,20,1536,956b:Skyrim.esm,3c:Skyrim.esm,-40592.66015625,8338.8037109375,-7575.201171875
@@ -4019,7 +3757,6 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 900a5:Skyrim.esm,Forsworn Shaman,9ff88:Skyrim.esm,Whiterun,Serpent's Bluff Redoubt,192c4:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,99fc:Skyrim.esm,3c:Skyrim.esm,-95990.859375,-5130.873046875,1480.33642578125
 900a7:Skyrim.esm,Forsworn Briarheart,a4e5c:Skyrim.esm,Whiterun,Serpent's Bluff Redoubt,192c4:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,99fc:Skyrim.esm,3c:Skyrim.esm,-96042.8515625,-7494.111328125,1634.6368408203125
 900a9:Skyrim.esm,Forsworn,9ff83:Skyrim.esm,Whiterun,Serpent's Bluff Redoubt,192c4:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,99fc:Skyrim.esm,3c:Skyrim.esm,-97075.203125,-7251.0654296875,1697.208740234375
-90650:Skyrim.esm,Blackblood Marauder,dc8dc:Skyrim.esm,Hjaalmarch,The Icerunner,1929e:Skyrim.esm,dungeon,enemy,nord,1,8,30,1536,1521b:Skyrim.esm,,297.8827819824219,139.11874389648438,197.81771850585938
 910d0:Skyrim.esm,Pit Wolf,10f2a4:Skyrim.esm,the Rift,Faldar's Tooth,19175:Skyrim.esm,bandit-camp,animal,wolf,,,45,2048,15286:Skyrim.esm,,496.98651123046875,1618.8826904296875,-770.03857421875
 910ec:Skyrim.esm,Pit Wolf,10f2a4:Skyrim.esm,the Rift,Faldar's Tooth,19175:Skyrim.esm,bandit-camp,animal,wolf,,,45,2048,15286:Skyrim.esm,,1632.64453125,-3714.488037109375,-919.2996215820312
 910ed:Skyrim.esm,Ice Wolf,10f2a3:Skyrim.esm,the Rift,Faldar's Tooth,19175:Skyrim.esm,bandit-camp,animal,wolf,,,45,2048,15286:Skyrim.esm,,1822.892822265625,-3853.01611328125,-919.6499633789062
@@ -4089,9 +3826,7 @@ ref,name,base,hold,locationName,location,habitat,role,species,tier,cap,returnMin
 9b0db:Skyrim.esm,Wolf,23abe:Skyrim.esm,Falkreath,open ground in Tamriel,d74:Skyrim.esm,wilderness,animal,wolf,,3,30,1536,d74:Skyrim.esm,3c:Skyrim.esm,11858.0859375,-52857.56640625,365.31805419921875
 9b0dc:Skyrim.esm,Wolf,23abe:Skyrim.esm,Falkreath,open ground in Tamriel,9753:Skyrim.esm,wilderness,animal,wolf,,3,30,1536,9753:Skyrim.esm,3c:Skyrim.esm,11724.9130859375,-52983.58203125,365.93084716796875
 9b0dd:Skyrim.esm,Wolf,23abe:Skyrim.esm,Falkreath,open ground in Tamriel,9772:Skyrim.esm,wilderness,animal,wolf,,3,30,1536,9772:Skyrim.esm,3c:Skyrim.esm,10829.4375,-55338.81640625,953.38134765625
-9b2a5:Skyrim.esm,Storm Thrall,9b2aa:Skyrim.esm,no hold,open ground in BluePalaceWingWorld,34245:Skyrim.esm,wilderness,enemy,atronachstorm,,4,45,1536,34245:Skyrim.esm,34240:Skyrim.esm,-3784.412109375,7808.65185546875,1023.9999389648438
 9b7a2:Skyrim.esm,Horse,109827:Skyrim.esm,Haafingar,Katla's Farm,18e38:Skyrim.esm,farm,animal,horse,,8,20,512,92bf:Skyrim.esm,3c:Skyrim.esm,-74391.6875,97022.8515625,-11491.9287109375
-9bdf3:Skyrim.esm,Dwarven Spider,7de80:Skyrim.esm,Falkreath,Warehouses,e9da7:Skyrim.esm,interior,animal,spider,,,20,1536,7e00f:Skyrim.esm,,782.1005859375,2787.019287109375,5568.0
 9c1e6:Skyrim.esm,Draugr,4a04e:Skyrim.esm,Winterhold,Saarthal,19299:Skyrim.esm,dungeon,enemy,draugr,1,8,30,1536,1aec3:Skyrim.esm,,4632.9248046875,-1874.9361572265625,263.81707763671875
 9cba0:Skyrim.esm,Corrupted Shade,9cb62:Skyrim.esm,Haafingar,Kilkreath Ruins,19260:Skyrim.esm,dungeon,enemy,skeletonnecro,3,16,60,1536,15255:Skyrim.esm,,6773.9931640625,2332.6318359375,-512.0
 9cba2:Skyrim.esm,Corrupted Shade,9cb63:Skyrim.esm,Haafingar,Kilkreath Ruins,19260:Skyrim.esm,dungeon,enemy,skeletonnecro,3,16,60,1536,15255:Skyrim.esm,,6754.55615234375,2605.75439453125,-512.0
@@ -4281,24 +4016,8 @@ be0ec:Skyrim.esm,Draugr,567c8:Skyrim.esm,the Reach,Reachcliff Cave,19292:Skyrim.
 bf19b:Skyrim.esm,Draugr,567c8:Skyrim.esm,the Reach,Reachcliff Cave,19292:Skyrim.esm,cave,enemy,draugr,1,8,30,1536,15227:Skyrim.esm,,-1466.7271728515625,2977.463623046875,446.97015380859375
 bf25e:Skyrim.esm,Spriggan,2b710:Skyrim.esm,Falkreath,Moss Mother Cavern,1927e:Skyrim.esm,dungeon,enemy,spriggan,1,8,30,1536,1e49e:Skyrim.esm,1e49d:Skyrim.esm,-53865.21484375,-53401.0,2310.2275390625
 bfc44:Skyrim.esm,Frost Troll,23abb:Skyrim.esm,Falkreath,HHpathShrine05,97a7:Skyrim.esm,wilderness,animal,troll,,6,20,1536,97a7:Skyrim.esm,3c:Skyrim.esm,49104.5,-62603.04296875,22101.46484375
-bffe:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,3658.72021484375,5258.59619140625,-62.25849151611328
-c001:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,5817.25146484375,4554.86328125,-67.19660949707031
-c003:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,3320.75634765625,5346.87451171875,-50.2271728515625
-c004:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,3115.292724609375,3941.697265625,-79.73511505126953
-c006:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,5310.43017578125,3171.224853515625,-18.357772827148438
-c009:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,5725.91259765625,4422.11376953125,-50.25164794921875
-c00a:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,3464.22412109375,5137.94580078125,-14.856521606445312
-c00c:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,5539.119140625,3047.806640625,-16.00214385986328
-c00f:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,2803.763671875,3774.198974609375,-124.11256408691406
-c010:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,4409.4990234375,5816.001953125,-67.26187133789062
-c012:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,4713.48388671875,5927.47412109375,-67.26187133789062
-c017:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,5280.3115234375,2848.308349609375,-13.551078796386719
-c018:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,3087.98974609375,4194.94287109375,-59.867286682128906
 c073e:Skyrim.esm,Goat,4359c:Skyrim.esm,the Pale,Loreius Farm,18e3b:Skyrim.esm,farm,animal,goat,,8,20,512,9102:Skyrim.esm,3c:Skyrim.esm,32234.931640625,27340.97265625,-6656.0
 c0759:Skyrim.esm,Cow,23a90:Skyrim.esm,the Pale,Loreius Farm,18e3b:Skyrim.esm,farm,animal,cow,,8,20,512,9102:Skyrim.esm,3c:Skyrim.esm,32081.203125,27614.421875,-6648.0
-c0ef:Dawnguard.esm,Frost Giant,e25a:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,ea6:Dawnguard.esm,wilderness,enemy,giant,,4,45,1536,ea6:Dawnguard.esm,bb5:Dawnguard.esm,-3489.20166015625,11133.0419921875,125.809326171875
-c1d1:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,open ground in DLC01FalmerValley,c2b:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,c2b:Dawnguard.esm,bb5:Dawnguard.esm,-30354.681640625,-15847.5234375,3986.19580078125
-c221:Dawnguard.esm,Vale Deer,2c02:Dawnguard.esm,no hold,DLC1FVWayShrine01,c59:Dawnguard.esm,wilderness,animal,deer,,6,20,1536,c59:Dawnguard.esm,bb5:Dawnguard.esm,12750.833984375,17694.076171875,1664.6611328125
 c25f9:Skyrim.esm,Horse,68d03:Skyrim.esm,Winterhold,POINorthernCoast06a,b32c:Skyrim.esm,wilderness,animal,horse,,6,20,1536,b32c:Skyrim.esm,3c:Skyrim.esm,146922.046875,82724.234375,-13584.2890625
 c25fc:Skyrim.esm,Horker,23ab1:Skyrim.esm,Winterhold,POINorthernCoast06b,b309:Skyrim.esm,wilderness,animal,horker,,6,20,1536,b309:Skyrim.esm,3c:Skyrim.esm,153346.75,86766.1171875,-13926.7109375
 c25fd:Skyrim.esm,Horker,23ab1:Skyrim.esm,Winterhold,POINorthernCoast06b,b309:Skyrim.esm,wilderness,animal,horker,,6,20,1536,b309:Skyrim.esm,3c:Skyrim.esm,153292.734375,86464.8359375,-13912.0
@@ -4315,7 +4034,6 @@ c2715:Skyrim.esm,Skeleton,2d1fd:Skyrim.esm,Winterhold,Skytemple Ruins,ef0b0:Skyr
 c283f:Skyrim.esm,Bandit,3decb:Skyrim.esm,the Rift,Broken Helm Hollow,1914e:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,152b0:Skyrim.esm,,139.58316040039062,1920.14111328125,362.470947265625
 c2840:Skyrim.esm,Bandit,3decb:Skyrim.esm,the Rift,Broken Helm Hollow,1914e:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,152b0:Skyrim.esm,,387.9346923828125,1852.6697998046875,363.70074462890625
 c2ef4:Skyrim.esm,Bandit,15be5:Skyrim.esm,Winterhold,Snowpoint Beacon,c2ef8:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,8fa7:Skyrim.esm,3c:Skyrim.esm,53755.6640625,70770.5078125,-1368.1190185546875
-c353:Dawnguard.esm,Frostbite Spider,1e7b1:Skyrim.esm,no hold,Glacial Crevice,162af:Dawnguard.esm,interior,animal,spider,,,20,1536,1c09:Dawnguard.esm,,12563.443359375,12772.6904296875,10396.89453125
 c3d1d:Skyrim.esm,Chaurus,8440:Dawnguard.esm,the Pale,Duskglow Crevice,19172:Skyrim.esm,dungeon,animal,chaurus,2,12,45,1536,15290:Skyrim.esm,,2091.740234375,11502.578125,-1449.0423583984375
 c435a:Skyrim.esm,Frostbite Spider,422b0:Skyrim.esm,the Pale,Nightcaller Temple,192b9:Skyrim.esm,dungeon,animal,spider,2,12,45,1536,8ed1:Skyrim.esm,3c:Skyrim.esm,41113.83984375,99732.0625,-7307.7734375
 c435b:Skyrim.esm,Frostbite Spider,422b0:Skyrim.esm,the Pale,Nightcaller Temple,192b9:Skyrim.esm,dungeon,animal,spider,2,12,45,1536,8ed2:Skyrim.esm,3c:Skyrim.esm,40067.921875,99716.0546875,-7361.84130859375
@@ -4382,7 +4100,6 @@ cefb:Dawnguard.esm,Husky,cef3:Dawnguard.esm,the Rift,Ruunvald Excavation,7b21:Da
 cf93f:Skyrim.esm,Bandit,d0018:Skyrim.esm,the Pale,Frostmere Crypt,192b8:Skyrim.esm,dungeon,enemy,redguard,1,8,30,1536,abd31:Skyrim.esm,,1774.0,773.0,0.0
 cf940:Skyrim.esm,Bandit,d0017:Skyrim.esm,the Pale,Frostmere Crypt,192b8:Skyrim.esm,dungeon,enemy,redguard,1,8,30,1536,abd31:Skyrim.esm,,1897.0,751.0,0.0
 cf941:Skyrim.esm,Bandit,8e19d:Skyrim.esm,the Pale,Frostmere Crypt,192b8:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,abd31:Skyrim.esm,,2013.0,1178.0,0.0
-d053:Dawnguard.esm,Ice Wraith,84095:Skyrim.esm,no hold,open ground in DLC01FalmerValley,d12:Dawnguard.esm,wilderness,enemy,icewraith,,4,45,1536,d12:Dawnguard.esm,bb5:Dawnguard.esm,-2017.673583984375,1778.7352294921875,181.5794677734375
 d07b7:Skyrim.esm,Bandit,10474b:Skyrim.esm,the Pale,Frostmere Crypt,192b8:Skyrim.esm,dungeon,enemy,redguard,1,8,30,1536,abd31:Skyrim.esm,,-807.7850952148438,1392.5572509765625,-767.5245361328125
 d07b8:Skyrim.esm,Bandit,d07b6:Skyrim.esm,the Pale,Frostmere Crypt,192b8:Skyrim.esm,dungeon,enemy,imperial,1,8,30,1536,abd31:Skyrim.esm,,-240.0,2264.0,-764.8978881835938
 d07cb:Skyrim.esm,Bandit,d07c9:Skyrim.esm,the Pale,Frostmere Crypt,192b8:Skyrim.esm,dungeon,enemy,nord,1,8,30,1536,abd31:Skyrim.esm,,-1584.1854248046875,1049.805419921875,-768.0000610351562
@@ -4391,7 +4108,6 @@ d0bf8:Skyrim.esm,Bandit,3decc:Skyrim.esm,the Pale,Frostmere Crypt,192b8:Skyrim.e
 d0ed:Dawnguard.esm,Death Hound,8d79:Dawnguard.esm,Haafingar,Volkihar Undercroft,285b:Dawnguard.esm,dungeon,enemy,dlc1deathhound,2,12,45,1536,285b:Dawnguard.esm,,-2978.601806640625,1540.2288818359375,6672.0
 d0ee:Dawnguard.esm,Death Hound,8d79:Dawnguard.esm,Haafingar,Volkihar Undercroft,285b:Dawnguard.esm,dungeon,enemy,dlc1deathhound,2,12,45,1536,285b:Dawnguard.esm,,-1924.084716796875,827.7972412109375,6608.0
 d0f0:Dawnguard.esm,Death Hound,8d79:Dawnguard.esm,Haafingar,Volkihar Undercroft,285b:Dawnguard.esm,dungeon,enemy,dlc1deathhound,2,12,45,1536,285b:Dawnguard.esm,,-1959.15869140625,1761.04052734375,6672.0
-d12f:Dawnguard.esm,Chaurus Hunter Fledgling,29a4:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,cae:Dawnguard.esm,wilderness,animal,chaurus,,6,20,1536,cae:Dawnguard.esm,bb5:Dawnguard.esm,-25111.369140625,10608.91015625,2985.26318359375
 d1339:Skyrim.esm,Bandit,1e79e:Skyrim.esm,the Rift,Bthalft,d566f:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,9857:Skyrim.esm,3c:Skyrim.esm,88823.0234375,-86295.671875,11953.7548828125
 d133a:Skyrim.esm,Bandit,3decc:Skyrim.esm,the Rift,Bthalft,d566f:Skyrim.esm,bandit-camp,enemy,nord,,7,45,2048,9857:Skyrim.esm,3c:Skyrim.esm,87581.421875,-86639.640625,11597.5712890625
 d139b:Skyrim.esm,Wisp,2c3c7:Skyrim.esm,the Rift,Rkund,d5667:Skyrim.esm,wilderness,enemy,witchlight,,4,45,1536,d74:Skyrim.esm,3c:Skyrim.esm,154067.25,-123215.6953125,15357.0966796875
@@ -4448,8 +4164,6 @@ d2497:Skyrim.esm,Deer,d249a:Skyrim.esm,Falkreath,open ground in Tamriel,9c00:Sky
 d2498:Skyrim.esm,Deer,d249a:Skyrim.esm,Falkreath,open ground in Tamriel,9c00:Skyrim.esm,wilderness,animal,deer,,6,20,1536,9c00:Skyrim.esm,3c:Skyrim.esm,-47513.1171875,-71681.2890625,-1300.951171875
 d2499:Skyrim.esm,Deer,d249a:Skyrim.esm,Falkreath,open ground in Tamriel,9c00:Skyrim.esm,wilderness,animal,deer,,6,20,1536,9c00:Skyrim.esm,3c:Skyrim.esm,-47641.73046875,-70931.4296875,-1190.80126953125
 d281e:Skyrim.esm,Hagraven,b6002:Skyrim.esm,Whiterun,Serpent's Bluff Redoubt,192c4:Skyrim.esm,dungeon,enemy,hagraven,1,8,30,1536,151fa:Skyrim.esm,,2647.688232421875,846.3665771484375,637.31591796875
-d28a:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,5341.6591796875,3437.76220703125,-70.2377700805664
-d28f:Dawnguard.esm,Boneman,bff0:Dawnguard.esm,no hold,open ground in DLC01Boneyard,528e:Dawnguard.esm,wilderness,enemy,dlc1blackskeleton,,4,45,1536,528e:Dawnguard.esm,528d:Dawnguard.esm,2844.751708984375,4000.13818359375,-83.0230941772461
 d30ef:Skyrim.esm,Novice Fire Mage,1e7cb:Skyrim.esm,Winterhold,Mount Anthor,1927f:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,8fbc:Skyrim.esm,3c:Skyrim.esm,95053.703125,66876.265625,-442.6435546875
 d30f0:Skyrim.esm,Apprentice Conjurer,e0ffe:Skyrim.esm,Winterhold,Mount Anthor,1927f:Skyrim.esm,dungeon,enemy,breton,1,8,30,1536,8fdb:Skyrim.esm,3c:Skyrim.esm,94823.7734375,65258.59375,359.2685546875
 d37d2:Skyrim.esm,Wisp,2c3c7:Skyrim.esm,the Pale,Frostmere Crypt,192b8:Skyrim.esm,bandit-camp,enemy,witchlight,,7,45,2048,c97ec:Skyrim.esm,c97eb:Skyrim.esm,5574.7958984375,1193.1287841796875,-2005.16162109375
@@ -4637,7 +4351,6 @@ dd256:Skyrim.esm,Skeleton,bccc7:Skyrim.esm,Haafingar,Solitude Catacombs,dd216:Sk
 dd257:Skyrim.esm,Skeleton,bccc7:Skyrim.esm,Haafingar,Solitude Catacombs,dd216:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,dd216:Skyrim.esm,,1034.0185546875,-1982.3447265625,-224.0
 dd258:Skyrim.esm,Skeleton,bccc7:Skyrim.esm,Haafingar,Solitude Catacombs,dd216:Skyrim.esm,dungeon,enemy,skeleton,1,8,30,1536,dd216:Skyrim.esm,,-61.85349655151367,-3582.30810546875,-466.83868408203125
 dd51:Dawnguard.esm,Troll,23aba:Skyrim.esm,the Reach,Darkfall Cave,4346:Dawnguard.esm,cave,animal,troll,2,12,45,1536,4346:Dawnguard.esm,,2877.25146484375,1839.06494140625,-2721.014404296875
-dd935:WindhelmSSE.esp,Volkihar Exile,dd91c:WindhelmSSE.esp,Eastmarch,Frozen Caverns,39fe09:WindhelmSSE.esp,cave,enemy,nordracevampire,1,8,30,1536,d842d:WindhelmSSE.esp,,772.6416625976562,650.9114990234375,-1193.5584716796875
 ddde6:Skyrim.esm,Deer,422b1:Skyrim.esm,Falkreath,open ground in Tamriel,9ad6:Skyrim.esm,wilderness,animal,deer,,6,20,1536,9ad6:Skyrim.esm,3c:Skyrim.esm,-44333.74609375,-33499.09765625,-3795.96142578125
 ddde7:Skyrim.esm,Deer,422b1:Skyrim.esm,Falkreath,open ground in Tamriel,9ad6:Skyrim.esm,wilderness,animal,deer,,6,20,1536,9ad6:Skyrim.esm,3c:Skyrim.esm,-44492.25390625,-33475.90625,-3797.254150390625
 ddde8:Skyrim.esm,Deer,422b1:Skyrim.esm,Whiterun,Barleydark Farm,18c8c:Skyrim.esm,wilderness,animal,deer,,6,20,1536,9a91:Skyrim.esm,3c:Skyrim.esm,-30419.1015625,-25175.810546875,-5554.341796875
@@ -4692,15 +4405,7 @@ e0f43:Skyrim.esm,Bandit,b623c:Skyrim.esm,Hjaalmarch,The Lord Doomstone,d5677:Sky
 e0f44:Skyrim.esm,Bandit,b623b:Skyrim.esm,Hjaalmarch,The Lord Doomstone,d5677:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,902f:Skyrim.esm,3c:Skyrim.esm,5748.41015625,56098.78515625,177.5797882080078
 e0f45:Skyrim.esm,Bandit,b623b:Skyrim.esm,Hjaalmarch,The Lord Doomstone,d5677:Skyrim.esm,wilderness,enemy,imperial,,4,45,1536,902f:Skyrim.esm,3c:Skyrim.esm,5918.4970703125,56681.26171875,177.5799102783203
 e1352:Skyrim.esm,Bandit,b94e4:Skyrim.esm,Hjaalmarch,Robber's Gorge,1929b:Skyrim.esm,bandit-camp,enemy,redguard,,7,45,2048,d74:Skyrim.esm,3c:Skyrim.esm,-81409.9296875,46571.1875,-11966.25390625
-e216:Dawnguard.esm,Frost Giant,e25a:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,ea6:Dawnguard.esm,wilderness,enemy,giant,,4,45,1536,ea6:Dawnguard.esm,bb5:Dawnguard.esm,459.3233337402344,16563.556640625,1984.3070068359375
 e24:JKs Skyrim.esp,Smith,2453c:JKs Skyrim.esp,Hjaalmarch,Morthal,18a53:Skyrim.esm,city,trader,nord,,,360,512,93be:Skyrim.esm,3c:Skyrim.esm,-37173.703125,64145.35546875,-13940.6337890625
-e2bff:WindhelmSSE.esp,Volkihar Exile,dd91c:WindhelmSSE.esp,Eastmarch,Frozen Caverns,39fe09:WindhelmSSE.esp,cave,enemy,nordracevampire,1,8,30,1536,d842d:WindhelmSSE.esp,,-2509.4140625,-741.6557006835938,-1074.790771484375
-e2c00:WindhelmSSE.esp,Volkihar Exile,dd91c:WindhelmSSE.esp,Eastmarch,Frozen Caverns,39fe09:WindhelmSSE.esp,cave,enemy,nordracevampire,1,8,30,1536,d842d:WindhelmSSE.esp,,-318.7080078125,1921.085205078125,-1269.498046875
-e2c13:WindhelmSSE.esp,Volkihar Exile,dd91c:WindhelmSSE.esp,Eastmarch,Frozen Caverns,39fe09:WindhelmSSE.esp,cave,enemy,nordracevampire,1,8,30,1536,d842d:WindhelmSSE.esp,,185.84866333007812,507.5069885253906,-1199.72900390625
-e2c27:WindhelmSSE.esp,Bloodstarved Fledgling,101441:WindhelmSSE.esp,Eastmarch,Frozen Caverns,39fe09:WindhelmSSE.esp,cave,enemy,darkelfracevampire,1,8,30,1536,d842d:WindhelmSSE.esp,,1842.88427734375,1605.879638671875,-1146.6876220703125
-e2c28:WindhelmSSE.esp,Bloodstarved Fledgling,101441:WindhelmSSE.esp,Eastmarch,Frozen Caverns,39fe09:WindhelmSSE.esp,cave,enemy,darkelfracevampire,1,8,30,1536,d842d:WindhelmSSE.esp,,2869.665283203125,185.90516662597656,-1126.8577880859375
-e2c29:WindhelmSSE.esp,Bloodstarved Fledgling,101441:WindhelmSSE.esp,Eastmarch,Frozen Caverns,39fe09:WindhelmSSE.esp,cave,enemy,darkelfracevampire,1,8,30,1536,d842d:WindhelmSSE.esp,,1624.4527587890625,1624.9449462890625,-1106.8856201171875
-e2c2a:WindhelmSSE.esp,Bloodstarved Fledgling,101441:WindhelmSSE.esp,Eastmarch,Frozen Caverns,39fe09:WindhelmSSE.esp,cave,enemy,darkelfracevampire,1,8,30,1536,d842d:WindhelmSSE.esp,,1609.868408203125,1744.0115966796875,-1090.5303955078125
 e2d2a:Skyrim.esm,Ice Wraith,e2d2b:Skyrim.esm,Winterhold,The Serpent Doomstone,d567b:Skyrim.esm,wilderness,enemy,icewraith,,4,45,1536,b222:Skyrim.esm,3c:Skyrim.esm,151826.046875,116343.5390625,-12642.4736328125
 e4072:Skyrim.esm,Wisp,2c3c7:Skyrim.esm,Hjaalmarch,Skyborn Altar,19165:Skyrim.esm,dungeon,enemy,witchlight,1,8,30,1536,d74:Skyrim.esm,3c:Skyrim.esm,-5324.00048828125,48238.93359375,344.0
 e407b:Skyrim.esm,Wisp,2c3c7:Skyrim.esm,Hjaalmarch,Skyborn Altar,19165:Skyrim.esm,dungeon,enemy,witchlight,1,8,30,1536,d74:Skyrim.esm,3c:Skyrim.esm,-5838.91357421875,47094.234375,361.7332763671875
@@ -4759,8 +4464,6 @@ ea56d:Skyrim.esm,Elk,d2070:Skyrim.esm,Eastmarch,POIVolcanicTundra10,95a8:Skyrim.
 ea670:Skyrim.esm,Mammoth,101581:Skyrim.esm,Eastmarch,open ground in Tamriel,d74:Skyrim.esm,wilderness,animal,mammoth,,6,240,1536,d74:Skyrim.esm,3c:Skyrim.esm,141150.3125,-4368.94775390625,-10252.2109375
 ea671:Skyrim.esm,Mammoth,101581:Skyrim.esm,Eastmarch,open ground in Tamriel,d74:Skyrim.esm,wilderness,animal,mammoth,,6,240,1536,d74:Skyrim.esm,3c:Skyrim.esm,140370.703125,-3738.254150390625,-10248.7392578125
 ea673:Skyrim.esm,Giant,10157f:Skyrim.esm,Eastmarch,POIVolcanicTundra14,b9e1:Skyrim.esm,wilderness,enemy,giant,,4,45,1536,b9e1:Skyrim.esm,3c:Skyrim.esm,139644.59375,-2218.775634765625,-10000.8623046875
-ea7a:Dawnguard.esm,Wrathman,71ad:Dawnguard.esm,no hold,DLC01SoulCairnForestKeeper,2ca5:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2ca5:Dawnguard.esm,1408:Dawnguard.esm,14694.7158203125,-9777.80859375,126.7005615234375
-ea7d:Dawnguard.esm,Wrathman,71ad:Dawnguard.esm,no hold,DLC01SoulCairnForestKeeper,2ca5:Dawnguard.esm,wilderness,enemy,dlc1soulcairnskeletonarmor,,4,45,1536,2ca5:Dawnguard.esm,1408:Dawnguard.esm,15957.1220703125,-10583.6884765625,136.0
 eb245:Skyrim.esm,Horse,68d03:Skyrim.esm,Eastmarch,POIVolcanicTundra15,ba21:Skyrim.esm,wilderness,animal,horse,,6,20,1536,ba21:Skyrim.esm,3c:Skyrim.esm,151348.46875,-8771.1728515625,-9420.1982421875
 eb246:Skyrim.esm,Horse,23ab2:Skyrim.esm,Eastmarch,POIVolcanicTundra15,ba21:Skyrim.esm,wilderness,animal,horse,,6,20,1536,ba21:Skyrim.esm,3c:Skyrim.esm,151360.0625,-8535.9736328125,-9416.0
 eb3d3:Skyrim.esm,Novice Conjurer,1e7c9:Skyrim.esm,Eastmarch,open ground in Tamriel,b9de:Skyrim.esm,wilderness,enemy,breton,,4,45,1536,b9de:Skyrim.esm,3c:Skyrim.esm,155413.515625,-2194.0615234375,-6464.2734375
@@ -4814,10 +4517,6 @@ ef0b3:Skyrim.esm,Wolf,1e7a3:Skyrim.esm,Haafingar,Pinefrost Tower,ef0bc:Skyrim.es
 ef5c4:Skyrim.esm,Horker,23ab1:Skyrim.esm,the Pale,open ground in Tamriel,920c:Skyrim.esm,wilderness,animal,horker,,6,20,1536,920c:Skyrim.esm,3c:Skyrim.esm,-16702.41015625,118580.828125,-13960.0
 ef5c5:Skyrim.esm,Horker,23ab1:Skyrim.esm,the Pale,open ground in Tamriel,91ea:Skyrim.esm,wilderness,animal,horker,,6,20,1536,91ea:Skyrim.esm,3c:Skyrim.esm,-15847.3779296875,119152.046875,-13748.994140625
 ef60f:Skyrim.esm,Skeever,23ab7:Skyrim.esm,Winterhold,POINorthernCoast18,8dea:Skyrim.esm,wilderness,animal,skeever,,6,20,1536,8dea:Skyrim.esm,3c:Skyrim.esm,99232.0,128672.0,-13824.0
-f077:Dawnguard.esm,Falmer,bdfae:Skyrim.esm,no hold,open ground in DLC1DarkfallPassageWorld,5aae:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,5aae:Dawnguard.esm,4bea:Dawnguard.esm,-152146.421875,66961.8359375,-1835.836669921875
-f07a:Dawnguard.esm,Falmer,bdfae:Skyrim.esm,no hold,open ground in DLC1DarkfallPassageWorld,5aad:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,5aad:Dawnguard.esm,4bea:Dawnguard.esm,-149730.875,66684.2265625,-1755.6846923828125
-f084:Dawnguard.esm,Falmer,1e7b3:Skyrim.esm,no hold,open ground in DLC1DarkfallPassageWorld,5ac7:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,5ac7:Dawnguard.esm,4bea:Dawnguard.esm,-150339.390625,70361.5078125,-1875.5950927734375
-f0cb:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,open ground in DLC1DarkfallPassageWorld,5aca:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,5aca:Dawnguard.esm,4bea:Dawnguard.esm,-156628.796875,70692.125,-1688.691162109375
 f31ab:Skyrim.esm,Bandit Chief,f31e2:Skyrim.esm,Hjaalmarch,Orotheim,19286:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,15233:Skyrim.esm,,-789.4978637695312,2411.514892578125,-183.8284149169922
 f31c0:Skyrim.esm,Bandit,f31de:Skyrim.esm,Hjaalmarch,Orotheim,19286:Skyrim.esm,bandit-camp,enemy,breton,,7,45,2048,15233:Skyrim.esm,,-1255.402099609375,1503.4986572265625,-12.150279998779297
 f31c3:Skyrim.esm,Bandit,15be5:Skyrim.esm,Hjaalmarch,Orotheim,19286:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,15233:Skyrim.esm,,-2080.017822265625,676.2361450195312,-207.51272583007812
@@ -4833,12 +4532,6 @@ f4e33:Skyrim.esm,Frost Troll,f4c90:Skyrim.esm,Haafingar,Steepfall Burrow,192b5:S
 f52c8:Skyrim.esm,Apprentice Necromancer,e1050:Skyrim.esm,the Rift,Boulderfall Cave,f52da:Skyrim.esm,cave,enemy,breton,1,8,30,1536,681dd:Skyrim.esm,,1410.26904296875,821.67919921875,-127.73821258544922
 f534b:Skyrim.esm,Witch,74f9e:Skyrim.esm,Eastmarch,Witchmist Grove,192c7:Skyrim.esm,dungeon,enemy,breton,3,16,60,1536,b9e3:Skyrim.esm,3c:Skyrim.esm,134956.0,-3138.78076171875,-9896.0
 f5eae:Skyrim.esm,Bandit Chief,3df17:Skyrim.esm,Winterhold,Snowpoint Beacon,c2ef8:Skyrim.esm,bandit-camp,enemy,imperial,,7,45,2048,8fa7:Skyrim.esm,3c:Skyrim.esm,53723.734375,70720.3984375,-631.0140380859375
-f790:Dawnguard.esm,Frost Troll,23abb:Skyrim.esm,no hold,DLC1FalmerValleyPOI02,cc0:Dawnguard.esm,wilderness,animal,troll,,6,20,1536,cc0:Dawnguard.esm,bb5:Dawnguard.esm,15563.2353515625,3717.222412109375,2093.66796875
-f79e:Dawnguard.esm,Vale Sabre Cat,3c67:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,cbf:Dawnguard.esm,wilderness,animal,sabre-cat,,2,60,1536,cbf:Dawnguard.esm,bb5:Dawnguard.esm,15384.779296875,5545.4755859375,2071.94140625
-f7a4:Dawnguard.esm,Frost Giant,e25a:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,ea6:Dawnguard.esm,wilderness,enemy,giant,,4,45,1536,ea6:Dawnguard.esm,bb5:Dawnguard.esm,-38076.37109375,-6397.27734375,5270.6083984375
-f7ba:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,open ground in DLC01FalmerValley,c39:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,c39:Dawnguard.esm,bb5:Dawnguard.esm,-34406.8515625,-9438.4033203125,4965.2431640625
-f7bd:Dawnguard.esm,Falmer,9c959:Skyrim.esm,no hold,open ground in DLC01FalmerValley,c39:Dawnguard.esm,wilderness,enemy,falmer,,4,45,1536,c39:Dawnguard.esm,bb5:Dawnguard.esm,-34113.359375,-10777.8603515625,4358.13232421875
-f7c4:Dawnguard.esm,Vale Sabre Cat,3c67:Dawnguard.esm,no hold,open ground in DLC01FalmerValley,d02:Dawnguard.esm,wilderness,animal,sabre-cat,,2,60,1536,d02:Dawnguard.esm,bb5:Dawnguard.esm,10186.046875,9767.2646484375,2424.8603515625
 fa2e1:Skyrim.esm,Skeever,1e7a0:Skyrim.esm,Falkreath,Lakeview Manor,308a:HearthFires.esm,wilderness,animal,skeever,,6,20,1536,9bd6:Skyrim.esm,3c:Skyrim.esm,-9321.7265625,-68362.1875,2323.593017578125
 fa2e2:Skyrim.esm,Skeever,1e7a0:Skyrim.esm,Falkreath,Lakeview Manor,308a:HearthFires.esm,wilderness,animal,skeever,,6,20,1536,9bd6:Skyrim.esm,3c:Skyrim.esm,-9360.953125,-68528.7890625,2324.9384765625
 fa2ec:Skyrim.esm,Skeever,1e7a0:Skyrim.esm,Falkreath,open ground in Tamriel,9b1e:Skyrim.esm,wilderness,animal,skeever,,6,20,1536,9b1e:Skyrim.esm,3c:Skyrim.esm,-65935.7734375,-42209.1953125,-997.77587890625

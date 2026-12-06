@@ -247,17 +247,28 @@ $part
         $gateRoot = Join-Path $T 'gate'
         New-Item -ItemType Directory -Force -Path (Join-Path $gateRoot 'log') | Out-Null
         $gateLog = Join-Path (Join-Path $gateRoot 'log') 'gate.log'
-        # The broker: a process of its own that writes $line to the log a second
-        # after the task is started, the way the broker does once it is up.
+        # The broker writes $line to the log a second after the task is
+        # started, on the far side's own clock. It was a process of its own
+        # that slept a real second, against a wait whose stand-in clock lets
+        # a minute pass in about a second of real time (each Start-Sleep
+        # moves the clock on and sleeps 10 ms): on a Windows runner the
+        # process start and its second came after the minute, and the wait
+        # said STOP (PR #7759's build, 30 Nov). So the line is written when
+        # the stand-in clock passes a second after the start, which is the
+        # order being checked and nothing else.
         function Gate([string]$line) {
             [IO.File]::WriteAllText($gateLog, ("2026-11-30T11:00:00Z BROKER started, installed from " + $Commit + "`r`n"))
-            $writer = Join-Path $T 'broker.ps1'
-            [IO.File]::WriteAllText($writer, "Start-Sleep -Seconds 1`n[IO.File]::AppendAllText($(Q $gateLog), $(Q ('2026-11-30T12:00:01Z ' + $line + "`r`n")))")
             return $clock + @"
     `$root = $(Q $gateRoot); `$task = 'Thornswood Gate'
     function Clear-ThornswoodHold { param(`$Target) }
     function Get-ScheduledTask { [pscustomobject]@{ State = 'Running' } }
-    function Start-ScheduledTask { Start-Process -FilePath $(Q $pwshExe) -ArgumentList @('-NoProfile', '-File', $(Q $writer)) | Out-Null }
+    function Start-ScheduledTask { `$script:brokerAt = `$script:clock.AddSeconds(1) }
+    function Start-Sleep { param([int]`$Seconds, [int]`$Milliseconds)
+        `$script:clock = `$script:clock.AddMilliseconds(`$Milliseconds + 1000 * `$Seconds)
+        if (`$script:brokerAt -and `$script:clock -ge `$script:brokerAt) {
+            `$script:brokerAt = `$null
+            [IO.File]::AppendAllText($(Q $gateLog), $(Q ('2026-11-30T12:00:01Z ' + $line + "`r`n")))
+        } }
     $($gatePart.Replace('\', [IO.Path]::DirectorySeparatorChar))
     'BOX up ' + `$up
 "@

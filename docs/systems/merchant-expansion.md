@@ -224,42 +224,35 @@ list stops settlement without deleting records or changing inventory, including
 malformed non-null intents. Runtime human descriptions use the native local
 hexadecimal form; numeric aliases share the same reservation. Debit recovery
 checks the original preceding receipt as well as the debit and final receipts.
-Legacy intents without a supply map compare as an empty map throughout recovery;
+An intent without a supply map compares as an empty map throughout recovery;
 invalid maps are rejected. Recovery applies only merchant snapshot fields,
 preserving unrelated saved state.
 Full saved trade snapshots must conserve goods, gold, stock labels and item
 metadata using their original terms. Zero-price transfers remain valid. New
 intents retain fixed-size terms and inventory digests through compaction,
 including the original cooldown-history digest. Compact records validate
-their retained supply transition before recovery or retirement readiness,
+their retained supply transition before recovery,
 within the same initial and recovery size limits. Recovery attempts must add
 exactly the saved credit to their expected inventory. Supply keys bind to the
 human and the outer item label, separate from the native item's name.
-Legacy intents gain no new summary bytes. Full legacy snapshots are checked
-where available; genuine old compact credit keeps its bounded receipt-based
-recovery because its discarded original deltas cannot be reconstructed.
-The settlement canRetire readiness check refuses any remaining legacy pending
-intent without retained terms. This readiness check still needs integration
-with the explicit roster activation step before a cut; no population change
-is included here. Unresolved legacy transfers retain their records and block
-activation rather than being reset or reissued.
-New intents use format 3 and require their retained terms; format 2 identifies
-genuine pre-summary legacy work. Dropping terms cannot downgrade a new record.
-Legacy array cooldown keys still require a nonempty item label; original
-item-only legacy keys keep their compatible saved meaning.
+Every saved intent is format 3, or format 4 when the trader holds commission
+promises, and carries its retained terms. A saved intent without terms is
+refused and never read: the wipe of 29 Nov 2026 gave both servers a fresh
+ledger, so none is left (#7488). Dropping terms cannot downgrade a record.
+Cooldown keys bind the character and need a nonempty item label.
 Without an explicit history manifest, the current active roster remains the
 manifest. The sixty-merchant roster keeps all 249 historical identities while
 retiring 189 extras. Writer ownership and pending-intent checks remain.
-Existing-world admission refuses null or missing retained purses before any
-initial grant. The explicit alpha roster permits empty retained entries to
-follow ordinary one-time first-use initialization; it neither resets a saved
+The roster marker is the alpha one, `{version:1,worldMode:'alpha'}`, and no
+other is read. Empty retained entries follow ordinary one-time first-use
+initialization; it neither resets a saved
 purse nor grants anything to retired identities. Missing ledger entries or
 initialization evidence still refuse. A genuinely new world still requires
 explicit initialization; an alpha population cut is not a new world.
 Merchant runtime startup requires its existing private ledger and initialization
 marker. Missing evidence stops service without creating a fresh manifest or
 resetting purses. It checks again before durable writer dispatch, after privacy
-checks and serialization. Recover missing existing-world evidence from its
+checks and serialization. Recover missing evidence from its
 original records; do not treat a restart or repair as new-world authorization.
 The explicit offline initializer remains a prerequisite for a genuinely new world. Existing
 native replacement of a known valid document and dungeon-ledger initialization
@@ -268,9 +261,7 @@ keep their existing behavior.
 NPC startup now constructs trading, population policy and shared activity
 in suspended mode. Property registration and initial timer registration
 finish before the native exclusion commit is attempted. The trading service
-cannot interact or recover while suspended, and a required retirement gate
-cannot be bypassed by omitting the suspension option. Genuine legacy work
-still recovers under its compatible source before a retirement that it blocks.
+cannot interact or recover while suspended.
 The alpha reset-data generator is available to discard such test
 work during a stopped-server maintenance step, as Patrick authorized.
 
@@ -301,31 +292,15 @@ extra traders at the record. Matching client/server content must ship
 together with strict client admission; a gamemode-only change and
 server exclusions cannot suppress native client copies deterministically.
 Implement quests in complete, source-bound slices with coverage checks for
-all trades, holds, tiers, classes, professions, halves and schools. No accepted alpha work needs migration; existing recovery paths remain available without becoming a rollout prerequisite.
+all trades, holds, tiers, classes, professions, halves and schools. Accepted work is never migrated.
 
 A full saved trade must fit the remaining pack together with its incoming
 goods, using the same native size and count limits as a new trade. Checking
 the two inventories separately is insufficient. Validation does not rewrite
 the record; compact credit records keep their existing recovery checks.
 
-`game/merchant-roster-admission.js` provides read-only ledger inspection.
-It accepts copied ledger, marker and roster bytes, the original world identity,
-and trusted isolated native record and inventory validators. It checks the
-complete historical manifest, retained purses, stocks and pending transfers,
-then returns counts and hashes without exposing private rows or paths. The
-record resolver must verify each winning placement and its base; decoding a
-form descriptor alone is insufficient. Unit fixtures are not operational proof.
-
-This component performs no file or server operation and cannot authorize a cut.
-A future caller still needs private-file and alias checks, a stopped world and
-completed saves, native build and load-order binding, a fresh hash check,
-coordinated plugin delivery and strict client admission. The component is not
-imported into startup and does not itself change the roster or initialize
-new ledger state. It remains an optional existing-world evidence inspector,
-not a prerequisite to preserving disposable alpha merchant records. `node game/tests/test-merchant-ledger-inspection.js` checks it.
-
 `game/merchant-ledger-native.js` binds an already isolated native reader to
-that inspection interface. It checks each winning actor placement and its
+the role stage. It checks each winning actor placement and its
 NPC base, translating record-local IDs through the owning plugin's mapping.
 Light-plugin IDs must fit their local width; masked aliases are refused.
 It also uses the native inventory validator. The adapter creates no server,

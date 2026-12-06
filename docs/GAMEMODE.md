@@ -181,7 +181,6 @@ stages kept in the actor property `thornswoodChargen` (`gamemode.js:CHARGEN_PROP
    `start` of each town; #2622), and welcomes them: "Welcome to (hold), Safe
    Travels." The inn spot (`arrival`) is staff's `/tp <town> inn`.
 
-An old `arriving` state is folded into `done` (`gamemode.js:if (state.stage === 'arriving') {`).
 `"thornswoodChargen": false` in `server-settings.json` switches the hall off.
 
 A saved character the server cannot read at start (its base form or race not
@@ -218,9 +217,10 @@ to play from the Thornswood launcher instead), the same sentence as
 `{ end }` on their line so their game closes its own connection and goes back
 to the character choice with it, and the kick five seconds later, the join
 pass refusal's wait, for a game that does not close itself. Somebody off the
-list because they are banned or their character is dead for good (the `bans`
-and `pk` in the same `allowed.json`) is left to the staff block's ban sweep,
-which ends the session with the ban and its reason.
+list because they are banned (the `bans` in the same `allowed.json`) is left
+to the staff block's ban sweep, which ends the session with the ban and its
+reason. A character dead for good (`pk`) stays on the list and is kept in the
+Soul Cairn by the Soul Cairn block (`soul-cairn.ts`, #7475).
 
 ## Professions, benches and BENCH_ACCESS
 
@@ -366,27 +366,12 @@ whenever the list it writes names no profile.
 Every one of these names a character by one shape of form id, the runtime
 id, `0xff000000 | local` (`game\form-id.js`, issue #2870): the list's
 `actors`, and in `merchant-ledger.json` (version 2, its `sha256` over the
-rest) the supply waits' keys and the commission owners. Nothing converts
-the old shape: in the alpha there is no compatibility code, carry-over or
-migration for any data (Patrick, 31 Oct). The gamemode, `server-log.js`,
-`Release-List.ps1` and `Delete-Person.ps1` refuse a list holding a local
-id and leave it as it is. The merchant code refuses a version 1 ledger, so
-on one the NPCs and merchants do not start (the log says `NPC server
-runtime failed to start`). On the deploy that carries #2870, do this on
-each server, with that game server stopped:
-
-1. Run `node scripts\ops\Verify-FormIdShape.js --server <folder>`. It
-   writes nothing, and prints what each register holds by shape.
-2. If it prints `merchants` `version` 1, replace that server's
-   `merchant-ledger.json` with what `node
-   scripts\ops\New-AlphaMerchantLedger.js --confirm-discard-alpha` prints.
-   This is the alpha reset: merchant stock and purses start fresh, and
-   nothing of the old ledger is carried over.
-3. If it prints `list` `actors` `local` above 0, the release list is not
-   converted and not deleted. It waits for a person, because it may hold
-   deletion requests the privacy page promises to finish: until then the
-   gamemode lets nothing on it go and `Delete-Person.ps1` will not add to
-   it.
+rest) the supply waits' keys and the commission owners. No other shape is
+read: the gamemode, `server-log.js`, `Release-List.ps1` and
+`Delete-Person.ps1` refuse a list holding anything but runtime ids and leave
+it as it is, and the merchant code reads only a version 2 ledger. Both
+servers were wiped on 29 Nov 2026, after which nothing in the old shape is
+left (#7490).
 
 ## Generated tables
 
@@ -401,6 +386,7 @@ because each reads the one before.
 | Table | Script | Json | Where the script installs it |
 |---|---|---|---|
 | `WATERS` | `Build-WaterTable.js` | `waters.json` | `Build-WaterTable.js:install` |
+| `FIRE_SPOTS` | `Build-FireTable.js`: every placed reference of a lit fire base, by the cell or worldspace it stands in (#4940) | `fires.json` | `Build-FireTable.js:TABLES.write('FIRE_SPOTS'` |
 | `WEATHER` | `Build-WeatherTable.js` | `weather.json` | `Build-WeatherTable.js:install` |
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
@@ -462,7 +448,9 @@ measures such a worldspace against the mainland's map. Run it with
 Build-WorldspaceTable.js; it writes `game\data\own-worlds.json` and the DATA
 table, and `--check` says whether both hold what the load order says. Older comments named
 `respawn-holds.json`; that file never lived in this repository.
-`fires.json` is not in the gamemode: it goes into `thornswood-front.js`.
+`fires.json`'s rows, the fire bases, are not in the gamemode: they go into
+`thornswood-front.js`. Where those bases are placed is: `FIRE_SPOTS`, which
+the needs block measures the fire from (#4722, #4940).
 
 ## Deploying it
 

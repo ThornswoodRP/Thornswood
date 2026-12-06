@@ -80,11 +80,12 @@ try {
     if(!carried && priorControllers[1][2])
       log('Shared NPC runtime starts over: '+(!runtimeCarry || !populationCarry ? 'the previous gamemode load handed nothing over' :
         !key ? 'this load cannot name its NPC code' : 'the previous gamemode load had other NPC code or another catalogue'));
-    const retirement=populationData.merchantRoster!==undefined;
+    // The ledger, each trader's copy of it and a trade's terms keep their
+    // pieces by plugin, through the engine (#6245, packIds).
     merchants=createNpcMerchantPurses(mp,populationData,
       createPrivateMerchantLedger(require('fs'),require('path'),cfgNpc,
         npcMerchantManifest(populationData).map(identity=>identity.reference),
-        typeof mp.writePrivateEconomyLedger==='function' ? mp.writePrivateEconomyLedger.bind(mp) : null));
+        typeof mp.writePrivateEconomyLedger==='function' ? mp.writePrivateEconomyLedger.bind(mp) : null,mp),mp);
     current();
     // A deleted character's supply waits and waiting trade are let go here,
     // once the purses are read and before trading or any tick can act on
@@ -100,14 +101,14 @@ try {
         catalog: roleStage.catalog,
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
+        stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
-        retirementRequired: retirement,
         log: function (line) { log(line); }
       });
     function ready() {
       current();
-      if(!trading.nativeReady() || retirement && !trading.retirementReady())
-        throw new Error('Merchant roster admission is unavailable or legacy work remains');
+      if(!trading.nativeReady())
+        throw new Error('Merchant roster admission is unavailable');
       current();
     }
     ready();

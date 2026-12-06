@@ -108,13 +108,10 @@
       }
     }
     var from = P.rankOf(s, key);
-    // creditWork migrates a legacy class without standing to novice itself.
-    var legacyClass = !from && kind === 'class';
-    if (legacyClass) { from = 'novice'; }
     var rung = P.TABLE.ranks.indexOf(from);
     if (rung < 0) { return refuse('That progression rank cannot be read. Nothing was advanced.'); }
     if (from === 'master') { return refuse('That rank is already Master.'); }
-    var need = legacyClass ? P.TUNING.workPerRank.advanced : P.workNeeded(s, key);
+    var need = P.workNeeded(s, key);
     var done = P.workDone(s, key);
     if (!Number.isFinite(need) || need <= 0 || !Number.isFinite(done) || done < 0) {
       return refuse('That work count cannot be read. Nothing was advanced.');

@@ -189,8 +189,10 @@
   archives' (#2979).
   -Layout is the folder Install-NexusRevision.ps1 -Record wrote for the
   revision this starts from. Its files.txt says which Nexus file puts each
-  plugin in Data and what its bytes are; the archive is downloaded, held to
-  the revision's md5 and size, and the plugin is found in it by that sha256.
+  plugin in Data and what its bytes are; the archive is taken from the
+  download cache that run filled when it holds it at the revision's md5 and
+  size, and downloaded and held to them otherwise (#4500), and the plugin is
+  found in it by that sha256.
   Each patch is read back and applied before it is packed, and the plugin it
   makes is compared with records\collection-plugins.json, the bytes One
   deploys, which has to be there and be the record of the revision this
@@ -324,6 +326,13 @@
   The -Record folder of the revision this starts from, for -SetLight and
   -ClearLight.
 
+.PARAMETER Cache
+  The download cache Install-NexusRevision.ps1 keeps archives in, which this
+  reads and never changes: an archive a light flag, a -Replicate or a mod
+  taken out needs is taken from there when it is the revision's size and md5,
+  and downloaded otherwise (#4500). Install-NexusRevision.ps1's default when
+  not given (Nexus.ps1, Get-NexusCacheDir).
+
 .PARAMETER From
   The published revision to start from: its .7z, or a folder holding it
   unpacked. Downloaded from Nexus unless said otherwise.
@@ -399,6 +408,7 @@ param(
   [string[]]$SetLight = @(),
   [string[]]$ClearLight = @(),
   [string]$Layout,
+  [string]$Cache,
   [string]$From,
   [int]$BaseRevision = 0,
   [string]$Slug = '7essxf',
@@ -424,6 +434,13 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 . (Join-Path $Here 'NexusModPlan.ps1')   # an added mod's FOMOD run with its choices
 
 $script:Done = New-Object System.Collections.Generic.List[string]
+# The download cache Install-NexusRevision.ps1 fills (#4500): read, never
+# written. Its stamps let an archive that passed its md5 there go unread
+# again; a stamp this run proves stale is dropped here only, and that run
+# reads the file again.
+if (-not $Cache) { $Cache = Get-NexusCacheDir }
+if ($Cache) { $Cache = [IO.Path]::GetFullPath($Cache) }
+$script:CacheStamps = if ($Cache) { Read-HashStamps (Join-Path $Cache 'md5-passed.tsv') } else { @{} }
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray }
 function Die($m) {
@@ -1080,6 +1097,22 @@ foreach ($a in $answerSet) {
 # the archive's own copy: the archive downloaded and held to the revision, its
 # installer run with the answers the entry carries (THE FILES A PATCHED MOD
 # INSTALLS; for a mod taken out that carries no list, TAKING A MOD OUT).
+# The archive entry e installs, held to the revision's size and md5: the
+# download cache's copy when it has that one (Find-NexusCachedArchive), and
+# otherwise downloaded into $Folder (#4500). Cached says it is the cache's,
+# which nothing here deletes; a download is the caller's to delete.
+function Get-EntryArchive($e, [string]$Folder) {
+  $fid = [string]$e.source.fileId
+  $hit = Find-NexusCachedArchive $Cache $fid ([long]$e.source.fileSize) ([string]$e.source.md5) $script:CacheStamps
+  if ($hit) {
+    Say ('    ' + $e.name + ', file ' + $fid + ': from the download cache, ' + $hit) 'DarkGray'
+    return [pscustomobject]@{ Path = $hit; Cached = $true }
+  }
+  $got = Step { Get-NexusFileArchive $Game $fid $Folder }
+  if ($got.Size -ne [long]$e.source.fileSize -or $got.Md5Hex -ne [string]$e.source.md5) { Die ('The download of ' + $e.name + ' is ' + $got.Size + ' bytes, md5 ' + $got.Md5Hex + ', and revision ' + $BaseRevision + ' says ' + $e.source.fileSize + ' bytes, md5 ' + $e.source.md5 + '.') }
+  return [pscustomobject]@{ Path = $got.Path; Cached = $false }
+}
+
 # -Remove reads a dinput entry too (#7524, Engine Fixes' preloader): its
 # list only says which plugins it brings, which nexus-collection.js finds
 # under its Data folder, and is never written into the revision.
@@ -1087,15 +1120,14 @@ function Get-EntryFiles($e, [switch]$ForRemove) {
   $type = if ($e.details -and $e.details.PSObject.Properties['type']) { [string]$e.details.type } else { '' }
   if ($type -and -not ($ForRemove -and $type -eq 'dinput')) { Die ($e.name + ' is mod type "' + $type + '", which Install-NexusRevision.ps1 does not lay out, so its files cannot be checked.') }
   $fid = [string]$e.source.fileId
-  $got = Step { Get-NexusFileArchive $Game $fid (Join-Path $scratch 'replicate') }
-  if ($got.Size -ne [long]$e.source.fileSize -or $got.Md5Hex -ne [string]$e.source.md5) { Die ('The download of ' + $e.name + ' is ' + $got.Size + ' bytes, md5 ' + $got.Md5Hex + ', and revision ' + $BaseRevision + ' says ' + $e.source.fileSize + ' bytes, md5 ' + $e.source.md5 + '.') }
+  $got = Get-EntryArchive $e (Join-Path $scratch 'replicate')
   $choices = if ($e.PSObject.Properties['choices'] -and $null -ne $e.choices) { $e.choices } else { $null }
   if ($null -ne $choices) {
     $bad = @(Get-NexusChoicesProblems $choices)
     if ($bad.Count) { Die ('The choices ' + $e.name + ' carries are not as Vortex writes them: ' + ($bad -join '; ') + '.') }
   }
   $ef = Get-ArchiveFiles $got.Path $choices $e.name ('as revision ' + $BaseRevision + ' gives it') $fid
-  [IO.File]::Delete($got.Path)
+  if (-not $got.Cached) { [IO.File]::Delete($got.Path) }
   return [pscustomobject]@{ Hashes = [object[]]@($ef.Hashes); Installer = $ef.Installer; Choices = $choices }
 }
 
@@ -1218,12 +1250,11 @@ if ($lights.Count) {
     $fid = [string]$row.FileId
     if (-not $unpacked.ContainsKey($fid)) {
       $dir = Join-Path $staged $fid
-      $got = Step { Get-NexusFileArchive $Game $fid $staged }
-      if ($got.Size -ne [long]$e.source.fileSize -or $got.Md5Hex -ne [string]$e.source.md5) { Die ('The download of ' + $e.name + ' is ' + $got.Size + ' bytes, md5 ' + $got.Md5Hex + ', and revision ' + $BaseRevision + ' says ' + $e.source.fileSize + ' bytes, md5 ' + $e.source.md5 + '.') }
+      $got = Get-EntryArchive $e $staged
       $x = Join-Path $dir 'unpacked'
       $r = Invoke-Tool $sz @('x', '-y', ('-o' + $x), $got.Path, '-ir!*.esp', '-ir!*.esm')
       if ($r.Code -ne 0) { Die ('7-Zip could not unpack ' + $got.Path + ': ' + $r.Err.Trim()) }
-      [IO.File]::Delete($got.Path)
+      if (-not $got.Cached) { [IO.File]::Delete($got.Path) }
       $unpacked[$fid] = $x
     }
     $src = @(Get-ChildItem -LiteralPath $unpacked[$fid] -Recurse -File | Where-Object { $_.Length -eq $row.Size -and (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash -eq $row.Sha256 }) | Select-Object -First 1

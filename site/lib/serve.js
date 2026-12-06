@@ -24,7 +24,7 @@ const { creditsFacts, findPageVersion, PAGES, pageSha256, PUBLIC_ORIGIN,
   publicAssetBody, publicAssetVersion, publicDiscovery, publicPageBody,
   singlePageHeading } = require('./public');
 const { gameStatus, mostOnlineFallback, seatsFull, worldFull } = require('./game');
-const { docVersion, INBOX, jsonFile, noteRules, putJson, readDoc,
+const { docVersion, INBOX, PRAYERS, jsonFile, noteRules, putJson, readDoc,
   readLists, RESULTS, RULES_OK, writeDoc } = require('./store');
 const { NEWS } = require('./news');
 const newsPictures = require('../public/news-pictures');
@@ -890,6 +890,45 @@ async function handle(req, res) {
     return sendJson(res, 200, { ok: true, server: srv, waiting: turn.waiting });
   }
 
+  if ((route === '/api/prayer/game' || route === '/dev/api/prayer/game') && req.method === 'POST') {
+    if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
+    let o;
+    try { o = await bodyObject(req, 8000); }
+    catch (error) { passBodyFailure(error); return sendJson(res, 400, { error: 'bad json' }); }
+    const { id, profileId } = o || {};
+    const dev = route.startsWith('/dev/');
+    const name = reportLine(o && o.name, 60) || 'Somebody';
+    const deity = reportLine(o && o.deity, 60);
+    const said = reportLine(o && o.said, 600);
+    if (typeof id !== 'string' || !/^[a-f0-9]{32}$/.test(id) ||
+        !Number.isSafeInteger(profileId) || profileId <= 0 || !deity || !said) {
+      return sendJson(res, 400, { error: 'missing prayer details' });
+    }
+    const key = 'game:' + (dev ? 'dev:' : '') + profileId;
+    const rows = jsonFile(PRAYERS, null);
+    if ((!Array.isArray(rows) && (rows !== null || fs.existsSync(PRAYERS))) ||
+        (Array.isArray(rows) && rows.some((row) => !row || typeof row.id !== 'string'))) {
+      return sendJson(res, 503, { error: 'prayer inbox unavailable' });
+    }
+    const inbox = rows || [];
+    const prior = inbox.find((row) => row.id === id);
+    if (prior) {
+      return prior.profileId === profileId && prior.dev === dev && prior.said === said
+        ? sendJson(res, 200, { ok: true })
+        : sendJson(res, 409, { error: 'prayer id already used' });
+    }
+    const now = Date.now();
+    const no = reportRefusal(key, now, 'that profile');
+    if (no) return sendJson(res, 429, { error: no.error });
+    inbox.unshift({ id, profileId, name, deity, said, at: now, dev });
+    if (!putJson(PRAYERS, trimInbox(inbox, now))) return sendJson(res, 500, { error: 'could not save' });
+    reportTaken(key, now);
+    return sendJson(res, 200, { ok: true });
+  }
+
   if ((route === '/api/report/game' || route === '/dev/api/report/game') && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
     if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
@@ -966,7 +1005,8 @@ async function handle(req, res) {
     Discord account holding the profile, so every character on it is covered,
     and a new one too, and the door leaves them all out. A profile no account
     holds has no account to ban, and says so. minutes 0 is for good. pk kills
-    the character for good (see PK): it is kept, never played again. Staff
+    the character for good (see PK): it is kept, played on only in the Soul
+    Cairn (#7475). Staff
     may do any of these to staff; the game refuses only doing it to yourself.
     unpk (/unpk) undoes a PK made by mistake, for the admin role only (see
     PK); the character is found by findDead, and o.why is required.
@@ -1554,6 +1594,17 @@ async function handle(req, res) {
       'Content-Disposition': (inline ? 'inline' : 'attachment') +
         '; filename="' + path.basename(file) + '"'
     };
+    if (inline && kind.startsWith('video/')) {
+      // Staff preview needs the same seeking support as approved video.
+      // Use the already authorized file and keep the response uncached.
+      const video = {
+        'content-type': kind,
+        'content-disposition': upKind['Content-Disposition'],
+        'cache-control': 'no-store'
+      };
+      if (rangeReply(req, res, file, st.size, video, head)) return;
+      upKind['Accept-Ranges'] = 'bytes';
+    }
     if (head) { res.writeHead(200, upKind); return res.end(); }
     return streamFile(res, file, 200, upKind);
   }
@@ -2666,8 +2717,16 @@ async function handle(req, res) {
       sent, since every push carries the server's whole book. A profile id
       that is a character on both servers (made before the lists were apart)
       is two characters with two names, and the menu of each server reads
-      its own: /api/play/roster answers from books[channel]. who stays the
+      its own: /api/play/roster answers from books[channel]. who is the
       merged view staff pages name a profile by.
+
+      who is built from the books on every push (#5506), so it holds a
+      character only while some server's book does. Until then it only took
+      rows in, and a character a wipe, a reset or a restore replaced kept its
+      name, race, trade, town and last place here for ever, though the game
+      server deletes what it set aside after 30 days (privacy page, "Your
+      character"). Where both books hold a number, the server pushing now
+      names it, as before.
     */
     if (!store.books || typeof store.books !== 'object' || Array.isArray(store.books)) store.books = {};
     const book = {};
@@ -2676,16 +2735,22 @@ async function handle(req, res) {
       if (!/^\d+$/.test(pid) || refused.has(pid)) continue;
       const row = who[pid];
       if (!row || typeof row !== 'object') continue;
-      store.who[pid] = {
+      book[pid] = {
         name: String(row.name || '').slice(0, 64), race: String(row.race || '').slice(0, 32),
         female: !!row.female, trade: String(row.trade || '').slice(0, 32),
         town: String(row.town || '').slice(0, 32), where: String(row.where || '').slice(0, 80),
         at: Number(row.at) || Date.now()
       };
-      book[pid] = store.who[pid];
       n++;
     }
     store.books[srv] = book;
+    const merged = {};
+    for (const s of Object.keys(store.books)) {
+      const b = store.books[s];
+      if (s === srv || !b || typeof b !== 'object' || Array.isArray(b)) continue;
+      for (const pid of Object.keys(b)) merged[pid] = b[pid];
+    }
+    store.who = Object.assign(merged, book);
     store.at = Date.now();
     // Said, not answered ok (#4379), the economy's way below.
     if (!putJson(ROSTER, store)) return sendJson(res, 500, { error: 'could not save' });
@@ -2765,8 +2830,9 @@ async function handle(req, res) {
     }
     /* This account's characters staff have killed for good, and the ones
        under a ban of their own (#1010). The launcher's menu shows a dead one
-       in no slot, so the account can make a new character, and neither can
-       be picked. Only the ids: why and who are staff's. */
+       in no slot, so the account can make a new character, and offers it as
+       Go to the Soul Cairn (#7475); a banned one cannot be picked. Only the
+       ids: why and who are staff's. */
     const now = Date.now();
     const pk = [], barred = [];
     for (const pid of mine) {
@@ -2939,9 +3005,12 @@ async function handle(req, res) {
        and the bans go to the door with why and until, so the game server can
        end the session of anybody banned who is online and tell them both. */
     out.bans = activeBans(Date.now());
-    /* And every character staff have killed for good (#1010), left out the
-       same way and sent as pk, so the game server ends it quietly if it is
-       in the world. */
+    /* And every character staff have killed for good (#1010), sent as pk.
+       Since #7475 (Patrick, 28 Nov 2026: "We will use Soul Cairn as the place
+       for PKs") the dead one is still let in, so it stays on profiles and in
+       its account's people, and the game server keeps it in the Soul Cairn.
+       It holds nothing of the living: no staff or dev standing, no office,
+       no faction book, no business, company or place in the line. */
     out.pk = pkProfiles();
     // A broken ban list lets nobody through the door (#2186), and so does a
     // pk.json or linked.json that will not read (#2180): every list is
@@ -2957,7 +3026,19 @@ async function handle(req, res) {
       out.offices = {};
       out.factionLeaderProfiles = {};
     }
-    const barred = new Set(out.pk);
+    const dead = new Set(out.pk);
+    if (dead.size) {
+      for (const k of ['devProfiles', 'adminProfiles', 'staffRoleProfiles', 'businessOwnerProfiles', 'devRoleProfiles',
+                       'companyProfiles', 'priorityProfiles', 'frontProfiles']) {
+        out[k] = out[k].filter((n) => !dead.has(Number(n)));
+      }
+      for (const n of Object.keys(out.offices)) if (dead.has(Number(n))) delete out.offices[n];
+      for (const role of Object.keys(out.factionLeaderProfiles)) {
+        out.factionLeaderProfiles[role] = out.factionLeaderProfiles[role].filter((n) => !dead.has(Number(n)));
+        if (!out.factionLeaderProfiles[role].length) delete out.factionLeaderProfiles[role];
+      }
+    }
+    const barred = new Set();
     for (const b of out.bans) for (const n of b.profiles) barred.add(Number(n));
     if (barred.size) {
       for (const k of ['profiles', 'devProfiles', 'adminProfiles', 'staffRoleProfiles', 'failedProfiles']) {
@@ -3181,17 +3262,17 @@ async function handle(req, res) {
     }
 
     const now = Date.now();
-    /* This one character (#1010): killed for good by staff, or banned by
-       itself. The account is fine, so the answer says to pick another. */
+    /* This one character (#1010): banned by itself, and the account is fine,
+       so the answer says to pick another. One killed for good by staff gets
+       its pass (#7475): it is played on in the Soul Cairn, where the game
+       server keeps it. */
     const bar = characterBar(pid, now);
     if (bar && bar.shut) return sendJson(res, 503, { ok: false, why: 'state broken', message:
       'The site cannot read its list of characters right now, so nobody can join until staff repair it. Try again later.' });
-    if (bar && bar.pk) return sendJson(res, 403, { ok: false, why: 'pk', message:
-      'That character has died for good and cannot be played again. ' +
-      'Pick another character at the menu, or make a new one.' });
-    if (bar) return sendJson(res, 403, { ok: false, why: 'banned character', until: bar.until, message:
-      'Staff have banned that character ' + banUntilText(bar.until) +
-      (bar.why ? ': ' + bar.why : '') + '. Pick another character at the menu.' });
+    const ban = bar ? (bar.pk ? bar.banned : bar) : null;
+    if (ban) return sendJson(res, 403, { ok: false, why: 'banned character', until: ban.until, message:
+      'Staff have banned that character ' + banUntilText(ban.until) +
+      (ban.why ? ': ' + ban.why : '') + '. Pick another character at the menu.' });
     const pass = makePass(cfg.passKey, { p: pid, s: server, v: said, d: String(t.d), i: now, x: now + PASS_MS });
     return sendJson(res, 200, { ok: true, pass: pass, key: passLoginKey(cfg.passKey, pass), until: now + PASS_MS, server: server });
   }
