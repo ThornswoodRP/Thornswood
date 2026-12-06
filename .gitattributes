@@ -45,3 +45,6 @@ records/load-order.json text eol=lf
 # The pre-push hook (#5291) is read by sh, Git for Windows' too, which needs
 # LF line ends; tests/test-5291-pre-push.ps1 holds it.
 .githooks/** text eol=lf
+
+# Patches to TrueHUD apply to its own checkout byte for byte (#4555).
+game/truehud/*.patch -text

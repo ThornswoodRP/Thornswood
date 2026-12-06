@@ -1,0 +1,127 @@
+# Builds Thornswood's TrueHUD.dll (#4555, game/truehud/README.md).
+#
+# WHAT IT DOES. Takes Ersh's TrueHUD at the commit game/truehud/upstream.json
+# names, applies the patches in game/truehud in name order, builds TrueHUD.dll
+# with CommonLibSSE-NG at the commit the same file names, and lists the file by
+# sha256 in truehud-build.json. A build of main also signs a build attestation
+# of that list with the run's OIDC identity, so whatever takes the file can hold
+# it to this workflow, this commit and main. The file and its list are kept as
+# the run's artifact.
+#
+# WHERE IT RUNS. GitHub's hosted Windows runner (the build needs MSVC). It reads
+# only public repositories and uses the run's own token; no secret.
+#
+# Every action is named by a full length commit SHA with its tag in the
+# comment, for the reason build.yml gives.
+name: TrueHUD
+run-name: TrueHUD by ${{ github.actor }}
+on:
+  pull_request:
+    paths:
+      - game/truehud/**
+      - .github/workflows/truehud.yml
+  push:
+    branches: [main]
+    paths:
+      - game/truehud/**
+      - .github/workflows/truehud.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: truehud-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build TrueHUD
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: game/truehud
+
+      - name: Take the source and apply the patches
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $up = Get-Content game/truehud/upstream.json -Raw | ConvertFrom-Json
+          function Take($repo, $commit, $dir) {
+            git -c core.autocrlf=false init -q $dir
+            git -C $dir config core.autocrlf false
+            git -C $dir fetch -q --depth 1 $repo $commit
+            if ($LASTEXITCODE) { throw "Could not fetch $commit from $repo." }
+            git -C $dir checkout -q --detach FETCH_HEAD
+            git -C $dir submodule update -q --init --recursive --depth 1
+            if ($LASTEXITCODE) { throw "Could not take the submodules of $repo." }
+            $got = git -C $dir rev-parse HEAD
+            if ($got -ne $commit) { throw "$repo gave $got, not $commit." }
+          }
+          $src = Join-Path $env:RUNNER_TEMP 'TrueHUD'
+          $lib = Join-Path $env:RUNNER_TEMP 'CommonLibSSE'
+          Take $up.repository $up.commit $src
+          Take $up.commonlib.repository $up.commonlib.commit $lib
+          foreach ($patch in Get-ChildItem game/truehud -Filter *.patch | Sort-Object Name) {
+            git -C $src apply --whitespace=nowarn $patch.FullName
+            if ($LASTEXITCODE) { throw "$($patch.Name) does not apply to $($up.commit)." }
+            "applied $($patch.Name)"
+          }
+          "TRUEHUD_SRC=$src" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "CommonLibSSEPath=$lib" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "CompiledPluginsPath=$(Join-Path $env:RUNNER_TEMP 'plugins')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "VCPKG_ROOT=$env:VCPKG_INSTALLATION_ROOT" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build TrueHUD.dll
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force $env:CompiledPluginsPath | Out-Null
+          Set-Location $env:TRUEHUD_SRC
+          cmake --preset vs2022-windows
+          if ($LASTEXITCODE) { throw 'cmake could not configure TrueHUD.' }
+          cmake --build build --config Release
+          if ($LASTEXITCODE) { throw 'TrueHUD did not build.' }
+
+      - name: List the build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $up = Get-Content game/truehud/upstream.json -Raw | ConvertFrom-Json
+          $dll = Get-ChildItem (Join-Path $env:TRUEHUD_SRC 'build') -Recurse -Filter TrueHUD.dll |
+            Where-Object { $_.FullName -match '\\Release\\' } | Select-Object -First 1
+          if (-not $dll) { throw 'The build made no Release TrueHUD.dll.' }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $dll.FullName dist/TrueHUD.dll
+          $patches = @(Get-ChildItem game/truehud -Filter *.patch | Sort-Object Name | ForEach-Object {
+            [ordered]@{ name = $_.Name; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } })
+          $record = [ordered]@{
+            commit = $env:GITHUB_SHA
+            run = $env:GITHUB_RUN_ID
+            upstream = [ordered]@{ repository = $up.repository; commit = $up.commit }
+            commonlib = [ordered]@{ repository = $up.commonlib.repository; commit = $up.commonlib.commit }
+            patches = $patches
+            files = @([ordered]@{
+              path = 'Data\SKSE\Plugins\TrueHUD.dll'
+              bytes = (Get-Item dist/TrueHUD.dll).Length
+              sha256 = (Get-FileHash dist/TrueHUD.dll -Algorithm SHA256).Hash.ToLowerInvariant()
+            })
+          }
+          $record | ConvertTo-Json -Depth 6 | Set-Content dist/truehud-build.json -Encoding utf8
+          Get-Content dist/truehud-build.json
+
+      - name: Attest the build
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/truehud-build.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: truehud-${{ github.sha }}
+          path: dist
+          retention-days: 90

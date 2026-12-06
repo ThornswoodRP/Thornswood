@@ -44,6 +44,8 @@ scripts that build and ship it:
   Its own README says when to take one out.
 - `menu\` and `ours\`: files Thornswood puts in the game folder itself. Each
   is named in its table below.
+- `truehud\`: Thornswood's build of TrueHUD, Ersh's GPL source at one commit
+  with our patch (#4555). Its own README says what changes and how it is built.
 
 ## `menu`
 
