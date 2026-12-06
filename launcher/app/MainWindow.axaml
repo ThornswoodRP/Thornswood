@@ -1060,21 +1060,21 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel Margin="36,30,36,34" MaxWidth="980" HorizontalAlignment="Left">
 
-                <TextBlock Text="Send a picture" Theme="{StaticResource Eyebrow}"/>
+                <TextBlock Text="Send a picture or video" Theme="{StaticResource Eyebrow}"/>
                 <Border Theme="{StaticResource Slab}" Padding="22,20" Margin="0,0,0,22">
                   <StackPanel>
                     <TextBlock Theme="{StaticResource Small}" Margin="0,0,0,12"
-                               Text="png, jpg, jpeg, webp or gif, up to 25 MB each. They go to the queue, not live, until staff Accept."/>
+                               Text="PNG, JPG, JPEG, WebP or GIF up to 25 MB. MP4 or WebM up to 100 MB. Gallery submissions go live after staff approval."/>
                     <Border x:Name="GalleryDrop" DragDrop.AllowDrop="True" Padding="26,22" Margin="0,0,0,14"
                             BorderBrush="{DynamicResource Edge}" BorderThickness="1.5" Background="#8C0B0E0A"
                             CornerRadius="2" Cursor="Hand">
                       <StackPanel HorizontalAlignment="Center">
-                        <TextBlock x:Name="TxtGalleryDropLead" Text="Drop pictures here or choose files"
+                        <TextBlock x:Name="TxtGalleryDropLead" Text="Drop pictures or videos here"
                                    Theme="{StaticResource Body}" HorizontalAlignment="Center" Margin="0,0,0,14"
                                    TextAlignment="Center"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                           <Button x:Name="BtnGalleryChoose" Theme="{StaticResource Ghost}"
-                                  Content="Choose pictures" Padding="14,8"/>
+                                  Content="Choose files" Padding="14,8"/>
                           <TextBlock x:Name="TxtGalleryChosen" Theme="{StaticResource Small}"
                                      Text="No file chosen" VerticalAlignment="Center" Margin="14,0,0,0"/>
                         </StackPanel>
@@ -1090,7 +1090,7 @@
                       </Grid.ColumnDefinitions>
                       <StackPanel Grid.Column="0">
                         <TextBlock Text="By" Theme="{StaticResource Small}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="BoxGalleryBy" Theme="{StaticResource Field}" AutomationProperties.Name="By, the name shown under the picture" MaxLength="40" Padding="10,6"/>
+                        <TextBox x:Name="BoxGalleryBy" Theme="{StaticResource Field}" AutomationProperties.Name="By, the name shown under the submission" MaxLength="40" Padding="10,6"/>
                       </StackPanel>
                       <StackPanel Grid.Column="2">
                         <TextBlock Text="Note (optional)" Theme="{StaticResource Small}" Margin="0,0,0,4"/>

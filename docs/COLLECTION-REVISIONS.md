@@ -1,6 +1,6 @@
 # Collection revisions
 
-The collection is on revision 13 of 7essxf on Nexus Mods, as
+The collection is on revision 14 in the repository and revision 2 on the Dev collection page, as
 `records/collection-plugins.json` records it, every plugin with its size and
 sha256. `tests/test-4533-collection-revision-docs.js` holds this page and
 every other page to that record, so a page that names an older revision as the
@@ -46,10 +46,14 @@ Vortex offers it only to Dev's testers until main runs it. The records keep
 offset in `records/collection.json`. [COLLECTION-CHANGES.md](COLLECTION-CHANGES.md#main-and-dev-have-a-collection-each)
 says how the two move.
 
-For revision 13, steps 1 and 2 are done. It takes out one plugin,
-McmRecorder.esp, and leaves the order of every other plugin as revision 12
-had it. The merge builds the content again on the box before its release,
-the Last plugin with it.
+## Revision 14
+
+The Dev collection published this layout on 29 November 2026 through the
+[collection record workflow](https://github.com/ThornswoodRP/Thornswood/actions/runs/46340705049).
+It removes Engine Fixes' SKSE64 preloader from the collection. The verified
+third-party plugin hashes and recorded server order match revision 13.
+The content build generates this release's own plugin and the matching Last
+plugin before Dev ships.
 
 ## Revision 13
 

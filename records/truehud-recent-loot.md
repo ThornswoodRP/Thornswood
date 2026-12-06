@@ -1,10 +1,8 @@
 # TrueHUD recent loot: settings, source defaults and permissions
 
-Issue #6019. The recent loot widget runs on TrueHUD's own defaults because
-Thornswood ships no override. This note says where TrueHUD reads those
-settings, which keys there are, what the source falls back to, and what the
-mod's page lets Thornswood do with its files. It changes nothing in the
-collection, the load order or what ships.
+The recent loot widget runs on TrueHUD's own defaults because Thornswood
+ships no override. The evidence here covers the popup reported in #4555 and
+the default-settings investigation in #6019.
 
 ## The mod
 
@@ -15,10 +13,15 @@ collection, the load order or what ships.
   727e051f5b1935c2981e858d8145752a3e688675, the newest on its default branch
   when read. The repository has no tags or releases, so nothing there names
   1.1.10.
-- Not cross-checked against the package. The Nexus download needs a sign-in,
-  and nothing here signs in. So every value below is what the source at that
-  commit falls back to, and has not been confirmed against the INI the
-  1.1.10 archive carries.
+- Read the pinned 1.1.10 package from the local Vortex cache on 4 December
+  2026. The archive SHA-256 is
+  `ad10182e0806c47998bc6bf7badd34b8160c9ff008b85b796245e031a77ceed5`.
+  Its `TrueHUD.esl` matches the SHA-256 in `records/collection-plugins.json`.
+  The archive's 4,510-byte `MCM/Config/TrueHUD/settings.ini` has SHA-256
+  `d04b5352641f974358881bf5b8b9eb6f058f3e1621d6754dbb920497a589e227`,
+  matching both Vortex staging and the Main installation on the same PC.
+  The cache supplied this package directly. #6993 tracks the separate
+  ability to inspect an INI in a collection file on the runner.
 
 ## Where it reads the settings
 
@@ -35,23 +38,24 @@ what ships (`Test-ShipOneMachine` in `scripts/release/Ship-Rules.ps1`).
 
 ## The keys
 
-The General section switches the widget on. Every other key is in the
-RecentLoot section. Each value is the compiled fallback in `src/Settings.h`.
+The General section switches the widget on. The Fallback column comes from
+`src/Settings.h`. The Shipped column comes from the pinned INI, with `1`
+and `0` written as true and false for boolean settings.
 
-| Section | Key | Fallback | What it does |
-| --- | --- | --- | --- |
-| General | bEnableRecentLoot | true | The widget is on |
-| RecentLoot | bRecentLootHideVanillaMessage | true | Hides the game's own "added" message |
-| RecentLoot | bRecentLootHideInInventoryMenus | false | Hides the widget while an inventory menu is open |
-| RecentLoot | bRecentLootHideInCraftingMenus | false | Hides the widget while a crafting menu is open |
-| RecentLoot | uRecentLootMaxMessageCount | 10 | Most rows shown at once |
-| RecentLoot | fRecentLootMessageDuration | 5.0 | Seconds a row stays |
-| RecentLoot | fRecentLootScale | 1.0 | Size of the widget |
-| RecentLoot | bRecentLootUseHUDOpacity | true | Uses the game's HUD opacity |
-| RecentLoot | fRecentLootOpacity | 1.0 | Opacity when the HUD's is not used |
-| RecentLoot | uRecentLootListDirection | 0 | 0 is up, 1 is down (`VerticalDirection`) |
-| RecentLoot | fRecentLootX | 1.0 | Horizontal place, a fraction of the screen |
-| RecentLoot | fRecentLootY | 0.85 | Vertical place, a fraction of the screen |
+| Section | Key | Fallback | Shipped | What it does |
+| --- | --- | --- | --- | --- |
+| General | bEnableRecentLoot | true | true | The widget is on |
+| RecentLoot | bRecentLootHideVanillaMessage | true | true | Hides the game's own "added" message |
+| RecentLoot | bRecentLootHideInInventoryMenus | false | true | Hides the widget while an inventory menu is open |
+| RecentLoot | bRecentLootHideInCraftingMenus | false | false | Hides the widget while a crafting menu is open |
+| RecentLoot | uRecentLootMaxMessageCount | 10 | 10 | Most rows shown at once |
+| RecentLoot | fRecentLootMessageDuration | 5.0 | 5 | Seconds a row stays |
+| RecentLoot | fRecentLootScale | 1.0 | 1 | Size of the widget |
+| RecentLoot | bRecentLootUseHUDOpacity | true | true | Uses the game's HUD opacity |
+| RecentLoot | fRecentLootOpacity | 1.0 | 1 | Opacity when the HUD's is not used |
+| RecentLoot | uRecentLootListDirection | 0 | 0 | 0 is up, 1 is down (`VerticalDirection`) |
+| RecentLoot | fRecentLootX | 1.0 | 1 | Horizontal anchor |
+| RecentLoot | fRecentLootY | 0.85 | 0.85 | Vertical anchor |
 
 There is no key for the width of a row or for fitting a row to its text.
 A change to either is a change to the mod itself, which the permissions
@@ -70,8 +74,17 @@ November 2026):
   `settings.ini` needs Ersh's permission first.
 - Assets: they may be used with credit, but not in anything sold.
 
-What that leaves without asking: the collection installs the mod's own files
-from Nexus as they are. A recent loot setting that Thornswood wants to be
-different for everyone needs either Ersh's permission for a changed
-`settings.ini`, or Thornswood's own file. Which one is a separate decision,
-and this note is not that override.
+## Options for the popup
+
+- Use the existing TrueHUD menu to test a smaller widget and a different X/Y
+  anchor. Scale shrinks the text and icons with the boxes. Compare the result
+  at 16:9 and on the 21:9 layout from the report before selecting a default.
+- An original, optional launcher preset could place only the approved scale
+  and anchor keys in the local `Data/MCM/Settings/TrueHUD.ini` on request.
+  It would preserve other keys and any values the person already set. This
+  uses TrueHUD's existing per-user settings file and keeps the archive and
+  its default INI intact. The shipping rule still excludes that local file.
+- Keeping text and icons at their present size while making only the boxes
+  narrower or fitting them to each item name takes a widget change. That can
+  go upstream to Ersh, or use an original Thornswood widget. TrueHUD reads
+  the two settings paths above and supplies no independent row-width key.

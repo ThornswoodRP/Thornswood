@@ -6,6 +6,7 @@ Part of the bot: bot.py loads it (#5357).
 """
 import asyncio
 import datetime
+import re
 import urllib.error
 import uuid
 
@@ -16,7 +17,7 @@ from bot_testing import KNOWN_STATE, _utc_stamp, task_tag_of
 from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
     TASK_TAG, finding_gone, github_changed_since, github_closed_since,
     github_comments, github_issue, github_open_findings, github_timeline,
-    issue_deleted, merged_fix)
+    issue_deleted, DONE_ON_MERGE_BY, DONE_ON_MERGE)
 from bot_task_text import (_all_marked, _marked, checked_since, dev_chunks, dev_render,
     dev_task_of, fix_refs, issue_tags, main_task_of, strip_footer,
     test_task_of)
@@ -46,7 +47,7 @@ def known_of(issue, comments):
        actual post"). The bot never makes up a post's words now: with no
        comment the post is refused (NO_KNOWN_COMMENT), and the issue is told
        what to write."""
-    got = _marked(issue, comments, KNOWN_MARK)
+    got = _known_marked(issue, comments)
     if not got:
         return None
     return got[0], strip_footer(got[1]), issue_tags(issue, got[2])
@@ -54,6 +55,49 @@ def known_of(issue, comments):
 
 def _sig(title, body, tags):
     return '%s\n%s\n%s' % (title, body, ','.join(sorted(tags)))
+
+
+def _known_marked(issue, comments):
+    return next((item for item in reversed(_all_marked(issue, comments, KNOWN_MARK))
+                 if item[0].lower() != 'unchanged'), None)
+
+
+HANDOFF = re.compile(r'Dev deployment [1-9][0-9]* runs build-[0-9][0-9A-Za-z._-]* \([0-9a-f]{40}\)\. '
+                     r'Main task prepared for fix comment ([1-9][0-9]*)\.\n\n'
+                     r'_Known issue handoff, \.github/workflows/close-shipped\.yml_')
+HAND_FIX = re.compile(r'^Fixed by [0-9a-fA-F]{7,40} \(pull request #[1-9][0-9]*\)\.')
+MERGE_FOOTER = '_Done on merge, .github/workflows/done-on-merge.yml_'
+
+
+def prepared_main_task(issue, comments):
+    """The latest issue fix must have its own successful Dev deployment receipt."""
+    fix = None
+    receipts = set()
+    for i, comment in enumerate(comments):
+        body = str(comment.get('body') or '').replace('\r\n', '\n').strip()
+        actor = (comment.get('user') or {}).get('login')
+        trusted = actor == DONE_ON_MERGE_BY
+        receipt = HANDOFF.fullmatch(body) if trusted else None
+        if receipt:
+            receipts.add(int(receipt[1]))
+        elif ((trusted and DONE_ON_MERGE.match(body) and body.endswith(MERGE_FOOTER)) or
+              (comment.get('author_association') in ('OWNER', 'MEMBER', 'COLLABORATOR') and HAND_FIX.match(body))):
+            fix = i, comment, body
+    if fix is None or fix[1].get('id') not in receipts:
+        return None
+    index, comment, body = fix
+    known = _known_marked(issue, comments)
+    if '<!-- tw-known-unchanged -->' in body or (known and known[3] > str(comment.get('created_at') or '')):
+        return None
+    block = re.search(r'(?ms)^```\n(Test task: .*?)\n```[ \t]*$', body)
+    if not block:
+        return None
+    task = _marked(issue, [{'body': block[1]}], TASK_MARK)
+    current = next((item for item in reversed(_all_marked(issue, comments[index + 1:], TASK_MARK))
+                    if item[2] == 'Main'), None)
+    if current:
+        task = current
+    return comment['id'] if task and not post_problems('main', task[0], task[1], server=task[2]) else None
 
 
 def task_post_of(issue, comments, dev_since=None):
@@ -190,7 +234,7 @@ async def _forum_drop(forum, tid, titles=None):
         titles.forget(tid)      # gone, so a new post may take its title
 
 
-async def _main_task_thread(forum, records, key, me_id):
+async def _recorded_forum_thread(forum, records, key, me_id, allow_missing=False):
     """Resolve receipts for automatic withdrawal against current Discord data."""
     receipt = records[key]
     tid = receipt.get('thread_id')
@@ -201,6 +245,8 @@ async def _main_task_thread(forum, records, key, me_id):
         return None
     try:
         thread = await forum.guild.fetch_channel(tid)
+    except discord.NotFound:
+        return False if allow_missing else None
     except (discord.HTTPException, discord.InvalidData):
         return None
     if (thread.id == tid and getattr(thread, 'parent_id', None) == forum.id
@@ -379,16 +425,9 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
     known-issues.json, changed in place; the caller writes it. Returns the
     issue numbers posted, edited and removed.
 
-    A known issue is a finding people still meet: an open issue labelled
-    Dev Findings or Main Findings whose fix has not landed (Patrick, 22 Oct,
-    and #3140). Its fix has landed when the issue gets a "Test task:"
-    comment or is in Merged: done-on-merge.yml's comment on it (merged_fix),
-    A card is never moved to Done by hand (#5185): it follows that same
-    merged test task. A closed or unlabelled issue is not a finding at all. Then its post goes: the fix is a test task, not
-    a known issue. A merged pull request alone does not take it down: until
-    26 Oct any one that named the issue did, and a measuring step on the
-    scripts finding, a partial fix, and a Refs written by mistake each kept
-    a bug people still meet off the list (#3140).
+    The post stays until Dev runs the issue's fix and the Main task is
+    ready. The release workflow writes this receipt on the issue. Archived
+    threads keep their replies and can return when the finding recurs.
     An issue the label lists leave out is read itself first, and its post
     stays unless that read says it is closed, unlabelled, moved or deleted
     (finding_gone, #3438).
@@ -406,8 +445,9 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
     titles = _BotTitles(forum, me_id)     # this pass's one list of its posts (#4332)
     issues = await loop.run_in_executor(None, github_open_findings, get)
     rec = state.setdefault('issues', {})
+    retired = state.setdefault('known_retired', {})
     read = state.setdefault('known_read', {})
-    for key in [k for k in read if int(k) not in issues]:
+    for key in [k for k in read if int(k) not in issues and k not in rec and k not in retired]:
         read.pop(key, None)
         state['_dirty'] = True
 
@@ -417,14 +457,46 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
         if read.get(key) != mark:
             read[key] = mark
             state['_dirty'] = True
+
+    async def archive(key, have, fix):
+        if have:
+            thread = await _recorded_forum_thread(forum, rec, key, me_id, allow_missing=True)
+            if thread is None or (thread and not thread.archived and not await _main_task_archive_state(forum, thread, True)):
+                return False
+            retired[key] = dict(have, fix=fix)
+            rec.pop(key)
+            removed.append(int(key))
+            state['_dirty'] = True
+            if save:
+                try:
+                    save(state)
+                except OSError:
+                    rec[key] = have
+                    retired.pop(key, None)
+                    raise
+        return True
     # Records from before #known-issues was a forum point at messages in a
     # channel that is gone: they are forgotten, not deleted again.
     for key, have in list(rec.items()):
         if have.get('channel_id') != getattr(forum, 'id', None) or 'thread_id' not in have:
             rec.pop(key, None)
             state['_dirty'] = True
+    for key, have in list(retired.items()):
+        if have.get('channel_id') != getattr(forum, 'id', None) or type(have.get('thread_id')) is not int:
+            retired.pop(key, None)
+            state['_dirty'] = True
     if state.pop('known_changed', None) is not None:
         state['_dirty'] = True      # the merged pull requests the old rule kept
+
+    # Remember a completed closure. If testers later reopen the finding or a
+    # new Known issue comment supersedes the fix, restore its own thread.
+    for key, have in list(retired.items()):
+        if int(key) not in issues and not have.get('closed'):
+            gone = await loop.run_in_executor(None, finding_gone, int(key), get)
+            if gone == 'it is closed':
+                have['closed'] = True
+                read.pop(key, None)
+                state['_dirty'] = True
     posted, edited, removed, listed = [], [], [], set()
     # Why each issue that is not listed is not, said when its post comes
     # down. Ten posts came down and went back up as a set several times
@@ -445,14 +517,13 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
         if not have and read.get(key) == mark:
             continue                # read at this update time: no post
         comments = await loop.run_in_executor(None, github_comments, num, get)
-        if _all_marked(issue, comments, TASK_MARK):
-            why[key] = 'it has a "Test task:" comment'
-            unposted(key, mark)
-            continue                # it has a test task: being checked, not known
-        if merged_fix(comments):
-            why[key] = 'done-on-merge wrote its merged fix on it'
-            unposted(key, mark)
-            continue                # fixed, waiting on main: not a known issue
+        fix = prepared_main_task(issue, comments)
+        if fix and not retired.get(key, {}).get('closed') and not (have and have.get('revived_fix') == fix):
+            if await archive(key, have, fix):
+                unposted(key, mark)
+            elif have:
+                listed.add(num)
+            continue
         post = known_of(issue, comments)
         title, body, tags = post or ('', '', issue_tags(issue))
         taken = [v.get('sig', '').split('\n')[0] for k, v in rec.items() if k != key]
@@ -473,6 +544,33 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
         if read.pop(key, None) is not None:
             state['_dirty'] = True
         sig = _sig(title, body, tags)
+        if have and have.get('form') != KNOWN_FORM and have.get('sig') == sig:
+            # An old run could delete the post and stop before saving its
+            # record. Verify a migrated record even when its words match.
+            thread = await _recorded_forum_thread(forum, rec, key, me_id, allow_missing=True)
+            if thread is False:
+                rec.pop(key)
+                state['_dirty'] = True
+                have = None
+            elif thread is None:
+                continue
+        revived_fix = None
+        if not have and key in retired:
+            old = await _recorded_forum_thread(forum, retired, key, me_id, allow_missing=True)
+            if old is None:
+                continue     # uncertain access or ownership: leave it alone
+            if old is False:
+                revived_fix = retired.pop(key).get('fix')
+                state['_dirty'] = True
+            else:
+                if old.locked or (old.archived and not await _main_task_archive_state(forum, old, False)):
+                    continue
+                have = rec[key] = retired.pop(key)
+                have['revived_fix'] = have.pop('fix', None)
+                have.pop('closed', None)
+                state['_dirty'] = True
+                if save:
+                    save(state)
         if have:
             if have.get('sig') != sig:
                 try:
@@ -491,6 +589,8 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
         th = await _forum_post(forum, title, body, tags, me_id, titles)
         rec[key] = {'thread_id': th.id, 'channel_id': forum.id, 'sig': sig,
                     'updated': issue.get('updated_at'), 'form': KNOWN_FORM}
+        if revived_fix:
+            rec[key]['revived_fix'] = revived_fix
         state['_dirty'] = True
         if save:
             save(state)      # straight away, so a crash cannot double it
@@ -511,6 +611,18 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
     for key, have in list(rec.items()):
         if int(key) in listed:
             continue
+        if why.get(key) == 'it is closed':
+            issue = await loop.run_in_executor(None, github_issue, int(key), get)
+            if issue.get('state_reason') in ('completed', None):
+                mark = '%s|%s|closed' % (issue.get('updated_at'), KNOWN_FORM)
+                if read.get(key) != mark:
+                    comments = await loop.run_in_executor(None, github_comments, int(key), get)
+                    fix = prepared_main_task(issue, comments)
+                    if not fix or await archive(key, have, fix):
+                        unposted(key, mark)
+                    if fix and key in retired:
+                        retired[key]['closed'] = True
+                continue
         try:
             await _forum_drop(forum, have['thread_id'], titles)
         except discord.HTTPException:
@@ -652,7 +764,7 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         have = rec[key]
         if have.get('revision'):
             await reconcile_revision(key)
-        thread = await _main_task_thread(forum, rec, key, me_id)
+        thread = await _recorded_forum_thread(forum, rec, key, me_id)
         if thread is None:
             return
         if thread.archived:
@@ -677,7 +789,7 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         if have.get('revision'):
             await reconcile_revision(key)
             return
-        thread = await _main_task_thread(forum, rec, key, me_id)
+        thread = await _recorded_forum_thread(forum, rec, key, me_id)
         if thread is None or getattr(thread, 'locked', None) is not False:
             return
         num = int(key)

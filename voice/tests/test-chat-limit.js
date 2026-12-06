@@ -47,6 +47,29 @@ const BOUND_MS = 15000;
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'thornswood-chatlimit-'));
 fs.copyFileSync(path.join(__dirname, '..', 'voice-server.js'), path.join(dir, 'voice-server.js'));
 fs.copyFileSync(path.join(__dirname, '..', 'headlines.js'), path.join(dir, 'headlines.js'));
+fs.writeFileSync(path.join(dir, 'clock.js'), [
+  'let now = Date.now();',
+  'Date.now = () => now;',
+  'process.on("message", milliseconds => {',
+  '  now += milliseconds;',
+  '  process.send(now);',
+  '});'
+].join('\n'));
+
+function advanceClock(milliseconds) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      srv.removeListener('message', done);
+      reject(new Error('Voice fixture clock did not advance'));
+    }, BOUND_MS);
+    function done() {
+      clearTimeout(timer);
+      resolve();
+    }
+    srv.once('message', done);
+    srv.send(milliseconds);
+  });
+}
 /*
   Every join proves itself with a token (#1303); one token opens one
   connection and goes with the handshake, after 'thornswood' (#1337, #1322).
@@ -148,8 +171,9 @@ function listening(srv, port) {
 }
 async function ready() {
   SITE = SITE || await siteThatSaysYes();
-  srv = spawn(process.execPath, ['voice-server.js'], {
+  srv = spawn(process.execPath, ['--require', './clock.js', 'voice-server.js'], {
     cwd: dir,
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     env: Object.assign({}, process.env, {
       THORNSWOOD_VOICE_PORT: '0',
       THORNSWOOD_SITE: SITE,
@@ -234,7 +258,6 @@ const notices = (p) => p.chat.filter((m) => m.from === 0);
     Loud's pong says all twenty have been let through or dropped; Quiet's,
     asked after that, says every line that went to Quiet has come.
   */
-  const t0 = Date.now();
   for (let i = 1; i <= 20; i++) { say(loud, 'line ' + i); }
   await settle(loud);
   await settle(quiet);
@@ -289,21 +312,16 @@ const notices = (p) => p.chat.filter((m) => m.from === 0);
 
   // ---- the bucket refills ------------------------------------------------------
   /*
-    One line comes back every 1500ms. 1800ms after the flood there is one, and
-    only one, whatever else happened in between. Eleven sent then: the first
-    goes, the other ten are dropped, and because a line went through this is a
-    new time of being slowed, so they are told again, once. The pause here
-    is for time itself, which is what refills the bucket (#1926).
+    The fixture advances the relay clock by less than two refill periods.
+    A slow runner or network scheduling cannot grant another token.
   */
-  const until = t0 + 1800 - Date.now();
-  if (until > 0) { await wait(until); }
+  await advanceClock(1800);
   const before = from(quiet, loud).length;
-  const sentAt = Date.now() - t0;
   for (let i = 1; i <= 11; i++) { say(loud, 'again ' + i); }
   await settle(loud);
   await settle(quiet);
   const after = from(quiet, loud).slice(before).map((m) => m.text);
-  console.log('  eleven more sent ' + sentAt + 'ms after the flood, and the room heard: ' + JSON.stringify(after));
+  console.log('  eleven more sent after 1800ms, and the room heard: ' + JSON.stringify(after));
   yes('a second and a half later one line gets through again', JSON.stringify(after) === JSON.stringify(['again 1']));
   yes('and a new flood after that is told once more, so the notice is per time slowed',
       notices(loud).length === 2);

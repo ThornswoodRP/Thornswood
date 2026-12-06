@@ -171,7 +171,8 @@ const line = svc.lineup();
 assert.equal(line.supply, undefined);
 assert.equal(typeof svc.supply, 'undefined');
 assert.equal(JSON.stringify(line.scarce.map(function (row) { return row.name; })), JSON.stringify(doc.scarce.map(function (row) { return row[0]; })));
-assert.equal(JSON.stringify(line.scene.map(function (row) { return row.name; })), JSON.stringify(doc.scene.map(function (row) { return row[0]; })));
+const documentedScenes = line.scene.filter(function (row) { return row.kind === 'retrieval' || row.kind === 'kill'; });
+assert.equal(JSON.stringify(documentedScenes.map(function (row) { return row.name; })), JSON.stringify(doc.scene.map(function (row) { return row[0]; })));
 doc.scarce.forEach(function (cellsRow, index) {
   const row = line.scarce[index];
   assert.equal(row.who, cellsRow[1], row.name);
@@ -180,7 +181,7 @@ doc.scarce.forEach(function (cellsRow, index) {
   assert.equal(row.hours, hoursOf(cellsRow[4]), row.name);
 });
 doc.scene.forEach(function (cellsRow, index) {
-  const row = line.scene[index];
+  const row = documentedScenes[index];
   assert.equal(row.check, cellsRow[1], row.name);
   assert.equal(row.gold, Number(cellsRow[2]), row.name);
   assert.equal(row.hours, hoursOf(cellsRow[3]), row.name);

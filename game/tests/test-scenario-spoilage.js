@@ -2,6 +2,10 @@
 /*
   test-scenario-spoilage.js
 
+  NIGHTLY CLOCK: 600 seconds. This exercises two days of real gamemode
+  timers. Hosted Windows checks twice reached the default 300 seconds
+  while the second day was still running.
+
   Scenario: systems/spoilage.md
 
   #5198. Food spoiling, end to end: the WHOLE of game/gamemode.js over the

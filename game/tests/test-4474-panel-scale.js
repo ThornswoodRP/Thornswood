@@ -65,7 +65,9 @@ const PANELS = {
   'thornswood-repair.js': 'thornswoodRepair.setData({ open: true, items: [] })',
   'thornswood-ride.js': "thornswoodRide.setData({ open: true, name: 'Horse', stable: 'Whiterun' }); thornswoodRide.open()",
   'thornswood-journal.js': 'thornswoodJournal.open()',
-  'thornswood-skills.js': 'thornswoodSkills.open()'
+  'thornswood-skills.js': 'thornswoodSkills.open()',
+  // The door into a dungeon (#8088).
+  'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })"
 };
 const SIZES = [[1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
 
