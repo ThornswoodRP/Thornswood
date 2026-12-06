@@ -91,6 +91,17 @@ $tmp = Join-Path $Scratch ('ts-bot-service-' + [Guid]::NewGuid().ToString('N').S
 $null = New-Item -ItemType Directory -Force -Path $tmp
 $script:hosts = @()
 
+# Every process this run starts from here on (the program, its python, what
+# that python starts) is in a job of its own, which is how the end stops them
+# and nothing else (#8140, as #8130 did for the swap harnesses). Until then
+# it stopped the numbers its stand-in bots wrote in bot.pid and child.pid,
+# after those bots had ended, and so whatever Windows had given the number to
+# since: on 6 Dec 2026 that ended test-deploy-gamemode-swaps.ps1 with exit -1
+# beside it on the Windows gate.
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
+$script:runJob = [IntPtr]::Zero
+if ($OnWindows) { $script:runJob = Enter-RunJob }
+
 . $svcLib
 # The hold each stop writes (#5155), which Install-Bot sends in front of
 # Bot-Service.ps1. Pointed at no folder here, so nothing on the machine that
@@ -384,10 +395,19 @@ function ReadShared([string]$path) {
 }
 # bot.log is in the bot's data folder since #1104.
 function Log([string]$root) { return (ReadShared (Join-Path $root 'data\bot.log')) }
+# Whether the process a stand-in bot wrote its number for is still running:
+# the process holding that number now, asked through its handle whether it is
+# in this run's job (#8140). A number Windows has given to another harness's
+# process since is not in it, so it does not read as the bot alive.
 function Alive([string]$pidFile) {
     if (-not (Test-Path -LiteralPath $pidFile)) { return $false }
     $id = [int]((Get-Content -LiteralPath $pidFile -Raw).Trim())
-    return [bool](Get-Process -Id $id -EA SilentlyContinue)
+    $q = Get-Process -Id $id -EA SilentlyContinue
+    if (-not $q) { return $false }
+    try {
+        $null = $q.Handle
+        return (-not $q.HasExited -and [ThornswoodRunJob]::Holds($script:runJob, $q.Handle))
+    } catch { return $false }
 }
 function Count([string]$text, [string]$rx) { return ([regex]::Matches($text, $rx)).Count }
 
@@ -876,16 +896,10 @@ catch {
     Yes ('the harness ran to the end: ' + $_.Exception.Message + ' at ' + $_.InvocationInfo.PositionMessage) $false
 }
 finally {
-    foreach ($h in $script:hosts) {
-        try { if (-not $h.P.HasExited) { $h.P.Kill() } } catch { }
-        foreach ($f in 'bot.pid', 'child.pid') {
-            $pf = Join-Path $h.Root $f
-            if (Test-Path -LiteralPath $pf) {
-                try { Microsoft.PowerShell.Management\Stop-Process -Id ([int](Get-Content -LiteralPath $pf -Raw).Trim()) -Force -EA SilentlyContinue } catch { }
-            }
-        }
-    }
-    Microsoft.PowerShell.Utility\Start-Sleep -Milliseconds 500
+    # Every process this run started and nothing else: the ones in its job,
+    # each asked by its handle whether it is, and each gone before its
+    # folder is taken (#8140).
+    Stop-RunJob $script:runJob
     Remove-Item -LiteralPath $tmp -Recurse -Force -EA SilentlyContinue
     if ($script:pyOutside) { Remove-Item -LiteralPath $script:pyOutside -Recurse -Force -EA SilentlyContinue }
 }
