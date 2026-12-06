@@ -35712,11 +35712,10 @@ module.exports = {
     carries it (#2873).
   */
   var TIER_PLACES = (function () {
-    var doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json'];
-    if (!doc) {
-      doc = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8')
-        .replace(/^\uFEFF/, ''));
-    }
+    var fs = require('fs'), path = require('path');
+    var doc = typeof STAFF_DATA !== 'undefined' && STAFF_DATA['dungeon-tiers.json']
+      ? JSON.parse(JSON.stringify(STAFF_DATA['dungeon-tiers.json']))
+      : JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'dungeon-tiers.json'), 'utf8').replace(/^\uFEFF/, ''));
     return doc.places || [];
   })();
   var TIER_ROOMS = {};

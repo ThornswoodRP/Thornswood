@@ -395,7 +395,9 @@ function start(dir, opt) {
     PASSAGES: {}, DATA: { cellToHold: {}, capitals: {} },
     __thornswoodIsDev: function () { return false; }, __thornswoodIsAdmin: function () { return false; },
     __thornswoodIsAllowed: function () { return true; }, __thornswoodPassSeen: { passes: {}, online: {}, said: {} },
-    __thornswoodSocial: { findPerson: function () { return { actorId: 0, why: 'Nobody here by that name.' }; } }
+    __thornswoodSocial: { findPerson: function () { return { actorId: 0, why: 'Nobody here by that name.' }; } },
+    // What the built gamemode carries for the dungeon block (Build-StaffData.js, #8101).
+    STAFF_DATA: { 'dungeon-tiers.json': JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-tiers.json'), 'utf8')) }
   });
   if (opt.before) { opt.before(box); }
   box.globalThis = box;
