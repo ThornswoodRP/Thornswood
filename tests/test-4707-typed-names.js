@@ -18,9 +18,7 @@
 // because a typed name reached them, and since #4608 a woven garment keeps
 // its name through enchanting, so the skip took the mark off a real one.
 //
-//   P  the pinned engine carries the fix (SKIP when engine/skymp is not
-//      checked out, as test-2483-kept-npcs.js does; FAIL then when
-//      THORNSWOOD_FORK_REQUIRED=1);
+// The engine half is the fork's own unit test; this checks the gamemode half:
 //   W  wovenWorn and wovenArmour, out of the built game/gamemode.js, count an
 //      enchanted woven or lined garment and nothing without the mark.
 'use strict';
@@ -37,22 +35,6 @@ let pass = 0, fail = 0;
 function yes(what, cond) {
   if (cond) { pass++; console.log('PASS  ' + what); }
   else { fail++; console.log('FAIL  ' + what); }
-}
-
-// P. The pinned engine.
-const lib = path.join(REPO_DIR, 'engine', 'skymp', 'skymp5-server', 'cpp', 'server_guest_lib');
-if (!fs.existsSync(lib)) {
-  if (process.env.THORNSWOOD_FORK_REQUIRED === '1') {
-    yes('engine/skymp is checked out (THORNSWOOD_FORK_REQUIRED is set)', false);
-  } else {
-    console.log('SKIP  engine/skymp is not checked out here; the nightly fetches it at the pin and runs this');
-  }
-} else {
-  const read = (f) => fs.readFileSync(path.join(lib, f), 'utf8').split(CR).join('');
-  yes('P the pinned engine names worn gear as the pack names it (Equipment::TakeNamesFromPack)',
-    /bool Equipment::TakeNamesFromPack\(/.test(read('Equipment.cpp')));
-  yes('P OnUpdateEquipment stores the pack\'s names, not the reported ones',
-    /data\.TakeNamesFromPack\(inventory,/.test(read('ActionListener.cpp')));
 }
 
 // W. The marks, run out of the built gamemode.
