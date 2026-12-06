@@ -411,6 +411,14 @@ fix gets a fresh test task.
   `Checked: failed` with what was seen, and its post stays up; what failed
   goes on the board as a finding. A newer test task posts again. A post
   whose issue was deleted comes down too.
+- **A tester's mark is that comment** (#8126). A playtester or staff member
+  who reacts on a post's first message with a white check mark (it worked)
+  or a red cross (it did not) has the bot write it on the issue at once:
+  `Checked: passed` with who and when, or, for a cross, the finding filed
+  (`Main Findings`, or `Dev Findings` from `#dev-test-tasks`, with the
+  issue's area) and `Checked: failed` naming it, both with the post's
+  replies. A mark from anybody else changes nothing. Nobody copies a mark
+  onto the board by hand.
 
 ## What is not a reason to skip an issue
 
