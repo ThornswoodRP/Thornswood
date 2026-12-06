@@ -412,7 +412,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'HDPT', b'RACE', b'ACTI', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
+GROUP_ORDER = [b'HDPT', b'RACE', b'ACTI', b'FURN', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -831,6 +831,17 @@ FIELDS = {
         'strings': {b'FULL'},
         'drop': set(),
     },
+    # A seat whose keywords the policy changes (furnitureKeywordsRemoved,
+    # #7468). Only what Skyrim's own thrones carry is known here; anything
+    # else stops the build.
+    b'FURN': {
+        'fid': {b'KNAM'},
+        'array': {b'KWDA'},
+        'plain': {b'EDID', b'OBND', b'MODL', b'MODT', b'KSIZ', b'PNAM', b'FNAM', b'MNAM', b'WBDT', b'FNPR',
+                  b'ENAM', b'NAM0'},
+        'strings': {b'FULL'},
+        'drop': set(),
+    },
     b'ALCH': {
         'fid': {b'YNAM', b'ZNAM', b'EFID'},
         'array': {b'KWDA'},
@@ -1165,6 +1176,27 @@ def food_effects(src, entry, what):
         raise SystemExit('STOP. %s has an unexpected ALCH effect layout. Nothing was written.' % what)
     return pairs[:first], [(src.gid(struct.unpack('<I', effect_id)[0]), (effect_id, effect_data))
                            for (_, effect_id), (_, effect_data) in zip(effects[::2], effects[1::2])]
+
+
+def furniture_keywords(src, entry, row, what):
+    """The seat's subrecords with the policy row's keywords taken out of
+    its KWDA and KSIZ set to the count left (#7468)."""
+    pairs = list(subrecords(src.data(entry)))
+    at = [i for i, (t, _) in enumerate(pairs) if t == b'KWDA']
+    size = [i for i, (t, _) in enumerate(pairs) if t == b'KSIZ']
+    if len(at) != 1 or len(size) != 1 or len(pairs[at[0]][1]) % 4 or len(pairs[size[0]][1]) != 4:
+        raise SystemExit('STOP. %s has no single keyword list. Nothing was written.' % what)
+    ids = struct.unpack('<%dI' % (len(pairs[at[0]][1]) // 4), pairs[at[0]][1])
+    if struct.unpack('<I', pairs[size[0]][1])[0] != len(ids):
+        raise SystemExit('STOP. %s counts its keywords wrong. Nothing was written.' % what)
+    remove = {ref_key(k) for k in row['remove']}
+    have = {src.gid(v) for v in ids}
+    if not remove or not remove <= have:
+        raise SystemExit('STOP. %s does not carry every keyword the policy takes off. Nothing was written.' % what)
+    kept = [v for v in ids if src.gid(v) not in remove]
+    pairs[at[0]] = (b'KWDA', b''.join(struct.pack('<I', v) for v in kept))
+    pairs[size[0]] = (b'KSIZ', struct.pack('<I', len(kept)))
+    return pairs
 
 
 def load(data_dir, catalogue):
@@ -1843,7 +1875,7 @@ def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
     order, canon, plugins = load(data_dir, catalogue)
-    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI'} | set(FLOOR_TYPES))
+    win = winners(plugins, {b'ACHR', b'REFR', b'CELL', b'WRLD', b'QUST', b'LCTN', b'FLOR', b'COBJ', b'DOOR', b'ACTI', b'FURN'} | set(FLOOR_TYPES))
     tables = {}
 
     def strings(src, kind):
@@ -2001,6 +2033,18 @@ def build(data_dir, tables_dir=None):
             if gid == keep:
                 pairs.extend(((b'EFID', effect_id), (b'EFIT', effect_data)))
         foods.append((entry, pairs, what))
+    # Seats with keywords taken off (#7468): Patrick, 6 Dec 2026, B on
+    # q-7468-throne-view, so a person on the Windhelm throne can look around.
+    seats = []
+    for row in (policy.get('furnitureKeywordsRemoved') or {}).get('furniture', []):
+        entry = win.get((b'FURN', ref_key(row['furniture'])))
+        if entry is None or entry.flags & DELETED or plugins[entry.pi].name.lower() in blocked:
+            raise SystemExit('STOP. %s has no permitted winning furniture record. Nothing was written.' % row['furniture'])
+        src = plugins[entry.pi]
+        what = '%s FURN %s' % (src.name, row['furniture'])
+        if edid_of(plugins, entry) != row['edid']:
+            raise SystemExit('STOP. %s is not %s. Nothing was written.' % (what, row['edid']))
+        seats.append((entry, furniture_keywords(src, entry, row, what), what))
     perks_off = perk_recipes_copied(policy)
     carried = {r.lower(): r for row in policy.get('notCopiedFrom', []) for r in row.get('carried', [])}
     used = set()
@@ -2398,7 +2442,7 @@ def build(data_dir, tables_dir=None):
 
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
-               'alch': [], 'race': [], 'hdpt': [], 'acti': []}
+               'alch': [], 'race': [], 'hdpt': [], 'acti': [], 'furn': []}
         for row in hall_doors:
             base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
             if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
@@ -2413,6 +2457,11 @@ def build(data_dir, tables_dir=None):
             cooked = copy_record(src, e, rn, strings, what, pairs)
             out['alch'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
                                 pack_subrecords(cooked), e))
+        for e, pairs, what in seats:
+            src = plugins[e.pi]
+            seat = copy_record(src, e, rn, strings, what, pairs)
+            out['furn'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+                                pack_subrecords(seat), e))
         for e in gates:
             src = plugins[e.pi]
             what = '%s REFR 0x%08X' % (src.name, e.fid)
@@ -2775,7 +2824,7 @@ def make_recipe(plugin, made, plugins):
                       (b'ACTI', made.get('acti', [])),
                       (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
-                      (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
+                      (b'COBJ', made['cobj']), (b'ALCH', made['alch']), (b'FURN', made.get('furn', []))):
         for fid, flags, data, e in rows:
             key = (tag or e.tag, fid)
             if key in index:
@@ -3314,6 +3363,9 @@ def write_plugin(made, masters, plugins, rn):
     if made['alch']:
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
+    if made.get('furn'):
+        out[b'FURN'] = g(b'FURN', 0, b''.join(r(b'FURN', f, i, d)
+                                              for i, f, d, e in sorted(made['furn'], key=lambda x: x[0])))
 
     for tag in (b'HDPT', b'RACE', b'ACTI'):
         rows = made.get(tag.decode('ascii').lower(), [])
@@ -3360,7 +3412,7 @@ def verify(data_dir, plugin_bytes, manifest):
     source_plugins = plugins
     source_win = winners(source_plugins, {b'COBJ', b'REFR', b'DOOR', b'ACTI', b'ACHR', b'QUST', b'CELL'})
     plugins = plugins + [last]
-    win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ', b'DOOR', b'ACTI'} | set(FLOOR_TYPES))
+    win = winners(plugins, {b'ACHR', b'REFR', b'QUST', b'LCTN', b'CELL', b'FLOR', b'COBJ', b'DOOR', b'ACTI', b'FURN'} | set(FLOOR_TYPES))
     policy = json.load(open(POLICY, encoding='utf-8'))
     blocked = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
     perks_off = perk_recipes_copied(policy)
@@ -3426,6 +3478,16 @@ def verify(data_dir, plugin_bytes, manifest):
         _, effects = food_effects(last, e, row['food'])
         if [gid for gid, _ in effects] != [ref_key(food_policy['keep'])]:
             fails.append('food %s does not keep only frost resistance' % row['food'])
+    # Every seat the policy takes keywords off wins here without them (#7468).
+    for row in (policy.get('furnitureKeywordsRemoved') or {}).get('furniture', []):
+        e = win.get((b'FURN', ref_key(row['furniture'])))
+        if e is None or e.pi != last.index or e.flags & DELETED:
+            fails.append('furniture %s has no winning override' % row['furniture'])
+            continue
+        kw = dict(subrecords(last.data(e))).get(b'KWDA', b'')
+        have = {last.gid(v) for v in struct.unpack('<%dI' % (len(kw) // 4), kw)} if len(kw) % 4 == 0 else set()
+        if any(ref_key(k) in have for k in row['remove']):
+            fails.append('furniture %s still carries a keyword the policy takes off' % row['furniture'])
     # Every re-costed recipe (#613) wins here, asking the counts the manifest
     # says, and the charcoal and handle on top of them when it takes those.
     added = {row['recipe']: [(ref_key(i), n) for i, n in row['add']] for row in manifest.get('fuel', [])}
