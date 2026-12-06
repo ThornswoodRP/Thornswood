@@ -420,6 +420,22 @@ foreach ($rel in $oursMenuFiles) {
   Note $rel
 }
 
+# ------------------------------------------------------------ TrueHUD --
+# Thornswood's own build of TrueHUD.dll (#4555): Ersh's GPL source with our
+# patch, which anchors the pack popup on the visible screen and sizes each of
+# its bands to the item's name. Sync-TrueHud.ps1 takes main's build from its
+# Release, holds it to records\truehud-build.json and puts it over the
+# collection's copy (Ship-Rules $ShipTrueHudHashes ships only those bytes).
+Head 'TrueHUD'
+$trueHud = Join-Path $Here 'Sync-TrueHud.ps1'
+if (Test-Path -LiteralPath $trueHud) {
+  & $trueHud -Game $Game -NoPause
+  if ($LASTEXITCODE -ne 0) { Gone 'TrueHUD.dll: the recorded build could not be put in; see the lines above' }
+  else { Note 'Data\SKSE\Plugins\TrueHUD.dll' }
+} else {
+  Gone 'Sync-TrueHud.ps1 is not next to this script'
+}
+
 # ------------------------------------------------ made from the game --
 # The main menu with no Bethesda logo and no button list, and the notice
 # board's and drop box's meshes. Each is Bethesda's own file edited or put

@@ -258,9 +258,10 @@ attempt('A', function () {
       /\/needs in the chat says them as a line of text/.test(screen) && /Body page on K shows/.test(screen));
   yes('A8 and says the display settings that need a restart stay on the launcher',
       /Resolution, the display mode, the frame limit and VSync[^<]*launcher/.test(screen));
-  yes('A8 the loot popup help uses the current mod settings key and names the TrueHUD controls',
-      /with F4 and choose TrueHUD, then Recent Loot/.test(screen) &&
-      /Scale 0.82, Anchor X 0.97 and Anchor Y 0.93/.test(screen));
+  // #4555: the popup is placed and sized by Thornswood's TrueHUD build, so the
+  // screen tab hands nobody a setting to change by hand.
+  yes('A8 and asks nobody to move the loot popup by hand in TrueHUD\'s own menu',
+      !/Recent Loot|Loot popup/.test(screen));
   p.told.length = 0;
   const range = body().querySelector('#' + ID + '-fov');
   range.value = '100';
@@ -273,8 +274,6 @@ attempt('A', function () {
       sets().join('; ') === 'Fov 100; Fov 65; ChatFade 0; NeedsBars 1');
   s.setState({ keys: Object.assign({}, keys, { SkillsKey: 33 }), mods: {}, needsBars: true });
   yes('A9 the needs bars line names the skills key as bound', /Body page on F shows/.test(body().html));
-  yes('A9 the loot popup help is hidden when the mod settings shortcut is unavailable',
-      !/Recent Loot/.test(body().html));
 
   p.fire('keydown', { key: 'Escape', keyCode: 27 });
   yes('A10 Escape closes it and tells the plugin', !s.isOpen() && root.className === '' &&

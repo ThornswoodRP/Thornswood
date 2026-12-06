@@ -48,6 +48,7 @@ or the build check goes red.
 - [Built here from other people's work: behaviors and bodies](#built-here-from-other-peoples-work-behaviors-and-bodies)
 - [Bethesda's own files, made on each machine](#bethesdas-own-files-made-on-each-machine)
 - [The collection's menus, with no gold values](#the-collections-menus-with-no-gold-values)
+- [TrueHUD, built here from Ersh's source](#truehud-built-here-from-ershs-source)
 - [Made for Thornswood by somebody else](#made-for-thornswood-by-somebody-else)
 - [On the site](#on-the-site)
 - [Not shipped by Thornswood](#not-shipped-by-thornswood)
@@ -1350,6 +1351,36 @@ the collection installs the licence text beside it as `Data\QLIE-LICENSE.md`,
 which in file 806802 is the GNU General Public License version 3 unchanged,
 byte for byte `installer\licences\GPL-3.0.txt` (sha256 3972dc97, read 27
 October).
+
+## TrueHUD, built here from Ersh's source
+
+`Data\SKSE\Plugins\TrueHUD.dll` in every pack and the installer is
+TrueHUD - HUD Additions 1.1.10, by Ersh, built by Thornswood from its source
+with one change of Thornswood's (#4555): its recent loot widget, the popup that
+shows what went into somebody's pack, is anchored on the visible screen instead
+of the 16:9 stage in its middle, and each of its bands is sized to the item's
+name. It goes in place of the TrueHUD.dll the collection installs (Nexus Mods,
+Skyrim Special Edition mod 62775, file 798218), whose widget files, plugin and
+settings stay as they are.
+
+TrueHUD's source, https://github.com/ersh1/TrueHUD, is licensed "GPL-3.0-or-later
+WITH Modding Exception AND GPL-3.0 Linking Exception (with Corresponding
+Source)" (its README, `COPYING` and `EXCEPTIONS`, read 6 December 2026), and so
+is this build. Its Nexus Mods page asks for the author's permission before his
+files are changed and lets nobody upload them elsewhere; Thornswood hands out
+none of his files from Nexus Mods, only this build of the GPL source, which
+Patrick chose on 6 December 2026 (#4555). The source of the build is the
+commit `game\truehud\upstream.json` names with the patch beside it, both
+public, and it is built against CommonLibSSE-NG (MIT) and the vcpkg libraries
+TrueHUD asks for (DirectXTK, fmt, rapidcsv, rsm-binary-io, simpleini, spdlog
+and xbyak, with DirectXMath), at the commits the same file names.
+`.github\workflows\truehud.yml` builds it on GitHub's runner and collects
+TrueHUD's `EXCEPTIONS`, CommonLibSSE-NG's licence and each library's notice as
+vcpkg installed it; `records\truehud-build.json` names the Release it comes
+from, its sha256 and those notices, which are kept in `records\truehud-licences`.
+Every download that carries the file carries `SOURCE CODE.txt`, which says
+where all of that source is, the licence text (`installer\licences\GPL-3.0.txt`)
+and the notices, in `licences\TrueHUD` (`scripts\release\Source-Notice.ps1`).
 
 ## Made for Thornswood by somebody else
 

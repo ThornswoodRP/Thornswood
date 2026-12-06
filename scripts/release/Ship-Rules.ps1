@@ -261,6 +261,49 @@ function Test-ShipClientRecorded([string]$rel, [string]$full = '') {
     return ($have -eq $ShipClientHashes[$rel])
 }
 
+# THORNSWOOD'S TrueHUD.dll (#4555). The pack popup is TrueHUD's recent loot
+# widget, and both of its faults are in TrueHUD's code, so Thornswood ships its
+# own build of Ersh's GPL source with its patch (game\truehud), from the Release
+# records\truehud-build.json names (Sync-TrueHud.ps1 puts it in). The path is
+# ours only when its bytes are that build, the way the client runtime's are:
+# the collection's own TrueHUD.dll, which TrueHUD's Nexus page does not let
+# anybody hand on, sits at the same path in every game folder until Go.ps1
+# replaces it, and those bytes are not ours, so they are never packed and never
+# listed as removed.
+$ShipTrueHudHashes = @{}
+$trueHudRecord = Join-Path $PSScriptRoot '..\..\records\truehud-build.json'
+if (Test-Path -LiteralPath $trueHudRecord) {
+    try {
+        $thr = Get-Content -LiteralPath $trueHudRecord -Raw -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+        if (-not $thr -or -not $thr.PSObject.Properties['files'] -or -not $thr.files) { throw 'it names no files' }
+    } catch {
+        throw ("Ship-Rules.ps1: records\truehud-build.json does not read (" + $_.Exception.Message + "), so Thornswood's TrueHUD.dll cannot be told from the collection's. Nothing was packed or sent.")
+    }
+    foreach ($p in $thr.files.PSObject.Properties.Name) {
+        $ShipTrueHudHashes[$p] = ([string]$thr.files.$p.sha256).ToLowerInvariant()
+    }
+}
+
+# Whether the file at a path records\truehud-build.json names is that build,
+# byte for byte. $full and $GameDir as Test-ShipClientRecorded takes them.
+function Test-ShipTrueHudRecorded([string]$rel, [string]$full = '') {
+    if (-not $ShipTrueHudHashes.ContainsKey($rel)) { return $false }
+    if (-not $full) {
+        $game = Get-Variable -Name GameDir -ValueOnly -ErrorAction SilentlyContinue
+        if (-not $game) { return $false }
+        $full = [IO.Path]::Combine([string]$game, $rel.Replace('\', [IO.Path]::DirectorySeparatorChar))
+    }
+    if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { return $false }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $fs = New-Object IO.FileStream($full, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))
+        try { $have = ([BitConverter]::ToString($sha.ComputeHash($fs))).Replace('-', '').ToLowerInvariant() }
+        finally { $fs.Dispose() }
+    }
+    finally { $sha.Dispose() }
+    return ($have -eq $ShipTrueHudHashes[$rel])
+}
+
 # SKYUI 5.2'S OWN SCRIPTS, LOOSE IN Data\Scripts. Issue #960, 28 September: on
 # dev, "SKYUI ERROR CODE 6", menu file version mismatch for magicmenu.swf,
 # skyui/itemcard.swf, skyui/bottombar.swf, map.swf and more, "required 5.2 SE,
@@ -1690,6 +1733,8 @@ function Test-ShipHeld([string]$rel, [int]$Revision = $ShipCollectionRevision) {
 function Test-ShipOurs([string]$rel) {
     # Never handed on (permission-held.txt, #2454): not ours to ship.
     if (Test-ShipPermissionHeld $rel) { return $false }
+    # Thornswood's TrueHUD.dll only when it is the recorded build (#4555).
+    if ($ShipTrueHudHashes.ContainsKey($rel)) { return (Test-ShipTrueHudRecorded $rel) }
     if ($rel.StartsWith('Data\Platform\', 'OrdinalIgnoreCase')) { return $true }
     if ($ShipClientFiles.Contains($rel)) { return $true }
     foreach ($o in $ShipOursFiles) { if ($rel -ieq $o) { return $true } }
