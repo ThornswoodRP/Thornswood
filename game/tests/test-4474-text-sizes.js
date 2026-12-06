@@ -40,9 +40,11 @@ const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
 const C = require(path.join(ROOT, 'tests', 'chrome-audio.js'));
 
 let pass = 0, fail = 0, skip = 0;
-// One line a check: a reason from the page (an error's stack, say) is put on
-// the check's own line, so PASS and FAIL lines stay one each.
-const oneLine = (s) => String(s).replace(/[\r\n]+/g, ' ');
+// One line per check: what the page under test said (an error's stack, say)
+// cannot start a line of its own. A line break is taken out, not turned into
+// a space: a replace of "\n" with nothing is what CodeQL counts as making a
+// value safe to log (js/log-injection), and a stack's lines start with spaces.
+const oneLine = (s) => String(s).replace(/\r/g, '').replace(/\n/g, '');
 function yes(what, cond, why) {
   what = oneLine(what); why = why ? oneLine(why) : why;
   if (cond) { pass++; console.log('PASS  ' + what); }
