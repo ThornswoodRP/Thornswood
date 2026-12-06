@@ -213,7 +213,11 @@ v = stall(ALICE, 'back ' + sword.n + ' 1');
 yes('F2 she takes the sword back into her pack (' + v.said + ')', count(ALICE, SWORD) === 2 && !lineOf(v, 'Iron Sword'));
 
 // ------------------------------------------------------- G. restart --
-const kept = JSON.stringify(book());
+const saved = book();
+const savedLine = saved.stalls[HERS].lines[0];
+yes('G1 a pack transaction saves the item and its price by plugin before restart',
+    savedLine.entry.baseId === w.descOf(SALT) && savedLine.price.goods.base === w.descOf(INGOT));
+const kept = JSON.stringify(saved);
 const r = w.restart();
 yes('G1 the server restarts', r.loaded);
 // A restarted gamemode asks the inventory reservation again (#5908).

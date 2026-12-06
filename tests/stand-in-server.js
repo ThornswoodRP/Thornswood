@@ -110,7 +110,11 @@ const ENGINE_METHODS = [
   'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
   // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
   'setNamesKnownOnly', 'setKnownNames',
-  'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
+  // ThornswoodRP/skymp#242 (Thornswood #7312): a server NPC's weapon put away.
+  'sheatheNpcWeapon',
+  // ThornswoodRP/skymp#258 (Thornswood #5814): two packs set together or neither.
+  'setInventoriesTogether',
+  'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics'
 ];
@@ -138,11 +142,22 @@ const HALVES = { warrior: ['bulwark', 'berserker'], alchemist: ['blightbrewer', 
 
 function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 
-/* The load order the server runs (last-plugin.json names it), as FormDesc reads it. */
+/*
+  The load order the server runs, as FormDesc reads it and as the server's
+  settings name it: the order Thornswood-Last.esp was built against
+  (last-plugin.json's loadOrder), then the last plugin itself, which is how
+  every server loads it (ServerOrder.ps1). The settings used to name no
+  plugins at all, so the NPC start's check of its catalogue against them
+  (the catalogue names the last plugin too) failed in every main and dev
+  world, and since #8094 a failed start closes the server (#8124).
+*/
 function readLoadOrder() {
   const lp = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'last-plugin.json'), 'utf8')
     .replace(/^﻿/, ''));
-  return lp.loadOrder.slice();
+  const order = lp.loadOrder.slice();
+  const last = String((lp.plugin && lp.plugin.name) || '');
+  if (last && !order.some(function (p) { return p.toLowerCase() === last.toLowerCase(); })) { order.push(last); }
+  return order;
 }
 function slots(order) {
   let full = 0, light = 0;
@@ -160,6 +175,8 @@ function slots(order) {
     files     { 'private/property.json': object or text } written before boot
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
+    tables    { NAME: value } gamemode tables this world holds in place of the
+              build's, as FIRE_SPOTS for the fires a harness stands people at
 */
 function world(opts) {
   opts = opts || {};
@@ -168,10 +185,22 @@ function world(opts) {
   const START = process.cwd();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenario-' + (opts.name || 'world') + '-'));
   ['data', 'private', 'world'].forEach(function (d) { fs.mkdirSync(path.join(dir, d)); });
-  fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify(Object.assign({
+  const LOAD_ORDER = opts.loadOrder || readLoadOrder();
+  const SETTINGS = Object.assign({
     dataDir: 'data', privDir: 'private', port: 7777, name: 'scenario ' + (opts.name || ''),
-    loadOrder: [], thornswoodRequirePass: false
-  }, opts.settings || {})));
+    loadOrder: LOAD_ORDER, thornswoodRequirePass: false
+  }, opts.settings || {});
+  fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify(SETTINGS));
+  /*
+    A MAIN OR DEV WORLD STARTS ITS NPCS, the way the server does (#8124).
+    The gamemode starts its NPC population on main and dev, and since #8094
+    a load whose start failed is closed to everybody. So such a world has
+    what the start reads, unless the scenario gives its own: the alpha
+    merchant ledger the box is given (New-AlphaMerchantLedger.js) here, and
+    the placed cast, declared as the world boots when the scenario declared
+    none (w.cast).
+  */
+  const STARTS_NPCS = /^(main|dev)$/i.test(String(SETTINGS.thornswoodServer || 'main'));
   /*
     The join pass (the join pass block in gamemode.js, #937): every session
     with no valid pass is ended three minutes in, so this server shares a
@@ -180,7 +209,8 @@ function world(opts) {
     makePass in site/server.js does.
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
-  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } }, opts.files || {});
+  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } },
+    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
     fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -193,9 +223,12 @@ function world(opts) {
     one beside the gamemode it runs.
   */
   fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  for (const t in (opts.tables || {})) {
+    require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
+  }
   process.chdir(dir);
 
-  const SLOTS = slots(opts.loadOrder || readLoadOrder());
+  const SLOTS = slots(LOAD_ORDER);
   let clock = opts.start || Date.UTC(2026, 9, 26, 12, 0, 0);
   class FakeDate extends Date {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
@@ -328,6 +361,10 @@ function world(opts) {
     return ids.sort(function (a, b) { return a - b; });
   }
   function baseOf(row) { try { return w.idOf(row.baseDesc); } catch (e) { return 0; } }
+  // MpActor::GetServerMovementSpeeds: the race's movement types, or the
+  // Default Object Manager's NPC_Default_MT (walk 80.1, run 370), which every
+  // playable race uses (#7312). A record may carry its own { walk, run }.
+  function npcSpeeds(row) { return (records.get(baseOf(row)) || {}).movement || { walk: 80.1, run: 370 }; }
   function actorRow(id) {
     const row = store.get(id >>> 0);
     if (!row || row.type !== 'NPC_') { throw new Error('Form with id ' + (id >>> 0).toString(16) + ' is not an actor'); }
@@ -479,13 +516,18 @@ function world(opts) {
   let eatScaleFor = null;        // the actor inside its own onEatItem
 
   w.record = function (desc, type, extra) { records.set(w.idOf(desc) >>> 0, Object.assign({ type: type }, extra || {})); };
-  w.cast = function (catalogue, races) {
+  let castDeclared = false;
+  function declareCast(catalogue, races, record) {
     races = races || {};
     catalogue.population.keep.forEach(function (r) {
-      w.record(r[1], 'NPC_', races[r[12]] ? { race: races[r[12]] } : {});
-      w.record(r[0], 'ACHR', { cell: r[2], fields: [{ type: 'NAME', data: { ref: r[1] } }, { type: 'DATA', data: { floats: r[3].concat([0, 0, 0]) } }] });
+      record(r[1], 'NPC_', races[r[12]] ? { race: races[r[12]] } : {});
+      record(r[0], 'ACHR', { cell: r[2], fields: [{ type: 'NAME', data: { ref: r[1] } }, { type: 'DATA', data: { floats: r[3].concat([0, 0, 0]) } }] });
     });
-    Object.keys(catalogue.types).forEach(function (d) { w.record(d, catalogue.types[d]); });
+    Object.keys(catalogue.types).forEach(function (d) { record(d, catalogue.types[d]); });
+  }
+  w.cast = function (catalogue, races) {
+    castDeclared = true;
+    declareCast(catalogue, races, w.record);
   };
   w.typeOf = function (id) {
     const row = store.get(id >>> 0);
@@ -679,6 +721,28 @@ function world(opts) {
     makeEventSource: function () { },
     getDescFromId: function (id) { return w.descOf(id); },
     getIdFromDesc: function (d) { return w.idOf(d); },
+    // StableIds over an inventory (#6245): an id a plugin owns as its
+    // descriptor and back. A brewed bottle's id stays the number it is,
+    // since this world has one load order and nothing to work it out again.
+    encodeInventory: function (inv) {
+      const out = copy(inv);
+      (out.entries || []).forEach(function (e) {
+        ['baseId', 'enchantmentId', 'poisonId'].forEach(function (k) {
+          const n = e[k];
+          if (typeof n === 'number' && n > 0 && (n >>> 0) < 0xff000000) { e[k] = w.descOf(n); }
+        });
+      });
+      return out;
+    },
+    decodeInventory: function (inv) {
+      const out = copy(inv);
+      (out.entries || []).forEach(function (e) {
+        ['baseId', 'enchantmentId', 'poisonId'].forEach(function (k) {
+          if (typeof e[k] === 'string') { e[k] = w.idOf(e[k]); }
+        });
+      });
+      return out;
+    },
     getEspmLoadOrder: function () { return SLOTS.map(function (s) { return s.file; }); },
     lookupEspmRecordById: function (id) { return lookupRecord(id >>> 0); },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },
@@ -736,9 +800,19 @@ function world(opts) {
       if (!Number.isInteger(tier) || tier < 0 || tier > 4) { throw new Error('tier must be an integer from 0 to 4'); }
       actorRow(id).difficultyTier = tier;
     },
+    // MpActor::UpdateServerMovement: no faster than the NPC's run (#7312);
+    // above its walk the games are sent a run.
     updateNpcMovement: function (id, pos, angle, speed) {
-      if (!(speed >= 0 && speed <= 300)) { throw new Error('speed must be finite and from 0 to 300'); }
-      const row = actorRow(id); row.pos = [pos[0], pos[1], pos[2]]; row.angle = [angle[0], angle[1], angle[2]];
+      if (!(speed >= 0)) { throw new Error('speed must be finite and not negative'); }
+      const row = actorRow(id);
+      if (speed > npcSpeeds(row).run) { throw new Error('NPC movement faster than its run'); }
+      row.pos = [pos[0], pos[1], pos[2]]; row.angle = [angle[0], angle[1], angle[2]];
+      row.speed = speed; row.running = speed > npcSpeeds(row).walk;
+    },
+    sheatheNpcWeapon: function (id) {
+      const row = actorRow(id);
+      if (!row.serverControlled || row.isDead || row.isDisabled) { throw new Error('Sheathing a weapon requires a living server NPC'); }
+      row.isWeapDrawn = false;
     },
     stopNpcMovement: function (id) { actorRow(id); },
     getNavmeshRecords: function () { return []; },
@@ -760,7 +834,10 @@ function world(opts) {
         difficultyTier: row.difficultyTier || 0, aggression: ai[0], confidence: ai[1],
         // ScampServer::GetNpcAIState: warn, warn or attack, attack; all 0 when off (#6493).
         aggroRadius: ((records.get(baseOf(row)) || {}).aggroRadius || [0, 0, 0]).slice(),
-        meleeReach: 0, meleeAllowance: 16, canSwim: false, canFly: false, immobile: false, combatTarget: 0, factions: []
+        meleeReach: 0, meleeAllowance: 16, canSwim: false, canFly: false, immobile: false, combatTarget: 0, factions: [],
+        // MpActor::GetServerMovementSpeeds, NPCs only (#7312).
+        walkSpeed: row.profileId >= 0 ? undefined : npcSpeeds(row).walk,
+        runSpeed: row.profileId >= 0 ? undefined : npcSpeeds(row).run
       };
     },
     /* PrivateEconomyLedger.h: the marker once, then the ledger replaced whole, in privDir. */
@@ -794,6 +871,35 @@ function world(opts) {
     compareAndSetInventoryAndProperty: function (id, expected, receipt, next, sequence, profile, property) {
       if (!property || typeof property !== 'object') { throw new Error('property must be an object'); }
       return compareAndSet(id, expected, receipt, next, sequence, profile, property);
+    },
+    /*
+      ScampServer.cpp SetInventoriesTogether, MpObjectReference::
+      SetInventoriesTogether (#5814): two forms' whole inventories, as set
+      writes each, or neither. Every entry needs a base id and a whole count
+      from 1 to 4294967295 (CheckInventoryNumbers), else it throws with
+      neither set; one form given twice throws too.
+    */
+    setInventoriesTogether: function (a, packA, b, packB) {
+      a = inventoryActorId(a); b = inventoryActorId(b);
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      [a, b].forEach(function (id) {
+        if (!store.get(id)) { throw new Error('setInventoriesTogether - form ' + id + ' is not an object reference'); }
+      });
+      [packA, packB].forEach(function (pack) {
+        const json = JSON.parse(JSON.stringify(pack === undefined ? null : pack));
+        if (!json || typeof json !== 'object' || !Array.isArray(json.entries)) { throw new Error('Invalid inventory snapshot'); }
+        json.entries.forEach(function (e) {
+          if (!e || typeof e !== 'object') { throw new Error('Inventory entries must be objects'); }
+          ['baseId', 'count'].forEach(function (f) {
+            if (!Number.isInteger(e[f]) || e[f] < 1 || e[f] > 4294967295) {
+              throw new Error('setInventoriesTogether - an entry with no base id or no count, or a number outside its native range');
+            }
+          });
+        });
+      });
+      impl.set(a, 'inventory', packA);
+      impl.set(b, 'inventory', packB);
+      return true;
     },
     /* ScampServer.cpp CompareAndSetActorProperty, MpActor::CompareAndSetActorProperty: one hidden property, no inventory. */
     compareAndSetActorProperty: function (id, profile, property) {
@@ -1043,6 +1149,15 @@ function world(opts) {
   let proc = null;
   let reloads = 0;
   function boot() {
+    if (STARTS_NPCS && !castDeclared) {
+      castDeclared = true;
+      const own = opts.tables && opts.tables.NPC_POPULATION_DATA;
+      const catalogue = npcCatalogue();
+      // A record the scenario declared itself (an item's weight, say) is kept.
+      declareCast(own ? { population: own, types: catalogue.types } : catalogue, null, function (desc, type, extra) {
+        if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, type, extra); }
+      });
+    }
     // Keep only live timers. Long scenarios run days of game time and a
     // completed HTTP deadline should cost nothing in each later clock step.
     const timers = new Set();
@@ -1605,6 +1720,18 @@ function world(opts) {
   NPC_ (with races[species] as its race when given) and its placement as an
   ACHR at its cell, place and turn, and each item record by its type.
 */
+/*
+  The alpha merchant ledger the box is given, as the files a world writes
+  (#8124). Made once a run: every main and dev world starts with it.
+*/
+let ledgerCache = null;
+function alphaLedgerFiles() {
+  if (!ledgerCache) {
+    ledgerCache = require('../scripts/ops/New-AlphaMerchantLedger.js').createAlphaMerchantLedger(
+      require('../game/data/merchant-roster.json'), require('../game/data/npc-population.json'));
+  }
+  return { 'private/merchant-ledger.json': ledgerCache, 'private/merchant-ledger.initialized': '1' };
+}
 let catalogueCache = null;
 function npcCatalogue() {
   if (catalogueCache) { return catalogueCache; }

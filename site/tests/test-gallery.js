@@ -162,11 +162,8 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
 
   try {
     let up = false;
-    for (let i = 0; i < 100 && !up; i++) {
-      if (siteFiles.saidPort(out)) { PORT = siteFiles.saidPort(out); up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+    // No clock of its own: the harness clock stops a copy that never speaks (#5882).
+    try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
     const upQ = (name, by, note) => '/api/gallery/submit?name=' + encodeURIComponent(name) + '&alt=A%20test%20picture' +
@@ -451,6 +448,33 @@ const readJson = (f) => { try { return JSON.parse(fs.readFileSync(path.join(dir,
     pend = readJson('gallery-pending.json') || [];
     yes('and the queue is down to the three batch submissions',
         pend.length === 3 && !pend.find((x) => x.name === moreName));
+
+    // The video player seeks in the pending recording before approval.
+    for (const [extension, type] of [['mp4', 'video/mp4'], ['webm', 'video/webm']]) {
+      // Only the container signature matters to this HTTP test.
+      const bytes = extension === 'mp4'
+        ? Buffer.from('00000014667479706d7034320000000030313233', 'hex')
+        : Buffer.from('1a45dfa30102030405060708090a0b0c', 'hex');
+      r = await ask('POST', '/api/gallery/submit' + playT + '&name=shot.' + extension + '&alt=A%20test%20scene',
+        { 'content-type': type }, bytes);
+      const video = r.json && r.json.name;
+      yes('accepts a ' + extension + ' submission', r.status === 200 && !!video);
+      const range = { range: 'bytes=2-5' };
+      const publicPath = '/shot/' + encodeURIComponent(video || '');
+      const waitingPath = '/up/' + encodeURIComponent(video || '');
+      r = await ask('GET', waitingPath + playT, range);
+      yes(extension + ' pending video is unavailable to a play ticket', r.status === 403);
+      r = await ask('GET', waitingPath + staffT, range);
+      yes(extension + ' pending video lets staff seek',
+        r.status === 206 && r.type === type && r.raw.equals(bytes.subarray(2, 6)));
+      r = await ask('GET', publicPath, range);
+      yes(extension + ' video stays out of the public player until approval', r.status === 404);
+      r = await ask('POST', '/api/gallery/approve' + staffT, asJson, JSON.stringify({ name: video }));
+      yes('staff can approve a ' + extension + ' submission', r.status === 200 && r.json && r.json.approved);
+      r = await ask('GET', publicPath, range);
+      yes(extension + ' approved video lets anybody seek',
+        r.status === 206 && r.type === type && r.raw.equals(bytes.subarray(2, 6)));
+    }
 
   } catch (e) {
     fail++;

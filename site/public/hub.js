@@ -2003,7 +2003,7 @@ function ledgerWhat(gold, things) {
   (things || []).forEach(function (t) { bits.push(t.c + ' ' + (t.n || t.desc || 'something')); });
   return bits.length ? esc(bits.join(', ')) : '<span class="faint">nothing</span>';
 }
-var LEDGER_KIND = { trade: 'Trade', halftrade: 'Trade, half through', sale: 'Sale to the company',
+var LEDGER_KIND = { trade: 'Trade', sale: 'Sale to the company',
                     take: 'Took gold', drop: 'Dropped gold', put: 'Put gold away',
                     takeback: 'Taken back by staff' };
 
@@ -2057,7 +2057,7 @@ function drawLedger() {
   out += '<div class="tablewrap"><table class="board ledger"><thead><tr><th>When</th><th>What</th>' +
     '<th>From</th><th>Gave</th><th>To</th><th>Gave back</th><th>Where</th></tr></thead><tbody>' +
     LEDG.rows.map(function (r) {
-      var back = (r.kind === 'trade' || r.kind === 'halftrade' || r.kind === 'sale');
+      var back = (r.kind === 'trade' || r.kind === 'sale');
       return '<tr' + (r.flagged ? ' class="flagged"' : '') + '>' +
         '<td data-label="When"><div class="cell">' + esc(new Date(r.at).toLocaleString()) + '</div></td>' +
         '<td data-label="What"><div class="cell">' + esc(LEDGER_KIND[r.kind] || r.kind) +

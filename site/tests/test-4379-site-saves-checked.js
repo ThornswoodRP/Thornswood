@@ -188,7 +188,6 @@ function ticket(id, name) {
 const OWNER = () => cookieFor(OWNER_ID, 'Owner');
 const TESTER_Q = () => '?ticket=' + encodeURIComponent(ticket(TESTER_ID, 'Tester'));
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 let PORT = 0;
 let lane = 0;
@@ -263,11 +262,8 @@ const roster = () => ({ key: BOT_KEY, server: 'main',
 
   try {
     let up = false;
-    for (let i = 0; i < 200 && !up; i++) {
-      if (siteFiles.saidPort(out)) { PORT = siteFiles.saidPort(out); up = true; break; }
-      if (srv.exitCode !== null) break;
-      await wait(50);
-    }
+    // No clock of its own: the harness clock stops a copy that never speaks (#5882).
+    try { PORT = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);
 
     let r = await ask('GET', '/api/hello', { cookie: OWNER() });

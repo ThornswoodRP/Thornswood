@@ -195,6 +195,30 @@ the meter reads. A season mod that follows the game's months, or that
 turns winter into snow and summer into sun, is not this roll. The 7
 days are real days, and a week of one sky is not the point.
 
+### Worldspaces with their own sky
+
+The season and the roll are the province's: Tamriel and Solstheim.
+Solstheim is one climate of its own and has the season like the rest.
+
+Some places are worldspaces with coordinates of their own, off the
+province's map: Blackreach, the Soul Cairn and the Boneyard, Sovngarde,
+Apocrypha, the Forgotten Vale, the arena's floors, and the caves the
+game lays out as worldspaces of their own. They are the same list a
+death there wakes by (#1909). In them:
+
+- The server forces no sky. The game's own weather for that place
+  stays.
+- That weather counts on the meter like any other.
+- The season does not shift the outdoor target, and winter does not
+  cool faster.
+- A chest there is not cold storage by its climate or its height.
+  Winter still keeps food in every chest, there too (see
+  [Spoilage](spoilage.md)).
+
+Until #4319 each of these got the roll of whichever hold capital its
+own numbers fell nearest on the mainland's map, Whiterun's for the
+Soul Cairn, and the season with it.
+
 Falling snow is still the snow line in the table above, 6 colder, on
 top of the season. A clear winter day does not take that 6. The snow
 place, target 16, is standing in snow on the ground. A clear sky over
@@ -206,7 +230,7 @@ The map menu shows a strip at the top while it is open (#3156, Patrick's
 C of 22 Oct 2026):
 
 - The date, the game's own: the day and the month are today's in UTC,
-  and the year is 4E 252 in 2026, turning with the real year. No day of
+  and the year is 4E 205 in 2026, turning with the real year. No day of
   the week, because the game counts that on its own for each person.
 - The season, the next one, and how long until it turns.
 - The server clock: the box's own time, Mountain time, which is the
@@ -221,12 +245,20 @@ At your feet a fire adds 34. At 300 units it adds nothing. Forges,
 smelters, cooking spits and campfires count, including Embers XD.
 Unlit versions do not.
 
+The server measures how far the nearest fire is from where it has you,
+out of a table of every lit fire placed in the load order (#4940). What the
+client says about a fire is not taken, so typing a fire changes nothing.
+
 A master woodworker's fire or kiln adds 48 at your feet and still
 nothing at 300. A blizzard still applies. The fire does not delete the
 weather.
 
 Standing in the coals deals about 7 health a second. That is the flame,
 not the meter. You can read Burning and also be on fire.
+
+A forge's own fire burns like any other flame (#7483). Its heat for the
+smith is where the smith stands, which only warms: using a forge, a
+smelter or a cooking spit never sets you alight.
 
 Being on fire supplies the same 34 warmth as a normal fire at your feet,
 even after you leave the coals or catch fire from someone else. It uses the
@@ -238,6 +270,10 @@ time that fire was active. Time logged out gains no warmth from it.
 The Body page names a fire on you separately from a nearby fire and its
 distance. Its current reading, target and worn pieces are the server's
 snapshot when K opens or you press Read again.
+
+The server takes "I am on fire" only from someone it measures in a flame's
+coals, or who caught fire from someone else (#4722). Anyone else saying it
+burns nobody and warms nobody.
 
 Fire spreads. Someone burning sets alight anyone in the same cell
 within about two paces (220 units). The caught burn lasts 5 seconds

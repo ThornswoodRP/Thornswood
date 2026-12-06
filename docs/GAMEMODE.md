@@ -111,7 +111,7 @@ In file order, top to bottom. Search for a name to find it; the sections have no
 | Scripted activators, harvesting, fishing, hunting | The generated `HARVESTS_BY_BASE`, `FISH_BY_BASE`, `GAME_BY_BASE`, `CROPS_BY_BASE`, `HUNTS_BY_BASE` blocks; `harvest`, `fish`, `game`, `loot` for carcasses, `farmActivate`; `mp.onActivate`, which routes every press; `publishServerBases`. |
 | Crafting | `RECIPES_BY_ID`, `isRecipe`, `professionName`. |
 | Property doors | `BUILDING_BY_DOOR`, `BUILDING_NAME`, `WAY_OUT`. |
-| Benches | `BENCH_BY_BASE`, `raceOf`, `raceGate`, `BENCH_ACCESS`, `benchGate`, `craftAnswer`, `recipelessCraft`. |
+| Benches | `BENCH_BY_BASE`, `raceOf`, `raceGate`, `BENCH_ACCESS`, `benchGate`, `craftAnswer`, `madeFromNothing`, `recipelessCraft`. |
 | `mp.onCraft` | How long a craft takes at the bench (`CRAFT_WORK_MS`, `craftSize`, `mp.onCraftWork`, which the engine asks first and holds the craft for, #3161), key recipe, the handler, and the "gamemode loaded" line. |
 | Voice feed | Positions to the voice service; the `online.json` writer. |
 | Character roster | `private\characters.json`, sent to the site. |
@@ -181,7 +181,6 @@ stages kept in the actor property `thornswoodChargen` (`gamemode.js:CHARGEN_PROP
    `start` of each town; #2622), and welcomes them: "Welcome to (hold), Safe
    Travels." The inn spot (`arrival`) is staff's `/tp <town> inn`.
 
-An old `arriving` state is folded into `done` (`gamemode.js:if (state.stage === 'arriving') {`).
 `"thornswoodChargen": false` in `server-settings.json` switches the hall off.
 
 A saved character the server cannot read at start (its base form or race not
@@ -387,6 +386,7 @@ because each reads the one before.
 | Table | Script | Json | Where the script installs it |
 |---|---|---|---|
 | `WATERS` | `Build-WaterTable.js` | `waters.json` | `Build-WaterTable.js:install` |
+| `FIRE_SPOTS` | `Build-FireTable.js`: every placed reference of a lit fire base, by the cell or worldspace it stands in (#4940) | `fires.json` | `Build-FireTable.js:TABLES.write('FIRE_SPOTS'` |
 | `WEATHER` | `Build-WeatherTable.js` | `weather.json` | `Build-WeatherTable.js:install` |
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |
@@ -448,7 +448,9 @@ measures such a worldspace against the mainland's map. Run it with
 Build-WorldspaceTable.js; it writes `game\data\own-worlds.json` and the DATA
 table, and `--check` says whether both hold what the load order says. Older comments named
 `respawn-holds.json`; that file never lived in this repository.
-`fires.json` is not in the gamemode: it goes into `thornswood-front.js`.
+`fires.json`'s rows, the fire bases, are not in the gamemode: they go into
+`thornswood-front.js`. Where those bases are placed is: `FIRE_SPOTS`, which
+the needs block measures the fire from (#4722, #4940).
 
 ## Deploying it
 

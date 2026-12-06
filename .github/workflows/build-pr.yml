@@ -84,7 +84,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       # THE CONTENT BUILD (#5191, stage 4). The content plugin and the tables
@@ -221,7 +221,7 @@ jobs:
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python
@@ -261,6 +261,13 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      # eslint for the lint harness and the bot's libraries in a venv of
+      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
+      - name: Install what some harnesses need
+        shell: pwsh
+        run: |
+          ./scripts/dev/Install-HarnessTools.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -290,10 +297,10 @@ jobs:
           # counts its processor time. The summary says what the box's cores
           # did meanwhile. Beside four other builds on 21 Oct 2026 the 550
           # took 2110 s one at a time, 1112 s two at a time, 887 s at three and
-          # 765 s at six, every one passing. Since 22 Oct two builds run at
-          # once, not four (records\build-runners.json says why), and each
-          # runs its share of the cores, three of six, whatever the box is
-          # doing; past that, up to six, only into cores the box has free, so
+          # 765 s at six, every one passing. From 22 Oct until builds left
+          # the box on 31 Oct (#5119, #7528) two ran there at once, not four
+          # (#2994). Each build runs its share of the machine's cores whatever
+          # else it is doing; past that, up to six, only into cores it has free, so
           # a build alone uses the idle ones and two side by side share them
           # rather than one grabbing them (#3106's build got under one core
           # beside one at six, and ran out of time). A harness that writes
@@ -375,7 +382,7 @@ jobs:
           ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
           exit $LASTEXITCODE
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python
@@ -388,6 +395,13 @@ jobs:
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      # eslint for the lint harness and the bot's libraries in a venv of
+      # this run's own, named in THORNSWOOD_BOT_PYTHON (#7114).
+      - name: Install what some harnesses need
+        shell: pwsh
+        run: |
+          ./scripts/dev/Install-HarnessTools.ps1
+          exit $LASTEXITCODE
 
       - name: Run the gate harnesses
         id: gate
@@ -510,7 +524,7 @@ jobs:
       # The hosted image ships whatever node and python it has this month;
       # these are pinned so a check means the same thing every month.
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python
@@ -693,6 +707,22 @@ jobs:
           # Issue #4650: scripts/dev/List-ArmourMaterials.py read against the
           # small masters it builds.
           & python tests/test-4650-armour-materials.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the cell flag reader
+        shell: pwsh
+        run: |
+          # Issue #6712: scripts/dev/List-CellFlags.py, which names the cells
+          # whose record stops sleeping, read against small plugins it builds.
+          & python tests/test-6712-cell-flags.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Check the model node reader
+        shell: pwsh
+        run: |
+          # Issue #7483: scripts/dev/List-ModelNodes.py read against a small
+          # model in made-up archives, and List-CellRefs.py's bare deletes.
+          & python tests/test-7483-model-nodes.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Run the voice service's /health harness
@@ -929,7 +959,7 @@ jobs:
       # month; these are pinned so a check means the same thing every month.
       # The .NET 10 SDK publishes the launcher (#4823).
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         if: env.REACHES != 'false'
         with:
           node-version: '24'
@@ -1078,7 +1108,32 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    # Queue-Hold.js reads the pull request, its timeline, files and
+    # comments (#7111, #6392).
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
     steps:
+      - name: Check out the queue hold
+        if: ${{ github.event_name == 'merge_group' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.merge_group.base_sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/dev/Queue-Hold.js
+            scripts/ops/Auto-Merge.js
+            scripts/vps/gate/verbs.json
+            scripts/release/nexus-verbs.json
+            records/remote-commands.json
+          sparse-checkout-cone-mode: false
+      - name: Nobody held the pull request after it entered the queue
+        if: ${{ github.event_name == 'merge_group' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QUEUE_REF: ${{ github.event.merge_group.head_ref }}
+        run: node scripts/dev/Queue-Hold.js
       - name: The tree checks, bot harnesses, launcher build and gate passed
         env:
           PICK: ${{ needs.pick.result }}

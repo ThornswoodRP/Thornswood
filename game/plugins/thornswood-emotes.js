@@ -358,17 +358,17 @@ function sayEmote(name) {
 
 /*
   The instruments the wheel asks for, each as the records that count: a
-  local id and the plugin it is in. The lute, flute and drum are
-  PlayFluteLuteDrum.esp's weapons, which #4509 is settling. The horn is
+  local id and the plugin it is in. Use the plain instruments the
+  Woodwright makes (#4509). The horn is
   Skyrim's own war horn (#7167): the Horn emote blows a horn the animation
   puts in the hand, so it needs one in the pack, Nord or Imperial. The
   Woodwright makes the Nord one at the woodworking bench.
 */
-const INSTRUMENT_FILE = 'PlayFluteLuteDrum.esp';
+const INSTRUMENT_FILE = 'Skyrim.esm';
 const INSTRUMENTS = {
-  lute: { forms: [[0x1d9b, INSTRUMENT_FILE]], word: 'a lute' },
-  flute: { forms: [[0xd62, INSTRUMENT_FILE]], word: 'a flute' },
-  drum: { forms: [[0x287f, INSTRUMENT_FILE]], word: 'a drum' },
+  lute: { forms: [[0xdabab, INSTRUMENT_FILE]], word: 'a lute' },
+  flute: { forms: [[0xdaba7, INSTRUMENT_FILE]], word: 'a flute' },
+  drum: { forms: [[0xdaba9, INSTRUMENT_FILE]], word: 'a drum' },
   horn: { forms: [[0x200b6, 'Skyrim.esm'], [0x200ba, 'Skyrim.esm']], word: 'a horn' }
 };
 

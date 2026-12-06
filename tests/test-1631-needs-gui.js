@@ -171,7 +171,7 @@ const GONE = ['/eat', '/drink', '/bard'];
 }
 
 // ================================================ B. the bard, as it plays
-const LUTE = '1d9b:PlayFluteLuteDrum.esp', FLUTE = 'd62:PlayFluteLuteDrum.esp', DRUM = '287f:PlayFluteLuteDrum.esp';
+const LUTE = 'dabab:Skyrim.esm', FLUTE = 'daba7:Skyrim.esm', DRUM = 'daba9:Skyrim.esm';
 const ids = {};
 let nextId = 0x07000000;
 function idOf(desc) {
@@ -198,6 +198,8 @@ function person(id, cell) {
 function carry(id, desc) { refs[id].inventory.entries.push({ baseId: idOf(desc), count: 1 }); }
 function anim(id, ev) { refs[id].lastAnimEvent = ev; }
 
+// The fires the server measures from (#4940); C2 sets one.
+const FIRE_SPOTS = { reach: 300, inside: 90, items: {} };
 function needsRig() {
   const g = {};
   const timers = [];
@@ -216,10 +218,10 @@ function needsRig() {
     }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'FIRE_SPOTS', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(g, fake, FakeDate, { log: function () { } },
                  function (f, ms) { timers.push({ f: f, ms: ms }); return timers.length; }, function () { },
-                 function (n, f) { return f; }, function () { }, function () { }, idOf);
+                 function (n, f) { return f; }, function () { }, function () { }, idOf, FIRE_SPOTS);
   // Who is together is the social block's (#5046, tests/test-5046-together-nearby.js
   // runs the real one). Here everybody is indoors, where together is the same cell.
   g.__thornswoodSocial = {
@@ -362,10 +364,13 @@ function needsRig() {
   yes('C1 Sit on the wheel is sitting: the seat\'s rate, with nothing typed', resting(SAM) === 'sit');
   yes('C1 and sitting down is not news', told.length === 0);
 
-  N.place(SAM, 'outdoors', '-', '1', '0', 0, 150);
+  // A fire 150 from where Sam sits, which the server measures (#4940).
+  FIRE_SPOTS.items = { [refs[SAM].worldOrCellDesc]: [[refs[SAM].pos[0] + 150, refs[SAM].pos[1], refs[SAM].pos[2], 1, 0]] };
+  N.place(SAM, 'outdoors', '-', '1', '0', 0);
   tick();
   yes('C2 a fire in reach makes it the campfire', resting(SAM) === 'campfire');
-  N.place(SAM, 'outdoors', '-', '1', '0', 0, '-');
+  FIRE_SPOTS.items = {};
+  N.place(SAM, 'outdoors', '-', '1', '0', 0);
   tick();
   yes('C2 and leaving the fire makes it a seat again', resting(SAM) === 'sit');
 
