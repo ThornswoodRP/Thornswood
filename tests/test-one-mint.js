@@ -363,6 +363,7 @@ const WRITERS = {
   'outer/addItemsAtomic': [1, 'adds verified fish, hanging-game and carcass descriptor bundles; the caller audit below pins those paths'],
   'outer/takeItem': [1, 'only takes things away'],
   'outer/takeItemById': [1, 'only takes things away'],
+  'outer/wearTool': [1, 'writes back the pack it has just read with one tool of a stack renamed for its uses left, or taken away when it breaks. No base is added and no count grows (test-scenario-4906-tool-wear.js)'],
   'needs/boilCarried': [1, 'a finished boil turns the River Water a pack holds into the same count of Glacier Water (#4790): bottles of water, never gold'],
   'outer/giveShift': [1, 'the shift, out of CHARGEN.shift'],
   'outer/rieklingShift': [1, 'a new riekling\'s shift taken back and its own plain clothes, out of CHARGEN.rieklingShift, put in (#614): clothing descriptors, never gold'],

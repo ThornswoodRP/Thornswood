@@ -1203,15 +1203,6 @@ function ensureProperties() {
       updateOwner: '',
       updateNeighbor: '',
     });
-    // How much work each tool in the pack has done (wearTool). Nothing on the
-    // client reads it and nobody standing next to you has any business knowing
-    // it, so it is invisible to both.
-    mp.makeProperty(TOOL_PROPERTY, {
-      isVisibleByOwner: false,
-      isVisibleByNeighbors: false,
-      updateOwner: '',
-      updateNeighbor: '',
-    });
     // The door a person came in by (#1909, see nextCameIn). Only the death
     // code on the server reads it, so it is invisible to both.
     mp.makeProperty(CAME_IN_PROPERTY, {
@@ -2225,10 +2216,8 @@ const TOOLS = {
   farmer, woodworker and fisher pages say the same (#1381). The pull request
   that closed #1381 changed only README.md, so the server kept 100 until
   #1588. The pick, the axe, the shovel and the pole all have 50, and so does
-  the tool handed at creation, because handTool starts no count of its own:
-  wearTool counts every one of them against this. A tool that was already
-  past 49 uses under the old hundred breaks at its next one, because it has
-  done its 50.
+  the tool handed at creation, because a tool with nothing written on it is
+  a whole one: see WHERE THE WEAR LIVES below.
 
   It was a hundred first, measured against the ladder when TUNING.workPerRank
   added up to 20 + 50 + 120 = 190 yields from novice to Master: two tools to
@@ -2252,11 +2241,33 @@ const POLE_USES = 50;
 const FISH_TRAP_MAX = 3;
 
 /*
-  When each tool was last handed to this character, keyed the same way TOOLS is.
-  On the actor, not in memory: a restart that forgot would hand every tool out
-  again, and this is the only thing standing between the way back and a tap.
+  WHERE THE WEAR LIVES: ON THE TOOL, IN ITS NAME (#4906).
+
+  Until #4906 the count was kept on the character, one number per kind of
+  tool, and the tool carried nothing. So a pick with one use left, handed to
+  another miner, started again at 50 for them, and a new pick bought after a
+  worn one was lost broke after the uses the old one had left. classes.md
+  says each tool "has 50 uses", which is a thing the tool has.
+
+  So the count goes where the condition of a sword already goes
+  (durability.md, WHERE THE NUMBER LIVES): on the end of the tool's name,
+  "Pickaxe (12 uses left)". The engine carries a name with the entry into a
+  chest, onto the ground and back (#1719), through a trade (#1594) and across
+  a restart, so the wear goes wherever the tool goes and nothing here has to
+  follow it. Nothing written is a whole tool: one fresh from a smith, or the
+  one handed at creation. The person reads the count in their own pack, and
+  two picks worn to different counts are two lines they can tell apart.
+
+  A WORN TOOL IS NOT THE PLAIN ITEM. It is registered with mintedEntry, so
+  addItem never stacks a fresh pick onto a worn one (two picks would then
+  share the worn count), and nothing that takes or counts the plain item
+  takes a worn one for it.
+
+  A count above the tool's own number reads as that number, and one under 1
+  reads as 1: a name can say no more than a whole tool and no less than one
+  about to break.
 */
-const TOOL_PROPERTY = 'thornswoodTools';
+const TOOL_LEFT = / \((\d{1,3}) uses? left\)$/;
 
 /** The tool a class or profession works with, or null when it needs none. */
 function toolFor(key) {
@@ -2309,18 +2320,6 @@ function holdsTool(actorId, tool) {
     }
   }
   return false;
-}
-
-/** The wear count of each tool, under 'wear:<key>'. Always an object, never a throw. */
-function toolStamps(actorId) {
-  let v = null;
-  try {
-    v = mp.get(actorId, TOOL_PROPERTY);
-  } catch (e) {
-    v = null;
-  }
-  if (!v || typeof v !== 'object') { v = {}; }
-  return v;
 }
 
 /**
@@ -2429,34 +2428,95 @@ function toolGate(actorId, key) {
   return 'You need ' + aWord(tool.name) + ' in your pack for that. ' + tool.where;
 }
 
-/*
-  The form id of the tool of this kind actually in the pack, or 0.
-
-  holdsTool answers yes or no and that was enough while nothing ever took one
-  away. Breaking one has to know WHICH, because a miner may be carrying any of
-  six pickaxes and the Notched Pickaxe off the Throat of the World is not the
-  one to snap because it happens to be first in the accept list. So this returns
-  the one they are holding, and when they are holding more than one it returns
-  the first in accept order, which puts the plain handout ahead of the quest
-  items in every one of the three lists.
-*/
-function heldToolId(actorId, tool) {
-  let inv = null;
-  try {
-    inv = mp.get(actorId, 'inventory');
-  } catch (e) {
-    return 0;
-  }
-  const entries = (inv && inv.entries) || [];
+/** The form ids that count as this tool, in accept order. */
+function toolIds(tool) {
+  const ids = [];
   for (let i = 0; i < tool.accept.length; i++) {
     const baseId = idOf(tool.accept[i]);
-    if (!baseId) { continue; }
-    for (let j = 0; j < entries.length; j++) {
-      const e = entries[j];
-      if (e && e.count > 0 && e.baseId === baseId) { return baseId; }
-    }
+    if (baseId) { ids.push(baseId); }
   }
-  return 0;
+  return ids;
+}
+
+/** How many uses this entry of a tool has left: its name's count, or a whole tool's. */
+function toolUsesLeft(entry, limit) {
+  const m = TOOL_LEFT.exec(String((entry && entry.name) || ''));
+  if (!m) { return limit; }
+  return Math.min(limit, Math.max(1, Number(m[1]) || 1));
+}
+
+/*
+  The name of a tool with that many uses left. The name it already carries
+  without the count, else its own name: the one durability reads for every
+  piece (the recipe table's, then the record's), so a pick is called what a
+  smith's recipe calls it.
+*/
+function toolNamed(entry, left) {
+  let bare = String(entry.name || '').replace(TOOL_LEFT, '');
+  if (!bare) {
+    const D = globalThis.__thornswoodDurability;
+    bare = (D && D.baseName) ? String(D.baseName(entry.baseId) || '') : '';
+  }
+  if (!bare) { return ''; }
+  return bare + ' (' + left + (left === 1 ? ' use' : ' uses') + ' left)';
+}
+
+/* An entry of a tool with a count on it, for mintedEntry. See WHERE THE WEAR LIVES. */
+let TOOL_BASES = null;
+function wornToolEntry(entry) {
+  if (!entry || !TOOL_LEFT.test(String(entry.name || ''))) { return false; }
+  if (!TOOL_BASES) {
+    const found = {};
+    for (const key of Object.keys(TOOLS)) {
+      for (const id of toolIds(TOOLS[key])) { found[id] = true; }
+    }
+    TOOL_BASES = found;
+  }
+  return Object.prototype.hasOwnProperty.call(TOOL_BASES, entry.baseId);
+}
+mintedBy('tool wear', wornToolEntry);
+
+/*
+  WHICH tool in the pack this use comes off, as an index into entries, or -1.
+
+  The most worn one of this kind, so a spare carried beside a worn tool
+  stays whole until the worn one breaks, which is what anybody carrying a
+  spare means by it. Between two worn alike, the first in accept order,
+  which puts the plain handout ahead of the quest items in every list: the
+  Notched Pickaxe off the Throat of the World is not the one to wear because
+  it happens to be first in the pack.
+*/
+function toolToWear(entries, tool, limit) {
+  const ids = toolIds(tool);
+  let at = -1, best = Infinity, rank = Infinity;
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (!e || !(e.count > 0)) { continue; }
+    const r = ids.indexOf(e.baseId);
+    if (r < 0) { continue; }
+    const left = toolUsesLeft(e, limit);
+    if (left < best || (left === best && r < rank)) { at = i; best = left; rank = r; }
+  }
+  return at;
+}
+
+/*
+  Entries that have become one stack folded into one, empties dropped. Two
+  entries are one stack to the engine when everything but the count is the
+  same (Inventory::Entry::EqualExceptCount in the fork).
+*/
+function foldedEntries(entries) {
+  const out = [];
+  const keys = [];
+  for (const e of entries) {
+    if (!e || !(e.count > 0)) { continue; }
+    const rest = Object.assign({}, e);
+    delete rest.count;
+    const key = JSON.stringify(Object.keys(rest).sort().map(function (k) { return [k, rest[k]]; }));
+    const into = keys.indexOf(key);
+    if (into >= 0) { out[into].count += e.count; } else { out.push(e); keys.push(key); }
+  }
+  return out;
 }
 
 /*
@@ -2466,56 +2526,70 @@ function heldToolId(actorId, tool) {
   Returns the sentence to say, or null when there is nothing worth saying. Three
   answers: silence, the warning near the end, and the break.
 
-  WHAT A BREAK DOES. The tool comes out of the pack and its count starts again.
-  The way back is a smith, which is what Patrick asked for: nothing hands a
-  replacement over (#1038), and the refusal at the seam, the block, the kiln
-  or the plot says who makes one.
+  ONE TOOL OF THE STACK TAKES THE USE. Three whole picks are one entry; the
+  use comes off one of them, which becomes its own entry with its count in
+  its name, and the other two stay whole. One write of the pack for it.
 
-  The count is kept in TOOL_PROPERTY under a 'wear:' key. A character made
-  before #1038 may also carry the time each tool was handed over, under the
-  bare key ('miner'); nothing reads that any more and it is left as it is.
+  THE ONE IN HAND IS RENAMED IN THE EQUIPMENT RECORD TOO. A pickaxe and a
+  woodcutter's axe are weapons, and somebody may be holding the one they
+  work with. Their game dresses them from the record by name (THE EQUIPMENT
+  RECORD FOLLOWS THE PACK in the durability block), so the worn tool's new
+  name is written there in the same step, by the durability block's own
+  rename.
+
+  WHAT A BREAK DOES. The tool comes out of the pack. The way back is a smith,
+  which is what Patrick asked for: nothing hands a replacement over (#1038),
+  and the refusal at the seam, the block, the kiln or the plot says who makes
+  one.
 */
 function wearTool(actorId, key) {
   const tool = toolFor(key);
   if (!tool) { return null; }
   const limit = key === 'fisher' ? POLE_USES : TOOL_USES;
-  const baseId = heldToolId(actorId, tool);
-  if (!baseId) { return null; }
+  let inv = null;
+  try {
+    inv = mp.get(actorId, 'inventory');
+  } catch (e) {
+    // Nothing here can take a tool somebody may not be holding: an unread
+    // pack wears nothing rather than breaking something at random.
+    return null;
+  }
+  const entries = ((inv && inv.entries) || []).map(function (e) { return Object.assign({}, e); });
+  const at = toolToWear(entries, tool, limit);
+  if (at < 0) { return null; }
 
-  const stamps = toolStamps(actorId);
-  const wearKey = 'wear:' + key;
-  const used = (Object.prototype.hasOwnProperty.call(stamps, wearKey)
-    ? (Number(stamps[wearKey]) || 0) : 0) + 1;
-
-  if (used < limit) {
-    stamps[wearKey] = used;
-    try {
-      mp.set(actorId, TOOL_PROPERTY, stamps);
-    } catch (e) {
-      // The wear is not written down, so this swing was free. Harmless: the
-      // tool lasts longer than it should rather than breaking in their hand.
-      log('could not record', key, 'tool wear for', actorId.toString(16) + ':', e);
+  const entry = entries[at];
+  const was = entry.name;
+  const left = toolUsesLeft(entry, limit) - 1;
+  let to = '';
+  if (left > 0) {
+    to = toolNamed(entry, left);
+    if (!to) {
+      // No name to write the count on is a load order without the tool's
+      // record, the same build fault holdsTool lets through: logged, and
+      // this use is not written down.
+      log('no name for', tool.name, entry.baseId.toString(16), 'so the use was not written for', actorId.toString(16));
       return null;
     }
-    const left = limit - used;
+    entries.push(Object.assign({}, entry, { count: 1, name: to }));
+  }
+  entry.count -= 1;
+  try {
+    mp.set(actorId, 'inventory', { entries: foldedEntries(entries) });
+  } catch (e) {
+    // The wear is not written down, so this use was free. Harmless: the
+    // tool lasts longer than it should rather than breaking in their hand.
+    log('could not record', key, 'tool wear for', actorId.toString(16) + ':', e);
+    return null;
+  }
+  const D = globalThis.__thornswoodDurability;
+  if (to && D && D.renameWorn) { D.renameWorn(actorId, entry.baseId, was, to); }
+
+  if (left > 0) {
     if (left === TOOL_WARN_AT) {
       return 'Your ' + tool.name + ' is worn thin. It has a little work left in it.';
     }
     return null;
-  }
-
-  // Worn out. Take it, and forget the count.
-  if (!takeItemById(actorId, baseId, 1)) {
-    // It could not be taken, so it is not broken. Counting it again next swing
-    // is the honest answer; snapping a tool that is still in the pack is not.
-    log('could not take the worn', tool.name, 'from', actorId.toString(16));
-    return null;
-  }
-  stamps[wearKey] = 0;
-  try {
-    mp.set(actorId, TOOL_PROPERTY, stamps);
-  } catch (e) {
-    log('could not record the broken', key, 'tool for', actorId.toString(16) + ':', e);
   }
   log(actorId.toString(16), 'broke a', tool.name, 'after', limit, 'uses');
   return 'Your ' + tool.name + ' breaks. ' + tool.broken;
@@ -53607,7 +53681,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   three things the three kits mend. A ring, an amulet or a circlet is on no
   kit's list, so it carries none. The pickaxe, the woodcutter's axe and the
   shovel wear out by use in the tool block (wearTool) and carry none either,
-  because two clocks on one pickaxe is one too many. Ammunition is not a
+  because two clocks on one pickaxe is one too many: their count of uses
+  left goes on the end of the name the same way (#4906). Ammunition is not a
   piece. Armour or clothing is the record's own armour type in BOD2 (light
   and heavy are armour, clothing is clothing), read once per base and kept.
 
@@ -54521,6 +54596,29 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       answers for as many worn entries as it has units, and entries that
       already match claim theirs first.
     */
+    /*
+      ONE WORN THING RENAMED IN THE RECORD, for a name another block writes
+      on a unit in the pack: a tool's count of uses left (#4906, wearTool in
+      the tool block). The record's worn entry of that base named from
+      (no name, or the base's own, is a plain one) takes the name to, the
+      way a hit renames a worn piece. Nothing worn by that name, nothing
+      renamed. Answers how many were.
+    */
+    function renameWorn(actorId, baseId, from, to) {
+      if (!api.record || !api.setRecord) { return 0; }
+      var rec = null;
+      try { rec = api.record(actorId); } catch (e) { rec = null; }
+      var list = rec && rec.inv && rec.inv.entries;
+      if (!list) { return 0; }
+      for (var i = 0; i < list.length; i++) {
+        var e = list[i];
+        if (e && (e.worn || e.wornLeft) && e.baseId === baseId && sameNameOrPlain(e.name, from, baseId)) {
+          return renameInRecord(actorId, [{ worn: e, to: to }]);
+        }
+      }
+      return 0;
+    }
+
     function sameNameOrPlain(a, b, baseId) {
       a = String(a || '');
       b = String(b || '');
@@ -54645,7 +54743,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       pieceKind: pieceKind, conditionOf: conditionOf, withCondition: withCondition,
       prepareTestingRepair: prepareTestingRepair,
       repairTo: repairTo, repairWithKit: repairWithKit, view: view, panel: panel,
-      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading
+      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading,
+      baseName: baseName, renameWorn: renameWorn
     };
   }
 
