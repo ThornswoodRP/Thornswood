@@ -80,6 +80,14 @@ How to use it:
   used. `weekly-review` marks what the weekly project review found,
   `Suggestion` an idea somebody asked for, and `bug` something broken;
   nothing reads these three, they are for people sorting the board.
+  `Suggestion` is only for an idea a person put forward: the Suggestion
+  form, a #suggestions post, or a tester's or staff member's own ask. What
+  an audit, a lane, a Bot, a Claude or a workflow finds about our own work
+  (a missing test, a gate verb, launcher code, a stale doc) never carries
+  it, even when the fix is something new: it is filed as a Feature or a Task
+  (`-f type=Feature`) with its `area:` label. `Tester report`, `Main
+  Findings` and `Dev Findings` are the same: only what a tester reported
+  (TWHermesAgents #290: 24 tooling findings carried `Suggestion` on 6 Dec).
   `claimed: Bramble`, `claimed: Echo`, `claimed: Magpie`, `claimed: Rift`,
   `claimed: Sprocket` and `claimed: Wisp` mark which Bot is on an issue
   ("What this is" says how the Bots use them). Assign yourself when you start one. The stage is Order and
