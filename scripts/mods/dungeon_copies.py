@@ -40,6 +40,13 @@ navmesh, its original's entry with its ids moved, and the preferred pathing
 list (NVPP) of the last master that has one, which is in this plugin's
 numbering for the reason above.
 
+THE WAYS IN. The table names each door from outside into a place with copies
+(waysIn): the room it opens into and where it puts you, which is where the
+door panel puts somebody who picks a higher tier, in that tier's copy of the
+room (#8101). Every door's teleport (XTEL) in the masters is read, and the build
+stops when the doors into the place, their rooms or their spots are not the
+table's to the last bit.
+
 WHAT STOPS IT. A placed thing with a subrecord this does not know, a known
 subrecord of a size it does not know, or any other subrecord holding the form
 id of something in the same place (it would be left naming the original), a
@@ -85,7 +92,8 @@ PLAIN = {
 
 
 def load(path=TABLE):
-    return json.load(open(path, encoding='utf-8'))
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
 
 
 def plan(table, fid_of, own_index):
@@ -166,7 +174,7 @@ class Walked(object):
 
     def __init__(self, last, masters_dir, plugin_masters):
         names = [m.lower() for m in plugin_masters]
-        self.cells, self.refs, self.navms, self.nvmi = {}, {}, {}, {}
+        self.cells, self.refs, self.navms, self.nvmi, self.tels = {}, {}, {}, {}, {}
         self.navi = self.navi_fid = None
         for i, m in enumerate(plugin_masters):
             src = last.Plugin(os.path.join(masters_dir, m), m, i)
@@ -182,8 +190,15 @@ class Walked(object):
                 elif e.tag in (b'REFR', b'ACHR'):
                     world, cell, child, _, _ = e.ctx
                     self.refs.pop(ours(e.fid), None)
-                    if world is None and cell is not None and not e.flags & DELETED:
+                    self.tels.pop(ours(e.fid), None)
+                    if e.flags & DELETED:
+                        continue
+                    if world is None and cell is not None:
                         self.refs[ours(e.fid)] = (src, e, ours(cell), child)
+                    if e.tag == b'REFR':
+                        tel = dict(subrecords(src.data(e))).get(b'XTEL')
+                        if tel:
+                            self.tels[ours(e.fid)] = (tel, ours(cell) if cell is not None else None)
                 elif e.tag == b'NAVM':
                     self.navms.pop(ours(e.fid), None)
                     if not e.flags & DELETED:
@@ -337,6 +352,40 @@ def copy_nvmi(b, moved, what):
     return bytes(b)
 
 
+def ways_in(w, rooms):
+    """Every door from outside the rooms into one of them: {door: (room, the six
+    floats of where it puts you)}, from the doors' teleports."""
+    out = {}
+    for f, (tel, cell) in w.tels.items():
+        if cell in rooms:
+            continue
+        to = w.refs.get(struct.unpack_from('<I', tel)[0])
+        if to is not None and to[2] in rooms:
+            out[f] = (to[2], tel[4:28])
+    return out
+
+
+def check_ways_in(place, w, fid_of):
+    """The table's ways in are every door into the place, each opening into the
+    room it says at the spot it says (#8101 enters a copy there)."""
+    rooms = {fid_of(c) for c in place['cells']}
+    found = ways_in(w, rooms)
+    table = place.get('waysIn') or {}
+    named = {fid_of(d): d for d in table}
+    if set(named) != set(found):
+        raise ValueError('%s has the ways in %s, and the table names %s'
+                         % (place['name'], ', '.join('%x' % f for f in sorted(found)),
+                            ', '.join('%x' % f for f in sorted(named))))
+    for f, (room, at) in found.items():
+        way = table[named[f]]
+        if fid_of(way['room']) != room:
+            raise ValueError('%s: door %s opens into %x, and the table says %s'
+                             % (place['name'], named[f], room, way['room']))
+        if struct.pack('<6f', *(list(way['pos']) + list(way['rot']))) != at:
+            raise ValueError('%s: door %s puts you at %r, and the table says %r %r'
+                             % (place['name'], named[f], struct.unpack('<6f', at), way['pos'], way['rot']))
+
+
 def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, table=None):
     """The copies: (cells, navi, places), where cells is a list of (cell record
     tuple (fid, flags, data), [(fid, tag, flags, data, persistent)]) and navi is
@@ -357,6 +406,7 @@ def build(last, masters_dir, plugin_masters, own_index, fid_of, cell_records, ta
             raise ValueError('%s has the rooms %s, and the table names %s'
                              % (place['name'], ', '.join('%x' % c for c in found),
                                 ', '.join('%x' % c for c in sorted(cells))))
+        check_ways_in(place, w, fid_of)
     plain_cells = cell_records(sorted({c for _, _, _, _, m in copies for c in m}))
     out, nvmi = [], []
     for place, tier, at, step, cellmap in copies:

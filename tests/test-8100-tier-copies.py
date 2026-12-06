@@ -35,8 +35,12 @@ def sub(tag, body):
     return tag + struct.pack('<H', len(body)) + body
 
 
-def xtel(to):
-    return sub(b'XTEL', struct.pack('<I', to) + b'\x00' * 28)
+def xtel(to, at=(0, 0, 0, 0, 0, 0)):
+    return sub(b'XTEL', struct.pack('<I6fI', to, *(list(at) + [0])))
+
+
+# Where the world door 0x300 puts you in room 0x100: pos, then rot in radians.
+WAY_IN = ([10.5, -20.25, 30.0], [0.0, 0.0, 1.5])
 
 
 def cell(edid):
@@ -80,7 +84,7 @@ FILES = {
               (None, 0x100, 8, None, None)),
         Entry(b'REFR', 0x201, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x200), (None, 0x101, 9, None, None)),
         Entry(b'REFR', 0x204, sub(b'NAME', struct.pack('<I', 0x44)), (None, 0x101, 9, None, None)),
-        Entry(b'REFR', 0x300, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x202), (WORLD, 0x900, 8, None, None)),
+        Entry(b'REFR', 0x300, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x202, WAY_IN[0] + WAY_IN[1]), (WORLD, 0x900, 8, None, None)),
         Entry(b'REFR', 0x501, sub(b'NAME', struct.pack('<I', 0x44)), (None, 0x500, 9, None, None)),
         Entry(b'NAVM', 0x400, nvnm(0x101, 0x201)),
     ],
@@ -118,6 +122,7 @@ def table(cells=('100:Skyrim.esm', '101:Skyrim.esm')):
         return {'first': '%x' % at, 'cells': dict((c, '%x:Thornswood-Content.esp' % (at + i)) for i, c in enumerate(cells))}
     return {'copyIds': {'first': '200000', 'step': '4000'},
             'places': [{'name': 'Test Barrow', 'tiers': [1, 2, 3], 'cells': list(cells),
+                        'waysIn': {'300:Skyrim.esm': {'room': '100:Skyrim.esm', 'pos': list(WAY_IN[0]), 'rot': list(WAY_IN[1])}},
                         'copies': {'2': copy(0x200000), '3': copy(0x204000)}},
                        {'name': 'Test Tomb', 'tiers': [5], 'cells': ['500:Skyrim.esm']}]}
 
@@ -148,6 +153,14 @@ class TheTable(unittest.TestCase):
         for place in real['places']:
             if place['tiers'] == [5]:
                 self.assertFalse(place.get('copies'), '%s is one tier only' % place['name'])
+
+    def test_every_place_with_copies_names_its_ways_in(self):
+        for place in DC.load()['places']:
+            ways = place.get('waysIn') or {}
+            self.assertEqual(bool(ways), bool(place.get('copies')), place['name'])
+            for door, way in ways.items():
+                self.assertIn(way['room'], place['cells'], place['name'])
+                self.assertEqual((len(way['pos']), len(way['rot'])), (3, 3), door)
 
     def test_a_copy_at_the_wrong_id_stops_it(self):
         t = table()
@@ -217,6 +230,24 @@ class TheCopies(unittest.TestCase):
     def test_rooms_the_table_does_not_name_stop_it(self):
         with self.assertRaises(ValueError):
             build(table(cells=('100:Skyrim.esm',)))
+
+    def test_a_way_in_the_table_does_not_name_stops_it(self):
+        t = table()
+        t['places'][0]['waysIn'] = {}
+        with self.assertRaisesRegex(ValueError, 'ways in 300'):
+            build(t)
+
+    def test_a_way_in_at_another_spot_stops_it(self):
+        t = table()
+        t['places'][0]['waysIn']['300:Skyrim.esm']['pos'][0] = 10.75
+        with self.assertRaisesRegex(ValueError, 'puts you at'):
+            build(t)
+
+    def test_a_way_in_into_another_room_stops_it(self):
+        t = table()
+        t['places'][0]['waysIn']['300:Skyrim.esm']['room'] = '101:Skyrim.esm'
+        with self.assertRaisesRegex(ValueError, 'opens into 100'):
+            build(t)
 
     def test_a_subrecord_it_does_not_know_stops_it(self):
         FILES['Skyrim.esm'].append(Entry(b'REFR', 0x206, sub(b'ZZZZ', b'\x00' * 4), (None, 0x100, 9, None, None)))
