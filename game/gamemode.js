@@ -44978,9 +44978,9 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     beside mp.onCraft), the way the weather half writes NEEDS.wear.woven.mark.
     The two marks differ, so a garment carries one half and never both: the
     needs block reads only its own. One worn is enough and two do not give
-    back 20%. A piece with an enchantment on it is not one, for the reason
-    the needs block gives: anybody can name a piece at the enchanting table,
-    and the engine only enchants a plain one, which a woven garment is not.
+    back 20%. A name typed at the enchanting table never makes one, for the
+    reason the needs block gives (the engine names what is worn as the pack
+    names it, #4707), so an enchanted lined garment is still lined.
     Only a person's clothes count, the way only a person's gear wears.
   */
   var WOVEN = { mark: 'Master-Lined ', less: 0.1 };
@@ -45002,7 +45002,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     var worn = wornBy(target);
     for (var i = 0; i < worn.length; i++) {
       var e = worn[i];
-      if (!e || !e.worn || e.enchantmentId) { continue; }
+      if (!e || !e.worn) { continue; }
       if (typeof e.name === 'string' && e.name.indexOf(WOVEN.mark) === 0) { return WOVEN.less; }
     }
     return 0;
@@ -58953,16 +58953,18 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
     A woven garment is one whose name starts with NEEDS.wear.woven.mark, which
     the craft writes on it (wovenOutput, beside mp.onCraft). One worn is enough
-    and two do not ignore 8. A piece with an enchantment on it is not one: the
-    enchanting table lets anybody name a piece, and the engine only enchants a
-    plain one, which a woven garment is not.
+    and two do not ignore 8. A name typed at the enchanting table never makes
+    one: the engine names what is worn as the pack names it, never as the game
+    reported it (Equipment::TakeNamesFromPack, #4707), and only the server
+    writes the mark. So an enchanted woven garment, which keeps its name
+    through enchanting (#4608), is still woven.
   */
   function wovenWorn(actorId) {
     var mark = NEEDS.wear.woven.mark;
     var entries = wornEntries(actorId);
     for (var i = 0; i < entries.length; i++) {
       var e = entries[i];
-      if (!e || !e.worn || e.enchantmentId) { continue; }
+      if (!e || !e.worn) { continue; }
       if (typeof e.name === 'string' && e.name.indexOf(mark) === 0) { return true; }
     }
     return false;
