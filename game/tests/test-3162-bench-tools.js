@@ -364,7 +364,11 @@ attempt('the bench doors', function () {
       /var noBenchTool = toolGate\(actorId, want\);/.test(rc) &&
       rc.indexOf('toolGate(actorId, want)') < rc.indexOf('creditWork(') &&
       rc.lastIndexOf('wearTool(actorId, want)') > rc.lastIndexOf('creditWork('));
-  yes('R1 the path that finds the menu\'s row asks that row\'s tool', /toolGate\(actorId, benchToolKey\(allowedBy\.row\)\)|benchToolKey\(allowedBy\.row\)/.test(rc));
+  // A craft below the line that matched no recipe makes nothing now (#4695),
+  // so no row is looked up on that path and no tool is asked there.
+  yes('R1 a craft that matches no recipe is refused before any tool is asked',
+      rc.indexOf('NO_RECIPE_MATCHED') !== -1 && rc.indexOf('allowedBy') === -1 &&
+      rc.indexOf('NO_RECIPE_MATCHED') < rc.indexOf('toolGate('));
   const ck = strip(slice(gm, '  function cutKey(actorId, profileId, toProfile, parts) {', '\n  }\n'));
   const cm = strip(slice(gm, '  function cutMasterKey(', '\n  }\n'));
   [['R2 a key cut at a forge', ck], ['R3 a master key', cm]].forEach(function (p) {
