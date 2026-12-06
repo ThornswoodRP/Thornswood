@@ -709,6 +709,14 @@
     '#chat .chat-input{background-color:transparent !important;' +
       'border-radius:0 !important;box-shadow:none !important}',
 
+    // The server's name on a line the server wrote (#4240), framed and
+    // shaded. thornswood-chat.js puts this class only on lines that came
+    // from the service itself, and no text a person types can draw a frame,
+    // so a character named Thornswood cannot write a line that looks like
+    // a notice or a roll.
+    '#chat .ts-server{border:1px solid #c6aa6d;border-radius:3px;' +
+      'background-color:rgba(198,170,109,.22);padding:0 4px;font-weight:bold}',
+
     // The resize arrow, top right of the message list. It drags the box
     // bigger, which is a thing nobody asked for and a thing that puts a
     // cursor on screen in the middle of playing.
