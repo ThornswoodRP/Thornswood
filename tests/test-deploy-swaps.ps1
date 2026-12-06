@@ -378,6 +378,7 @@ $prelude = $prelude.Replace('@@PIDLOG@@', $pidLog.Replace("'", "''")).Replace('@
 # of this script: they run inside the script under test, and PowerShell
 # finds that script's own variables first (its Remote has a $far of its own).
 $global:TsBox = [pscustomobject]@{ Far = $far; Prelude = $prelude; Work = $work; BoxPs = $boxPs; Box = $box; FarTemp = $farTemp }
+$global:TsFarExits = New-Object Collections.Generic.List[string]
 function RunWrapped([string]$body) {
     $f = Join-Path $global:TsBox.Far ('far-' + [Guid]::NewGuid().ToString('N') + '.ps1')
     [IO.File]::WriteAllText($f, ($global:TsBox.Prelude + $body), (New-Object Text.UTF8Encoding($true)))
@@ -386,6 +387,9 @@ function RunWrapped([string]$body) {
     Push-Location -LiteralPath $global:TsBox.Work
     try { $out = @(& $global:TsBox.BoxPs -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $f 2>&1 | ForEach-Object { "$_".TrimEnd() }) }
     finally { Pop-Location; $ErrorActionPreference = $eap }
+    # Each run of the box's shell, for Show: its exit code and how much it
+    # said, so a run that stops talking part way says how it ended (#8145).
+    [void]$global:TsFarExits.Add(('exit ' + $LASTEXITCODE + ', ' + @($out).Count + ' line(s)'))
     $global:TsLastCode = $LASTEXITCODE
     if (-not (NoRealTask)) { throw 'a real scheduled task was registered, and has been removed' }
     return $out
@@ -468,6 +472,7 @@ function Commit {
 }
 function Deploy([string]$name, [hashtable]$a, [switch]$Dirty) {
     if (-not $Dirty) { Commit }
+    $global:TsFarExits.Clear()
     if ($name -match '(Deploy-(DevGamemode|Server)|Publish-Server)\.ps1$') {
         Set-HarnessContent
     }
@@ -490,7 +495,7 @@ function Deploy([string]$name, [hashtable]$a, [switch]$Dirty) {
     $ok = (-not $threw) -and ($global:LASTEXITCODE -eq 0)
     return [pscustomobject]@{ Ok = $ok; Said = ($script:lastSaid -join "`n"); Threw = $threw }
 }
-function Show { foreach ($l in $script:lastSaid) { Write-Host ('        ' + $l) } }
+function Show { foreach ($l in $script:lastSaid) { Write-Host ('        ' + $l) }; if ($global:TsFarExits.Count) { Write-Host ('        the box''s shell, each run: ' + ($global:TsFarExits -join '; ')) } }
 
 # ---- the scratch repository ---------------------------------------------------
 Copy-Item -LiteralPath $scripts -Destination (Join-Path $repo 'scripts') -Recurse

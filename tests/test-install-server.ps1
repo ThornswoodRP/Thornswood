@@ -513,6 +513,7 @@ $prelude = $prelude.Replace('@@PIDLOG@@', $pidLog.Replace("'", "''")).Replace('@
 # of this script: they run inside the script under test, and PowerShell
 # finds that script's own variables first (its Remote has a $far of its own).
 $global:TsBox = [pscustomobject]@{ Far = $far; Prelude = $prelude; Work = $work; BoxPs = $boxPs; Box = $box }
+$global:TsFarExits = New-Object Collections.Generic.List[string]
 function RunWrapped([string]$body) {
     $f = Join-Path $global:TsBox.Far ('far-' + [Guid]::NewGuid().ToString('N') + '.ps1')
     [IO.File]::WriteAllText($f, ($global:TsBox.Prelude + $body), (New-Object Text.UTF8Encoding($true)))
@@ -521,13 +522,16 @@ function RunWrapped([string]$body) {
     Push-Location -LiteralPath $global:TsBox.Work
     try { $out = @(& $global:TsBox.BoxPs -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $f 2>&1 | ForEach-Object { "$_".TrimEnd() }) }
     finally { Pop-Location; $ErrorActionPreference = $eap }
+    # Each run of the box's shell, for Show: its exit code and how much it
+    # said, so a run that stops talking part way says how it ended (#8145).
+    [void]$global:TsFarExits.Add(('exit ' + $LASTEXITCODE + ', ' + @($out).Count + ' line(s)'))
     $script:lastCode = $LASTEXITCODE
     $global:TsLastCode = $LASTEXITCODE
     $script:lastOut = $out
     if (-not (NoRealTask)) { Yes 'no real scheduled task was touched' $false; throw 'a real scheduled task was registered, and has been removed' }
     return $out
 }
-function Show { foreach ($l in $script:lastOut) { Write-Host ('        ' + $l) } }
+function Show { foreach ($l in $script:lastOut) { Write-Host ('        ' + $l) }; if ($global:TsFarExits.Count) { Write-Host ('        the box''s shell, each run: ' + ($global:TsFarExits -join '; ')) } }
 
 # The installer, the way Publish-Server has the box run it.
 function Install([string]$zip, [string[]]$more) {
@@ -1082,6 +1086,7 @@ try {
                     GamePort = $port; ResourcesPort = ($port + 1) }
             foreach ($x in $more) { $a[$x] = $true }
             $global:TsSshSeen.Clear()
+            $global:TsFarExits.Clear()
             $global:LASTEXITCODE = 0
             $said = @(& $publish @a *>&1 | ForEach-Object { "$_" })
             $script:lastOut = $said
@@ -1224,6 +1229,7 @@ try {
                     GamePort = $D; ResourcesPort = ($D + 1); FromStore = $true }
             foreach ($k in $more.Keys) { $a[$k] = $more[$k] }
             $global:TsSshSeen.Clear()
+            $global:TsFarExits.Clear()
             $global:LASTEXITCODE = 0
             $said = @(& $publish @a *>&1 | ForEach-Object { "$_" })
             $script:lastOut = $said
