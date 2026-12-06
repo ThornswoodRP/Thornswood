@@ -32,9 +32,24 @@
 // person who walked away from the door, or into another place, is told to
 // press it again. Nothing is retried.
 //
+// A PICK OF TIERS (#8101). Patrick, 6 Dec 2026: the tier is picked at the
+// door, and there is one copy of each tier per dungeon, live on the server
+// only while somebody is in it. A door that is one of a place's ways in, in
+// game/data/dungeon-tiers.json (read through the dungeon loot block's
+// TIER_PLACES), offers every tier the place has, each with its own enemies,
+// chests and who is inside that tier's rooms, and an Enter for each. The
+// lowest tier is the place as Skyrim has it and is entered by the door, as
+// above. A higher tier is its copy in Thornswood-Content.esp
+// (scripts/mods/dungeon_copies.py): Enter puts the person in that tier's copy
+// of the room the door opens into, at the spot the door's own teleport puts
+// people in the original, which the content build checks against the masters'
+// doors. The way out of a copy is the original's door out, so leaving comes
+// out where the place's door stands. Every other tiered place offers its one
+// tier, as before.
+//
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
-// does, and its buttons send /dungeon enter and /dungeon back.
+// does, and its buttons send /dungeon enter <tier> and /dungeon back.
 // ---------------------------------------------------------------------------
 // ==== thornswood dungeon entry ====
 (function () {
@@ -165,6 +180,41 @@
     return out;
   }
 
+  /*
+    The places with a pick of tiers, by each of their ways in: lower-case door
+    desc to { place, way }. Read once from the dungeon loot block's table.
+  */
+  var waysIn = null;
+  function wayInOf(doorDesc) {
+    if (!waysIn) {
+      waysIn = {};
+      var l = loot();
+      var places = (l && l.TIER_PLACES) || [];
+      for (var i = 0; i < places.length; i++) {
+        var ways = places[i].waysIn || {};
+        for (var door in ways) {
+          if (Object.prototype.hasOwnProperty.call(ways, door)) waysIn[lower(door)] = { place: places[i], way: ways[door] };
+        }
+      }
+    }
+    return waysIn[lower(doorDesc)] || null;
+  }
+
+  /* The rooms of one tier of a table place: its own for the lowest, its copy's for the rest. */
+  function roomsOfTier(place, tier) {
+    var out = {};
+    if (Number(tier) === Number(place.tiers[0])) {
+      for (var i = 0; i < place.cells.length; i++) out[lower(place.cells[i])] = true;
+      return out;
+    }
+    var copy = (place.copies || {})[String(tier)];
+    var cells = (copy && copy.cells) || {};
+    for (var c in cells) {
+      if (Object.prototype.hasOwnProperty.call(cells, c)) out[lower(cells[c])] = true;
+    }
+    return out;
+  }
+
   /* What people call the place: the building's name, read out of its cell. */
   function placeName(building) {
     var table = typeof BUILDING_NAME !== 'undefined' ? BUILDING_NAME : {};
@@ -190,16 +240,42 @@
     return line;
   }
 
-  /* What the panel shows for this door. */
-  function view(building, actorId, note) {
-    var cell = lower(building);
-    var tier = tierOfCell(cell);
-    var who = inside(placeOf(cell), actorId);
+  function choice(tier, who) {
     return {
-      open: true, name: placeName(building), tier: tier, tierWord: TIER_WORD[tier], of: TOP_TIER,
-      enemies: ENEMIES[tier], chests: chestLine(tier), inside: insideLine(who),
-      people: who.people, party: who.party, note: note || ''
+      tier: tier, tierWord: TIER_WORD[tier], enemies: ENEMIES[tier], chests: chestLine(tier),
+      inside: insideLine(who), people: who.people, party: who.party
     };
+  }
+
+  /*
+    What the panel shows for this door: one choice for each tier it offers,
+    the lowest first. The first choice's words are also at the top, as the
+    panel had them when a place had one tier.
+  */
+  function view(building, actorId, note, doorDesc) {
+    var cell = lower(building);
+    var found = doorDesc ? wayInOf(doorDesc) : null;
+    var choices = [];
+    if (found) {
+      for (var i = 0; i < found.place.tiers.length; i++) {
+        var t = Number(found.place.tiers[i]);
+        choices.push(choice(t, inside(roomsOfTier(found.place, t), actorId)));
+      }
+    } else {
+      choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId)));
+    }
+    var first = choices[0];
+    return {
+      open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
+      enemies: first.enemies, chests: first.chests, inside: first.inside,
+      people: first.people, party: first.party, choices: choices, note: note || ''
+    };
+  }
+
+  /* The tiers this door offers, the lowest first. */
+  function tiersAt(ask) {
+    var found = wayInOf(ask.desc);
+    return found ? found.place.tiers.map(Number) : [tierOfCell(lower(ask.building))];
   }
 
   try {
@@ -253,7 +329,7 @@
     if (p && p.wayOut && p.wayOut(doorDesc)) return '';
     if (placeOf(cell)[cellOfActor(actorId)]) return '';
     state.asked[actorId] = { door: refrId, desc: doorDesc, building: building, at: Date.now() };
-    show(actorId, view(building, actorId, ''));
+    show(actorId, view(building, actorId, '', doorDesc));
     dlog(Number(actorId).toString(16), 'asked at the door into', placeName(building), '(tier ' + tierOfCell(cell) + ')');
     return 'asked';
   }
@@ -268,12 +344,50 @@
     } catch (e) { return false; }
   }
 
-  /* Enter: the same door pressed again for this person, and let through. */
-  function enter(actorId) {
+  /*
+    Enter a higher tier: the person is put in that tier's copy of the room the
+    door opens into, where the door puts people in the original. The table's
+    rot is radians, as the door's teleport has it; the server's is degrees.
+  */
+  function enterCopy(actorId, ask, tier) {
+    var found = wayInOf(ask.desc);
+    var copy = found && (found.place.copies || {})[String(tier)];
+    var room = copy && copy.cells ? copy.cells[found.way.room] : '';
+    if (!room) {
+      dlog('no tier', tier, 'copy of', found ? found.way.room : '?', 'behind', ask.desc);
+      return { line: 'That tier has no way in here. Say so in the dev channel.', close: true };
+    }
+    var deg = 180 / Math.PI;
+    try {
+      mp.set(actorId, 'locationalData', {
+        cellOrWorldDesc: room,
+        pos: [found.way.pos[0], found.way.pos[1], found.way.pos[2]],
+        rot: [found.way.rot[0] * deg, found.way.rot[1] * deg, found.way.rot[2] * deg]
+      });
+    } catch (e) {
+      dlog('Enter tier', tier, 'at', ask.desc, 'for', Number(actorId).toString(16), 'did not go:', String(e));
+      return { line: 'The door did not open. Say so in the dev channel.', close: true };
+    }
+    var stuck = g.__thornswoodStuck;
+    if (stuck && stuck.resetTrail) stuck.resetTrail(actorId);
+    dlog(Number(actorId).toString(16), 'went into', placeName(ask.building), 'at tier', tier, '(' + room + ')');
+    return { line: '', close: true };
+  }
+
+  /*
+    Enter: the tier picked. The lowest is the same door pressed again for
+    this person, and let through; a higher one is its copy (enterCopy). No
+    tier named is the lowest.
+  */
+  function enter(actorId, wanted) {
     var ask = state.asked[actorId];
     delete state.asked[actorId];
     if (!ask) return { line: 'Press the door again to go in.', close: true };
+    var tiers = tiersAt(ask);
+    var tier = wanted === undefined || wanted === '' ? tiers[0] : Number(wanted);
+    if (tiers.indexOf(tier) < 0) return { line: 'This door does not offer that tier. Press it again to pick one.', close: true };
     if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    if (tier !== tiers[0]) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
       mp.callPapyrusFunction('method', 'ObjectReference', 'Activate',
@@ -289,15 +403,15 @@
   }
 
   /*
-    /dungeon enter   the panel's Enter
-    /dungeon back    the panel's Turn back, or Escape
+    /dungeon enter <tier>   the panel's Enter for that tier (no tier: the lowest)
+    /dungeon back           the panel's Turn back, or Escape
     Nobody is told to type either (#8088).
   */
   function command(parts, actorId, profileId, toProfile) {
     var what = String((parts && parts[1]) || '').toLowerCase();
     if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
     if (what === 'enter') {
-      var done = enter(actorId);
+      var done = enter(actorId, parts && parts[2] !== undefined ? String(parts[2]) : undefined);
       if (done.line) toProfile(profileId, done.line);
       show(actorId, { open: false });
       return true;
@@ -311,7 +425,7 @@
   }
 
   g.__thornswoodDungeonEntry = {
-    pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell,
+    pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf,
     insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH
   };
 })();

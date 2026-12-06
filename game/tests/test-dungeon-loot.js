@@ -24,6 +24,9 @@ const a = src.indexOf(A);
 const b = a < 0 ? -1 : src.indexOf(B, a);
 const block = (a >= 0 && b >= 0) ? src.slice(a, b) : null;
 yes('the dungeon loot block is in the gamemode', block !== null);
+// What the built gamemode carries for the block (Build-StaffData.js).
+const TIERS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'dungeon-tiers.json'), 'utf8'));
+const STAFF = { 'dungeon-tiers.json': TIERS };
 
 function edidRecord(text) {
   const data = [];
@@ -78,7 +81,7 @@ function rig(random, seed) {
   const fn = new Function(
     'globalThis', 'mp', 'console', 'idOf', 'addItem', 'say',
     'Math', 'Date', 'Number', 'String', 'Object', 'Array', 'RegExp',
-    'require','createPrivateEconomyLedger','withinResourceReach','addItemsAtomic',
+    'require','createPrivateEconomyLedger','withinResourceReach','addItemsAtomic','STAFF_DATA',
     'function isCarcass(desc){ return String(desc).indexOf("wolf")>=0; }\n' +
     block + '\nreturn globalThis.__thornswoodDungeonLoot;');
   const g = {
@@ -97,7 +100,7 @@ function rig(random, seed) {
   const api = fn(
     g, mp, { log: function () { } }, idOf, addItem, say,
     math, FakeDate, Number, String, Object, Array, RegExp,
-    require,()=>storage,()=>true,addItemsAtomic);
+    require,()=>storage,()=>true,addItemsAtomic,STAFF);
   api.given = given;
   api.said = said;
   api.idOf = idOf;
@@ -134,6 +137,20 @@ if (block) {
   yes('the lookup ignores case', api.tierOf('371DE:Skyrim.esm') === 1);
   yes('Temple of Miraak is tier 4', api.tierOf('142f0:Dragonborn.esm') === 4);
   yes('a town temple is not a dungeon', api.tierOf('165a7:Skyrim.esm') === 0);
+  // #8100, #8101: the places with a pick of tiers pay by the tier table.
+  yes('a place with a pick of tiers is its lowest tier as Skyrim has it (Kilkreath Ruins, 3 on the old list)',
+    api.tierOf('4624f:Skyrim.esm') === 1 && api.tierOf('27d1c:Skyrim.esm') === 1);
+  yes('and each copy of its rooms is the copy\'s tier',
+    api.tierOf('224000:Thornswood-Content.esp') === 2 && api.tierOf('228000:Thornswood-Content.esp') === 3 &&
+    api.tierOf('234000:thornswood-content.esp') === 4);
+  yes('a tier 5 place with no copies is tier 5', api.tierOf('83559:Skyrim.esm') === 5 && api.tierOf('15254:Skyrim.esm') === 5);
+  yes('every room of every place and copy has its tier', TIERS.places.every(function (p) {
+    return p.cells.every(function (c) { return api.tierOf(c) === p.tiers[0]; }) &&
+      Object.keys(p.copies || {}).every(function (t) {
+        return Object.keys(p.copies[t].cells).every(function (c) { return api.tierOf(p.copies[t].cells[c]) === Number(t); });
+      });
+  }));
+  yes('the block hands the places to the door panel', api.TIER_PLACES.length === TIERS.places.length);
   yes('more than a hundred interiors are on the table', (function () {
     const n = (block.match(/': [1-4],/g) || []).length;
     return n > 100;
