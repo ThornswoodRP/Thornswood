@@ -202,10 +202,10 @@ if (block !== null) {
       /if \(mining\(actorId\)\) \{[\s\S]{0,120}stopMining\(actorId\);/.test(code));
   yes('every swing checks it is still the spell it started under',
       /if \(MINE_SESSION\[actorId\] !== spell\) \{ return; \}/.test(code));
-  yes('walking away from the seam ends it',
-      /if \(!stillAt\(actorId, refrId\)\)/.test(code) && /MINE_AWAY/.test(code));
-  yes('and the distance is measured off the server rather than asked of the client',
-      /function stillAt[\s\S]{0,400}mp\.get\(refrId, 'pos'\)/.test(code));
+  yes('walking away from the seam ends it, by the one gather reach check (#4795)',
+      /if \(!withinResourceReach\(actorId, refrId\)\) \{\s*stopMining\(actorId\);/.test(code));
+  yes('and the seam keeps no reach of its own beside it',
+      !/\nfunction stillAt\(/.test(code) && !/MINE_AWAY/.test(code));
   yes('a pick that broke ends it',
       /if \(toolGate\(actorId, 'miner'\)\) \{ stopMining\(actorId\); return; \}/.test(code));
   yes('the seam running out ends it',

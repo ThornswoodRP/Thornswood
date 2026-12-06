@@ -2605,6 +2605,10 @@ function wearTool(actorId, key) {
  * away follows the Miner rank that the seam itself is raising.
  */
 function mineSalt(actorId, refrId) {
+  // The reach first (#4795): the engine passes a press from anywhere in the
+  // same worldspace, so the seam the press names is only worked from beside it.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this seam.';
+
   // The class first, and before the cooldown: somebody who is not a miner is
   // never going to work this seam, and a refusal that starts a cooldown is
   // telling them the wrong thing about why.
@@ -3339,7 +3343,6 @@ const MINE_SESSION = {};   // actorId -> the stamp of the spell they are on
 const MINE_TOOL = {};      // actorId -> the pickaxe that went into their hands
 const MINE_GAP_MS = 350;   // between the end of one swing and the next
 const MINE_MOST = 60;      // a hard stop, never reached by a real seam
-const MINE_AWAY = 400;     // how far from the seam is walking away
 
 /** Is this person mining right now? */
 function mining(actorId) { return !!MINE_SESSION[actorId]; }
@@ -3377,24 +3380,13 @@ function stopMining(actorId) {
 }
 
 /*
-  Still at the seam?
-
-  Both positions come off the server, which has had them for everybody since
-  the first day, so this asks nothing of the client. A reference whose
-  position cannot be read answers yes rather than no: refusing to keep
-  swinging because a lookup failed would stop a spell of mining for a reason
-  nobody could see, and the other five stops still apply.
+  Still at the seam? Asked on every swing by withinResourceReach, the one
+  reach check every gather press uses (#4795): the same cell or worldspace
+  and 400 units, both read off the server. It used to be a check of its own
+  here that read only the two positions, so a person in another interior
+  standing at the same numbers was still at the seam, and a position that
+  could not be read counted as there.
 */
-function stillAt(actorId, refrId) {
-  try {
-    const me = mp.get(actorId, 'pos');
-    const it = mp.get(refrId, 'pos');
-    if (!me || !it || me.length < 3 || it.length < 3) { return true; }
-    const dx = me[0] - it[0], dy = me[1] - it[1], dz = me[2] - it[2];
-    return Math.sqrt(dx * dx + dy * dy + dz * dz) <= MINE_AWAY;
-  } catch (e) { return true; }
-}
-
 const DEPOSIT_PROPERTY = 'thornswoodDeposit';
 /* Seams whose last write threw. See takeFromDeposit. */
 const DEPOSIT_UNWRITABLE = {};
@@ -3598,6 +3590,10 @@ function mineOre(actorId, refrId, baseDesc) {
   if (!isVein(baseDesc)) return null;
   const seam = ORES_BY_BASE[baseDesc];
 
+  // The reach first (#4795), before the rare seams too: the first press is
+  // asked the same question every later swing asks, with the same check.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this seam.';
+
   // Rare work owns its identity and record before class/tool callbacks run.
   const rareQuests = globalThis.__thornswoodQuests;
   const onePlace = ORE_ONE_PLACE.indexOf(seam.name) !== -1;
@@ -3717,7 +3713,7 @@ function mineOre(actorId, refrId, baseDesc) {
     if (MINE_SESSION[actorId] !== spell) { return; }
     if (miningGone(actorId)) { stopMining(actorId); return; }
     if (swungThisSpell >= MINE_MOST) { stopMining(actorId); return; }
-    if (!stillAt(actorId, refrId)) {
+    if (!withinResourceReach(actorId, refrId)) {
       stopMining(actorId);
       return;
     }
@@ -4032,6 +4028,13 @@ function chopWood(actorId, refrId, fromSwing) {
   */
   // Before the class and the axe, because this block is not work for anybody
   // and telling a woodworker they lack a tool at one would be a lie.
+  // The reach before anything else (#4795), on a press and on every swing:
+  // a /chopped from somebody who has walked away from the block is no split.
+  if (!withinResourceReach(actorId, refrId)) {
+    if (fromSwing) { swingEnd(actorId); return ''; }
+    return 'Come closer to this chopping block.';
+  }
+
   const off = blockIsOff(refrId);
   if (off) {
     if (fromSwing) { swingEnd(actorId); return ''; }
@@ -7350,6 +7353,8 @@ function isWorldProduce(baseDesc) {
 /** ALLOW for a record anybody may take, so the engine hands it over; the
  *  record's reason for one nobody may; the nobody sentence for the rest. */
 function worldProduce(actorId, refrId, baseDesc) {
+  // An ALLOW below hands the produce over, so the reach is asked first (#4795).
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this plant.';
   if (Object.prototype.hasOwnProperty.call(WORLD_PRODUCE_ANYBODY, baseDesc)) { return ALLOW; }
   if (Object.prototype.hasOwnProperty.call(WORLD_PRODUCE_NOBODY, baseDesc)) {
     return WORLD_PRODUCE_NOBODY[baseDesc];
@@ -7655,9 +7660,11 @@ function armBard(actorId) {
 }
 
 /** One blessing at a time, the way the shrines themselves work. */
-function bless(actorId, baseDesc) {
+function bless(actorId, refrId, baseDesc) {
   const shrine = SHRINES[baseDesc];
   if (!shrine) return null;
+  // The reach first (#4795): a blessing is taken at the shrine.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
   for (const d in SHRINES) {
     if (d === baseDesc) continue;
     spellOn(actorId, SHRINES[d].spell, false);
@@ -7740,6 +7747,9 @@ function harvest(actorId, refrId, baseDesc) {
 
   const plant = plantAt(baseDesc);
   if (!plant) return null;
+
+  // The reach before the class (#4795), the order fish() and game() keep.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this plant.';
 
   // The gatherer's verb. Asked before the cooldown so that somebody who is
   // not a gatherer gets the same answer at every plant, every time, rather
@@ -8429,6 +8439,7 @@ function isChurn(baseDesc) {
  */
 function churn(actorId, refrId, baseDesc) {
   if (!isChurn(baseDesc)) return null;
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this churn.';
 
   // The class first, and before the wait, the same order harvest(), fish() and
   // game() settled on: somebody who is not a farmer is never going to work this
@@ -8492,6 +8503,7 @@ function collectEgg(actorId, refrId, baseDesc) {
   if (!isChickenNest(baseDesc)) return null;
 
   log('egg: chicken nest press', baseDesc, 'by', actorId);
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this nest.';
 
   const refusal = classGate(actorId, 'farm');
   if (refusal) return refusal;
@@ -8530,6 +8542,7 @@ function isHive(baseDesc) {
 
 function hive(actorId, refrId, baseDesc) {
   if (!isHive(baseDesc)) return null;
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this hive.';
 
   const refusal = classGate(actorId, 'farm');
   if (refusal) return refusal;
@@ -8608,6 +8621,8 @@ function milk(actorId, refrId, baseDesc) {
   // farmer, which is the trap on the issue.
   const refusal = classGate(actorId, 'farm');
   if (refusal) return null;
+  // After the class, so a press by anybody else still leaves this file untouched.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this cow.';
 
   const wait = cooldownLeft(actorId, refrId, HARVEST_COOLDOWN_MS);
   if (wait > 0) {
@@ -8938,6 +8953,8 @@ function farmActivate(actorId, refrId, baseDesc) {
     const result=quests.harvestOrchard(actorId,refrId,baseDesc);
     if(result!==null)return result.text;
   }
+  // The reach (#4795), after the orchard, whose sources ask it themselves.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this crop.';
   const f = globalThis.__thornswoodFarming;
   if (!f || !f.activate) {
     log('the farming block is not loaded, so the crop at', refrId.toString(16),
@@ -9377,7 +9394,7 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // ProcessActivateNormal sits the person down on it.
   else if (isChoppingBlock(baseDesc)) message = chopWood(casterRefrId, refrId);
   else if (SHRINES[baseDesc]) {
-    message = bless(casterRefrId, baseDesc);
+    message = bless(casterRefrId, refrId, baseDesc);
     const prayers = globalThis.__thornswoodAskStaff;
     if (prayers && prayers.offerPrayer) {
       try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who); }
@@ -35418,16 +35435,25 @@ module.exports = {
   'use strict';
   var g = globalThis;
 
-  var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90 };
-  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120] };
-  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70 };
-  var TOME_CHANCE = { 1: 0.22, 2: 0.32, 3: 0.42, 4: 0.55 };
-  var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22 };
+  /*
+    FIVE TIERS (#8102). Patrick settled the dungeon tier design on 6 Dec
+    2026 with five tiers, tier 5 (Legend) the hardest. Tier 5 is the next
+    step of every row: a longer rest, more gold, richer odds. TOP_TIER is
+    the one bound everything below reads; the engine's own is
+    MpActor::kMaxNpcDifficultyTier (fork #260).
+  */
+  var TOP_TIER = 5;
+  var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
+  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] };
+  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70, 5: 0.65 };
+  var TOME_CHANCE = { 1: 0.22, 2: 0.32, 3: 0.42, 4: 0.55, 5: 0.65 };
+  var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22, 5: 0.30 };
   var RANK_WEIGHT = {
     1: [['novice', 100]],
     2: [['novice', 100]],
     3: [['novice', 92], ['master', 8]],
-    4: [['novice', 70], ['master', 30]]
+    4: [['novice', 70], ['master', 30]],
+    5: [['novice', 50], ['master', 50]]
   };
   var GOLD_DESC = 'f:Skyrim.esm';
   if(g.__thornswoodDungeonLoot && g.__thornswoodDungeonLoot.shutdown) g.__thornswoodDungeonLoot.shutdown();
@@ -35451,7 +35477,7 @@ module.exports = {
         // actor 0 is a reservation whose character was deleted (#2351, release below).
         if(!saved ||
           !Number.isSafeInteger(saved.at) || saved.at<=0 || !Number.isInteger(saved.actor) || saved.actor<0 ||
-          !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>4 ||
+          !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>TOP_TIER ||
           !Number.isInteger(saved.gold) || saved.gold<GOLD_SPAN[saved.tier][0] || saved.gold>GOLD_SPAN[saved.tier][1] ||
           !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
       }
@@ -35479,8 +35505,9 @@ module.exports = {
     in the editor id (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
     DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest
     and the rest), every one of them a chest, and no other container does.
-    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 4
-    place has no tier above it, so its boss chest stays a tier 4 pile and
+    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 5
+    place has no tier above it (#8102; tier 4 was the top until then), so
+    its boss chest stays a tier 5 pile and
     rolls the burial piece a second time instead, and every boss chest
     holds a tome or a burial piece for certain (see roll, below).
     The rest is still the place's, because the rest is how long that
@@ -35490,7 +35517,7 @@ module.exports = {
   function payTierFor(tier, name) {
     tier = clampTier(tier);
     if (!BOSS_WORD.test(String(name || ''))) return tier;
-    return tier < 4 ? tier + 1 : 4;
+    return tier < TOP_TIER ? tier + 1 : TOP_TIER;
   }
 
   var CELLS = {
@@ -35885,7 +35912,7 @@ module.exports = {
   function clampTier(tier) {
     tier = Number(tier) || 1;
     if (tier < 1) return 1;
-    if (tier > 4) return 4;
+    if (tier > TOP_TIER) return TOP_TIER;
     return tier;
   }
 
@@ -35964,7 +35991,7 @@ module.exports = {
   /*
     THE BOSS CHEST'S EXTRAS (#510). Patrick, 12 October 2026, on top of the
     tier above: every boss chest holds a tome or a burial piece for certain,
-    and a boss chest in a tier 4 place, which has no tier above it, rolls the
+    and a boss chest in a tier 5 place, which has no tier above it, rolls the
     burial piece a second time. The ordinary rolls run first, in the order
     every other chest rolls them; when neither a tome nor a burial piece came
     of them, one of the two is put in, the tome or the burial piece in
@@ -36118,7 +36145,7 @@ module.exports = {
     if (last && (now - last) < wait) return null;
     var boss = BOSS_WORD.test(baseName);
     var rolled = roll(payTierFor(tier, baseName), Math.random,
-      boss ? { secondExclusive: tier === 4 } : null);
+      boss ? { secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     // Reserve durably before touching inventory. The ledger is the only
@@ -36423,7 +36450,8 @@ module.exports = {
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
-    GOODS_CHANCE: GOODS_CHANCE
+    GOODS_CHANCE: GOODS_CHANCE,
+    TOP_TIER: TOP_TIER
   };
 })();
 // ==== end thornswood dungeon loot ====
@@ -36474,16 +36502,18 @@ module.exports = {
   /*
     What a tier does to the enemies there, from the fork's
     MpActor::GetNpcHealthMultiplier and GetNpcDamageMultiplier (health
-    1, 1.25, 1.5, 2; damage 1, 1.1, 1.2, 1.35 for tiers 1 to 4), in words.
+    1, 1.25, 1.5, 2, 2.5; damage 1, 1.1, 1.2, 1.35, 1.5 for tiers 1 to 5),
+    in words. Tier 5 is the Legend tier (#8102).
   */
   var ENEMIES = {
     1: 'Its enemies are as Skyrim made them.',
     2: 'Its enemies have a quarter more health and hit a tenth harder.',
     3: 'Its enemies have half again as much health and hit a fifth harder.',
-    4: 'Its enemies have twice the health and hit about a third harder.'
+    4: 'Its enemies have twice the health and hit about a third harder.',
+    5: 'Its enemies have two and a half times the health and hit half again as hard.'
   };
-  var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4' };
-  var TOP_TIER = 4;
+  var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
+  var TOP_TIER = 5;
   // How far from the door Enter still goes in: the reach of a press.
   var REACH = 400;
   var PANEL_PROPERTY = 'thornswoodDungeonView';
@@ -74400,12 +74430,21 @@ function addEntries(snapshot, entries) {
   the shelf only ever holds plain pieces. worn and wornLeft are false on a
   piece that was worn once and taken off (Entry::SetWorn), and that piece is
   plain; true is a piece on the body, which stays on it.
+
+  ONE NAME IS NOT ANOTHER PIECE: food's days left (#8118). The spoilage
+  block writes how fresh food is on its name ("Venison (2 days left)",
+  "Venison (salted)"), and that freshness is meant to travel onto the shelf,
+  age there and reach the buyer, who reads it before they pay. It says when
+  the piece goes off, not what it is worth. freshName, when given, is that
+  block's own test of a name it wrote (spoilage ownName); such a name leaves
+  the piece plain. Any other name is a different piece.
 */
-function plainPiece(entry) {
+function plainPiece(entry, freshName) {
   if (!entry || typeof entry !== 'object') return false;
   return Object.keys(entry).every(function (key) {
     if (key === 'baseId' || key === 'count') return true;
     if (key === 'worn' || key === 'wornLeft') return entry[key] === false;
+    if (key === 'name') return typeof freshName === 'function' && freshName(entry) === true;
     return false;
   });
 }
@@ -76695,7 +76734,14 @@ function createMerchantTrading(deps) {
   // A piece that is not the plain piece the book prices (a condition, a
   // tier, an enchantment, one being worn) is not the trader's to take or
   // hand out (#4721, plainPiece in the settlement).
-  function offShelf(entry) { return minted(entry) || !SETTLEMENT.plainPiece(entry); }
+  // Food's days left on its name are the spoilage block's, and travel with
+  // the food (#8118): its own ownName says which names it wrote.
+  function freshName(entry) {
+    var spoil = typeof deps.spoilage === 'function' ? deps.spoilage() : null;
+    return !!(spoil && typeof spoil.ownName === 'function' && spoil.ownName(entry));
+  }
+  function plainPiece(entry) { return SETTLEMENT.plainPiece(entry, freshName); }
+  function offShelf(entry) { return minted(entry) || !plainPiece(entry); }
   var places = deps.places || {};
   var permits = createRolePermissions(places,deps.roleTables);
   var now = deps.now || function () { return Date.now(); };
@@ -76770,7 +76816,7 @@ function createMerchantTrading(deps) {
   function keptPieces(entries, baseId, plainName) {
     var counted = [], at = Object.create(null);
     entries.forEach(function (entry) {
-      if (entry.baseId !== baseId || minted(entry) || SETTLEMENT.plainPiece(entry)) return;
+      if (entry.baseId !== baseId || minted(entry) || plainPiece(entry)) return;
       var words = pieceWords(entry, plainName);
       if (!(words in at)) { at[words] = counted.length; counted.push({words:words,count:0}); }
       counted[at[words]].count += entry.count;
@@ -76811,7 +76857,7 @@ function createMerchantTrading(deps) {
     for (var i = 0; i < stock.length && left > 0; i++) {
       var row = stock[i];
       if (row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
-      if (!SETTLEMENT.plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
+      if (!plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
       var n = Math.min(row.count, left);
       entries.push(Object.assign({}, row.entry || {baseId:row.baseId}, {count:n}));
       row.count -= n; left -= n;
@@ -76958,7 +77004,7 @@ function createMerchantTrading(deps) {
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
         if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
-            SETTLEMENT.plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
+            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
       }
       offers.push({
         name: name,

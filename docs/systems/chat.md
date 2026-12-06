@@ -3,6 +3,14 @@
 What you type. Enter opens the box. A line that starts with `/` is a
 command. A line that does not is speech.
 
+With the box open, Page Up reads back through the lines the chat
+holds, a box at a time, and Page Down comes forward again. A line that
+arrives meanwhile is kept without moving what you are reading, and the
+box says "Page Down for newer lines" until you are back at the newest.
+Shutting the box goes back to the newest line. The chat holds the last
+50 lines; older ones are gone. There is no scrollbar, because nothing
+in the chat needs the mouse (#4420).
+
 If the chat input refuses Enter, its text stays in the open box. You can
 edit it, press Enter again, or use Escape to return to the game.
 
