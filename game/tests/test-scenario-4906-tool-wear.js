@@ -2,7 +2,7 @@
 /*
   test-scenario-4906-tool-wear.js
 
-  Scenario: systems/classes.md, Tools
+  Scenario: systems/classes.md
 
   #4906. A tool's 50 uses were counted on the character, one count per kind
   of tool, and the tool carried nothing: a pick with one use left, handed to
