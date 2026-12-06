@@ -58,11 +58,14 @@ tier.
 | 2 | 12 to 35 | 45 minutes | 32 in 100 | 9 in 100 | novice |
 | 3 | 25 to 70 | 60 minutes | 42 in 100 | 14 in 100 | novice, rarely master |
 | 4 | 50 to 120 | 90 minutes | 55 in 100 | 22 in 100 | novice, or master |
+| 5 | 100 to 250 | 120 minutes | 65 in 100 | 30 in 100 | novice or master, half each |
 
 The boss chest at the end of a place pays one tier above the place:
 its gold, goods, tome and exclusive rolls are the next row's. A boss
-chest in a tier 4 place has no row above it and pays tier 4, with the
-exclusive roll made a second time. Every boss chest holds a spell tome
+chest in a tier 5 place has no row above it and pays tier 5, with the
+exclusive roll made a second time. Tier 5 is the Legend tier of the
+dungeon tier design Patrick settled on 6 December 2026 (#8102); until
+then tier 4 was the top, and its boss chests paid tier 4. Every boss chest holds a spell tome
 or a dungeon exclusive for certain: when neither roll comes up, one of
 the two is put in, the tome or the exclusive in proportion to their
 chances on that row. It rests for the place's own time, like every
@@ -91,7 +94,7 @@ glowing mushroom for shock. Decided by Patrick on 26 October 2026
 ## Spell tomes
 
 This is how a tome gets into a pack when nobody handed one over. The
-chest rolls novice tomes, and at tier 3 and tier 4 it can also roll a
+chest rolls novice tomes, and from tier 3 up it can also roll a
 master tome. Apprentice, adept, and expert tomes are not in this roll.
 
 A person who is not a mage can learn from a tome only after a master
