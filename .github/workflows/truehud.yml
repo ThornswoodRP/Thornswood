@@ -41,6 +41,11 @@ jobs:
       id-token: write
       attestations: write
     steps:
+      # The patches must reach git apply as git holds them; the Windows runner's
+      # git would otherwise check them out with CRLF line ends.
+      - name: Check out without changing line ends
+        run: git config --global core.autocrlf false
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
