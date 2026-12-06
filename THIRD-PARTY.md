@@ -1371,12 +1371,14 @@ files are changed and lets nobody upload them elsewhere; Thornswood hands out
 none of his files from Nexus Mods, only this build of the GPL source, which
 Patrick chose on 6 December 2026 (#4555). The source of the build is the
 commit `game\truehud\upstream.json` names with the patch beside it, both
-public, and it is built against CommonLibSSE-NG (MIT) and the vcpkg libraries
+public, and it is built against CommonLibSSE-NG (GPL-3.0-or-later with the same
+two exceptions since its 7.0.0, on code first under the MIT licence, and with
+Valve's OpenVR, BSD-3-Clause, built in) and the vcpkg libraries
 TrueHUD asks for (DirectXTK, fmt, rapidcsv, rsm-binary-io, simpleini, spdlog
 and xbyak, with DirectXMath), at the commits the same file names.
 `.github\workflows\truehud.yml` builds it on GitHub's runner and collects
-TrueHUD's `EXCEPTIONS`, CommonLibSSE-NG's licence and each library's notice as
-vcpkg installed it; `records\truehud-build.json` names the Release it comes
+TrueHUD's `EXCEPTIONS`, CommonLibSSE-NG's exceptions and the MIT notice it
+keeps, OpenVR's licence and each vcpkg library's notice as vcpkg installed it; `records\truehud-build.json` names the Release it comes
 from, its sha256 and those notices, which are kept in `records\truehud-licences`.
 Every download that carries the file carries `SOURCE CODE.txt`, which says
 where all of that source is, the licence text (`installer\licences\GPL-3.0.txt`)
