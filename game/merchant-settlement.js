@@ -76,12 +76,21 @@ function addEntries(snapshot, entries) {
   the shelf only ever holds plain pieces. worn and wornLeft are false on a
   piece that was worn once and taken off (Entry::SetWorn), and that piece is
   plain; true is a piece on the body, which stays on it.
+
+  ONE NAME IS NOT ANOTHER PIECE: food's days left (#8118). The spoilage
+  block writes how fresh food is on its name ("Venison (2 days left)",
+  "Venison (salted)"), and that freshness is meant to travel onto the shelf,
+  age there and reach the buyer, who reads it before they pay. It says when
+  the piece goes off, not what it is worth. freshName, when given, is that
+  block's own test of a name it wrote (spoilage ownName); such a name leaves
+  the piece plain. Any other name is a different piece.
 */
-function plainPiece(entry) {
+function plainPiece(entry, freshName) {
   if (!entry || typeof entry !== 'object') return false;
   return Object.keys(entry).every(function (key) {
     if (key === 'baseId' || key === 'count') return true;
     if (key === 'worn' || key === 'wornLeft') return entry[key] === false;
+    if (key === 'name') return typeof freshName === 'function' && freshName(entry) === true;
     return false;
   });
 }

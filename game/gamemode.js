@@ -35455,16 +35455,25 @@ module.exports = {
   'use strict';
   var g = globalThis;
 
-  var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90 };
-  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120] };
-  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70 };
-  var TOME_CHANCE = { 1: 0.22, 2: 0.32, 3: 0.42, 4: 0.55 };
-  var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22 };
+  /*
+    FIVE TIERS (#8102). Patrick settled the dungeon tier design on 6 Dec
+    2026 with five tiers, tier 5 (Legend) the hardest. Tier 5 is the next
+    step of every row: a longer rest, more gold, richer odds. TOP_TIER is
+    the one bound everything below reads; the engine's own is
+    MpActor::kMaxNpcDifficultyTier (fork #260).
+  */
+  var TOP_TIER = 5;
+  var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
+  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] };
+  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70, 5: 0.65 };
+  var TOME_CHANCE = { 1: 0.22, 2: 0.32, 3: 0.42, 4: 0.55, 5: 0.65 };
+  var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22, 5: 0.30 };
   var RANK_WEIGHT = {
     1: [['novice', 100]],
     2: [['novice', 100]],
     3: [['novice', 92], ['master', 8]],
-    4: [['novice', 70], ['master', 30]]
+    4: [['novice', 70], ['master', 30]],
+    5: [['novice', 50], ['master', 50]]
   };
   var GOLD_DESC = 'f:Skyrim.esm';
   if(g.__thornswoodDungeonLoot && g.__thornswoodDungeonLoot.shutdown) g.__thornswoodDungeonLoot.shutdown();
@@ -35488,7 +35497,7 @@ module.exports = {
         // actor 0 is a reservation whose character was deleted (#2351, release below).
         if(!saved ||
           !Number.isSafeInteger(saved.at) || saved.at<=0 || !Number.isInteger(saved.actor) || saved.actor<0 ||
-          !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>4 ||
+          !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>TOP_TIER ||
           !Number.isInteger(saved.gold) || saved.gold<GOLD_SPAN[saved.tier][0] || saved.gold>GOLD_SPAN[saved.tier][1] ||
           !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
       }
@@ -35516,8 +35525,9 @@ module.exports = {
     in the editor id (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
     DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest
     and the rest), every one of them a chest, and no other container does.
-    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 4
-    place has no tier above it, so its boss chest stays a tier 4 pile and
+    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 5
+    place has no tier above it (#8102; tier 4 was the top until then), so
+    its boss chest stays a tier 5 pile and
     rolls the burial piece a second time instead, and every boss chest
     holds a tome or a burial piece for certain (see roll, below).
     The rest is still the place's, because the rest is how long that
@@ -35527,7 +35537,7 @@ module.exports = {
   function payTierFor(tier, name) {
     tier = clampTier(tier);
     if (!BOSS_WORD.test(String(name || ''))) return tier;
-    return tier < 4 ? tier + 1 : 4;
+    return tier < TOP_TIER ? tier + 1 : TOP_TIER;
   }
 
   var CELLS = {
@@ -35922,7 +35932,7 @@ module.exports = {
   function clampTier(tier) {
     tier = Number(tier) || 1;
     if (tier < 1) return 1;
-    if (tier > 4) return 4;
+    if (tier > TOP_TIER) return TOP_TIER;
     return tier;
   }
 
@@ -36001,7 +36011,7 @@ module.exports = {
   /*
     THE BOSS CHEST'S EXTRAS (#510). Patrick, 12 October 2026, on top of the
     tier above: every boss chest holds a tome or a burial piece for certain,
-    and a boss chest in a tier 4 place, which has no tier above it, rolls the
+    and a boss chest in a tier 5 place, which has no tier above it, rolls the
     burial piece a second time. The ordinary rolls run first, in the order
     every other chest rolls them; when neither a tome nor a burial piece came
     of them, one of the two is put in, the tome or the burial piece in
@@ -36155,7 +36165,7 @@ module.exports = {
     if (last && (now - last) < wait) return null;
     var boss = BOSS_WORD.test(baseName);
     var rolled = roll(payTierFor(tier, baseName), Math.random,
-      boss ? { secondExclusive: tier === 4 } : null);
+      boss ? { secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     // Reserve durably before touching inventory. The ledger is the only
@@ -36460,7 +36470,8 @@ module.exports = {
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
-    GOODS_CHANCE: GOODS_CHANCE
+    GOODS_CHANCE: GOODS_CHANCE,
+    TOP_TIER: TOP_TIER
   };
 })();
 // ==== end thornswood dungeon loot ====
@@ -36511,16 +36522,18 @@ module.exports = {
   /*
     What a tier does to the enemies there, from the fork's
     MpActor::GetNpcHealthMultiplier and GetNpcDamageMultiplier (health
-    1, 1.25, 1.5, 2; damage 1, 1.1, 1.2, 1.35 for tiers 1 to 4), in words.
+    1, 1.25, 1.5, 2, 2.5; damage 1, 1.1, 1.2, 1.35, 1.5 for tiers 1 to 5),
+    in words. Tier 5 is the Legend tier (#8102).
   */
   var ENEMIES = {
     1: 'Its enemies are as Skyrim made them.',
     2: 'Its enemies have a quarter more health and hit a tenth harder.',
     3: 'Its enemies have half again as much health and hit a fifth harder.',
-    4: 'Its enemies have twice the health and hit about a third harder.'
+    4: 'Its enemies have twice the health and hit about a third harder.',
+    5: 'Its enemies have two and a half times the health and hit half again as hard.'
   };
-  var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4' };
-  var TOP_TIER = 4;
+  var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
+  var TOP_TIER = 5;
   // How far from the door Enter still goes in: the reach of a press.
   var REACH = 400;
   var PANEL_PROPERTY = 'thornswoodDungeonView';
@@ -74720,12 +74733,21 @@ function addEntries(snapshot, entries) {
   the shelf only ever holds plain pieces. worn and wornLeft are false on a
   piece that was worn once and taken off (Entry::SetWorn), and that piece is
   plain; true is a piece on the body, which stays on it.
+
+  ONE NAME IS NOT ANOTHER PIECE: food's days left (#8118). The spoilage
+  block writes how fresh food is on its name ("Venison (2 days left)",
+  "Venison (salted)"), and that freshness is meant to travel onto the shelf,
+  age there and reach the buyer, who reads it before they pay. It says when
+  the piece goes off, not what it is worth. freshName, when given, is that
+  block's own test of a name it wrote (spoilage ownName); such a name leaves
+  the piece plain. Any other name is a different piece.
 */
-function plainPiece(entry) {
+function plainPiece(entry, freshName) {
   if (!entry || typeof entry !== 'object') return false;
   return Object.keys(entry).every(function (key) {
     if (key === 'baseId' || key === 'count') return true;
     if (key === 'worn' || key === 'wornLeft') return entry[key] === false;
+    if (key === 'name') return typeof freshName === 'function' && freshName(entry) === true;
     return false;
   });
 }
@@ -77015,7 +77037,14 @@ function createMerchantTrading(deps) {
   // A piece that is not the plain piece the book prices (a condition, a
   // tier, an enchantment, one being worn) is not the trader's to take or
   // hand out (#4721, plainPiece in the settlement).
-  function offShelf(entry) { return minted(entry) || !SETTLEMENT.plainPiece(entry); }
+  // Food's days left on its name are the spoilage block's, and travel with
+  // the food (#8118): its own ownName says which names it wrote.
+  function freshName(entry) {
+    var spoil = typeof deps.spoilage === 'function' ? deps.spoilage() : null;
+    return !!(spoil && typeof spoil.ownName === 'function' && spoil.ownName(entry));
+  }
+  function plainPiece(entry) { return SETTLEMENT.plainPiece(entry, freshName); }
+  function offShelf(entry) { return minted(entry) || !plainPiece(entry); }
   var places = deps.places || {};
   var permits = createRolePermissions(places,deps.roleTables);
   var now = deps.now || function () { return Date.now(); };
@@ -77090,7 +77119,7 @@ function createMerchantTrading(deps) {
   function keptPieces(entries, baseId, plainName) {
     var counted = [], at = Object.create(null);
     entries.forEach(function (entry) {
-      if (entry.baseId !== baseId || minted(entry) || SETTLEMENT.plainPiece(entry)) return;
+      if (entry.baseId !== baseId || minted(entry) || plainPiece(entry)) return;
       var words = pieceWords(entry, plainName);
       if (!(words in at)) { at[words] = counted.length; counted.push({words:words,count:0}); }
       counted[at[words]].count += entry.count;
@@ -77131,7 +77160,7 @@ function createMerchantTrading(deps) {
     for (var i = 0; i < stock.length && left > 0; i++) {
       var row = stock[i];
       if (row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
-      if (!SETTLEMENT.plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
+      if (!plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
       var n = Math.min(row.count, left);
       entries.push(Object.assign({}, row.entry || {baseId:row.baseId}, {count:n}));
       row.count -= n; left -= n;
@@ -77278,7 +77307,7 @@ function createMerchantTrading(deps) {
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
         if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
-            SETTLEMENT.plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
+            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
       }
       offers.push({
         name: name,
