@@ -77548,6 +77548,7 @@ try {
 })();
 // NPC SERVER STARTUP END
 
+// ==== thornswood npc start closed ====
 /*
   NOBODY PLAYS ON A SERVER WHOSE NPCS DID NOT START (#4777).
 
@@ -77605,6 +77606,7 @@ try {
   g.__thornswoodNpcClosedTimer = setInterval(guard('npcClosedSweep', sweep), 2000);
   guard('npcClosedSweep', sweep)();
 })();
+// ==== end thornswood npc start closed ====
 
 // The release of deleted characters (#2351): which parts did not let go at
 // this start, now that every block that keeps a register has loaded. The
