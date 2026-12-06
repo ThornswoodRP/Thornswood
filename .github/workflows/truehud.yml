@@ -6,10 +6,12 @@
 # the file by sha256 in truehud-build.json. A build of main also signs a build attestation
 # of that list with the run's OIDC identity, so whatever takes the file can hold
 # it to this workflow, this commit and main. The file and its list are kept as
-# the run's artifact.
+# the run's artifact, and a build of main puts both on the Release
+# truehud-<commit 12>, which a Ship takes them from.
 #
-# WHERE IT RUNS. GitHub's hosted Windows runner (the build needs MSVC). It reads
-# only public repositories and uses the run's own token; no secret.
+# WHERE IT RUNS. GitHub's hosted Windows runner (the build needs MSVC), and the
+# Release on Ubuntu. It reads only public repositories and uses the run's own
+# token; no secret.
 #
 # Every action is named by a full length commit SHA with its tag in the
 # comment, for the reason build.yml gives.
@@ -140,3 +142,36 @@ jobs:
           name: truehud-${{ github.sha }}
           path: dist
           retention-days: 90
+
+  # The build of main goes on a Release of its own, so a Ship can take the very
+  # bytes this run built and attested long after the artifact has expired.
+  # Only main's push gets here, and only this job may write.
+  publish:
+    name: Put the TrueHUD build on its Release
+    needs: build
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: truehud-${{ github.sha }}
+          path: dist
+      - name: Publish the Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $tag = 'truehud-' + $env:GITHUB_SHA.Substring(0, 12)
+          $notes = "TrueHUD.dll as Thornswood builds it: Ersh's TrueHUD (GPL-3.0-or-later with its modding and linking exceptions) at the commit game/truehud/upstream.json names, with the patches in game/truehud applied, built from $($env:GITHUB_SHA) by run $($env:GITHUB_RUN_ID). truehud-build.json lists the file by sha256 and carries this run's build attestation. Source: https://github.com/$($env:GITHUB_REPOSITORY)/tree/$($env:GITHUB_SHA)/game/truehud"
+          # A draft first, the files into it, then published: releases here are
+          # immutable once published (records/github-repo-settings.json, #3287).
+          gh release create $tag --draft --target $env:GITHUB_SHA --title "TrueHUD build $($env:GITHUB_SHA.Substring(0, 12))" --notes $notes --latest=false
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $tag could not be made"; exit 1 }
+          gh release upload $tag dist/TrueHUD.dll dist/truehud-build.json
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the files could not go on the draft $tag"; exit 1 }
+          gh release edit $tag --draft=false --latest=false
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $tag could not be published"; exit 1 }
