@@ -33,6 +33,8 @@ import urllib.request
 #   staff-notices.json      which staff notice became which message
 #   public-notices.json     which notice for everybody became which messages
 #   problems-filed.json     the Report a problem issues it has filed
+#   forum-posts.json        which #suggestions or #test-findings post is
+#                           which issue, and what each was told (#8125)
 #   channel-setup.json      the testing channels setup, once applied
 #   known-issues.json       which #known-issues post is which issue
 #   staff-messages.txt      the watchdog's messages it has said
