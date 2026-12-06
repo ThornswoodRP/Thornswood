@@ -222,8 +222,12 @@ $Repo = Split-Path -Parent (Split-Path -Parent $Here)
 
 $script:Changed = ''
 $script:Work = ''
-function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
-function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray }
+function Say($m, $c = 'Gray') {
+    # Hosted Windows jobs can pipe the output without a console buffer.
+    if ([Console]::IsOutputRedirected) { Write-Information $m -InformationAction Continue }
+    else { Write-Host $m -ForegroundColor $c }
+}
+function Head($m) { Say ''; Say $m 'Cyan'; Say ('-' * $m.Length) 'DarkGray' }
 function Die($m) {
   Write-Host ''
   Write-Host "STOP. $m" -ForegroundColor Red

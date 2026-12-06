@@ -210,15 +210,14 @@ if ($null -ne $fnAst) {
             . ([scriptblock]::Create($fn))
             Get-MachineBuilds
         }
+        # No build has gone to the box since 31 Oct 2026 (#5119), so its
+        # build cap went (#7528): a runner record there is no count of builds.
         $env:RUNNER_ENVIRONMENT = 'self-hosted'; $env:RUNNER_NAME = 'thornswood-vps-2'
-        Yes '  on the box it is the runners build-runners.json lists (3 planted)' ((& $count $fnAst.Extent.Text $plant) -eq 3)
+        Yes '  on a box runner, one, whatever a record there lists (3 planted)' ((& $count $fnAst.Extent.Text $plant) -eq 1)
         $env:RUNNER_NAME = 'thornswood-pr-plantpc-2'; $env:COMPUTERNAME = 'PLANTPC'
         Yes '  on One, the off-box runners the records name for that machine (2 planted)' ((& $count $fnAst.Extent.Text $plant) -eq 2)
         $env:RUNNER_ENVIRONMENT = 'github-hosted'
         Yes '  on GitHub''s hosted runner, one' ((& $count $fnAst.Extent.Text $plant) -eq 1)
-        [IO.File]::WriteAllText((Join-Path $plant 'records/build-runners.json'), '{"runners": ["thornswood-vps"]}')
-        $env:RUNNER_ENVIRONMENT = 'self-hosted'; $env:RUNNER_NAME = 'thornswood-vps'
-        Yes '  and it follows build-runners.json when that changes (1 planted)' ((& $count $fnAst.Extent.Text $plant) -eq 1)
     } finally {
         foreach ($k in $savedEnv.Keys) { [Environment]::SetEnvironmentVariable($k, $savedEnv[$k]) }
         Remove-Item -LiteralPath $plant -Recurse -Force -ErrorAction SilentlyContinue

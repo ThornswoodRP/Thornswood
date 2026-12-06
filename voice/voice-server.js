@@ -556,7 +556,7 @@ const PLUGIN_REPORTS = [
   /^\/(?:pick|party|trade) refresh$/,
   /^\/racemenu$/,
   /^\/racedown$/,
-  /^\/face done$/,
+  /^\/face done(?: (?:0\.(?:2[5-9]|[3-9]\d)|1\.\d\d|2\.00))?$/,
   /^\/burn [01]$/,
   /^\/chopped$/,
   /^\/rest (?:bed|sit|up)$/,
@@ -597,6 +597,7 @@ function pluginReport(text) {
    command. Every "/line" still goes to the game server: this decides the log
    and nothing else. */
 function commandLogText(me, text, press) {
+  if (/^\/shrine-prayer(?:\s|$)/i.test(text)) return '/shrine-prayer [private prayer]';
   if (/^\/board-submit-v1/i.test(text)) return '/board-submit-v1 [private board submission]';
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
   if (/^\/party-action-v1(?:\s|$)/i.test(text)) return '/party-action-v1 [private party action]';

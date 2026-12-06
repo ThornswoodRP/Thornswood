@@ -233,9 +233,9 @@ pointing its Data and plugin-list parameters at the corresponding own folder.
 Keep 48 full plugins, Content at position 31 and Estate at position 22.
 The collection revision in the release feed must be 2.
 
-Check: tests\test-collection-revision-2.ps1 validates the order against local
-settings and both server manifests; a final release requires matching live
-manifests rather than treating an old server as finished.
+Check: tests\test-collection-revision-2.ps1 -Live compares this revision's
+order against the current local settings and both server manifests. The
+default test checks this historical checklist and the clean-install fixtures.
 
 ## 11. Publish and validate Dev first
 

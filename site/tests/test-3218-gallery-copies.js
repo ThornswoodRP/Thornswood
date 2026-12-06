@@ -337,7 +337,8 @@ const shownOf = (name) => (readJson('gallery.json') || []).find((x) => x.name ==
       /"\/api\/gallery\/copy\?ticket="/.test(GALLERY) && /PostBytes\(url, jpg, "image\/jpeg"/.test(GALLERY) &&
       /CopyWidths = new int\[\] \{ 800, 1600 \}/.test(GALLERY));
   yes('the launcher reads the queue\'s copies, fetches them for the card, and Accept names them',
-      /p\.Copies = Widths\(body, "copies"\);/.test(GALLERY) && /Gallery\.FetchCopy\(holdItem, holdWidth\)/.test(SHELL) &&
+      /Copies = QueueWidths\(entry\),/.test(GALLERY) && /entry\.TryGetProperty\("copies", out JsonElement copies\)/.test(GALLERY) &&
+      /Gallery\.FetchCopy\(holdItem, holdWidth\)/.test(SHELL) &&
       /",\\"copies\\":\["/.test(GALLERY));
 
   console.log('');

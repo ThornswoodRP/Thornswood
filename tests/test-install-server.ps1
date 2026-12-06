@@ -1,6 +1,10 @@
 <#
   test-install-server.ps1
 
+  NIGHTLY CLOCK: 600 seconds. This stages and starts several local server
+  copies in sequence. A hosted Windows content run reached 300 seconds
+  while the publish and restore checks were still running.
+
   Install-ThornswoodServer.ps1, and Publish-Server.ps1 that sends it, never
   stop or remove the running server before the new one has checked out, and
   put the old one back when the new one does not answer.
@@ -383,22 +387,20 @@ function Pair([int[]]$avoid) {
     }
     return 0
 }
-# The case measured: a TCP block Windows reserved, with nothing in it for
-# "free" to see. A pair whose resources port is the block's first is not
-# handed out. A machine with no such block has nothing to show it on.
-$blocks = @()
-try {
-    foreach ($l in @(& netsh int ipv4 show excludedportrange protocol=tcp 2>$null)) {
-        $m = [regex]::Match([string]$l, '^\s*(\d+)\s+(\d+)')
-        if ($m.Success) { $blocks += [int]$m.Groups[1].Value }
+# The machine's socket listings can miss a port that refuses a bind (#2323).
+# Keep the port occupied with an exclusive listener and simulate that listing.
+& {
+    function Free([int]$p) { return $true }
+    $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+    $listener.ExclusiveAddressUse = $true
+    try {
+        $listener.Start()
+        $port = $listener.LocalEndpoint.Port
+        Yes 'a pair is refused when its resources port will not bind, even if the listing says free (#2323)' (
+            -not (Bindable ($port - 1)))
+    } finally {
+        $listener.Stop()
     }
-} catch { }
-$blockAt = @($blocks | Where-Object { $_ -gt 1025 -and $_ -lt 65535 -and (Free ($_ - 1)) -and (Free $_) } | Select-Object -First 1)
-if ($blockAt.Count) {
-    Yes ("a pair whose resources port is in a block Windows keeps for TCP ({0}) is not handed out, though nothing holds it (#2323)" -f $blockAt[0]) (
-        -not (Bindable ($blockAt[0] - 1)))
-} else {
-    Write-Host 'SKIP  no TCP block is kept on this machine, so the refusal of one is not shown here'
 }
 $probe = Pair @()
 Yes ('a pair is handed out below the range outgoing connections take ports from, which starts at ' + $script:dynamicStart) (
@@ -1060,7 +1062,12 @@ try {
         $siteBuild = Join-Path $box 'Thornswood-Docs\data\deployed-build.json'
         # The gamemode artifact this checkout makes, which Publish-Server
         # builds and holds the payload to (#459).
-        $art = & { . (Join-Path $Here 'scripts\deploy\Artifact.ps1'); New-ThornswoodArtifact -Component gamemode -RepoDir $Here -Paths 'game/gamemode.js', 'game/gamemode-tables' }
+        $art = & {
+            . (Join-Path $Here 'scripts/mods/ContentPaths.ps1')
+            . (Join-Path $Here 'scripts/deploy/Artifact.ps1')
+            $null = Use-ThornswoodContentBuild -Repo $Here -Server dev
+            New-ThornswoodArtifact -Component gamemode -RepoDir $Here -Paths 'game/gamemode.js', 'game/gamemode-tables' -Content dev
+        }
         $artGm = Join-Path $art.Folder 'game\gamemode.js'
         $script:PayloadGamemodeFrom = $artGm
         $script:PayloadStampFor = 'dev'
