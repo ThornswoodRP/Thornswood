@@ -110,6 +110,8 @@ const OPEN = {
   'thornswood-furniture.js': 'thornswoodFurniture.setData({ open: true, rows: [] })',
   'thornswood-ship.js': "thornswoodShip.setData({ open: true, mode: 'dock', port: { key: 'solitude', name: 'Solitude docks' }, holds: [], incoming: [], charter: { may: true, why: '' }, pack: [], people: [] })",
   'thornswood-stall.js': "thornswoodStall.setData({ open: true, id: 'whiterun-6b0b6', place: 'Whiterun', free: false, mine: true, keeperHere: true, officer: false, lines: [], max: 24, said: '', pack: [{ base: '13982', nth: 0, count: 2, what: 'Iron Sword' }], found: [{ base: '13983', name: 'Leek' }], lapseDays: 14 })",
+  // The door into a dungeon (#8088): the server's view, with open, opens it.
+  'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })",
   'thornswood-afk.js': 'thornswoodAfk.ask(60)'
 };
 const sources = { bridge: read(path.join(UI, 'thornswood-bridge.js')), panels: {} };

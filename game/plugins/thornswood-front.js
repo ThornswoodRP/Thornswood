@@ -98,7 +98,7 @@
                     'thornswood-journal.js', 'thornswood-board.js', 'thornswood-trade.js', 'thornswood-merchant.js',
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
-                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js'];
+                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
   const CLIENT_SETTINGS = 'Data/Platform/Plugins/skymp5-client-settings.txt';
@@ -2558,7 +2558,7 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon'
   };
 
   T.claimFocus = function (who, on) {
@@ -10851,6 +10851,11 @@
     if (what === 'stall:opened') { T.claimFocus('stall', true); return; }
     if (what === 'stall:closed') { T.claimFocus('stall', false); return; }
     if (what === 'stall:ready') { log('the market stall panel is in'); return; }
+    // The door into a dungeon (#8088): the server's view, sent when E on the
+    // door was held back, opens it; Enter and Turn back go to the server.
+    if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
+    if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
+    if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
