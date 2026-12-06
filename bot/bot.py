@@ -192,6 +192,7 @@ import bot_post_rules  # noqa: E402,F401
 import bot_forums  # noqa: E402,F401
 import bot_roadmap  # noqa: E402,F401
 import bot_notices  # noqa: E402,F401
+import bot_main_news  # noqa: E402,F401
 import bot_news  # noqa: E402,F401
 import bot_restarts  # noqa: E402,F401
 import bot_public_notices  # noqa: E402,F401

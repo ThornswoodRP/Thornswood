@@ -63,8 +63,8 @@ yes('the title is what they said', title.startswith('The door to the <b>inn</b>'
 yes('what they said is in the body exactly once, inside a <pre> where GitHub links no mention',
     '<pre>The door to the &lt;b&gt;inn&lt;/b&gt; &amp; cellar @everyone will not open after a /stuck ``` x</pre>' in body)
 yes('nothing they typed can close the block or become markup', body.count('<pre>') == 1 and body.count('</pre>') == 1 and '<b>' not in body)
-yes('it says who: the character, the profile and the Discord account',
-    '**Who:** ` Bjorn, profile 4242, Discord account 123456789012345678 `' in body)
+yes('it says who: the character and the profile, and never the Discord id (#7820)',
+    '**Who:** ` Bjorn, profile 4242 `' in body and '123456789012345678' not in body)
 yes('where the game server had the character', '**Where:** ` Whiterun, The Bannered Mare, at 1.5, -20, 300.2 `' in body)
 yes('when, on the twelve hour clock in UTC', '**When:** 26 Oct 2026, 11:40 AM UTC' in body)
 yes('the logs are a link to that game\'s session on the hub, never a copy',
@@ -75,7 +75,8 @@ yes('no issue number in the body, so a report does not link itself on another is
 dev = dict(row, server='dev', session='')
 _t, dbody = bot.problem_issue(dev)
 yes('a dev report says dev, and with no open session says where to look instead',
-    'on the dev server' in dbody and 'none tied to it' in dbody and 'sessions?find=' not in dbody)
+    'on the dev server' in dbody and 'none tied to it' in dbody and 'sessions?find=' not in dbody
+    and 'post for this report in the staff channel' in dbody and '123456789012345678' not in dbody)
 yes('the issue gets Tester report and area: triage, never Main or Dev Findings, which go public',
     bot.PROBLEM_LABELS == ['Tester report', 'area: triage'])
 yes('the words of both bodies carry no em dash and never the word nobody uses',
@@ -88,10 +89,11 @@ yes('an empty one still has a title', bot._issue_title('  ') == 'A problem with 
 yes('noon and midnight read 12', bot._when_text(1793016000000).endswith('12:00 PM UTC') and
     bot._when_text(1792972800000).endswith('12:00 AM UTC'))
 
-dt, db = bot.problem_issue_discord('Lydia', 99, 'Crash at the gate', '', 'dev', 1793012400000)
-yes('from Discord: the title, what went wrong, who and their sessions on the hub',
+dt, db = bot.problem_issue_discord('Lydia', 'Crash at the gate', '', 'dev', 1793012400000)
+yes('from Discord: the title, what went wrong, who, and where staff find their sessions',
     dt == 'Crash at the gate' and '<pre>Crash at the gate</pre>' in db and
-    '**Who:** ` Lydia, Discord account 99 `' in db and 'sessions?find=99' in db and
+    '**Who:** ` Lydia `' in db and 'sessions?find=' not in db and
+    'post for this report in the staff channel' in db and
     '**Server:** ` dev `' in db and 'nothing said' in db)
 
 # The name, the server box, the character and the cell are typed too (#5497):
@@ -113,19 +115,19 @@ def bare(text):
     return '@' not in text and 'e.test' not in text and '<img' not in text and '[x]' not in text
 
 
-_dt, xb = bot.problem_issue_discord(NAME, 99, 'Crash', 'At the gate', SERVER, 1793012400000)
+_dt, xb = bot.problem_issue_discord(NAME, 'Crash', 'At the gate', SERVER, 1793012400000)
 yes('from Discord, a name with a mention, a link and a backtick goes in as typed, in a span it cannot close',
-    '**Who:** `` @EvilPatrick06 [x](https://e.test) `a`, Discord account 99 ``' in xb)
+    '**Who:** `` @EvilPatrick06 [x](https://e.test) `a` ``' in xb)
 yes('and so does a server with a mention and a picture tag',
     '**Server:** ` @ThornswoodRP/staff <img src=x.png> `' in xb)
 yes('and nothing typed is left where GitHub reads markdown', bare(outside(xb)))
 yes('a name over two lines stays on its own list line',
-    '**Who:** ` Ada Bo, Discord account 99 `' in
-    bot.problem_issue_discord('Ada\nBo', 99, 'Crash', '', 'dev', 1793012400000)[1])
+    '**Who:** ` Ada Bo `' in
+    bot.problem_issue_discord('Ada\nBo', 'Crash', '', 'dev', 1793012400000)[1])
 _gt, xg = bot.problem_issue(dict(row, by=NAME, cell=SERVER, profileId='<b>7</b>',
                                  pos=['@x', 2, 3]))
 yes('from the game, the character, the profile, the cell and the place go in as typed too',
-    '**Who:** `` @EvilPatrick06 [x](https://e.test) `a`, profile <b>7</b>, Discord account 123456789012345678 ``' in xg
+    '**Who:** `` @EvilPatrick06 [x](https://e.test) `a`, profile <b>7</b> ``' in xg
     and '**Where:** ` @ThornswoodRP/staff <img src=x.png>, at @x, 2, 3 `' in xg)
 yes('and nothing typed is left where GitHub reads markdown', bare(outside(xg)) and '<b>' not in outside(xg))
 
@@ -167,6 +169,8 @@ yes('and saved after each, so a stop half way never files one twice', len(saves)
 yes('each is said in the staff channel with its number',
     len(said) == 3 and '**Bjorn reported a problem in game**, on the board as #901.' in said[0] and
     'on the dev server' in said[1])
+yes('and with the link to their sessions by Discord id, which only staff read (#7820)',
+    all('<https://thornswood.net/sessions?find=123456789012345678>' in t for t in said))
 again = run(bot.problems_once(rows, filed, fake_file, fake_say, fake_save))
 yes('the next look files nothing again', len(calls) == 3 and not again)
 

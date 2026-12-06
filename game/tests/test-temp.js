@@ -258,7 +258,7 @@ if (block) {
           anything outside Skyrim.esm with Game.getFormFromFile. The table is
           the same pair, so they are compared as pairs.
         */
-        const inPlugin = (listed[1].match(/\['([^']+)',\s*(0x[0-9a-f]+)(?:,\s*'craft')?\]/g) || [])
+        const inPlugin = (listed[1].match(/\['([^']+)',\s*(0x[0-9a-f]+)(?:,\s*'craft'(?:,\s*\[[^\]]*\])?)?\]/g) || [])
           .map(function (t) {
             const m = /\['([^']+)',\s*(0x[0-9a-f]+)/.exec(t);
             return m[1].toLowerCase() + ':' + parseInt(m[2], 16);
@@ -275,6 +275,26 @@ if (block) {
         yes('and it is exactly what the builder measured (' + inTable.length + ')',
             inPlugin.length === inTable.length &&
             inPlugin.every(function (v, i) { return v === inTable[i]; }));
+        /*
+          AND EACH FORGE'S FIRE IS WHERE ITS MODEL DRAWS IT (#7483). A row's
+          fourth element in the plugin is the fire a station's model draws,
+          and fires.json's "fire" is what the builder measured; they agree
+          row for row, and a row without one in the table has none here.
+        */
+        const fireIn = {};
+        (listed[1].match(/\['[^']+',\s*0x[0-9a-f]+,\s*'craft',\s*\[[^\]]*\]\]/g) || []).forEach(function (t) {
+          const m = /\['([^']+)',\s*(0x[0-9a-f]+),\s*'craft',\s*(\[[^\]]*\])/.exec(t);
+          fireIn[m[1].toLowerCase() + ':' + parseInt(m[2], 16)] = JSON.stringify(JSON.parse(m[3]));
+        });
+        const fireTable = {};
+        fires.fires.forEach(function (f) {
+          if (f.fire) { fireTable[f.file.toLowerCase() + ':' + parseInt(f.local, 16)] = JSON.stringify(f.fire); }
+        });
+        const fireKeys = Object.keys(fireTable).sort();
+        yes('and each forge whose model draws a fire carries it as the builder measured (' + fireKeys.length + ')',
+            fireKeys.length > 0 &&
+            JSON.stringify(Object.keys(fireIn).sort()) === JSON.stringify(fireKeys) &&
+            fireKeys.every(function (k) { return fireIn[k] === fireTable[k]; }));
         /*
           AND THE MOD FIRES ARE IN IT, which is the whole reason this changed.
           Patrick walked into a fire on 23 September and the temperature did

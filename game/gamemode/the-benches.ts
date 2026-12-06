@@ -695,6 +695,15 @@ function craftAnswer(actorId, row) {
       out.refusal = unlearned;
       return out;
     }
+    if (owner === 'alchemist' && row.type === 'ALCH') {
+      const alchemy = globalThis.__thornswoodAlchemy;
+      if (!Array.isArray(row.tasteFirst) || !alchemy || !alchemy.tasteRefusal) {
+        out.refusal = 'The alchemy lab cannot check this recipe yet.';
+        return out;
+      }
+      out.refusal = alchemy.tasteRefusal(actorId, row.tasteFirst) || null;
+      if (out.refusal) { return out; }
+    }
     out.credit = half;
     return out;
   }

@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-2-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -364,6 +364,32 @@ function textBlocked(listener, speaker) {
   const set = textOff.get(Number(listener) || 0);
   return !!(speaker && set && set.has(Number(speaker)));
 }
+/* Personal voice mutes, the same shape (POST /voicemute, #4605). The sound
+   never comes here, so a voice mute is the listener's own page turning that
+   speaker down to nothing; this copy is only so a muted speaker's captions
+   go nowhere near that listener (captionTargets). */
+const voiceOff = new Map();
+function voiceBlocked(listener, speaker) {
+  const set = voiceOff.get(Number(listener) || 0);
+  return !!(speaker && set && set.has(Number(speaker)));
+}
+/* The whole list the gamemode sends to /textmute or /voicemute, read into
+   map: listener profile -> set of speaker profiles. */
+function takeMutes(map, doc) {
+  const by = (doc.by && typeof doc.by === 'object') ? doc.by : {};
+  map.clear();
+  for (const k of Object.keys(by)) {
+    const listener = Number(k) || 0;
+    const raw = Array.isArray(by[k]) ? by[k] : [];
+    const set = new Set();
+    for (let i = 0; i < raw.length; i++) {
+      const speaker = Number(raw[i]) || 0;
+      if (speaker) set.add(speaker);
+    }
+    if (listener && set.size) map.set(listener, set);
+  }
+  return map.size;
+}
 const SILENCED_TOLD_EVERY_MS = 10000;
 function silencedLeft(profileId, now) {
   const pid = Number(profileId) || 0;
@@ -530,7 +556,7 @@ const PLUGIN_REPORTS = [
   /^\/(?:pick|party|trade) refresh$/,
   /^\/racemenu$/,
   /^\/racedown$/,
-  /^\/face done$/,
+  /^\/face done(?: (?:0\.(?:2[5-9]|[3-9]\d)|1\.\d\d|2\.00))?$/,
   /^\/burn [01]$/,
   /^\/chopped$/,
   /^\/rest (?:bed|sit|up)$/,
@@ -571,6 +597,7 @@ function pluginReport(text) {
    command. Every "/line" still goes to the game server: this decides the log
    and nothing else. */
 function commandLogText(me, text, press) {
+  if (/^\/shrine-prayer(?:\s|$)/i.test(text)) return '/shrine-prayer [private prayer]';
   if (/^\/board-submit-v1/i.test(text)) return '/board-submit-v1 [private board submission]';
   if (/^\/board-unpin-v1(?:\s|$)/i.test(text)) return '/board-unpin-v1 [private board action]';
   if (/^\/party-action-v1(?:\s|$)/i.test(text)) return '/party-action-v1 [private party action]';
@@ -728,10 +755,13 @@ function hearers(myId, me, reach) {
  * here, as { t: 'caption', text }. This decides who sees it and nothing
  * else: it does not make words out of anything, and it does not keep them.
  *
- * OFF UNLESS THORNSWOOD_CAPTIONS IS on. Nothing sends a caption yet, and the
- * decisions on #2475 (where the words are made, whether they are kept,
- * whether they also go in the chat box) are still open there, so a service started
- * without the setting drops every caption, and /health says which it is.
+ * OFF UNLESS THORNSWOOD_CAPTIONS IS on, and /health says which it is. The
+ * decisions on #2475 and #4605 are made (18 Oct): the audio never leaves the
+ * speaker's PC, your own voice as words is off until you turn it on, seeing
+ * other people's is on unless you turn it off, captions are kept nowhere,
+ * they reach as far as voice does, and a Voice or a Text mute hides
+ * someone's words. The setting is how a server is turned on once the
+ * launcher makes words and the game draws them; nothing sends one yet.
  *
  * NOBODY'S VOICE IS SHOWN UNLESS THEY SAID SO. A person's captions go out
  * only after one of their connections has sent { t: 'captions', share: true }.
@@ -747,15 +777,16 @@ function hearers(myId, me, reach) {
  * themselves, never everybody, unlike a typed line when the feed is down:
  * a caption is somebody's voice, and voice is never worldwide. The speaker's
  * own connections always get it, so they can see what was made of them.
- * A listener who turned the speaker's text off gets none of theirs.
+ * A listener who turned the speaker's voice or text off gets none of theirs
+ * (/voicemute and /textmute, the gamemode's lists): it never leaves here
+ * for them, so no client has to be trusted to hide it.
  *
  * ONLY WHILE THEY ARE TALKING: the talk key down, or up for less than
  * CAPTION_TAIL_MS, which is how long the words for the last thing said can
  * take to come. Staff silence drops them, as it closes the microphone. A
  * caption at any other time did not come from a voice, so it goes nowhere.
  *
- * NOT IN THE CHAT LOG, and not in the service log. Whether voice words are
- * kept is one of the open decisions; until it is made, they are not.
+ * NOT IN THE CHAT LOG, and not in the service log: captions are never kept.
  *
  * Three at once, then one a second, per connection: a sentence is one
  * caption, and the bucket only stops a machine that sends them as fast as
@@ -769,9 +800,7 @@ function hearers(myId, me, reach) {
  *   THORNSWOOD_CAPTION_REACH      the furthest a caption goes, in units, never
  *                                 past the speaker's own voice reach; unset is
  *                                 the voice reach itself
- *   THORNSWOOD_CAPTION_TEXT_MUTE  off lets a personal text mute leave captions
- *                                 alone, so only the voice switch hides them
- *                                 on the client (on when unset)
+ * Who may see them is not a setting: the mutes are the decision's.
  * /health says what each is.
  */
 function captionNumber(v, fallback) {
@@ -783,7 +812,6 @@ const CAPTION_BURST = Math.max(1, captionNumber(process.env.THORNSWOOD_CAPTION_B
 const CAPTION_REFILL_MS = Math.max(1, captionNumber(process.env.THORNSWOOD_CAPTION_REFILL_MS, 1000));
 const CAPTION_TAIL_MS = captionNumber(process.env.THORNSWOOD_CAPTION_TAIL_MS, 2000);
 const CAPTION_REACH = captionNumber(process.env.THORNSWOOD_CAPTION_REACH, 0);   // 0: the voice reach
-const CAPTION_TEXT_MUTE = String(process.env.THORNSWOOD_CAPTION_TEXT_MUTE || '').trim().toLowerCase() !== 'off';
 const captionPrefs = new Map();   // profileId -> { share, see }
 const talkEnded = new Map();      // profileId -> when the talk key last came up
 const captionCounts = { sent: 0, dropped: 0 };
@@ -861,6 +889,138 @@ function bucketFor(lim, me, now) {
 }
 const captionLimit = limiter(CAPTION_BURST, CAPTION_REFILL_MS);
 
+/*
+  HOW OFTEN A MODE CHANGE IS PASSED ON (#4800).
+
+  Every vmode a connection sent went to everybody in the room at once, with
+  no limit, so a client flipping between whisper and yell as fast as its
+  socket goes made the service send each flip to every person there. A
+  person changes mode by pressing a key, so MODE_BURST at once and one each
+  MODE_REFILL_MS after that is more than anybody presses.
+
+  A change past that is not dropped: the peer already holds the new mode
+  (the roster and the position rows carry it), and the connection owes the
+  room a vmode. The position tick, which runs anyway, pays it when the
+  allowance has room, with whatever mode is held by then, so a run of fast
+  flips reaches the room as its last one. The allowance is the profile's,
+  like the chat limit, so a second socket or a reconnect does not refill it.
+*/
+const MODE_BURST = 3;
+const MODE_REFILL_MS = 250;
+const modeLimit = limiter(MODE_BURST, MODE_REFILL_MS);
+
+function tellMode(me, now) {
+  const mode = me.mode || 'local';
+  if (me.modeTold === mode) { me.modeOwed = false; return; }
+  // Told only to the room, and only from inside it (#3570): a page at the
+  // menu is on no roster, and the next one carries the mode.
+  if (!hasVoice(me)) { me.modeOwed = false; me.modeTold = mode; return; }
+  const b = bucketFor(modeLimit, me, now);
+  if (b.tokens < 1) { me.modeOwed = true; return; }
+  b.tokens -= 1;
+  me.modeOwed = false;
+  me.modeTold = mode;
+  const out = { t: 'vmode', from: me.ws.peer, profileId: me.profileId, mode: mode };
+  for (const [, p] of peers) {
+    if (hasVoice(p)) p.ws.send(out);
+  }
+}
+
+/*
+  AUDIO THROUGH THE SERVICE (#4665, option V3, decided 26 Oct).
+
+  Until this, the audio never came here. Every launcher opened its own
+  connection (ICE, DTLS-SRTP) to every person on its roster and sent each
+  of them its voice, and each listener's launcher decided on its own what
+  it played: the range from the speaker's mode and the distance, a
+  personal mute, a staff silence. So everybody in a room was handed
+  everybody's address, a pair whose ICE never met never heard each other,
+  and a listener's own machine was all that stood between them and a
+  voice they should not hear.
+
+  With THORNSWOOD_VOICE_FORWARD=on, a launcher sends each 20 ms Opus packet
+  here instead, on the socket it already holds, as one binary frame:
+
+      up    [0x01] [seq, u16 big endian] [Opus, 1 to 1275 bytes]
+      down  [0x01] [speaker's peer id, u32 big endian] [seq, u16] [Opus]
+
+  and it goes, undecoded and unmixed, only to the connections that may hear
+  it now:
+    - not the speaker's own (any of their connections);
+    - a voice place on both sides, and a connection that carries voice
+      (not a game page whose launcher holds the audio, #1925);
+    - each on the other's roster (hears, #5516);
+    - the same cell, within the speaker's mode reach: 7, 30 or 85 metres,
+      the reach captions and the speaking marks use (headlines.captionReach);
+    - a listener who has not muted the speaker's voice (/voicemute, #4605).
+  Nothing goes from a speaker staff have silenced. A listener's launcher
+  still sets the level and the direction from the positions, as before; it
+  is simply never handed what it may not play.
+
+  At most AUDIO_BURST packets at once and one each AUDIO_REFILL_MS after
+  that, per profile: 50 a second is what a speaker sends, and the allowance
+  is a little over that so a burst from a busy network is not cut. A packet
+  past it is dropped, since a late one is worth nothing, and counted. So is
+  one to a listener whose socket is behind (sendAudio).
+
+  The roster says forward: true while this is on, which is how a launcher
+  knows to send here instead of opening peer connections. With it off, a
+  binary frame is read past as it always was, and nothing changes.
+*/
+const VOICE_FORWARD = String(process.env.THORNSWOOD_VOICE_FORWARD || '').trim().toLowerCase() === 'on';
+const OPUS_MOST = 1275;
+const AUDIO_BURST = 10;
+const AUDIO_REFILL_MS = 18;
+const audioLimit = limiter(AUDIO_BURST, AUDIO_REFILL_MS);
+const audioCounts = { in: 0, out: 0, silenced: 0, tooFast: 0, bad: 0, backed: 0, nobody: 0 };
+
+/* The connections a packet from me goes to, now. */
+function audioTargets(me) {
+  const pid = Number(me.profileId) || 0;
+  const reach = headlines.captionReach(voiceOf(pid).mode);
+  const to = [];
+  for (const [, p] of peers) {
+    const them = Number(p.profileId) || 0;
+    if (!them || them === pid) continue;
+    if (!hasVoice(p) || p.voice === false) continue;
+    if (!hears(p, me) || !hears(me, p)) continue;
+    if (voiceBlocked(them, pid)) continue;
+    if (!inSpeech(pid, them, reach)) continue;
+    to.push(p);
+  }
+  return to;
+}
+
+/* Why a packet went nowhere, or '' when it went to somebody. */
+function forwardAudio(me, body, now) {
+  audioCounts.in++;
+  if (!me || !hasVoice(me) || me.voice === false || body.length < 4 || body.length > 3 + OPUS_MOST || body[0] !== 0x01) {
+    audioCounts.bad++;
+    return 'bad';
+  }
+  const pid = Number(me.profileId) || 0;
+  if (silencedLeft(pid, now)) { audioCounts.silenced++; return 'silenced'; }
+  const b = bucketFor(audioLimit, me, now);
+  if (b.tokens < 1) { audioCounts.tooFast++; return 'too fast'; }
+  b.tokens -= 1;
+  const to = audioTargets(me);
+  if (!to.length) { audioCounts.nobody++; return 'nobody'; }
+  // One frame for everybody: FIN + binary, the length, the speaker's peer
+  // id, and the seq and Opus as they came.
+  const len = 4 + body.length;
+  const head = len < 126 ? 2 : 4;
+  const out = Buffer.allocUnsafe(head + len);
+  out[0] = 0x82;
+  if (head === 2) { out[1] = len; } else { out[1] = 126; out.writeUInt16BE(len, 2); }
+  out[head] = 0x01;
+  out.writeUInt32BE(Number(me.ws.peer) >>> 0, head + 1);
+  body.copy(out, head + 5, 1);
+  for (const p of to) {
+    if (p.ws.sendAudio(out)) audioCounts.out++;
+  }
+  return '';
+}
+
 /* The connections a caption from me goes to. */
 function captionTargets(me, reach, now) {
   const pid = Number(me.profileId) || 0;
@@ -875,7 +1035,7 @@ function captionTargets(me, reach, now) {
     if (them === pid) { to.push(p); continue; }
     if (!mine) continue;
     if (captionPrefsOf(them).see === false) continue;
-    if (CAPTION_TEXT_MUTE && textBlocked(them, pid)) continue;
+    if (textBlocked(them, pid) || voiceBlocked(them, pid)) continue;
     const v = fresh(them);
     if (!v || !headlines.sameCellWithin(mine, v, reach)) continue;
     to.push(p);
@@ -1227,6 +1387,9 @@ class Sock {
     this.socket = socket;
     this.buf = new FrameInput();
     this.onmessage = null;
+    // One Opus packet a speaker sent, as a binary frame (#4665, AUDIO
+    // THROUGH THE SERVICE). Set only while forwarding is on.
+    this.onaudio = null;
     this.onclose = null;
     this.closed = false;
     // True from a write that returned false until the socket drains.
@@ -1315,6 +1478,15 @@ class Sock {
       if (obj.t === 'pong') this.appPongTx++;
       this.write(frame(JSON.stringify(obj)));
     } catch (e) { this.close('write'); }
+  }
+
+  /* For audio only (#4665): skipped while backed, and counted. A voice
+     packet is worth nothing late, and the next one is 20 ms away. */
+  sendAudio(buf) {
+    if (this.closed) return false;
+    if (this.backed) { audioCounts.backed++; return false; }
+    try { this.write(buf); } catch (e) { this.close('write'); return false; }
+    return true;
   }
 
   /* For the position tick only: skipped while backed, and counted. Says
@@ -1515,6 +1687,25 @@ class Sock {
       // A pong is the answer to OUR ping. Nothing to do with it: it has
       // already done its job by crossing the proxy in both directions.
       if (op === 0xa) { this.pongRx++; continue; }
+      /*
+        A binary frame is one Opus packet a speaker sent (#4665). It is
+        handed on here, in this same turn, and forwardAudio copies what it
+        passes on into a frame of its own before it returns. With forwarding
+        off there is no onaudio and it is read past, as every binary frame
+        was before.
+      */
+      if (op === 0x2) {
+        if (this.onaudio) {
+          try {
+            this.onaudio(body);
+          } catch (e) {
+            console.log('[voice] closed a connection whose audio could not be handled: ' + (e && e.stack || e));
+            this.close('handler');
+            return;
+          }
+        }
+        continue;
+      }
       if (op !== 0x1) continue;                         // only text is used
 
       let msg = null;
@@ -1741,7 +1932,8 @@ function sendRoster() {
     const list = lists.get(key);
     p.inRoom = voice;
     if (list === p.rosterSent) continue;
-    if (!frames.has(key)) frames.set(key, frame('{"t":"peers","peers":' + list + ',"iceServers":' + JSON.stringify(ice) + '}'));
+    if (!frames.has(key)) frames.set(key, frame('{"t":"peers","peers":' + list + ',"iceServers":' + JSON.stringify(ice) +
+                                                (VOICE_FORWARD ? ',"forward":true' : '') + '}'));
     p.ws.sendLatest(frames.get(key));
     p.rosterSent = list;
   }
@@ -2002,6 +2194,8 @@ function viewsOf(snap) {
 const movedTimer = setInterval(() => {
   sweepSilenced(Date.now());
   if (peers.size === 0) return;
+  // A mode change held back by its allowance, passed on as the latest (#4800).
+  for (const [, p] of peers) if (p.modeOwed) tellMode(p, Date.now());
   const snap = snapshot();
   const viewOf = viewsOf(snap);
   // Each row once a tick: its whole text, to see whether it changed at all,
@@ -2780,20 +2974,21 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST' && route === '/textmute') {
     if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
     readBody(req, res, 200000, (doc) => {
-      const by = (doc.by && typeof doc.by === 'object') ? doc.by : {};
-      textOff.clear();
-      for (const k of Object.keys(by)) {
-        const listener = Number(k) || 0;
-        const raw = Array.isArray(by[k]) ? by[k] : [];
-        const set = new Set();
-        for (let i = 0; i < raw.length; i++) {
-          const speaker = Number(raw[i]) || 0;
-          if (speaker) set.add(speaker);
-        }
-        if (listener && set.size) textOff.set(listener, set);
-      }
+      const n = takeMutes(textOff, doc);
       res.writeHead(200, { 'content-type': 'application/json' });
-      res.end(JSON.stringify({ listeners: textOff.size }));
+      res.end(JSON.stringify({ listeners: n }));
+    });
+    return;
+  }
+
+  // Personal voice mutes, the whole list, as /textmute (#4605). Only
+  // captions read it: see voiceOff.
+  if (req.method === 'POST' && route === '/voicemute') {
+    if (!isLoopback(req)) { res.writeHead(403).end('no'); return; }
+    readBody(req, res, 200000, (doc) => {
+      const n = takeMutes(voiceOff, doc);
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ listeners: n }));
     });
     return;
   }
@@ -2923,8 +3118,13 @@ const server = http.createServer((req, res) => {
                             // Last: /health's fields only ever go on the end (voice/tests/test-turn-key.js).
                             captions: { on: CAPTIONS, sent: captionCounts.sent, dropped: captionCounts.dropped,
                                         tailMs: CAPTION_TAIL_MS, burst: CAPTION_BURST, refillMs: CAPTION_REFILL_MS,
-                                        reach: CAPTION_REACH || 'voice', textMute: CAPTION_TEXT_MUTE },
-                            rostersAhead: rostersAhead }));
+                                        reach: CAPTION_REACH || 'voice' },
+                            rostersAhead: rostersAhead,
+                            // Audio through the service (#4665): on or off, and where each packet went.
+                            voiceForward: { on: VOICE_FORWARD, burst: AUDIO_BURST, refillMs: AUDIO_REFILL_MS,
+                                            in: audioCounts.in, out: audioCounts.out, silenced: audioCounts.silenced,
+                                            tooFast: audioCounts.tooFast, bad: audioCounts.bad, backed: audioCounts.backed,
+                                            nobody: audioCounts.nobody } }));
     return;
   }
 
@@ -3092,6 +3292,12 @@ server.on('upgrade', (req, socket, head) => {
   // When this connection was last told the command queue is full.
   let refusedAt = 0;
 
+  // Audio, only while forwarding is on (#4665), and only after the join:
+  // a packet from a connection that has not joined is nobody's.
+  if (VOICE_FORWARD) {
+    ws.onaudio = (body) => { forwardAudio(myId ? peers.get(myId) : null, body, Date.now()); };
+  }
+
   ws.onmessage = (msg) => {
     // One join per connection, as the profile its token proved. A second
     // join on the same socket was a second peer for the one connection.
@@ -3167,20 +3373,19 @@ server.on('upgrade', (req, socket, head) => {
     // How loudly this person is speaking. Held on the peer so that the next
     // roster carries it to anybody who joins later, and passed on at once so
     // that a mode change is heard on the very next word rather than on the
-    // next time somebody connects.
+    // next time somebody connects. At most MODE_BURST at once and one each
+    // MODE_REFILL_MS after that (#4800): a change past that is held, and the
+    // position tick passes on the latest held one when the allowance has
+    // room, so the room always ends on the mode the speaker is in.
     if (msg.t === 'vmode') {
       const me = peers.get(myId);
       if (!me) return;
       const mode = cleanMode(msg.mode);
       if (me.mode === mode) return;
-      me.mode = mode;
-      const out = { t: 'vmode', from: myId, profileId: me.profileId, mode: mode };
       for (const [, p] of peers) {
         if (Number(p.profileId) === Number(me.profileId)) p.mode = mode;
-        // Told only to the room, and only from inside it (#3570): a page
-        // at the menu is on no roster, and the next one carries the mode.
-        if (hasVoice(me) && hasVoice(p)) p.ws.send(out);
       }
+      tellMode(me, Date.now());
       return;
     }
 

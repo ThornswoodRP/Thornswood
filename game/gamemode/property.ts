@@ -223,6 +223,58 @@
   // The register as it was read at this start (#4529); every part of it is rebuilt from this.
   var registerRead = storeRead(registerPath(), 'property register');
 
+  // Only the inventory-bearing parts use plugin descriptors. A plain form
+  // from Skyrim.esm already has a fixed load-order slot.
+  function keepPropertyItems(doc) {
+    var result = {};
+    ['dropbox', 'notices', 'debits', 'owing'].forEach(function (key) {
+      var value = doc[key];
+      result[key] = hasNumericPluginIds(value) ? packIds(mp, value, 'out', 'property ' + key) : value;
+    });
+    return result;
+  }
+  function hasNumericPluginIds(value) {
+    if (!value || typeof value !== 'object') { return false; }
+    if (typeof value.baseId === 'number' && (value.baseId >= 0x01000000 ||
+        value.enchantmentId >= 0x01000000 || value.poisonId >= 0x01000000 ||
+        value.made || value.madeEnchantment)) { return true; }
+    return Object.keys(value).some(function (key) { return hasNumericPluginIds(value[key]); });
+  }
+
+  // Convert before any player can add new entries under a changed order.
+  if (registerRead.doc) {
+    try {
+      var keptItems = keepPropertyItems(registerRead.doc);
+      if (Object.keys(keptItems).some(function (key) { return keptItems[key] !== registerRead.doc[key]; })) {
+        var migrated = Object.assign({}, registerRead.doc, keptItems);
+        mp.writeFileWhole(registerPath(), JSON.stringify(migrated, null, 1));
+        registerRead.doc = migrated;
+      }
+    } catch (e) { plog('could not upgrade property inventory:', e); }
+  }
+
+  function propertyBase(base) {
+    return (Number.isInteger(base) && base > 0) || base === 'made' ||
+      (typeof base === 'string' && /^[0-9a-f]{1,6}:[^:]+$/i.test(base));
+  }
+  function boxGold(base) {
+    return base === GOLD_ID || (typeof base === 'string' && idOf(base) === GOLD_ID);
+  }
+
+  function recoverPropertyItem(entry) {
+    if (typeof entry.baseId === 'number' && typeof entry.enchantmentId !== 'string' &&
+        typeof entry.poisonId !== 'string') { return entry; }
+    try {
+      var decoded = packIds(mp, [entry], 'in', 'property register')[0];
+      if (!decoded || !Number.isInteger(decoded.baseId) || decoded.baseId <= 0) { return null; }
+      var complete = PACK_ID_KEYS.every(function (key) {
+        return entry[key] === undefined || decoded[key] !== undefined;
+      });
+      return complete ? decoded : null;
+    } catch (e) { /* A missing plugin means this entry stays in the register. */ }
+    return null;
+  }
+
   /*
     The register off disk, rebuilt field by field rather than trusted whole.
 
@@ -323,10 +375,10 @@
 
   function save(durable) {
     try {
-      var text = JSON.stringify({ claims: claims, arrears: arrears,
-        funds: funds, notices: notices, boards: boards, steps: steps,
+      var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
-        owing: owing, storage: storage }, null, 1);
+        owing: owing, storage: storage };
+      var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
         var file = registerPath();
@@ -1188,6 +1240,25 @@
     return Object.prototype.hasOwnProperty.call(BUILDING_HOLD, building) ? BUILDING_HOLD[building] : null;
   }
 
+  // The exterior crossings between Tamriel and the five walled city worlds.
+  // The load order groups both leaves under one property. Routes through an
+  // interior, such as a house or the sewers, keep their own property rules.
+  var CITY_ENTRANCES = {
+    'gate:whiterun-main': true, 'gate:riften-main': true,
+    '101d9d:Skyrim.esm': true, '3be8b:Skyrim.esm': true, // Solitude gates
+    '1c389:Skyrim.esm': true, // Markarth gate
+    '422ac:Skyrim.esm': true, '78eda:Skyrim.esm': true, // Riften side entrances
+    '55fca:Skyrim.esm': true // Windhelm gate
+  };
+
+  function isCityEntrance(building) {
+    return Object.prototype.hasOwnProperty.call(CITY_ENTRANCES, building);
+  }
+
+  function canClaimCityEntrance(profileId, building) {
+    return holdsOffice(profileId, 'steward', holdOfBuilding(building));
+  }
+
   /*
     A steward ends a claim and sets rent only in their own hold (#2551): the
     Steward of the building's hold, or its Jarl, who keeps the hold too. Null
@@ -1521,7 +1592,7 @@
     (#1637). The key is X unless it was rebound (LockKey), and it does what
     the line under the crosshair says and nothing else:
 
-      x     'claim' when nobody holds the building; 'lock' or 'unlock' when
+      x     'claim' when the building is unheld and their own claim is unused; 'lock' or 'unlock' when
             they hold it or carry its deed, which is who setLock lets turn
             it; '' for anybody else, which draws no line
       n     the building's name, for the line
@@ -1563,7 +1634,9 @@
     } else if (building) {
       var held = holderOf(building);
       if (!held) {
-        line.x = 'claim';
+        var mayClaim = isCityEntrance(building)
+          ? canClaimCityEntrance(profileId, building) : !ownClaimOf(profileId);
+        if (mayClaim) line.x = 'claim';
       } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
                  holdsMasterKey(actorId, building)) {
         line.x = held.locked ? 'unlock' : 'lock';
@@ -1687,8 +1760,13 @@
                            '. Take it up with them, or with the court.');
       return true;
     }
-    // One property of their own (#6894): a steward grants any more.
-    var own = ownClaimOf(profileId);
+    var cityEntrance = isCityEntrance(building);
+    if (cityEntrance && !canClaimCityEntrance(profileId, building)) {
+      toProfile(profileId, 'Only the steward of this hold can claim a city entrance.');
+      return true;
+    }
+    // A city's entrances are claimed through the office, separately from a home.
+    var own = cityEntrance ? null : ownClaimOf(profileId);
     if (own) {
       toProfile(profileId, 'You hold ' + nameOf(own) + ' already, and a character claims one property of their ' +
                            'own. The Steward of ' + (HOLD_TOWN[holdOfBuilding(building)] || 'the hold') +
@@ -1766,7 +1844,7 @@
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || isCityEntrance(b) || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -1797,6 +1875,10 @@
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
       toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
+      return true;
+    }
+    if (isCityEntrance(building)) {
+      toProfile(profileId, 'The steward must claim a city entrance before its deed can be handed over.');
       return true;
     }
     var whoName = personName(them);
@@ -1939,6 +2021,48 @@
   */
   var LOCK_EVERY_MS = 4000;
 
+  /*
+    ONE LOCK FOR BOTH HALVES OF A LOAD DOOR (#7029).
+
+    Skyrim keeps a single lock for the two halves of a door that teleports:
+    locking either half locks the pair, unlocking either half unlocks it, and
+    the game's lockChanged event names the half that carries the lock,
+    whichever half was called. Measured 30 Nov from a tester's main session
+    of 27 Nov (launcher 1.3.136, the #7142 line): on every heartbeat twelve
+    property doors came back "opened" twice, all closed (open state 3), every
+    one a way in that property shuts, and two of the twelve ids were the
+    inside halves of their pairs, which are on no shut list at all and can
+    only have been reported by their outside halves' lock.
+
+    So the heartbeat used to undo itself. The shut list locked the way in,
+    the open list then found the way out reading locked (it is the same
+    lock) and unlocked it, which unlocked the way in too. Every four seconds,
+    for every locked building in the world, whether anybody was near it or
+    not: two lock calls and two lockChanged events a door, the front plugin
+    answering each with a line, a blockActivation and, every ten seconds, a
+    pick report the server rightly refused. And the door was never locked:
+    the lockpicking game a locked house is meant to give never appeared,
+    and only the server's refusal kept anybody out.
+
+    THE PAIR FOLLOWS THE SIDE THIS PERSON IS ON. A lock keeps people out and
+    never shuts them in, and with one lock to the pair that can only mean:
+    locked while they are outside, open while they are inside. The server
+    sends each building shut to this person as a side group: its doors in
+    (shut), its ways out (out) and the building itself (in, the interior cell
+    the doors in open into, or a town gate's name, which is no cell). This
+    person is inside it while they stand in that cell, or on the side a way
+    out of it stands on: in its cell for a door indoors, in its worldspace
+    and out of doors for a town gate's inner leaf. Then:
+      - a door in is locked only while they are outside, and while they are
+        inside it is off the published shut list and unlocked if it is ours
+        (the claim's), so they can always walk out;
+      - a way out is unlocked only from the side it leads out of, so from
+        outside nothing is asked of a way out at all, and the lock its pair
+        carries holds.
+    And because which side they are on is part of what the script decides,
+    a change of cell runs it at once, like a changed list: walking out locks
+    the door behind them on that frame, not up to four seconds later.
+  */
   function lockScript() {
     return [
       '(function(){',
@@ -1946,26 +2070,74 @@
       '    var v = ctx.value;',
       '    if (!v || !v.shut) { return; }',
       '    var st = ctx.state;',
+      '    var sp = ctx.sp;',
+      // Where this person stands, read only while a building is shut to
+      // them (the side groups), because it decides which of its doors lock.
+      '    var sided = Array.isArray(v.sides) && v.sides.length > 0;',
+      '    var here = 0, indoors = false, world = 0;',
+      '    if (sided) {',
+      '      try {',
+      '        var me = sp.Game.getPlayer();',
+      '        var pc = me ? me.getParentCell() : null;',
+      '        if (pc) { here = pc.getFormID(); indoors = !!pc.isInterior(); }',
+      '        var ws = me ? me.getWorldSpace() : null;',
+      '        world = ws ? ws.getFormID() : 0;',
+      // Not knowing where they are is outside: every door in stays locked.
+      '      } catch (e0) { here = 0; indoors = false; world = 0; }',
+      '    }',
+      '    var place = here + "/" + world;',
       '    if (st) {',
       '      var now = Date.now();',
-      // The list changed: do it now. Otherwise only on the heartbeat.
-      '      if (st.thornswoodLockStamp === v.at &&',
+      // The list changed or they changed side: do it now. Otherwise only on
+      // the heartbeat.
+      '      if (st.thornswoodLockStamp === v.at && st.thornswoodLockPlace === place &&',
       '          (now - (st.thornswoodLockAt || 0)) < ' + LOCK_EVERY_MS + ') { return; }',
       '      st.thornswoodLockStamp = v.at;',
+      '      st.thornswoodLockPlace = place;',
       '      st.thornswoodLockAt = now;',
       '    }',
       // No state at all is the old behaviour, every frame, which is correct
       // and expensive. Failing that way round is the right one: a door that
       // is not locked is a house anybody can walk into.
-      '    var sp = ctx.sp;',
       // The lists come by plugin (#6245), as this game's form ids once per
       // stamp, so the heartbeat works no harder than it did on raw ids.
       '    var idOfDesc = ' + clientIdOfDesc() + ';',
       '    var asIds = function (list) { return Array.isArray(list) ? list.map(function (d) { return idOfDesc(sp, d); }).filter(Boolean) : []; };',
       '    var lists = (st && st.thornswoodLockLists && st.thornswoodLockLists.at === v.at) ? st.thornswoodLockLists : null;',
       '    if (!lists) {',
-      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own) };',
+      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own),',
+      '        sides: (sided ? v.sides : []).map(function (g) { return { shut: asIds(g && g.shut), out: asIds(g && g.out), cell: idOfDesc(sp, g && g.in) }; }),',
+      '        sideOf: {} };',
       '      if (st) { st.thornswoodLockLists = lists; }',
+      '    }',
+      // The side a way out stands on: its cell indoors, its worldspace out
+      // of doors. A door does not move, so it is read once a stamp, and not
+      // kept until its reference resolves.
+      '    var sideOf = function (w) {',
+      '      if (lists.sideOf[w]) { return lists.sideOf[w]; }',
+      '      try {',
+      '        var r0 = sp.ObjectReference.from(sp.Game.getFormEx(w));',
+      '        var c0 = r0 ? r0.getParentCell() : null;',
+      '        if (!c0) { return null; }',
+      '        var w0 = r0.getWorldSpace();',
+      '        lists.sideOf[w] = { cell: c0.getFormID(), indoors: !!c0.isInterior(), world: w0 ? w0.getFormID() : 0 };',
+      '        return lists.sideOf[w];',
+      '      } catch (e4) { return null; }',
+      '    };',
+      '    var onSide = function (w) {',
+      '      var s = sideOf(w);',
+      '      if (!s) { return false; }',
+      '      return s.indoors ? (indoors && here === s.cell) : (!indoors && !!world && world === s.world);',
+      '    };',
+      // The doors in of each building they are inside of, and the ways out
+      // they are not standing on the side of.
+      '    var inside = new Set(), away = new Set();',
+      '    for (var g = 0; g < lists.sides.length; g++) {',
+      '      var grp = lists.sides[g], inIt = !!grp.cell && indoors && here === grp.cell;',
+      '      for (var k = 0; k < grp.out.length; k++) {',
+      '        if (onSide(grp.out[k])) { inIt = true; } else { away.add(grp.out[k]); }',
+      '      }',
+      '      if (inIt) { for (var q = 0; q < grp.shut.length; q++) { inside.add(grp.shut[q]); } }',
       '    }',
       // Only undo locks this script put on an unlocked ordinary claim door.
       // The jail list and a lock already present in the game are not ours.
@@ -1975,18 +2147,30 @@
       // anything on the client that asks whether a door is property's to hold.
       '    var shutMap = {};',
       '    for (var i = 0; i < lists.shut.length; i++) {',
+      // A door in of a building they are inside of is a way out for now
+      // (#7029): not shut to them, and the claim's lock comes off it so the
+      // pair it shares a lock with lets them out. Off the published list
+      // first, so the unlock is not read as a pick.
+      '      if (inside.has(lists.shut[i])) {',
+      '        try {',
+      '          var ri = claimShut && claimShut.has(lists.shut[i]) ? sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i])) : null;',
+      '          if (ri && ri.isLocked() === true) {',
+      '            try { var pubi = globalThis.__thornswoodPropertyShut; if (pubi) { delete pubi[lists.shut[i]]; } } catch (e5) { /* no list yet: nothing to read as a pick */ }',
+      '            ri.lock(false, false);',
+      '          }',
+      '        } catch (e) { /* not resolved yet: the next beat comes back to it */ }',
+      '        continue;',
+      '      }',
       '      shutMap[lists.shut[i]] = true;',
       '      try {',
       '        var r = sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i]));',
       // A door in a cell nobody has loaded does not resolve, and there is
-      // nothing to lock until it does. The tick below comes back to it.
+      // nothing to lock until it does. The heartbeat comes back to it.
       // ONLY A DOOR IN THE WRONG STATE IS TOUCHED (#963). lock() fires the
       // game's lockChanged event even when nothing changes, and the front
-      // plugin answers every one with a log line and a blockActivation: the
-      // dev log of 28 September has the same open door "opened" twice every
-      // four seconds, 16 events costing 408 ms in 30 s, worst 229 ms, which
-      // is a stutter on each heartbeat. If isLocked cannot be read the door
-      // is locked anyway, so this fails shut.
+      // plugin answers every one with a log line and a blockActivation. If
+      // isLocked cannot be read the door is locked anyway, so this fails
+      // shut.
       '        if (r) { var was = null; try { was = r.isLocked(); } catch (e2) { }',
       '          if (was !== true) {',
       '            r.lock(true, false);',
@@ -2001,6 +2185,8 @@
       '    if (applied) {',
       '      Object.keys(applied).forEach(function (key) {',
       '        var id = Number(key);',
+      // Still the claim's while they are inside: it locks again behind them.
+      '        if (inside.has(id)) { return; }',
       '        if (shutMap[id]) {',
       '          if (!claimShut.has(id)) { delete applied[id]; }',
       '        } else if (!explicitOpen.has(id)) { open.push(id); }',
@@ -2014,6 +2200,10 @@
       // reads a door on __thornswoodPropertyShut that opens as a pick, so
       // a door this script opens is taken off the list first.
       '        try { var pub = globalThis.__thornswoodPropertyShut; if (pub) { delete pub[door]; } } catch (e3) { }',
+      // A way out is opened only from the side it leads out of (#7029).
+      // From the other side its lock is its pair's, a door in that is
+      // meant to hold.
+      '        if (away.has(door)) { delete shutMap[door]; continue; }',
       '        if (o) { var shut = true; try { shut = o.isLocked(); } catch (e2) {',
       '            if (explicitOpen && !explicitOpen.has(door)) { continue; }',
       '          }',
@@ -2377,20 +2567,39 @@
     through the building. So a way out
     is on the open list for everybody, which is what the holder already had,
     and only the doors that let somebody in are shut.
+
+    For a door that teleports, the game keeps one lock for both its halves
+    (measured 30 Nov, #7029), so its way out cannot stand unlocked beside a
+    locked way in. There "open" means open from the inside: the client opens
+    the pair while this person is inside the building and locks it while
+    they are outside, from the side groups below.
   */
   function shutFor(actorId, profileId) {
-    var shut = [], open = [];
+    var shut = [], open = [], sides = [];
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var doors = doorsOf(b);
       var pass = mayPass(actorId, profileId, b);
+      /*
+        AND WHICH SIDE OF IT IS INSIDE (#7029). The two halves of a load door
+        are one lock in the game, so the way in cannot be locked while its
+        way out stays open. The client locks the pair while this person is
+        outside and opens it while they are inside, and inside is the
+        building's own cell or the side one of its ways out stands on. So
+        each building shut to them goes with its doors in, its ways out and
+        itself (lockScript, ONE LOCK FOR BOTH HALVES).
+      */
+      var side = pass ? null : { shut: [], out: [], in: String(b) };
       for (var i = 0; i < doors.length; i++) {
         // A cell door stands in the jail building and is a way out of it, so
         // a claim on the jail would open it for everybody. It is the cell
         // lock's, below (#502). Each door by its plugin (#6245).
         if (!idOf(doors[i]) || jailHoldOf(doors[i])) { continue; }
-        (pass || wayOut(doors[i]) ? open : shut).push(String(doors[i]));
+        var out = !pass && wayOut(doors[i]);
+        (pass || out ? open : shut).push(String(doors[i]));
+        if (side) { side[out ? 'out' : 'shut'].push(String(doors[i])); }
       }
+      if (side && side.shut.length) { sides.push(side); }
     }
     var claimShut = shut.slice();
     cellLists(profileId, shut, open);
@@ -2407,7 +2616,7 @@
         if (idOf(h)) { own.push(String(h)); }
       }
     }
-    return { shut: shut, open: open, own: own, claimShut: claimShut };
+    return { shut: shut, open: open, own: own, claimShut: claimShut, sides: sides };
   }
 
   /*
@@ -3771,6 +3980,11 @@
 
   function itemName(entry) {
     if (entry && typeof entry.name === 'string' && entry.name) { return entry.name; }
+    if (entry && typeof entry.baseId === 'string') {
+      if (boxGold(entry.baseId)) { return 'Gold'; }
+      var id = entry.baseId === 'made' ? 0 : idOf(entry.baseId);
+      return (id && baseItemName(id)) || 'something (' + entry.baseId + ')';
+    }
     var base = Number(entry && entry.baseId) || 0;
     var name = baseItemName(base);
     if (name) { return name; }
@@ -3811,7 +4025,7 @@
     var allGold = 0;
     for (var i = 0; i < d.items.length; i++) {
       var it = d.items[i];
-      var gold = Number(it.baseId) === GOLD_ID ? (Number(it.count) || 0) : 0;
+      var gold = boxGold(it.baseId) ? (Number(it.count) || 0) : 0;
       allGold += gold;
       var mine = Number(it.by) === Number(profileId) && Number(it.by) > 0;
       if (mine) { mineGold += gold; }
@@ -3972,7 +4186,7 @@
       return 'Your pack was not saved with ' + what + ' out of it, so it is still in your pack and not in the box.';
     }
     var d = dropboxOf(hold);
-    var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: Number(kept.baseId),
+    var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: kept.baseId,
                  count: n, what: what, entry: kept, forName: to, at: Date.now() };
     d.items.push(item);
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
@@ -4037,7 +4251,7 @@
     if (!(n > 0) || n > have) { return 'There are not that many.'; }
     // Owed to them in the register, with the row down by the same, in one
     // write; the pack takes it from there once its own save says so (#4258).
-    var give = Number(it.baseId) === GOLD_ID ? { baseId: GOLD_ID }
+    var give = boxGold(it.baseId) ? { baseId: GOLD_ID }
                                              : JSON.parse(JSON.stringify(it.entry || { baseId: it.baseId }));
     give.count = n;
     if (!owe(profileId, give, '')) { return 'The server cannot tell who you are right now. Nothing was taken.'; }
@@ -6362,6 +6576,22 @@
   // table files. game\data\woodworking-benches.json says what was measured at each spot.
   var WOODWORKING_BENCH_BASE = table('WOODWORKING_BENCH_BASE');
   var WOODWORKING_BENCHES = table('WOODWORKING_BENCHES');
+  /*
+    THE STATIONS THE SERVER STANDS (#6893). game\data\station-sites.json
+    measures where each station stands (scripts\dev\Build-StationSites.py),
+    and Thornswood-Content.esp places them, except in a cell of a plugin that
+    is not one of its masters, where it cannot: North Keep's inn has no
+    cooking station, and North Keep.esp's room is such a cell. Those rows say
+    standBy server, and the server stands them here, the way it stands the
+    benches: once, at start, with no timer, next to the room's own furniture
+    the row names (beside), which the server loads, since MoveTo takes a
+    reference into a cell only next to one already there. Skyrim's own
+    cooking pot is the base, the pot every inn's cook uses, so the bench
+    table (BENCH_BY_BASE) already knows it as a cookpot. The ids are kept
+    beside the benches' in benches.json. Build-WoodworkingBenches.py writes
+    the table and holds each row's furniture to the load order.
+  */
+  var STATIONS_THE_SERVER_STANDS = table('STATIONS_THE_SERVER_STANDS');
 
   function benchBookPath() {
     var path = require('path');
@@ -6372,10 +6602,13 @@
     var out = {};
     var raw = benchRead.doc;
     if (!raw || typeof raw !== 'object') { return out; }
-    for (var site in WOODWORKING_BENCHES) {
-      if (!Object.prototype.hasOwnProperty.call(WOODWORKING_BENCHES, site)) { continue; }
-      var id = Number(raw[site]) >>> 0;
-      if (id) { out[site] = id; }
+    var tables = [WOODWORKING_BENCHES, STATIONS_THE_SERVER_STANDS];
+    for (var t = 0; t < tables.length; t++) {
+      for (var site in tables[t]) {
+        if (!Object.prototype.hasOwnProperty.call(tables[t], site)) { continue; }
+        var id = Number(raw[site]) >>> 0;
+        if (id) { out[site] = id; }
+      }
     }
     return out;
   }
@@ -6425,11 +6658,49 @@
     return true;
   }
 
-  /* Every woodworking bench stood where it should be, once, when the server starts. */
+  /* Stand this station where STATIONS_THE_SERVER_STANDS says. Answers whether it stands. */
+  function standStation(site) {
+    var s = STATIONS_THE_SERVER_STANDS[site];
+    if (!s) { return false; }
+    var nextTo = 0;
+    try { nextTo = mp.getIdFromDesc(s.beside) >>> 0; } catch (e) { nextTo = 0; }
+    var at = '';
+    try { at = nextTo ? String(mp.get(nextTo, 'worldOrCellDesc') || '') : ''; } catch (e2) { at = ''; }
+    if (!nextTo || at !== s.cell) {
+      plog('stations: nothing to stand', site + '\'s', s.kind, 'next to:', 'the furniture', s.beside,
+           'is not in', s.cell, '(the server has it in', (at || 'no cell') + ')');
+      return false;
+    }
+    var id = benchRefs[site] || 0;
+    if (refAt(id, s.base, s.cell, s.pos, s.angle)) { return true; }
+    try {
+      if (!refStands(id, s.base, '')) {
+        var base = placedBase(s.base);
+        if (!base) { plog('stations: the', s.kind, 'record', s.base, 'is not in the load order'); return false; }
+        id = mp.place(base);
+      }
+      refCall('SetAngle', id, [0, 0, s.angle]);
+      moveOnto(id, nextTo, s.pos);
+    } catch (e3) {
+      plog('stations: could not stand', site + '\'s', s.kind + ':', e3);
+      return false;
+    }
+    benchRefs[site] = id;
+    saveBenchRefs();
+    plog('stations: stood', site + '\'s', s.kind, Number(id).toString(16), 'in', s.cell, 'at',
+         s.pos.join(','), 'turned', s.angle, 'beside', s.beside);
+    return true;
+  }
+
+  /* Every woodworking bench, and every station the server stands, where it should be, once, at start. */
   function standBenches() {
     for (var site in WOODWORKING_BENCHES) {
       if (!Object.prototype.hasOwnProperty.call(WOODWORKING_BENCHES, site)) { continue; }
       standBench(site);
+    }
+    for (var station in STATIONS_THE_SERVER_STANDS) {
+      if (!Object.prototype.hasOwnProperty.call(STATIONS_THE_SERVER_STANDS, station)) { continue; }
+      standStation(station);
     }
   }
 
@@ -6764,7 +7035,7 @@
   function owe(profileId, entry, line) {
     var pid = Math.floor(Number(profileId)) || 0;
     var count = Math.floor(Number(entry && entry.count)) || 0;
-    if (!(pid > 0) || !(count > 0) || !(Number(entry.baseId) > 0)) { return false; }
+    if (!(pid > 0) || !(count > 0) || !propertyBase(entry.baseId)) { return false; }
     var row = JSON.parse(JSON.stringify(entry));
     row.count = count;
     var key = String(pid);
@@ -6786,7 +7057,7 @@
         var r = raw[k][i];
         if (!r || typeof r.id !== 'string' || !r.id || !Array.isArray(r.entries)) { continue; }
         var entries = r.entries.filter(function (e) {
-          return e && typeof e === 'object' && Number.isInteger(e.baseId) && e.baseId > 0 &&
+          return e && typeof e === 'object' && propertyBase(e.baseId) &&
                  Number.isInteger(e.count) && e.count > 0;
         });
         if (entries.length) { list.push({ id: r.id, entries: entries, line: String(r.line || '') }); }
@@ -6838,7 +7109,12 @@
       if (!Array.isArray(list) || !list.length) { continue; }
       var to = onlineActorOf(Number(keys[k]));
       if (!to) { continue; }
-      var rows = JSON.parse(JSON.stringify(list));
+      var rows = [];
+      list.forEach(function (row) {
+        var entries = row.entries.map(recoverPropertyItem);
+        if (entries.every(Boolean)) { rows.push({ id: row.id, entries: entries, line: row.line }); }
+      });
+      if (!rows.length) { continue; }
       var r = packs.begin(to, giveCut(rows), 'owed', {
         pid: Number(keys[k]),
         ids: rows.map(function (x) { return x.id; }),
@@ -7958,7 +8234,7 @@
     var d = dropboxOf(hold);
     var by = Number(n.by) || 0;
     var name = n.name || 'somebody';
-    var item = { n: d.next++, by: by, name: name, kind: 'left', baseId: Number(p.entry.baseId),
+    var item = { n: d.next++, by: by, name: name, kind: 'left', baseId: p.entry.baseId,
                  count: Number(p.count) || 0, what: p.what || itemName(p.entry),
                  entry: JSON.parse(JSON.stringify(p.entry)), forName: name, at: Date.now() };
     d.items.push(item);
@@ -7986,8 +8262,8 @@
       plog('a parcel in', c.hold, (c.at + 1), 'holds nothing to hand over');
       return 'That parcel holds nothing the server can hand over. Say so in the dev channel.';
     }
-    var give = JSON.parse(JSON.stringify(p.entry));
-    give.count = Number(p.count);
+    var give = recoverPropertyItem(Object.assign({}, p.entry, { count: Number(p.count) }));
+    if (!give) { return 'The parcel holds something unavailable. You still have it.'; }
     var r = packs.begin(them, function (entries) {
       entries.push(give);
       return { entries: entries, taken: [] };
@@ -10034,7 +10310,7 @@
                     owing: rentOwing(building) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && (ours || staff)) {
+      if (!held && !isCityEntrance(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
@@ -10296,6 +10572,8 @@
     standBench: standBench, standBenches: standBenches,
     benchRefs: function () { return Object.assign({}, benchRefs); },
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
+    STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
+    standStation: standStation,
     boardsView: boardsView, lettersCarried: lettersCarried,
     // An item's name the way the box names it, for the trade ships' dock (#2700).
     itemName: itemName, baseItemName: baseItemName

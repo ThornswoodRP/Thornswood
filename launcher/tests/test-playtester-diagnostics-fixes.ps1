@@ -1,7 +1,7 @@
 <#
   test-playtester-diagnostics-fixes.ps1
 
-  End-to-end harness for four failure modes seen in live playtesting:
+  End-to-end harness for launcher failure modes:
     1. Missing Thornswood Client Runtime distribution files (libcef.dll,
        libnode.dll, chrome_elf.dll, etc.) under Data\Platform\Distribution
        when SkyrimPlatform is installed: Checks.MissingDistribution, the
@@ -25,6 +25,8 @@
        what Vortex had when it opened and that the launcher reads it again
        when Vortex closes (29 Nov: no download offered); ShellVortexWatch
        polls VortexRunning().
+    5. A leftover legacy folder supplies a revision only when the Vortex
+       database is absent.
 
   Builds the full launcher with a driver on .NET 10 SDK (Launcher-Csc.ps1)
   inside a temporary directory and cleans it up afterwards.
@@ -588,6 +590,37 @@ namespace Thornswood
             }
         }
 
+        static void TestVortexRevisionFallback()
+        {
+            string oldDir = Checks.VortexStateDirForTest;
+            string fixtures = Path.Combine(T, "revision-fixtures");
+            var cfg = new Config();
+            cfg.CollectionUrl = "https://www.nexusmods.com/games/skyrimspecialedition/collections/7essxf";
+            try
+            {
+                foreach (string name in new[] { "compressed", "revision-deleted", "other-slug", "corrupt", "legacy" })
+                {
+                    string vortex = Path.Combine(fixtures, "collection-" + name, "Vortex");
+                    Directory.CreateDirectory(Path.Combine(vortex, "skyrimse", "mods", "collection_7essxf_99_legacy"));
+                    Checks.VortexStateDirForTest = Path.Combine(vortex, "state.v2");
+                    int expected = name == "compressed" ? 2 : name == "legacy" ? 99 : 0;
+                    Yes("Vortex installed revision with a stale revision 99 folder: " + name,
+                        Checks.CollectionRevision(cfg) == expected && !Checks.CollectionStateLocked);
+                    if (name == "other-slug")
+                    {
+                        string manifest = Path.Combine(Checks.VortexStateDirForTest, "MANIFEST-000002");
+                        using (var held = new FileStream(manifest, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                            Yes("Held Vortex database with no matching revision keeps its locked status",
+                                Checks.CollectionRevision(cfg) == 0 && Checks.CollectionStateLocked);
+                    }
+                }
+            }
+            finally
+            {
+                Checks.VortexStateDirForTest = oldDir;
+            }
+        }
+
         static void TestKeepSkipsPerSessionCharactersList()
         {
             string root = Path.Combine(T, "case5-keep");
@@ -623,6 +656,7 @@ namespace Thornswood
                 TestStaleHardLinkRefreshAndSync(port);
                 TestLastPluginDiagnostics(port);
                 TestLockedVortexState();
+                TestVortexRevisionFallback();
                 TestKeepSkipsPerSessionCharactersList();
             }
             catch (Exception ex)
@@ -656,6 +690,8 @@ if (-not $OnWindows) {
 }
 
 try {
+    & python (Join-Path $Repo 'tests\fixtures\vortex-collection-state.py') (Join-Path $T 'revision-fixtures')
+    if ($LASTEXITCODE -ne 0) { throw 'Vortex collection fixture generation failed' }
     $old = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
     $out = Invoke-LauncherExe $dll $T 2>&1 | ForEach-Object { "$_" }
     $code = $LASTEXITCODE
