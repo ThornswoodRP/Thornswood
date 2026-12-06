@@ -228,6 +228,16 @@ def run(c):
     return asyncio.run(c)
 
 
+def read_json(path):
+    with open(path, encoding='utf-8') as f:
+        return json.load(f)
+
+
+def read_text(path):
+    with open(path, encoding='utf-8') as f:
+        return f.read()
+
+
 def fresh():
     del SAID[:], FILED[:], LOGS[:]
     M._STATE['marks'] = None
@@ -296,7 +306,7 @@ run(bot.on_raw_reaction_add(Payload(g, tester, post)))
 yes('O2 taken off and made again, it is written again', len(SAID) == 2)
 KNOWN['tasks']['7173']['sig'] = 'Rank bar\na rewritten task'
 M._STATE['marks'] = None
-saved = json.load(open(M.MARKS_STATE, encoding='utf-8'))
+saved = read_json(M.MARKS_STATE)
 yes('O3 test-marks.json keeps the mark against its test task', len(saved['seen']) == 1)
 fresh()
 STOP['say'] = True
@@ -320,7 +330,7 @@ fresh()
 post.starter.reactions = [Reaction(OK, [tester, member])]
 failing.starter.reactions = [Reaction(NO, [staff]), Reaction('\N{THUMBS UP SIGN}', [tester])]
 run(M.sweep_all_marks())
-st = json.load(open(M.MARKS_STATE, encoding='utf-8'))
+st = read_json(M.MARKS_STATE)
 yes('S1 the first sweep writes nothing and notes the marks that are up',
     not SAID and not FILED and len(st['seen']) == 2 and st.get('since'))
 M._STATE['marks'] = None
@@ -331,7 +341,7 @@ yes('S2 a later sweep writes a mark made while the bot was away, and says so',
 post.starter.reactions = []
 M._STATE['marks'] = None
 run(M.sweep_all_marks())
-st = json.load(open(M.MARKS_STATE, encoding='utf-8'))
+st = read_json(M.MARKS_STATE)
 yes('S3 a mark taken off meanwhile is forgotten', not any(k.startswith('%d:' % post.id) for k in st['seen']))
 post.starter.reactions = [Reaction(OK, [tester])]
 M._STATE['marks'] = None
@@ -344,8 +354,7 @@ run(M.sweep_all_marks())
 yes('S5 an archived post is not swept', len(SAID) == 2 and not FILED)
 
 # ------------------------------------------------------------------- W --
-src = dict((n, open(os.path.join(HERE, n), encoding='utf-8').read())
-           for n in ('bot.py', 'bot_ready.py'))
+src = dict((n, read_text(os.path.join(HERE, n))) for n in ('bot.py', 'bot_ready.py'))
 yes('W1 bot.py loads it', 'import bot_marks' in src['bot.py'])
 yes('W2 the client\'s one reaction event hands each reaction to it and the rules gate',
     M.mark_added in bot.REACTION_ADDS and M.mark_removed in bot.REACTION_REMOVES
