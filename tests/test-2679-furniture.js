@@ -16,6 +16,12 @@
 //     staying with the building when a claim lapses;
 //   - nothing is typed: /furniture is registered, dispatched and not in
 //     PLAYER_WORDS, and the plugin's keys, lines and panel send it;
+//   - a bedroll on the road (#8129): laid out of doors outside the towns
+//     (the TOWN_CELLS table), never in a town and never another piece; its
+//     owner's to move and pick up, staff's to pick up with a proved press
+//     written in the staff log, nobody else's; gone at a server's start and
+//     kept through a gamemode loaded again; the inventory line says Lay a
+//     bedroll down;
 //   - a wipe takes the register with the world (Wipe-Saves.ps1);
 //   - on a machine with the game, every base is the kind its row says and a
 //     container base neither respawns nor carries contents.
@@ -119,6 +125,10 @@ function world() {
   const W = {
     t: 1000000, logs: [], lines: {}, shows: {}, book: null, nextRef: 0xff000001,
     refs: {}, actors: {}, claims: {}, deeds: {}, masters: {}, keys: {}, online: [], refuse: '', throwPlace: false,
+    staff: {}, staffLog: [],
+    // Out of doors is Tamriel; its town is the square of ground at 0..4096 (#8129).
+    outdoors: { '3c:Skyrim.esm': true },
+    townAt: function (w, pos) { return w === '3c:Skyrim.esm' && pos[0] >= 0 && pos[0] < 4096 && pos[1] >= 0 && pos[1] < 4096; },
     doors: { 'b1:Skyrim.esm': 0x500, 'b2:Skyrim.esm': 0x501 }
   };
   const cat = JSON.parse(JSON.stringify(doc));
@@ -143,6 +153,16 @@ function world() {
       return held.by === W.actors[id].pid || !!(W.deeds[id] === bd) || !!(W.masters[id] === bd);
     },
     who: function (id) { return 'p' + id; },
+    nameOfPerson: function (id) { return 'n' + id; },
+    profileOf: function (id) { return W.actors[id] ? W.actors[id].pid : 0; },
+    isOutdoors: function (d) { return !!W.outdoors[d]; },
+    inTown: function (w, pos) { return W.townAt(w, pos); },
+    isStaff: function (id) { return !!W.staff[id]; },
+    staffMay: function (id, cmd) {
+      if (!W.staff[id]) { return 'That bedroll is somebody else\'s.'; }
+      return cmd && cmd.proven === true ? '' : 'Staff commands need the chat to have proved who you are.';
+    },
+    staffRecord: function (id, piece, name) { W.staffLog.push({ by: W.actors[id].pid, owner: piece.owner, name: name }); },
     online: function () { return W.online; },
     count: function (id, desc) { return (W.actors[id].pack[desc] || 0); },
     baseRefusal: function () { return W.refuse; },
@@ -388,6 +408,95 @@ const B1 = 'b1:Skyrim.esm';
       r3.stood === 0 && !!W.book.pieces[k0] && W.logs.some(function (l) { return /nothing to stand/.test(l); }));
 }
 
+// ------------------------------------------------ a bedroll on the road (#8129)
+{
+  const W = world();
+  const ROLL = '16005:Thornswood-Content.esp';
+  const T = '3c:Skyrim.esm';
+  actor(W, 0x30, 10, T, [50000, 50000, 0], 0, { [ROLL]: 2, [CHAIR]: 1 });   // lays it
+  actor(W, 0x31, 11, T, [50010, 50010, 0], 0, { [ROLL]: 1 });               // somebody else
+  actor(W, 0x32, 12, T, [50020, 50000, 0], 0, {});                          // staff
+  actor(W, 0x33, 13, T, [100, 100, 0], 0, { [ROLL]: 1 });                   // in the town
+  W.staff[0x32] = true;
+  const F = create(W.api);
+  const row = doc.pieces.filter(function (r) { return r.key === 'bedroll'; })[0];
+  yes('R0 the catalog lets the bedroll, and only the bedroll, be laid on the road', row && row.road === true &&
+      doc.pieces.every(function (r) { return r.key === 'bedroll' || !r.road; }));
+
+  yes('R1 out of doors outside the towns, carrying one, the inventory line says Lay a bedroll down',
+      F.lineFor(0x30).a === 'Lay a bedroll down' && F.lineFor(0x30).may === true);
+  yes('R1 in a town it says nothing, and nothing is laid there', F.lineFor(0x33).a === '' &&
+      /This is a town/.test(F.command(0x33, ['place', 'bedroll'])) && W.actors[0x33].pack[ROLL] === 1 &&
+      !Object.keys(F.pieces()).length);
+  yes('R2 any other piece is not laid out of doors', /inside a building/.test(F.command(0x30, ['place', 'chair'])) &&
+      W.actors[0x30].pack[CHAIR] === 1);
+  F.command(0x30, ['open']);
+  yes('R2 out of doors the panel lists only what may be laid there', W.shows[0x30].rows.length === 1 &&
+      W.shows[0x30].rows[0].key === 'bedroll' && W.shows[0x30].rows[0].carried === 2 && !W.shows[0x30].why);
+  W.outdoors[T] = false;
+  yes('R2 a room nobody holds takes no bedroll either', /outdoors, outside the towns/.test(F.command(0x30, ['place', 'bedroll'])));
+  W.outdoors[T] = true;
+
+  const said = F.command(0x30, ['place', 'bedroll']);
+  const k = Object.keys(F.pieces())[0];
+  const p = k ? F.pieces()[k] : null;
+  yes('R3 a bedroll is laid in front of its owner, who is told it stays theirs and goes at the restart (' + said + ')',
+      /stays yours until you pick it up/.test(said) && /restart/.test(said) && !!p && p.road === T && p.owner === 10 &&
+      W.actors[0x30].pack[ROLL] === 1 && W.refs[p.ref] && W.refs[p.ref].cell === T &&
+      Math.abs(W.refs[p.ref].pos[1] - (50000 + doc.limits.reach)) < 0.01 && W.refs[p.ref].angle === 180);
+  yes('R3 the register keeps its owner and its worldspace, and no building', W.book.pieces[k].owner === 10 &&
+      W.book.pieces[k].road === T && !('building' in W.book.pieces[k]));
+  yes('R3 laying it is logged', W.logs.some(function (l) { return /p48 laid a Bedroll down on the road/.test(l); }));
+  yes('R4 its owner and staff have it on their line, nobody else', F.lineFor(0x30).p.indexOf(k) >= 0 &&
+      F.lineFor(0x32).p.indexOf(k) >= 0 && F.lineFor(0x31).p.length === 0);
+
+  yes('R5 somebody else may not pick it up or move it', /somebody else's/.test(F.command(0x31, ['pick', k])) &&
+      /somebody else's/.test(F.command(0x31, ['move', k])) && !!F.pieces()[k] && W.actors[0x31].pack[ROLL] === 1);
+  yes('R5 staff may not move it', /Only its owner moves/.test(F.command(0x32, ['move', k])));
+
+  yes('R6 its owner takes it up to move it', F.command(0x30, ['move', k]) === '' && F.lineFor(0x30).c === k);
+  W.actors[0x30].pos = [200, 200, 0];
+  yes('R6 and it is not set down in a town', /stays where it was\. This is a town/.test(F.command(0x30, ['down'])) &&
+      Math.abs(W.refs[p.ref].pos[1] - (50000 + doc.limits.reach)) < 0.01);
+  W.actors[0x30].pos = [60000, 60000, 0];
+  F.command(0x30, ['move', k]);
+  W.actors[0x30].pos = [50000, 50000, 0];
+  F.command(0x30, ['move', k]);
+  W.actors[0x30].pos = [60000, 60000, 0];
+  yes('R6 out of the towns it is set down where they stand now', F.command(0x30, ['down']) === '' &&
+      Math.abs(W.refs[p.ref].pos[0] - 60000) < 0.01 && W.book.pieces[k].pos[0] === 60000);
+
+  W.actors[0x32].pos = W.refs[p.ref].pos.slice();
+  yes('R7 a staff pick up the chat did not prove is refused', /proved/.test(F.command(0x32, ['pick', k])) &&
+      !!F.pieces()[k] && !W.staffLog.length);
+  yes('R7 a proved staff press picks it up into their pack and is in the staff log',
+      F.command(0x32, ['pick', k], { proven: true }) === '' && !F.pieces()[k] && !W.refs[p.ref] &&
+      W.actors[0x32].pack[ROLL] === 1 && W.staffLog.length === 1 && W.staffLog[0].owner === 10 && W.staffLog[0].by === 12);
+
+  W.actors[0x30].pos = [50000, 50000, 0];
+  F.command(0x30, ['place', 'bedroll']);
+  const k2 = Object.keys(F.pieces())[0];
+  W.actors[0x30].pos = W.refs[F.pieces()[k2].ref].pos.slice();
+  yes('R8 its owner picks it up into their pack', F.command(0x30, ['pick', k2]) === '' && !F.pieces()[k2] &&
+      W.actors[0x30].pack[ROLL] === 1);
+
+  W.actors[0x30].pos = [50000, 50000, 0];
+  F.command(0x30, ['place', 'bedroll']);
+  const k3 = Object.keys(F.pieces())[0];
+  const ref3 = F.pieces()[k3].ref;
+  const kept = create(W.api).standAll(false);
+  yes('R9 a gamemode loaded again into the running server leaves it', kept.gone === 0 && !!W.book.pieces[k3] && !!W.refs[ref3]);
+  const gone = create(W.api).standAll(true);
+  yes('R9 a server that starts takes it out of the world and off the register, item and all',
+      gone.gone === 1 && !W.book.pieces[k3] && !W.refs[ref3] && !W.actors[0x30].pack[ROLL]);
+  yes('R9 the restart is told apart from a reload by a mark on globalThis',
+      block.indexOf('var restart = !g.__thornswoodFurnitureStartedAt;') >= 0 &&
+      block.indexOf('g.__thornswoodFurniture.standAll(restart);') >= 0);
+  yes('R10 the server reads the towns from the TOWN_CELLS table', block.indexOf("var TOWN_CELLS = table('TOWN_CELLS');") >= 0);
+  yes('R10 the dispatcher hands the line to the block, for the staff proof',
+      gm.indexOf('var arranged = arrange.command(actorId, parts.slice(1), cmd);') >= 0);
+}
+
 // --------------------------------------------------- the wiring on the server
 {
   const list = gm.indexOf("               '/furniture',");
@@ -413,7 +522,10 @@ const B1 = 'b1:Skyrim.esm';
   yes('the panel is one of the overlays', /const OVERLAYS = \[[^\]]*'thornswood-furniture\.js'/.test(front));
   yes('the keys reach furniturePress and arrangePress before the mold key\'s other uses',
       /furniturePress\(e\.code\)\) \{ return; \}\s*\n\s*if \(e\.code === LOCK_KEY && arrangePress\(\)\) \{ return; \}\s*\n\s*if \(e\.code === MOLD_KEY && moldPress\(\)\)/.test(front));
-  yes('the inventory line is Arrange furniture on the lock key', front.indexOf("lockRow(LOCK_NAME, 'Arrange furniture'") >= 0);
+  yes('the inventory line is the server\'s words on the lock key, Arrange furniture by default',
+      front.indexOf("lockRow(LOCK_NAME, (v && v.a) || 'Arrange furniture')") >= 0);
+  yes('the inventory line shows only when the server gives it words (#8129)',
+      front.indexOf('drawArrangeLine(!!(v && v.a));') >= 0 && front.indexOf("if (!v || !v.a) { drawArrangeLine(false); return false; }") >= 0);
   yes('a piece offers Move and Pick up', front.indexOf("lockRow(MOLD_NAME, 'Move it'), lockRow(LOCK_NAME, 'Pick it up')") >= 0);
   yes('a piece in hand offers Set it down here and Turn it', front.indexOf("lockRow(MOLD_NAME, 'Set it down here'), lockRow(LOCK_NAME, 'Turn it')") >= 0);
   yes('the plugin asks for the line on a new cell and on the inventory', front.indexOf("tellServer('/furniture look')") >= 0);
