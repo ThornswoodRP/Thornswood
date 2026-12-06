@@ -330,7 +330,12 @@ fix gets a fresh test task.
   Plain words for testers: no issue numbers, links, commit ids, file
   names, commands they cannot type, or "dev". Commands anyone can type,
   such as `/stuck` or `/needs`, are fine. Nothing else goes in the comment; what
-  shipped and where is said in a separate comment.
+  shipped and where is said in a separate comment. The bot and the pull
+  request's check refuse a Main test task with no What should happen line,
+  a Release note line, a Whose work line or a review or draft note (#8127).
+  The merge copies only the test task's own lines from the pull request: a
+  Release note or Whose work line ends it, and after a blank line it goes on
+  only with a step, What should happen, What it checks, Server or Build.
 - **#dev-test-tasks, Dev test tasks.** A check only a dev can do: it needs
   staff or dev commands, the dev server, logs, the box, or a setup testers
   cannot make (a planted record or a hand-edited file counts; owning two
