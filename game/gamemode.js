@@ -66079,21 +66079,19 @@ module.exports = {
   */
   function journalScript() {
     return [
+      // No catch: a failure here is the client's to log, never dropped.
       '(function(){',
-      '  try {',
-      '    var v = ctx.value;',
-      '    if (!v || typeof v !== "object") { return; }',
-      '    var st = ctx.state;',
-      '    if (!st) { return; }',
-      '    if (st.thornswoodJournalsAt === v.at) { return; }',
+      '  var v = ctx.value;',
+      '  if (!v || typeof v !== "object") { return; }',
+      '  var st = ctx.state;',
+      '  if (st) {',
+      '    if ("thornswoodJournalsAt" in st && st.thornswoodJournalsAt === v.at) { return; }',
       '    st.thornswoodJournalsAt = v.at;',
-      '    var body = JSON.stringify(v);',
-      '    var src = "(function(){try{" +',
-      '      "var d=" + body + ";window.thornswoodJournalView=d;" +',
-      '      "if(window.thornswoodJournal&&window.thornswoodJournal.setJournals){window.thornswoodJournal.setJournals(d);}" +',
-      '      "}catch(e){}})();";',
-      '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { }',
-      '  } catch (e) { }',
+      '  }',
+      '  var body = JSON.stringify(v);',
+      '  ctx.sp.browser.executeJavaScript("window.thornswoodJournalView=" + body + ";" +',
+      '    "if(window.thornswoodJournal&&window.thornswoodJournal.setJournals){" +',
+      '    "window.thornswoodJournal.setJournals(window.thornswoodJournalView);}");',
       '})();'
     ].join('\n');
   }
@@ -66126,7 +66124,10 @@ module.exports = {
       mp.set(actorId, JOURNAL_PROPERTY, j);
       journalsWas[actorId] = mark;
       journalsAt[actorId] = j.at;
-    } catch (e) { }
+    } catch (e) {
+      // Not written, so journalsWas keeps the old mark and the next pass
+      // writes it: the mark moving is what sends the journals, not this try.
+    }
   }
 
   // ------------------------------------------------------------ the tick --
@@ -66201,7 +66202,7 @@ module.exports = {
       isVisibleByOwner: true, isVisibleByNeighbors: false,
       updateOwner: journalScript(), updateNeighbor: ''
     });
-  } catch (e) { }
+  } catch (e) { /* already made by a previous load */ }
 
   /*
     Every name a stranger's game is told is Stranger, from before anybody
