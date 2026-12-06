@@ -51,6 +51,16 @@ WHAT IT PUTS IN THE PLUGIN
      already disabled with no enable parent (they never show), and the
      authored corpses while the policy file says they stay (decision on #2468).
 
+  1b. Every kept placed actor that takes its traits from a leveled list
+     places the one creature the catalogue picked for it (#7482, Patrick's B
+     on q-7482-leveled-spots, 6 Dec 2026). The catalogue judged the list's
+     first entry, the server picked any entry at random and saved it, and
+     each person's game picked by its own level, so one spot could be three
+     creatures and a marsh could show a chaurus. The override is the winning
+     record exactly, every form id moved, with only its base changed to the
+     picked creature (Build-NpcPopulation.py, pick_draw), so no list is read
+     for it anywhere.
+
   2. Every vanilla quest (Skyrim.esm, Update.esm, Dawnguard.esm,
      HearthFires.esm, Dragonborn.esm), except the ones the policy file keeps
      (Patrick's decisions on #2468), is overridden so it can never start in anybody's
@@ -881,6 +891,20 @@ FIELDS = {
         'strings': set(),
         'drop': set(),
     },
+    # A placed actor kept as it stands, drawing the creature the catalogue
+    # picked (#7482): every field the kept leveled spots carry, measured on
+    # One on 6 Dec 2026 over the 3,229 of them (NAME, DATA, XLCM, XLKR, XLCN,
+    # XESP, XAPD, XAPR, VMAD, XLRT, EDID, XEZN, XSCL, XLRL). A linked
+    # reference is its keyword then the reference, an activate parent the
+    # reference then a delay, an enable parent the reference then its flags.
+    b'ACHR': {
+        'fid': {b'NAME', b'XEZN', b'XLCN', b'XLRL'},
+        'array': {b'XLRT'},
+        'structs': {b'XLKR': (8, (0, 4)), b'XAPR': (8, (0,)), b'XESP': (8, (0,))},
+        'plain': {b'EDID', b'DATA', b'XLCM', b'XAPD', b'XSCL'},
+        'strings': set(),
+        'drop': set(),
+    },
     # A location's lists of the references, actors and cells in it. Each
     # 'structs' entry is a run of fixed size structures with form ids at the
     # given offsets (and grid numbers, which stay, in the rest); each 'head'
@@ -1055,6 +1079,21 @@ def copy_record(src, entry, rn, strings, what, pairs=None):
                              'Nothing was written.' % (what, t.decode()))
         out.append((t, b))
     return out
+
+
+def picked_spot(src, e, base, rn, strings, what):
+    """A leveled spot's override (#7482): the winning placed actor e exactly,
+    every form id in this plugin's numbering, with base (an (owner, object
+    id) pair, the creature the catalogue picked) as its NAME in NAME's own
+    place. The head it placed is never named, so it makes no master."""
+    raw = subrecords(src.data(e))
+    tags = [t for t, _ in raw]
+    if tags.count(b'NAME') != 1 or b'DATA' not in tags:
+        raise SystemExit('STOP. %s does not have one base and its position. Nothing was written.' % what)
+    at = tags.index(b'NAME')
+    pairs = copy_record(src, e, rn, strings, what, raw[:at] + raw[at + 1:])
+    pairs.insert(at, (b'NAME', struct.pack('<I', rn.gid(base))))
+    return pairs
 
 
 # ----------------------------------------------------------- the build
@@ -2296,8 +2335,41 @@ def build(data_dir, tables_dir=None):
         actors.remove(e)
         refs['disabled'].remove(actor_ref[(e.pi, e.fid)])
         refs['heldByServer'].append(actor_ref[(e.pi, e.fid)])
+    # 1b. The leveled spots (#7482). A kept placed actor whose base takes its
+    # traits from a leveled list was made three ways: the catalogue judged
+    # the list's first entry, the server picked any entry at random and
+    # saved it, and each person's game picked by its own level. The
+    # catalogue now picks one creature for each spot among the ones that
+    # belong where it stands (Build-NpcPopulation.py, pick_draw; Patrick's B
+    # on q-7482-leveled-spots, 6 Dec 2026), and here the spot is the winning
+    # record exactly as it stands, every form id moved, with only its base
+    # (NAME) the picked creature. Then the server and every game make the
+    # creature the catalogue judged, and no list is read for it anywhere.
+    picks, pick_rows = [], []
+    for row in catalogue['npcs']:
+        if not row['keep'] or not row.get('listBase') or row['base'] == row['listBase']:
+            continue
+        e = win.get((b'ACHR', ref_key(row['ref'])))
+        if e is None:
+            raise SystemExit('STOP. the catalogue picks a creature for %s and no plugin places it. '
+                             'Nothing was written.' % row['ref'])
+        src = plugins[e.pi]
+        placed_base = src.gid(struct.unpack('<I', dict(subrecords(src.data(e)))[b'NAME'])[0])
+        if placed_base != ref_key(row['listBase']):
+            raise SystemExit('STOP. the catalogue picked for %s as placing %s, and %s places %s. Rebuild the '
+                             'catalogue first (scripts/dev/Build-NpcPopulation.py). Nothing was written.'
+                             % (row['ref'], row['listBase'], src.name, desc_of(placed_base, canon)))
+        if src.name.lower() in blocked or in_blocked_place(e):
+            raise SystemExit('STOP. %s stands where a plugin the policy never copies from (notCopiedFrom) '
+                             'wins, so its pick cannot be written here. Decide it on #7482. Nothing was '
+                             'written.' % row['ref'])
+        picks.append((e, ref_key(row['base'])))
+        pick_rows.append({'ref': row['ref'], 'list': row['listBase'], 'draws': row['base']})
     for e in actors + gates + riftweald_entries + cistern_entries + claimable_entries + authored_entries:
         stand(e)
+    # And the cells only the leveled spots need (#7482).
+    had = set(cells)
+    pick_cells = {stand(e) for e, _ in picks} - had
     # The cells only the floor items need: what this adds to the records the
     # plugin copies from other authors (#2791), counted by who wins each.
     had = set(cells)
@@ -2323,6 +2395,7 @@ def build(data_dir, tables_dir=None):
         cells[g] = e
     cells[HALL] = hall_cell
     floor_cells -= set(hold_cells)
+    pick_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
     seam_cells -= set(hold_cells)
     new_seam_cells -= set(hold_cells)
@@ -2468,6 +2541,13 @@ def build(data_dir, tables_dir=None):
             fid = rn.one(src, e.fid, what)
             flags = (e.flags & ~(COMPRESSED | DELETED)) | DISABLED
             out['achr'].append((fid, flags, pack_subrecords(keep), e))
+        # A leveled spot (#7482): the winning record as it stands, with the
+        # picked creature as its base.
+        for e, base in picks:
+            src = plugins[e.pi]
+            what = '%s ACHR 0x%08X' % (src.name, e.fid)
+            out['achr'].append((rn.one(src, e.fid, what), e.flags & ~COMPRESSED,
+                                pack_subrecords(picked_spot(src, e, base, rn, strings, what)), e))
         # A floor item the same way: its base and its place, nothing else.
         # A hold-only plant or ore outside its hold too (#3150).
         for g, e, kind in floor + hold_off:
@@ -2645,6 +2725,10 @@ def build(data_dir, tables_dir=None):
                    'recipesFueledInGame': len(fueled_in_game),
                    **{name: len(rows) for name, rows in authored_summary.items()}},
         'refs': {k: sorted(v, key=ref_key) for k, v in refs.items()},
+        # The leveled spots (#7482): each placement, the list's head it
+        # placed, and the creature the catalogue picked, which it places here.
+        'leveledSpots': {'picked': sorted(pick_rows, key=lambda r: ref_key(r['ref'])),
+                         'cellsAdded': len(pick_cells)},
         'gatesUnlocked': [desc_of(g, canon) for g in GATES],
         'riftwealdUnlocked': list(riftweald.policy_refs(policy)),
         'cisternPassage': cistern_passage.receipt(policy),
@@ -3378,6 +3462,23 @@ def verify(data_dir, plugin_bytes, manifest):
                 not ref.ctx[1] or last.gid(ref.ctx[1]) != HALL or ref.ctx[2] != 9 or
                 last.data(ref) != hall_door_ref(row, base.fid)):
             fails.append('missing or wrong unlinked Creation Hall placement for %s' % row['town'])
+    # The leveled spots (#7482): every kept spot the catalogue picked a
+    # creature for places that creature, in this plugin, and the manifest
+    # lists exactly those.
+    picked = {r['ref']: r for r in (manifest.get('leveledSpots') or {}).get('picked', [])}
+    wanted = {r['ref']: r for r in catalogue['npcs']
+              if r['keep'] and r.get('listBase') and r['base'] != r['listBase']}
+    if set(picked) != set(wanted) or any(picked[k]['draws'] != wanted[k]['base'] or
+                                         picked[k]['list'] != wanted[k]['listBase'] for k in wanted):
+        fails.append('the leveled spots in the manifest are not the ones the catalogue picked')
+    for k, row in sorted(wanted.items()):
+        e = win.get((b'ACHR', ref_key(k)))
+        if e is None or e.pi != last.index:
+            fails.append('leveled spot %s is not placed by the plugin' % k)
+            continue
+        named = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
+        if named != ref_key(row['base']):
+            fails.append('leveled spot %s places %s, not the picked %s' % (k, desc_of(named, canon), row['base']))
     source_catalogue = json.load(open(RECIPES, encoding='utf-8'))['recipes']
     cut_sources = {ref_key(key) for key, row in source_catalogue.items() if row.get('book') == 'cut'}
     expected_seasoned = seasoned_recipe_entries(json.load(open(FOOD_GROUPS, encoding='utf-8')), source_plugins, source_win, cut_sources)
@@ -3679,6 +3780,8 @@ def main():
     c = manifest['counts']
     print('Built %s: %s bytes, %d masters' % (PLUGIN, format(len(plugin), ','), len(manifest['masters'])))
     print('  %d cut actors off, in %d cells and %d worldspaces' % (c['actorsOff'], c['cells'], c['worlds']))
+    print('  %d leveled spots each place the one creature the catalogue picked (#7482); %d cells copied only '
+          'for them' % (len(manifest['leveledSpots']['picked']), manifest['leveledSpots']['cellsAdded']))
     print('  left as they are: %d deleted by a plugin, %d already off, %d authored corpses kept'
           % (len(manifest['refs']['deleted']), len(manifest['refs']['alreadyOff']),
              len(manifest['refs']['corpseKept'])))
