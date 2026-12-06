@@ -171,7 +171,8 @@ const line = svc.lineup();
 assert.equal(line.supply, undefined);
 assert.equal(typeof svc.supply, 'undefined');
 assert.equal(JSON.stringify(line.scarce.map(function (row) { return row.name; })), JSON.stringify(doc.scarce.map(function (row) { return row[0]; })));
-assert.equal(JSON.stringify(line.scene.map(function (row) { return row.name; })), JSON.stringify(doc.scene.map(function (row) { return row[0]; })));
+const documentedScenes = line.scene.filter(function (row) { return row.kind === 'retrieval' || row.kind === 'kill'; });
+assert.equal(JSON.stringify(documentedScenes.map(function (row) { return row.name; })), JSON.stringify(doc.scene.map(function (row) { return row[0]; })));
 doc.scarce.forEach(function (cellsRow, index) {
   const row = line.scarce[index];
   assert.equal(row.who, cellsRow[1], row.name);
@@ -180,7 +181,7 @@ doc.scarce.forEach(function (cellsRow, index) {
   assert.equal(row.hours, hoursOf(cellsRow[4]), row.name);
 });
 doc.scene.forEach(function (cellsRow, index) {
-  const row = line.scene[index];
+  const row = documentedScenes[index];
   assert.equal(row.check, cellsRow[1], row.name);
   assert.equal(row.gold, Number(cellsRow[2]), row.name);
   assert.equal(row.hours, hoursOf(cellsRow[3]), row.name);
@@ -299,7 +300,7 @@ assert.ok(gm.indexOf('noteKill(killerId, actorId)') >= 0, 'a death can count for
 assert.equal(box.touches(), 0);
 
 // The production quest rank adapter must not invoke the character reader
-// that migrates on a missing or failed read. Compile those actual functions;
+// that writes a fresh character on a missing or failed read. Compile those actual functions;
 // only their native storage and presentation dependencies are controlled.
 const characterBlock = gm.slice(gm.indexOf('// ==== thornswood character ===='), gm.indexOf('// ==== end thornswood character ===='));
 assert.ok(characterBlock.length > 0, 'production character block envelope');
@@ -343,7 +344,7 @@ for (const sample of ['throw', undefined, null, [], {}, {v: 2, ranks: {miner: 'm
   rankContext.globalThis = rankContext;
   vm.createContext(rankContext);
   vm.runInContext(productionFunction('readState', 'actorId') + '\n' +
-    productionFunction('migrate', 'actorId, preview') + '\n' + productionFunction('stateOf', 'actorId'), rankContext);
+    productionFunction('fresh', 'actorId, preview') + '\n' + productionFunction('stateOf', 'actorId'), rankContext);
   rankContext.__thornswoodCharacter = {
     PROPERTY: 'thornswoodCharacter',
     rankOf: vm.runInContext('(' + characterRank[1] + ')', rankContext)
@@ -353,7 +354,7 @@ for (const sample of ['throw', undefined, null, [], {}, {v: 2, ranks: {miner: 'm
   const readRank = vm.runInContext('(' + rankAdapter + ')', rankContext);
   const gate = vm.runInContext('({classKey:"miner",rank:"novice"})', rankContext);
   const qualified = rules.allows(gate, readRank(91));
-  assert.equal(writes.length, 0, 'quest eligibility never migrates or writes progression on a read');
+  assert.equal(writes.length, 0, 'quest eligibility never writes progression on a read');
   const expected = !!(sample && sample.v === 1 && sample.cls==='miner' && sample.ranks && ['master', 'novice'].includes(sample.ranks.miner));
   assert.equal(qualified, expected, 'only canonical saved rank entries and chosen class qualify');
 }

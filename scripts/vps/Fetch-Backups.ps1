@@ -104,6 +104,8 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here 'Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here 'Send-Script.ps1')
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c; Log $m }
 function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray; Log "-- $m" }
@@ -194,8 +196,8 @@ function Send-OffBoxMark {
   if (-not $newest.Count) { Say '  the box was not told of a copy: there is none here' 'Yellow'; return }
   $name = $newest[0].Name
   $file = $WatchRoot.Replace('/', '\') + '\offbox.txt'
-  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("Set-Content -LiteralPath '$file' -Value '$name' -Encoding ASCII; 'MARKED'"))
-  $said = @(Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $enc" } 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+  $farLine = Get-ThornswoodFarCommand -Script "Set-Content -LiteralPath '$file' -Value '$name' -Encoding ASCII; 'MARKED'"
+  $said = @(Invoke-ThornswoodNative { & ssh @ssh $target $farLine } 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
   if ($said -contains 'MARKED') { Say ("  told the box the newest copy here is {0}" -f $name) 'Green'; return }
   $first = $(if ($said.Count) { $said[0] } else { 'it said nothing' })
   Say ("  NOT TOLD  the box did not take {0} into {1}: {2}" -f $name, $file, $first) 'Red'
@@ -251,7 +253,7 @@ if ($Schedule) {
   Head 'Putting the fetch on a schedule on this machine'
   $home2 = Join-Path $env:LOCALAPPDATA 'Thornswood\Backups-Fetch'
   [void](New-Item -ItemType Directory -Path $home2 -Force)
-  foreach ($n in 'Fetch-Backups.ps1', 'Restore-Backup.ps1', 'Vps.ps1', 'vps.json') {
+  foreach ($n in 'Fetch-Backups.ps1', 'Restore-Backup.ps1', 'Vps.ps1', 'Send-Script.ps1', 'vps.json') {
     $from = Join-Path $Here $n
     if (-not (Test-Path -LiteralPath $from)) { Die "$n is not beside this script, so the task would not run." }
     Copy-Item -LiteralPath $from -Destination (Join-Path $home2 $n) -Force
@@ -290,12 +292,12 @@ foreach ($t in 'ssh', 'scp') {
 }
 if (-not (Test-Path -LiteralPath $To)) { [void](New-Item -ItemType Directory -Path $To -Force) }
 
-$e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(@"
+$farLine = Get-ThornswoodFarCommand -Script (@"
 Get-ChildItem '$($Remote.Replace('/','\'))' -File -EA SilentlyContinue |
   Where-Object { `$_.Name -match '^thornswood-\d{8}-\d{6}\.zip(\.enc)?`$' } |
   ForEach-Object { `$_.Name + '|' + `$_.Length }
-"@))
-$listing = Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $e" } 2>&1
+"@)
+$listing = Invoke-ThornswoodNative { & ssh @ssh $target $farLine } 2>&1
 
 Head 'On the VPS'
 $onBox = @()

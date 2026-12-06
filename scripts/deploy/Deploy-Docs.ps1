@@ -631,7 +631,10 @@ elseif (-not `$fwHas) {
 `$already = `$false
 if (-not `$runAs) {
   `$runAs = 'LOCAL SERVICE'
-  `$was = (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).Principal
+  # By its key, not Get-ScheduledTask, which misses a task that is there
+  # while another task is removed (Get-ThornswoodTask, #7849).
+  try { `$was = (Get-ThornswoodTask '$Task').Principal }
+  catch { 'COULD NOT READ THE TASK ${Task}: ' + `$_.Exception.Message + '. Nothing was stopped or changed.'; return }
   if (`$was) {
     try { `$sid = (New-Object Security.Principal.NTAccount([string]`$was.UserId)).Translate([Security.Principal.SecurityIdentifier]).Value }
     catch { 'the task runs as ' + `$was.UserId + ', which does not translate to an account here (' + `$_.Exception.Message + ')' }
@@ -693,7 +696,10 @@ if (-not `$node) { 'NODE NOT FOUND ON THIS MACHINE'; return }
 `$s = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries ``
       -DontStopIfGoingOnBatteries -RestartCount 10 -RestartInterval (New-TimeSpan -Minutes 1) ``
       -ExecutionTimeLimit ([TimeSpan]::Zero) -StartWhenAvailable -Priority 4
-`$have = Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue
+# A task that is there and read as missing would be registered again over
+# itself, so a read that fails stops here (#7849).
+try { `$have = Get-ThornswoodTask '$Task' }
+catch { 'COULD NOT READ THE TASK ${Task}: ' + `$_.Exception.Message + '. Nothing was stopped or changed.'; return }
 # Through the launcher when the site is on its own SID (#4077, the account
 # block above). OWNER NEW tells the deploy the running site still makes its
 # files as LOCAL SERVICE, so it is restarted even when no file changed.
@@ -856,7 +862,9 @@ if (`$own) {
 
 # Read back rather than assumed. Set-ScheduledTask is quiet about settings
 # it did not apply.
-`$chk = (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).Settings
+`$back = `$null
+try { `$back = Get-ThornswoodTask '$Task' } catch { 'COULD NOT READ THE TASK BACK: ' + `$_.Exception.Message }
+`$chk = `$back.Settings
 if (`$chk) {
   'task settings: restart count ' + `$chk.RestartCount +
   ', execution time limit ' + (`$(if (`$chk.ExecutionTimeLimit -eq 'PT0S') { 'none' } else { `$chk.ExecutionTimeLimit })) +
@@ -864,7 +872,7 @@ if (`$chk) {
 }
 # And the account, compared by SID, because the task says SYSTEM or LOCAL
 # SERVICE where -RunAs may have said it with NT AUTHORITY in front.
-`$who = (Get-ScheduledTask -TaskName '$Task' -EA SilentlyContinue).Principal
+`$who = `$back.Principal
 if (`$who) {
   `$got = ''
   `$gotWhy = ''
@@ -1002,7 +1010,7 @@ function Why {
     Stop-Process -Id $h.Id -Force -EA SilentlyContinue
   }
   Get-Content $o, $e -EA SilentlyContinue | Select-Object -First 25
-  (Get-ScheduledTask -TaskName $Task -EA SilentlyContinue | Get-ScheduledTaskInfo).LastTaskResult |
+  (Get-ScheduledTaskInfo -TaskName $Task -EA SilentlyContinue).LastTaskResult |
     ForEach-Object { 'task last result: ' + $_ }
 }
 

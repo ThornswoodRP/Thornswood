@@ -55,6 +55,7 @@ c.cr = false; c.drawCreationNav();
 assert.equal(c.elBack.style.display, 'none'); assert.equal(c.elNext.style.display, 'none');
 c.creationStep(1); assert.equal(c.section, 'spells', 'navigation is creation-only');
 assert.match(src, /home:\s*\{\s*title:\s*'Starting Location'/);
+assert.match(src, /home:\s*\{\s*title:\s*'Starting Location',\s*lead: 'Your story begins in 4E 205[^']*Civil War and the Dragon Crisis have recently ended\./);
 assert.match(src, /data-act="back"[\s\S]*data-act="next"[\s\S]*data-act="close"/, 'navigation sits beside Close Skyrim');
 assert.match(src, /<button[^>]*data-act="next"/, 'Next uses native disabled button semantics');
 assert.match(src, /elBack\.onclick = function \(\) \{ creationStep\(-1\); \};/);

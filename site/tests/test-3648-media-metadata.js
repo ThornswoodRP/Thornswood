@@ -74,7 +74,6 @@ function ticket(id) {
 const T = (id) => 'ticket=' + encodeURIComponent(ticket(id));
 const TYPE = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.gif': 'image/gif', '.mp4': 'video/mp4', '.webm': 'video/webm' };
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let PORT = 0;
 function ask(method, where, headers, body) {
   return new Promise((done) => {
@@ -148,7 +147,8 @@ function leaks(b) {
     srv.stdout.on('data', look);
   });
   try {
-    for (let i = 0; i < 100 && !siteFiles.saidPort(out) && srv.exitCode === null; i++) await wait(50);
+    // Until it says its port or stops, with no clock of its own (#5882).
+    try { await siteFiles.listening(srv); } catch (e) { /* it stopped first, and out says why */ }
     if (!siteFiles.saidPort(out)) throw new Error('the scratch site never came up:\n' + out);
     PORT = siteFiles.saidPort(out);
 

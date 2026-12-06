@@ -16,8 +16,9 @@
 // the rescues written for exactly that person were the ones they could never
 // reach. A playtester described the same evening from the other side.
 //
-// chargentest.js beside this covers the new-or-returning decision and has 17
-// checks, none of which go near this, which is why it passed throughout.
+// The chargen harness of that time checked the new-or-returning decision
+// (gone since the wipe, #7487) and never went near this, which is why it
+// passed throughout.
 //
 // This lifts the appearance stage out of the shipped file and drives it with a
 // clock. Nothing is stubbed that decides anything: the stage is the real text.

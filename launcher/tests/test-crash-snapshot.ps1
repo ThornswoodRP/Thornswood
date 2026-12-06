@@ -91,7 +91,7 @@ __OWNGAME__
         static string Flat(string s) { return s == null ? "(none)" : s.Replace("\r", " ").Replace("\n", " "); }
 
         // apply   <game> <mygames> <on 0|1> <folder or ->
-        // after   <game> <mygames> <on 0|1> <folder or -> <since, local ticks>
+        // after   <game> <mygames> <on 0|1> <folder or -> <since, UTC ticks>
         // tidy    <game> <mygames> <on 0|1> <folder or -> [looked at, csv or -]   (what Keep does)
         // remember <game> <mygames> <on 0|1> <folder or -> <crash log> <session>
         public static int Main(string[] a)
@@ -112,7 +112,7 @@ __OWNGAME__
             }
             if (a[0] == "after")
             {
-                DateTime since = new DateTime(long.Parse(a[5]), DateTimeKind.Local);
+                DateTime since = new DateTime(long.Parse(a[5]), DateTimeKind.Utc);
                 string snapshot;
                 Console.WriteLine("SAID=" + Flat(CrashDump.AfterSession(since, CrashDump.Wanted(cfg), CrashDump.KeptIn(cfg), out snapshot)));
                 Console.WriteLine("SNAP=" + (snapshot ?? "(none)"));
@@ -309,7 +309,7 @@ try {
     # ------------------------------------------- 5. as the game closes
     $s = NewInstall 'session'
     $chosen = Join-Path $tmp 'chosen-session'
-    $since = (Get-Date).AddMinutes(-30)
+    $since = [DateTime]::UtcNow.AddMinutes(-30)
     [IO.File]::WriteAllText((Join-Path $s.Skse 'crash-2026-09-28-09-00-00.log'), 'yesterday')
     (Get-Item -LiteralPath (Join-Path $s.Skse 'crash-2026-09-28-09-00-00.log')).LastWriteTime = (Get-Date).AddMinutes(-1500)
     $r = After $s $true $chosen $since

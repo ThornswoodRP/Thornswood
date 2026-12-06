@@ -14,6 +14,8 @@
   not linked and says when it ran out, and one still good is linked.
   Voice.Refusal is held to the site's whys by reading Voice.cs. Compiles the real Discord.cs with the stand-ins
   test-discord-forget.ps1 uses, with the .NET SDK the launcher builds with.
+  A local response stand-in holds a successful check-in reply until the
+  saved link expires or changes, then verifies its account files.
   Writes only under its own temp folder.
 #>
 [CmdletBinding()]
@@ -51,6 +53,8 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 $cs = @(
 'using System;',
 'using System.IO;',
+'using System.Net;',
+'using System.Net.Http;',
 '',
 'namespace Thornswood',
 '{',
@@ -75,6 +79,19 @@ $cs = @(
 '    static class AutoJoin { public static int GetProfileId() { return 0; } }',
 '    static class Updater { public static string Version = ""; }',
 '    static class Files { public static string SkseLogDir = ""; }',
+'    static class Http',
+'    {',
+'        public static int DefaultReadMs = 1000;',
+'        public static Action CheckIn;',
+'        public static HttpResponseMessage Send(HttpRequestMessage request, int waitMs)',
+'        {',
+'            if (request.RequestUri.AbsolutePath != "/api/play/join") throw new InvalidOperationException("Unexpected request.");',
+'            CheckIn();',
+'            return new HttpResponseMessage(HttpStatusCode.OK)',
+'            { Content = new StringContent("{\"ok\":true,\"name\":\"Updated name\",\"dev\":true,\"avatar\":\"abcd\"}") };',
+'        }',
+'        public static byte[] Body(HttpResponseMessage response, int readMs) { return response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult(); }',
+'    }',
 '    // Since #2380 the crash log line finds its snapshot by CrashDump.Beside.',
 '    // CrashDump.cs needs Enforce and a full Config, so its rule is stood in',
 '    // for here, as test-log-upload.ps1 does (test-crash-snapshot.ps1 holds the real one).',
@@ -119,6 +136,39 @@ $cs = @(
 '            string dir = args[0];',
 '            Discord.Folder = dir;',
 '            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();',
+'            if (args.Length > 1 && args[1] == "changed")',
+'            {',
+'                string oldFile = Path.Combine(dir, "discord.txt");',
+'                string replacement = Path.Combine(dir, "Replacement");',
+'                Directory.CreateDirectory(replacement);',
+'                string changed = Ticket(now + 86400001L);',
+'                File.WriteAllText(oldFile, Ticket(now + 86400000L));',
+'                File.WriteAllText(Path.Combine(replacement, "discord.txt"), changed);',
+'                File.WriteAllText(Path.Combine(replacement, "discord-name.txt"), "Replacement");',
+'                Http.CheckIn = () => { Discord.Forget(); Discord.Folder = replacement; };',
+'                Standing stale = Discord.Join(0);',
+'                Yes("a delayed yes for an old link is unusable by the replacement", !stale.Ok && stale.Why == "changed");',
+'                Yes("the forgotten link stays gone", !File.Exists(oldFile));',
+'                Yes("the replacement link and metadata stay intact", Discord.Ticket == changed && Discord.Name == "Replacement" && !Discord.DevAllowed && Discord.Avatar == "");',
+'                Http.CheckIn = () => { };',
+'                Standing current = Discord.Join(0);',
+'                Yes("a current yes still refreshes the linked display name, avatar and role", current.Ok && Discord.Ticket == changed && Discord.Name == "Updated name" && Discord.Avatar == "abcd" && Discord.DevAllowed);',
+'                return fail == 0 ? 0 : 1;',
+'            }',
+'            if (args.Length > 1 && args[1] == "crossing")',
+'            {',
+'                DateTimeOffset expires = DateTimeOffset.UtcNow.AddSeconds(2);',
+'                string source = Ticket(expires.ToUnixTimeMilliseconds());',
+'                string file = Path.Combine(dir, "discord.txt");',
+'                File.WriteAllText(file, source);',
+'                Yes("check-in starts while the link is good", Discord.Linked);',
+'                Http.CheckIn = () => System.Threading.Thread.Sleep((int)Math.Max(0, (expires - DateTimeOffset.UtcNow).TotalMilliseconds) + 30);',
+'                Discord.Join(0);',
+'                Yes("a display name reply after expiry preserves the original ticket", File.ReadAllText(file) == source);',
+'                Yes("a reply after expiry cannot leave staff access or a new avatar cached", !Discord.DevAllowed && Discord.Avatar == "");',
+'                Yes("expiry is still explained after the delayed reply", !Discord.Linked && Discord.NotLinked().Contains("ran out"));',
+'                return fail == 0 ? 0 : 1;',
+'            }',
 '            if (args.Length > 1 && args[1] == "good")',
 '            {',
 '                // A run of its own: Discord keeps the ticket it read for the life of the process.',
@@ -142,7 +192,7 @@ $cs = @(
 )
 $app = [IO.Path]::Combine($Repo, 'launcher', 'app')
 $exe = $null
-try { $exe = Build-LauncherCode -Exe -Source (($cs -join "`r`n") + "`r`n") -File (Join-Path $app 'Discord.cs'), (Join-Path $app 'Secrets.cs'), (Join-Path $app 'Swallow.cs'), (Join-Path $app 'Failure.cs'), (Join-Path $app 'Http.cs'), (Join-Path $app 'WholeFile.cs') }
+try { $exe = Build-LauncherCode -Exe -Source (($cs -join "`r`n") + "`r`n") -File (Join-Path $app 'Discord.cs'), (Join-Path $app 'Secrets.cs'), (Join-Path $app 'Swallow.cs'), (Join-Path $app 'Failure.cs'), (Join-Path $app 'WholeFile.cs') }
 catch { ($_.Exception.Message -split "`n") | Select-Object -First 20 | ForEach-Object { Write-Host "      $_" } }
 Yes 'Discord.cs compiles with RunsOut under the .NET SDK the launcher builds with' ($null -ne $exe)
 if (-not $exe) { Done }
@@ -156,6 +206,14 @@ $good = Join-Path $tmp 'Good'
 New-Item -ItemType Directory -Force -Path $good | Out-Null
 Invoke-LauncherExe $exe $good 'good' | ForEach-Object { Write-Host $_ }
 Yes 'the driver agrees about a ticket still good' ($LASTEXITCODE -eq 0)
+$crossing = Join-Path $tmp 'Crossing'
+New-Item -ItemType Directory -Force -Path $crossing | Out-Null
+Invoke-LauncherExe $exe $crossing 'crossing' | ForEach-Object { Write-Host $_ }
+Yes 'a check-in crossing expiry cannot erase the link on disk' ($LASTEXITCODE -eq 0)
+$changed = Join-Path $tmp 'Changed'
+New-Item -ItemType Directory -Force -Path $changed | Out-Null
+Invoke-LauncherExe $exe $changed 'changed' | ForEach-Object { Write-Host $_ }
+Yes 'a delayed check-in does not modify a replacement link' ($LASTEXITCODE -eq 0)
 
 try { Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction Stop } catch { }
 Done
