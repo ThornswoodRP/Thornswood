@@ -280,6 +280,10 @@ function prepareCommissions(author,catalog,native) {
 }
 function createCommissions(deps) {
  const rows=new Map(),now=deps.now||Date.now,purses=deps.purses,transfer=deps.transfer;
+ // Turned-in goods go on the trader's shelf, so they are the plain piece the
+ // work's pay was priced for, as a sale's are (#4721): never a piece with a
+ // condition, a tier, an enchantment, or one being worn.
+ const offShelf=typeof deps.offShelf==='function'?deps.offShelf:entry=>!INVENTORY.plainPiece(entry);
  for(const source of deps.rows||[]) {
   const row=copy(source);
   const goods=row.deliveryVersion===2?row.goods:[row];
@@ -351,7 +355,7 @@ function createCommissions(deps) {
    const requirement=original?{ok:true}:eligibility(actor,row),gate=requirement.ok===true,waiting=!!state.pending;
    const cooldown=last&&at-STATE.cooldownAt(last)<STATE.cooldownWait(last);
    const inventory=original?INVENTORY.inventory(transfer.inventory(actor)):null;
-   const enough=!!original&&quote.goods.every(good=>inventory.entries.filter(item=>item.baseId===good.item.baseId)
+   const enough=!!original&&quote.goods.every(good=>inventory.entries.filter(item=>item.baseId===good.item.baseId&&!offShelf(item))
      .reduce((sum,item)=>sum+item.count,0)>=good.count);
    const open=!!original,openLimit=STATE.openCount(namespace(),human)>=3;
    const activeCool=Object.keys(jobs.cool).filter(key=>at-STATE.cooldownAt(jobs.cool[key])<STATE.cooldownWait(jobs.cool[key])).length;
@@ -418,7 +422,7 @@ function createCommissions(deps) {
   let debit=expected,stock=copy(state.stock);
   try {
    for(const good of held.goods||[{item:held.item,count:held.count,unit:held.unit}]) {
-    const outgoing=INVENTORY.takeEntries(debit,good.item.baseId,good.count);
+    const outgoing=INVENTORY.takeEntries(debit,good.item.baseId,good.count,offShelf);
     debit=outgoing.inventory;stock=deps.addStock(stock,outgoing.entries,good.item.name);
    }
   }catch(error){return {ok:false,why:'short'};}

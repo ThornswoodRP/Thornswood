@@ -154,8 +154,11 @@ gold are removed. Incoming payment or goods wait for that exact debit
 to be saved. The purse and shelf then change together in the ledger,
 and the incoming inventory is credited. Completion waits for its exact
 saved receipt. Other inventory earned or spent during the save is kept.
-Item names, condition, charge and other inventory details stay with the
-goods. A reload resumes the saved offer without paying twice. The record limit is
+A trader buys, shelves and sells only the plain piece its price book
+prices (#4721): no condition or quality tier in its name, no enchantment,
+temper, soul or poison, and not worn on the body. Such a piece stays in the
+pack, and the panel and the sale line name it. A commission turn-in takes
+plain pieces the same way. A reload resumes the saved offer without paying twice. The record limit is
 512 KiB. Before removing anything, the server reserves space for both
 recovery inventory snapshots at their full 128 KiB limits. After the
 outgoing inventory is saved, its redundant snapshots are retired in the
