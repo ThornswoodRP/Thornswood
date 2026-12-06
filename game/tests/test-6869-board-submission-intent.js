@@ -4,8 +4,8 @@ const fs=require('node:fs'),path=require('node:path'),Module=require('node:modul
 const file=path.join(__dirname,'test-6869-board-submission-page.js'),source=fs.readFileSync(file,'utf8').replace(/\r\n/g,'\n'),end=source.indexOf("try{\n yes('whole gamemode loads'");
 if(end<0)throw Error('Actual queued page fixture boundary changed');
 const fixture=new Module(file,module);fixture.filename=file;fixture.paths=Module._nodeModulePaths(__dirname);
-fixture._compile(source.slice(0,end)+'\nmodule.exports={w,sender,attachScenarioReservation,page,t};',file);
-const {w,sender:a,attachScenarioReservation,page,t}=fixture.exports,yes=t.yes;
+fixture._compile(source.slice(0,end)+'\nmodule.exports={w,sender,page,t};',file);
+const {w,sender:a,page,t}=fixture.exports,yes=t.yes;
 const cell='1691d:Skyrim.esm',pos=[134265.1,35842.3,-12397.5];
 const b=w.person(0xff00686b,{profileId:1000,name:'Other character',cell,pos,inventory:{entries:[{baseId:15,count:500}]}});
 const doc=()=>w.readPrivate('property.json'),rows=()=>doc().notices.windhelm||[];
@@ -16,7 +16,7 @@ function press(body){const p=page();p.fill('letter',{to:'1002',letter:body});p.p
 function select(actor){w.leave(a);w.leave(b);w.arrive(actor);}
 try{
  yes('whole queued gamemode loads',w.boot());if(w.loaded()){
-  attachScenarioReservation(w);w.arrive(a);w.run(30000);
+  w.arrive(a);w.run(30000);
   // A letter is for a friend, picked by profile (#4834).
   {const soc=w.box().__thornswoodSocial,s=soc.stateOf(a);s.friends[1002]={name:'Lydia "Red" Stone',since:1};soc.write(a,s);}
   const line=press('Queued on A'),payload=JSON.parse(line.slice('/board-submit-v1 '.length)),ownerA=tuple(a);

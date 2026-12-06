@@ -140,11 +140,28 @@ const HALVES = { warrior: ['bulwark', 'berserker'], alchemist: ['blightbrewer', 
 
 function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 
-/* The load order the server runs (last-plugin.json names it), as FormDesc reads it. */
+/*
+  The load order the server runs, as FormDesc reads it: the plugins
+  last-plugin.json names, which are the ones before Thornswood-Last.esp,
+  and Thornswood-Last.esp itself, the last plugin in every server's load
+  order (npc-population-policy.ts). It is the order NPC_POPULATION_DATA was
+  built in, so a world's NPCs start on it (#4777).
+*/
 function readLoadOrder() {
   const lp = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'last-plugin.json'), 'utf8')
     .replace(/^﻿/, ''));
-  return lp.loadOrder.slice();
+  return lp.loadOrder.concat(['Thornswood-Last.esp']);
+}
+/*
+  The merchant ledger a server keeps in private (npc-merchant-purses.ts) and
+  the mark that it was set up, as the alpha's first one is made
+  (scripts/ops/New-AlphaMerchantLedger.js): the NPC start refuses to run
+  without both.
+*/
+function merchantLedger() {
+  const ledger = require('../scripts/ops/New-AlphaMerchantLedger.js').createAlphaMerchantLedger(
+    require('../game/data/merchant-roster.json'), require('../game/data/npc-population.json'));
+  return { 'private/merchant-ledger.json': ledger, 'private/merchant-ledger.initialized': '1' };
 }
 function slots(order) {
   let full = 0, light = 0;
@@ -158,7 +175,11 @@ function slots(order) {
   A world. opts:
     name      what the harness is, for the temp folder
     start     the clock at the start, ms since 1970 (default 26 Oct 2026, noon)
-    settings  more server-settings.json
+    settings  more server-settings.json. Without a loadOrder of its own the
+              world runs the server's (readLoadOrder), and its NPCs start
+              the way the real server's do (THE NPCS START, below)
+    loadOrder the plugins the world's form ids are read in, when not the
+              server's
     files     { 'private/property.json': object or text } written before boot
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
@@ -172,10 +193,12 @@ function world(opts) {
   const START = process.cwd();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenario-' + (opts.name || 'world') + '-'));
   ['data', 'private', 'world'].forEach(function (d) { fs.mkdirSync(path.join(dir, d)); });
-  fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify(Object.assign({
+  const ORDER = opts.loadOrder || readLoadOrder();
+  const settings = Object.assign({
     dataDir: 'data', privDir: 'private', port: 7777, name: 'scenario ' + (opts.name || ''),
-    loadOrder: [], thornswoodRequirePass: false
-  }, opts.settings || {})));
+    loadOrder: ORDER, thornswoodRequirePass: false
+  }, opts.settings || {});
+  fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify(settings));
   /*
     The join pass (the join pass block in gamemode.js, #937): every session
     with no valid pass is ended three minutes in, so this server shares a
@@ -184,7 +207,7 @@ function world(opts) {
     makePass in site/server.js does.
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
-  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } }, opts.files || {});
+  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } }, merchantLedger(), opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
     fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -202,7 +225,7 @@ function world(opts) {
   }
   process.chdir(dir);
 
-  const SLOTS = slots(opts.loadOrder || readLoadOrder());
+  const SLOTS = slots(ORDER);
   let clock = opts.start || Date.UTC(2026, 9, 26, 12, 0, 0);
   class FakeDate extends Date {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
@@ -498,6 +521,20 @@ function world(opts) {
     });
     Object.keys(catalogue.types).forEach(function (d) { w.record(d, catalogue.types[d]); });
   };
+  /*
+    THE NPCS START (#4777). A server whose NPCs do not start is closed to
+    everybody (npc-server-startup.ts), so every world holds what the real
+    server's NPC start reads: its load order and its merchant ledger (both
+    above), and the guild's sixty traders the ledger's purses belong to,
+    placed by the plugins from the start. The records a harness makes after
+    this are its own and stand over these; a harness that casts more (w.cast)
+    places more.
+  */
+  (function () {
+    const catalogue = npcCatalogue();
+    w.cast({ population: Object.assign({}, catalogue.population,
+      { keep: catalogue.population.keep.filter(function (r) { return r[6] === 'trader'; }) }), types: catalogue.types });
+  })();
   w.typeOf = function (id) {
     const row = store.get(id >>> 0);
     if (row && row.type) { return row.type; }
@@ -1703,6 +1740,10 @@ function checks() {
       if (w) {
         // A scenario whose gamemode did not load has checked nothing (#5427).
         c.yes('Y the gamemode loaded and stayed loaded' + (w.loaded() ? '' : ': ' + String(w.loadError()).split('\n')[0]), w.loaded());
+        // A server whose NPCs did not start is closed to everybody (#4777), so a
+        // world whose start failed has checked a closed server. Says why.
+        const npcs = w.logged(/NPC server runtime failed to start/);
+        c.yes('Y the NPCs started' + (npcs.length ? ': ' + npcs[0] : ''), npcs.length === 0);
         // Every scenario's last check (#4522): nothing asked the server for a method it does not have.
         const names = Object.keys(w.missing);
         c.yes('Z the gamemode asked the server for no method the engine does not have (' +

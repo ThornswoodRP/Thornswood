@@ -47,7 +47,6 @@
       node game\tests\test-scenario-trading-company.js
 */
 const standIn = require('../../tests/stand-in-server.js');
-const { attachScenarioReservation } = require('../../tests/fixtures/pack-first');
 const t = standIn.checks();
 const yes = t.yes;
 
@@ -84,7 +83,6 @@ ALL.forEach(function (a) { w.row(a).thornswoodNeeds = { food: 90, drink: 90, res
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
-attachScenarioReservation(w);
 ALL.forEach(w.arrive);
 w.run(30000);
 
@@ -193,7 +191,6 @@ yes('E4 and no ledger moved', JSON.stringify(P().funds()) === funds0);
 // ------------------------------------------------------------- F. restart --
 const kept = JSON.stringify([w.readPrivate('property.json').notices.falkreath, P().funds()]);
 const r = w.restart();
-if (r) { attachScenarioReservation(w); }
 yes('F1 the server restarts', r.loaded);
 ALL.forEach(w.arrive);
 w.run(30000);

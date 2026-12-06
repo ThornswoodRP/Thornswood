@@ -2,7 +2,6 @@
 // Actual page -> bridge -> queued whole gamemode -> saved posting -> actual owner script.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const standIn=require('../../tests/stand-in-server'),makePage=require('../../tests/fixtures/panel-page');
-const {attachScenarioReservation}=require('../../tests/fixtures/pack-first');
 const t=standIn.checks(),yes=t.yes,root=path.join(__dirname,'../..');
 const w=standIn.world({name:'6869-page',gm:process.env.GM,settings:{thornswoodServer:'main'}});
 const cell='1691d:Skyrim.esm',pos=[134265.1,35842.3,-12397.5];
@@ -29,7 +28,7 @@ function page(){
 }
 try{
  yes('whole gamemode loads',w.boot());if(w.loaded()){
-  attachScenarioReservation(w);w.arrive(sender);w.run(30000);
+  w.arrive(sender);w.run(30000);
   // A letter is for a friend, picked by profile (#4834): Lydia "Red" Stone is Brenna's, as 1002.
   {const soc=w.box().__thornswoodSocial,s=soc.stateOf(sender);s.friends[1002]={name:'Lydia "Red" Stone',since:1};soc.write(sender,s);}
   for(const kind of ['letter','haul']){

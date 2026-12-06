@@ -1,7 +1,6 @@
 'use strict';
 // Actual private request -> queued canonical posting -> saved register -> owner script.
 const standIn=require('../../tests/stand-in-server');
-const {attachScenarioReservation}=require('../../tests/fixtures/pack-first');
 const t=standIn.checks(),yes=t.yes;
 const w=standIn.world({name:'6869-board-results',gm:process.env.GM,settings:{thornswoodServer:'main',thornswoodRequirePass:true},files:{
  'private/allowed.json':{profiles:[1000,1001],accounts:{1000:'a',1001:'b'}}
@@ -27,7 +26,7 @@ const prop=()=>w.box().__thornswoodProperty;
 try{
  yes('whole gamemode loads',w.boot());
  if(w.loaded()){
-  mp=w.mp();attachScenarioReservation(w);w.arrive(a);w.arrive(b);w.run(30000);
+  mp=w.mp();w.arrive(a);w.arrive(b);w.run(30000);
   {const soc=w.box().__thornswoodSocial,s=soc.stateOf(a);s.friends[1002]={name:'Lydia "Red" Stone',since:1};soc.write(a,s);}
   const gold=w.count(a,15);send(letter(1));
   yes('strict JSON private letter reaches the canonical saved notice and fee',rows().at(-1)?.to==='Lydia "Red" Stone'&&rows().at(-1)?.text==='SEALED-6869-1'&&w.count(a,15)===gold-35);

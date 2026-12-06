@@ -12,8 +12,6 @@ const people = [101, 102, 103, 104].map((profileId, i) => w.person(0xff004830 + 
 }));
 const [WALKER, RIDER, GUEST, GUIDE] = people;
 yes('the actual gamemode loads', w.boot());
-// Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
-if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
 people.forEach(w.arrive);
 w.run(30000);

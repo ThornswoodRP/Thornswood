@@ -3,7 +3,6 @@
 // A letter is for a friend picked by profile (#4834); only its words are text.
 const fs=require('fs'),path=require('path'),os=require('os'),Module=require('module'),assert=require('node:assert/strict');
 const standIn=require('../../tests/stand-in-server'),makePage=require('../../tests/fixtures/panel-page');
-const {attachScenarioReservation}=require('../../tests/fixtures/pack-first');
 const file=path.join(__dirname,'test-chat-limit.js'),source=fs.readFileSync(file,'utf8'),end=source.indexOf('(async () => {');assert(end>0);
 const fixture=new Module(file,module);fixture.filename=file;fixture.paths=Module._nodeModulePaths(__dirname);
 fixture._compile(source.slice(0,end)+'\nmodule.exports={ready,person,settle,shut,server:()=>srv,closed:()=>srvClosed,port:()=>PORT,log:()=>log,chatDir:CHAT_DIR,dir};',file);
@@ -15,7 +14,7 @@ const a=w.person(0xff004419,{profileId:1000,name:'Brenna',cell,pos,inventory:{en
 const b=w.person(0xff00441a,{profileId:1001,name:'Corvin',cell,pos:[pos[0]+40,pos[1],pos[2]]});
 let loud,quiet,old;
 (async()=>{try{
- yes('the whole gamemode loads',w.boot());attachScenarioReservation(w);w.arrive(a);w.arrive(b);w.run(30000);
+ yes('the whole gamemode loads',w.boot());w.arrive(a);w.arrive(b);w.run(30000);
  yes('Brenna and Corvin are friends',w.box().__thornswoodSocial.befriend(a,b)===null);
  const p=makePage();p.win.crypto={getRandomValues:values=>require('node:crypto').randomFillSync(values)};for(const file of ['bridge','board'])p.run(file,fs.readFileSync(path.join(__dirname,'../../game/ui/thornswood-'+file+'.js'),'utf8'));
  p.win.thornswoodBoard.setData(w.box().__thornswoodSocial.view(a));p.win.thornswoodBoard.open();
@@ -38,7 +37,7 @@ let loud,quiet,old;
   old=standIn.world({name:'4412-old-server',gm:process.env.LEGACY_GM,settings:{thornswoodServer:'main'}});
   const beforeActor=old.person(0xff004418,{profileId:1000,name:'Brenna',cell,pos,inventory:{entries:[{baseId:15,count:200}]}});
   old.record('593b:Thornswood-Content.esp','ACTI');old.ref(old.idOf('23592:Skyrim.esm'),{base:'1a2b3:Skyrim.esm',cell,pos:[pos[0]+876,pos[1],pos[2]]});
-  yes('the exact old bundle loads for compatibility proof',old.boot());attachScenarioReservation(old);old.arrive(beforeActor);old.run(30000);
+  yes('the exact old bundle loads for compatibility proof',old.boot());old.arrive(beforeActor);old.run(30000);
   const prior=JSON.stringify(old.readPrivate('property.json'));
   old.relayCommand(got[0]);old.run(2200);
   yes('an old server never charges or raw-posts the new encoded verb',old.count(beforeActor,15)===200&&JSON.stringify(old.readPrivate('property.json'))===prior);

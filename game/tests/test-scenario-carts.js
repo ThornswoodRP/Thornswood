@@ -90,8 +90,6 @@ const SAM = w.person(0xff001003, { profileId: 1006, name: 'Sam', cell: TAMRIEL, 
 const ALL = [BRYNJA, ONUND, HROD, SAM];
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
-// Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
-if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
 ALL.forEach(w.arrive);
 w.run(30000);

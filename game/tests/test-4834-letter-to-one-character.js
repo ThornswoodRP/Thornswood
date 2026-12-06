@@ -9,7 +9,6 @@
 // reads nothing; the courier is paid once, by the right one. Before #4834 the
 // letter named its reader by words, and either Lydia took it.
 const fs=require('fs'),path=require('path'),standIn=require('../../tests/stand-in-server'),makePage=require('../../tests/fixtures/panel-page');
-const {attachScenarioReservation}=require('../../tests/fixtures/pack-first');
 const t=standIn.checks(),yes=t.yes,root=path.join(__dirname,'../..');
 const w=standIn.world({name:'4834-letter',settings:{thornswoodServer:'main'}});
 const cell='1691d:Skyrim.esm',spot=[134265.1,35842.3,-12397.5];
@@ -19,7 +18,7 @@ const sender=w.person(0xff004834,{profileId:1000,name:'Brenna',cell,pos:spot,inv
 const courier=w.person(0xff004835,{profileId:1001,name:'Corvin',cell,pos:[spot[0]+100,spot[1],spot[2]],inventory:{entries:[]}});
 const recipient=w.person(0xff004836,{profileId:1002,name:NAME,cell,pos:[spot[0]+200,spot[1],spot[2]]});
 const namesake=w.person(0xff004837,{profileId:1003,name:NAME,cell,pos:[spot[0]+250,spot[1],spot[2]]});
-yes('the whole gamemode loads',w.boot());if(!w.loaded())t.done(w);attachScenarioReservation(w);
+yes('the whole gamemode loads',w.boot());if(!w.loaded())t.done(w);
 for(const a of [sender,courier,recipient,namesake])w.arrive(a);w.run(30000);
 const soc=w.box().__thornswoodSocial,prop=w.box().__thornswoodProperty;
 yes('Brenna and the first Lydia become friends through the real social block',soc.befriend(sender,recipient)===null&&soc.isFriend(sender,1002)&&!soc.isFriend(sender,1003));

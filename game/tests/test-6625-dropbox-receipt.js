@@ -2,7 +2,6 @@
 // Whole queued command path over the stand-in server. The token is correlation
 // metadata only; the ordinary gold/rent transaction remains authoritative.
 const standIn=require('../../tests/stand-in-server.js');
-const { attachScenarioReservation }=require('../../tests/fixtures/pack-first');
 const fs=require('fs'),path=require('path');
 const makePage=require('../../tests/fixtures/panel-page.js');
 const t=standIn.checks(),yes=t.yes;
@@ -14,7 +13,6 @@ w.ref(w.idOf('23592:Skyrim.esm'),{base:'1a2b3:Skyrim.esm',cell:city,pos:[spot[0]
 const actor=w.person(0xff000800,{profileId:1000,name:'Brenna',town:'windhelm',cell:city,pos:spot,
   inventory:{entries:[{baseId:0xf,count:100}]}});
 yes('the whole gamemode boots',w.boot());if(!w.loaded())t.done(w);
-attachScenarioReservation(w);
 w.arrive(actor);w.run(30000);
 function view(){return w.prop(actor,'thornswoodBoxView');}
 function deposits(){return (w.box().__thornswoodProperty.dropbox().windhelm?.items || [])

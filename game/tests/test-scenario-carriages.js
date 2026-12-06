@@ -61,8 +61,6 @@ const CORVIN = w.person(0xff000f02, { profileId: 1002, name: 'Corvin', cell: TAM
 const ALL = [BRENNA, ALDIS, CORVIN];
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
-// Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
-if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
 const C = w.box().__thornswoodCarriages;
 const P = () => w.box().__thornswoodProperty;

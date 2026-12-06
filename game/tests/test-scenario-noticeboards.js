@@ -41,7 +41,6 @@
       node game\tests\test-scenario-noticeboards.js
 */
 const standIn = require('../../tests/stand-in-server.js');
-const { attachScenarioReservation } = require('../../tests/fixtures/pack-first');
 const t = standIn.checks();
 const yes = t.yes;
 
@@ -82,7 +81,6 @@ const HROKI = w.person(0xff000802, { profileId: 2000, name: 'Hroki', town: 'wind
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
 if (!w.loaded()) { t.done(w); }
-attachScenarioReservation(w);
 [BRENNA, ALDIS, HROKI].forEach(w.arrive);
 w.run(30000);
 const P = () => w.box().__thornswoodProperty;
@@ -181,7 +179,6 @@ const keep = JSON.stringify(w.readPrivate('property.json'));
 function placedCount() { return w.did.filter(function (d) { return d[2] === 'placed'; }).length; }
 const placedBefore = placedCount();
 const r = w.restart();
-if (r) { attachScenarioReservation(w); }
 yes('F1 the server restarts and the gamemode loads again', r.loaded);
 [BRENNA, ALDIS, HROKI].forEach(w.arrive);
 w.run(30000);

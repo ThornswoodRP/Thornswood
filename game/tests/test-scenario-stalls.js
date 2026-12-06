@@ -107,8 +107,6 @@ w.person(DAGNY_ID, { profileId: 1003, name: 'Dagny', town: 'whiterun', cell: CIT
 const EVERYONE = [ALICE, BOB, HROKI, SAM];
 
 yes('P0 the whole gamemode loads over the stand-in', w.boot());
-// Fares, loads and stall takes leave a pack through packFirst (#5908), which asks the inventory reservation.
-if (w.loaded()) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 if (!w.loaded()) { t.done(w); }
 EVERYONE.forEach(w.arrive);
 w.run(30000);
@@ -220,8 +218,6 @@ yes('G1 a pack transaction saves the item and its price by plugin before restart
 const kept = JSON.stringify(saved);
 const r = w.restart();
 yes('G1 the server restarts', r.loaded);
-// A restarted gamemode asks the inventory reservation again (#5908).
-if (r.loaded) { require('../../tests/fixtures/pack-first').attachScenarioReservation(w); }
 EVERYONE.forEach(w.arrive);
 w.run(30000);
 v = stall(BOB, 'open ' + HERS);

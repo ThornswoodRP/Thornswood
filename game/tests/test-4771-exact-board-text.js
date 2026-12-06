@@ -2,7 +2,6 @@
 // Real board page/front bridge -> whole queued gamemode and canonical pack-first post.
 const fs=require('fs'),path=require('path');
 const standIn=require('../../tests/stand-in-server'),makePage=require('../../tests/fixtures/panel-page');
-const {attachScenarioReservation}=require('../../tests/fixtures/pack-first');
 const root=path.join(__dirname,'../..'),t=standIn.checks(),yes=t.yes;
 const w=standIn.world({name:'4771-board',settings:{thornswoodServer:'main'}});
 const CITY='1691d:Skyrim.esm',SPOT=[134265.1,35842.3,-12397.5];
@@ -25,7 +24,7 @@ function compose(title,text,job){
 }
 yes('the whole gamemode loads',w.boot());
 if(w.loaded()){
- attachScenarioReservation(w);w.arrive(a);w.run(30000);
+ w.arrive(a);w.run(30000);
  for(const job of[false,true]){
   const title='  Title :: with  spaces\t',text=String.raw`literal \n`+'\n    indented\t雪 :: “quoted”  ';
   const p=compose(title,text,job),gold=w.count(a,15);say(p.send());
@@ -33,7 +32,7 @@ if(w.loaded()){
   yes((job?'job':'notice')+' preserves exact title and body through the real page and queue',row&&row.title===title&&row.text===text&&row.job===job);
   yes((job?'job':'notice')+' retains its canonical fee and reward debit',w.count(a,15)===gold-(job?45:20)&&(!job||row.pay===15));
   yes('posting uses a distinct versioned command',p.sent.at(-1).startsWith('/board-post-v1 '));
-  w.reload();attachScenarioReservation(w);row=rows().at(-1);
+  w.reload();row=rows().at(-1);
   yes('the exact post text survives gamemode reload',row&&row.title===title&&row.text===text);
  }
  const title='Keep  :: this',text='  keep my draft\tand spaces  ',p=compose(title,text,false);

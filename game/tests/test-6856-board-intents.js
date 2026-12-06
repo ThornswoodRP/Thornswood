@@ -2,8 +2,6 @@
 // Scenario: systems/noticeboards.md
 // Real board/front bridge -> authenticated queue -> whole canonical unpin.
 const fs=require('fs'),path=require('path'),standIn=require('../../tests/stand-in-server'),makePage=require('../../tests/fixtures/panel-page');
-// A refund is owed into a pack and paid through packFirst, which needs the inventory reservation (#4258).
-const {attachScenarioReservation}=require('../../tests/fixtures/pack-first');
 const root=path.join(__dirname,'../..'),t=standIn.checks(),yes=t.yes;
 const posts=[
  {by:1000,title:'Target'}, {by:1000,title:'Own job',job:true,pay:15}, {by:1000,title:'Taken job',job:true,pay:25,taken:1001,takenName:'Brenna'},
@@ -17,7 +15,7 @@ const w=standIn.world({name:'6856-board-intents',settings:{thornswoodServer:'mai
 }});
 const actors=[1000,1001,2000,3000,4000,5000].map((pid,i)=>w.person(0xff006856+i,{profileId:pid,name:['Aldis','Brenna','Guard','Steward','Jarl','Stranger'][i],inventory:{entries:[{baseId:15,count:100}]}}));
 const [a,b,guard,steward,jarl,stranger]=actors;
-yes('whole gamemode loads',w.boot());if(!w.loaded())t.done(w);attachScenarioReservation(w);actors.forEach(w.arrive);w.run(30000);
+yes('whole gamemode loads',w.boot());if(!w.loaded())t.done(w);actors.forEach(w.arrive);w.run(30000);
 const prop=()=>w.box().__thornswoodProperty,doc=()=>w.readPrivate('property.json'),row=n=>doc().notices.windhelm[n-1],site=h=>prop().boards()[h];
 function move(actor,h='windhelm'){const p=site(h);w.moveTo(actor,p.cell,p.pos);}
 function wire(h,n,at){return '/board-unpin-v1 '+JSON.stringify([h,n,at]);}
@@ -29,8 +27,8 @@ function firstWire(){return pageWire(1);}
 let line=firstWire();yes('actual page emits exact board/index/creation payload',line===wire('windhelm',1,1000));
 queued(line,()=>move(a,'whiterun'));yes('old queued board intent cannot remove either board after movement',!row(1).down&&!doc().notices.whiterun[0].down);
 move(a);line=firstWire();queued(line,()=>{const d=doc();d.notices.windhelm[0]={by:1000,name:'Aldis',title:'Replacement book',text:'New creation',at:3000};w.writePrivate('property.json',d);w.reload();});
-attachScenarioReservation(w);yes('old queued intent cannot remove a same-index replacement after reload',!row(1).down&&row(1).at===3000);
-const withMore=doc(),capturedFirst=withMore.notices.windhelm[0];withMore.notices.windhelm=posts;withMore.notices.windhelm[0]=capturedFirst;w.writePrivate('property.json',withMore);yes('additional canonical saved fixtures load',w.reload());attachScenarioReservation(w);
+yes('old queued intent cannot remove a same-index replacement after reload',!row(1).down&&row(1).at===3000);
+const withMore=doc(),capturedFirst=withMore.notices.windhelm[0];withMore.notices.windhelm=posts;withMore.notices.windhelm[0]=capturedFirst;w.writePrivate('property.json',withMore);yes('additional canonical saved fixtures load',w.reload());
 move(a);const before=JSON.stringify(doc()),inventory=JSON.stringify(w.row(a).inventory);
 for(const payload of [[],['windhelm',1],['windhelm',1,3000,'extra'],[null,1,3000],['unknown',1,3000],['windhelm',0,3000],['windhelm',1.5,3000],['windhelm','1',3000],['windhelm',1,'3000'],['windhelm',1,null],['windhelm',1,-1],['windhelm',1,1.5],['windhelm',9007199254740992,3000],['windhelm',1,9007199254740992],['whiterun',1,2000],['windhelm',1,1000]]){
  say(a,'/board-unpin-v1 '+JSON.stringify(payload));yes('malformed/mismatched intent changes no register or pack',JSON.stringify(doc())===before&&JSON.stringify(w.row(a).inventory)===inventory);

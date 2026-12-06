@@ -124,25 +124,4 @@ function pieces(prop) {
   ].join('\n');
 }
 
-function attachScenarioReservation(world) {
-  // Board scenarios use no NPC load order. Exercise the real reservation
-  // against an empty merchant ledger and the scenario's native stand-in.
-  const box = world.box();
-  const { createSettlement } = require('../../game/merchant-settlement');
-  const { createNativeMerchantTransfer } = require('../../game/merchant-trading');
-  const settlement = createSettlement({
-    world: 'board scenario',
-    purses: {
-      pendingRecords: function () { return []; },
-      read: function () { return null; },
-      compareAndCommit: function () { throw new Error('the scenario has no merchant ledgers'); }
-    },
-    transfer: createNativeMerchantTransfer(box.mp)
-  });
-  box.__thornswoodMerchantTrade = {
-    withQuestInventoryMutation: settlement.withInventoryMutation,
-    shutdown: settlement.shutdown
-  };
-}
-
-module.exports = { receipts: receipts, pieces: pieces, LANDINGS: LANDINGS, OWING: OWING, attachScenarioReservation: attachScenarioReservation };
+module.exports = { receipts: receipts, pieces: pieces, LANDINGS: LANDINGS, OWING: OWING };
