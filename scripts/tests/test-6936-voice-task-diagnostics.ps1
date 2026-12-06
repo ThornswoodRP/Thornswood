@@ -80,6 +80,10 @@ function Run-Case([string]$kind, [string]$alias) {
         }
         $tasks.Remove($TaskName)
     }
+    # The harness reads and takes off its own tasks through tests\ScratchTask.ps1
+    # (#7414), by name, so its stand-ins read and change the same tasks.
+    function Test-ScratchTask([string]$Name) { $tasks.Contains($Name) }
+    function Remove-ScratchTask([string[]]$Name) { foreach ($n in $Name) { $calls.Add('unregister:' + $n); $tasks.Remove($n) } }
     $captured = @(& {
         . ([scriptblock]::Create($add[0].Extent.Text))
         & ([scriptblock]::Create($runtime[0].Extent.Text))

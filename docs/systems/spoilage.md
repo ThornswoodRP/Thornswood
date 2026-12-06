@@ -96,7 +96,9 @@ Patrick decided this on his report page on 26 October (B).
 
 A chest in a snowy climate keeps food. That is Winterhold, the Pale,
 and outdoors high in the mountains (the same places
-[Temperature](temperature.md) calls snowy and high). The chest's days
+[Temperature](temperature.md) calls snowy and high). A worldspace with
+its own sky, such as Blackreach or the Soul Cairn, is neither, whatever
+its height. The chest's days
 still turn, so nothing is owed when the food leaves it, but none of
 them come off the food.
 

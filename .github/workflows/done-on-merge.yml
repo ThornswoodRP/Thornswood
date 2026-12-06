@@ -209,7 +209,10 @@ jobs:
               } else {
                 $when = 'The main release that carries it closes this issue once the live server runs it, with a comment holding exactly this (close-shipped.yml, scripts/release/Close-ShippedIssues.ps1):'
               }
-              $body = ('Pull request #{0} merged ({1}), so this is in Merged and stays open: the merge puts the fix on the main branch, not on the main server testers play. {2}' -f $num, ([string]$p.merge_commit_sha).Substring(0, 12), $when) + "`n`n" + '```' + "`n" + 'Test task: ' + $t.title + "`n" + $steps + "`n" + '```' + "`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"
+              $unchanged = @($known | Where-Object { $_.issue -eq $t.issue -and $_.title -match '^\s*unchanged\b' -and -not (($_.rest -join "`n").Trim()) }).Count -gt 0
+              $body = ('Pull request #{0} merged ({1}), so this is in Merged and stays open: the merge puts the fix on the main branch, not on the main server testers play. {2}' -f $num, ([string]$p.merge_commit_sha).Substring(0, 12), $when) + "`n`n" + '```' + "`n" + 'Test task: ' + $t.title + "`n" + $steps + "`n" + '```'
+              if ($unchanged) { $body += "`n`n<!-- tw-known-unchanged -->" }
+              $body += "`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"
               Invoke-RestMethod -Method Post -Uri ("$api/issues/" + $t.issue + '/comments') -Headers $h -Body (@{ body = $body } | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
               Write-Host ("#{0} finishes #{1}: test task written on the issue" -f $num, $t.issue)
             }

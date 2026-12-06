@@ -112,11 +112,12 @@ function world(opts) {
       mp, CHARGEN_PROPERTY);
     new Function('globalThis', 'mp', 'Date', 'chargenOf', 'setChargen', 'log', 'townsForPanel',
                  'TOWN_BY_KEY', 'CHOOSE_LATER_MS', 'arriveAt', 'HALL', 'CHARGEN_ENABLED',
+                 'hallDoorView', 'setHallDoorWalk', 'activateHallDoor',
                  HAS_STORED + PUBLISHED + '\n' + CHARGEN_GLOBAL)(
       g, mp, FakeDate, chargenOf,
       function (id, st) { mp.set(id, CHARGEN_PROPERTY, st); },
       function () { }, function () { return []; }, {}, 600000, function () { return false; },
-      HALL, opts.enabled !== false);
+      HALL, opts.enabled !== false, () => null, () => false, () => false);
   }
 
   const api = new Function(
@@ -426,7 +427,7 @@ if (TELL) {
   const bridge = read(path.join(REPO_DIR, 'game', 'ui', 'thornswood-bridge.js'));
   yes('3 the chat box still sends a typed line as a typed line',
       /window\.thornswoodNet\.typed\(text\);/.test(bridge) &&
-      /window\.thornswoodNet\.typed\(held\.shift\(\)\);/.test(bridge));
+      /var h = held\.shift\(\); window\.thornswoodNet\.typed\(h\.text, \{ since: h\.at \}\);/.test(bridge));
   // The panels are somebody pressing a button, which is theirs, so they keep the notice.
   const panels = ['thornswood-journal.js', 'thornswood-party.js', 'thornswood-trade.js'];
   // Read as every say call the panel makes passing the line and nothing

@@ -35,7 +35,7 @@
   the task writes the text form after this script has gone, and -Status and
   whoever reads the capture come later. C:\Windows\Temp is the scratch every
   script sent to the box shares, one run's files under names of their own
-  (tests\test-send-script.ps1), so a file kept past its run is not put there
+  (scripts\tests\test-send-script.ps1), so a file kept past its run is not put there
   (#3017). The capture holds the address of everything that connects to 443,
   so it goes in the watchdog's folder, which takes nothing from C:\, is
   SYSTEM's and Administrators' only, gives the bot read on its own files and

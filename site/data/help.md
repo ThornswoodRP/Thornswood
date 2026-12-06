@@ -252,9 +252,10 @@ has not handed your microphone to something else.
 
 Type **/helpme** and a few words about what is wrong. Anybody from staff in the
 world is told at once, with where you are, and it goes to the staff channel in
-the Discord. **/report**, the person's name and what they did, reaches staff and
-nobody else. The game tells you whether it got through; if it did not, open a
-ticket in the Discord.
+the Discord. To report someone privately to staff, type **/report**, the
+number below their name (including the **#**) or their full name, and what
+happened. The game tells you whether the report went through. If delivery
+fails, open a ticket in the Discord.
 
 Wedged in a wall or a rock and cannot walk out? Type **/stuck**. It takes you
 back a few steps to where you were last standing safely, or to the nearest

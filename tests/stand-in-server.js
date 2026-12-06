@@ -110,7 +110,7 @@ const ENGINE_METHODS = [
   'setNpcPlacementExclusions', 'getLoadedNpcIds', 'getDescFromId', 'getIdFromDesc',
   // ThornswoodRP/skymp#241 (Thornswood #7476): whose names each game is told.
   'setNamesKnownOnly', 'setKnownNames',
-  'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
+  'encodeInventory', 'decodeInventory', 'callPapyrusFunction', 'registerPapyrusFunction', 'sendCustomPacket', 'setPacketHistoryRecording',
   'getPacketHistory', 'clearPacketHistory', 'requestPacketHistoryPlayback', 'findFormsByPropertyValue',
   'getPrometheusMetrics'
 ];
@@ -160,6 +160,8 @@ function slots(order) {
     files     { 'private/property.json': object or text } written before boot
     pluginFlags  declared TES4 flags by file name; undeclared provenance is unknown
     gm        the gamemode file (default game/gamemode.js, or GM in the environment)
+    tables    { NAME: value } gamemode tables this world holds in place of the
+              build's, as FIRE_SPOTS for the fires a harness stands people at
 */
 function world(opts) {
   opts = opts || {};
@@ -193,6 +195,9 @@ function world(opts) {
     one beside the gamemode it runs.
   */
   fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  for (const t in (opts.tables || {})) {
+    require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
+  }
   process.chdir(dir);
 
   const SLOTS = slots(opts.loadOrder || readLoadOrder());
@@ -679,6 +684,28 @@ function world(opts) {
     makeEventSource: function () { },
     getDescFromId: function (id) { return w.descOf(id); },
     getIdFromDesc: function (d) { return w.idOf(d); },
+    // StableIds over an inventory (#6245): an id a plugin owns as its
+    // descriptor and back. A brewed bottle's id stays the number it is,
+    // since this world has one load order and nothing to work it out again.
+    encodeInventory: function (inv) {
+      const out = copy(inv);
+      (out.entries || []).forEach(function (e) {
+        ['baseId', 'enchantmentId', 'poisonId'].forEach(function (k) {
+          const n = e[k];
+          if (typeof n === 'number' && n > 0 && (n >>> 0) < 0xff000000) { e[k] = w.descOf(n); }
+        });
+      });
+      return out;
+    },
+    decodeInventory: function (inv) {
+      const out = copy(inv);
+      (out.entries || []).forEach(function (e) {
+        ['baseId', 'enchantmentId', 'poisonId'].forEach(function (k) {
+          if (typeof e[k] === 'string') { e[k] = w.idOf(e[k]); }
+        });
+      });
+      return out;
+    },
     getEspmLoadOrder: function () { return SLOTS.map(function (s) { return s.file; }); },
     lookupEspmRecordById: function (id) { return lookupRecord(id >>> 0); },
     getServerSettings: function () { return JSON.parse(fs.readFileSync(path.join(dir, 'server-settings.json'), 'utf8')); },

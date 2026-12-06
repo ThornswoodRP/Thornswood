@@ -251,7 +251,7 @@ function github(token) {
   };
 }
 
-module.exports = { judge, sweep, verbScripts, remoteScripts, boxScripts, boxFiles, REMOTE_RECORD, CHANGES_NOTHING, HANDS_OFF, OUTSIDE_LABEL, NOT_ITS_OWN, BOX_DIRS, VERB_LISTS, BOT_BRANCH, QUERY, FILES, ENABLE };
+module.exports = { CLAUDE_BRANCH_RE: CLAUDE_BRANCH, PATRICK, judge, sweep, verbScripts, remoteScripts, boxScripts, boxFiles, REMOTE_RECORD, CHANGES_NOTHING, HANDS_OFF, OUTSIDE_LABEL, NOT_ITS_OWN, BOX_DIRS, VERB_LISTS, BOT_BRANCH, QUERY, FILES, ENABLE };
 
 if (require.main === module) {
   const code = cli();
