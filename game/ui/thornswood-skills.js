@@ -658,7 +658,7 @@
   var GUIDE_MANEUVER = {
     Set: 'a block costs half the stamina for 8 seconds',
     Plant: 'nothing staggers you for 8 seconds',
-    Cover: 'one person within 3 metres takes 20% less damage while you block',
+    Cover: 'one person in your party within 3 metres takes 20% less damage while you block',
     Wall: 'you and your party within 3 metres take 20% less damage for 10 seconds',
     Rush: '+4 speed for 5 seconds',
     Heavy: 'the next power attack within 8 seconds deals 25% more',
