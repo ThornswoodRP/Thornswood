@@ -11497,6 +11497,63 @@ function recipeMovedInGame(craftedItemBaseId, workbenchId, inputs) {
   return null;
 }
 
+/*
+  A CRAFT THAT MATCHES NO RECIPE MAKES NOTHING (#4695).
+
+  The engine matches a craft to a recipe record by exactly the counts of each
+  input the client lists, and the output the client names (CraftService::
+  RecipeItemsMatch). When nothing matches it still asks, with recipe id 0,
+  the client's own list as the inputs and the client's own item as the
+  output, because a brew and an enchantment have no record to match. A
+  recipe set or moved in each game (#613, #3120) is named from its exact
+  counts before this is asked. So a craft that reaches this with an output
+  that is neither a brew nor an enchantment is one whose list of inputs or
+  whose output is not any recipe's, and nothing about it is the server's
+  word.
+
+  It used to be allowed. Up to 24 September with nobody asked at all, then
+  with the person's race, half and rank asked of any recipe row making that
+  item (To Do 347g), and with nothing asked for an item no row makes, at a
+  bench the table does not know, or when the item could not be read. Nothing
+  ever compared what went in with what came out. A changed client could list
+  one cheap input and name gold coins, which no recipe makes, and be handed
+  them; an advanced Platewright could list one ingot and name Steel Armor and
+  skip the rest. An audit found it (#4695).
+
+  Every honest way in to this is gone. The Riekling helmet of 23 September,
+  which listed sixteen ingots for a recipe of three, was the client counting
+  a stale streak at the furniture as inputs; fork commit 9732d2cc (#523)
+  counts a craft only while the Crafting Menu is open. Every craft at the
+  woodworking bench and the kiln came here too, a flute from the one log its
+  recipe asks included (the live server's log, 26 and 29 Nov 2026), because
+  the engine compared a bench's own plugin's keyword unmapped with the
+  recipe's (#8097); fork PR skymp #259 maps it, and this waits on the engine
+  pin that carries it. A recipe whose counts each game changes is named by
+  recipeSetInGame and recipeMovedInGame first. A temper is cut (#1384). So
+  it is refused, and refusing costs nothing: the engine takes no input and
+  hands nothing over on a false, and sends the client its inventory back, so
+  the materials stay in the pack and the chests.
+
+  WHAT MADE IT, NOT WHAT IT IS, still splits the two. A form id below
+  0xff000000 was placed by a plugin and one above it was made at runtime.
+  Mixing a potion makes a new form, so a brew's id is above the line, and an
+  enchanted piece keeps its own record but comes with the effects the engine
+  checked (fork, #4579). Either one was made from nothing at a lab or an
+  enchanter, and recipelessCraft asks the trade and the lists of it. Anything
+  else already existed as a record, and a craft of it that matched no recipe
+  is this one.
+
+  Asked by onCraftWork too, before any time passes, so nobody waits fifteen
+  seconds at the bench to be told no.
+*/
+const NO_RECIPE_MATCHED = 'Nothing was made. What went in matches no recipe at this bench, ' +
+                          'so your materials are kept.';
+
+/** True for a brew or an enchantment: made from nothing, at a lab or an enchanter. */
+function madeFromNothing(craftedItemBaseId, effects) {
+  return (Number(craftedItemBaseId) || 0) >= 0xff000000 || Array.isArray(effects);
+}
+
 function recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects) {
   /*
     WHAT MADE IT, NOT WHAT IT IS.
@@ -11507,98 +11564,27 @@ function recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects) {
     A BREWED POTION HAS NO RECORD. The engine's own rule, written down in the
     spoils block: a form id below 0xff000000 was placed by a plugin and one
     above it was made at runtime. Mixing a potion and enchanting an item both
-    MAKE A NEW FORM, so the id is above the line and kindOf, which reads plugin
+    MAKE A NEW FORM, so the id is above the line, and kindOf, which reads plugin
     records, answers nothing at all. The gate refused every brew and every
     enchantment: the change written to let the Alchemist work was the thing
     stopping it.
 
-    AND TEMPERING ARRIVES HERE NOW. recipes.json still says the server is never
-    asked about a temper, and that was true when it was written: CraftService
-    throws out the armour table and the sharpening wheel before it considers a
-    recipe. But throwing out every candidate leaves the recipe list EMPTY, and
-    an empty list is exactly what the fork patch now reports rather than drops.
-    A tempered sword is a WEAP, so it read as an enchantment and was refused to
-    every smith in the world.
+    AND TEMPERING ARRIVED HERE. CraftService throws out the armour table and
+    the sharpening wheel before it considers a recipe, which leaves the recipe
+    list EMPTY, and an empty list is what the fork patch reports rather than
+    drops. A tempered sword is a WEAP, so it read as an enchantment and was
+    refused to every smith in the world.
 
-    So the runtime line is the discriminator, and it is the only one that is
-    reliable. Above it, something was made from nothing: a brew or an
-    enchantment, and the bench says which. Below it, the item already existed
-    and this is tempering or something else the recipe gate has already had its
-    say about, so it is not this gate's business.
+    So the runtime line, or the effects the engine names, is the
+    discriminator (madeFromNothing). Above it, something was made from
+    nothing: a brew or an enchantment, and the bench says which. Below it the
+    item already existed, and a craft of it that matched no recipe makes
+    nothing (#4695).
 
     Found by the audit of 21 September, all three.
   */
   var RUNTIME = 0xff000000;
-  /*
-    OR THE ENGINE SAYS WHAT WENT INTO IT (#1389). An enchanted piece keeps its
-    own record and only its enchantment is new, so the id of what arrived is
-    under the line; the effects the engine hands over are what mark it as an
-    enchantment, and the bench says whose. Today's engine hands over none.
-  */
-  var madeFromNothing = (Number(craftedItemBaseId) || 0) >= RUNTIME || Array.isArray(effects);
-
-  if (!madeFromNothing) {
-    /*
-      A thing that already existed, with no recipe behind it. Tempering is the
-      case that matters and there is nothing here to gate: the rulebook's
-      Mastercraft perk is about tempering and was never enforceable anyway.
-      Let it through and say so once, so the log shows this path being used
-      rather than being silent.
-
-      IT IS NOT ONLY TEMPERING. CraftService matches a recipe only when the
-      client's list holds exactly the count of each input the recipe wants, so
-      an ordinary smithing craft whose list says more of one of them comes
-      here as well, and the recipe gate never sees it. On the dev server on
-      23 September a Riekling helmet whose recipe wants three iron ingots
-      arrived listing thirteen entries, sixteen ingots among them, and was
-      allowed on this path; the server then failed to take the inputs because
-      one listed entry was not in the pack (To Do 347). So the line says what
-      is known, that no recipe matched, and not what it was assumed to be.
-    */
-
-    /*
-      BUT SOMEBODY'S OWN WORK IS STILL THEIRS WITHOUT A RECIPE (To Do 347g).
-
-      Until 24 September everything below the line was allowed with no race,
-      profession or rank asked, so a list of inputs that was off by one entry
-      was a door round the whole craft gate. The stale furniture streak after
-      a respawn opens it on its own, which is how the Riekling helmet came
-      through on 23 September, and a changed client could open it on purpose.
-      Patrick, 23 September: "Riekling stuff should only be able to be made by
-      a riekling", and this path let anybody make it.
-
-      So when a row in RECIPES_BY_ID makes this item, each such row goes to
-      craftAnswer, the same question the recipe gate asks of a matched recipe:
-      nobody, race, profession, half, rank. The craft goes through when any
-      row lets this person make it, because one item can have several recipes
-      at different ranks (Apple Dumpling has four, at novice and advanced) and
-      nothing here says which one the client reached for. When none does, it
-      is refused with the sentence of the lowest ranked row, so the rank named
-      is the least that would have done.
-
-      THREE THINGS STILL COME THROUGH UNASKED, EXACTLY AS BEFORE. Tempering, at
-      the sharpening wheel and the armour table, whose recipes CraftService
-      throws out: 1,190 of the 1,773 things the table makes can also be
-      tempered, so a tempered steel sword must never be read as somebody making
-      one. No furniture in the load order carries either of those two keywords
-      beside another one, measured on 24 September, so the bench keyword alone
-      tells a temper apart. An item no row makes, which is stock anybody may
-      make. And a bench that cannot be read or that BENCH_BY_BASE does not
-      know: that is a hole in our table, and it must not cost anybody their
-      materials.
-
-      craftAnswer's one side effect is the once-only note for somebody with no
-      profession yet, and it only sets it on an answer that allows. The loop
-      stops at the first of those, so asking several rows tells that person
-      once, the same as a matched recipe does, and the note is said here rather
-      than set and swallowed.
-
-      The work is not credited and no handle is taken, which is how this path
-      has always been. The server matched these inputs to nothing, and on 23
-      September the helmet allowed here was then dropped, because one input on
-      its list was not in the pack, so a credit or a handle here would have
-      been paid for a craft that never happened.
-    */
+  if (!madeFromNothing(craftedItemBaseId, effects)) {
     var benchKey = '';
     try {
       var benchBase = mp.get(workbenchId, 'baseDesc');
@@ -11610,18 +11596,13 @@ function recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects) {
     }
     var tempering = benchKey === '88108:Skyrim.esm' || benchKey === 'adb78:Skyrim.esm';
     /*
-      A TEMPER IS REFUSED, AND IT IS NOT WORK (#1384). Tempering at the
-      sharpening wheel and the armour table is cut: its 1809 rows are in
-      docs/systems/cut-items.md, held so an event can bring one back, and a
-      piece is mended with a kit (the durability block). Every craft
-      that reaches this line at one of those two benches is a temper, because
-      every recipe either of them carries is one.
-
-      It used to be let through, and it did nothing for anybody: the engine
-      then took the plain piece and the ingot and handed a plain piece back
-      (CraftEvent::OnFireSuccess carries no temper level), so the person lost
-      an ingot, and a piece whose condition is in its name was not found at
-      all. Refused here, they keep the ingot, and nothing is credited.
+      A TEMPER SAYS THE KIT (#1384). Tempering at the sharpening wheel and the
+      armour table is cut: its 1809 rows are in docs/systems/cut-items.md,
+      held so an event can bring one back, and a piece is mended with a kit
+      (the durability block). Every recipe either of those two benches
+      carries is a temper, so the bench alone says which line to give. Both
+      benches are shut (BENCH_ACCESS), so this is only a temper that reaches
+      the server anyway.
     */
     if (tempering) {
       var noTemper = 'Tempering is not done here. A piece is mended with a repair kit: ' +
@@ -11632,66 +11613,12 @@ function recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects) {
           'at bench', benchKey);
       return false;
     }
-    var outDesc = null;
-    if (benchKey && !tempering) {
-      try { outDesc = mp.getDescFromId(craftedItemBaseId); } catch (e) { outDesc = null; }
-    }
-    if (outDesc && typeof outDesc === 'string') {
-      var allowedBy = null;
-      var refusedBy = null;
-      for (var rid in RECIPES_BY_ID) {
-        if (!Object.prototype.hasOwnProperty.call(RECIPES_BY_ID, rid)) { continue; }
-        var row = RECIPES_BY_ID[rid];
-        if (!row || typeof row !== 'object' || row.out !== outDesc) { continue; }
-        var answer = craftAnswer(actorId, row);
-        if (!answer.refusal) {
-          allowedBy = { id: rid, row: row, answer: answer };
-          break;
-        }
-        if (!refusedBy ||
-            RANK_LADDER.indexOf(String(row.rank || 'novice').toLowerCase()) <
-            RANK_LADDER.indexOf(String(refusedBy.row.rank || 'novice').toLowerCase())) {
-          refusedBy = { id: rid, row: row, answer: answer };
-        }
-      }
-      if (allowedBy) {
-        /*
-          The trade's tool is asked here as the recipe gate asks it (#3162),
-          and not worn, for the reason nothing is credited or taken on this
-          path: the server matched these inputs to nothing.
-        */
-        var rowTool = benchToolKey(allowedBy.row);
-        var noRowTool = rowTool ? toolGate(actorId, rowTool) : null;
-        if (noRowTool) {
-          notify(actorId, noRowTool);
-          say(actorId, noRowTool);
-          log(actorId.toString(16), 'was refused', outDesc, '(' + allowedBy.row.name + ')',
-              'with no recipe matched at bench', benchKey + ': no', toolFor(rowTool).name);
-          return false;
-        }
-        if (allowedBy.answer.note) {
-          notify(actorId, allowedBy.answer.note);
-          say(actorId, allowedBy.answer.note);
-        }
-        log(actorId.toString(16), 'worked', outDesc, 'at bench', benchKey,
-            'with no recipe matched, and', allowedBy.id, '(' + allowedBy.row.name + ') lets them make it');
-        return;
-      }
-      if (refusedBy) {
-        notify(actorId, refusedBy.answer.refusal);
-        say(actorId, refusedBy.answer.refusal);
-        log(actorId.toString(16), 'was refused', outDesc, '(' + refusedBy.row.name + ')',
-            'with no recipe matched at bench', benchKey + ':', refusedBy.answer.refusal);
-        return false;
-      }
-    }
-
-    log(actorId.toString(16), 'worked', craftedItemBaseId.toString(16),
-        'at bench', (workbenchId || 0).toString(16) +
-        ' and no recipe matched the inputs the client listed. Allowed:' +
-        ' tempering comes this way, and so does a craft whose list of' +
-        ' inputs matches no recipe exactly.');
-    return;
+    notify(actorId, NO_RECIPE_MATCHED);
+    say(actorId, NO_RECIPE_MATCHED);
+    log(actorId.toString(16), 'was refused a craft of', (Number(craftedItemBaseId) || 0).toString(16),
+        'at bench', (workbenchId || 0).toString(16) + ' (' + (benchKey || 'unknown bench') + ')',
+        'that matches no recipe; the client listed', JSON.stringify(arguments[4] || null));
+    return false;
   }
 
   /*
@@ -12170,6 +12097,11 @@ mp.onCraftWork = guard('onCraftWork', function (actorId, craftedItemBaseId, coun
     if (!desc && typeof recipeMovedInGame === 'function') {
       desc = recipeMovedInGame(craftedItemBaseId, workbenchId, arguments[6]);
     }
+  }
+  // A craft no recipe names, that is neither a brew nor an enchantment,
+  // makes nothing (#4695): recipelessCraft says so now, not after the wait.
+  if (!recipeId && !desc && !madeFromNothing(craftedItemBaseId, effects)) {
+    return recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects, arguments[6]);
   }
   const row = (desc && typeof desc === 'string') ? craftRow(desc) : null;
   // The same read-only learning gate is asked again at completion. Its
