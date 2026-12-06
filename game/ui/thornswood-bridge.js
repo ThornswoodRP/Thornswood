@@ -375,6 +375,84 @@
   }
 
   /*
+    READING BACK (#4420).
+
+    Many panels answer in the chat, and the box shows a dozen lines, so a
+    long answer or a busy room pushed a line out of sight before it was
+    read, and nothing brought it back. The front's list can scroll, but no
+    key moved it and this page draws no pointer to drag it with. And add()
+    set the front's needToScroll on every line, so any line arriving put
+    the list back on the newest one.
+
+    So with the box open, Page Up shows the box's worth of lines before what
+    is shown and Page Down the box's worth after, keeping two lines of the
+    last view so the place is not lost. While the list is back, a new line
+    is kept but does not move it, and the line that drops off the top as
+    LINES_KEPT is passed is taken out of where the view sits, so what is
+    being read stays put. Shutting the box, by sending or Escape or the
+    idle close, puts the list on the newest line, so the chat read over a
+    shoulder is never stuck in the past.
+
+    LINES_KEPT is how many lines the list holds; an older line is gone. The
+    BACK_CLASS on <html> draws "Page Down for newer lines" on the list
+    while it is back, for the same reason as the fade's class: React owns
+    #chat and nothing owns <html>.
+  */
+  var LINES_KEPT = 50;
+  var BACK_CLASS = 'thornswood-chat-back';
+  var KEEP_IN_VIEW = 2;
+  var back = false;
+
+  function chatList() {
+    try { return document.querySelector('#chat .chat-list'); } catch (e) { return null; }
+  }
+
+  function lastTop(list) {
+    return Math.max(0, list.scrollHeight - list.clientHeight);
+  }
+
+  function markBack(on) {
+    back = !!on;
+    try { window.needToScroll = !back; } catch (e) { }
+    try {
+      if (back) document.documentElement.classList.add(BACK_CLASS);
+      else document.documentElement.classList.remove(BACK_CLASS);
+    } catch (e) { }
+  }
+
+  // One line's height, read off the list: the gap between two lines' tops.
+  function lineStep(list) {
+    var a = list.firstElementChild, b = a && a.nextElementSibling;
+    if (a && b && b.offsetTop > a.offsetTop) return b.offsetTop - a.offsetTop;
+    return a && a.offsetHeight ? a.offsetHeight : 20;
+  }
+
+  function readBack(dir) {
+    var list = chatList();
+    if (!list) return;
+    var step = Math.max(lineStep(list), list.clientHeight - KEEP_IN_VIEW * lineStep(list));
+    var to = Math.min(lastTop(list), Math.max(0, list.scrollTop + dir * step));
+    list.scrollTop = to;
+    // At the newest line within a pixel, the list follows again.
+    markBack(lastTop(list) - list.scrollTop > 1);
+  }
+
+  function toNewest() {
+    markBack(false);
+    try { if (window.scrollToLastMessage) window.scrollToLastMessage(); } catch (e) { }
+  }
+
+  // How far up the list moves when the oldest `count` lines are taken out:
+  // the distance from the first line's top to the top of the first one kept.
+  function dropHeight(list, count) {
+    var first = list.firstElementChild, kept = first;
+    for (var i = 0; i < count && kept; i++) kept = kept.nextElementSibling;
+    if (!first) return 0;
+    if (!kept) return list.scrollHeight;
+    return Math.max(0, kept.offsetTop - first.offsetTop);
+  }
+
+  /*
     The needs bars, hidden from the Settings panel in the game (NeedsBars in
     Thornswood.ini, window.THORNSWOOD.needsBars, #3126). The bars are a div the
     server's own script writes into this page, #ts-hud, and it is rewritten
@@ -440,6 +518,8 @@
     } catch (e) { }
     if (was) {
       tell('typing-off');
+      // Back on the newest line for whoever glances at the chat next.
+      if (back) toNewest();
       // The box was open and is shut now, sent or not: start the clock. Not
       // on every call, because draw() calls this after each line as well.
       fadeLater();
@@ -517,6 +597,13 @@
     if (!window.thornswoodTyping) return;
     var k = e.key;
     if (k === 'Escape' || e.keyCode === 27) { setTimeout(blurInput, 0); return; }
+    // Reading back (#4420). Taken here so the box itself does nothing with
+    // them; they are not a line's keys.
+    if (k === 'PageUp' || e.keyCode === 33 || k === 'PageDown' || e.keyCode === 34) {
+      e.preventDefault();
+      readBack(k === 'PageUp' || e.keyCode === 33 ? -1 : 1);
+      return;
+    }
     if ((k === 'Enter' || e.keyCode === 13) && !e.shiftKey) {
       // Not the one that opened the box. See the note on openedAt.
       if (Date.now() - openedAt < 400) { return; }
@@ -722,17 +809,28 @@
     // cursor on screen in the middle of playing.
     '#chat .chat-corner,#chat .react-resizable-handle{display:none !important}',
 
-    /* No scrollbar, and no scrolling.
+    /* No scrollbar: reading back is on keys (#4420).
      *
-     * The message list is a fixed window onto the last few lines and it
-     * already follows the newest one. A scrollbar on it is a control that only
-     * works with a mouse, and reaching for the mouse while playing means
-     * taking the keyboard off the game. The old lines are not lost, there is
-     * just no way to drag back to them, which is the right trade for a chat
-     * you read over your shoulder. */
-    '#chat .chat-messages,#chat .chat-body,#chat ul,#chat ol{' +
-      'overflow:hidden !important;scrollbar-width:none !important}',
+     * The message list, the front's .chat-list, is a window onto the last
+     * LINES_KEPT lines and follows the newest one. A scrollbar on it is a
+     * control that only works with a mouse, and this page draws no pointer,
+     * so the bar stays hidden. With the box open, Page Up and Page Down move
+     * the list back and forward a box at a time (see readBack), and shutting
+     * the box puts it on the newest line again. Lines older than LINES_KEPT
+     * are gone.
+     *
+     * No scroll anchoring on the list: the browser's own would move the
+     * view when a line drops off the top, and readBack keeps the view on
+     * the line being read itself. */
+    '#chat .chat-list{overflow-anchor:none !important}',
     '#chat ::-webkit-scrollbar{width:0 !important;height:0 !important;display:none !important}',
+
+    // While the list is back from the newest line, it says so and names the
+    // key that goes forward, at its bottom edge over the last line shown.
+    '#chat .chat-main>.list{position:relative}',
+    'html.' + BACK_CLASS + ' #chat .chat-main>.list::after{content:"Page Down for newer lines";' +
+      'position:absolute;right:8px;bottom:0;padding:0 6px;font-size:13px;color:#c6aa6d;' +
+      'background-color:rgba(0,0,0,.55);border-radius:3px;pointer-events:none}',
 
     /* And no mouse cursor anywhere on this page.
      *
@@ -864,26 +962,37 @@
         return false;
       }
 
+      // Read back from the newest line, the view stays on what is being
+      // read: the height of the lines that drop off the top comes off it.
+      var list = back ? chatList() : null;
+      var drop = window.chatMessages.length + 1 - LINES_KEPT;
+      var up = list && drop > 0 ? dropHeight(list, drop) : 0;
       window.chatMessages.push({
         category: category || 'plain',
         opacity: 1,
         text: text
       });
-      while (window.chatMessages.length > 50) window.chatMessages.shift();
+      while (window.chatMessages.length > LINES_KEPT) window.chatMessages.shift();
 
       draw();
+      if (list) {
+        list.scrollTop = Math.max(0, list.scrollTop - up);
+        markBack(lastTop(list) - list.scrollTop > 1);
+      }
       // Back on screen for a new line, whoever sent it, and the clock starts
       // again. While the box is open it stays up and blurInput starts the
       // clock when it shuts.
       if (window.thornswoodTyping) unfade(); else fadeLater();
-      try { window.needToScroll = true; } catch (e) { }
-      try { if (window.scrollToLastMessage) window.scrollToLastMessage(); } catch (e) { }
+      // On the newest line the list follows; read back it stays (#4420).
+      try { window.needToScroll = !back; } catch (e) { }
+      try { if (!back && window.scrollToLastMessage) window.scrollToLastMessage(); } catch (e) { }
       return true;
     },
 
     clear: function () {
       window.chatMessages.length = 0;
       draw();
+      markBack(false);
     },
 
     /** What the game side asks for when something looks wrong. */
