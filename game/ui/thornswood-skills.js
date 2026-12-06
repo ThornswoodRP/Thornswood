@@ -2336,9 +2336,13 @@
   var BAND_WORDS = { fine: 'fine', weary: 'weary', bad: 'bad', spent: 'spent' };
   var REST_WORDS = {
     sit: 'sitting', campfire: 'sitting by a fire', rough: 'in a bed nobody can lend you',
-    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed', bedroll: 'in a bedroll',
+    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed',
     // An inn or a temple nobody holds (#2246).
-    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire'
+    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire',
+    // A bedroll, under the bed of the same place (#8129).
+    rollrough: 'on a bedroll nobody can lend you', rollcamp: 'on a bedroll by a fire',
+    rollinn: 'on a bedroll you may use', rollbed: 'on your own bedroll',
+    rollcommon: 'on an inn or temple bedroll nobody holds', rollcommonfire: 'on an inn or temple bedroll by a fire'
   };
   var PLACE_WORDS = {
     indoors: 'indoors', outdoors: 'out of doors', rain: 'out in the rain', snow: 'out in the snow',

@@ -492,7 +492,7 @@ const B1 = 'b1:Skyrim.esm';
   yes('R9 the restart is told apart from a reload by a mark on globalThis',
       block.indexOf('var restart = !g.__thornswoodFurnitureStartedAt;') >= 0 &&
       block.indexOf('g.__thornswoodFurniture.standAll(restart);') >= 0);
-  yes('R10 the server reads the towns from the TOWN_CELLS table', block.indexOf("var TOWN_CELLS = table('TOWN_CELLS');") >= 0);
+  yes('R10 the server reads the towns from the TOWN_CELLS table', read('game/gamemode.js').indexOf("var TOWN_CELLS = table('TOWN_CELLS');") >= 0);
   yes('R10 the dispatcher hands the line to the block, for the staff proof',
       gm.indexOf('var arranged = arrange.command(actorId, parts.slice(1), cmd);') >= 0);
 }
@@ -513,7 +513,7 @@ const B1 = 'b1:Skyrim.esm';
       block.indexOf('& 0x02') >= 0);
   yes('the angle is set before the move, the boards\' way', /turn: function \(id, angle\) \{ refCall\('SetAngle'/.test(block) &&
       /api\.turn\(id, angle\);\s*\n\s*api\.moveNear\(id, anchor, pos\);/.test(block));
-  yes('the pieces are stood when the server starts', block.indexOf('g.__thornswoodFurniture.standAll();') >= 0);
+  yes('the pieces are stood when the server starts', block.indexOf('g.__thornswoodFurniture.standAll(restart);') >= 0);
   yes('every action is logged under [property]', block.indexOf("var a = ['[property]'];") >= 0);
 }
 

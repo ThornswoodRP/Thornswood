@@ -103,29 +103,11 @@ def keywords(plugins):
     return kywd, kws
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument('--data', default=os.environ.get('THORNSWOOD_DATA') or r'C:\Thornswood\Game\Data')
-    ap.add_argument('--out', default=os.path.join(ROOT, 'game', 'data', 'town-cells.json'))
-    ap.add_argument('--tables', default=None,
-                    help='the folder of gamemode tables (#5191); game/gamemode-tables when not given')
-    ap.add_argument('--check', action='store_true')
-    args = ap.parse_args()
-
-    order = wb.load_order(args.data)
-    missing = [n for p, n in order if not os.path.isfile(p)]
-    if missing:
-        print('STOP. %d plugin(s) of the load order are not there: %s' % (len(missing), ', '.join(missing[:6])))
-        return 1
-    plugins = [wb.Plugin(p, n) for p, n in order]
-    stop = wb.collection_stop(plugins, wb.OURS + wb.AFTER, args.data)
-    if stop:
-        print(stop)
-        return 2
+def measure(plugins):
+    """The town ground of the load order: the TOWN_CELLS table by worldspace,
+    the town squares and squares of ground in each, and each town location's
+    squares by worldspace's name."""
     names = {pl.name.lower(): pl.name for pl in plugins}
-    print('The load order: %d plugins, game\\data\\last-plugin.json\'s then %s; %s read from game\\content'
-          % (len(plugins), ' and '.join(wb.AFTER), ', '.join(wb.OURS + wb.AFTER)))
-
     lctn, worlds, cells, _ = bh.read(plugins, set())
     kywd, kws = keywords(plugins)
 
@@ -172,6 +154,38 @@ def main():
             del table[wd]
     for row in table.values():
         row['except'].sort(key=lambda s: tuple(int(v) for v in s.split(',')))
+    return table, counts, ground, towns
+
+
+def table_text(table):
+    """The TOWN_CELLS table's text, as the gamemode reads it."""
+    return json.dumps({wd: {'town': row['town'], 'except': row['except']} for wd, row in sorted(table.items())},
+                      sort_keys=True, separators=(',', ':'))
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--data', default=os.environ.get('THORNSWOOD_DATA') or r'C:\Thornswood\Game\Data')
+    ap.add_argument('--out', default=os.path.join(ROOT, 'game', 'data', 'town-cells.json'))
+    ap.add_argument('--tables', default=None,
+                    help='the folder of gamemode tables (#5191); game/gamemode-tables when not given')
+    ap.add_argument('--check', action='store_true')
+    args = ap.parse_args()
+
+    order = wb.load_order(args.data)
+    missing = [n for p, n in order if not os.path.isfile(p)]
+    if missing:
+        print('STOP. %d plugin(s) of the load order are not there: %s' % (len(missing), ', '.join(missing[:6])))
+        return 1
+    plugins = [wb.Plugin(p, n) for p, n in order]
+    stop = wb.collection_stop(plugins, wb.OURS + wb.AFTER, args.data)
+    if stop:
+        print(stop)
+        return 2
+    print('The load order: %d plugins, game\\data\\last-plugin.json\'s then %s; %s read from game\\content'
+          % (len(plugins), ' and '.join(wb.AFTER), ', '.join(wb.OURS + wb.AFTER)))
+
+    table, counts, ground, towns = measure(plugins)
 
     print('')
     print('Town ground, by the keywords %s on a place\'s location or one it is inside:' % ' and '.join(TOWN_KEYWORDS))
@@ -200,8 +214,7 @@ def main():
         'builtAgainst': [{'name': pl.name, 'size': pl.size, 'sha256': pl.sha256} for pl in plugins],
     }
     out_text = json.dumps(payload, indent=1, sort_keys=True) + '\n'
-    town_text = json.dumps({wd: {'town': row['town'], 'except': row['except']} for wd, row in sorted(table.items())},
-                           sort_keys=True, separators=(',', ':'))
+    town_text = table_text(table)
 
     if args.check:
         old = io.open(args.out, encoding='utf-8').read() if os.path.isfile(args.out) else ''
