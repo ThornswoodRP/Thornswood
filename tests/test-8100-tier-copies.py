@@ -11,7 +11,6 @@ copier does not know stops the build. Then the content builder's writer puts
 the copies in the plugin and they read back as built. Read only.
 """
 import importlib.util
-import json
 from pathlib import Path
 import struct
 import sys
