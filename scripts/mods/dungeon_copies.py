@@ -19,7 +19,9 @@ offers. A place's rooms are every interior cell joined to the first by doors,
 and the build stops when the table's list is not that (a room added or lost in
 the masters is a new measurement, not a silent change). Of every room the
 winning record among the five masters is copied: the cell, its placed things
-(REFR), its actors (ACHR) and its navmeshes (NAVM). The plugin's masters are
+(REFR), its actors (ACHR) and its navmeshes (NAVM). A placed thing or navmesh
+whose winning record is deleted (seven in these rooms, measured 6 Dec 2026) is
+not in the game, so it is not copied. The plugin's masters are
 those five in their order, which is every master's own order of them, so a
 form id copied from any of them means the same record here and is kept as it
 is. Only a form id that names a room, a placed thing or a navmesh of the same
@@ -53,6 +55,7 @@ import struct
 TABLE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                       'game', 'data', 'dungeon-tiers.json'))
 COMPRESSED = 0x00040000
+DELETED = 0x00000020
 INTERIOR = 0x01
 NVNM_MAGIC = 0xA5E9A03C
 
@@ -178,10 +181,13 @@ class Walked(object):
                     self.cells[ours(e.fid)] = (src, e)
                 elif e.tag in (b'REFR', b'ACHR'):
                     world, cell, child, _, _ = e.ctx
-                    if world is None and cell is not None:
+                    self.refs.pop(ours(e.fid), None)
+                    if world is None and cell is not None and not e.flags & DELETED:
                         self.refs[ours(e.fid)] = (src, e, ours(cell), child)
                 elif e.tag == b'NAVM':
-                    self.navms[ours(e.fid)] = (src, e)
+                    self.navms.pop(ours(e.fid), None)
+                    if not e.flags & DELETED:
+                        self.navms[ours(e.fid)] = (src, e)
                 else:
                     pairs = subrecords(src.data(e))
                     self.navi = (src, e, pairs)

@@ -1,0 +1,284 @@
+"""#8100: each prototype dungeon's other tiers are copies in the content plugin.
+
+SkyMP has no instances, so a tier a place offers past its lowest is a copy of
+all its rooms in Thornswood-Content.esp (scripts/mods/dungeon_copies.py,
+game/data/dungeon-tiers.json). This checks the table asks for the copies at
+the ids its copyIds say, and runs the copier over stand-in masters: the doors
+between rooms lead between the copy's rooms, the door out still leads to the
+world, a navmesh and its info name the copy's room and door, a record the
+masters delete is left out, every editor id names its tier, and anything the
+copier does not know stops the build. Then the content builder's writer puts
+the copies in the plugin and they read back as built. Read only.
+"""
+import importlib.util
+import json
+from pathlib import Path
+import struct
+import sys
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'scripts/mods'))
+import dungeon_copies as DC  # noqa: E402
+SPEC = importlib.util.spec_from_file_location('content', ROOT/'scripts/mods/Add-ContentRecords.py')
+CONTENT = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(CONTENT)
+
+MASTERS = list(CONTENT.PLUGIN_MASTERS)
+
+
+def fid_of(desc):
+    return CONTENT.local_fid(desc, MASTERS, CONTENT.PLUGIN)
+
+
+def sub(tag, body):
+    return tag + struct.pack('<H', len(body)) + body
+
+
+def xtel(to):
+    return sub(b'XTEL', struct.pack('<I', to) + b'\x00' * 28)
+
+
+def cell(edid):
+    return sub(b'EDID', edid + b'\x00') + sub(b'DATA', b'\x01\x00')
+
+
+def nvnm(cell_fid, door):
+    b = struct.pack('<IIII', 12, DC.NVNM_MAGIC, 0, cell_fid)
+    b += struct.pack('<I', 0) + struct.pack('<I', 0)                # vertices, triangles
+    b += struct.pack('<I', 1) + struct.pack('<IIH', 0, 0x401, 3)    # an edge link to another navmesh
+    b += struct.pack('<I', 1) + struct.pack('<HII', 3, 0, door)     # a door triangle
+    b += struct.pack('<I', 0)                                       # cover triangles
+    b += struct.pack('<I', 0) + b'\x00' * 32                        # the grid
+    return sub(b'NVNM', b)
+
+
+def nvmi(navm, door, cell_fid):
+    b = struct.pack('<I', navm) + b'\x00' * 20
+    b += struct.pack('<I', 0) + struct.pack('<I', 0)                # merged into, preferred merges
+    b += struct.pack('<I', 1) + struct.pack('<II', 0, door)         # linked doors
+    b += b'\x00' + b'\x00' * 4 + struct.pack('<II', 0, cell_fid)    # no island; the room
+    return b
+
+
+class Entry(object):
+    def __init__(self, tag, fid, data, ctx=None, flags=0):
+        self.tag, self.fid, self.data, self.ctx, self.flags = tag, fid, data, ctx, flags
+
+
+ROOMS = (0x100, 0x101)
+WORLD = 0x3C
+FILES = {
+    'Skyrim.esm': [
+        Entry(b'CELL', 0x100, cell(b'TestRoomA')),
+        Entry(b'CELL', 0x101, cell(b'TestRoomB')),
+        Entry(b'CELL', 0x500, cell(b'Elsewhere')),
+        Entry(b'REFR', 0x200, sub(b'EDID', b'DoorAB\x00') + sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x201),
+              (None, 0x100, 9, None, None)),
+        Entry(b'REFR', 0x202, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x300), (None, 0x100, 8, None, None)),
+        Entry(b'ACHR', 0x205, sub(b'NAME', struct.pack('<I', 0x77)) + sub(b'XESP', struct.pack('<II', 0x202, 0)),
+              (None, 0x100, 8, None, None)),
+        Entry(b'REFR', 0x201, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x200), (None, 0x101, 9, None, None)),
+        Entry(b'REFR', 0x204, sub(b'NAME', struct.pack('<I', 0x44)), (None, 0x101, 9, None, None)),
+        Entry(b'REFR', 0x300, sub(b'NAME', struct.pack('<I', 0x31)) + xtel(0x202), (WORLD, 0x900, 8, None, None)),
+        Entry(b'REFR', 0x501, sub(b'NAME', struct.pack('<I', 0x44)), (None, 0x500, 9, None, None)),
+        Entry(b'NAVM', 0x400, nvnm(0x101, 0x201)),
+    ],
+    'Update.esm': [Entry(b'REFR', 0x204, b'', (None, 0x101, 9, None, None), flags=DC.DELETED)],
+    'Dawnguard.esm': [],
+    'HearthFires.esm': [],
+    'Dragonborn.esm': [Entry(b'NAVI', 0x12FB4, sub(b'NVER', struct.pack('<I', 12))
+                             + sub(b'NVMI', nvmi(0x400, 0x201, 0x101))
+                             + sub(b'NVPP', struct.pack('<I', 0)))],
+}
+
+
+class FakePlugin(object):
+    def __init__(self, path, name, index):
+        self.name = name
+        self.masters = MASTERS[:MASTERS.index(name)]
+        self.entries = FILES[name]
+
+    def gid(self, fid):
+        return ((self.masters + [self.name])[fid >> 24].lower(), fid & 0xFFFFFF)
+
+    def walk(self, want):
+        return [e for e in self.entries if e.tag in want]
+
+    def data(self, e):
+        return e.data
+
+
+class FakeLast(object):
+    Plugin = FakePlugin
+
+
+def table(cells=('100:Skyrim.esm', '101:Skyrim.esm')):
+    def copy(at):
+        return {'first': '%x' % at, 'cells': dict((c, '%x:Thornswood-Content.esp' % (at + i)) for i, c in enumerate(cells))}
+    return {'copyIds': {'first': '200000', 'step': '4000'},
+            'places': [{'name': 'Test Barrow', 'tiers': [1, 2, 3], 'cells': list(cells),
+                        'copies': {'2': copy(0x200000), '3': copy(0x204000)}},
+                       {'name': 'Test Tomb', 'tiers': [5], 'cells': ['500:Skyrim.esm']}]}
+
+
+def cell_records(fids):
+    out = {}
+    for e in FILES['Skyrim.esm']:
+        if e.tag == b'CELL' and e.fid in fids:
+            out[(b'CELL', e.fid)] = (0, e.data, 'Skyrim.esm', None)
+    return out
+
+
+def build(t=None):
+    return DC.build(FakeLast, 'masters', MASTERS, 5, fid_of, cell_records, t or table())
+
+
+def fields(data):
+    return DC.subrecords(data)
+
+
+class TheTable(unittest.TestCase):
+    def test_the_real_table_asks_for_its_copies_at_their_ids(self):
+        real = DC.load()
+        plan = DC.plan(real, fid_of, 5)
+        self.assertEqual(len(plan), sum(len(p['tiers']) - 1 for p in real['places']))
+        top = max(at + len(cells) for _, _, at, _, cells in plan)
+        self.assertLess(top, CONTENT.NEXT_OBJECT_ID)
+        for place in real['places']:
+            if place['tiers'] == [5]:
+                self.assertFalse(place.get('copies'), '%s is one tier only' % place['name'])
+
+    def test_a_copy_at_the_wrong_id_stops_it(self):
+        t = table()
+        t['places'][0]['copies']['3']['first'] = '208000'
+        with self.assertRaises(ValueError):
+            DC.plan(t, fid_of, 5)
+
+
+class TheCopies(unittest.TestCase):
+    def setUp(self):
+        self.cells, self.navi, self.plan = build()
+        self.by = dict((c[0], (c, kids)) for c, kids in self.cells)
+
+    def test_two_copies_of_two_rooms(self):
+        self.assertEqual(sorted(self.by), [0x5200000, 0x5200001, 0x5204000, 0x5204001])
+
+    def test_ids_go_rooms_then_navmeshes_then_things_in_form_id_order(self):
+        kids = self.by[0x5200000][1] + self.by[0x5200001][1]
+        got = dict((fid, (tag, data)) for fid, tag, _, data, _ in kids)
+        self.assertEqual(got[0x5200002][0], b'NAVM')
+        self.assertEqual([got[f][0] for f in (0x5200003, 0x5200004, 0x5200005, 0x5200006)],
+                         [b'REFR', b'REFR', b'REFR', b'ACHR'])
+
+    def test_the_doors_between_rooms_lead_between_the_copys_rooms(self):
+        kids = dict((fid, data) for c in (0x5200000, 0x5200001) for fid, _, _, data, _ in self.by[c][1])
+        to = dict((fid, struct.unpack_from('<I', dict(fields(d))[b'XTEL'])[0])
+                  for fid, d in kids.items() if b'XTEL' in dict(fields(d)))
+        self.assertEqual(to[0x5200003], 0x5200004)   # the copy of 0x200 leads to the copy of 0x201
+        self.assertEqual(to[0x5200004], 0x5200003)
+        self.assertEqual(to[0x5200005], 0x300)       # the door out still leads to the world door
+
+    def test_an_enable_parent_in_the_place_is_the_copys(self):
+        achr = [d for fid, tag, _, d, _ in self.by[0x5200000][1] if tag == b'ACHR'][0]
+        self.assertEqual(struct.unpack_from('<I', dict(fields(achr))[b'XESP'])[0], 0x5200005)
+
+    def test_persistent_things_stay_persistent(self):
+        persistent = dict((fid, p) for fid, _, _, _, p in self.by[0x5200000][1])
+        self.assertEqual(persistent, {0x5200003: False, 0x5200005: True, 0x5200006: True})
+
+    def test_a_record_the_masters_delete_is_left_out(self):
+        self.assertEqual([fid for fid, *_ in self.by[0x5200001][1]], [0x5200002, 0x5200004])
+
+    def test_the_navmesh_names_the_copys_room_and_door(self):
+        fid, tag, _, data, persistent = self.by[0x5200001][1][0]
+        nv = dict(fields(data))[b'NVNM']
+        self.assertEqual(struct.unpack_from('<I', nv, 12)[0], 0x5200001)
+        self.assertEqual(struct.unpack_from('<I', nv, 32)[0], 0x401)   # another navmesh is not moved
+        self.assertEqual(struct.unpack_from('<I', nv, 48)[0], 0x5200004)
+        self.assertFalse(persistent)
+
+    def test_the_navmesh_info_has_an_entry_for_each_copy(self):
+        fid, flags, data = self.navi
+        self.assertEqual(fid, 0x12FB4)
+        pairs = fields(data)
+        self.assertEqual([t for t, _ in pairs], [b'NVER', b'NVMI', b'NVMI', b'NVPP'])
+        first = pairs[1][1]
+        self.assertEqual(struct.unpack_from('<I', first)[0], 0x5200002)
+        self.assertEqual(struct.unpack_from('<II', first, 36)[1], 0x5200004)
+        self.assertEqual(struct.unpack_from('<I', first, len(first) - 4)[0], 0x5200001)
+
+    def test_every_editor_id_names_its_tier(self):
+        room = dict(fields(self.by[0x5204000][0][2]))
+        self.assertEqual(room[b'EDID'], b'TestRoomATier3\x00')
+        door = [d for fid, _, _, d, _ in self.by[0x5200000][1] if fid == 0x5200003][0]
+        self.assertEqual(dict(fields(door))[b'EDID'], b'DoorABTier2\x00')
+
+    def test_rooms_the_table_does_not_name_stop_it(self):
+        with self.assertRaises(ValueError):
+            build(table(cells=('100:Skyrim.esm',)))
+
+    def test_a_subrecord_it_does_not_know_stops_it(self):
+        FILES['Skyrim.esm'].append(Entry(b'REFR', 0x206, sub(b'ZZZZ', b'\x00' * 4), (None, 0x100, 9, None, None)))
+        try:
+            with self.assertRaises(ValueError):
+                build()
+        finally:
+            FILES['Skyrim.esm'].pop()
+
+    def test_a_plain_subrecord_naming_the_place_stops_it(self):
+        FILES['Skyrim.esm'].append(Entry(b'REFR', 0x206, sub(b'XOWN', struct.pack('<I', 0x201)),
+                                         (None, 0x100, 9, None, None)))
+        try:
+            with self.assertRaises(ValueError):
+                build()
+        finally:
+            FILES['Skyrim.esm'].pop()
+
+
+class TheWriter(unittest.TestCase):
+    def test_the_copies_read_back_in_their_blocks(self):
+        cells, navi, _ = build()
+        tree = [CONTENT.Grup(t + b'\x00' * 8 + CONTENT.GROUP_STAMP, []) for t in (b'NAVI', b'CELL')]
+        CONTENT.put_tier_copies(tree, cells, navi, CONTENT.GROUP_STAMP)
+        out = b''.join(k.bytes() for k in tree)
+        back = CONTENT.parse(out, 0, len(out))
+        self.assertEqual(CONTENT.orphan_groups(back), [])
+        recs = list(CONTENT.every_record(back))
+        self.assertEqual(len(recs), 1 + sum(1 + len(k) for _, k in cells))
+        built = {navi[0]: navi[2]}
+        for (cf, _, cd), kids in cells:
+            built[cf] = cd
+            built.update((f, d) for f, _, _, d, _ in kids)
+        self.assertEqual(dict((r.fid, r.data) for r in recs), built)
+        top = back[1]
+        blocks = dict((struct.unpack_from('<i', g.label)[0], g) for g in top.kids)
+        # The block is the object id's last decimal digit, the sub-block the
+        # one before it: 0x200000 is 2097152, 0x204000 is 2113536.
+        self.assertEqual(sorted(blocks), [2, 3, 6, 7])
+        sub0 = blocks[2].kids[0]
+        self.assertEqual(struct.unpack_from('<ii', sub0.label), (5, 3))
+        self.assertEqual([r.fid for r in sub0.kids if isinstance(r, CONTENT.Rec)], [0x5200000])
+        children = sub0.kids[1]
+        self.assertEqual([CONTENT.group_type(g) for g in children.kids], [8, 9])
+
+    def test_the_plugin_description_names_them(self):
+        cells, navi, _ = build()
+        keys = ['DUNGEON ', 'NAVI ']
+        for (cf, cfl, cd), kids in cells:
+            keys.append('CELL ' + dict(fields(cd))[b'EDID'].rstrip(b'\x00').decode())
+            keys += ['%s ' % tag.decode() for _, tag, _, _, _ in kids]
+        words, unnamed = CONTENT.description_of(keys)
+        self.assertEqual(unnamed, [])
+        self.assertIn(b'dungeon tiers', words)
+
+    def test_the_description_with_every_row_fits_its_512(self):
+        own = [w for _, whose, w in CONTENT.CONTENTS if whose == 'own' and w]
+        theirs = [w for _, whose, w in CONTENT.CONTENTS if whose == 'bethesda']
+        text = (CONTENT.DESCRIPTION_LEAD + ', '.join(own[:-1]) + ', and ' + own[-1] + '.'
+                + CONTENT.DESCRIPTION_BETHESDA + '; '.join(theirs) + '.')
+        self.assertLessEqual(len(text) + 1, CONTENT.DESCRIPTION_MOST)
+
+
+if __name__ == '__main__':
+    unittest.main()

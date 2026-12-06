@@ -473,7 +473,9 @@ CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodworking benches'),
     (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
-    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'well and water buckets'),
+    # Both buckets give water, and the two words this row lost (#8100) are
+    # what let the dungeon tiers' words fit the 512.
+    (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'water buckets'),
     (r'ACTI ThornswoodActivatorStudyDesk$', 'own', 'study desks'),
     # The placements, and the cells and worlds they stand in, are the stations
     # above and the quest sites below put in the world (the tool refuses any
