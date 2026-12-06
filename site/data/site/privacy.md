@@ -2,7 +2,7 @@
 
 What Thornswood keeps about you, why, and how to have it deleted.
 
-Last changed: 30 November 2026.
+Last changed: 6 December 2026.
 
 Thornswood is a free fan project run by a small team in their own time. It is
 not a company. This page is written plainly rather than legally, and it is
@@ -56,9 +56,34 @@ somebody's memory. The game server's door also writes down each time a
 character connects, by its profile and character numbers, and whether it
 was let in, so staff can see why somebody could not get in.
 
-**Your character.** Name, appearance, what you carry, where you are standing,
-what you have built and claimed, and the ranks you have earned. That is the
-character, and without it there is nothing to log back into.
+**Your character.** Name, appearance, what you carry, where you are standing
+and the door you came in by, what you have built and claimed, and the ranks
+you have earned. With it the server keeps how the character lives: its
+needs, wounds and illnesses, whether it is in cuffs, what it has learned, the
+work and quests it has taken, the traps it tends, the last door and bench it
+used, and marks that say a step was already done. The panels the game shows
+you, and what the server tells your game to do, are drawn from these and kept
+with them. That is the character, and without it there is nothing to log
+back into.
+
+**Your journals, friends list and mutes.** These are kept on your character
+too, so a restart keeps them:
+
+- your journals: each journal's title, and each page's title and text, as
+  you wrote them;
+- your friends list: each friend's profile number, the name their character
+  had when you became friends, and when that was;
+- who you muted: the profile number and character name of each person whose
+  voice, chat text or name over their head you turned off, and whether you
+  hid every name.
+
+A journal or a page you share is read only by the friends you shared it
+with, and only while you are both in the world. It is read from your
+character each time and never added to their journals, and taking somebody
+off your friends list ends every share with them. The last copy the server
+sent their game stays on their character on the server until they are next
+in the world. Your profile number and name are also on the friends and mute
+lists of the people who added or muted you, on their characters.
 
 **Your list of characters and your settings.** Which characters are yours,
 the slot each sits in on the launcher's menu, when each was last played and
@@ -287,7 +312,8 @@ until 24 September 2026, and both are served from here now.
 - **Your list of characters and your settings** are kept until you ask for
   them to be deleted. Each time the launcher sends your settings, they replace
   the copy kept before.
-- **Your character** is kept until you ask for it to be deleted, or until a
+- **Your character**, with its journals, friends list and mutes, is kept
+  until you ask for it to be deleted, or until a
   wipe, which is announced first. A wipe, a character reset or putting a
   backup back leaves the characters it replaced set aside on the server for
   30 days, so it can be undone, and then deleted. The server checks every
@@ -409,9 +435,12 @@ there is yours. Sign out on the launcher removes your Discord sign-in, name
 and picture from it, and uninstalling removes all of it (above).
 
 What deletion means here: your Discord link, which PCs your account played
-from, your session records and the logs your launcher sent with them, your chat, your character, your list of
+from, your session records and the logs your launcher sent with them, your chat, your character, with its journals, friends list and mutes, your list of
 characters and your settings, your answer to the rules, the applications and calls for
 help you sent through the site, your gallery pictures and your join number.
+Your name on other people's friends and mute lists, and the last copy of a
+page you shared that their game was sent, are on their characters, and a
+request does not take them off yet.
 A ticket in the Discord, and the bot's lines about it in the staff ticket
 log, are not deleted by a request: each stays until its 365 days above are
 up, because it is the record of what you were told. What cannot be undone is something you said that somebody
