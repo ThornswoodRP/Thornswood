@@ -61,7 +61,8 @@ def stops(fn, *a):
 FURN_SPECIAL, JARL_CHAIR, FORCE_3RD = 0x6E9C7, 0x10651B, 0xA56D8
 
 # 1
-policy = json.load(open(os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json'), encoding='utf-8'))
+with open(os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json'), encoding='utf-8') as f:
+    policy = json.load(f)
 rows = (policy.get('furnitureKeywordsRemoved') or {}).get('furniture', [])
 yes('1 the policy names the Windhelm throne and takes off only FurnitureForce3rdPerson',
     rows == [{'furniture': '10f636:Skyrim.esm', 'edid': 'WindhelmThrone', 'remove': ['a56d8:Skyrim.esm']}])
