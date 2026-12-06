@@ -17,7 +17,7 @@
        those: a property the gamemode starts to keep fails here until it is
        given a line. Each one kept on a person's character names the words
        of the privacy page that say it is kept, and those words must be on
-       the page. One kept only on a non-player character or on a thing in the
+       the page. One kept only on an NPC or on a thing in the
        world (a container, a farm plot, a seam, a gathering source) says where
        instead.
     2. The same for each field of thornswoodSocial, the journals, friends
@@ -91,11 +91,11 @@ const KEPT = {
   thornswoodBurn: { page: ORDERS },
   thornswoodNeeds: { page: 'its needs, wounds and illnesses' },
   thornswoodMerchant: { not: 'a guild trader, its stock and purse (npc-merchant-purses.ts)' },
-  thornswoodNpcHome: { not: 'a non-player character, its home (npc-population-policy.ts)' },
-  thornswoodNpcCommanded: { not: 'a non-player character staff spawned (npc-population-policy.ts)' },
+  thornswoodNpcHome: { not: 'an NPC, its home (npc-population-policy.ts)' },
+  thornswoodNpcCommanded: { not: 'an NPC staff spawned (npc-population-policy.ts)' },
   thornswoodNpcPatrol: { not: 'a patrol member, its road (npc-population-policy.ts)' },
-  thornswoodNpcRoutine: { not: 'a non-player character, its routine (npc-server-runtime.ts)' },
-  thornswoodNpcActivity: { not: 'a non-player character, what it is doing (npc-server-runtime.ts)' },
+  thornswoodNpcRoutine: { not: 'an NPC, its routine (npc-server-runtime.ts)' },
+  thornswoodNpcActivity: { not: 'an NPC, what it is doing (npc-server-runtime.ts)' },
   thornswoodDoor: { page: 'the last door and bench it used' },
   thornswoodBench: { page: 'the last door and bench it used' },
   thornswoodLocks: { page: ORDERS },
