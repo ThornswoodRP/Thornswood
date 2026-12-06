@@ -24,6 +24,9 @@
        are never taken;
     B  buying hands out only plain pieces, even when a piece that is not
        plain sits first on the shelf;
+    (food's days left on its name are the spoilage block's, and leave it
+    plain: game/tests/test-scenario-merchant-spoilage.js sells and buys it,
+    #8118);
     C  a commission turn-in takes only plain pieces too.
 
   No game, no files; everything is in memory.
@@ -120,6 +123,18 @@ yes('P  a masterwork piece is not', !SETTLEMENT.plainPiece(MASTERWORK));
 yes('P  an enchanted piece is not', !SETTLEMENT.plainPiece(ENCHANTED));
 yes('P  a tempered piece is not', !SETTLEMENT.plainPiece({baseId:SWORD, count:1, health:1.2}));
 yes('P  a piece being worn is not', !SETTLEMENT.plainPiece(ON_BODY));
+// Food's days left are the spoilage block's own name, and travel with the
+// food onto the shelf (#8118); the block's ownName says which names it wrote.
+const ownName = (e) => e.baseId === 0x669a2 && / \((\d{1,3} days? left|salted|smoked)\)$/.test(e.name);
+yes('P  food with its days left is plain when the spoilage block wrote the name',
+  SETTLEMENT.plainPiece({baseId:0x669a2, count:3, name:'Venison (2 days left)'}, ownName));
+yes('P  preserved food is plain the same way', SETTLEMENT.plainPiece({baseId:0x669a2, count:1, name:'Venison (salted)'}, ownName));
+yes('P  a name the spoilage block did not write is still another piece',
+  !SETTLEMENT.plainPiece(WORN, ownName) && !SETTLEMENT.plainPiece(MASTERWORK, ownName));
+yes('P  and food\'s days left with an enchantment beside them is not plain',
+  !SETTLEMENT.plainPiece({baseId:0x669a2, count:1, name:'Venison (2 days left)', poisonId:7}, ownName));
+yes('P  the trader asks the spoilage block\'s ownName for food\'s names',
+  /spoil\.ownName\(entry\)/.test(require('fs').readFileSync(path.join(ROOT, 'game', 'merchant-trading.js'), 'utf8')));
 
 // ---- V  the panel
 {

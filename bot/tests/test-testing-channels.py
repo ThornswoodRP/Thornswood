@@ -1912,7 +1912,7 @@ issue(125, 'Ladders creak', ['Main Findings'])
 run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 DOM = ('Pull request #3302 merged (1d39df361ea3), so this is in Done and stays '
        'open: the merge puts the fix on the main branch.\n\n```\nTest task: '
-       'Forge recipes\nServer: Main\n1. Open the forge.\n```\n\n---\n'
+       'Forge recipes\nServer: Main\n1. Open the forge.\nWhat should happen: the list is tidy.\n```\n\n---\n'
        '_Done on merge, .github/workflows/done-on-merge.yml_')
 COMMENTS[124] = [{'id': 444, 'body': DOM, 'user': {'login': 'github-actions[bot]'},
                   'created_at': tick()}]

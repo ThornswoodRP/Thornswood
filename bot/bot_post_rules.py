@@ -69,6 +69,33 @@ STAFF_STEP = re.compile(
     r'|\badmin\b', re.I)
 
 
+# What a Main test task is made of (#8127): its numbered steps and a "What
+# should happen:" line, so a tester can tell a pass from a fail. A paragraph
+# after the first goes on only with a line of its own, the same lines
+# done-on-merge.yml and bot/pr_tasks.py read a block with (OWN there); a
+# "Release note:" line, a "Whose work:" line or a review or draft note is the
+# pull request's, never the post's. On 6 Dec 2026, of 263 Main posts up, 74
+# ended in a Release note block, 12 in Whose work or draft notes, and 22 had
+# no What should happen line, and every rule here passed them.
+RELEASE_NOTE_LINE = re.compile(r'(?im)^\s*Release note\s*:')
+WHOSE_WORK_LINE = re.compile(r'(?im)^\s*Whose work\s*:')
+OUTCOME_LINE = re.compile(r'(?im)^\s*What should happen\s*:')
+TASK_OWN_LINE = re.compile(r'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)')
+
+
+def _not_own(body):
+    """The first line of each paragraph after the first that is not the
+       test task's own (TASK_OWN_LINE), "Release note:" ones left out, since
+       their own rule names them."""
+    paras = re.split(r'\n[ \t]*\n', str(body or '').strip())
+    out = []
+    for p in paras[1:]:
+        first = p.strip().split('\n')[0]
+        if first and not TASK_OWN_LINE.match(first) and not RELEASE_NOTE_LINE.match(first):
+            out.append(first.strip())
+    return out
+
+
 def _steps(body):
     return [l for l in str(body or '').split('\n') if STEP_LINE.match(l)]
 
@@ -188,6 +215,24 @@ def post_problems(channel, title, body, *, server=None, issue=None,
     else:
         if fix_in_main is False:
             out.append(NOT_IN_MAIN)
+        outcome = OUTCOME_LINE.search(text)
+        if not outcome or not text[outcome.end():].strip():
+            out.append('Main test tasks: there is no "What should happen:" line '
+                       'saying what the tester sees, so nobody can tell a pass '
+                       'from a fail. Write one under the steps.')
+        if RELEASE_NOTE_LINE.search(text):
+            out.append('Main test tasks: the text has a "Release note:" line. The '
+                       'release note is the pull request\'s and the release\'s; '
+                       'the post is only the test task.')
+        notes = ([l.strip() for l in text.split('\n') if WHOSE_WORK_LINE.match(l)]
+                 + [l for l in _not_own(text) if not WHOSE_WORK_LINE.match(l)])
+        if notes:
+            out.append('Main test tasks: the text has lines that are not the test '
+                       'task\'s own, which testers should never see: '
+                       + ' / '.join(n[:80] for n in notes[:3])
+                       + '. A test task is its numbered steps and its What '
+                       'should happen line; Whose work lines and review or '
+                       'draft notes stay in the pull request.')
         staff = [s.strip() for s in steps if STAFF_STEP.search(s)]
         if staff:
             out.append('Main test tasks: these steps need staff or dev '

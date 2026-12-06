@@ -180,6 +180,13 @@ function world() {
       set: function (id, key, v) {
         if (key === 'inventory') { people[id].pack = JSON.parse(JSON.stringify(v.entries)); return; }
         props[id + ':' + key] = JSON.stringify(v);
+      },
+      // The fork's two-pack write (#5814): both packs, as set writes each.
+      setInventoriesTogether: function (a, packA, b, packB) {
+        if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+        w.mp.set(a, 'inventory', packA);
+        w.mp.set(b, 'inventory', packB);
+        return true;
       }
     }
   };
