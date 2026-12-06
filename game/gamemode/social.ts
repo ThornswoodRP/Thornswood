@@ -103,8 +103,9 @@
     name, profile id and journals: at twenty people that was about 1,270
     engine reads a second, an appearance parsed 547 times a second, all to
     learn the same twenty names. While a tick runs, tickMemo holds what was
-    read, so each fact is read once; outside a tick it is null and nothing is
-    held, so a command always reads fresh. tests\test-server-tick-cost.js.
+    read, so each fact is read once; outside a tick it is null, so a command
+    always reads fresh. Only the social record is kept past a pass (held,
+    below). tests\test-server-tick-cost.js.
   */
   var tickMemo = null;
 
@@ -114,8 +115,31 @@
     return (tickMemo[key] = get());
   }
 
+  /*
+    THE RECORD IS HELD WHILE ITS OWNER IS ON, issue #8152. The engine hands a
+    property back as a new copy on every read, journals and all, so reading
+    each person's record once a pass still cost 186 ms a pass with twenty
+    people and full journals, nearly all of it the copies. Nothing but write()
+    below sets this property on this server (no other file sets it, and the
+    harness holds that), so the record the last write() set, or the last read
+    found, is the record the engine holds. The tick reads it from here and
+    asks the engine only for somebody it has not read since they came on, or
+    whose write failed (a failed set may or may not have been applied). It is
+    let go when they are not online at a pass, and a command still reads
+    fresh, outside a tick, as #385 says.
+  */
+  var held = {};
+
   function read(actorId) {
-    return memo('s' + actorId, function () { return readNow(actorId); });
+    if (!tickMemo) { return readNow(actorId); }
+    return memo('s' + actorId, function () {
+      var pid = profileOf(actorId);
+      var h = held[actorId];
+      if (h && h.pid === pid) { return h.s; }
+      var s = readNow(actorId);
+      if (s) { held[actorId] = { pid: pid, s: s }; } else { delete held[actorId]; }
+      return s;
+    });
   }
 
   function readNow(actorId) {
@@ -142,11 +166,22 @@
   // How many writes each actor's record has had on this load, so two writes
   // inside one millisecond still mark it as changed (journalMark).
   var wrote = {};
+  // What is handed to write() is this person's record from then on: the
+  // tick reads it until the next write (held, #8152), so a caller does not
+  // change it after.
   function write(actorId, s) {
     s.at = Date.now();
     wrote[actorId] = (wrote[actorId] || 0) + 1;
-    try { mp.set(actorId, SOCIAL_PROPERTY, s); if (tickMemo) { tickMemo['s' + actorId] = s; } return true; }
-    catch (e) { return false; }
+    try {
+      mp.set(actorId, SOCIAL_PROPERTY, s);
+      if (tickMemo) { tickMemo['s' + actorId] = s; }
+      held[actorId] = { pid: profileOf(actorId), s: s };
+      return true;
+    } catch (e) {
+      if (tickMemo) { delete tickMemo['s' + actorId]; }
+      delete held[actorId];
+      return false;
+    }
   }
 
   function stateOf(actorId) {
@@ -1165,7 +1200,6 @@
       if (JSON.stringify(s) === previous && (!digest || resultState.confirmedDigest !== digest)) status = 'uncertain';
     }
     if (!ok) {
-      if (tickMemo) delete tickMemo['s' + actorId];
       // The native setter may apply before RequestSave/publication throws.
       // Readback only classifies live state, never proves queued persistence.
       try { if (JSON.stringify(mp.get(actorId, SOCIAL_PROPERTY)) !== previous) status = 'uncertain'; }
@@ -1200,6 +1234,7 @@
     var current = readNow(actorId);
     if (!current) return;
     if (tickMemo) tickMemo['s' + actorId] = current;
+    held[actorId] = { pid: profileOf(actorId), s: current };
     push(actorId);
   }
 
@@ -1611,6 +1646,10 @@
     var saveOnline = tickMemo && tickMemo.onlineRaw;
     if (Array.isArray(saveOnline)) for (var savedActor in journalSaves) {
       if (saveOnline.indexOf(Number(savedActor)) < 0) delete journalSaves[savedActor];
+    }
+    // Somebody not on at this pass is read fresh when they come back (#8152).
+    if (Array.isArray(saveOnline)) for (var heldActor in held) {
+      if (saveOnline.indexOf(Number(heldActor)) < 0) delete held[heldActor];
     }
     for (var i = 0; i < all.length; i++) {
       try { push(all[i]); } catch (e) { }
