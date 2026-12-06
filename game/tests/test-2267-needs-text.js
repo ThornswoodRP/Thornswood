@@ -144,12 +144,13 @@ function typed(N, word, actorId) {
                     '), Rest ' + v.rest + '% (' + v.restBand + ')') === 0 &&
       v.drinkBand === 'bad' && v.foodBand === 'fine');
 
-  // Indoors, the warmth climbs toward 58, and the line says which way.
+  // Indoors, and the line says which way. Nobody here wears anything, so the
+  // room's 58 is 48 to bare skin (#6479), below the fresh 50.
   N.place(A, 'indoors', '-', '0', '1', '0', '-');
   clock.t += 10 * 1000;
   const warming = typed(N, '/needs', A)[0] || '';
   yes('B3 the Temp part says the HUD\'s word and number and where it is heading: "' +
-      (/Temp [^.]*\./.exec(warming) || [''])[0] + '"', /Temp Fine \d+, warming toward 58\./.test(warming));
+      (/Temp [^.]*\./.exec(warming) || [''])[0] + '"', /Temp Fine \d+, cooling toward 48\./.test(warming));
 
   // Resting: the line says where, in the Body page's words.
   N.resting(A, 'campfire');

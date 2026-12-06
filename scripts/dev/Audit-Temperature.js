@@ -42,6 +42,20 @@ function table(name, fallback) {
 const WARMTH = table('WARMTH', { items: {} });
 const WEATHER = table('WEATHER', { most: 0, mid: 0, items: {} });
 const WATERS = table('WATERS', { items: {} });
+/*
+  The fires. The server measures how far the nearest one is itself, out of
+  FIRE_SPOTS (#4940), and no longer reads a distance the client sends, so a
+  scenario's fire is a spot placed that far from where it stands, in a cell
+  of its own. The reach and the coals are the installed table's.
+*/
+const SPOTS = table('FIRE_SPOTS', { reach: 300, inside: 90, items: {} });
+const FIRE_SPOTS = { reach: SPOTS.reach, inside: SPOTS.inside, items: {} };
+/*
+  EVERYDAY CLOTHES (#6479): the starting farm clothes and boots. The place
+  targets are for somebody dressed like this, and bare skin takes
+  NEEDS.wear.bare off, so a scenario wears these unless it says otherwise.
+*/
+const EVERYDAY = ['1be1a:Skyrim.esm', '1be1b:Skyrim.esm'];
 
 // ------------------------------------------------------------------ the rig
 const clock = { now: 1700000000000 };
@@ -77,28 +91,33 @@ const block = src.slice(a, b);
 const fn = new Function(
   'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
   'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-  'idOf', 'WARMTH', 'WEATHER', 'WATERS',
+  'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS',
   block + '\nreturn globalThis.__thornswoodNeeds;');
 const g = {};
 const api = fn(g, mp, fakeDate, { log: () => {} }, () => 0, () => {},
                (n, f) => f, () => {}, () => {}, Math, Number, String, Object,
-               isFinite, idOf, WARMTH, WEATHER, WATERS);
+               isFinite, idOf, WARMTH, WEATHER, WATERS, FIRE_SPOTS);
 
 // ------------------------------------------------------------- the scenarios
 /*
   Each one is a place the client can actually report, with the fields it
-  sends: the word, the weather id, night, roof, height and the fire distance.
-  A person is made fresh for each, so nothing carries over.
+  sends: the word, the weather id, night, roof and height; and a fire that
+  far away when there is one. A person is made fresh for each, so nothing
+  carries over.
 */
 let who = 100;
 function run(what, place, opts) {
   const id = who++;
   api.view(id);                       // make a state at comfort
   const o = opts || {};
-  if (o.wear) { worn[id] = o.wear.map((d) => ({ baseId: idOf(d), worn: true })); }
+  worn[id] = (o.wear || EVERYDAY).map((d) => ({ baseId: idOf(d), worn: true }));
   if (o.cell) { cells[id] = o.cell; }
+  if (o.fire !== undefined) {
+    cells[id] = 'audit' + id + ':X.esm';
+    FIRE_SPOTS.items[cells[id]] = [[o.fire, 0, 0, 1, 0]];
+  }
   api.place(id, place, o.sky || '-', o.night ? '1' : '0', o.roof ? '1' : '0',
-            String(o.high || 0), o.fire === undefined ? '-' : String(o.fire));
+            String(o.high || 0));
   const v0 = api.view(id);
   // The clock is this file's own, the way the harness drives it: move it and
   // ask again, so every number below is the shipped settle curve.
@@ -154,10 +173,12 @@ function sky(kind) {
 }
 
 const rows = [];
-rows.push(run('indoors, dry, nothing on', 'indoors', { roof: true }));
+rows.push(run('indoors, everyday clothes', 'indoors', { roof: true }));
+rows.push(run('indoors, nothing on', 'indoors', { roof: true, wear: [] }));
 rows.push(run('indoors, at a hearth (90 away)', 'indoors', { roof: true, fire: 90 }));
 rows.push(run('indoors, standing IN the fire', 'indoors', { roof: true, fire: 0 }));
 rows.push(run('outdoors, clear day', 'outdoors', { sky: sky('clear') }));
+rows.push(run('outdoors, clear day, nothing on', 'outdoors', { sky: sky('clear'), wear: [] }));
 rows.push(run('outdoors, clear night', 'outdoors', { sky: sky('clear'), night: true }));
 rows.push(run('outdoors, rain', 'rain', { sky: sky('rain') }));
 rows.push(run('outdoors, snow', 'snow', { sky: sky('snow') }));
@@ -171,7 +192,7 @@ rows.push(run('swimming', 'water', { sky: sky('clear') }));
 rows.push(run('swimming at night in snow', 'water', { sky: sky('snow'), night: true }));
 rows.push(run('at a forge', 'fire', { roof: true }));
 if (furBody && furFeet) {
-  rows.push(run('snow, nothing on', 'snow', { sky: sky('snow') }));
+  rows.push(run('snow, nothing on', 'snow', { sky: sky('snow'), wear: [] }));
   rows.push(run('snow, fur body and boots', 'snow', { sky: sky('snow'), wear: [furBody, furFeet] }));
 }
 if (clothBody) {
@@ -183,6 +204,7 @@ console.log('');
 console.log('TEMPERATURE, AS THE SHIPPED CODE COMPUTES IT');
 console.log('comfort is 50. target is where it is heading; the four numbers are');
 console.log('what the meter reads after 10s, 30s, 1m and 3m from a fresh 50.');
+console.log('everybody wears the starting farm clothes and boots unless it says.');
 console.log('');
 console.log('  ' + 'situation'.padEnd(38) + 'target   10s  30s   1m   3m   cover  band');
 console.log('  ' + '-'.repeat(84));

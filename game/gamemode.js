@@ -46825,6 +46825,10 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
   // without onEquipItemAttempt. See the cuffs block.
   var cuffsEq = globalThis.__thornswoodCuffs;
   if (cuffsEq && cuffsEq.equipped) { cuffsEq.equipped(actorId, equipment); }
+  // Clothes on or off move the warmth from now, the time before banked in
+  // what was worn then (#6479). See dressed() in the needs block.
+  var needsEq = globalThis.__thornswoodNeeds;
+  if (needsEq && needsEq.dressed) { needsEq.dressed(actorId); }
 });
 // ==== end thornswood college ====
 
@@ -57460,6 +57464,31 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       most: 0.8,
       heat: 0.5,
       /*
+        BARE SKIN IS COLDER, WHEREVER YOU ARE (#6479).
+
+        Patrick, 23 September: "no clothes should equal colder". The pull
+        toward comfortable above is a share of how far the place is from 50,
+        so on a mild day there was almost nothing for clothes to pull: the
+        starting farm clothes and boots were worth 0.7 of a degree indoors
+        and 1 on a clear day, the reading rounded the same, and he reported
+        it twice (23 September, then 17 November on main) as clothes doing
+        nothing. Measured on the box on 6 December: the server records the
+        clothes going on and off and the warmth table resolves every row, so
+        the clothes were counted, and counted as worth nothing.
+
+        So the place targets are for somebody in everyday clothes, something
+        on the body and something on the feet, and bare skin takes `bare`
+        degrees off wherever they are, a roof and a fire included. `dressed`
+        is how much of a person everyday clothes cover (perPart's body and
+        feet). A share of it uncovered takes that share of `bare`: boots
+        alone leave most of the chill, a shirt alone a fifth of it. Each
+        piece covers its own parts once, whatever it is made of; what it is
+        made of is still the pull above. A bad burn halves the cover the
+        same way it halves the warmth.
+      */
+      bare: 10,
+      dressed: 0.33,
+      /*
         A Master Weaver's garment (#1398): "ignores 4 degrees of exposure on
         top of the table", docs/systems/temperature.md. mark is what the craft
         writes in front of its name, which is how a worn one is known. See
@@ -58245,6 +58274,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       if (!n) { n = fresh(); }
       n.at = now;
       if (!write(actorId,n)) { throw new Error('The paused needs clock could not be saved.'); }
+      counted(actorId);
       return n;
     }
     var arriving = !here[actorId] && onlineNow(actorId);
@@ -58272,11 +58302,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       n.at = now;
       n.creating = true;
       write(actorId, n);
+      counted(actorId);
       return n;
     }
-    if (!n) { n = fresh(); write(actorId, n); return n; }
+    if (!n) { n = fresh(); write(actorId, n); counted(actorId); return n; }
 
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
+    // The time up to now is banked in what was worn; from now on, what is.
+    counted(actorId);
     /*
       WHAT THE TIME AWAY DID, SAID ONCE AN ARRIVAL (#6590). A tester came back
       on main with Rest still at 24 and nothing on the server could say why:
@@ -58601,13 +58634,18 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   function warmthTarget(actorId, n, savedOnly, bodyFireWorth) {
     var raw = NEEDS.place[n.place];
-    if (typeof raw !== 'number') { raw = NEEDS.comfort; }
+    var known = typeof raw === 'number';
+    if (!known) { raw = NEEDS.comfort; }
     raw = wetPlaceWorth(n, raw);
+    var worn = wearCounted(actorId);
     raw = raw + outdoorSeason(actorId, n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
+    // Bare skin, wherever this is (#6479): see NEEDS.wear.bare. An unknown
+    // place is comfortable, bare or not, so it takes nothing there.
+    if (known) { raw = raw - NEEDS.wear.bare * worn.bare; }
     if (raw < 0) { raw = 0; }
     if (raw > 100) { raw = 100; }
     if (raw === NEEDS.comfort) { return mealWarmed(n, raw); }
-    var ins = insulation(actorId);
+    var ins = worn.ins;
     var away = raw - NEEDS.comfort;
     var out = (away < 0)
       ? NEEDS.comfort + away * (1 - ins)
@@ -59446,7 +59484,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     docs/systems/professions/tailor.md: clothing a master tailor makes keeps
     the weather off, and temperature.md says how much: 4 degrees of exposure
     ignored, on top of the clothing table. It does not become fur, so
-    insulation() is not touched; the 4 come off what the weather, the wind,
+    wearing() is not touched; the 4 come off what the weather, the wind,
     the night and the height are taking, and never turn them into warmth.
 
     A woven garment is one whose name starts with NEEDS.wear.woven.mark, which
@@ -59479,8 +59517,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return Math.min(0, off + NEEDS.wear.woven.degrees);
   }
 
-  function insulation(actorId) {
+  /*
+    WHAT IS WORN, AS WARMTH: ins, the pull toward comfortable (capped at
+    NEEDS.wear.most), and bare, the share of everyday cover that is missing
+    (#6479). One pass over the same worn entries, so the two cannot disagree
+    about what somebody has on.
+  */
+  function wearing(actorId) {
     var total = 0;
+    var covered = {};
     /*
       A BAD BURN HALVES WHAT IS WORN (#1383): injury.md, clothing on that part
       counts at half for warmth until it heals. The injury block says which
@@ -59504,12 +59549,57 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         for (var p = 0; p < parts.length; p++) {
           var w = NEEDS.wear.perPart[parts[p]];
           if (w && burnt && (burnt.all || burnt[parts[p]])) { w = w * burnt.counts; }
-          if (w) { total += w * mat; }
+          if (!w) { continue; }
+          total += w * mat;
+          // A part is covered once, by the piece that covers it most (a robe
+          // over a cuirass is not two bodies), and only by something that
+          // keeps anything out at all.
+          if (mat > 0 && !(covered[parts[p]] >= w)) { covered[parts[p]] = w; }
         }
       }
-    } catch (e) { return 0; }
+    } catch (e) { return { ins: 0, bare: 1 }; }
     if (total > NEEDS.wear.most) { total = NEEDS.wear.most; }
-    return total;
+    var cover = 0;
+    for (var part in covered) {
+      if (Object.prototype.hasOwnProperty.call(covered, part)) { cover += covered[part]; }
+    }
+    var dressed = NEEDS.wear.dressed || 1;
+    var bare = 1 - Math.min(1, cover / dressed);
+    return { ins: total, bare: bare < 0 ? 0 : bare };
+  }
+
+  /*
+    THE CLOTHES THE METER IS RUNNING ON, SETTLED FIRST (#6479), the same way
+    as the place (#3136): the time somebody spent in a coat is banked in the
+    coat. Every settle works out the time since the last one with what was
+    worn then, and only afterwards takes what is worn now for the time to
+    come (counted, in settle). The engine stores an equipment change before
+    the gamemode hears of it, so the clothes on the record are already the
+    new ones by then; this is what still knows the old ones. dressed() below
+    settles at the moment of the change, so a coat counts from when it went
+    on and not from the next tick. Kept in memory only: logging out drops it
+    and the first settle back reads the clothes afresh.
+  */
+  var wornWarmth = {};   // actorId -> wearing() as of the last settle
+
+  function wearCounted(actorId) {
+    if (!Object.prototype.hasOwnProperty.call(wornWarmth, actorId)) {
+      wornWarmth[actorId] = wearing(actorId);
+    }
+    return wornWarmth[actorId];
+  }
+
+  function counted(actorId) { wornWarmth[actorId] = wearing(actorId); }
+
+  /*
+    An equipment change the engine stored (mp.onUpdateEquipmentAttempt). Only
+    a person online has a meter running; the engine raises it only for the
+    sender's own character, and this holds that rather than trusting it.
+  */
+  function dressed(actorId) {
+    if (!onlineNow(actorId)) { return; }
+    wearCounted(actorId);
+    settle(actorId);
   }
 
   /** How much faster working drains rest, by the best rank this person holds. */
@@ -59733,7 +59823,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       exposure: Math.round(weathered(actorId, n)),
       // How much slower a storm makes you right now, 0 when not in one (#3176).
       storm: stormy(n) ? NEEDS.weather.storm : 0,
-      cover: Math.round(insulation(actorId) * 100),
+      cover: Math.round(wearCounted(actorId).ins * 100),
+      // What bare skin takes off the target, in degrees (#6479).
+      bare: Math.round(NEEDS.wear.bare * wearCounted(actorId).bare),
       worn: wornList(actorId)
     };
   }
@@ -60672,6 +60764,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         delete here[h];
       }
     }
+    // And the clothes their meter ran on (#6479).
+    for (var wk in wornWarmth) {
+      if (Object.prototype.hasOwnProperty.call(wornWarmth, wk) && online.indexOf(Number(wk)) === -1) {
+        delete wornWarmth[wk];
+      }
+    }
     // And what the server saw of their fire goes with them (#4722).
     [coalsAt, caughtUntil, burnRefusedSaid].forEach(function (book) {
       for (var b in book) {
@@ -61426,6 +61524,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     textView: textView,
     ate: ate, resting: resting, worked: worked, bard: bard,
     place: place, tooTiredToCraft: tooTiredToCraft, craftRefusal: craftRefusal,
+    // An equipment change the engine stored, settled at once (#6479).
+    dressed: dressed,
     setBurning: setBurning, reportBurning: reportBurning, burnShown: burnShown,
     fireHere: fireHere, catchFire: catchFire, clearBurning: clearBurning,
     fresh: fresh, clamp: clamp,
@@ -62602,7 +62702,7 @@ module.exports = {
     for warmth until it heals. The server is not told where the fire touched
     and the client puts the flames on the whole body, so it is everything
     worn (Patrick's answer on #1383, 4 October). The needs block's
-    insulation() asks.
+    wearing() asks.
   */
   function burntWear(actorId) {
     var rec = read(actorId);

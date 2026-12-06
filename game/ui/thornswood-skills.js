@@ -185,7 +185,7 @@
 
     body: { food, drink, rest, temp, foodBand, drinkBand, restBand, tempBand,
             resting, place, roof, night, fireAway, fireWorth, tempTarget,
-            exposure, cover, worn: [ { name, worth, known } ] }
+            exposure, cover, bare, worn: [ { name, worth, known } ] }
       The Body page (#1631), the needs block's view, sent with every panel
       in the world and never while creating. What /needs used to say: the
       four meters and their bands, where you are resting, the warmth with
@@ -2385,7 +2385,9 @@
       (v.burning ? 'You are on fire. It counts as a fire at your feet. ' : '') +
       // A blizzard or a heavy storm (#3176), the server's own number.
       (Number(v.storm) > 0 ? 'The storm slows you by ' + Number(v.storm) + ' per cent while you are out in it. ' : '') +
-      'What you are wearing covers ' + (Number(v.cover) || 0) + ' per cent of you.'));
+      'What you are wearing covers ' + (Number(v.cover) || 0) + ' per cent of you.' +
+      // Bare skin, wherever you are (#6479), the server's own number.
+      (Number(v.bare) > 0 ? ' Bare skin takes ' + Number(v.bare) + ' off.' : '')));
     var worn = Array.isArray(v.worn) ? v.worn : [];
     if (!worn.length) {
       card.appendChild(el('div', 'inn',

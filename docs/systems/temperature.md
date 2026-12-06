@@ -33,7 +33,8 @@ It moves both ways, toward whatever the place is worth.
 
 The Body page on K says the reading, whether you are warming or
 cooling, the target, the roof, the night, the fire, what weather and
-height are worth, and every worn piece it can see.
+height are worth, what bare skin takes off, and every worn piece it can
+see.
 
 ## What it costs
 
@@ -66,7 +67,9 @@ logging out in the snow does not bring you back freezing (#3154).
 
 ## The place
 
-These are the targets before clothing, fire and weather.
+These are the targets for somebody in everyday clothes, something on the
+body and something on the feet, before fire and weather. Bare skin is
+colder than this (see [Clothing](#clothing)).
 
 | Place | Target |
 | --- | --- |
@@ -310,6 +313,16 @@ of being in the water.
 
 ## Clothing
 
+Bare skin is 10 colder, wherever you are: indoors, outdoors, at a fire
+and in the water. Everyday clothes, something on the body and something
+on the feet, take all of that away. Each piece takes away its share of
+the cover those two give, whatever it is made of, so boots alone leave
+most of the 10 and a shirt alone about 2. An unknown place is comfortable
+bare or not, and takes nothing (#6479).
+
+So indoors is 58 in everyday clothes and 48 bare, and a clear day is
+about 45 dressed and 34 bare.
+
 Every worn piece counts on its own.
 
 | Slot | Share of a dressed person |
@@ -344,7 +357,11 @@ cuirass and a cloak on the same torso cannot add without limit.
 
 Warm clothes pull a cold place back toward 50 by that fraction. In a
 hot place they push further away, at half that fraction (the heat
-factor is 0.5). Full kit at a forge is worse than a shirt.
+factor is 0.5). Full kit at a forge is worse than a shirt, and bare skin
+there is cooler still.
+
+Clothes count from the moment they go on or come off. The time before is
+counted in what you wore then.
 
 A master tailor's garment woven for warmth ignores 4 degrees of
 exposure on top of the table, and does not weigh more than clothing.
@@ -354,7 +371,7 @@ armour instead, which is not this meter. See
 
 A bad burn, from [Injury](injury.md), one that has taken 30 health or
 more, means everything you wear counts at half for warmth until the burn
-heals. The server is not told where the fire touched, and the flames
+heals, the cover against bare skin included. The server is not told where the fire touched, and the flames
 cover the whole body, so it is everything worn and not one part.
 
 The server reads equipment. A piece handed to the client inside its own
@@ -378,7 +395,7 @@ stamina or the guard, not warmth. See [Food](food.md).
 
 The place targets, the weather numbers, the fire of 34 at 300 units,
 the water classes, the clothing table, the cap of 0.80, the heat factor
-of 0.5, the settle times, the on-fire damage, the spread, and the Body
+of 0.5, bare skin's 10, the settle times, the on-fire damage, the spread, and the Body
 page on K are in the server.
 
 In it: the season shift on an outdoor target, the roll of the sky, the

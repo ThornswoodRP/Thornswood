@@ -54,6 +54,17 @@ const wetLine = require('../../tests/gamemode-tables.js').lineOf(src, 'WATERS');
 const WATERS = wetLine ? JSON.parse(wetLine[1]) : { items: {} };
 
 /*
+  EVERYDAY CLOTHES (#6479): the starting farm clothes and boots, which the box
+  logged going on every new character on 29 November. The place targets are
+  for somebody dressed like this, so the checks about the place, the fire and
+  the water dress people in them; bare skin is its own check further down.
+*/
+const EVERYDAY = ['1be1a:Skyrim.esm', '1be1b:Skyrim.esm'];
+yes('the everyday clothes are in the installed table, a body and a pair of boots',
+    !!WARMTH.items[EVERYDAY[0]] && WARMTH.items[EVERYDAY[0]].c === 'body' &&
+    !!WARMTH.items[EVERYDAY[1]] && WARMTH.items[EVERYDAY[1]].c === 'feet');
+
+/*
   The rig.
 
   idOf and the inventory are the two things the clothing half needs and that
@@ -363,6 +374,7 @@ if (block) {
     const api = rig();
     api.seedAt = 1;
     api.view(1);                       // make a state
+    api.dress(1, EVERYDAY);
     api.place(1, 'fire');
     const before = api.view(1).temp;
     api.minutes(3);
@@ -389,13 +401,15 @@ if (block) {
     yes('standing in a fire actually warms you up', after > before + 10);
     const quick = rig();
     quick.view(4);
+    quick.dress(4, EVERYDAY);
     quick.place(4, 'fire');
+    const fireTo = quick.view(4).tempTarget;
     quick.minutes(0.5);
     yes('and half a minute in it is halfway there, because heat is fast',
-        Math.abs(quick.view(4).temp - (50 + (92 - 50) / 2)) < 4);
+        fireTo >= 92 && Math.abs(quick.view(4).temp - (50 + (fireTo - 50) / 2)) < 4);
     quick.minutes(0.5);
     yes('and a minute in is most of the way',
-        quick.view(4).temp > 50 + (92 - 50) * 0.7);
+        quick.view(4).temp > 50 + (fireTo - 50) * 0.7);
 
     api.place(1, 'snow');
     api.minutes(9);
@@ -406,11 +420,13 @@ if (block) {
   {
     const api = rig();
     api.view(2);
+    api.dress(2, EVERYDAY);
     api.place(2, 'outdoors');
     api.minutes(30);
     const out = api.view(2).temp;
     const api2 = rig();
     api2.view(3);
+    api2.dress(3, EVERYDAY);
     api2.place(3, 'indoors');
     api2.minutes(30);
     yes('being outside is cooler than being under a roof', out < api2.view(3).temp);
@@ -440,6 +456,7 @@ if (block) {
   {
     const api = rig();
     api.view(7);
+    api.dress(7, EVERYDAY);
     api.place(7, 'indoors');
     api.minutes(1);
     const oneMinuteIn = api.view(7).temp;
@@ -479,31 +496,72 @@ if (block) {
     yes('and how much of you is covered', typeof v.cover === 'number');
   }
 
-  // ------------------------------------------------ naked is colder, dressed is not
+  // ------------------------------------------------ naked is colder, wherever
   /*
     "still spawned in with no clothes on", and then clothes on and off making
-    no difference he could see. On a mild day it genuinely is small: the
-    clothes pull the target toward comfortable, and outdoors on a clear day
-    the target is only a few degrees off comfortable to begin with. In the
-    cold it is the difference between survivable and not, which is the point
-    of the design. Both are held here so that neither gets tuned away.
+    no difference he could see: 23 September, and again on main on 17
+    November (#6479). This block used to hold that as the design ("on a mild
+    day clothes cannot be worth much"): the clothes only pulled the target
+    toward comfortable, a mild day is near comfortable, so the starting
+    clothes were worth 0.7 of a degree indoors and 1 outdoors. His words were
+    "no clothes should equal colder". Now bare skin takes NEEDS.wear.bare off
+    wherever somebody is, and these hold it.
   */
   {
-    const mild = rig();
-    mild.view(8);
-    mild.place(8, 'outdoors');
-    mild.minutes(30);
-    const bareMild = mild.view(8).temp;
+    function targetIn(place, wear, roof) {
+      const api = rig();
+      api.view(8);
+      if (wear) { api.dress(8, wear); }
+      api.place(8, place, '-', '0', roof ? '1' : '0', '0');
+      return api.view(8);
+    }
+    const chill = NEEDS.wear.bare;
+    yes('bare skin is a real number of degrees', chill >= 8);
+    const roomBare = targetIn('indoors', null, true), roomDressed = targetIn('indoors', EVERYDAY, true);
+    yes('indoors, bare skin is colder than everyday clothes by the chill',
+        roomDressed.tempTarget - roomBare.tempTarget >= chill);
+    yes('and the Body page says what bare skin takes off',
+        roomBare.bare === chill && roomDressed.bare === 0);
+    const fieldBare = targetIn('outdoors', null), fieldDressed = targetIn('outdoors', EVERYDAY);
+    yes('outdoors on a clear day, bare skin is chilly and everyday clothes are fine',
+        fieldBare.tempTarget < 42 && fieldDressed.tempTarget >= 42);
+    yes('so on a mild day clothes are worth a number anybody can read',
+        fieldDressed.tempTarget - fieldBare.tempTarget >= chill);
+    yes('boots alone leave most of the chill',
+        targetIn('indoors', [EVERYDAY[1]], true).bare > chill / 2);
+    yes('a shirt alone leaves a fifth of it',
+        targetIn('indoors', [EVERYDAY[0]], true).bare === Math.round(chill * (1 - 0.26 / NEEDS.wear.dressed)));
+    const forgeBare = targetIn('fire', null), forgeDressed = targetIn('fire', EVERYDAY);
+    yes('at a forge bare skin is still the cooler of the two',
+        forgeBare.tempTarget < forgeDressed.tempTarget);
 
     const cold = rig();
     cold.view(9);
     cold.place(9, 'snow');
     cold.minutes(30);
-    const bareCold = cold.view(9).temp;
-    yes('bare skin in the snow is dangerous', bareCold < 25);
-    yes('bare skin on a mild day is not', bareMild > 35);
-    yes('so on a mild day clothes cannot be worth much, which is why they looked dead',
-        Math.abs(50 - bareMild) < 12);
+    yes('bare skin in the snow is dangerous', cold.view(9).temp < 25);
+
+    /*
+      SETTLED FIRST. Fresh at 50, bare, indoors: cooling toward the bare
+      target. A minute later the clothes go on, which the engine stores before
+      the gamemode hears it, and dressed() banks that minute bare. The next
+      minute warms toward the dressed target.
+    */
+    const change = rig();
+    change.view(10);
+    change.place(10, 'indoors', '-', '0', '1', '0');
+    const bareTo = change.view(10).tempTarget;
+    change.minutes(1);
+    change.dress(10, EVERYDAY);
+    change.dressed(10);
+    const banked = change.read(10).temp;
+    yes('putting clothes on banks the minute before in bare skin',
+        Math.abs(banked - (bareTo + (50 - bareTo) * Math.pow(0.5, 60 / 90))) < 0.01);
+    const dressedTo = change.view(10).tempTarget;
+    change.minutes(1);
+    const after = change.settle(10).temp;
+    yes('and the minute after in the clothes',
+        dressedTo > bareTo && Math.abs(after - (dressedTo + (banked - dressedTo) * Math.pow(0.5, 60 / 30))) < 0.5);
   }
 
   // ------------------------------------------------------------- the clothes
@@ -877,6 +935,7 @@ if (block) {
       function swimIn(desc, place) {
         const api = rig();
         api.view(30);
+        api.dress(30, EVERYDAY);
         if (desc) { api.cellOf(30, desc); }
         api.place(30, place || 'water', '-', '0', '1', '0');
         api.minutes(60);
@@ -907,7 +966,7 @@ if (block) {
         api.place(31, 'indoors', '-', '0', '1', '0');
         api.minutes(60);
         yes('but standing beside icy water is not standing in it',
-            api.view(31).temp === NEEDS.place.indoors);
+            api.view(31).temp === NEEDS.place.indoors - NEEDS.wear.bare);
       }
     }
   }
