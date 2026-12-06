@@ -24,7 +24,7 @@ A modded Skyrim roleplay server. Fewer NPCs, more people who matter.
 About:
 
 ```
-Thornswood is a modded Skyrim co-op roleplay server set in 4E 252, fifty years after the civil war. The Stormcloaks won. Skyrim has a High King and no Emperor above him. The Thalmor are a criminal remnant, hunted rather than feared.
+Thornswood is a modded Skyrim co-op roleplay server set in 4E 205, shortly after the Civil War and the Dragon Crisis. The holds are rebuilding, and the Jarls are choosing a successor to High King Eirik Ravensgard.
 
 The world runs with fewer NPCs than vanilla, not none. Enough that a hold still feels lived in at three in the morning, few enough that the person standing next to you is actually a person.
 

@@ -182,6 +182,7 @@
     push(id, rec);
     if (first) {
       alog(hex(id), 'ate', desc, 'for the first time');
+      if (typeof handRecipesHidden === 'function') { handRecipesHidden(id); }
       tell(id, 'You know the taste of ' + nameOf(desc) + ' now. It can go in a brew.');
     }
     return first;
@@ -214,8 +215,12 @@
       alog(hex(actorId), 'brewed and the engine named no inputs, so what they have eaten was not asked');
       return '';
     }
+    return tasteRefusal(actorId, ingredientsIn(inputs));
+  }
+
+  function tasteRefusal(actorId, ingredients) {
     var rec = read(actorId);
-    var untasted = ingredientsIn(inputs).filter(function (d) { return !own(rec.eaten, d); });
+    var untasted = ingredients.filter(function (d) { return !own(rec.eaten, d); });
     if (!untasted.length) { return ''; }
     var them = untasted.map(nameOf);
     var one = them.length === 1;
@@ -402,7 +407,7 @@
 
   g.__thornswoodAlchemy = {
     ALCHEMY_PROPERTY: ALCHEMY_PROPERTY, LEARN_PROPERTY: LEARN_PROPERTY,
-    effectsOf: effectsOf, ate: ate, brewRefusal: brewRefusal, brewed: brewed,
+    effectsOf: effectsOf, ate: ate, brewRefusal: brewRefusal, tasteRefusal: tasteRefusal, brewed: brewed,
     arrival: arrival, journal: journal, page: page, read: read, learnScript: learnScript
   };
   alog('ready');

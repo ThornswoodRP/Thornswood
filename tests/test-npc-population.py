@@ -233,6 +233,107 @@ class PopulationTests(unittest.TestCase):
         self.assertNotEqual(self.classify("bandit", "cave", True, 0x1003)["reason"],
                             "Test or holding cell, never in the world as placed")
 
+    def test_the_soul_cairn_and_its_boneyard_hold_no_npc(self):
+        # Patrick, 28 Nov 2026 (#7474, #7475): no NPC in the Soul Cairn.
+        for edid in ("DLC01SoulCairn", "DLC01Boneyard"):
+            with self.subTest(world=edid):
+                self.setUp()
+                self.catalogue.tables[b"WRLD"][self.catalogue.world]["edid"] = edid
+                result = self.classify("wolf", "wild", False)
+                self.assertEqual(result["reason"], "The Soul Cairn is where the dead go; no NPC lives there")
+        self.setUp()
+        self.classify("wolf", "wild", True)
+
+    def door(self, index, location, far, **extra):
+        """A load door standing in a location's cell, leading to door far (#7474)."""
+        cell = self.catalogue.cells[location]
+        row = {"cell": cell, "world": None if self.catalogue.tables[b"CELL"][cell]["interior"]
+               else self.catalogue.tables[b"CELL"][cell]["world"], "deleted": False,
+               "teleport": desc(far) if far else None}
+        row.update(extra)
+        self.catalogue.tables[b"REFR"][desc(index)] = row
+
+    def door_pair(self, index, outside, inside, **extra):
+        self.door(index, outside, index + 1, **extra)
+        self.door(index + 1, inside, index)
+
+    def kept_rows(self, placements):
+        rows = []
+        for index, (base, location) in enumerate(placements):
+            ref, actor = self.catalogue.placement(base, location, 0x3000 + index)
+            # The reader gives an actor in an interior no world, as here.
+            if self.catalogue.tables[b"CELL"][actor["cell"]]["interior"]:
+                actor["world"] = None
+            result = self.population.classify(CAST.Cast(self.catalogue.tables), ref, actor)
+            self.assertTrue(result["keep"], (base, location, result))
+            rows.append({**actor, **result, "ref": ref})
+        return rows
+
+    def test_a_place_no_usable_door_reaches_holds_no_npc(self):
+        # Tamriel's wilds, a dungeon its door leads into, a sewer behind the
+        # dungeon's own door, and a cave that has a door of its own that no
+        # door outside leads to.
+        self.door_pair(0x7000, "wild", "dungeon")
+        self.door_pair(0x7010, "dungeon", "sewer")
+        self.door(0x7020, "cave", 0x7000)
+        rows = self.kept_rows([("wolf", "wild"), ("bandit", "dungeon"),
+                               ("bandit", "sewer"), ("bandit", "cave")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        kept = {row["cell"]: row["keep"] for row in rows}
+        cells = self.catalogue.cells
+        self.assertEqual(kept, {cells["wild"]: True, cells["dungeon"]: True,
+                                cells["sewer"]: True, cells["cave"]: False})
+        cut = [row for row in rows if not row["keep"]]
+        self.assertEqual([row["reason"] for row in cut], ["No door people can use leads here"])
+
+    def test_a_door_switched_off_at_the_start_leads_nowhere(self):
+        # Its own flag, or an enable parent that is off (Cast.off): the game
+        # starts it hidden, and no quest here switches it on.
+        self.door_pair(0x7000, "wild", "dungeon", disabled=True)
+        self.door_pair(0x7010, "wild", "sewer", enableParent=desc(0x7100))
+        self.catalogue.tables[b"REFR"][desc(0x7100)] = {"disabled": True}
+        self.door_pair(0x7020, "wild", "cave", deleted=True)
+        rows = self.kept_rows([("bandit", "dungeon"), ("bandit", "sewer"), ("bandit", "cave")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertEqual([row["keep"] for row in rows], [False, False, False])
+        # The same sewer door with its parent on leads in.
+        self.catalogue.tables[b"REFR"][desc(0x7100)] = {"disabled": False}
+        rows = self.kept_rows([("bandit", "sewer")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertTrue(rows[0]["keep"])
+
+    def test_an_override_that_takes_a_teleport_away_closes_the_door(self):
+        self.door_pair(0x7000, "wild", "dungeon")
+        self.catalogue.tables[b"REFR"][desc(0x7000)]["teleport"] = None
+        rows = self.kept_rows([("bandit", "dungeon")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertFalse(rows[0]["keep"])
+
+    def test_a_world_a_kept_ride_stops_in_is_reached_by_the_ride(self):
+        # Solstheim has no door from Tamriel: its ferry and its ship are how
+        # people get there, so a world with a kept ride stop counts, and so
+        # does every place its doors lead into.
+        island = desc(0x502)
+        self.catalogue.tables[b"WRLD"][island] = {"edid": "DLC2SolstheimWorld"}
+        self.catalogue.location("shore", "RavenRockLocation", "LocTypeWilderness", None)
+        self.catalogue.tables[b"CELL"][self.catalogue.cells["shore"]]["world"] = island
+        self.make_transport()
+        self.door_pair(0x7000, "shore", "cave")
+        rows = self.kept_rows([("wolf", "shore"), ("bandit", "cave")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertEqual([row["keep"] for row in rows], [False, False], "No ride, no door: nobody gets there")
+        rows = self.kept_rows([("transport", "shore"), ("wolf", "shore"), ("bandit", "cave")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertEqual([row["keep"] for row in rows], [True, True, True])
+
+    def test_a_child_world_behind_a_city_gate_is_reached(self):
+        # The city's own worldspace (WhiterunWorld) is an exterior behind a
+        # door in Tamriel: the place is the world, not the cell.
+        self.door_pair(0x7000, "wild", "city")
+        rows = self.kept_rows([("vendor", "city")])
+        self.population.cut_unreachable(CAST.Cast(self.catalogue.tables), rows)
+        self.assertTrue(rows[0]["keep"])
+
     def test_guards_and_courts_are_cut_from_city_and_open_world_town(self):
         for habitat in ("city", "town"):
             for base in ("guard", "court"):

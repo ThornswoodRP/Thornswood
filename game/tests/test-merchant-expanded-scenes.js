@@ -58,9 +58,9 @@ function world(reset=true) {
  result.ctx.__thornswoodMerchantTrade.questHold=id=>roster.find(row=>row.reference===fixture.npcStates[id]?.ref)?.hold;
  result.merchant=row=>fixture.npcIds[row.merchant.reference];
  result.prof=row=>{
-   const profession=row.gate.profession,standing=profession==='mage'?'destruction':
-     Object.keys(result.ctx.__thornswoodProgression.TABLE.professions[profession].halves)[0];
-   result.ctx.__questRankRead=()=>({v:1,cls:'miner',prof:profession,schools:['destruction'],ranks:{[standing]:'master'}});
+   const profession=row.gate.profession,standing=(row.gate.school || row.gate.half) || (profession==='mage'?'destruction':
+     Object.keys(result.ctx.__thornswoodProgression.TABLE.professions[profession].halves)[0]);
+   result.ctx.__questRankRead=()=>({v:1,cls:'miner',prof:profession,schools:[standing],ranks:{[standing]:row.gate.rank}});
  };
  result.record=()=>copy(fixture.form(1).props[fixture.PROP]);
  result.token=row=>'@'+(fixture.form(1).props[fixture.PROP]?.sceneBudget?.held?.[row.id]?.token || 0);
@@ -73,9 +73,15 @@ function world(reset=true) {
  });
  return result;
 }
-assert.equal(rows.length,4);
+assert.equal(rows.length,11);
 for(const row of rows) {
- let w=world();const accepted=w.take(row);assert.equal(accepted.ok,true,row.id+' '+JSON.stringify(accepted)+' '+w.logged.join('\n'));
+ let w=world();
+ if(row.gate.half || row.gate.school) {
+  const other=row.gate.half==='bulwark'?'berserker':row.gate.half?'bulwark':row.gate.school==='destruction'?'restoration':'destruction';
+  w.ctx.__questRankRead=()=>({v:1,prof:row.gate.profession,schools:[other],ranks:{[other]:'novice'}});
+  assert.equal(w.action('take',row).ok,false,'another novice track cannot take '+row.id);
+ }
+ const accepted=w.take(row);assert.equal(accepted.ok,true,row.id+' '+JSON.stringify(accepted)+' '+w.logged.join('\n'));
  let record=w.record();assert.equal(record.sceneBudget.held[row.id].gold,row.rewardGold);
  assert.equal(record.open[row.id].terms.gold,row.rewardGold);
  const wrong=roster.find(other=>other.role===row.merchant.role && other.hold!==row.merchant.hold);
@@ -90,7 +96,7 @@ for(const row of rows) {
  assert.equal(fixture.form(1).inv['f:Skyrim.esm'],row.rewardGold);
  assert.equal(w.finish(row).ok,false,'cannot pay twice');
 }
-console.log('PASS four playable merchant scenes, source bindings, saved original terms and atomic one-time rewards');
+console.log('PASS eleven playable merchant scenes, source bindings, saved original terms and atomic one-time rewards');
 {
  const w=world(),row=rows[0];w.prof(row);
  const role=w.ctx.__thornswoodMerchantTrade.questRole;
@@ -217,8 +223,8 @@ for(const row of rows) {
  saved.legacy={retained:'x'.repeat(1024)};
  const legacy=w.svc.lineup();
  for(const old of legacy.scarce.concat(legacy.scene).filter(old=>!old.id.startsWith('q-')))saved.cool[old.id]=now+86400000;
- // All20 owned target histories can coexist with the three original-term
- // records and the largest valid remaining paid list for these60 held gold.
+ // Every owned target history can coexist with the three original-term
+ // records and the largest valid remaining paid list for the 60 gold already held.
  const legacySources=require('../../game/kill-contracts').createKillContracts({mp:w.ctx.mp,
    population:{keep:require('../../game/data/npc-population.json').npcs.filter(row=>row.keep).map(row=>
      [row.ref,row.base,row.world||row.cell,row.pos,row.leash,row.returnMinutes,row.role,row.habitat,row.tier,row.cap,row.populationBucket,0,row.species])},
@@ -226,7 +232,7 @@ for(const row of rows) {
  saved.killHistory={};
  for(const ref of legacySources.flatMap(row=>row.refs).concat(rows.flatMap(row=>row.targets.map(target=>target.ref))))
    saved.killHistory[ref]=Number.MAX_SAFE_INTEGER;
- assert.equal(Object.keys(saved.killHistory).length,20);
+ assert.equal(Object.keys(saved.killHistory).length,32);
  const size=Buffer.byteLength(JSON.stringify(saved));assert.ok(size<16384,'the complete representative property must fit the native limit');
  assert.equal(require('../../game/scene-reward-budget').inspect(copy(saved.sceneBudget),now).ok,true);
  console.log('PASS full scene property capacity:',size,'UTF-8 bytes, including1024 retained unknown bytes');

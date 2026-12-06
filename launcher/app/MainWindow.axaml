@@ -1,5 +1,6 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:tw="using:Thornswood"
         x:Class="Thornswood.MainWindow"
         x:CompileBindings="True"
         Title="Thornswood" Width="1220" Height="800" MinWidth="1020" MinHeight="670"
@@ -583,13 +584,13 @@
                   </StackPanel>
                 </StackPanel>
               </StackPanel>
-              <Button x:Name="NavSettings" Theme="{StaticResource Nav}" AutomationProperties.Name="Settings">
+              <tw:NavButton x:Name="NavSettings" Theme="{StaticResource Nav}" AutomationProperties.Name="Settings">
                 <StackPanel Orientation="Horizontal">
                   <Path Width="15" Height="15" Stretch="Uniform" Margin="0,0,13,0" VerticalAlignment="Center"
                         Data="M 0.5,3.5 H 14.5 M 0.5,11.5 H 14.5 M 5,3.5 A 1.6,1.6 0 1 0 5.01,3.5 M 10,11.5 A 1.6,1.6 0 1 0 10.01,11.5" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4"/>
                   <TextBlock Text="Settings" VerticalAlignment="Center"/>
                 </StackPanel>
-              </Button>
+              </tw:NavButton>
               <StackPanel Margin="25,12,18,0">
                 <TextBlock x:Name="TxtVersion" Theme="{StaticResource Mono}" Foreground="{DynamicResource Faint}" FontSize="10.5"/>
                 <TextBlock x:Name="TxtBuildLine" Theme="{StaticResource Mono}" Foreground="{DynamicResource Faint}" FontSize="10.5" Margin="0,3,0,0"/>
@@ -612,36 +613,36 @@
                 </StackPanel>
                 <Rectangle Height="1" Fill="{DynamicResource Line}" Margin="22,16,18,0"/>
                 <TextBlock Text="Session" Theme="{StaticResource NavGroup}"/>
-              <Button x:Name="NavPlay" Theme="{StaticResource Nav}" AutomationProperties.Name="Play">
+              <tw:NavButton x:Name="NavPlay" Theme="{StaticResource Nav}" AutomationProperties.Name="Play">
                 <StackPanel Orientation="Horizontal">
                   <Path Width="15" Height="15" Stretch="Uniform" Margin="0,0,13,0" VerticalAlignment="Center"
                         Data="M 2,1 L 13,7.5 L 2,14 Z" Fill="{Binding $parent[Button].Foreground}"/>
                   <TextBlock Text="Play" VerticalAlignment="Center"/>
                 </StackPanel>
-              </Button>
-              <Button x:Name="NavGallery" Theme="{StaticResource Nav}" AutomationProperties.Name="Gallery">
+              </tw:NavButton>
+              <tw:NavButton x:Name="NavGallery" Theme="{StaticResource Nav}" AutomationProperties.Name="Gallery">
                 <StackPanel Orientation="Horizontal">
                   <Path Width="15" Height="15" Stretch="Uniform" Margin="0,0,13,0" VerticalAlignment="Center"
                         Data="M 1.5,2.5 H 13.5 V 12.5 H 1.5 Z M 1.5,9.5 H 13.5 M 5.5,2.5 V 9.5 M 10.5,2.5 V 9.5"
                         Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4"/>
                   <TextBlock Text="Gallery" VerticalAlignment="Center"/>
                 </StackPanel>
-              </Button>
-              <Button x:Name="NavNews" Theme="{StaticResource Nav}" AutomationProperties.Name="News">
+              </tw:NavButton>
+              <tw:NavButton x:Name="NavNews" Theme="{StaticResource Nav}" AutomationProperties.Name="News">
                 <StackPanel Orientation="Horizontal">
                   <Path Width="15" Height="15" Stretch="Uniform" Margin="0,0,13,0" VerticalAlignment="Center"
                         Data="M 1.5,2 H 13.5 V 13 H 1.5 Z M 3.5,5 H 11.5 M 3.5,7.5 H 11.5 M 3.5,10 H 8" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4"/>
                   <TextBlock Text="News" VerticalAlignment="Center"/>
                 </StackPanel>
-              </Button>
+              </tw:NavButton>
                 <TextBlock Text="When it breaks" Theme="{StaticResource NavGroup}"/>
-              <Button x:Name="NavDiag" Theme="{StaticResource Nav}" AutomationProperties.Name="Diagnostics">
+              <tw:NavButton x:Name="NavDiag" Theme="{StaticResource Nav}" AutomationProperties.Name="Diagnostics">
                 <StackPanel Orientation="Horizontal">
                   <Path Width="15" Height="15" Stretch="Uniform" Margin="0,0,13,0" VerticalAlignment="Center"
                         Data="M 1,8 H 4.2 L 6,3.4 L 9,12.6 L 10.8,8 H 14" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4"/>
                   <TextBlock Text="Diagnostics" VerticalAlignment="Center"/>
                 </StackPanel>
-              </Button>
+              </tw:NavButton>
               <!-- Help is the site's help page, opened in the browser (#3146).
                    In the game it is F7; the launcher keeps no third copy. -->
               <Button x:Name="NavHelp" Theme="{StaticResource Nav}" ToolTip.Tip="Opens the help on the site" AutomationProperties.Name="Help, opens the help on the site">
@@ -742,6 +743,13 @@
                     </UniformGrid.Effect>
                   </UniformGrid>
                 </Grid>
+                <!-- The moving strip loops for as long as the page is up, so it
+                     can be paused (#4133, WCAG 2.2.2): Pause, which reads Play
+                     while paused and leaves the frame it stopped on. Shown only
+                     while the strip is (ShellPlayPause.cs). -->
+                <Button x:Name="BtnHeaderVideoPause" Theme="{StaticResource Ghost}" Content="Pause" IsVisible="False"
+                        AutomationProperties.Name="Pause the moving picture" Padding="10,2" FontSize="11.5"
+                        HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,8,6"/>
               </Grid>
             </Border>
 
@@ -757,13 +765,24 @@
                 <!-- Rotating approved spotlight on Play. Filled by StartGallery in Shell.cs,
                      hidden until the first picture has loaded (#603). Staff and Report
                      tools are on the Gallery page, not here (#731). Pending never shows here. -->
-                <Grid x:Name="GalleryCard" Grid.Column="0" ClipToBounds="True" IsVisible="False">
+                <Grid x:Name="GalleryCard" Grid.Column="0" ClipToBounds="True" IsVisible="False" Background="Transparent">
                   <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                   </Grid.RowDefinitions>
-                  <TextBlock Grid.Row="0" Text="From the world" Theme="{StaticResource Eyebrow}"/>
+                  <!-- The spotlight turns by itself, so it can be paused (#4133,
+                       WCAG 2.2.2): Pause, which reads Play while paused
+                       (ShellPlayPause.cs). It also holds while the pointer is
+                       on the card or focus is inside it. The background above
+                       is transparent so the whole card counts as under the
+                       pointer, not only the picture. -->
+                  <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                    <TextBlock Grid.Column="0" Text="From the world" Theme="{StaticResource Eyebrow}"/>
+                    <Button x:Name="BtnGalleryPause" Grid.Column="1" Theme="{StaticResource Ghost}" Content="Pause"
+                            AutomationProperties.Name="Pause the pictures" Padding="10,2" FontSize="11.5"
+                            VerticalAlignment="Top" Margin="8,0,0,4"/>
+                  </Grid>
                   <Border Grid.Row="1" Theme="{StaticResource Slab}" Padding="0" ClipToBounds="True"
                           HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
                     <Image x:Name="GalleryImage" Stretch="Uniform"
@@ -1041,21 +1060,21 @@
             <ScrollViewer VerticalScrollBarVisibility="Auto">
               <StackPanel Margin="36,30,36,34" MaxWidth="980" HorizontalAlignment="Left">
 
-                <TextBlock Text="Send a picture" Theme="{StaticResource Eyebrow}"/>
+                <TextBlock Text="Send a picture or video" Theme="{StaticResource Eyebrow}"/>
                 <Border Theme="{StaticResource Slab}" Padding="22,20" Margin="0,0,0,22">
                   <StackPanel>
                     <TextBlock Theme="{StaticResource Small}" Margin="0,0,0,12"
-                               Text="png, jpg, jpeg, webp or gif, up to 25 MB each. They go to the queue, not live, until staff Accept."/>
+                               Text="PNG, JPG, JPEG, WebP or GIF up to 25 MB. MP4 or WebM up to 100 MB. Gallery submissions go live after staff approval."/>
                     <Border x:Name="GalleryDrop" DragDrop.AllowDrop="True" Padding="26,22" Margin="0,0,0,14"
                             BorderBrush="{DynamicResource Edge}" BorderThickness="1.5" Background="#8C0B0E0A"
                             CornerRadius="2" Cursor="Hand">
                       <StackPanel HorizontalAlignment="Center">
-                        <TextBlock x:Name="TxtGalleryDropLead" Text="Drop pictures here or choose files"
+                        <TextBlock x:Name="TxtGalleryDropLead" Text="Drop pictures or videos here"
                                    Theme="{StaticResource Body}" HorizontalAlignment="Center" Margin="0,0,0,14"
                                    TextAlignment="Center"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                           <Button x:Name="BtnGalleryChoose" Theme="{StaticResource Ghost}"
-                                  Content="Choose pictures" Padding="14,8"/>
+                                  Content="Choose files" Padding="14,8"/>
                           <TextBlock x:Name="TxtGalleryChosen" Theme="{StaticResource Small}"
                                      Text="No file chosen" VerticalAlignment="Center" Margin="14,0,0,0"/>
                         </StackPanel>
@@ -1071,7 +1090,7 @@
                       </Grid.ColumnDefinitions>
                       <StackPanel Grid.Column="0">
                         <TextBlock Text="By" Theme="{StaticResource Small}" Margin="0,0,0,4"/>
-                        <TextBox x:Name="BoxGalleryBy" Theme="{StaticResource Field}" AutomationProperties.Name="By, the name shown under the picture" MaxLength="40" Padding="10,6"/>
+                        <TextBox x:Name="BoxGalleryBy" Theme="{StaticResource Field}" AutomationProperties.Name="By, the name shown under the submission" MaxLength="40" Padding="10,6"/>
                       </StackPanel>
                       <StackPanel Grid.Column="2">
                         <TextBlock Text="Note (optional)" Theme="{StaticResource Small}" Margin="0,0,0,4"/>

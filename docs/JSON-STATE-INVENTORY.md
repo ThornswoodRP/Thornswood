@@ -49,6 +49,7 @@ The site's files are in its `data` folder unless the row names another. The bot 
 | `signouts.json` | site | site | High: a sign out (#4405) | its own: a time per keyed account, never written over while it will not read, and while broken every staff sign in reads as signed out (`site/lib/auth.js`) |
 | `notes.json` | site | site | Medium: concurrent edits (#2188) | none |
 | `for-bot/inbox.json`, `for-bot/trouble.json` | site | site, bot (reports and Report a problem from the inbox, the staff channel's trouble posts) | Medium: concurrent edits (#2188) | none |
+| `for-bot/prayers.json` | site | site and bot | Private in-character prayers for the Aetherials | checked on save, removed by the account deletion and retention sweeps |
 | `results.json` | site, from staff marking test results in the hub | site | Low | one mark merges into the latest file; its author comes from the authenticated session, never the request (#5855). An unreadable file or refused save leaves existing marks unchanged |
 | `roster.json` | site, from what each game server's gamemode sends (POST /api/roster) | site (and each person's characters at join) | Medium | none |
 | `economy.json` | site, from each game server's hold economy count (POST /api/economy) | site (the hub's Hold economy page) | Low | none |
@@ -66,8 +67,8 @@ The site's files are in its `data` folder unless the row names another. The bot 
 | `open-tickets.json` | bot | bot | Medium | none |
 | `commands-synced.json` | bot | bot | Low | none |
 | `heartbeat.json` (the bot's data folder) | bot | Watch-Services.ps1 (the watchdog) | Medium: a bot that stops beating is said and restarted | none |
-| `report-posts.json`, `moderation-posts.json` | bot | bot | Message and channel IDs keyed by source fingerprints, so only linked copies go when their source records go | none |
-| `trouble-posts.json`, `news-said.json`, `restarts-said.json`, `staff-notices.json`, `public-notices.json`, `problems-filed.json` | bot | bot | Low: what it has posted already, so nothing posts twice | none |
+| `report-posts.json`, `moderation-posts.json`, `prayer-posts.json` | bot | bot | Message and channel IDs keyed by source fingerprints, so only linked copies go when their source records go | none |
+| `trouble-posts.json`, `news-said.json`, `restarts-said.json`, `staff-notices.json`, `public-notices.json`, `problems-filed.json`, `forum-posts.json` | bot | bot | Low: what it has posted already, so nothing posts twice | none |
 | `channel-setup.json`, `known-issues.json` | bot | bot | Low | none |
 | `rules-carried.json` | bot, when it sends its Member reaction message in `#rules` again under the rules (#6891) | bot | Medium: who reacted to the old message, counted as reacted until they react on the new one or take it off | never read on a guess: an unreadable file leaves Member as it is |
 | `bot.env.json` | Install-Bot | bot | Medium; holds a secret and is never in the repository | none |

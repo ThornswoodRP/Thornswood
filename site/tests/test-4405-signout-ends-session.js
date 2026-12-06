@@ -65,7 +65,6 @@ function signIn(id, name, made) {
   return 'twa=' + encodeURIComponent(id + '|' + name + '|' + at + '|' + sign(id + '|' + name + '|' + at));
 }
 
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 let PORT = 0;
 function ask(method, where, cookie) {
   return new Promise((done) => {
@@ -104,11 +103,12 @@ async function start() {
   let out = '';
   srv.stdout.on('data', (d) => { out += d; });
   srv.stderr.on('data', (d) => { out += d; });
-  for (let i = 0; i < 1200; i++) {
-    if (/\[thornswood-docs\] (ready|NOT READY): /.test(out)) { PORT = siteFiles.saidPort(out); return { srv, out: () => out }; }
-    if (srv.exitCode !== null) break;
-    await wait(50);
-  }
+  // Until it says ready or stops, with no clock of its own: the harness
+  // clock stops a copy that never comes up (#5882).
+  try {
+    await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o), 'ready');
+    PORT = siteFiles.saidPort(out); return { srv, out: () => out };
+  } catch (e) { /* it stopped first, and out says why */ }
   throw new Error('the scratch site never came up:\n' + out);
 }
 function stop(s) {

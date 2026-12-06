@@ -11,6 +11,7 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [City entrances](#city-entrances)
 - [Giving a claim up](#giving-a-claim-up)
 - [Storage](#storage)
 - [The deed](#the-deed)
@@ -80,6 +81,16 @@ its own, and the limit counts properties only. The holder works every
 plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
+
+## City entrances
+
+Only the steward of the city's hold can claim an unheld gate or door that
+takes you directly into the city. A steward can claim more than one entrance.
+City entrances do not count against anyone's ordinary property claim.
+
+To transfer an entrance, give its current deed to the new owner. They take
+ownership when they open a door of that entrance, just as with an ordinary
+deed. The new owner does not need to hold office.
 
 ## Giving a claim up
 

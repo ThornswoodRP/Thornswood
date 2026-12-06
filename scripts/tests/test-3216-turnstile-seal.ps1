@@ -69,17 +69,20 @@ function Fit([string]$t, [string]$sealDir) {
     }
     return $t
 }
+# The script goes to the box's PowerShell in a file, the way the box takes a
+# script over Invoke-ThornswoodRemote's limit (Get-ThornswoodRemoteRunner:
+# read whole, made a block, dot-sourced), never on its command line. Since
+# #7697 put SiteRestart.ps1 in front of step 3, that script with the stubs
+# is over Windows' 32767-character command line as -EncodedCommand, and
+# Process.Start refused it on every Windows runner.
 function Run-Box([string]$t, [string]$stdin = '') {
-    # The script goes in a file of its own, run with -File, as the box's
-    # runner reads a long one from the file scp put there (Send-Script.ps1).
-    # On pwsh's command line as -EncodedCommand, -FromCloudflare's last call
-    # was 36,371 characters, past the 32,767 Windows starts a process with,
-    # and Start threw "The filename or extension is too long" (#7771).
     $file = Join-Path $work ('box-' + [Guid]::NewGuid().ToString('N') + '.ps1')
-    [IO.File]::WriteAllText($file, $t, (New-Object Text.UTF8Encoding($true)))
+    [IO.File]::WriteAllText($file, $t, (New-Object Text.UTF8Encoding($false)))
+    $load = '. ([scriptblock]::Create([IO.File]::ReadAllText(''' + $file.Replace("'", "''") + ''', [Text.Encoding]::UTF8)))'
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($load))
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $boxShell
-    $psi.Arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $file + '"'
+    $psi.Arguments = '-NoProfile -NonInteractive -EncodedCommand ' + $enc
     $psi.UseShellExecute = $false
     $psi.RedirectStandardInput = $true
     $psi.RedirectStandardOutput = $true
@@ -89,6 +92,7 @@ function Run-Box([string]$t, [string]$stdin = '') {
     $p.StandardInput.Close()
     $out = $p.StandardOutput.ReadToEnd() + $p.StandardError.ReadToEnd()
     $p.WaitForExit()
+    Remove-Item -LiteralPath $file -Force
     return @($out -split "`r?`n" | Where-Object { $_ -ne '' })
 }
 

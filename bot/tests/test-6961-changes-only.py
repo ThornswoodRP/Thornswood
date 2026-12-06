@@ -508,6 +508,39 @@ try:
     words = B.change_words(before, after)
     yes('the audit log says a change as words',
         'allow +send_messages' in words and 'position 4 -> 9' in words)
+
+    # ---- 11 (#8128) ---------------------------------------------------------
+    # Who deleted a forum post: the bot's record of a post somebody else
+    # deleted stays, so the audit names each deletion, the bot's and a
+    # person's, with the post's name and its forum, over all 45 days.
+    import datetime as _dt
+    asked = {}
+
+    class _Log(object):
+        def audit_logs(self, **kw):
+            asked.update(kw)
+
+            async def rows():
+                for who, is_bot, name in (('Thornswood', True, 'Ring the bell'),
+                                          ('staffer', False, 'Light the beacon')):
+                    yield types.SimpleNamespace(
+                        user=types.SimpleNamespace(name=who, bot=is_bot),
+                        target=types.SimpleNamespace(id=77), reason=None,
+                        created_at=_dt.datetime(2026, 11, 20, 18, 5, tzinfo=_dt.timezone.utc),
+                        changes=types.SimpleNamespace(before=types.SimpleNamespace(
+                            name=name, parent_id=900)))
+            return rows()
+
+    g = _Log()
+    g.channels = [types.SimpleNamespace(id=900, name='test-tasks')]
+    got = asyncio.run(B.thread_delete_lines(g))
+    yes('the audit names every deleted forum post, who deleted it and its forum',
+        got == ['2026-11-20 18:05 UTC  Thornswood (bot)  deleted "Ring the bell" in #test-tasks',
+                '2026-11-20 18:05 UTC  staffer  deleted "Light the beacon" in #test-tasks'])
+    yes('  asked for thread deletions only, over the 45 days Discord keeps',
+        asked.get('action') == discord.AuditLogAction.thread_delete
+        and B.THREAD_LOG_DAYS == 45
+        and (discord.utils.utcnow() - asked['after']).days in (44, 45))
 finally:
     shutil.rmtree(TMP, ignore_errors=True)
 

@@ -143,14 +143,14 @@ yes('the needs block cuts the cooling half life by the season share, and leaves 
   Math.abs(coolValue-coolingExpected) < 1e-9 && Math.abs(warmValue-warmingExpected) < 1e-9);
 season('winter');
 yes('winter out under the sky cools a quarter faster: 90 seconds is 72',
-  !!outdoorCooling && outdoorCooling({ place: 'outdoors' }) === 1.25 &&
-  outdoorCooling({ place: 'snow' }) === 1.25 && outdoorCooling({ place: 'water' }) === 1.25 &&
-  Math.round(90 / outdoorCooling({ place: 'rain' })) === 72);
+  !!outdoorCooling && outdoorCooling(1, { place: 'outdoors' }) === 1.25 &&
+  outdoorCooling(1, { place: 'snow' }) === 1.25 && outdoorCooling(1, { place: 'water' }) === 1.25 &&
+  Math.round(90 / outdoorCooling(1, { place: 'rain' })) === 72);
 yes('a roof, indoors and an unknown place ignore the winter',
-  !!outdoorCooling && outdoorCooling({ place: 'indoors' }) === 1 &&
-  outdoorCooling({ place: 'outdoors', roof: true }) === 1 && outdoorCooling({ place: 'fire' }) === 1);
+  !!outdoorCooling && outdoorCooling(1, { place: 'indoors' }) === 1 &&
+  outdoorCooling(1, { place: 'outdoors', roof: true }) === 1 && outdoorCooling(1, { place: 'fire' }) === 1);
 season('summer');
-yes('summer outdoors cools at the written speed', !!outdoorCooling && outdoorCooling({ place: 'outdoors' }) === 1);
+yes('summer outdoors cools at the written speed', !!outdoorCooling && outdoorCooling(1, { place: 'outdoors' }) === 1);
 
 // ---- a plant picked, run -------------------------------------------------------
 const given = [], work = [], stamped = [], counted = [];
@@ -166,6 +166,7 @@ const plantCtx = {
   // The hold economy's count (#3164) is what the season let the pick give.
   economyGathered: (id, desc, n) => { counted.push(n); },
   harvestCrimson: () => 'crimson',
+  withinResourceReach: () => true,
   // No seasonal herb here (#3152): every plant is in season, so only the
   // quarter decides what a pick gives.
   FOOD_GROUPS: { inSeason: {} }

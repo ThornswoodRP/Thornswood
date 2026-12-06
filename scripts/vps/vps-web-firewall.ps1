@@ -107,7 +107,7 @@
 .PARAMETER Layer
   A file that replaces the functions below that touch Windows (the firewall
   and DNS, the tunnel and the certificate). Only
-  tests\test-2995-cloudflare-front.ps1 passes it.
+  scripts\tests\test-2995-cloudflare-front.ps1 passes it.
 #>
 [CmdletBinding()]
 param(

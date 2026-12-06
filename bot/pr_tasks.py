@@ -54,9 +54,13 @@ line says it) is a body with no test task, and passes.
 
 THE GRAMMAR is done-on-merge.yml's, line for line: a line "Test task for #N:
 <title>" starts a block; a heading, a "---" line, a line starting with an
-emoji (the "Generated with" footer) or the next such line ends it; the rest
-of the block, trimmed, is the steps, and its first line is the Server line.
-The three patterns below are written in that workflow too, and
+emoji (the "Generated with" footer), a "Release note:" or "Whose work:" line,
+or the next such line ends it; and after a blank line, a test task block goes
+on only with a line of its own (a numbered step, "What should happen:",
+"What it checks:", "Server:" or "Build:"), so a review or draft note under it ends it (#8127:
+those lines were copied onto the issue and posted for testers). The rest of
+the block, trimmed, is the steps, and its first line is the Server line.
+The patterns below are written in that workflow too, and
 bot/tests/test-5199-pr-tasks.py fails when the two stop matching.
 
     python bot/pr_tasks.py              a pull_request run's first attempt: the
@@ -91,8 +95,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-# done-on-merge.yml's three patterns, the same text in its PowerShell.
+# done-on-merge.yml's patterns, the same text in its PowerShell.
 START = re.compile(r'^\s*Test task for #(\d+)\s*:\s*(.+?)\s*$')
+# The pull request's own lines, which end any block (#8127), and the lines a
+# test task's next paragraph may start with; anything else after a blank
+# line is the pull request talking, and ends a test task block.
+FIELD = re.compile(r'(?i)^\s*(?:Release note|Whose work)\s*:')
+OWN = re.compile(r'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)')
 KNOWN_START = re.compile(r'^\s*Known issue for #(\d+)\s*:\s*(.+?)\s*$')
 HEADING = re.compile(r'^\s*#{1,6}\s')
 RULE = re.compile(r'^\s*---\s*$')
@@ -125,19 +134,22 @@ def blocks(body):
        dicts of issue (int), title, steps (the block's lines, trimmed, as
        done-on-merge.yml writes them under "Test task: <title>") and kind
        ('Dev' or 'Main', as done-on-merge.yml decides it)."""
-    out, cur = [], None
+    out, cur, gap = [], None, False
     for line in str(body or '').replace('\r\n', '\n').split('\n'):
         m = START.match(line)
         if m:
             cur = {'issue': int(m.group(1)), 'title': m.group(2), 'rest': []}
             out.append(cur)
+            gap = False
             continue
         if cur is not None and (HEADING.match(line) or RULE.match(line) or EMOJI.match(line)
-                                or KNOWN_START.match(line)):
+                                or KNOWN_START.match(line) or FIELD.match(line)
+                                or (gap and line.strip() and not OWN.match(line))):
             cur = None
             continue
         if cur is not None:
             cur['rest'].append(line)
+            gap = not line.strip()
     for b in out:
         b['steps'] = '\n'.join(b.pop('rest')).strip()
         b['kind'] = 'Dev' if DEV_LINE.match(b['steps']) else 'Main'
@@ -148,8 +160,9 @@ def known_blocks(body):
     """Every "Known issue for #N: <title>" block in a pull request's body, in
        order, as dicts of issue, title, text (the lines under it, trimmed)
        and unchanged (its title says the known issue stays as it is, and
-       nothing is copied). It ends where a test task block does, or at the
-       next block of either kind (#7080)."""
+       nothing is copied). It ends at a heading, a "---" or emoji line, a
+       "Release note:" or "Whose work:" line (#8127), or at the next block of
+       either kind (#7080)."""
     out, cur = [], None
     for line in str(body or '').replace('\r\n', '\n').split('\n'):
         m = KNOWN_START.match(line)
@@ -158,7 +171,7 @@ def known_blocks(body):
             out.append(cur)
             continue
         if cur is not None and (HEADING.match(line) or RULE.match(line) or EMOJI.match(line)
-                                or START.match(line)):
+                                or START.match(line) or FIELD.match(line)):
             cur = None
             continue
         if cur is not None:
