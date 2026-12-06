@@ -182,6 +182,11 @@ to the title, as for any issue. When neither names one, the report gets no
 area label, and `triage` alone says it waits to be sorted; it never carries
 `area: triage` as well (#4261).
 
+A post in Discord's #suggestions or #test-findings comes the same way: the
+bot files it with `triage`, as a `Suggestion` or a `Tester report`, and
+answers on the post when its issue closes or goes on the roadmap
+(`bot\README.md`, Testing).
+
 To sort one, read it, put on the right `area:` label if it has none or the
 wrong one, and take `triage` off. `area: triage` is for issues the team
 opened by hand whose title named no area; swap it for the right area the
