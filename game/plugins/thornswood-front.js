@@ -1272,8 +1272,32 @@
       log('menu: could not write the choice for the launcher:', e);
     }
     setMenuPhase(9);
+    /*
+      THE FOCUS GOES WHERE THE CLAIMS SAY, NOT DOWN (#6713).
+
+      This used to lower the focus itself, after the claim, every time it
+      ran. keepSayingChoice says the pick again every two seconds until the
+      client takes it, the page sends it, and each one comes back here. So
+      for up to ninety seconds after a pick, whatever panel held the
+      keyboard had the focus taken from it every two seconds: the creation
+      hall's K panel, F7's help, Settings. A tester's main game on 28 Nov
+      (de13a838, 5:40 PM MT) has it line for line: "menu: chosen profile"
+      and "browser: focus let go" in the same millisecond, the Cursor Menu
+      closing 15 ms later, the arbiter taking the focus back for the skills
+      claim 2 ms after that, every two seconds for the whole minute the K
+      panel was up in the creation hall.
+      With the focus down the platform hands the page no mouse up and no
+      move, so a click whose up fell in the gap did nothing, and a slider
+      drag, which spans seconds, nearly always lost its release, and the
+      Field of view changes only on the release.
+
+      applyFocus is the one place the focus is put, from the claims: with
+      nothing claiming it, it comes down here as before, including the focus
+      the platform gave the page at the start, before this plugin claimed
+      anything for the choice.
+    */
     T.claimFocus('select', false);
-    try { sp.browser.setFocused(false); } catch (e) { }
+    applyFocus();
     // The page repeats its pick every two seconds until this says it heard,
     // because the page can be up long before this plugin is. Acking stops
     // that repeat, so this plugin takes it over in the same breath rather
