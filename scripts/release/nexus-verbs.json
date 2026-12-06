@@ -204,6 +204,7 @@
         "scripts/mods/authored_doors.py",
         "scripts/mods/character_colors.py",
         "scripts/mods/cistern_passage.py",
+        "scripts/mods/dungeon_copies.py",
         "scripts/mods/last_recipe.py",
         "scripts/release/Build-Launcher.ps1",
         "scripts/release/CollectionRecord.ps1",
