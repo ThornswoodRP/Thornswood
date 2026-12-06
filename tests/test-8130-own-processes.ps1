@@ -36,7 +36,6 @@ param()
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-$Here = $PSScriptRoot
 
 $script:pass = 0
 $script:fail = 0
@@ -53,7 +52,7 @@ function Done {
 
 # ---- 1. the two harnesses ---------------------------------------------------
 foreach ($n in 'test-deploy-swaps.ps1', 'test-install-server.ps1') {
-    $t = [IO.File]::ReadAllText((Join-Path $Here $n))
+    $t = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $n))
     Yes "$n stops no process by a number it wrote down" (
         $t -notmatch 'Stop-Process -Id \(\[int\]\$t\.Pid\)' -and $t -notmatch 'TS_PIDLOG' -and $t -notmatch '\$pidLog')
     Yes "  its stand-in Stop-ScheduledTask stops the task's process by its mark" (
@@ -67,14 +66,14 @@ foreach ($n in 'test-deploy-swaps.ps1', 'test-install-server.ps1') {
         $t.Contains('$runJob  = Enter-RunJob') -and $t.Contains('    Stop-RunJob $runJob') -and
         $t.IndexOf('$runJob  = Enter-RunJob') -lt $t.IndexOf('Start-Process'))
 }
-$swaps = [IO.File]::ReadAllText((Join-Path $Here 'test-deploy-swaps.ps1'))
+$swaps = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'test-deploy-swaps.ps1'))
 Yes 'test-deploy-swaps.ps1 says a service is running only while its marked process is' (
     $swaps.Contains('if ($t.Mark) { $up = [bool](Find-MarkedProcess $t.Mark) }'))
 Yes '  and its bot stop stops what it found by its mark' ($swaps.Contains('Stop-MarkedProcess (Get-ProcessMark $p)'))
 
 # ---- 2. marks -----------------------------------------------------------------
-. (Join-Path $Here 'OwnProcesses.ps1')
-. (Join-Path $Here 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $ps = Get-BoxPowerShell
 function Sleeper {
     $o = @{ FilePath = $ps; ArgumentList = @('-NoProfile', '-NonInteractive', '-Command', 'Start-Sleep -Seconds 120'); PassThru = $true }
@@ -132,7 +131,7 @@ try {
     # the grandchild is there.
     $q = $ps.Replace("'", "''")
     $inJob = @"
-. '$((Join-Path $Here 'OwnProcesses.ps1').Replace("'", "''"))'
+. '$((Join-Path $PSScriptRoot 'OwnProcesses.ps1').Replace("'", "''"))'
 `$job = Enter-RunJob
 `$si = New-Object Diagnostics.ProcessStartInfo '$q'
 foreach (`$w in '-NoProfile', '-NonInteractive', '-Command', "`$g = Start-Process -FilePath '$q' -ArgumentList '-NoProfile','-NonInteractive','-Command','Start-Sleep -Seconds 120' -WindowStyle Hidden -PassThru; [Console]::Out.WriteLine(`$g.Id); [Console]::Out.Flush(); Start-Sleep -Seconds 120") { `$si.ArgumentList.Add(`$w) }
