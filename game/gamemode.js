@@ -11497,6 +11497,63 @@ function recipeMovedInGame(craftedItemBaseId, workbenchId, inputs) {
   return null;
 }
 
+/*
+  A CRAFT THAT MATCHES NO RECIPE MAKES NOTHING (#4695).
+
+  The engine matches a craft to a recipe record by exactly the counts of each
+  input the client lists, and the output the client names (CraftService::
+  RecipeItemsMatch). When nothing matches it still asks, with recipe id 0,
+  the client's own list as the inputs and the client's own item as the
+  output, because a brew and an enchantment have no record to match. A
+  recipe set or moved in each game (#613, #3120) is named from its exact
+  counts before this is asked. So a craft that reaches this with an output
+  that is neither a brew nor an enchantment is one whose list of inputs or
+  whose output is not any recipe's, and nothing about it is the server's
+  word.
+
+  It used to be allowed. Up to 24 September with nobody asked at all, then
+  with the person's race, half and rank asked of any recipe row making that
+  item (To Do 347g), and with nothing asked for an item no row makes, at a
+  bench the table does not know, or when the item could not be read. Nothing
+  ever compared what went in with what came out. A changed client could list
+  one cheap input and name gold coins, which no recipe makes, and be handed
+  them; an advanced Platewright could list one ingot and name Steel Armor and
+  skip the rest. An audit found it (#4695).
+
+  Every honest way in to this is gone. The Riekling helmet of 23 September,
+  which listed sixteen ingots for a recipe of three, was the client counting
+  a stale streak at the furniture as inputs; fork commit 9732d2cc (#523)
+  counts a craft only while the Crafting Menu is open. Every craft at the
+  woodworking bench and the kiln came here too, a flute from the one log its
+  recipe asks included (the live server's log, 26 and 29 Nov 2026), because
+  the engine compared a bench's own plugin's keyword unmapped with the
+  recipe's (#8097); fork PR skymp #259 maps it, and this waits on the engine
+  pin that carries it. A recipe whose counts each game changes is named by
+  recipeSetInGame and recipeMovedInGame first. A temper is cut (#1384). So
+  it is refused, and refusing costs nothing: the engine takes no input and
+  hands nothing over on a false, and sends the client its inventory back, so
+  the materials stay in the pack and the chests.
+
+  WHAT MADE IT, NOT WHAT IT IS, still splits the two. A form id below
+  0xff000000 was placed by a plugin and one above it was made at runtime.
+  Mixing a potion makes a new form, so a brew's id is above the line, and an
+  enchanted piece keeps its own record but comes with the effects the engine
+  checked (fork, #4579). Either one was made from nothing at a lab or an
+  enchanter, and recipelessCraft asks the trade and the lists of it. Anything
+  else already existed as a record, and a craft of it that matched no recipe
+  is this one.
+
+  Asked by onCraftWork too, before any time passes, so nobody waits fifteen
+  seconds at the bench to be told no.
+*/
+const NO_RECIPE_MATCHED = 'Nothing was made. What went in matches no recipe at this bench, ' +
+                          'so your materials are kept.';
+
+/** True for a brew or an enchantment: made from nothing, at a lab or an enchanter. */
+function madeFromNothing(craftedItemBaseId, effects) {
+  return (Number(craftedItemBaseId) || 0) >= 0xff000000 || Array.isArray(effects);
+}
+
 function recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects) {
   /*
     WHAT MADE IT, NOT WHAT IT IS.
@@ -11507,98 +11564,27 @@ function recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects) {
     A BREWED POTION HAS NO RECORD. The engine's own rule, written down in the
     spoils block: a form id below 0xff000000 was placed by a plugin and one
     above it was made at runtime. Mixing a potion and enchanting an item both
-    MAKE A NEW FORM, so the id is above the line and kindOf, which reads plugin
+    MAKE A NEW FORM, so the id is above the line, and kindOf, which reads plugin
     records, answers nothing at all. The gate refused every brew and every
     enchantment: the change written to let the Alchemist work was the thing
     stopping it.
 
-    AND TEMPERING ARRIVES HERE NOW. recipes.json still says the server is never
-    asked about a temper, and that was true when it was written: CraftService
-    throws out the armour table and the sharpening wheel before it considers a
-    recipe. But throwing out every candidate leaves the recipe list EMPTY, and
-    an empty list is exactly what the fork patch now reports rather than drops.
-    A tempered sword is a WEAP, so it read as an enchantment and was refused to
-    every smith in the world.
+    AND TEMPERING ARRIVED HERE. CraftService throws out the armour table and
+    the sharpening wheel before it considers a recipe, which leaves the recipe
+    list EMPTY, and an empty list is what the fork patch reports rather than
+    drops. A tempered sword is a WEAP, so it read as an enchantment and was
+    refused to every smith in the world.
 
-    So the runtime line is the discriminator, and it is the only one that is
-    reliable. Above it, something was made from nothing: a brew or an
-    enchantment, and the bench says which. Below it, the item already existed
-    and this is tempering or something else the recipe gate has already had its
-    say about, so it is not this gate's business.
+    So the runtime line, or the effects the engine names, is the
+    discriminator (madeFromNothing). Above it, something was made from
+    nothing: a brew or an enchantment, and the bench says which. Below it the
+    item already existed, and a craft of it that matched no recipe makes
+    nothing (#4695).
 
     Found by the audit of 21 September, all three.
   */
   var RUNTIME = 0xff000000;
-  /*
-    OR THE ENGINE SAYS WHAT WENT INTO IT (#1389). An enchanted piece keeps its
-    own record and only its enchantment is new, so the id of what arrived is
-    under the line; the effects the engine hands over are what mark it as an
-    enchantment, and the bench says whose. Today's engine hands over none.
-  */
-  var madeFromNothing = (Number(craftedItemBaseId) || 0) >= RUNTIME || Array.isArray(effects);
-
-  if (!madeFromNothing) {
-    /*
-      A thing that already existed, with no recipe behind it. Tempering is the
-      case that matters and there is nothing here to gate: the rulebook's
-      Mastercraft perk is about tempering and was never enforceable anyway.
-      Let it through and say so once, so the log shows this path being used
-      rather than being silent.
-
-      IT IS NOT ONLY TEMPERING. CraftService matches a recipe only when the
-      client's list holds exactly the count of each input the recipe wants, so
-      an ordinary smithing craft whose list says more of one of them comes
-      here as well, and the recipe gate never sees it. On the dev server on
-      23 September a Riekling helmet whose recipe wants three iron ingots
-      arrived listing thirteen entries, sixteen ingots among them, and was
-      allowed on this path; the server then failed to take the inputs because
-      one listed entry was not in the pack (To Do 347). So the line says what
-      is known, that no recipe matched, and not what it was assumed to be.
-    */
-
-    /*
-      BUT SOMEBODY'S OWN WORK IS STILL THEIRS WITHOUT A RECIPE (To Do 347g).
-
-      Until 24 September everything below the line was allowed with no race,
-      profession or rank asked, so a list of inputs that was off by one entry
-      was a door round the whole craft gate. The stale furniture streak after
-      a respawn opens it on its own, which is how the Riekling helmet came
-      through on 23 September, and a changed client could open it on purpose.
-      Patrick, 23 September: "Riekling stuff should only be able to be made by
-      a riekling", and this path let anybody make it.
-
-      So when a row in RECIPES_BY_ID makes this item, each such row goes to
-      craftAnswer, the same question the recipe gate asks of a matched recipe:
-      nobody, race, profession, half, rank. The craft goes through when any
-      row lets this person make it, because one item can have several recipes
-      at different ranks (Apple Dumpling has four, at novice and advanced) and
-      nothing here says which one the client reached for. When none does, it
-      is refused with the sentence of the lowest ranked row, so the rank named
-      is the least that would have done.
-
-      THREE THINGS STILL COME THROUGH UNASKED, EXACTLY AS BEFORE. Tempering, at
-      the sharpening wheel and the armour table, whose recipes CraftService
-      throws out: 1,190 of the 1,773 things the table makes can also be
-      tempered, so a tempered steel sword must never be read as somebody making
-      one. No furniture in the load order carries either of those two keywords
-      beside another one, measured on 24 September, so the bench keyword alone
-      tells a temper apart. An item no row makes, which is stock anybody may
-      make. And a bench that cannot be read or that BENCH_BY_BASE does not
-      know: that is a hole in our table, and it must not cost anybody their
-      materials.
-
-      craftAnswer's one side effect is the once-only note for somebody with no
-      profession yet, and it only sets it on an answer that allows. The loop
-      stops at the first of those, so asking several rows tells that person
-      once, the same as a matched recipe does, and the note is said here rather
-      than set and swallowed.
-
-      The work is not credited and no handle is taken, which is how this path
-      has always been. The server matched these inputs to nothing, and on 23
-      September the helmet allowed here was then dropped, because one input on
-      its list was not in the pack, so a credit or a handle here would have
-      been paid for a craft that never happened.
-    */
+  if (!madeFromNothing(craftedItemBaseId, effects)) {
     var benchKey = '';
     try {
       var benchBase = mp.get(workbenchId, 'baseDesc');
@@ -11610,18 +11596,13 @@ function recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects) {
     }
     var tempering = benchKey === '88108:Skyrim.esm' || benchKey === 'adb78:Skyrim.esm';
     /*
-      A TEMPER IS REFUSED, AND IT IS NOT WORK (#1384). Tempering at the
-      sharpening wheel and the armour table is cut: its 1809 rows are in
-      docs/systems/cut-items.md, held so an event can bring one back, and a
-      piece is mended with a kit (the durability block). Every craft
-      that reaches this line at one of those two benches is a temper, because
-      every recipe either of them carries is one.
-
-      It used to be let through, and it did nothing for anybody: the engine
-      then took the plain piece and the ingot and handed a plain piece back
-      (CraftEvent::OnFireSuccess carries no temper level), so the person lost
-      an ingot, and a piece whose condition is in its name was not found at
-      all. Refused here, they keep the ingot, and nothing is credited.
+      A TEMPER SAYS THE KIT (#1384). Tempering at the sharpening wheel and the
+      armour table is cut: its 1809 rows are in docs/systems/cut-items.md,
+      held so an event can bring one back, and a piece is mended with a kit
+      (the durability block). Every recipe either of those two benches
+      carries is a temper, so the bench alone says which line to give. Both
+      benches are shut (BENCH_ACCESS), so this is only a temper that reaches
+      the server anyway.
     */
     if (tempering) {
       var noTemper = 'Tempering is not done here. A piece is mended with a repair kit: ' +
@@ -11632,66 +11613,12 @@ function recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects) {
           'at bench', benchKey);
       return false;
     }
-    var outDesc = null;
-    if (benchKey && !tempering) {
-      try { outDesc = mp.getDescFromId(craftedItemBaseId); } catch (e) { outDesc = null; }
-    }
-    if (outDesc && typeof outDesc === 'string') {
-      var allowedBy = null;
-      var refusedBy = null;
-      for (var rid in RECIPES_BY_ID) {
-        if (!Object.prototype.hasOwnProperty.call(RECIPES_BY_ID, rid)) { continue; }
-        var row = RECIPES_BY_ID[rid];
-        if (!row || typeof row !== 'object' || row.out !== outDesc) { continue; }
-        var answer = craftAnswer(actorId, row);
-        if (!answer.refusal) {
-          allowedBy = { id: rid, row: row, answer: answer };
-          break;
-        }
-        if (!refusedBy ||
-            RANK_LADDER.indexOf(String(row.rank || 'novice').toLowerCase()) <
-            RANK_LADDER.indexOf(String(refusedBy.row.rank || 'novice').toLowerCase())) {
-          refusedBy = { id: rid, row: row, answer: answer };
-        }
-      }
-      if (allowedBy) {
-        /*
-          The trade's tool is asked here as the recipe gate asks it (#3162),
-          and not worn, for the reason nothing is credited or taken on this
-          path: the server matched these inputs to nothing.
-        */
-        var rowTool = benchToolKey(allowedBy.row);
-        var noRowTool = rowTool ? toolGate(actorId, rowTool) : null;
-        if (noRowTool) {
-          notify(actorId, noRowTool);
-          say(actorId, noRowTool);
-          log(actorId.toString(16), 'was refused', outDesc, '(' + allowedBy.row.name + ')',
-              'with no recipe matched at bench', benchKey + ': no', toolFor(rowTool).name);
-          return false;
-        }
-        if (allowedBy.answer.note) {
-          notify(actorId, allowedBy.answer.note);
-          say(actorId, allowedBy.answer.note);
-        }
-        log(actorId.toString(16), 'worked', outDesc, 'at bench', benchKey,
-            'with no recipe matched, and', allowedBy.id, '(' + allowedBy.row.name + ') lets them make it');
-        return;
-      }
-      if (refusedBy) {
-        notify(actorId, refusedBy.answer.refusal);
-        say(actorId, refusedBy.answer.refusal);
-        log(actorId.toString(16), 'was refused', outDesc, '(' + refusedBy.row.name + ')',
-            'with no recipe matched at bench', benchKey + ':', refusedBy.answer.refusal);
-        return false;
-      }
-    }
-
-    log(actorId.toString(16), 'worked', craftedItemBaseId.toString(16),
-        'at bench', (workbenchId || 0).toString(16) +
-        ' and no recipe matched the inputs the client listed. Allowed:' +
-        ' tempering comes this way, and so does a craft whose list of' +
-        ' inputs matches no recipe exactly.');
-    return;
+    notify(actorId, NO_RECIPE_MATCHED);
+    say(actorId, NO_RECIPE_MATCHED);
+    log(actorId.toString(16), 'was refused a craft of', (Number(craftedItemBaseId) || 0).toString(16),
+        'at bench', (workbenchId || 0).toString(16) + ' (' + (benchKey || 'unknown bench') + ')',
+        'that matches no recipe; the client listed', JSON.stringify(arguments[4] || null));
+    return false;
   }
 
   /*
@@ -12170,6 +12097,11 @@ mp.onCraftWork = guard('onCraftWork', function (actorId, craftedItemBaseId, coun
     if (!desc && typeof recipeMovedInGame === 'function') {
       desc = recipeMovedInGame(craftedItemBaseId, workbenchId, arguments[6]);
     }
+  }
+  // A craft no recipe names, that is neither a brew nor an enchantment,
+  // makes nothing (#4695): recipelessCraft says so now, not after the wait.
+  if (!recipeId && !desc && !madeFromNothing(craftedItemBaseId, effects)) {
+    return recipelessCraft(actorId, craftedItemBaseId, workbenchId, effects, arguments[6]);
   }
   const row = (desc && typeof desc === 'string') ? craftRow(desc) : null;
   // The same read-only learning gate is asked again at completion. Its
@@ -14910,23 +14842,20 @@ log('gamemode loaded:',
 
   /*
     A finished trade between two people, or a sale to the company. kind is
-    'trade', 'halftrade' (only one pack took its write) or 'sale'. a and b
+    'trade' or 'sale' (a trade sets both packs or neither, #5814). a and b
     are the actor ids; aGave and bGave are { gold, items } with items the
     trading block's pieces ({ id, c, n }).
   */
   function trade(kind, a, b, aGave, bGave) {
-    if (['trade', 'halftrade', 'sale'].indexOf(kind) < 0) { return null; }
+    if (['trade', 'sale'].indexOf(kind) < 0) { return null; }
     var ga = Math.max(0, Number(aGave && aGave.gold) || 0), gb = Math.max(0, Number(bGave && bGave.gold) || 0);
     var row = add({ kind: kind, from: person(a), to: person(b),
                     gold: ga, things: thingsOf(aGave && aGave.items),
                     backGold: gb, backThings: thingsOf(bGave && bGave.items),
-                    source: '', where: cellOf(a), flagged: ga >= FLAG_GOLD || gb >= FLAG_GOLD || kind === 'halftrade' });
+                    source: '', where: cellOf(a), flagged: ga >= FLAG_GOLD || gb >= FLAG_GOLD });
     if (row.flagged) {
       var big = ga >= gb ? [row.from, row.to, ga] : [row.to, row.from, gb];
-      sayFlag(row, kind === 'halftrade'
-        ? 'A trade went only half through between ' + who(row.from) + ' and ' + who(row.to) + ': ' +
-          goldWords(ga) + ' one way and ' + goldWords(gb) + ' the other. Check both packs; it is on the hub\'s Gold and trades page.'
-        : who(big[0]) + ' handed ' + goldWords(big[2]) + ' to ' + who(big[1]) + ' in a ' +
+      sayFlag(row, who(big[0]) + ' handed ' + goldWords(big[2]) + ' to ' + who(big[1]) + ' in a ' +
           (kind === 'sale' ? 'sale to the company' : 'trade') + '. It is on the hub\'s Gold and trades page.');
     }
     return row;
@@ -35435,16 +35364,25 @@ module.exports = {
   'use strict';
   var g = globalThis;
 
-  var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90 };
-  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120] };
-  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70 };
-  var TOME_CHANCE = { 1: 0.22, 2: 0.32, 3: 0.42, 4: 0.55 };
-  var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22 };
+  /*
+    FIVE TIERS (#8102). Patrick settled the dungeon tier design on 6 Dec
+    2026 with five tiers, tier 5 (Legend) the hardest. Tier 5 is the next
+    step of every row: a longer rest, more gold, richer odds. TOP_TIER is
+    the one bound everything below reads; the engine's own is
+    MpActor::kMaxNpcDifficultyTier (fork #260).
+  */
+  var TOP_TIER = 5;
+  var RETURN_MIN = { 1: 30, 2: 45, 3: 60, 4: 90, 5: 120 };
+  var GOLD_SPAN = { 1: [5, 15], 2: [12, 35], 3: [25, 70], 4: [50, 120], 5: [100, 250] };
+  var GOODS_CHANCE = { 1: 0.85, 2: 0.80, 3: 0.75, 4: 0.70, 5: 0.65 };
+  var TOME_CHANCE = { 1: 0.22, 2: 0.32, 3: 0.42, 4: 0.55, 5: 0.65 };
+  var EXCL_CHANCE = { 1: 0.05, 2: 0.09, 3: 0.14, 4: 0.22, 5: 0.30 };
   var RANK_WEIGHT = {
     1: [['novice', 100]],
     2: [['novice', 100]],
     3: [['novice', 92], ['master', 8]],
-    4: [['novice', 70], ['master', 30]]
+    4: [['novice', 70], ['master', 30]],
+    5: [['novice', 50], ['master', 50]]
   };
   var GOLD_DESC = 'f:Skyrim.esm';
   if(g.__thornswoodDungeonLoot && g.__thornswoodDungeonLoot.shutdown) g.__thornswoodDungeonLoot.shutdown();
@@ -35468,7 +35406,7 @@ module.exports = {
         // actor 0 is a reservation whose character was deleted (#2351, release below).
         if(!saved ||
           !Number.isSafeInteger(saved.at) || saved.at<=0 || !Number.isInteger(saved.actor) || saved.actor<0 ||
-          !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>4 ||
+          !Number.isInteger(saved.tier) || saved.tier<1 || saved.tier>TOP_TIER ||
           !Number.isInteger(saved.gold) || saved.gold<GOLD_SPAN[saved.tier][0] || saved.gold>GOLD_SPAN[saved.tier][1] ||
           !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
       }
@@ -35496,8 +35434,9 @@ module.exports = {
     in the editor id (TreasDraugrChestBoss, TreasBanditChestBossEMPTY,
     DLC2TreasRieklingChestBoss, DLC2RR02BossChest, MorvunskarBossChest
     and the rest), every one of them a chest, and no other container does.
-    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 4
-    place has no tier above it, so its boss chest stays a tier 4 pile and
+    The pile (gold, goods, tome, exclusive) is the next tier's. A tier 5
+    place has no tier above it (#8102; tier 4 was the top until then), so
+    its boss chest stays a tier 5 pile and
     rolls the burial piece a second time instead, and every boss chest
     holds a tome or a burial piece for certain (see roll, below).
     The rest is still the place's, because the rest is how long that
@@ -35507,7 +35446,7 @@ module.exports = {
   function payTierFor(tier, name) {
     tier = clampTier(tier);
     if (!BOSS_WORD.test(String(name || ''))) return tier;
-    return tier < 4 ? tier + 1 : 4;
+    return tier < TOP_TIER ? tier + 1 : TOP_TIER;
   }
 
   var CELLS = {
@@ -35902,7 +35841,7 @@ module.exports = {
   function clampTier(tier) {
     tier = Number(tier) || 1;
     if (tier < 1) return 1;
-    if (tier > 4) return 4;
+    if (tier > TOP_TIER) return TOP_TIER;
     return tier;
   }
 
@@ -35981,7 +35920,7 @@ module.exports = {
   /*
     THE BOSS CHEST'S EXTRAS (#510). Patrick, 12 October 2026, on top of the
     tier above: every boss chest holds a tome or a burial piece for certain,
-    and a boss chest in a tier 4 place, which has no tier above it, rolls the
+    and a boss chest in a tier 5 place, which has no tier above it, rolls the
     burial piece a second time. The ordinary rolls run first, in the order
     every other chest rolls them; when neither a tome nor a burial piece came
     of them, one of the two is put in, the tome or the burial piece in
@@ -36135,7 +36074,7 @@ module.exports = {
     if (last && (now - last) < wait) return null;
     var boss = BOSS_WORD.test(baseName);
     var rolled = roll(payTierFor(tier, baseName), Math.random,
-      boss ? { secondExclusive: tier === 4 } : null);
+      boss ? { secondExclusive: tier === TOP_TIER } : null);
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
     // Reserve durably before touching inventory. The ledger is the only
@@ -36440,7 +36379,8 @@ module.exports = {
     GOLD_DESC: GOLD_DESC,
     TOME_CHANCE: TOME_CHANCE,
     EXCL_CHANCE: EXCL_CHANCE,
-    GOODS_CHANCE: GOODS_CHANCE
+    GOODS_CHANCE: GOODS_CHANCE,
+    TOP_TIER: TOP_TIER
   };
 })();
 // ==== end thornswood dungeon loot ====
@@ -36491,16 +36431,18 @@ module.exports = {
   /*
     What a tier does to the enemies there, from the fork's
     MpActor::GetNpcHealthMultiplier and GetNpcDamageMultiplier (health
-    1, 1.25, 1.5, 2; damage 1, 1.1, 1.2, 1.35 for tiers 1 to 4), in words.
+    1, 1.25, 1.5, 2, 2.5; damage 1, 1.1, 1.2, 1.35, 1.5 for tiers 1 to 5),
+    in words. Tier 5 is the Legend tier (#8102).
   */
   var ENEMIES = {
     1: 'Its enemies are as Skyrim made them.',
     2: 'Its enemies have a quarter more health and hit a tenth harder.',
     3: 'Its enemies have half again as much health and hit a fifth harder.',
-    4: 'Its enemies have twice the health and hit about a third harder.'
+    4: 'Its enemies have twice the health and hit about a third harder.',
+    5: 'Its enemies have two and a half times the health and hit half again as hard.'
   };
-  var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4' };
-  var TOP_TIER = 4;
+  var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
+  var TOP_TIER = 5;
   // How far from the door Enter still goes in: the reach of a press.
   var REACH = 400;
   var PANEL_PROPERTY = 'thornswoodDungeonView';
@@ -67040,36 +66982,21 @@ module.exports = {
       trade still said nothing was taken. Now moveById works out both new
       packs at once, each person's things out and the other's in, checks
       everything that can refuse on them (a quest item, what is held, a
-      stack's limit), and only then writes them: one write per person, with
-      nothing to refuse left.
+      stack's limit), and only then writes them, both packs in one engine
+      call that sets both or neither (#5814, bothPacks).
     */
     var pairsA = [], pairsB = [];
     for (j = 0; j < t.offerA.length; j++) { pairsA.push([t.offerA[j].id, t.offerA[j].c, t.offerA[j].x]); }
     for (j = 0; j < t.offerB.length; j++) { pairsB.push([t.offerB[j].id, t.offerB[j].c, t.offerB[j].x]); }
     if (t.goldA > 0) { pairsA.push([GOLD, t.goldA]); }
     if (t.goldB > 0) { pairsB.push([GOLD, t.goldB]); }
-    var moved = moveById(t.a, t.b, pairsA, pairsB);
-    if (moved === false) {
+    if (!moveById(t.a, t.b, pairsA, pairsB)) {
       unconfirm(t); push(t);
       return refusal || 'Something went wrong moving it. Nothing was taken.';
     }
 
     var whatA = describe(t.offerA, t.goldA);
     var whatB = describe(t.offerB, t.goldB);
-    if (moved !== true) {
-      // Only one pack took its write (moveById, below): said as it is, and
-      // the trade is over, so nothing is moved a second time.
-      var got = moved === t.a ? t.a : t.b, not = other(t, got);
-      var line = function (to) {
-        return 'The trade went only half through: ' + seenBy(to, got) + '\'s pack was written and ' +
-               seenBy(to, not) + '\'s was not. Tell staff, it is in the server log.';
-      };
-      tellEach([t.a, t.b], line);
-      tlog('HALF A TRADE:', nameOf(got), 'was written and', nameOf(not), 'was not, trading', whatA, 'for', whatB);
-      ledger('halftrade', t.a, t.b, { gold: t.goldA, items: t.offerA }, { gold: t.goldB, items: t.offerB });
-      close(t, '');
-      return line(viewer);
-    }
     try {
       say(t.a, 'Traded. You gave ' + whatA + ' and got ' + whatB + '.');
       say(t.b, 'Traded. You gave ' + whatB + ' and got ' + whatA + '.');
@@ -67084,7 +67011,7 @@ module.exports = {
     The company's swap (#1393). Everything is asked again here, the same as
     swap: the worker still buys for the company, the worker's side is gold
     and nothing else, the seller's side is things and no gold, and each
-    still holds what they put up. Then one write each (saleById): the things
+    still holds what they put up. Then both packs in one write (saleById): the things
     out of the seller's pack and out of the world with the seller's share
     in, and the price less the worker's own cut out of the worker's pack.
     The 10% that leaves is in neither pack. Never half.
@@ -67118,21 +67045,8 @@ module.exports = {
       return 'The company payout changed or is unavailable. Read the trade and press Agree again.';
     }
     var cost = cuts.price - cuts.worker;
-    var sold = saleById(seller, worker, things, cuts.seller, cost);
-    if (sold === false) {
+    if (!saleById(seller, worker, things, cuts.seller, cost)) {
       return refuse(refusal || 'Something went wrong moving it. Nothing was taken.');
-    }
-    if (sold !== true) {
-      // One pack took its write and the other did not (saleById, below).
-      var half = function (to) {
-        return 'The sale went only half through: ' + seenBy(to, sold) + '\'s pack was written and ' +
-               seenBy(to, other(t, sold)) + '\'s was not. Tell staff, it is in the server log.';
-      };
-      tellEach([seller, worker], half);
-      tlog('HALF A SALE:', nameOf(sold), 'was written and', nameOf(other(t, sold)), 'was not');
-      ledger('halftrade', seller, worker, { gold: 0, items: things }, { gold: cuts.seller, items: [] });
-      close(t, '');
-      return half(viewer);
     }
     var what = describe(things, 0);
     // Each told the other's name as they know it; the log has both real names.
@@ -67186,7 +67100,7 @@ module.exports = {
   }
 
   /*
-    A company sale's two packs, one write each, or nothing at all (#1393).
+    A company sale's two packs, in one write, or nothing at all (#1393, #5814).
     The seller's: the things out, and out of the world, and their share in.
     The worker's: the price less their own cut out. Gold in the seller's
     pack goes up by less than the worker's goes down; the difference is the
@@ -67218,28 +67132,20 @@ module.exports = {
     }
     if (!landed) { gone.push({ baseId: GOLD, count: share }); }
     if (!whole(gone) || !whole(paid)) { refusal = FULL; return false; }
-    try {
-      mp.set(sellerActor, 'inventory', { entries: gone });
-      mp.set(workerActor, 'inventory', { entries: paid });
-    } catch (e2) { return whatLanded(sellerActor, gone, workerActor, paid); }
-    return true;
+    return bothPacks(sellerActor, gone, workerActor, paid);
   }
 
   /*
-    WHAT A PACK WRITE CAN STILL THROW (#4520), measured in the fork.
-    InventoryBinding::Set finds the form (read by the same id in this same
-    turn, so it is there), turns the entries into an Inventory, sets it on
-    the change form, queues its save and sends it to its owner. Turning
-    them into an Inventory refuses nothing the checks above let through: a
-    count past a stack's limit is not refused there but cut short (wrapped
-    to 32 bits), which is why whole() refuses it first. What is left to
-    throw comes after the change form is set (the save queue, the send), so
-    the pack was written even though the call threw. Neither the gamemode
-    nor the engine can make two people's writes one: the fork has no
-    two-actor inventory transaction. So after a throw both packs are read
-    and the answer is what landed: true when both did, false when neither
-    did, and otherwise the actor whose pack was written. Nothing is undone
-    or written again.
+    BOTH PACKS IN ONE ENGINE CALL (#5814). Two mp.set calls could leave half
+    a trade: the fork's SetInventory sets a pack, then queues its save and
+    tells its owner, so a throw from the first call's save or send left the
+    first pack written and the second never set. mp.setInventoriesTogether
+    (MpObjectReference::SetInventoriesTogether in the fork) makes both
+    packs' saves first and then sets both, or neither. True when both are
+    set and saved. False, or a throw, means neither was: it refuses a form
+    that cannot be saved now, a person replaced while the packs were read,
+    and a count it cannot hold. whole() refuses that last one first, with
+    words people can act on.
   */
   var FULL = 'One of you cannot carry that many of one thing: a stack holds at most 4294967295. Nothing was taken.';
   var refusal = '';
@@ -67250,39 +67156,13 @@ module.exports = {
     }
     return true;
   }
-  function holds(actorId, entries) {
-    var now;
-    try { now = (mp.get(actorId, 'inventory') || { entries: [] }).entries || []; } catch (e) { return false; }
-    if (now.length !== entries.length) { return false; }
-    for (var i = 0; i < entries.length; i++) {
-      if (!sameStack(now[i], entries[i]) || (now[i].count || 1) !== (entries[i].count || 1)) { return false; }
-    }
-    return true;
-  }
-  function whatLanded(firstActor, first, secondActor, second) {
-    var a = holds(firstActor, first), b = holds(secondActor, second);
-    if (a && b) { return true; }
-    if (!a && !b) { return false; }
-    return a ? firstActor : secondActor;
-  }
-
-  /*
-    Telling both people a trade or sale went only half through, each on
-    their own (#4520). say (small-helpers) catches its own reads (mp.get,
-    which reaches ScampServer::Get in the fork and throws for a form it does
-    not hold) and posts the line to the voice service, whose failures arrive
-    later as the request's error event. But http.request throws at once on
-    a port that is not a whole number (ERR_SOCKET_BAD_PORT), and voicePort
-    lets a thornswoodVoicePort such as 7778.5 through (#5817). So one person
-    not being told never stops the other from being told, and whoever was
-    not told is in the server log with the line and the error, for staff.
-  */
-  function tellEach(ids, line) {
-    for (var i = 0; i < ids.length; i++) {
-      try { say(ids[i], lineFor(line, ids[i])); }
-      catch (e) {
-        tlog('NOT TOLD:', nameOf(ids[i]), 'was not told "' + lineFor(line, ids[i]) + '":', String((e && e.message) || e));
-      }
+  function bothPacks(firstActor, first, secondActor, second) {
+    try {
+      return mp.setInventoriesTogether(firstActor, { entries: first }, secondActor, { entries: second }) === true;
+    } catch (e) {
+      // Nothing was set; the refusal is in the server log for staff.
+      tlog('PACKS NOT SET:', nameOf(firstActor), 'and', nameOf(secondActor) + ':', String((e && e.message) || e));
+      return false;
     }
   }
 
@@ -67353,9 +67233,8 @@ module.exports = {
     (above). A pair with a piece, [baseId, count, piece], moves only that
     piece: the one the trade put up (#1718). Gold is a pair without one.
     Both new packs are worked out and checked before either is written
-    (#4520): one write per person, after nothing is left that can refuse.
-    True when both landed, false when neither did, or the actor whose pack
-    alone was written (whatLanded, above).
+    (#4520), and then set in one engine call (#5814, bothPacks above): true
+    when both are, false when neither is.
   */
   function moveById(fromActor, toActor, pairs, back) {
     back = back || [];
@@ -67373,11 +67252,7 @@ module.exports = {
     for (k = 0; k < there.moving.length; k++) { land(here.keep, there.moving[k]); }
     for (k = 0; k < here.moving.length; k++) { land(there.keep, here.moving[k]); }
     if (!whole(there.keep) || !whole(here.keep)) { refusal = FULL; return false; }
-    try {
-      mp.set(fromActor, 'inventory', { entries: there.keep });
-      mp.set(toActor, 'inventory', { entries: here.keep });
-    } catch (e2) { return whatLanded(fromActor, there.keep, toActor, here.keep); }
-    return true;
+    return bothPacks(fromActor, there.keep, toActor, here.keep);
   }
 
   /* A pack's entries less the pairs: what stays, and the pieces taken, or null when they are not all there. */
@@ -74417,12 +74292,21 @@ function addEntries(snapshot, entries) {
   the shelf only ever holds plain pieces. worn and wornLeft are false on a
   piece that was worn once and taken off (Entry::SetWorn), and that piece is
   plain; true is a piece on the body, which stays on it.
+
+  ONE NAME IS NOT ANOTHER PIECE: food's days left (#8118). The spoilage
+  block writes how fresh food is on its name ("Venison (2 days left)",
+  "Venison (salted)"), and that freshness is meant to travel onto the shelf,
+  age there and reach the buyer, who reads it before they pay. It says when
+  the piece goes off, not what it is worth. freshName, when given, is that
+  block's own test of a name it wrote (spoilage ownName); such a name leaves
+  the piece plain. Any other name is a different piece.
 */
-function plainPiece(entry) {
+function plainPiece(entry, freshName) {
   if (!entry || typeof entry !== 'object') return false;
   return Object.keys(entry).every(function (key) {
     if (key === 'baseId' || key === 'count') return true;
     if (key === 'worn' || key === 'wornLeft') return entry[key] === false;
+    if (key === 'name') return typeof freshName === 'function' && freshName(entry) === true;
     return false;
   });
 }
@@ -76712,7 +76596,14 @@ function createMerchantTrading(deps) {
   // A piece that is not the plain piece the book prices (a condition, a
   // tier, an enchantment, one being worn) is not the trader's to take or
   // hand out (#4721, plainPiece in the settlement).
-  function offShelf(entry) { return minted(entry) || !SETTLEMENT.plainPiece(entry); }
+  // Food's days left on its name are the spoilage block's, and travel with
+  // the food (#8118): its own ownName says which names it wrote.
+  function freshName(entry) {
+    var spoil = typeof deps.spoilage === 'function' ? deps.spoilage() : null;
+    return !!(spoil && typeof spoil.ownName === 'function' && spoil.ownName(entry));
+  }
+  function plainPiece(entry) { return SETTLEMENT.plainPiece(entry, freshName); }
+  function offShelf(entry) { return minted(entry) || !plainPiece(entry); }
   var places = deps.places || {};
   var permits = createRolePermissions(places,deps.roleTables);
   var now = deps.now || function () { return Date.now(); };
@@ -76787,7 +76678,7 @@ function createMerchantTrading(deps) {
   function keptPieces(entries, baseId, plainName) {
     var counted = [], at = Object.create(null);
     entries.forEach(function (entry) {
-      if (entry.baseId !== baseId || minted(entry) || SETTLEMENT.plainPiece(entry)) return;
+      if (entry.baseId !== baseId || minted(entry) || plainPiece(entry)) return;
       var words = pieceWords(entry, plainName);
       if (!(words in at)) { at[words] = counted.length; counted.push({words:words,count:0}); }
       counted[at[words]].count += entry.count;
@@ -76828,7 +76719,7 @@ function createMerchantTrading(deps) {
     for (var i = 0; i < stock.length && left > 0; i++) {
       var row = stock[i];
       if (row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
-      if (!SETTLEMENT.plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
+      if (!plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
       var n = Math.min(row.count, left);
       entries.push(Object.assign({}, row.entry || {baseId:row.baseId}, {count:n}));
       row.count -= n; left -= n;
@@ -76975,7 +76866,7 @@ function createMerchantTrading(deps) {
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
         if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
-            SETTLEMENT.plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
+            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
       }
       offers.push({
         name: name,

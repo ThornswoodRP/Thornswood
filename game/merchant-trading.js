@@ -173,7 +173,14 @@ function createMerchantTrading(deps) {
   // A piece that is not the plain piece the book prices (a condition, a
   // tier, an enchantment, one being worn) is not the trader's to take or
   // hand out (#4721, plainPiece in the settlement).
-  function offShelf(entry) { return minted(entry) || !SETTLEMENT.plainPiece(entry); }
+  // Food's days left on its name are the spoilage block's, and travel with
+  // the food (#8118): its own ownName says which names it wrote.
+  function freshName(entry) {
+    var spoil = typeof deps.spoilage === 'function' ? deps.spoilage() : null;
+    return !!(spoil && typeof spoil.ownName === 'function' && spoil.ownName(entry));
+  }
+  function plainPiece(entry) { return SETTLEMENT.plainPiece(entry, freshName); }
+  function offShelf(entry) { return minted(entry) || !plainPiece(entry); }
   var places = deps.places || {};
   var permits = createRolePermissions(places,deps.roleTables);
   var now = deps.now || function () { return Date.now(); };
@@ -248,7 +255,7 @@ function createMerchantTrading(deps) {
   function keptPieces(entries, baseId, plainName) {
     var counted = [], at = Object.create(null);
     entries.forEach(function (entry) {
-      if (entry.baseId !== baseId || minted(entry) || SETTLEMENT.plainPiece(entry)) return;
+      if (entry.baseId !== baseId || minted(entry) || plainPiece(entry)) return;
       var words = pieceWords(entry, plainName);
       if (!(words in at)) { at[words] = counted.length; counted.push({words:words,count:0}); }
       counted[at[words]].count += entry.count;
@@ -289,7 +296,7 @@ function createMerchantTrading(deps) {
     for (var i = 0; i < stock.length && left > 0; i++) {
       var row = stock[i];
       if (row.baseId !== baseId || String(row.name || '').toLowerCase() !== name.toLowerCase()) continue;
-      if (!SETTLEMENT.plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
+      if (!plainPiece(row.entry || {baseId:row.baseId,count:row.count})) continue;
       var n = Math.min(row.count, left);
       entries.push(Object.assign({}, row.entry || {baseId:row.baseId}, {count:n}));
       row.count -= n; left -= n;
@@ -436,7 +443,7 @@ function createMerchantTrading(deps) {
       var stock = state.stock || [];
       for (var s = 0; s < stock.length; s++) {
         if (stock[s].baseId === resolved.baseId && String(stock[s].name || '').toLowerCase() === key &&
-            SETTLEMENT.plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
+            plainPiece(stock[s].entry || {baseId:stock[s].baseId,count:stock[s].count})) count += stock[s].count;
       }
       offers.push({
         name: name,

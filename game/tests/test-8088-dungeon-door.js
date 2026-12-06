@@ -147,8 +147,8 @@ if (block) {
   const asked = api.pressed(ME, 0xd1, DOOR_IN);
   const v = (W.views(ME)[0] || {}).v || {};
   yes('A4 E on the door into a tiered place from outside is held back and asks', asked === 'asked' && v.open === true);
-  yes('A5 the panel names the place and its tier, out of four',
-      v.name === 'Bleak Falls Temple' && v.tier === 2 && v.tierWord === 'Tier 2' && v.of === 4);
+  yes('A5 the panel names the place and its tier, out of five',
+      v.name === 'Bleak Falls Temple' && v.tier === 2 && v.tierWord === 'Tier 2' && v.of === 5);
   yes('A6 it says what tier 2 means for its enemies, as the engine has it (health 1.25, damage 1.1)',
       v.enemies === 'Its enemies have a quarter more health and hit a tenth harder.');
   yes('A7 and for its chests, from the dungeon loot table\'s gold and rest',
@@ -223,7 +223,7 @@ if (block) {
   api.pressed(ME, 0xd1, DOOR_IN);
   yes('A26 where each door stands is read from the server once', W.reads === reads);
 
-  yes('A27 every tier has words for its enemies', [1, 2, 3, 4].every(function (t) { return !!api.ENEMIES[t]; }));
+  yes('A27 every tier has words for its enemies', [1, 2, 3, 4, 5].every(function (t) { return !!api.ENEMIES[t]; }));
   yes('A28 the words are clean', clean(block.split("'onlinePlayers'").join('')) && [1, 2, 3, 4].every(function (t) { return clean(api.ENEMIES[t]); }));
 }
 
@@ -262,13 +262,13 @@ if (block) {
     return !Object.keys(names).some(function (k) { return k.toLowerCase() === c && names[k]; });
   });
   yes('C2 every place a door asks about has a name to show (' + unnamed.length + ' without)', unnamed.length === 0);
-  yes('C3 every place\'s tier is 1 to 4, the tiers the panel has words for',
-      tiered.every(function (c) { return cells[c] >= 1 && cells[c] <= 4; }));
+  yes('C3 every place\'s tier is 1 to 5, the tiers the panel has words for',
+      tiered.every(function (c) { return cells[c] >= 1 && cells[c] <= 5; }));
 }
 
 // ===================================================================== D. the panel
 {
-  const view = { open: true, name: 'Bleak Falls Temple', tier: 2, tierWord: 'Tier 2', of: 4,
+  const view = { open: true, name: 'Bleak Falls Temple', tier: 2, tierWord: 'Tier 2', of: 5,
     enemies: 'Its enemies have a quarter more health and hit a tenth harder.',
     chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.',
     inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '', at: 1 };
@@ -285,7 +285,7 @@ if (block) {
   yes('D3 it says the place, that it is active, and its tier', /Bleak Falls Temple/.test(all) && /This place is active/.test(all) && /Tier 2/.test(all));
   yes('D4 it says what the tier means and who is inside', /a quarter more health/.test(all) && /12 to 35 gold/.test(all) &&
       /2 other people are inside now, 1 of them from your party\./.test(all));
-  yes('D5 two tier marks of four are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 4);
+  yes('D5 two tier marks of five are lit', (all.match(/class="pip on"/g) || []).length === 2 && (all.match(/class="pip( on)?"/g) || []).length === 5);
   const enter = p.doc.querySelector('[data-do="enter"]');
   const back = p.doc.querySelector('[data-do="back"]');
   yes('D6 it has Enter and Turn back buttons', !!enter && !!back && /Enter/.test(enter.textContent + enter._html) &&
