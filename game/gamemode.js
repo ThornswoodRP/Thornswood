@@ -60129,7 +60129,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     // An inn or a temple nobody holds (#2246).
     common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire',
     // A bedroll, under the bed of the same place (#8129).
-    rollrough: 'on a bedroll nobody can lend you', rollcamp: 'on a bedroll by a fire',
+    rollrough: 'on a bedroll, sleeping rough', rollcamp: 'on a bedroll by a fire',
     rollinn: 'on a bedroll you may use', rollbed: 'on your own bedroll',
     rollcommon: 'on an inn or temple bedroll nobody holds', rollcommonfire: 'on an inn or temple bedroll by a fire'
   };
