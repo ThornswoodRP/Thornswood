@@ -36,9 +36,11 @@ as the collection installs them.
 anything here changes: it takes the commit named in `upstream.json`, applies
 the patches in name order, builds `TrueHUD.dll` with CommonLibSSE-NG and vcpkg at
 their commits, and lists the file by sha256 in `truehud-build.json`. Beside it
-goes `TrueHUD-licences.zip`: TrueHUD's `EXCEPTIONS`, CommonLibSSE-NG's licence
-and the copyright file of each vcpkg library built into the file, which have to
-go with every copy of it; the list holds each one's sha256 too. A build of main
+goes `TrueHUD-licences.zip`: TrueHUD's `EXCEPTIONS`, CommonLibSSE-NG's (it is
+GPL-3.0-or-later with the same two exceptions since 7.0.0, and keeps the MIT
+notice of the code it began from), OpenVR's, which CommonLibSSE-NG builds in,
+and the copyright file of each vcpkg library built into the file. They have to
+go with every copy of it, and the list holds each one's sha256 too. A build of main
 also signs an attestation of that list and puts all three on the Release
 `truehud-<commit>`.
 

@@ -120,13 +120,24 @@ jobs:
           $patches = @(Get-ChildItem game/truehud -Filter *.patch | Sort-Object Name | ForEach-Object {
             [ordered]@{ name = $_.Name; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } })
           # The notices that have to go with every copy of the file (#4555):
-          # TrueHUD's own licence exceptions, CommonLibSSE-NG's licence, and the
-          # copyright file of every vcpkg library built into it, as vcpkg
-          # installed them for this build. A library with no copyright file
-          # stops the run: the file cannot go out without its notice.
+          # TrueHUD's own licence exceptions; CommonLibSSE-NG's (GPL-3.0-or-later
+          # with the same two exceptions since 7.0.0, on code first under the
+          # MIT licence, whose notice it keeps) and OpenVR's, which it builds
+          # in; and the copyright file of every vcpkg library built into it, as
+          # vcpkg installed them for this build. A missing one stops the run:
+          # the file cannot go out without its notice. The GPL text itself is
+          # installer/licences/GPL-3.0.txt, which goes with every download.
           $lic = New-Item -ItemType Directory -Force dist/licences
-          Copy-Item (Join-Path $env:TRUEHUD_SRC 'EXCEPTIONS') (Join-Path $lic 'TrueHUD-EXCEPTIONS.txt')
-          Copy-Item (Join-Path $env:CommonLibSSEPath 'LICENSE') (Join-Path $lic 'CommonLibSSE-NG.txt')
+          $own = [ordered]@{
+            'TrueHUD-EXCEPTIONS.txt'         = Join-Path $env:TRUEHUD_SRC 'EXCEPTIONS'
+            'CommonLibSSE-NG-EXCEPTIONS.txt' = Join-Path $env:CommonLibSSEPath 'EXCEPTIONS.md'
+            'CommonLibSSE-NG-MIT.txt'        = Join-Path $env:CommonLibSSEPath 'licenses/LICENSE-MIT'
+            'openvr.txt'                     = Join-Path $env:CommonLibSSEPath 'extern/openvr/LICENSE'
+          }
+          foreach ($n in $own.Keys) {
+            if (-not (Test-Path $own[$n])) { throw "$($own[$n]) is not there, so $n cannot go with the file." }
+            Copy-Item $own[$n] (Join-Path $lic $n)
+          }
           $share = Join-Path $env:TRUEHUD_SRC 'build/vcpkg_installed/x64-windows-static-md/share'
           $ports = @(Get-ChildItem $share -Directory | Sort-Object Name)
           if (-not $ports.Count) { throw "No vcpkg libraries under $share." }
