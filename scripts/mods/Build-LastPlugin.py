@@ -346,6 +346,7 @@ import argparse
 import collections
 import decimal
 import hashlib
+import math
 import io
 import json
 import os
@@ -364,6 +365,7 @@ import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overr
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
+import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
 import own_plugins  # noqa: E402  (where each plugin of the load order is read from, #2923)
 
@@ -373,6 +375,10 @@ VANILLA = ('skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'drag
 DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
+CHARGEN = os.path.join(ROOT, 'game', 'data', 'chargen.json')
+HALL = ('skyrim unbound.esp', 0x19BAD4)
+HALL_DOOR_MODEL = ('dawnguard.esm', 0x13B83)
+HALL_DOOR_SCALE = 0.53
 MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
 RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
 RECIPES = os.path.join(ROOT, 'game', 'data', 'recipes.json')
@@ -406,7 +412,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
+GROUP_ORDER = [b'HDPT', b'RACE', b'ACTI', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -804,6 +810,27 @@ COIN_PURSES = (('skyrim.esm', 0x0D790C),   # CoinPurseSmall
 # a field this does not know would keep its old plugin's numbering, which is
 # the one mistake that would be found months later.
 FIELDS = {
+    b'RACE': {
+        'fid': {b'AHCF', b'AHCM', b'ATKR', b'DFTF', b'DFTM', b'FLMV', b'FTSF', b'FTSM', b'GNAM', b'HEAD',
+                b'LNAM', b'MTYP', b'NAM4', b'NAM5', b'NAM7', b'NAM8', b'ONAM', b'QNAM', b'RNAM', b'RNMV',
+                b'RPRF', b'RPRM', b'SNMV', b'SPLO', b'SPMV', b'SWMV', b'TINC', b'TIND', b'UNES', b'WKMV', b'WNAM'},
+        'array': {b'DNAM', b'ENAM', b'HCLF', b'HNAM', b'KWDA', b'VTCK'},
+        'structs': {b'ATKD': (44, (8, 28))},
+        'plain': {b'ANAM', b'ATKE', b'BOD2', b'BODT', b'DATA', b'EDID', b'FNAM', b'INDX', b'KSIZ',
+                  b'MNAM', b'MODL', b'MODT', b'MPAI', b'MPAV', b'MTNM', b'NAM0', b'NAM1', b'NAM2',
+                  b'NAM3', b'NAME', b'PHTN', b'PHWT', b'PNAM', b'SPCT', b'SPED', b'TINI', b'TINL',
+                  b'TINP', b'TINT', b'TINV', b'TIRS', b'UNAM', b'VNAM'},
+        'strings': {b'FULL'},
+        'dlstrings': {b'DESC'},
+        'drop': set(),
+    },
+    b'HDPT': {
+        'fid': {b'CNAM', b'HNAM', b'RNAM', b'TNAM'},
+        'array': set(),
+        'plain': {b'DATA', b'EDID', b'MODL', b'MODT', b'NAM0', b'NAM1', b'PNAM'},
+        'strings': {b'FULL'},
+        'drop': set(),
+    },
     b'ALCH': {
         'fid': {b'YNAM', b'ZNAM', b'EFID'},
         'array': {b'KWDA'},
@@ -1747,6 +1774,71 @@ def ref_holds(plugins, win, planned=None, rooms=None):
     return place
 
 
+def color_overrides(variants, plugins, rn, strings):
+    races, eyes = variants
+    hair = [rn.gid((character_colors.CONTENT, fid)) for fid, *_ in character_colors.HAIR_COLORS]
+    scales = [(rn.gid((character_colors.CONTENT, fid)), character_colors.SCALE_PRESET_START + i,
+               character_colors.SCALE_STRENGTH) for i, (fid, *_) in enumerate(character_colors.SCALE_COLORS)]
+    for entry, argonian in races:
+        src = plugins[entry.pi]
+        what = '%s RACE 0x%08X' % (src.name, entry.fid)
+        pairs = copy_record(src, entry, rn, strings, what)
+        try:
+            pairs = character_colors.add_palette(pairs, hair, scales if argonian else [])
+        except ValueError as error:
+            raise SystemExit(f'STOP. {what}: {error}. Nothing was written.') from error
+        yield entry.tag, (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED, pack_subrecords(pairs), entry)
+    for entry in eyes:
+        src = plugins[entry.pi]
+        if rn.masters is None:
+            # The restored flags can match Skyrim exactly. Require the mod
+            # whose winning record disabled them even if its IDs are all Skyrim's.
+            rn.named.add(src.name.lower())
+            rn.named.update(name.lower() for name in src.masters)
+        what = '%s HDPT 0x%08X' % (src.name, entry.fid)
+        pairs = character_colors.make_eye_playable(copy_record(src, entry, rn, strings, what))
+        flags = entry.flags & ~(COMPRESSED | character_colors.NON_PLAYABLE)
+        yield entry.tag, (rn.one(src, entry.fid, what), flags, pack_subrecords(pairs), entry)
+
+
+def color_variants(plugins, policy):
+    winning = winners(plugins, {b'RACE', b'HDPT', b'FLST', b'TXST', b'CLFM'})
+    try:
+        races, eyes = character_colors.variants(plugins, winning, subrecords)
+    except ValueError as error:
+        raise SystemExit(f'STOP. Character creation colors: {error}. Nothing was written.') from error
+    denied = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
+    for entry in [e for e, _ in races] + eyes:
+        if plugins[entry.pi].name.lower() in denied:
+            raise SystemExit(f'STOP. A character color needs a record from {plugins[entry.pi].name}, '
+                             'which the build does not copy. Nothing was written.')
+    return races, eyes
+
+
+def hall_door_plan():
+    with open(CHARGEN, encoding='utf-8') as f:
+        data = json.load(f)
+    poses = data.get('hallDoors', {})
+    towns = {row['key']: row['hold'] for row in data['towns'].values() if row.get('start')}
+    if set(poses) != set(towns) or len(towns) != 9:
+        raise SystemExit('STOP. The Creation Hall needs one door per starting hold. Nothing was written.')
+    return [dict(row, town=town, name=towns[town], cell='%x:Skyrim Unbound.esp' % HALL[1])
+            for town, row in poses.items()]
+
+
+def hall_door_base(row, source, model):
+    fields = dict(subrecords(source.data(model)))
+    return pack_subrecords([(b'EDID', ('ThornswoodHallDoor_' + row['town']).encode('ascii') + b'\0'),
+                            (b'OBND', fields[b'OBND']), (b'FULL', row['name'].encode('latin1') + b'\0'),
+                            (b'MODL', fields[b'MODL'])])
+
+
+def hall_door_ref(row, base):
+    return pack_subrecords([(b'NAME', struct.pack('<I', base)),
+                            (b'XSCL', struct.pack('<f', HALL_DOOR_SCALE)),
+                            (b'DATA', struct.pack('<6f', *row['pos'], 0, 0, math.radians(row['yaw'])))])
+
+
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
@@ -1759,6 +1851,13 @@ def build(data_dir, tables_dir=None):
         if key not in tables:
             tables[key] = string_table(data_dir, src.name, kind)
         return tables[key]
+
+    colors = color_variants(plugins, policy)
+    hall_doors = hall_door_plan()
+    hall_cell = win.get((b'CELL', HALL))
+    hall_model = win.get((b'DOOR', HALL_DOOR_MODEL))
+    if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
+        raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
 
     # 1. The cut actors.
     keep_corpses = policy['corpses']['action'] == 'keep'
@@ -2222,6 +2321,7 @@ def build(data_dir, tables_dir=None):
     hold_locs, hold_cells = place_holds(policy, plugins, win, canon)
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
+    cells[HALL] = hall_cell
     floor_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
     seam_cells -= set(hold_cells)
@@ -2298,7 +2398,16 @@ def build(data_dir, tables_dir=None):
 
     def copies():
         out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
-               'alch': []}
+               'alch': [], 'race': [], 'hdpt': [], 'acti': []}
+        for row in hall_doors:
+            base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
+            if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
+                raise SystemExit('STOP. Hall doors need their own ESL object IDs. Nothing was written.')
+            base = rn.own(base_key[1])
+            out['acti'].append((base, 0, hall_door_base(row, plugins[hall_model.pi], hall_model), hall_model))
+            out['new'].append((rn.own(ref_key_[1]), 0, hall_door_ref(row, base), hall_cell, HALL))
+        for tag, row in color_overrides(colors, plugins, rn, strings):
+            out[tag.decode('ascii').lower()].append(row)
         for e, pairs, what in foods:
             src = plugins[e.pi]
             cooked = copy_record(src, e, rn, strings, what, pairs)
@@ -2633,6 +2742,7 @@ def build(data_dir, tables_dir=None):
         'cellsAdded': len(new_seam_cells),
     }
     manifest['counts']['newSeams'] = len(new_seams)
+    manifest['hallDoors'] = hall_doors
     # The recipe each machine builds the plugin from (#2791): its bytes, how
     # many plugins and string tables it reads, and how much of the plugin
     # it writes as Thornswood's own (headers, renumbered form ids, the
@@ -2661,7 +2771,9 @@ def make_recipe(plugin, made, plugins):
     """The recipe for the plugin (scripts/mods/last_recipe.py, #2791), held
     to make these exact bytes back from the plugins and tables it read."""
     index = {}
-    for tag, rows in ((b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
+    for tag, rows in ((b'RACE', made.get('race', [])), (b'HDPT', made.get('hdpt', [])),
+                      (b'ACTI', made.get('acti', [])),
+                      (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
                       (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
         for fid, flags, data, e in rows:
@@ -3135,6 +3247,9 @@ def write_plugin(made, masters, plugins, rn):
     for fid, flags, data, e, cg in made.get('new', []):
         children[cg][9].append((fid, b'REFR', flags, data))
     own = [fid & 0xFFFFFF for fid, _, _, _, _ in made.get('new', [])]
+    own += [fid & 0xFFFFFF for fid, _, _, _ in made.get('acti', [])]
+    if len(own) != len(set(own)):
+        raise SystemExit('STOP. The build reused one of its own ESL object IDs. Nothing was written.')
 
     def cell_and_children(cg):
         cfid, cflags, cdata, ce = made['cell'][cg]
@@ -3200,6 +3315,12 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
 
+    for tag in (b'HDPT', b'RACE', b'ACTI'):
+        rows = made.get(tag.decode('ascii').lower(), [])
+        if rows:
+            out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
+                                        for fid, flags, data, _ in sorted(rows, key=lambda row: row[0])))
+
     head = [(b'HEDR', struct.pack('<fiI', 1.71, count, max([0x800] + [o + 1 for o in own]))),
             (b'CNAM', b'Thornswood\x00'),
             (b'SNAM', b'Built by scripts/mods/Build-LastPlugin.py. Loads last. Do not edit.\x00')]
@@ -3244,6 +3365,19 @@ def verify(data_dir, plugin_bytes, manifest):
     blocked = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
     perks_off = perk_recipes_copied(policy)
     fails = []
+    hall_doors = hall_door_plan()
+    if manifest.get('hallDoors') != hall_doors:
+        fails.append('the Creation Hall door manifest differs from the town plan')
+    model = source_win.get((b'DOOR', HALL_DOOR_MODEL))
+    for row in hall_doors:
+        base = win.get((b'ACTI', ref_key(row['base'])))
+        ref = win.get((b'REFR', ref_key(row['ref'])))
+        if not model or not base or base.pi != last.index or last.data(base) != hall_door_base(row, plugins[model.pi], model):
+            fails.append('missing or wrong Creation Hall activator for %s' % row['town'])
+        if (not base or not ref or ref.pi != last.index or ref.flags or
+                not ref.ctx[1] or last.gid(ref.ctx[1]) != HALL or ref.ctx[2] != 9 or
+                last.data(ref) != hall_door_ref(row, base.fid)):
+            fails.append('missing or wrong unlinked Creation Hall placement for %s' % row['town'])
     source_catalogue = json.load(open(RECIPES, encoding='utf-8'))['recipes']
     cut_sources = {ref_key(key) for key, row in source_catalogue.items() if row.get('book') == 'cut'}
     expected_seasoned = seasoned_recipe_entries(json.load(open(FOOD_GROUPS, encoding='utf-8')), source_plugins, source_win, cut_sources)
@@ -3268,6 +3402,13 @@ def verify(data_dir, plugin_bytes, manifest):
     else:
         fails.extend(claimable_doors.verify(plugins, source_win, win, last, manifest, policy,
                                            subrecords, vmad_parse, rn))
+    colors = color_variants(source_plugins, policy)
+    final_colors = {(e.tag, e.fid): e for e in last.walk({b'RACE', b'HDPT'})}
+    for tag, (fid, flags, data, _) in color_overrides(
+            colors, source_plugins, rn, lambda src, kind: string_table(data_dir, src.name, kind)):
+        entry = final_colors.get((tag, fid))
+        if entry is None or entry.flags != flags or last.data(entry) != data:
+            fails.append('%s 0x%08X has no correct character color override' % (tag.decode(), fid))
     for row in expected_seasoned:
         actual = win.get((b'COBJ', ref_key(row['recipe'])))
         if actual is None or actual.pi != last.index:

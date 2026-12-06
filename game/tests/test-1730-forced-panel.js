@@ -69,6 +69,10 @@ const FNS = {
   setChargen: fnOf('function setChargen(actorId, state) {'),
   tellOnce: fnOf('function tellOnce(actorId, step, text) {'),
   townsForPanel: fnOf('function townsForPanel() {'),
+  hallDoorForms: fnOf('function hallDoorForms() {'),
+  hallDoorView: fnOf('function hallDoorView(actorId) {'),
+  setHallDoorWalk: fnOf('function setHallDoorWalk(actorId, walking) {'),
+  activateHallDoor: fnOf('function activateHallDoor(refrId, actorId, baseDesc) {'),
   sendToHall: fnOf('function sendToHall(actorId) {'),
   beginAppearance: fnOf('function beginAppearance(actorId) {'),
   giveShift: fnOf('function giveShift(actorId) {'),
@@ -153,7 +157,7 @@ function server(t0) {
     guard: function (name, fn) { return fn; },
     setInterval: function () { return 1; }, clearInterval: function () { },
     setTimeout: function () { return 1; },
-    HALL: HALL, SHIFT: SHIFT, PASSAGES: PASSAGES, TOWN_BY_KEY: TOWN_BY_KEY,
+    HALL: HALL, SHIFT: SHIFT, PASSAGES: PASSAGES, TOWN_BY_KEY: TOWN_BY_KEY, CHARGEN: CHARGEN,
     CHARGEN_PROPERTY: PROP, CHARGEN_ENABLED: true,
     idOf: idOf,
     closeRaceMenu: function () { }, resolveArrival: function () { return null; },
@@ -166,7 +170,7 @@ function server(t0) {
   for (const n of NUMS) { ctx[n] = K[n]; }
   ctx.globalThis = ctx;
   vm.createContext(ctx);
-  vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + 'const firstSeen = new Map();\n' +
+  vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + 'const firstSeen = new Map();\nlet hallDoorRecords;\n' +
     Object.keys(FNS).map(function (k) { return FNS[k]; }).join('\n') + HANDLE, ctx, { filename: 'gamemode.js chargen' });
   vm.runInContext(SPELLON, ctx, { filename: 'gamemode.js spellOn' });
   vm.runInContext(RULES, ctx, { filename: 'gamemode.js rules' });

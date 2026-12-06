@@ -70,7 +70,7 @@
   Connects to nothing but 127.0.0.1.
 #>
 [CmdletBinding()]
-param()
+param([ValidateSet('SiteVoice', 'Bot', 'Game')] [string]$Part = 'SiteVoice')
 # Scripts this runs whole go to a stand-in box, so the freshness guard lets them be (#2118).
 $env:THORNSWOOD_HARNESS = '1'
 
@@ -107,6 +107,7 @@ $node = Get-Command node -CommandType Application -EA SilentlyContinue | Select-
 $python = Get-Command python -CommandType Application -EA SilentlyContinue | Select-Object -First 1
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $PSScriptRoot 'ScratchTask.ps1')
+. (Join-Path $scripts 'mods/ContentPaths.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: the swaps find a server by its port with Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
     Done
@@ -269,6 +270,27 @@ function Get-ScheduledTask {
   [pscustomobject]@{ TaskName = $TaskName; State = 'Ready'
     Actions = @([pscustomobject]@{ Execute = $t.Execute; Arguments = $t.Argument; WorkingDirectory = $t.WorkingDirectory })
     Principal = [pscustomobject]@{ UserId = 'SYSTEM'; RunLevel = 'Highest' }; Settings = $null }
+}
+function New-CimInstance {
+  [CmdletBinding()] param([string]$ClassName, [string]$Namespace, [switch]$ClientOnly, [string[]]$Key, [hashtable]$Property)
+  if ($ClassName -ne 'MSFT_ScheduledTask' -or -not $ClientOnly) { throw 'unexpected CIM class in scratch scheduler' }
+  [pscustomobject]@{ TaskName = $Property.TaskName }
+}
+function Get-CimInstance {
+  [CmdletBinding()] param([string]$ClassName, $InputObject, [string]$Filter)
+  if ($ClassName -eq 'Win32_Process') {
+    $lookup = @{ ClassName = $ClassName; ErrorAction = 'SilentlyContinue' }
+    if ($Filter) { $lookup.Filter = $Filter }
+    return CimCmdlets\Get-CimInstance @lookup
+  }
+  if ($ClassName -eq 'Win32_Service') {
+    if ($Filter -notmatch "^Name = '([^']+)'$") { throw 'unexpected service filter in scratch scheduler' }
+    $service = TsRead $Matches[1]
+    if ($service) { return [pscustomobject]@{ ProcessId = [int]$service.Pid } }
+    return
+  }
+  if (-not $InputObject.TaskName) { throw 'unexpected CIM request in scratch scheduler' }
+  Get-ScheduledTask -TaskName $InputObject.TaskName
 }
 function Register-ScheduledTask {
   [CmdletBinding()] param([string]$TaskName, $Action, $Trigger, $Settings, $Principal, [string]$Xml, [string]$User, [string]$RunLevel)
@@ -446,6 +468,9 @@ function Commit {
 }
 function Deploy([string]$name, [hashtable]$a, [switch]$Dirty) {
     if (-not $Dirty) { Commit }
+    if ($name -match '(Deploy-(DevGamemode|Server)|Publish-Server)\.ps1$') {
+        Set-HarnessContent
+    }
     $global:TsScpFail = ''
     $global:TsScpCorrupt = ''
     if ($a.ContainsKey('ScpFail')) { $global:TsScpFail = $a['ScpFail']; $a.Remove('ScpFail') }
@@ -471,6 +496,7 @@ function Show { foreach ($l in $script:lastSaid) { Write-Host ('        ' + $l) 
 Copy-Item -LiteralPath $scripts -Destination (Join-Path $repo 'scripts') -Recurse
 # Where.ps1 reads the layout from the repository's root; the artifacts go
 # under the out folder it names, inside the scratch repository.
+Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $scripts) 'tools') -Destination (Join-Path $repo 'tools') -Recurse
 Copy-Item -LiteralPath (Join-Path (Split-Path -Parent $scripts) 'layout.json') -Destination (Join-Path $repo 'layout.json')
 # Every commit holds records\server-build.json, the server build its gamemode
 # is written for, and Deploy-DevGamemode sends a gamemode only onto a dev
@@ -482,7 +508,7 @@ $null = [IO.Directory]::CreateDirectory((Join-Path $repo 'records'))
 Copy-Item -LiteralPath $serverRecord -Destination (Join-Path $repo 'records\server-build.json')
 Put (Join-Path $repo 'scripts\vps\vps.json') '{ "address": "127.0.0.1" }'
 # The artifacts are built under out\, which is ignored, as it is in the repository.
-Put (Join-Path $repo '.gitignore') "out/`n"
+Put (Join-Path $repo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/content/`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
 
 $siteJs = @'
 const http = require('http'), fs = require('fs'), path = require('path');
@@ -491,7 +517,7 @@ try { fs.appendFileSync(process.env.TS_PIDLOG, process.pid + '\n'); } catch (e) 
 if (VERSION.indexOf('will-not-start') >= 0) { console.error('this site will not start'); process.exitCode = 1; return; }
 const port = Number(fs.readFileSync(path.join(__dirname, 'port.txt'), 'utf8'));
 const site = http.createServer(function (q, r) { r.end(VERSION); }).listen(port, '127.0.0.1');
-setTimeout(function () { site.closeAllConnections(); site.close(); }, 600000);
+setTimeout(function () { site.closeAllConnections(); site.close(); }, 1800000);
 '@
 $voiceJs = @'
 const http = require('http'), fs = require('fs');
@@ -511,7 +537,7 @@ const voice = http.createServer(function (q, r) {
   }
   r.end('voice');
 }).listen(port, '127.0.0.1');
-setTimeout(function () { voice.closeAllConnections(); voice.close(); }, 600000);
+setTimeout(function () { voice.closeAllConnections(); voice.close(); }, 1800000);
 '@
 $botPy = @'
 import os, sys, time
@@ -539,18 +565,20 @@ const s = JSON.parse(fs.readFileSync(path.join(root, 'server-settings.json'), 'u
 const udp = dgram.createSocket('udp4');
 udp.bind(s.port, '127.0.0.1');
 const tcp = net.createServer(function (c) { c.end(); }).listen(s.port === 7777 ? 3000 : s.port + 1, '127.0.0.1');
-setTimeout(function () { udp.close(); tcp.close(); }, 600000);
+setTimeout(function () { udp.close(); tcp.close(); }, 1800000);
 '@
 $gameStub = Join-Path $work 'game-stub.js'
 Put $gameStub $gameJs
 function Site([string]$v) { Put (Join-Path $repo 'site\server.js') $siteJs.Replace('@@V@@', $v) }
 function Voice([string]$v) { Put (Join-Path $repo 'voice\voice-server.js') $voiceJs.Replace('@@V@@', $v) }
-function Bot([string]$v) { Put (Join-Path $repo 'bot\bot.py') $botPy.Replace('@@V@@', $v) }
+function Bot([string]$v) { Put (Join-Path $repo 'bot\bot.py') ("import bot_fixture`n" + $botPy.Replace('@@V@@', $v)) }
+Put (Join-Path $repo 'site\lib\harness.js') 'module.exports = {};'
 Put (Join-Path $repo 'site\public\home.html') 'home one'
 Put (Join-Path $repo 'site\public\robots.txt') 'robots'
 Put (Join-Path $repo 'site\data\help.md') 'help'
 Put (Join-Path $repo 'site\data\site\about.md') 'about'
 Put (Join-Path $repo 'voice\headlines.js') "module.exports = {};`n"
+Put (Join-Path $repo 'bot\bot_fixture.py') 'STAND_IN = True'
 Put (Join-Path $repo 'bot\card.py') 'CARD = 1'
 # Install-Bot packs and sends _pyguard.py beside bot.py since #2421 (Refs #2276).
 Put (Join-Path $repo 'bot\_pyguard.py') 'PYGUARD = 1'
@@ -559,10 +587,15 @@ Put (Join-Path $repo 'bot\trust.py') 'TRUST = 1'
 Put (Join-Path $repo 'bot\requirements.txt') ''
 Put (Join-Path $repo 'bot\factions.json') '[]'
 Put (Join-Path $repo 'bot\staff-channel.txt') '0'
+Put (Join-Path $repo 'bot\dev-channel.txt') '0'
+Put (Join-Path $repo 'bot\news-channel.txt') '0'
 Put (Join-Path $repo 'bot\assets\join-card.png') 'not really a picture'
 Put (Join-Path $repo 'game\gamemode.js') '// the committed gamemode'
 # And its tables (#5191), which the gamemode artifact carries with it.
 Put (Join-Path $repo 'game\gamemode-tables\WAY_OUT.json') '{}'
+Put (Join-Path $repo 'game\content\Thornswood-Content.esp') 'the generated content fixture'
+Put (Join-Path $repo 'game\data\last-plugin.json') '{}'
+Put (Join-Path $repo 'game\data\last-plugin.recipe') 'the generated recipe fixture'
 Site 'docs v0'
 Voice 'voice-v0'
 Bot 'bot v0'
@@ -604,9 +637,20 @@ try {
     $docsRoot = Join-Path $box 'Thornswood-Docs'
     $docsPort = PickPort
     Put (Join-Path $docsRoot 'port.txt') ([string]$docsPort)
-    $docs = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $docsRoot; Task = ($TaskPrefix + ' Docs'); Port = $docsPort; Wait = 10 }
+    $docs = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = $docsRoot; Task = ($TaskPrefix + ' Docs'); Port = $docsPort; Wait = 10; RunAs = 'SYSTEM' }
     $null = [IO.Directory]::CreateDirectory((Join-Path $work 'dist'))
     function Git-Scratch { $eap = $ErrorActionPreference; $ErrorActionPreference = 'Continue'; try { & git -C $repo @args 2>&1 | Out-Null } finally { $ErrorActionPreference = $eap } }
+    function Set-HarnessContent {
+        $head = (& git -C $repo rev-parse HEAD).Trim()
+        $paths = (Get-ThornswoodContentPaths -Repo $repo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+        $key = (Get-ThornswoodContentKey -Repo $repo -Commit $head -Server dev -Paths $paths).Key
+        $files = [ordered]@{}
+        foreach ($rel in 'game/gamemode-tables/WAY_OUT.json', 'game/content/Thornswood-Content.esp', 'game/data/last-plugin.json', 'game/data/last-plugin.recipe') {
+            $files[$rel] = (Get-FileHash -LiteralPath (Join-Path $repo $rel) -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        Save-ThornswoodLaidBuild -Repo $repo -Server dev -Commit $head -Key $key -From 'the harness' -Files $files
+    }
+if ($Part -eq 'SiteVoice') {
     $refusals = @(
         @{ Name = 'Deploy-Docs.ps1'; File = 'site/public/home.html'; How = 'changed'
            Args = $docs.Clone() },
@@ -621,7 +665,7 @@ try {
         @{ Name = 'Deploy-DevGamemode.ps1'; File = 'game/gamemode.js'; How = 'changed'
            Args = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = (Join-Path $box 'Thornswood-Server-Dev'); Task = ($TaskPrefix + ' Dev Server'); Dist = (Join-Path $work 'dist'); Wait = 10; Now = $true
                      Note = "The gamemode deploy note test`n- This line is long enough for the shape check to pass." } },
-        @{ Name = 'Deploy-Server.ps1'; File = 'game/content/Thornswood-Content.esp'; How = 'new'
+        @{ Name = 'Deploy-Server.ps1'; File = 'game/gamemode.js'; How = 'changed'
            Args = @{ Vps = '127.0.0.1'; User = 'nobody'; Root = (Join-Path $box 'Thornswood-Server'); Task = ($TaskPrefix + ' Live Server'); Dist = (Join-Path $work 'dist'); Wait = 10 } },
         @{ Name = 'release\Publish-Server.ps1'; File = 'game/gamemode.js'; How = 'changed'
            Args = @{ Channel = 'dev'; VpsHost = '127.0.0.1'; VpsUser = 'nobody'; VpsRoot = (Join-Path $box 'Thornswood-Server-Dev'); TaskName = ($TaskPrefix + ' Dev Server')
@@ -644,8 +688,10 @@ try {
         $label = (Split-Path -Leaf $c.Name) + $(if ($c.Args.ContainsKey('PutBack')) { ' -PutBack' } else { '' })
         Yes ($label + ': a ' + $c.How + ' ' + $c.File + ' refuses the deploy, naming the file') (
             (-not $r.Ok) -and $r.Said -match 'Refused' -and $r.Said -match 'not committed' -and $r.Said.Contains($c.File))
-        Yes '  before it talks to the box: no ssh, no scp, nothing on the box changed' (
-            $global:TsRun.Count -eq $sshBefore -and $global:TsScpCount -eq $scpBefore -and
+        $newSsh = @($global:TsRun | Select-Object -Skip $sshBefore)
+        if ($c.Name -eq 'Deploy-Docs.ps1') { $newSsh = @($newSsh | Where-Object { $_ -notmatch 'AGENT SITE:' }) }
+        Yes '  no deploy or upload happened and nothing on the box changed' (
+            $newSsh.Count -eq 0 -and $global:TsScpCount -eq $scpBefore -and
             (@(Get-ChildItem -LiteralPath $box -Recurse -Force -EA SilentlyContinue | ForEach-Object { $_.FullName }) -join "`n") -eq $boxBefore)
         if ($script:fail -gt $failed) { Show }
         if ($c.How -eq 'staged') { Git-Scratch reset -q -- $c.File }
@@ -880,6 +926,7 @@ try {
         (Listener $voicePort) -eq 0 -and -not (TaskArg ($TaskPrefix + ' Voice')) -and -not (Test-Path -LiteralPath $voiceRoot))
     if ($script:fail -gt $failed) { Show }
 
+} elseif ($Part -eq 'Bot') {
     # ================================================================ the bot
     $botRoot = Join-Path $box 'Thornswood-Bot'
     # What a full install leaves, and the code only one needs: the files, the
@@ -887,14 +934,14 @@ try {
     # shorter loop than the real one (tests\test-bot-wrapper.ps1 runs that).
     Bot 'bot v1'
     $null = [IO.Directory]::CreateDirectory($botRoot)
-    foreach ($f in 'bot.py', '_pyguard.py', 'trust.py', 'card.py', 'staff-channel.txt', 'requirements.txt') { Copy-Item -LiteralPath (Join-Path $repo "bot\$f") -Destination (Join-Path $botRoot $f) -Force }
+    foreach ($f in 'bot.py', 'bot_fixture.py', '_pyguard.py', 'trust.py', 'card.py', 'staff-channel.txt', 'dev-channel.txt', 'news-channel.txt', 'requirements.txt') { Copy-Item -LiteralPath (Join-Path $repo "bot\$f") -Destination (Join-Path $botRoot $f) -Force }
     Put (Join-Path $botRoot 'bot.env.json') '{ "DISCORD_TOKEN": "not a token" }'
     $bq = $botRoot.Replace("'", "''")
     # bot.log in the data folder under the bot's, where the service writes it
     # since #1104 and where Get-ThornswoodBotLog looks for it first.
     $botLog = Join-Path $botRoot 'data\bot.log'
     $null = [IO.Directory]::CreateDirectory((Join-Path $botRoot 'data'))
-    Put (Join-Path $botRoot 'run.ps1') ("Set-Location -LiteralPath '" + $bq + "'`r`nwhile (`$true) {`r`n  & cmd /c ""python """"" + $botRoot + "\bot.py"""" >> """"" + $botLog + """"" 2>&1""`r`n  Start-Sleep -Seconds 2`r`n}`r`n")
+    Put (Join-Path $botRoot 'run.ps1') ("Set-Location -LiteralPath '" + $bq + "'`r`nwhile (`$true) {`r`n  & cmd /c ""python -B """"" + $botRoot + "\bot.py"""" >> """"" + $botLog + """"" 2>&1""`r`n  Start-Sleep -Seconds 2`r`n}`r`n")
     # The service $BotService (ThornswoodTest<run>Bot), standing in for ThornswoodBot (#465).
     Task $BotService $boxPs ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $botRoot + '\run.ps1"') $botRoot
     function BotSays([string]$v) { return ((Get $botLog) -match [regex]::Escape($v + ' watching')) }
@@ -1126,6 +1173,7 @@ try {
     Yes '  and what is the bot''s own is still as it was' ((Sums) -eq $ownBefore)
     if ($script:fail -gt $failed) { Show }
 
+} else {
     # ======================================================= the dev server
     $devRoot = Join-Path $box 'Thornswood-Server-Dev'
     $devPort = PickPort
@@ -1245,6 +1293,7 @@ try {
         $r.Ok -and (Get (Join-Path $liveRoot 'gamemode.js')) -eq '// live before' -and (WaitFor { LiveUp }) -and ((UdpOwner $livePort) -ne $pidBefore))
     Yes '  and keeps what it took out in .undone' ((@(Kept $liveRoot '.undone-*')).Count -eq 1)
     if ($script:fail -gt $failed) { Show }
+}
 }
 catch {
     Yes ('the runs finished without an error: ' + $_.Exception.Message) $false

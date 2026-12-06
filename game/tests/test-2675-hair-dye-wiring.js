@@ -478,8 +478,11 @@ const BOWL = idFor(DATA.item);
   try { plain = SET.takeEntries(snap, 7, 4); } catch (e) { plain = null; }
   yes('M9b with no skip it is as it was, by the record', !!plain && plain.entries.length === 2);
   const MT = read('game/merchant-trading.js');
-  yes('M10 the merchant counts, carry and take all ask minted', /if \(minted\(entry\)\) return;/.test(MT) &&
-      /!minted\(entries\[i\]\)\) n \+=/.test(MT) && /asked\.count : gold, minted\)/.test(MT) && /minted: minted,/.test(MT));
+  // Goods are counted and taken through offShelf, which asks minted first
+  // and then whether the entry is the plain piece the book prices (#4721).
+  yes('M10 the merchant counts, carry and take all ask minted',
+      /function offShelf\(entry\) \{ return minted\(entry\) \|\| /.test(MT) && /if \(offShelf\(entry\)\) return;/.test(MT) &&
+      /!minted\(entries\[i\]\)\) n \+=/.test(MT) && /npcBuys \? offShelf : minted\)/.test(MT) && /minted: minted,/.test(MT));
   yes('M11 the gamemode hands merchants mintedEntry, and the bundle matches', /minted: mintedEntry,/.test(gm) &&
       cp.spawnSync(process.execPath, [path.join(REPO, 'scripts', 'dev', 'Build-MerchantGamemode.js'), '--check'], { cwd: REPO }).status === 0);
 }

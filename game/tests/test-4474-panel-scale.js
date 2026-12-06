@@ -39,8 +39,11 @@ const read = (p) => fs.readFileSync(p, 'utf8').split(CR).join('');
 const C = require(path.join(ROOT, 'tests', 'chrome-audio.js'));
 
 let pass = 0, fail = 0, skip = 0;
-// One line per check: what a page under test said cannot start a line of its own.
-const oneLine = (s) => String(s).replace(/[\r\n]+/g, ' ');
+// One line per check: what the page under test said (an error's stack, say)
+// cannot start a line of its own. A line break is taken out, not turned into
+// a space: a replace of "\n" with nothing is what CodeQL counts as making a
+// value safe to log (js/log-injection), and a stack's lines start with spaces.
+const oneLine = (s) => String(s).replace(/\r/g, '').replace(/\n/g, '');
 function yes(what, cond, why) {
   what = oneLine(what); why = why ? oneLine(why) : why;
   if (cond) { pass++; console.log('PASS  ' + what); }
@@ -65,7 +68,9 @@ const PANELS = {
   'thornswood-repair.js': 'thornswoodRepair.setData({ open: true, items: [] })',
   'thornswood-ride.js': "thornswoodRide.setData({ open: true, name: 'Horse', stable: 'Whiterun' }); thornswoodRide.open()",
   'thornswood-journal.js': 'thornswoodJournal.open()',
-  'thornswood-skills.js': 'thornswoodSkills.open()'
+  'thornswood-skills.js': 'thornswoodSkills.open()',
+  // The door into a dungeon (#8088).
+  'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })"
 };
 const SIZES = [[1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160]];
 

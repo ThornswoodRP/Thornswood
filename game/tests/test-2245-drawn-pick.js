@@ -8,8 +8,9 @@
   drawn. The swing script (built by swingScript in game/gamemode.js and run on
   the player's own machine) now sheathes a drawn weapon, waits for it to be
   down, frame by frame and at most SWING_SHEATHE_MOST_MS (#4549), and only
-  then unequips the pick and plays the idle, and not at all if a newer
-  message (an end) came in meanwhile.
+  then unequips the pick. Signed Dev showed the graph still unequipping
+  for multiple frames after the inventory change. The idle must wait on
+  that transition too, and an end must cancel a waiting start.
 
   THE FAKE GAME. The real script string is built and run as the client runs
   it, against a pretend Skyrim Platform that records every call, with
@@ -27,23 +28,28 @@ function done() { console.log(''); console.log(pass + ' passed, ' + fail + ' fai
 const a = src.indexOf('function swingScript() {');
 const b = a < 0 ? -1 : src.indexOf('\n}\n', a);
 const consts = {};
-['SWING_SHEATHE_MOST_MS'].forEach(function (k) {
+['SWING_SHEATHE_MOST_MS', 'SWING_UNEQUIP_MOST_MS'].forEach(function (k) {
   const m = new RegExp('const ' + k + ' = (\\d+);').exec(src);
   consts[k] = m ? Number(m[1]) : undefined;
 });
 yes('S0 swingScript and SWING_SHEATHE_MOST_MS are in the gamemode', a >= 0 && b > a && consts.SWING_SHEATHE_MOST_MS > 0);
 if (!(a >= 0 && b > a)) { done(); } else {
-const script = new Function('SWING_SHEATHE_MOST_MS', require('../../tests/fixtures/form-desc-helpers') + src.slice(a, b + 2) + '\nreturn swingScript();')(consts.SWING_SHEATHE_MOST_MS || 3000);
+const script = new Function(...Object.keys(consts), require('../../tests/fixtures/form-desc-helpers') + src.slice(a, b + 2) + '\nreturn swingScript();')(...Object.values(consts));
 const run = new Function('ctx', script);
 
 const PICK = 0xe3c16;
 function game(opts) {
   const calls = [];
   const waits = [];
-  const player = { drawn: !!opts.drawn, worn: !!opts.worn };
+  const player = { drawn: !!opts.drawn, worn: !!opts.worn, unequipping: false };
   const pc = {
     equipItem: function (f) { calls.push('equip ' + f.id.toString(16)); player.worn = true; },
-    unequipItem: function (f) { calls.push('unequip ' + f.id.toString(16)); player.worn = false; }
+    unequipItem: function (f) {
+      calls.push('unequip ' + f.id.toString(16));
+      player.worn = false;
+      if (opts.slowUnequip) { player.unequipping = true; }
+    },
+    getAnimationVariableBool: function (name) { return name === 'IsUnequipping' && player.unequipping; }
   };
   const actor = {
     isWeaponDrawn: function () { return player.drawn; },
@@ -72,18 +78,19 @@ const START = function (at) { return { at: at, anim: 'IdlePickaxeEnter', stop: '
 const END = function (at) { return { at: at, end: true, stop: 'IdleChairExitStart', free: 'IdleForceDefaultState', tool: 'e3c16:Skyrim.esm' }; };
 
 (async function () {
-  // D: the done-when. Pick drawn: sheathe, then on a later frame with the
-  // weapon down, unequip and the idle (#4549: no fixed wait).
+  // Drawn pick: sheathe, unequip once, then start on a settled graph.
   {
     const g = game({ drawn: true, worn: true });
     g.frame(START(1));
     yes('D1 a drawn weapon is sheathed first, and the idle waits: ' + g.calls.join(', '),
         g.calls.join(',') === 'sheathe');
     g.frame(START(1));
-    yes('D2 the first frame with the weapon down takes the pick off and plays the idle: ' + g.calls.join(', '),
-        g.calls.slice(1).join(',') === 'unequip e3c16,anim IdlePickaxeEnter');
+    yes('D2 the first frame with the weapon down takes the pick off without starting: ' + g.calls.join(', '),
+        g.calls.slice(1).join(',') === 'unequip e3c16');
     g.frame(START(1));
-    yes('D3 and the frames after it do nothing', g.calls.length === 3);
+    yes('D3 the first settled graph frame starts the idle', g.calls[2] === 'anim IdlePickaxeEnter');
+    g.frame(START(1));
+    yes('D6 the frames after the idle do nothing', g.calls.length === 3);
     g.frame(END(2));
     yes('D4 the end puts the pick back, as #611 does', g.calls.indexOf('equip e3c16') > 0 && g.calls.indexOf('anim IdleChairExitStart') > 0);
     yes('D5 no fixed wait is asked for', !g.calls.some(function (c) { return /^wait /.test(c); }));
@@ -103,20 +110,34 @@ const END = function (at) { return { at: at, end: true, stop: 'IdleChairExitStar
           g.calls.join(',') === 'sheathe');
       g.player.drawn = false;
       now += 100; g.frame(START(1));
-      yes('W2 it goes the frame the weapon is down, after 1.9 s: ' + g.calls.join(', '),
-          g.calls.slice(1).join(',') === 'unequip e3c16,anim IdlePickaxeEnter');
+      yes('W2 it unequips the first frame the weapon is down, after 1.9 s: ' + g.calls.join(', '),
+          g.calls.slice(1).join(',') === 'unequip e3c16');
+      g.frame(START(1));
+      yes('W4 the next settled frame starts the idle', g.calls[2] === 'anim IdlePickaxeEnter');
       const h = game({ drawn: true, worn: true, slow: true });
       h.frame(START(5));
       now += consts.SWING_SHEATHE_MOST_MS; h.frame(START(5));
-      yes('W3 a weapon that never goes down is waited on SWING_SHEATHE_MOST_MS and no longer: ' + h.calls.join(', '),
-          h.calls.slice(1).join(',') === 'unequip e3c16,anim IdlePickaxeEnter' && h.calls.filter(function (c) { return c === 'sheathe'; }).length === 1);
+      yes('W3 the existing sheathe timeout moves on to unequip once: ' + h.calls.join(', '),
+          h.calls.join(',') === 'sheathe,unequip e3c16');
     } finally { Date.now = realNow; }
   }
-  // U: not drawn: exactly the old order, no sheathe, no wait.
+  // U: a sheathed pick still needs the graph to finish unequipping.
   {
-    const g = game({ drawn: false, worn: true });
+    const g = game({ drawn: false, worn: true, slowUnequip: true });
     g.frame(START(1));
-    yes('U1 with nothing drawn the idle plays at once, as before: ' + g.calls.join(', '),
+    g.player.worn = true;
+    g.player.unequipping = false;
+    g.frame(START(1));
+    yes('U6 unequip may still be queued on the next frame, with the pick still worn',
+        g.calls.join(',') === 'unequip e3c16');
+    g.player.worn = false;
+    g.player.unequipping = true;
+    g.frame(START(1));
+    yes('U1 after the inventory changes, the active graph transition still holds the idle: ' + g.calls.join(', '),
+        !g.player.worn && g.player.unequipping && g.calls.join(',') === 'unequip e3c16');
+    g.player.unequipping = false;
+    g.frame(START(1));
+    yes('U3 the transition ends and one idle starts',
         g.calls.join(',') === 'unequip e3c16,anim IdlePickaxeEnter');
   }
   {
@@ -133,6 +154,36 @@ const END = function (at) { return { at: at, end: true, stop: 'IdleChairExitStar
     g.frame(END(2));
     yes('E1 an end inside the sheathe means no idle at all: ' + g.calls.join(', '), g.calls.indexOf('anim IdlePickaxeEnter') < 0);
     yes('E2 and the end still sends its exit', g.calls.indexOf('anim IdleChairExitStart') > 0);
+  }
+  {
+    const g = game({ drawn: false, worn: true, slowUnequip: true });
+    g.frame(START(1));
+    g.frame(START(1));
+    g.frame(END(2));
+    g.player.unequipping = false;
+    g.frame(END(2));
+    yes('E3 ending during graph unequip skips the idle and restores the original pick once',
+        g.calls.join(',') === 'unequip e3c16,anim IdleChairExitStart,anim IdleForceDefaultState,equip e3c16');
+    g.frame(START(3));
+    yes('E4 the next spell starts a fresh unequip after the prior cancellation',
+        g.calls.slice(-1)[0] === 'unequip e3c16' && g.calls.length === 5);
+  }
+  {
+    const realNow = Date.now;
+    let now = 1000000;
+    Date.now = function () { return now; };
+    try {
+      const g = game({ drawn: false, worn: true, slowUnequip: true });
+      g.frame(START(1));
+      now += consts.SWING_UNEQUIP_MOST_MS;
+      g.frame(START(1));
+      g.player.unequipping = false;
+      g.frame(START(1));
+      yes('U4 a stuck graph cannot start a late idle after the wait expires',
+          g.calls.join(',') === 'unequip e3c16');
+      g.frame(END(2));
+      yes('U5 the end still restores the pick after the wait expires', g.player.worn);
+    } finally { Date.now = realNow; }
   }
   // T: a client that cannot answer isWeaponDrawn behaves as before.
   {
