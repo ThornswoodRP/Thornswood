@@ -17,12 +17,12 @@ from bot_testing import KNOWN_STATE, _utc_stamp, task_tag_of
 from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
     TASK_TAG, finding_gone, github_changed_since, github_closed_since,
     github_comments, github_issue, github_open_findings, github_timeline,
-    issue_deleted, DONE_ON_MERGE_BY, DONE_ON_MERGE)
+    issue_deleted, DONE_ON_MERGE_BY, DONE_ON_MERGE, _github_get)
 from bot_task_text import (_all_marked, _marked, checked_since, dev_chunks, dev_render,
     dev_task_of, fix_refs, issue_tags, main_task_of, strip_footer,
     test_task_of)
-from bot_post_rules import (fix_in_main, post_problems, refuse_off_loop,
-    task_server_line)
+from bot_post_rules import (DUPLICATE_RULE, NOT_IN_MAIN, fix_in_main,
+    latest_main_release, post_problems, refuse_off_loop, task_server_line)
 
 
 # How often #dev-test-tasks asks whether each post's issue is still there.
@@ -649,10 +649,56 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
     An issue whose last test task
     says Server: Dev, from the day
     #dev-test-tasks began (state['dev_since']), gets no post here: it is
-    in #dev-test-tasks. Returns the issue numbers posted, edited and removed.
+    in #dev-test-tasks. A post refused for a rule that rests on something
+    outside the issue (no main Release carries the fix yet; another issue's
+    post holds the title) is read again when that changes, though the issue
+    itself has not (#8128). Returns the issue numbers posted, edited and
+    removed.
     """
     loop = asyncio.get_running_loop()
     titles = _BotTitles(forum, me_id)     # this pass's one list of its posts (#4332)
+    # The newest main Release, read once a pass and only when asked: what a
+    # refusal for "not in the latest main release" was checked against is
+    # kept in state['refused_main'] (issue number: that Release's tag).
+    release = {}
+    checked = state.setdefault('refused_main', {})
+    for key in [k for k in checked if 'main:' + k not in (state.get('refused') or {})]:
+        checked.pop(key, None)      # its refusal was lifted or forgotten
+        state['_dirty'] = True
+
+    async def main_tag():
+        if 'tag' not in release:
+            try:
+                release['tag'] = await loop.run_in_executor(
+                    None, latest_main_release, get or _github_get)
+            except Exception:
+                release['tag'] = None    # not known: nothing is read again for it
+        return release['tag']
+
+    def taken_titles(key):
+        return [v.get('sig', '').split('\n')[0] for k, v in rec.items() if k != key]
+
+    async def outside_changed(key):
+        # Whether a refusal said for this issue rests on a fact that has
+        # changed since: a newer main Release than the one it was checked
+        # against, or a title no other issue's post holds any more. The read
+        # mark is the issue's update time, which neither of these moves, so
+        # until 6 Dec such a post was never read again: 44 Main test tasks
+        # stayed refused as "not in the latest main release" after a main
+        # Release carried their fixes (#6711's among them).
+        said = (state.get('refused') or {}).get('main:' + key)
+        if not said:
+            return False
+        rules = said.split('\n')
+        if NOT_IN_MAIN in rules:
+            now = await main_tag()
+            if now is not None and checked.get(key) != now:
+                return True
+        for rule in rules:
+            m = DUPLICATE_RULE.match(rule)
+            if m and m.group(1) not in taken_titles(key):
+                return True
+        return False
     dev_since = state.get('dev_since')
     since = state.get('since')
     if not since:
@@ -668,13 +714,18 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
             return False, True  # no post is made of it (task_post_of)
         timeline = await loop.run_in_executor(None, github_timeline, num, get)
         refs = await loop.run_in_executor(None, fix_refs, timeline, get)
-        inmain = await loop.run_in_executor(None, fix_in_main, *refs, get)
-        taken = [v.get('sig', '').split('\n')[0] for k, v in rec.items()
-                 if k != str(num)]
+        tag = await main_tag()
+        inmain = await loop.run_in_executor(None, fix_in_main, *refs, get, tag)
+        if inmain is False and tag:
+            if checked.get(str(num)) != tag:
+                checked[str(num)] = tag
+                state['_dirty'] = True
+        elif checked.pop(str(num), None) is not None:
+            state['_dirty'] = True
         return await refuse_off_loop(state, 'main', num, post_problems(
             'main', post[0], post[1],
             server=task_server_line(issue, comments, task[4]),
-            fix_in_main=inmain, taken_titles=taken), say)
+            fix_in_main=inmain, taken_titles=taken_titles(str(num))), say)
 
     closed = await loop.run_in_executor(None, github_closed_since, since, get)
     # Each closed issue read at its update time and left with no post (or
@@ -829,7 +880,8 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
                 and have.get('form') == TASK_FORM):
             continue
         mark = '%s|%s' % (issue.get('updated_at'), TASK_FORM)
-        if read.get(key) == (mark + '|kept' if have else mark):
+        if (read.get(key) == (mark + '|kept' if have else mark)
+                and not await outside_changed(key)):
             continue                # read at this update time: nothing to do
         comments = await loop.run_in_executor(None, github_comments, num, get)
         task = test_task_of(issue, comments, dev_since)

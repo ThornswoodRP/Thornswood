@@ -2759,6 +2759,112 @@ for archive in (300, 1000):
     yes('  a pass that makes no new post lists no archive at all',
         tp == [] and again['lists'] == 0)
 
+# #8128: a post refused for a rule that rests on something outside the issue
+# is read again when that changes, though the issue does not. On 6 Dec, 44
+# Main test tasks were still refused as "not in the latest main release" long
+# after a main Release carried their fixes (#6711 among them): the read mark
+# was the issue's update time, which a Release does not move.
+RELEASES = [{'tag_name': 'main-build-1', 'draft': False}]
+IN_MAIN = {}                      # (tag, sha) -> compare status
+
+
+def gh8128(url):
+    path = url.split('?')[0]
+    if path.endswith('/releases'):
+        ASKED.append(url)
+        return RELEASES
+    if '/pulls/' in path:
+        ASKED.append(url)
+        return {'merge_commit_sha': 'sha-%s' % path.rsplit('/', 1)[1]}
+    if '/compare/' in path:
+        ASKED.append(url)
+        tag, sha = path.split('/compare/')[1].split('...')
+        return {'status': IN_MAIN.get((tag, sha), 'diverged')}
+    return gh(url)
+
+
+def merged_pr(num, pr):
+    TIMELINE[num] = [{'event': 'cross-referenced', 'source': {'issue': {
+        'number': pr, 'state': 'closed', 'title': 'The fix', 'html_url': '',
+        'pull_request': {'merged_at': '2026-11-29T00:00:00Z'}}}}]
+
+
+said8128 = []
+st8128 = {'since': '2026-01-01T00:00:00Z'}
+
+
+def pass8128():
+    bot.POST_RULES = True
+    try:
+        return run(bot.test_tasks_once(tf, st8128, gh8128, me_id=me.id,
+                                       say=lambda n, t: said8128.append((n, t))))
+    finally:
+        bot.POST_RULES = False
+
+
+COMMENTS[6711] = [task('A blank mold stamps at your door', 'Main',
+                       '1. Stamp a blank key mold at your door.',
+                       'What should happen: you get the key.')]
+COMMENTS[6711][0]['created_at'] = tick()
+merged_pr(6711, 7101)
+issue(6711, 'Mold at a door', ['Main Findings'], state='closed', reason='completed',
+      closed_at=tick())
+posted = pass8128()[0]
+yes('8128: a Main test task whose fix no main Release carries is refused and '
+    'the issue told so',
+    6711 not in posted and [n for n, _t in said8128].count(6711) == 1
+    and 'not in the latest main release' in dict(said8128)[6711]
+    and st8128['refused_main'].get('6711') == 'main-build-1')
+before = comments_read()
+posted = pass8128()[0]
+yes('  a pass with no new main Release does not read the issue again',
+    6711 not in posted and comments_read() == before)
+RELEASES.insert(0, {'tag_name': 'main-build-2', 'draft': False})
+IN_MAIN[('main-build-2', 'sha-7101')] = 'behind'
+posted = pass8128()[0]
+yes('  once a newer main Release carries the fix, the next pass posts it, the '
+    'issue untouched, and says nothing more on the issue',
+    posted == [6711] and '6711' in st8128['tasks']
+    and 'A blank mold stamps at your door' in [th.name for th in tf.threads]
+    and [n for n, _t in said8128].count(6711) == 1
+    and '6711' not in st8128['refused_main']
+    and 'main:6711' not in st8128['refused'])
+
+RELEASES.insert(0, {'tag_name': 'main-build-3', 'draft': False})
+COMMENTS[6712] = [task('Sleep in a rented bed', 'Main', '1. Rent a bed.',
+                       'What should happen: you sleep.')]
+COMMENTS[6712][0]['created_at'] = tick()
+merged_pr(6712, 7102)
+issue(6712, 'Beds', ['Main Findings'], state='closed', reason='completed',
+      closed_at=tick())
+pass8128()
+RELEASES.insert(0, {'tag_name': 'main-build-4', 'draft': False})
+posted = pass8128()[0]
+yes('  a newer main Release still without the fix is read again once, '
+    'refused again without a second comment, and remembered against it',
+    6712 not in posted and [n for n, _t in said8128].count(6712) == 1
+    and st8128['refused_main'].get('6712') == 'main-build-4')
+
+# The same for a title another issue's post holds: when that post goes, the
+# refused one goes up, though its own issue did not change.
+for n, title in ((6720, 'Ring the shared bell'), (6721, 'Ring the shared bell')):
+    COMMENTS[n] = [task(title, 'Main', '1. Ring it.', 'What should happen: it rings.')]
+    COMMENTS[n][0]['created_at'] = tick()
+    merged_pr(n, n + 1000)
+    IN_MAIN[('main-build-4', 'sha-%d' % (n + 1000))] = 'behind'
+    issue(n, 'Bell %d' % n, ['Main Findings'], state='closed', reason='completed',
+          closed_at=tick())
+posted = pass8128()[0]
+yes('8128: of two issues with one title, the second is refused as a duplicate',
+    posted == [6720] and [n for n, _t in said8128].count(6721) == 1
+    and 'Duplicates:' in dict(said8128)[6721])
+COMMENTS[6720][0]['body'] = 'Taken back: the bell is not for testers.'
+bump(6720)
+posted = pass8128()[0] + pass8128()[0]
+yes('  when the first one\'s post is taken back, the second goes up with its '
+    'issue untouched, once',
+    posted == [6721] and '6721' in st8128['tasks'] and '6720' not in st8128['tasks'])
+
 shutil.rmtree(TMP, ignore_errors=True)
 print('')
 print('%d passed, %d failed' % (len(PASS), len(FAIL)))

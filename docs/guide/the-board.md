@@ -279,6 +279,10 @@ ordinary playtester steps with no staff or dev command (that is Main). Main:
 the fix commit is in the newest main Release (`main-build-...`, or an older
 `release/main/` tag), and no staff or dev command. Known issues: open, no merged pull request names it, no test task.
 One post per issue per forum. The bot's token needs issues write to comment.
+A Main test task refused because no main Release carries its fix yet, or
+because another issue's post holds its title, is read again by itself once
+a newer main Release is out or that title is free, with no edit to the issue
+(#8128).
 
 The same rules run on a pull request before it merges (#5199). The check
 `Test tasks in the pull request` (`.github\workflows\test-tasks.yml`, with
