@@ -117,13 +117,13 @@
     var title = root.querySelector('h2');
     title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">This place is active</span>';
     var pips = '';
-    for (var i = 1; i <= (Number(d.of) || 4); i++) {
+    for (var i = 1; i <= (Number(d.of) || 5); i++) {
       pips += '<span class="pip' + (i <= Number(d.tier) ? ' on' : '') + '"></span>';
     }
     var out = '';
     if (d.note) { out += '<div class="said">' + esc(d.note) + '</div>'; }
     out += '<div class="tier"><b>' + esc(d.tierWord || ('Tier ' + d.tier)) + '</b>' +
-      '<span class="pips" aria-label="' + esc((d.tierWord || ('Tier ' + d.tier)) + ' of ' + (d.of || 4)) + '">' + pips + '</span></div>';
+      '<span class="pips" aria-label="' + esc((d.tierWord || ('Tier ' + d.tier)) + ' of ' + (d.of || 5)) + '">' + pips + '</span></div>';
     if (d.enemies) { out += '<p>' + esc(d.enemies) + '</p>'; }
     if (d.chests) { out += '<p>' + esc(d.chests) + '</p>'; }
     if (d.inside) { out += '<div class="here">' + esc(d.inside) + '</div>'; }
