@@ -314,7 +314,8 @@
 
   // ------------------------------------------------------ client tables ----
   // The tables this plugin reads that the content build writes out of the
-  // load order (#5191): PLACED_WATERS, STALL_SPOTS and NO_BOUNTY_FACTIONS.
+  // load order (#5191): PLACED_WATERS, STALL_SPOTS, NO_BOUNTY_FACTIONS and
+  // WET_ROOMS (#8168).
   // Each is a plugin of its own, Data/Platform/Plugins/thornswood-table-*.js
   // (scripts/dev/ClientTables.js), which puts its rows on
   // globalThis.Thornswood.clientTables (T here) as Skyrim Platform loads it.
@@ -5069,6 +5070,45 @@
   let fireIdAt = 0;
   let fireIdOut = [];
 
+  /*
+    ROOMS WITH WATER (#8168). WET_ROOMS is every interior whose winning
+    record has the Has Water flag, as [plugin, local id], which
+    scripts/dev/Build-WaterTable.js writes from the load order. A runtime id
+    names its plugin by its top byte (a light plugin's by 0xfe and the next
+    three digits), and getModName and getLightModName give the name back, so
+    a room is looked up once, when somebody first stands in it.
+  */
+  let wetRooms = null;    // 'plugin:local id' in lower case -> true
+  const roomWet = {};     // runtime cell id -> whether its record has water
+  let roomWhy = '';       // what the last lookup threw, said in the place line
+
+  function roomKey(id) {
+    const index = id >>> 24;
+    if (index === 0xff) { return ''; }
+    const name = index === 0xfe ? sp.Game.getLightModName((id >>> 12) & 0xfff) : sp.Game.getModName(index);
+    const local = index === 0xfe ? id & 0xfff : id & 0xffffff;
+    return typeof name === 'string' && name ? name.toLowerCase() + ':' + local : '';
+  }
+
+  function roomHasWater(id) {
+    if (Object.prototype.hasOwnProperty.call(roomWet, id)) { return roomWet[id]; }
+    if (!wetRooms) {
+      wetRooms = {};
+      const WET_ROOMS = clientTable('WET_ROOMS');
+      for (let i = 0; i < WET_ROOMS.length; i++) {
+        const row = WET_ROOMS[i];
+        if (Array.isArray(row) && typeof row[0] === 'string') { wetRooms[row[0].toLowerCase() + ':' + row[1]] = true; }
+      }
+    }
+    let key = '';
+    try { key = roomKey(id); roomWhy = ''; } catch (e) {
+      roomWhy = 'its plugin could not be named: ' + (e && e.message ? e.message : e);
+      return false;
+    }
+    roomWet[id] = !!key && wetRooms[key] === true;
+    return roomWet[id];
+  }
+
   /**
    * Resolves PLACED_WATERS into waterBox, all at once: the table is a handful
    * of rows, and a row that does not resolve is a plugin not in this load
@@ -5467,15 +5507,21 @@
           plane, and the placed waters the cell walk keeps (PLACED_WATERS).
           pz is the actor's position, which is its feet.
 
-          A cell with no water answers a level far below anywhere anybody
-          stands, so the subtraction comes out negative and the plane stays
-          dry without needing to ask whether there is water at all.
+          A ROOM'S PLANE COUNTS ONLY WHEN ITS RECORD HAS WATER (#8168).
+          getWaterLevel answers a room's water height whether or not the room
+          has any water: The Winking Skeever has height 0 and no Has Water
+          flag, its floor is at z 0, and a foot a hair under 0 read as
+          wading, so the tavern was "shallow" to the cold and wet rules.
+          Outdoors the plane is the world's water and counts as it did.
         */
         fireSpotsHere(pc);
         const placed = placedWaterAt(px, py, pz, waterHere || [], WADE_DEEP);
         const level = cell.getWaterLevel();
+        const wetRoom = !indoors || roomHasWater(cell.getFormID());
         let planeSaid = 'the cell has no readable water level';
-        if (isFinite(level)) {
+        if (!wetRoom) {
+          planeSaid = 'a room with no water in its record' + (roomWhy ? ' (' + roomWhy + ')' : '');
+        } else if (isFinite(level)) {
           const deep = level - pz;
           wading = deep > 0 && deep < WADE_DEEP;
           planeSaid = 'water level ' + Math.round(level) + ', feet at ' +
@@ -5487,7 +5533,7 @@
                       placed.id.toString(16) + ', surface at ' +
                       Math.round(placed.top) + ', ' + Math.round(placed.deep) + ' deep';
         } else {
-          waterSaid = planeSaid + (wading ? ', wading' : (isFinite(level) ? ', dry' : ''));
+          waterSaid = planeSaid + (wading ? ', wading' : (wetRoom && isFinite(level) ? ', dry' : ''));
         }
       }
     } catch (e) { }
