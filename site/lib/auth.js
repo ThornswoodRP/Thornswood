@@ -448,7 +448,6 @@ async function galleryStaff(url, w) {
   if (w.dev) return { ok: true, from: 'web', discordId: w.id || '', name: w.name || '' };
   // Signed in, and Discord did not answer in time (#1164): say that, rather
   // than 'staff only', which would tell a Gamemaster they are not staff.
-  if (w.id && w.lookupFailed && !w.admin) return { ok: false, code: 503, body: discordUnasked() };
   const t = readTicket(url.searchParams.get('ticket'));
   if (!t) return { ok: false, code: 403, body: { error: 'staff only' } };
   const st = await within(standing(t.d), PLAY_ANSWER_MS, () => standingLate(t.d));
