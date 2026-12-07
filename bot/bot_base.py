@@ -23,6 +23,7 @@ import urllib.request
 #   commands-synced.json    the slash commands it last registered
 #   trouble-posts.json      which message is which row of the site's trouble
 #   report-posts.json       message IDs for copies of site inbox rows
+#   prayer-posts.json       message IDs for copies of shrine prayers
 #   moderation-posts.json   message IDs for copies of moderation log lines
 #   deletion-requests.json  put there by Delete-Person.ps1; read and removed
 #                           at the next start
@@ -32,6 +33,8 @@ import urllib.request
 #   staff-notices.json      which staff notice became which message
 #   public-notices.json     which notice for everybody became which messages
 #   problems-filed.json     the Report a problem issues it has filed
+#   forum-posts.json        which #suggestions or #test-findings post is
+#                           which issue, and what each was told (#8125)
 #   channel-setup.json      the testing channels setup, once applied
 #   known-issues.json       which #known-issues post is which issue
 #   staff-messages.txt      the watchdog's messages it has said

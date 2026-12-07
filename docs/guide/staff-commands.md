@@ -16,7 +16,7 @@ An admin is staff and staff are testers, so nobody is listed twice. Anybody else
 
 A staff command also needs the chat to have proved who you are. When it has not, the answer says so: "Staff commands need the chat to have proved who you are" means close the game, open the launcher and press Play; "Staff commands need your launcher's pass" means the launcher was closed, so open it and wait a minute.
 
-A person, wherever these say `<person>`, is their name or the start of it while only one name starts that way, the form id the crosshair gives, or their profile number. A profile number reaches somebody who has left, for a ban, a note or `/unsilence`.
+A person, wherever these say `<person>`, is their name, a unique start of their name, the form ID the crosshair gives, or the character number displayed as `#123456789`. The leading `#` selects only that character. Commands that already work offline, such as a ban, a note or `/unsilence`, can use a known offline character's number. `/unpk #123456789 <reason>` selects the exact permanent-death record.
 
 Each staff command answers you in your chat, tells the person it was done to, writes a line to `thornswood.log`, and writes a line to `for-bot\moderation.log` beside the server, which the bot says in the staff channel.
 
@@ -67,10 +67,10 @@ The count is the last word, and only when it is a number with a name in front of
 
 | Command | Who | What it does |
 | --- | --- | --- |
-| `/heal` | Playtesters, staff and admins, on Dev and Main | Restores your current health, magicka and stamina |
-| `/heal for <person>` | Admins for another character; the self-only permission still permits your own named character | Restores the named online character's vitals |
+| `/heal` | Playtesters, staff and admins, on Dev and Main | Restores your current health, magicka and stamina, stands you up if you are down, and clears your wounds and diseases |
+| `/heal for <person>` | Admins for another character; the self-only permission still permits your own named character | The same for the named online character |
 
-Healing does not undo death, change progression, repair equipment or remove injury decisions. It uses the current character's actual vitals and records a successful change. An invalid command or a refused write never reports a successful heal.
+Healing stands somebody down back up and clears every cut, bite, burn and break, a crooked heal, every disease and a hangover (#7705). It does not undo death, change progression, repair equipment or remove an agreed loss (a hand, an eye, a scar). It uses the current character's actual vitals and records a successful change. An invalid command or a refused write never reports a successful heal.
 
 ## At somebody else
 
@@ -84,6 +84,8 @@ Staff. With no person named, `/give`, `/spawn` and `/tp` are the ones for yourse
 | `/bring <person>` | Moves them to you |
 | `/goto <person>` | Moves you to them |
 
+For example, `/give #123456789 iron ore 5` adds iron ore to that character's pack, and `/tp #123456789 #234567890` moves the first character to the second. Use `/goto #234567890` to move yourself to the second character.
+
 Somebody frozen stays frozen where another staff member sends them. Their own teleport commands are refused until they are released.
 
 ## Inspect a character
@@ -94,6 +96,18 @@ Somebody frozen stays frozen where another staff member sends them. Their own te
 | `/inspect for <person>` | Playtesters for their own unambiguous character; admins for somebody else | The same report for the selected character, using a name, unique name prefix, form id or profile number |
 
 The report reads gameplay state without advancing needs or migrating a character. Positions and percentages are rounded to one decimal place. Missing or invalid values say unavailable, including god mode when the engine does not expose its flag. Private account and Discord data are excluded. Each report uses several short chat lines, so all ranks fit.
+
+## Claims
+
+Staff, on a proven connection with a join pass (#7471).
+
+| Command | What it does |
+| --- | --- |
+| `/unclaim <person>` | Says what that character holds: their buildings, their farm and their storage |
+| `/unclaim <person> property`, `farm`, `storage` or `all` | Ends that part of it, from anywhere, the way they would give it up on K. A building's doors unlock and what is inside stays, and rent they owed stays owed; a farm's ground is anybody's to claim; storage opens for anybody, with what is in it left in it. They are told when they are in the world, and each claim ended is a line in the staff log |
+
+A profile number reaches somebody who is not in the world. At a door, Evict
+on the Office page of K still ends the claim on that building, as before.
 
 ## Spawned creatures
 
@@ -204,8 +218,8 @@ Staff, apart from `/unpk`. These are kept on the site, on the staff pages at htt
 | `/unban <person>` | Lifts the ban on this character |
 | `/banaccount <person> <how long> <why>` | Bans the whole Discord account: every character on it, and any new one |
 | `/unbanaccount <person>` | Lifts the ban on the account |
-| `/pk <person> <why>` | The character dies for good. It is kept for staff, the account can make a new one, and nobody but you and its owner is told |
-| `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account; with none free, the site says so and nothing changes. The PK stays on the record with your reason |
+| `/pk <person> <why>` | The character dies for good. Its owner can play it only in the Soul Cairn, where it is taken at once if it is in the world; the account can make a new one, and nobody but you and its owner is told |
+| `/unpk <person or character> <why>` | Admins only. Undoes a PK made by mistake: a profile number, the start of the dead character's name, or its owner. It comes back into a free slot on the account, and back from the Soul Cairn to where it was taken from; with no slot free, the site says so and nothing changes. The PK stays on the record with your reason |
 | `/note <person> <text>` | Keeps a note against them, for staff to read on the site |
 
 When several bans apply, the message uses an account ban first. Among bans of the same kind, it uses the longest one, with forever lasting longest.

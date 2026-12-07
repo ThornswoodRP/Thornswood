@@ -110,14 +110,14 @@ first step that fails, after a screenshot named `fail-<step>`.
 | Step | Passes when |
 |---|---|
 | `{"do":"page","js":"<expression>"}` | the expression, run in the game's page every half second, gives true, a number other than 0 or a word. It may click things on the way, as a person would. |
-| `{"do":"wait","for":"world"}` | the character stands in a cell with no loading screen, main menu or Fader Menu up. The Fader Menu closes about 2 s after the loading screen does, and until then the world is not drawn (29 Nov, Dev: shots in that gap were black and the crosshair found nothing). |
+| `{"do":"wait","for":"world"}` | the character stands in a cell with no loading screen, main menu or Fader Menu up. The Fader Menu closes about 2 s after the loading screen does, and until then the world is not drawn (29 Nov, Dev: shots in that gap were black and the crosshair found nothing). The world is read on update, which does not run while a loading screen is up, so the wait takes it only from an update after the last of those menus opened or closed. The cell wait goes by the same. |
 | `{"do":"wait","for":"menu","menu":"InventoryMenu","open":true}` | the menu is open, or the game said it opened since the step before this one began (`"open":false`: closed). A loading screen can open and close between two of the plugin's ticks, which do not come while it is up. |
 | `{"do":"page",...,"skip":2,"skipIf":"placed"}` | as a page step, but when the page answers exactly the `skipIf` word the next 2 steps, which deal with what is not there, are skipped. |
 | `{"do":"wait",...,"skip":8}` | any wait with `skip` passes too when what it waits for does not come in its time, and the next 8 steps, which deal with it, are skipped. For what comes only sometimes, like creation. |
 | `{"do":"wait","for":"message","match":["thornswood-front","journal:opened"]}` | the page sent a message starting with those words since the step before this one started. |
 | `{"do":"key","code":36}` | Windows accepted a scan-code down, a 120 ms hold and a separate up, with game-window focus checks before and after (J is 36, I 23, Tab 15, Escape 1). A missing window, refused focus or incomplete input fails the step with its reason. |
 | `{"do":"shot","name":"journal-open"}` | the runner saved a screenshot of the game window. |
-| `{"do":"face","what":"bed"}` | (or `"door"`, or `"vein"`, an ore seam) the character stands beside the nearest bed in its cell, turned to it and looking down at it, in first person, as somebody walks up to use one. The spots on the bed's four sides, 45 units clear of its bounds, are tried nearest first, and the first from which the crosshair lands on the bed is kept; the note names the side and every side that did not see it. A bed is what `thornswood-front.js` clears the owner of (its `isBedRef`). No bed in the cell, or none of its sides seeing it, fails the step. |
+| `{"do":"face","what":"bed"}` | (or `"door"`, or `"vein"`, an ore seam) the character stands beside the nearest bed in its cell, turned to it and looking down at it, in first person, as somebody walks up to use one. The spots on the bed's four sides, 45 units clear of its bounds, are tried nearest first, and the first from which the crosshair lands on the bed is kept; the note names the side and every side that did not see it. A bed is what `thornswood-front.js` clears the owner of (its `isBedRef`). No bed in the cell, or none of its sides seeing it, fails the step. A door's spots are 90 units from its own spot instead, and where the character already stands is tried as well when that is within 180 units: a mine's door is about 1200 units across with its rock frame, and spots clear of that were all in the cliff. |
 | `{"do":"equip","form":"0E3C16","give":"/give pickaxe","draw":true}` | the item is equipped from the pack, and drawn with `draw`. With none in the pack, `give` is said in chat once, so a run never piles up copies. |
 | `{"do":"sheathe"}` | the weapon is put away. |
 | `{"do":"unequip","form":"0E3C16"}` | the item is unequipped with the game's own unequip, so the game sends its unequip event, and the step passes once it is no longer equipped. |
@@ -132,6 +132,10 @@ first step that fails, after a screenshot named `fail-<step>`.
 | `{"do":"face","what":"board"}` | as a face step, before the nearest notice board within 4000 units: the server's own reference of the content plugin's board (`BOARD_BASE_DESC` in the gamemode), which stands in the open and may be in the cell beside the character's, so it is looked for around the character and not in its cell. |
 | `{"do":"face","what":"driver","ref":"bbf6d:CFTO.esp"}` | the character stands 100 units out from the carriage or ferry driver whose placed reference that is, on the side it was on, turned to him and looking level. He is named by his reference because a driver stands outside, where the nearest person is as likely a guard. A driver not loaded near the character, or one `thornswood-front.js` does not take for a driver (its `isRideDriverRef`, the rule E on a driver goes by), fails the step. |
 | `{"do":"wait","for":"crosshair","what":"driver"}` | a driver is under the crosshair. |
+| `{"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}` | the character stands `out` units (250 when not given) from that placed reference along its own facing, in front (`side` 1) or behind (-1), turned to it and looking level. The reference may be anywhere in the character's world space, not only loaded: a persistent one such as a town's gate is in memory before its cell loads, and the move loads it (#7480). One in another world space fails the step. |
+| `{"do":"refs","refs":["a9d96:Skyrim.esm"],"label":"..."}` | what the game holds for each reference, what the console's `getdisabled` and `getopenstate` would say, since the console is switched off on Thornswood: disabled, open state (0 none, 1 open, 2 opening, 3 closed, 4 closing), 3D loaded, deleted, locked, base, spot, angle, scale, cell and distance, with what is under the crosshair and where the character stands, written as a `{"t":"refs",...}` line. Read on the first update in the world; it passes either way, and a reference not in the load order is a row that says so. With `"nodes":["DoorLeft"]` each reference whose 3D is loaded also gets those nodes of its model, read with the game's NetImmerse: whether the node is there, its scale, and its spot in the world and in its parent. `helgen-gate.json` is the Helgen gates (#7480): it reads from where `/tp helgen keep` puts the character, since the gates' 3D is loaded there. |
+| `{"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}` | as a face step, before the nearest placed reference within 4000 units of any of those bases, a crop plot (#7472). With `"other": true` it passes over a plot an earlier face step stood before. |
+| `{"do":"watch","what":"activate","ms":2500,"form":"64b3f:Skyrim.esm","label":"..."}` | a measurement of the press since the step before (its key) on the plot the last crop face step stood before: whether this game sent the activation for it, whether the game holds it picked, what is under the crosshair, and how many of `form` are in the pack, written as a `{"t":"watch","what":"activate",...}` line. It passes either way, and fails only with no crop faced. |
 | `{"do":"wait","for":"running","ms":10000}` | the game kept sending updates for that long with no gap of a second, so the world was not paused (a menu that should leave the world running, #6408). |
 | `{"do":"wait","for":"time","ms":1500}` | that long has gone by. Only before a shot of something the game shows for a moment and gives no event for, like its message when a bed refuses. |
 | `{"do":"end"}` | always; the runner closes the game. |
@@ -151,6 +155,10 @@ inventory, #7008; the game's menu, #5197), so one part failing no longer
 stops the rest from running.
 `tests\real-client\test-tasks.json` is the list of test tasks one character
 checks alone; run it with `-Steps tests\real-client\test-tasks.json`.
+`tests\real-client\farming.json` is #7472's measurement: a Master Farmer
+with a shovel brings in a standing crop of each kind near Whiterun, then
+presses the emptied plot again to sow it, with a shot before and after
+each press and a watch line saying whether the game sent the press.
 A step with `"tidy": true` and no task puts back what the tasks made (the
 journal tasks' scratch journals are thrown away), whether they passed or
 not; it comes after every task, and if it fails the run ends there.
@@ -272,6 +280,24 @@ steps and inn trip, faces the closest free ordinary chair, bench or stool
 in that room, presses E once, observes sitting for a full minute and then
 uses one movement key to get up. Launch remains an explicitly coordinated
 real-game operation; preparing this file does not run it.
+
+## A throne's camera
+
+`throne-camera.json` is the one #7468 reading Patrick asked for (29 Nov,
+6:57 PM MT). It is not added to any automatic run. It goes to the Palace of
+the Kings in Windhelm and tests looking while on the throne, while standing,
+and while on an ordinary chair. Each test takes paired screenshots around
+one `{"do":"turn","delta":96,"cameraTrace":true}` step. The runner sends one
+relative horizontal mouse event to the focused game. The trace records
+Windows acceptance and whether Skyrim reported a matching mouse movement.
+Compare room landmarks in each screenshot pair to see whether the camera
+actually turned. The plan tests the view key separately on each seat. Its
+trace stays local, so run it without `-Publish`.
+
+`face` with `what: seat` and `ref: "<id>:<plugin>"` stands before that placed
+reference, whatever its name: a jarl's throne is no chair, bench or stool.
+It must be loaded in the character's cell and free; no other seat is looked
+at.
 
 `face` with `what: seat` reuses the bed tooling's bounds and side checks.
 It requires a named FURN seat, excludes beds and occupied furniture, and

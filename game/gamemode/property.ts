@@ -75,6 +75,14 @@
   */
   var DOOR_LINE_PROPERTY = 'thornswoodDoorLine';
 
+  /*
+    THE LINE AT A CHEST (#7471), the same way: the server writes what the
+    lock key will do at the container somebody is looking at, Claim this
+    chest or nothing, and their client draws it while that container is
+    under the crosshair. Visible to its owner only. See STORAGE below.
+  */
+  var STORAGE_LINE_PROPERTY = 'thornswoodStorageLine';
+
   function ready() {
     try {
       mp.makeProperty(DOOR_PROPERTY, {
@@ -107,6 +115,12 @@
         updateOwner: doorLineScript(), updateNeighbor: ''
       });
     } catch (e) { }
+    try {
+      mp.makeProperty(STORAGE_LINE_PROPERTY, {
+        isVisibleByOwner: true, isVisibleByNeighbors: false,
+        updateOwner: storageLineScript(), updateNeighbor: ''
+      });
+    } catch (e) { /* already made by a previous load. harmless. */ }
   }
 
   /*
@@ -209,6 +223,58 @@
   // The register as it was read at this start (#4529); every part of it is rebuilt from this.
   var registerRead = storeRead(registerPath(), 'property register');
 
+  // Only the inventory-bearing parts use plugin descriptors. A plain form
+  // from Skyrim.esm already has a fixed load-order slot.
+  function keepPropertyItems(doc) {
+    var result = {};
+    ['dropbox', 'notices', 'debits', 'owing'].forEach(function (key) {
+      var value = doc[key];
+      result[key] = hasNumericPluginIds(value) ? packIds(mp, value, 'out', 'property ' + key) : value;
+    });
+    return result;
+  }
+  function hasNumericPluginIds(value) {
+    if (!value || typeof value !== 'object') { return false; }
+    if (typeof value.baseId === 'number' && (value.baseId >= 0x01000000 ||
+        value.enchantmentId >= 0x01000000 || value.poisonId >= 0x01000000 ||
+        value.made || value.madeEnchantment)) { return true; }
+    return Object.keys(value).some(function (key) { return hasNumericPluginIds(value[key]); });
+  }
+
+  // Convert before any player can add new entries under a changed order.
+  if (registerRead.doc) {
+    try {
+      var keptItems = keepPropertyItems(registerRead.doc);
+      if (Object.keys(keptItems).some(function (key) { return keptItems[key] !== registerRead.doc[key]; })) {
+        var migrated = Object.assign({}, registerRead.doc, keptItems);
+        mp.writeFileWhole(registerPath(), JSON.stringify(migrated, null, 1));
+        registerRead.doc = migrated;
+      }
+    } catch (e) { plog('could not upgrade property inventory:', e); }
+  }
+
+  function propertyBase(base) {
+    return (Number.isInteger(base) && base > 0) || base === 'made' ||
+      (typeof base === 'string' && /^[0-9a-f]{1,6}:[^:]+$/i.test(base));
+  }
+  function boxGold(base) {
+    return base === GOLD_ID || (typeof base === 'string' && idOf(base) === GOLD_ID);
+  }
+
+  function recoverPropertyItem(entry) {
+    if (typeof entry.baseId === 'number' && typeof entry.enchantmentId !== 'string' &&
+        typeof entry.poisonId !== 'string') { return entry; }
+    try {
+      var decoded = packIds(mp, [entry], 'in', 'property register')[0];
+      if (!decoded || !Number.isInteger(decoded.baseId) || decoded.baseId <= 0) { return null; }
+      var complete = PACK_ID_KEYS.every(function (key) {
+        return entry[key] === undefined || decoded[key] !== undefined;
+      });
+      return complete ? decoded : null;
+    } catch (e) { /* A missing plugin means this entry stays in the register. */ }
+    return null;
+  }
+
   /*
     The register off disk, rebuilt field by field rather than trusted whole.
 
@@ -309,10 +375,10 @@
 
   function save(durable) {
     try {
-      var text = JSON.stringify({ claims: claims, arrears: arrears,
-        funds: funds, notices: notices, boards: boards, steps: steps,
+      var doc = { claims: claims, arrears: arrears, funds: funds, notices: notices, boards: boards, steps: steps,
         masters: masterCut, molds: moldCut, deedCut: deedCut, dropbox: dropbox, word: wordBook, debits: debits,
-        owing: owing }, null, 1);
+        owing: owing, storage: storage };
+      var text = JSON.stringify(Object.assign(doc, keepPropertyItems(doc)), null, 1);
       if (durable === true) {
         if (registerRead.bad) { throw new Error('the property register could not be read at startup'); }
         var file = registerPath();
@@ -338,6 +404,8 @@
   var debits = loadDebits();
   // And what is owed into a pack (#4258), for the same reason.
   var owing = loadOwing();
+  // And the storage people claimed (#7471), for the same reason.
+  var storage = loadStorage();
 
   function loadDeedCut() {
     var saved = registerRead.doc && registerRead.doc.deedCut;
@@ -1172,6 +1240,25 @@
     return Object.prototype.hasOwnProperty.call(BUILDING_HOLD, building) ? BUILDING_HOLD[building] : null;
   }
 
+  // The exterior crossings between Tamriel and the five walled city worlds.
+  // The load order groups both leaves under one property. Routes through an
+  // interior, such as a house or the sewers, keep their own property rules.
+  var CITY_ENTRANCES = {
+    'gate:whiterun-main': true, 'gate:riften-main': true,
+    '101d9d:Skyrim.esm': true, '3be8b:Skyrim.esm': true, // Solitude gates
+    '1c389:Skyrim.esm': true, // Markarth gate
+    '422ac:Skyrim.esm': true, '78eda:Skyrim.esm': true, // Riften side entrances
+    '55fca:Skyrim.esm': true // Windhelm gate
+  };
+
+  function isCityEntrance(building) {
+    return Object.prototype.hasOwnProperty.call(CITY_ENTRANCES, building);
+  }
+
+  function canClaimCityEntrance(profileId, building) {
+    return holdsOffice(profileId, 'steward', holdOfBuilding(building));
+  }
+
   /*
     A steward ends a claim and sets rent only in their own hold (#2551): the
     Steward of the building's hold, or its Jarl, who keeps the hold too. Null
@@ -1505,7 +1592,7 @@
     (#1637). The key is X unless it was rebound (LockKey), and it does what
     the line under the crosshair says and nothing else:
 
-      x     'claim' when nobody holds the building; 'lock' or 'unlock' when
+      x     'claim' when the building is unheld and their own claim is unused; 'lock' or 'unlock' when
             they hold it or carry its deed, which is who setLock lets turn
             it; '' for anybody else, which draws no line
       n     the building's name, for the line
@@ -1547,7 +1634,9 @@
     } else if (building) {
       var held = holderOf(building);
       if (!held) {
-        line.x = 'claim';
+        var mayClaim = isCityEntrance(building)
+          ? canClaimCityEntrance(profileId, building) : !ownClaimOf(profileId);
+        if (mayClaim) line.x = 'claim';
       } else if ((profileId && held.by === profileId) || holdsDeed(actorId, building) ||
                  holdsMasterKey(actorId, building)) {
         line.x = held.locked ? 'unlock' : 'lock';
@@ -1671,8 +1760,13 @@
                            '. Take it up with them, or with the court.');
       return true;
     }
-    // One property of their own (#6894): a steward grants any more.
-    var own = ownClaimOf(profileId);
+    var cityEntrance = isCityEntrance(building);
+    if (cityEntrance && !canClaimCityEntrance(profileId, building)) {
+      toProfile(profileId, 'Only the steward of this hold can claim a city entrance.');
+      return true;
+    }
+    // A city's entrances are claimed through the office, separately from a home.
+    var own = cityEntrance ? null : ownClaimOf(profileId);
     if (own) {
       toProfile(profileId, 'You hold ' + nameOf(own) + ' already, and a character claims one property of their ' +
                            'own. The Steward of ' + (HOLD_TOWN[holdOfBuilding(building)] || 'the hold') +
@@ -1750,7 +1844,7 @@
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var c = claims[b];
-      if (c.by !== profileId || c.granted || !holderOf(b)) { continue; }
+      if (c.by !== profileId || c.granted || isCityEntrance(b) || !holderOf(b)) { continue; }
       return b;
     }
     return null;
@@ -1781,6 +1875,10 @@
     var them = (pid > 0 && Math.floor(pid) === pid && pid !== profileId) ? onlineActorOf(pid) : 0;
     if (!them) {
       toProfile(profileId, 'Pick somebody in the world on the Office page of K.');
+      return true;
+    }
+    if (isCityEntrance(building)) {
+      toProfile(profileId, 'The steward must claim a city entrance before its deed can be handed over.');
       return true;
     }
     var whoName = personName(them);
@@ -1923,6 +2021,48 @@
   */
   var LOCK_EVERY_MS = 4000;
 
+  /*
+    ONE LOCK FOR BOTH HALVES OF A LOAD DOOR (#7029).
+
+    Skyrim keeps a single lock for the two halves of a door that teleports:
+    locking either half locks the pair, unlocking either half unlocks it, and
+    the game's lockChanged event names the half that carries the lock,
+    whichever half was called. Measured 30 Nov from a tester's main session
+    of 27 Nov (launcher 1.3.136, the #7142 line): on every heartbeat twelve
+    property doors came back "opened" twice, all closed (open state 3), every
+    one a way in that property shuts, and two of the twelve ids were the
+    inside halves of their pairs, which are on no shut list at all and can
+    only have been reported by their outside halves' lock.
+
+    So the heartbeat used to undo itself. The shut list locked the way in,
+    the open list then found the way out reading locked (it is the same
+    lock) and unlocked it, which unlocked the way in too. Every four seconds,
+    for every locked building in the world, whether anybody was near it or
+    not: two lock calls and two lockChanged events a door, the front plugin
+    answering each with a line, a blockActivation and, every ten seconds, a
+    pick report the server rightly refused. And the door was never locked:
+    the lockpicking game a locked house is meant to give never appeared,
+    and only the server's refusal kept anybody out.
+
+    THE PAIR FOLLOWS THE SIDE THIS PERSON IS ON. A lock keeps people out and
+    never shuts them in, and with one lock to the pair that can only mean:
+    locked while they are outside, open while they are inside. The server
+    sends each building shut to this person as a side group: its doors in
+    (shut), its ways out (out) and the building itself (in, the interior cell
+    the doors in open into, or a town gate's name, which is no cell). This
+    person is inside it while they stand in that cell, or on the side a way
+    out of it stands on: in its cell for a door indoors, in its worldspace
+    and out of doors for a town gate's inner leaf. Then:
+      - a door in is locked only while they are outside, and while they are
+        inside it is off the published shut list and unlocked if it is ours
+        (the claim's), so they can always walk out;
+      - a way out is unlocked only from the side it leads out of, so from
+        outside nothing is asked of a way out at all, and the lock its pair
+        carries holds.
+    And because which side they are on is part of what the script decides,
+    a change of cell runs it at once, like a changed list: walking out locks
+    the door behind them on that frame, not up to four seconds later.
+  */
   function lockScript() {
     return [
       '(function(){',
@@ -1930,26 +2070,74 @@
       '    var v = ctx.value;',
       '    if (!v || !v.shut) { return; }',
       '    var st = ctx.state;',
+      '    var sp = ctx.sp;',
+      // Where this person stands, read only while a building is shut to
+      // them (the side groups), because it decides which of its doors lock.
+      '    var sided = Array.isArray(v.sides) && v.sides.length > 0;',
+      '    var here = 0, indoors = false, world = 0;',
+      '    if (sided) {',
+      '      try {',
+      '        var me = sp.Game.getPlayer();',
+      '        var pc = me ? me.getParentCell() : null;',
+      '        if (pc) { here = pc.getFormID(); indoors = !!pc.isInterior(); }',
+      '        var ws = me ? me.getWorldSpace() : null;',
+      '        world = ws ? ws.getFormID() : 0;',
+      // Not knowing where they are is outside: every door in stays locked.
+      '      } catch (e0) { here = 0; indoors = false; world = 0; }',
+      '    }',
+      '    var place = here + "/" + world;',
       '    if (st) {',
       '      var now = Date.now();',
-      // The list changed: do it now. Otherwise only on the heartbeat.
-      '      if (st.thornswoodLockStamp === v.at &&',
+      // The list changed or they changed side: do it now. Otherwise only on
+      // the heartbeat.
+      '      if (st.thornswoodLockStamp === v.at && st.thornswoodLockPlace === place &&',
       '          (now - (st.thornswoodLockAt || 0)) < ' + LOCK_EVERY_MS + ') { return; }',
       '      st.thornswoodLockStamp = v.at;',
+      '      st.thornswoodLockPlace = place;',
       '      st.thornswoodLockAt = now;',
       '    }',
       // No state at all is the old behaviour, every frame, which is correct
       // and expensive. Failing that way round is the right one: a door that
       // is not locked is a house anybody can walk into.
-      '    var sp = ctx.sp;',
       // The lists come by plugin (#6245), as this game's form ids once per
       // stamp, so the heartbeat works no harder than it did on raw ids.
       '    var idOfDesc = ' + clientIdOfDesc() + ';',
       '    var asIds = function (list) { return Array.isArray(list) ? list.map(function (d) { return idOfDesc(sp, d); }).filter(Boolean) : []; };',
       '    var lists = (st && st.thornswoodLockLists && st.thornswoodLockLists.at === v.at) ? st.thornswoodLockLists : null;',
       '    if (!lists) {',
-      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own) };',
+      '      lists = { at: v.at, shut: asIds(v.shut), open: asIds(v.open), claimShut: asIds(v.claimShut), own: asIds(v.own),',
+      '        sides: (sided ? v.sides : []).map(function (g) { return { shut: asIds(g && g.shut), out: asIds(g && g.out), cell: idOfDesc(sp, g && g.in) }; }),',
+      '        sideOf: {} };',
       '      if (st) { st.thornswoodLockLists = lists; }',
+      '    }',
+      // The side a way out stands on: its cell indoors, its worldspace out
+      // of doors. A door does not move, so it is read once a stamp, and not
+      // kept until its reference resolves.
+      '    var sideOf = function (w) {',
+      '      if (lists.sideOf[w]) { return lists.sideOf[w]; }',
+      '      try {',
+      '        var r0 = sp.ObjectReference.from(sp.Game.getFormEx(w));',
+      '        var c0 = r0 ? r0.getParentCell() : null;',
+      '        if (!c0) { return null; }',
+      '        var w0 = r0.getWorldSpace();',
+      '        lists.sideOf[w] = { cell: c0.getFormID(), indoors: !!c0.isInterior(), world: w0 ? w0.getFormID() : 0 };',
+      '        return lists.sideOf[w];',
+      '      } catch (e4) { return null; }',
+      '    };',
+      '    var onSide = function (w) {',
+      '      var s = sideOf(w);',
+      '      if (!s) { return false; }',
+      '      return s.indoors ? (indoors && here === s.cell) : (!indoors && !!world && world === s.world);',
+      '    };',
+      // The doors in of each building they are inside of, and the ways out
+      // they are not standing on the side of.
+      '    var inside = new Set(), away = new Set();',
+      '    for (var g = 0; g < lists.sides.length; g++) {',
+      '      var grp = lists.sides[g], inIt = !!grp.cell && indoors && here === grp.cell;',
+      '      for (var k = 0; k < grp.out.length; k++) {',
+      '        if (onSide(grp.out[k])) { inIt = true; } else { away.add(grp.out[k]); }',
+      '      }',
+      '      if (inIt) { for (var q = 0; q < grp.shut.length; q++) { inside.add(grp.shut[q]); } }',
       '    }',
       // Only undo locks this script put on an unlocked ordinary claim door.
       // The jail list and a lock already present in the game are not ours.
@@ -1959,18 +2147,30 @@
       // anything on the client that asks whether a door is property's to hold.
       '    var shutMap = {};',
       '    for (var i = 0; i < lists.shut.length; i++) {',
+      // A door in of a building they are inside of is a way out for now
+      // (#7029): not shut to them, and the claim's lock comes off it so the
+      // pair it shares a lock with lets them out. Off the published list
+      // first, so the unlock is not read as a pick.
+      '      if (inside.has(lists.shut[i])) {',
+      '        try {',
+      '          var ri = claimShut && claimShut.has(lists.shut[i]) ? sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i])) : null;',
+      '          if (ri && ri.isLocked() === true) {',
+      '            try { var pubi = globalThis.__thornswoodPropertyShut; if (pubi) { delete pubi[lists.shut[i]]; } } catch (e5) { /* no list yet: nothing to read as a pick */ }',
+      '            ri.lock(false, false);',
+      '          }',
+      '        } catch (e) { /* not resolved yet: the next beat comes back to it */ }',
+      '        continue;',
+      '      }',
       '      shutMap[lists.shut[i]] = true;',
       '      try {',
       '        var r = sp.ObjectReference.from(sp.Game.getFormEx(lists.shut[i]));',
       // A door in a cell nobody has loaded does not resolve, and there is
-      // nothing to lock until it does. The tick below comes back to it.
+      // nothing to lock until it does. The heartbeat comes back to it.
       // ONLY A DOOR IN THE WRONG STATE IS TOUCHED (#963). lock() fires the
       // game's lockChanged event even when nothing changes, and the front
-      // plugin answers every one with a log line and a blockActivation: the
-      // dev log of 28 September has the same open door "opened" twice every
-      // four seconds, 16 events costing 408 ms in 30 s, worst 229 ms, which
-      // is a stutter on each heartbeat. If isLocked cannot be read the door
-      // is locked anyway, so this fails shut.
+      // plugin answers every one with a log line and a blockActivation. If
+      // isLocked cannot be read the door is locked anyway, so this fails
+      // shut.
       '        if (r) { var was = null; try { was = r.isLocked(); } catch (e2) { }',
       '          if (was !== true) {',
       '            r.lock(true, false);',
@@ -1985,6 +2185,8 @@
       '    if (applied) {',
       '      Object.keys(applied).forEach(function (key) {',
       '        var id = Number(key);',
+      // Still the claim's while they are inside: it locks again behind them.
+      '        if (inside.has(id)) { return; }',
       '        if (shutMap[id]) {',
       '          if (!claimShut.has(id)) { delete applied[id]; }',
       '        } else if (!explicitOpen.has(id)) { open.push(id); }',
@@ -1998,6 +2200,10 @@
       // reads a door on __thornswoodPropertyShut that opens as a pick, so
       // a door this script opens is taken off the list first.
       '        try { var pub = globalThis.__thornswoodPropertyShut; if (pub) { delete pub[door]; } } catch (e3) { }',
+      // A way out is opened only from the side it leads out of (#7029).
+      // From the other side its lock is its pair's, a door in that is
+      // meant to hold.
+      '        if (away.has(door)) { delete shutMap[door]; continue; }',
       '        if (o) { var shut = true; try { shut = o.isLocked(); } catch (e2) {',
       '            if (explicitOpen && !explicitOpen.has(door)) { continue; }',
       '          }',
@@ -2361,20 +2567,39 @@
     through the building. So a way out
     is on the open list for everybody, which is what the holder already had,
     and only the doors that let somebody in are shut.
+
+    For a door that teleports, the game keeps one lock for both its halves
+    (measured 30 Nov, #7029), so its way out cannot stand unlocked beside a
+    locked way in. There "open" means open from the inside: the client opens
+    the pair while this person is inside the building and locks it while
+    they are outside, from the side groups below.
   */
   function shutFor(actorId, profileId) {
-    var shut = [], open = [];
+    var shut = [], open = [], sides = [];
     for (var b in claims) {
       if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
       var doors = doorsOf(b);
       var pass = mayPass(actorId, profileId, b);
+      /*
+        AND WHICH SIDE OF IT IS INSIDE (#7029). The two halves of a load door
+        are one lock in the game, so the way in cannot be locked while its
+        way out stays open. The client locks the pair while this person is
+        outside and opens it while they are inside, and inside is the
+        building's own cell or the side one of its ways out stands on. So
+        each building shut to them goes with its doors in, its ways out and
+        itself (lockScript, ONE LOCK FOR BOTH HALVES).
+      */
+      var side = pass ? null : { shut: [], out: [], in: String(b) };
       for (var i = 0; i < doors.length; i++) {
         // A cell door stands in the jail building and is a way out of it, so
         // a claim on the jail would open it for everybody. It is the cell
         // lock's, below (#502). Each door by its plugin (#6245).
         if (!idOf(doors[i]) || jailHoldOf(doors[i])) { continue; }
-        (pass || wayOut(doors[i]) ? open : shut).push(String(doors[i]));
+        var out = !pass && wayOut(doors[i]);
+        (pass || out ? open : shut).push(String(doors[i]));
+        if (side) { side[out ? 'out' : 'shut'].push(String(doors[i])); }
       }
+      if (side && side.shut.length) { sides.push(side); }
     }
     var claimShut = shut.slice();
     cellLists(profileId, shut, open);
@@ -2391,7 +2616,7 @@
         if (idOf(h)) { own.push(String(h)); }
       }
     }
-    return { shut: shut, open: open, own: own, claimShut: claimShut };
+    return { shut: shut, open: open, own: own, claimShut: claimShut, sides: sides };
   }
 
   /*
@@ -3312,6 +3537,9 @@
         at = mp.get(id, 'pos');
       } catch (e) { continue; }
       if (its !== cell || !at || !kindIsContainer(base)) { continue; }
+      // Storage somebody else claimed in this building is theirs, not the bench's (#7471).
+      var claimedBy = storageHolder(containerDesc(id));
+      if (claimedBy && claimedBy.by !== pid) { continue; }
       var dx = at[0] - pos[0], dy = at[1] - pos[1], dz = at[2] - pos[2];
       found.push({ id: id, d: dx * dx + dy * dy + dz * dz });
     }
@@ -3752,6 +3980,11 @@
 
   function itemName(entry) {
     if (entry && typeof entry.name === 'string' && entry.name) { return entry.name; }
+    if (entry && typeof entry.baseId === 'string') {
+      if (boxGold(entry.baseId)) { return 'Gold'; }
+      var id = entry.baseId === 'made' ? 0 : idOf(entry.baseId);
+      return (id && baseItemName(id)) || 'something (' + entry.baseId + ')';
+    }
     var base = Number(entry && entry.baseId) || 0;
     var name = baseItemName(base);
     if (name) { return name; }
@@ -3792,7 +4025,7 @@
     var allGold = 0;
     for (var i = 0; i < d.items.length; i++) {
       var it = d.items[i];
-      var gold = Number(it.baseId) === GOLD_ID ? (Number(it.count) || 0) : 0;
+      var gold = boxGold(it.baseId) ? (Number(it.count) || 0) : 0;
       allGold += gold;
       var mine = Number(it.by) === Number(profileId) && Number(it.by) > 0;
       if (mine) { mineGold += gold; }
@@ -3953,7 +4186,7 @@
       return 'Your pack was not saved with ' + what + ' out of it, so it is still in your pack and not in the box.';
     }
     var d = dropboxOf(hold);
-    var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: Number(kept.baseId),
+    var item = { n: d.next++, by: profileId, name: who, kind: 'left', baseId: kept.baseId,
                  count: n, what: what, entry: kept, forName: to, at: Date.now() };
     d.items.push(item);
     boxLog(hold, { act: 'in', n: item.n, who: profileId, whoName: who, by: profileId, byName: who,
@@ -4018,7 +4251,7 @@
     if (!(n > 0) || n > have) { return 'There are not that many.'; }
     // Owed to them in the register, with the row down by the same, in one
     // write; the pack takes it from there once its own save says so (#4258).
-    var give = Number(it.baseId) === GOLD_ID ? { baseId: GOLD_ID }
+    var give = boxGold(it.baseId) ? { baseId: GOLD_ID }
                                              : JSON.parse(JSON.stringify(it.entry || { baseId: it.baseId }));
     give.count = n;
     if (!owe(profileId, give, '')) { return 'The server cannot tell who you are right now. Nothing was taken.'; }
@@ -4735,6 +4968,14 @@
     The numbers live in NEEDS.recover in the needs block, and this hands it
     the kind. docs/systems/exhaustion.md has the same table.
 
+    A BEDROLL RESTS LESS THAN A BED (#8129, Patrick, 6 Dec 2026: "bedrolls
+    shouldnt rest as much as a normal bed though aswell"). Whose it is picks
+    the row the same way, and a bedroll takes that row's bedroll twin
+    (ROLL_KIND), each under its bed in NEEDS.recover: on the road 22, by a
+    fire 38, in an inn or temple nobody holds 35 and 40 by a fire, one you
+    are allowed 45, your own 70. Which it is, is the bed's own record
+    (bedKind), never the client's word.
+
     WHO IS ALLOWED. The holder sleeps in their own bed. A guest is somebody
     the holder looked at inside the building and let sleep there with the
     look prompt's key (sleepHere, below), for one night. Anybody carrying the
@@ -4742,8 +4983,9 @@
     open its locked door (mayPass). A bed in a building somebody else holds,
     who has let you do none of those, is refused. A bed in a building nobody
     holds, or out of doors, is nobody's to lend, and that is the 25, or the
-    45 by a fire. A bedroll is a bed here: whose it is decides the rate, not
-    what it is made of.
+    45 by a fire. A bedroll laid on the road (the furniture block, #8129) is
+    its owner's to pick up and nobody's to lend, the same as any other
+    bedroll out of doors.
 
     A GUEST IS ONE NIGHT, NIGHT_MS from when the holder pressed the key, in
     every bed of that building. One night rather than until taken back,
@@ -4833,10 +5075,14 @@
   /* The emote wheel's Sit, by its event (thornswood-emotes.js), lowercased
      the way the engine's is compared. See the block. */
   var GROUND_SIT = 'idlesitcrossleggedenter';
-  /* Every kind of rest this hands the needs block, and 'bedroll', the kind
-     #1392 handed out, so somebody still resting at it is got up the same way. */
+  /* Every kind of rest this hands the needs block. */
   var REST_KINDS = { sit: true, rough: true, campfire: true, camp: true, inn: true, bed: true,
-                     common: true, commonfire: true, bedroll: true };
+                     common: true, commonfire: true,
+                     rollrough: true, rollcamp: true, rollcommon: true, rollcommonfire: true,
+                     rollinn: true, rollbed: true };
+  /* A bed's kind of rest to the same place's bedroll (#8129). See the block. */
+  var ROLL_KIND = { rough: 'rollrough', camp: 'rollcamp', common: 'rollcommon', commonfire: 'rollcommonfire',
+                    inn: 'rollinn', bed: 'rollbed' };
 
   /*
     AN INN OR A TEMPLE NOBODY HOLDS (#2246).
@@ -5109,8 +5355,15 @@
   /*
     What this bed is to this person: a kind of rest, or a refusal. Asked
     when they lie down and again on every tick. See the table in the block.
+    roll is whether it is a bedroll, by its base's record (bedKind).
   */
-  function bedVerdict(actorId, profileId, ref) {
+  function bedVerdict(actorId, profileId, ref, roll) {
+    var out = bedVerdictOfBed(actorId, profileId, ref);
+    if (roll && out.kind) { out.kind = ROLL_KIND[out.kind] || out.kind; }
+    return out;
+  }
+
+  function bedVerdictOfBed(actorId, profileId, ref) {
     var building = bedBuilding(ref);
     var held = building ? holderOf(building) : null;
     var out = { building: building, held: held, kind: '', line: '', guest: null, place: '' };
@@ -5191,7 +5444,7 @@
     if (e.seat) {
       e.kind = fireNear(actorId) ? 'campfire' : 'sit';
     } else {
-      v = bedVerdict(actorId, profileId, p.ref);
+      v = bedVerdict(actorId, profileId, p.ref, !!p.roll);
       if (v.line) { return v.line; }
       e.kind = v.kind;
       e.guestAt = v.guest ? v.guest.at : 0;
@@ -5208,7 +5461,7 @@
     if (e.seat) { return ''; }
     // Your own bed in a place in disrepair rests you as a guest's would (#4564).
     if (v && v.disrepair && v.held && v.held.by === profileId) {
-      return (line ? line + ' ' : '') + nameOf(v.building) + ' has fallen into disrepair, so its beds rest you at 50 ' +
+      return (line ? line + ' ' : '') + nameOf(v.building) + ' has fallen into disrepair, so its beds rest you as a guest\'s would ' +
              'until its upkeep is met.';
     }
     return line || 'You are resting.';
@@ -5246,7 +5499,7 @@
     if (e.seat) {
       kind = fireNear(actorId) ? 'campfire' : 'sit';
     } else {
-      v = bedVerdict(actorId, profileOf(actorId), e.ref);
+      v = bedVerdict(actorId, profileOf(actorId), e.ref, !!e.roll);
       kind = v.kind;
     }
     if (kind) {
@@ -5462,7 +5715,7 @@
 
   if (g.__thornswoodBedTimer) { try { clearInterval(g.__thornswoodBedTimer); } catch (e) { } }
   g.__thornswoodBedTimer = setInterval(
-    (typeof guard === 'function') ? guard('bedTick', bedTick) : bedTick, BED_EVERY_MS);
+    guard('bedTick', bedTick), BED_EVERY_MS);
 
   g.__thornswoodBeds = {
     touched: bedTouched, rest: bedRest, off: bedOff, tick: bedTick,
@@ -5988,6 +6241,8 @@
       dests: dests,
       arrivals: arrivals,
       pack: pack,
+      // Who a letter or a parcel may be for (#4834): the profile id the pick sends, and the name it shows.
+      letterTo: here ? letterAddressees(actorId) : [],
       parcelPayMin: PARCEL_PAY_MIN
     };
   }
@@ -6341,6 +6596,22 @@
   // table files. game\data\woodworking-benches.json says what was measured at each spot.
   var WOODWORKING_BENCH_BASE = table('WOODWORKING_BENCH_BASE');
   var WOODWORKING_BENCHES = table('WOODWORKING_BENCHES');
+  /*
+    THE STATIONS THE SERVER STANDS (#6893). game\data\station-sites.json
+    measures where each station stands (scripts\dev\Build-StationSites.py),
+    and Thornswood-Content.esp places them, except in a cell of a plugin that
+    is not one of its masters, where it cannot: North Keep's inn has no
+    cooking station, and North Keep.esp's room is such a cell. Those rows say
+    standBy server, and the server stands them here, the way it stands the
+    benches: once, at start, with no timer, next to the room's own furniture
+    the row names (beside), which the server loads, since MoveTo takes a
+    reference into a cell only next to one already there. Skyrim's own
+    cooking pot is the base, the pot every inn's cook uses, so the bench
+    table (BENCH_BY_BASE) already knows it as a cookpot. The ids are kept
+    beside the benches' in benches.json. Build-WoodworkingBenches.py writes
+    the table and holds each row's furniture to the load order.
+  */
+  var STATIONS_THE_SERVER_STANDS = table('STATIONS_THE_SERVER_STANDS');
 
   function benchBookPath() {
     var path = require('path');
@@ -6351,10 +6622,13 @@
     var out = {};
     var raw = benchRead.doc;
     if (!raw || typeof raw !== 'object') { return out; }
-    for (var site in WOODWORKING_BENCHES) {
-      if (!Object.prototype.hasOwnProperty.call(WOODWORKING_BENCHES, site)) { continue; }
-      var id = Number(raw[site]) >>> 0;
-      if (id) { out[site] = id; }
+    var tables = [WOODWORKING_BENCHES, STATIONS_THE_SERVER_STANDS];
+    for (var t = 0; t < tables.length; t++) {
+      for (var site in tables[t]) {
+        if (!Object.prototype.hasOwnProperty.call(tables[t], site)) { continue; }
+        var id = Number(raw[site]) >>> 0;
+        if (id) { out[site] = id; }
+      }
     }
     return out;
   }
@@ -6404,11 +6678,49 @@
     return true;
   }
 
-  /* Every woodworking bench stood where it should be, once, when the server starts. */
+  /* Stand this station where STATIONS_THE_SERVER_STANDS says. Answers whether it stands. */
+  function standStation(site) {
+    var s = STATIONS_THE_SERVER_STANDS[site];
+    if (!s) { return false; }
+    var nextTo = 0;
+    try { nextTo = mp.getIdFromDesc(s.beside) >>> 0; } catch (e) { nextTo = 0; }
+    var at = '';
+    try { at = nextTo ? String(mp.get(nextTo, 'worldOrCellDesc') || '') : ''; } catch (e2) { at = ''; }
+    if (!nextTo || at !== s.cell) {
+      plog('stations: nothing to stand', site + '\'s', s.kind, 'next to:', 'the furniture', s.beside,
+           'is not in', s.cell, '(the server has it in', (at || 'no cell') + ')');
+      return false;
+    }
+    var id = benchRefs[site] || 0;
+    if (refAt(id, s.base, s.cell, s.pos, s.angle)) { return true; }
+    try {
+      if (!refStands(id, s.base, '')) {
+        var base = placedBase(s.base);
+        if (!base) { plog('stations: the', s.kind, 'record', s.base, 'is not in the load order'); return false; }
+        id = mp.place(base);
+      }
+      refCall('SetAngle', id, [0, 0, s.angle]);
+      moveOnto(id, nextTo, s.pos);
+    } catch (e3) {
+      plog('stations: could not stand', site + '\'s', s.kind + ':', e3);
+      return false;
+    }
+    benchRefs[site] = id;
+    saveBenchRefs();
+    plog('stations: stood', site + '\'s', s.kind, Number(id).toString(16), 'in', s.cell, 'at',
+         s.pos.join(','), 'turned', s.angle, 'beside', s.beside);
+    return true;
+  }
+
+  /* Every woodworking bench, and every station the server stands, where it should be, once, at start. */
   function standBenches() {
     for (var site in WOODWORKING_BENCHES) {
       if (!Object.prototype.hasOwnProperty.call(WOODWORKING_BENCHES, site)) { continue; }
       standBench(site);
+    }
+    for (var station in STATIONS_THE_SERVER_STANDS) {
+      if (!Object.prototype.hasOwnProperty.call(STATIONS_THE_SERVER_STANDS, station)) { continue; }
+      standStation(station);
     }
   }
 
@@ -6743,7 +7055,7 @@
   function owe(profileId, entry, line) {
     var pid = Math.floor(Number(profileId)) || 0;
     var count = Math.floor(Number(entry && entry.count)) || 0;
-    if (!(pid > 0) || !(count > 0) || !(Number(entry.baseId) > 0)) { return false; }
+    if (!(pid > 0) || !(count > 0) || !propertyBase(entry.baseId)) { return false; }
     var row = JSON.parse(JSON.stringify(entry));
     row.count = count;
     var key = String(pid);
@@ -6765,7 +7077,7 @@
         var r = raw[k][i];
         if (!r || typeof r.id !== 'string' || !r.id || !Array.isArray(r.entries)) { continue; }
         var entries = r.entries.filter(function (e) {
-          return e && typeof e === 'object' && Number.isInteger(e.baseId) && e.baseId > 0 &&
+          return e && typeof e === 'object' && propertyBase(e.baseId) &&
                  Number.isInteger(e.count) && e.count > 0;
         });
         if (entries.length) { list.push({ id: r.id, entries: entries, line: String(r.line || '') }); }
@@ -6817,7 +7129,12 @@
       if (!Array.isArray(list) || !list.length) { continue; }
       var to = onlineActorOf(Number(keys[k]));
       if (!to) { continue; }
-      var rows = JSON.parse(JSON.stringify(list));
+      var rows = [];
+      list.forEach(function (row) {
+        var entries = row.entries.map(recoverPropertyItem);
+        if (entries.every(Boolean)) { rows.push({ id: row.id, entries: entries, line: row.line }); }
+      });
+      if (!rows.length) { continue; }
       var r = packs.begin(to, giveCut(rows), 'owed', {
         pid: Number(keys[k]),
         ids: rows.map(function (x) { return x.id; }),
@@ -6864,14 +7181,49 @@
   }
 
   /*
-    The letter's name against a character's. The whole name, or its first
-    words, so 'Lydia' reaches Lydia Stormblade and 'Ly' reaches nobody.
+    A LETTER IS FOR ONE CHARACTER (#4834). Patrick, 30 Nov: a sealed letter
+    goes to one chosen character, delivery to anybody else is refused, and
+    the courier is paid only for the right delivery. A name could not do
+    that: two characters can carry the same name, and a letter for Lydia
+    went to any Lydia, who read the sealed words while the courier was paid.
+    So the sender picks the character the way a Jarl picks an office
+    holder, by its profile id, and the letter keeps that id (toPid) beside
+    the name it had then (to), which is what the wall says.
+
+    The pick is from the sender's friends (#7476): the characters whose
+    names they know. A list of everybody in the world would tell a
+    stranger's name, and a name nobody knows is not one to write on a
+    letter. A friend who is not in the world can be written to; the courier
+    finds them when they are.
   */
-  function nameIs(to, name) {
-    var a = String(to || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    var b = String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    if (!a || !b) { return false; }
-    return b === a || b.indexOf(a + ' ') === 0;
+  function letterAddressee(actorId, pid) {
+    var soc = g.__thornswoodSocial;
+    if (!soc || !soc.read || !Number.isSafeInteger(pid) || pid < 1) { return null; }
+    var s = null;
+    try { s = soc.read(actorId); } catch (e) { s = null; }
+    var row = s && s.friends && Object.prototype.hasOwnProperty.call(s.friends, String(pid)) ? s.friends[String(pid)] : null;
+    if (!row) { return null; }
+    // Their name now when they are in the world (#1695): a friend on a new character keeps the profile.
+    var a = soc.actorForProfile ? soc.actorForProfile(pid) : 0;
+    var name = a ? soc.nameOfPerson(a) : String(row.name || '');
+    name = name.trim().slice(0, 60);
+    return name ? { pid: pid, name: name } : null;
+  }
+
+  /* Who a letter on this board may be for, for the panel's pick: the sender's friends, by name. */
+  function letterAddressees(actorId) {
+    var soc = g.__thornswoodSocial;
+    var s = null;
+    try { s = soc && soc.read ? soc.read(actorId) : null; } catch (e) { s = null; }
+    var out = [];
+    if (!s || !s.friends) { return out; }
+    for (var k in s.friends) {
+      if (!Object.prototype.hasOwnProperty.call(s.friends, k)) { continue; }
+      var who = letterAddressee(actorId, Number(k));
+      if (who) { out.push(who); }
+    }
+    out.sort(function (x, y) { return x.name < y.name ? -1 : x.name > y.name ? 1 : x.pid - y.pid; });
+    return out;
   }
 
   /*
@@ -7628,49 +7980,32 @@
   /*
     ------------------------------------------------------------- a letter
 
-        /letter Lydia Meet me at the Drunken Huntsman at dusk.
-        /letter "Lydia Stormblade" Meet me at the Drunken Huntsman at dusk.
-
-    NOBODY TYPES THESE (#1595). Patrick, 4 Oct: nothing people do is a chat
-    command. The current board panel sends /letter-post-v1 with separate encoded
-    strings. These older forms remain compatible; no public help names them.
+    NOBODY TYPES THIS (#1595). Patrick, 4 Oct: nothing people do is a chat
+    command. Write a letter on the board panel sends the private submission
+    (submitBoard) with the profile id of the character it is for, picked
+    from the sender's friends (letterAddressee, #4834), and the words.
 
     #1374, as docs/systems/noticeboards.md has it. A letter is a job with a
     named person at the other end, written standing at the board. The words
     are up to 300 characters, the same cap as /ooc; a longer one is refused
     before any gold is taken rather than cut, because the sender paid for the
-    whole letter. The name is one word, or several in double quotes.
+    whole letter.
 
     THE WORDS ARE SEALED. Only deliver hands them to anybody. The wall, the
     panels, Your jobs and the taking line say who it is for and from whom, and
     the log does not record them either.
   */
-  // Two encoded strings keep quotes and spaces out of the legacy word parser.
-  // This verb is intentionally unknown to a server that still strips names.
-  function postLetterV1(parts, actorId, profileId, toProfile) {
-    var to, words;
-    if (!Array.isArray(parts) || parts.length !== 3 || typeof parts[1] !== 'string' ||
-        typeof parts[2] !== 'string' || parts[1].length > 540 || parts[2].length > 2700) {
-      toProfile(profileId, 'That letter request is invalid. Nothing was posted or taken.'); return true;
-    }
-    try { to = decodeURIComponent(parts[1]); words = decodeURIComponent(parts[2]); }
-    catch (eLetter) {
-      toProfile(profileId, 'That letter request has invalid text. Nothing was posted or taken.'); return true;
-    }
-    // Same unsafe characters as character names; quotes and valid spaces stay.
-    // Do not run a rename normalizer or change the existing name-match policy.
-    if (!validLetterText(to, words)) {
-      toProfile(profileId, 'That letter request is invalid or too long. Nothing was posted or taken.'); return true;
-    }
-    return postLetter(parts, actorId, profileId, toProfile, {to:to,words:words});
+  // The character a letter or a parcel is for: a profile id, as the panel's pick sends it (#4834).
+  function letterToPid(to) {
+    if (typeof to !== 'string' || !/^[1-9][0-9]{0,15}$/.test(to)) { return 0; }
+    var pid = Number(to);
+    return Number.isSafeInteger(pid) ? pid : 0;
   }
 
-  function validLetterText(to, words) {
-    if (typeof to !== 'string' || typeof words !== 'string' || !to.trim() || to.length > 60 ||
-        /[\p{C}\p{Zl}\p{Zp}<>]/u.test(to) || !words.trim() || words.length > LETTER_CHARS) return false;
-    // JSON can carry an escaped lone surrogate that the older URI decoder
-    // rejected. Keep both private entry points on that same text boundary.
-    try { encodeURIComponent(to); encodeURIComponent(words); return true; }
+  function validLetterWords(words) {
+    if (typeof words !== 'string' || !words.trim() || words.length > LETTER_CHARS) return false;
+    // JSON can carry an escaped lone surrogate. Keep the words on that text boundary.
+    try { encodeURIComponent(words); return true; }
     catch (e) { return false; }
   }
 
@@ -7702,7 +8037,7 @@
         typeof payload[1] !== 'string' || !/^[0-9a-f]{32}$/.test(payload[1]) ||
         typeof payload[2] !== 'string' || LEDGER_HOLDS.indexOf(payload[2]) < 0 ||
         payload.slice(4).some(function (field) { return typeof field !== 'string'; }) ||
-        ((kind === 'letter' || kind === 'parcel') && !validLetterText(payload[4], payload[5]))) {
+        ((kind === 'letter' || kind === 'parcel') && (!letterToPid(payload[4]) || !validLetterWords(payload[5])))) {
       toProfile(profileId, 'That board submission is invalid. Nothing was posted or taken.'); return true;
     }
     if (!boardOwnerMatches(actorId, profileId, payload[3])) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
@@ -7716,44 +8051,34 @@
     }
     var meta = { version: 1, id: payload[1], kind: kind, actorDesc: desc };
     var expectedOwner = payload[3].slice();
-    if (kind === 'letter') return postLetter([], actorId, profileId, toProfile,
-      { to: payload[4], words: payload[5], hold: payload[2], submission: meta, expectedOwner: expectedOwner });
+    if (kind === 'letter') return postLetter(actorId, profileId, toProfile,
+      { to: letterToPid(payload[4]), words: payload[5], hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     if (kind === 'parcel') return postParcel(actorId, profileId, toProfile,
-      { to: payload[4], words: payload[5], pay: payload[6], slot: payload[7], baseId: payload[8], count: payload[9],
+      { to: letterToPid(payload[4]), words: payload[5], pay: payload[6], slot: payload[7], baseId: payload[8], count: payload[9],
         hold: payload[2], submission: meta, expectedOwner: expectedOwner });
     // Match the old /haul word boundary, including its whitespace joining.
     var parts = ['/haul', payload[4], payload[5]].concat(payload[6].trim().split(/\s+/));
     return postHaul(parts, actorId, profileId, toProfile, { hold: payload[2], submission: meta, expectedOwner: expectedOwner });
   }
 
-  function postLetter(parts, actorId, profileId, toProfile, written) {
-    var submission = written && written.submission ? written : null;
-    if (submission && !boardOwnerMatches(actorId, profileId, submission.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
+  function postLetter(actorId, profileId, toProfile, written) {
+    if (!boardOwnerMatches(actorId, profileId, written.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
     var hold = boardHere(actorId);
-    if (submission && !boardOwnerMatches(actorId, profileId, submission.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
+    if (!boardOwnerMatches(actorId, profileId, written.expectedOwner)) { toProfile(profileId, BOARD_OWNER_CHANGED); return true; }
     if (!hold) {
       toProfile(profileId, 'Stand at a hold\'s notice board to write a letter there.');
       return true;
     }
-    if (written && written.hold !== undefined && written.hold !== hold) {
+    if (written.hold !== hold) {
       toProfile(profileId, 'You are at a different notice board. Nothing was posted or taken.'); return true;
     }
-    var rest = (parts && parts.length > 1) ? parts.slice(1).join(' ').trim() : '';
-    var to = '', words = '';
-    if (written) { to = written.to; words = written.words; }
-    else if (rest.charAt(0) === '"') {
-      var shut = rest.indexOf('"', 1);
-      if (shut > 1) { to = rest.slice(1, shut).trim(); words = rest.slice(shut + 1).trim(); }
-    } else {
-      var gap = rest.indexOf(' ');
-      to = gap < 0 ? rest : rest.slice(0, gap);
-      words = gap < 0 ? '' : rest.slice(gap + 1).trim();
-    }
-    if (!to) {
-      toProfile(profileId, 'Say who the letter is for.');
+    var addressee = letterAddressee(actorId, written.to);
+    if (!addressee) {
+      toProfile(profileId, 'Pick who the letter is for from your friends. Nothing was posted or taken.');
       return true;
     }
-    if (!words) {
+    var to = addressee.name, words = written.words;
+    if (!words || !words.trim()) {
       toProfile(profileId, 'Say what the letter says.');
       return true;
     }
@@ -7769,11 +8094,11 @@
       if (ap && ap.name) { who = String(ap.name); }
     } catch (e) { }
     var made = { by: profileId, name: who, text: words, at: Date.now(),
-                 job: true, letter: true, to: to, pay: LETTER_PAY, taken: 0 };
-    if (written && written.submission) made.boardSubmission = written.submission;
+                 job: true, letter: true, to: to, toPid: addressee.pid, pay: LETTER_PAY, taken: 0 };
+    if (written.submission) made.boardSubmission = written.submission;
     // On the board only once the pack's take is saved (#4901): landLetter.
-    var postingCut = goldCut(cost, 'A letter costs ' + cost + ' gold and you do not have it.');
-    if (submission) postingCut = boardSubmissionCut(actorId, profileId, submission, postingCut);
+    var postingCut = boardSubmissionCut(actorId, profileId, written,
+                                        goldCut(cost, 'A letter costs ' + cost + ' gold and you do not have it.'));
     var r = packs.begin(actorId, postingCut,
                         'letter', { hold: hold, made: made, cost: cost });
     toProfile(profileId, r.why || r.line ||
@@ -7834,6 +8159,11 @@
     if (written.hold !== hold) {
       toProfile(profileId, 'You are at a different notice board. Nothing was posted or taken.'); return true;
     }
+    var addressee = letterAddressee(actorId, written.to);
+    if (!addressee) {
+      toProfile(profileId, 'Pick who the parcel is for from your friends. Nothing was posted or taken.');
+      return true;
+    }
     var pay = /^\d+$/.test(written.pay) ? Number(written.pay) : 0;
     if (!Number.isSafeInteger(pay) || pay < PARCEL_PAY_MIN) {
       toProfile(profileId, 'A parcel\'s courier pay is a whole number of gold, ' + PARCEL_PAY_MIN +
@@ -7857,7 +8187,7 @@
       return true;
     }
     var made = { by: profileId, name: characterName(actorId), text: written.words, at: Date.now(),
-                 job: true, letter: true, parcel: true, to: written.to, pay: pay, taken: 0 };
+                 job: true, letter: true, parcel: true, to: addressee.name, toPid: addressee.pid, pay: pay, taken: 0 };
     if (written.submission) made.boardSubmission = written.submission;
     var payFor = goldCut(cost, short);
     // On the board only once the pack's take is saved (#4901): landParcel.
@@ -7876,7 +8206,7 @@
       return { entries: paid.entries, taken: [paid.taken[0], kept] };
     }), 'parcel', { hold: hold, made: made, cost: cost, pay: pay });
     toProfile(profileId, r.why || r.line ||
-      ('Your parcel for ' + written.to + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
+      ('Your parcel for ' + addressee.name + ' goes on the board in ' + hold + ' once your pack is saved, in a moment.'));
     if (r.line) { refreshPanel(actorId); }
     return true;
   }
@@ -7924,7 +8254,7 @@
     var d = dropboxOf(hold);
     var by = Number(n.by) || 0;
     var name = n.name || 'somebody';
-    var item = { n: d.next++, by: by, name: name, kind: 'left', baseId: Number(p.entry.baseId),
+    var item = { n: d.next++, by: by, name: name, kind: 'left', baseId: p.entry.baseId,
                  count: Number(p.count) || 0, what: p.what || itemName(p.entry),
                  entry: JSON.parse(JSON.stringify(p.entry)), forName: name, at: Date.now() };
     d.items.push(item);
@@ -7952,8 +8282,8 @@
       plog('a parcel in', c.hold, (c.at + 1), 'holds nothing to hand over');
       return 'That parcel holds nothing the server can hand over. Say so in the dev channel.';
     }
-    var give = JSON.parse(JSON.stringify(p.entry));
-    give.count = Number(p.count);
+    var give = recoverPropertyItem(Object.assign({}, p.entry, { count: Number(p.count) }));
+    if (!give) { return 'The parcel holds something unavailable. You still have it.'; }
     var r = packs.begin(them, function (entries) {
       entries.push(give);
       return { entries: entries, taken: [] };
@@ -8017,12 +8347,14 @@
     but nothing a person reads names /deliver.
 
     Every letter the courier carries for that person goes over at once,
-    within the trade reach. The name is what is checked and nothing else: the
-    server does not judge what a letter says, and a wrong person is refused
-    with the letter still in the courier's hands. The person it is for is told
-    the words, who wrote them and who brought them. The courier is paid each
-    letter's held 15 out of the ledger it was counted on, and the letter comes
-    off the wall the way a take down does, keeping its number.
+    within the trade reach. Who they are is what is checked and nothing
+    else: the character the sender picked (toPid, #4834), by profile id, so
+    somebody else with the same name is refused like anybody else, with the
+    letter still in the courier's hands, and the courier is paid nothing for
+    it. The server does not judge what a letter says. The person it is for
+    is told the words, who wrote them and who brought them. The courier is
+    paid each letter's held 15 out of the ledger it was counted on, and the
+    letter comes off the wall the way a take down does, keeping its number.
   */
   function deliver(parts, actorId, profileId, toProfile) {
     var carried = [];
@@ -8071,11 +8403,15 @@
     var mine = [];
     var fors = [];
     for (var k = 0; k < carried.length; k++) {
-      if (nameIs(carried[k].n.to, theirName)) { mine.push(carried[k]); }
-      else if (fors.indexOf(carried[k].n.to) === -1) { fors.push(carried[k].n.to); }
+      var forPid = Number(carried[k].n.toPid) || 0;
+      if (forPid && forPid === theirPid) { mine.push(carried[k]); }
+      else if (fors.indexOf(carried[k].n.to || 'somebody') === -1) { fors.push(carried[k].n.to || 'somebody'); }
     }
     if (!mine.length) {
-      toProfile(profileId, 'That is ' + theirName + '. What you carry is for ' + fors.join(', ') + '.');
+      // Their name only if the courier knows it (#7476): a refusal is not a way to learn a stranger's.
+      var seen = soc.nameInLine ? soc.nameInLine(actorId, them, true) : 'They';
+      toProfile(profileId, seen + (seen === 'They' ? ' are' : ' is') + ' not who it is for. What you carry is for ' +
+                fors.join(', ') + '. Nothing was handed over.');
       return true;
     }
     var courier = soc.nameOfPerson(actorId);
@@ -8141,8 +8477,9 @@
     what is paid.
 
     One pass over every board, so the near list asks once a tick rather than
-    once for every two people standing together. carries matches the names
-    the way deliver does, with nameIs.
+    once for every two people standing together. carries matches the
+    character the way deliver does, by the profile id the sender picked
+    (#4834).
   */
   function lettersCarried() {
     var byCourier = {};
@@ -8151,18 +8488,16 @@
       var list = notices[h] || [];
       for (var i = 0; i < list.length; i++) {
         var n = list[i];
-        if (!n || !n.letter || n.down || !n.taken) { continue; }
+        if (!n || !n.letter || n.down || !n.taken || !(Number(n.toPid) > 0)) { continue; }
         var who = String(Number(n.taken));
-        (byCourier[who] = byCourier[who] || []).push(n.to);
+        (byCourier[who] = byCourier[who] || []).push(Number(n.toPid));
       }
     }
     return {
-      carries: function (courierPid, name) {
+      carries: function (courierPid, theirPid) {
         var key = String(Number(courierPid));
         var tos = Object.prototype.hasOwnProperty.call(byCourier, key) ? byCourier[key] : null;
-        if (!tos) { return false; }
-        for (var k = 0; k < tos.length; k++) { if (nameIs(tos[k], name)) { return true; } }
-        return false;
+        return !!tos && Number(theirPid) > 0 && tos.indexOf(Number(theirPid)) !== -1;
       }
     };
   }
@@ -8537,7 +8872,7 @@
 
   if (g.__thornswoodHaulTimer) { try { clearInterval(g.__thornswoodHaulTimer); } catch (e) { } }
   g.__thornswoodHaulTimer = setInterval(
-    (typeof guard === 'function') ? guard('haulTick', haulTick) : haulTick, HAUL_EVERY_MS);
+    guard('haulTick', haulTick), HAUL_EVERY_MS);
 
   /*
     ------------------------------------------------ word to the holder (#2680)
@@ -8909,7 +9244,7 @@
 
   if (g.__thornswoodWordTimer) { try { clearInterval(g.__thornswoodWordTimer); } catch (e) { } }
   g.__thornswoodWordTimer = setInterval(
-    (typeof guard === 'function') ? guard('wordTick', wordTick) : wordTick, wordRules().everySeconds * 1000);
+    guard('wordTick', wordTick), wordRules().everySeconds * 1000);
 
 
   // The boards and boxes stood where they should be (#2516), once, at start.
@@ -9089,6 +9424,17 @@
     if (word === '/sleephere') { return sleepHere(parts, actorId, profileId, toProfile); }
     // Keep it up and Mend on the property page of K (#4564). See upkeep.
     if (word === '/upkeep') { return upkeepCmd(parts, actorId, profileId, toProfile); }
+    // Storage (#7471): the line at a container, and the lock key claiming it. See STORAGE.
+    if (word === '/storagelook') { return storageLine(actorId, profileId, parts && parts[1]); }
+    if (word === '/storage') {
+      if (String((parts && parts[1]) || '').toLowerCase() === 'claim') {
+        storageClaim(actorId, profileId, toProfile, parts[2]);
+        return storageLine(actorId, profileId, parts[2]);
+      }
+      return giveUpCmd(['/giveup', 'storage'].concat((parts || []).slice(2)), actorId, profileId, toProfile);
+    }
+    // Give it up on the property page of K (#7471): a building, a farm or storage. See GIVING A CLAIM UP.
+    if (word === '/giveup') { return giveUpCmd(parts, actorId, profileId, toProfile); }
     if (word === '/notice') { return post(parts, actorId, profileId, toProfile, false); }
     if (word === '/job') {
       // Pay the reward sends /job done <n> (#2554); a reward is a number, so the two never meet.
@@ -9101,8 +9447,6 @@
     if (word === '/take') { return take(parts, actorId, profileId, toProfile); }
     if (word === '/dropjob') { return dropJob(parts, actorId, profileId, toProfile); }
     if (word === '/unpin') { return unpin(parts, actorId, profileId, toProfile); }
-    if (word === '/letter-post-v1') { return postLetterV1(parts, actorId, profileId, toProfile); }
-    if (word === '/letter') { return postLetter(parts, actorId, profileId, toProfile); }
     if (word === '/deliver') { return deliver(parts, actorId, profileId, toProfile); }
     if (word === '/haul') { return haulCmd(parts, actorId, profileId, toProfile); }
     return false;
@@ -9314,6 +9658,440 @@
     redrawPanel(actorId);
     var them = pid ? onlineActorOf(pid) : 0;
     if (them && them !== actorId) { redrawPanel(them); }
+  }
+
+  /*
+    ------------------------------------------------------------- STORAGE
+
+    A CHEST OF YOUR OWN, CLAIMED AT THE CHEST (#7471). Patrick, 28 Nov,
+    in #test-findings: "We need to add a feature to claim storages, for
+    people to unclaim storage, properties, and farms, staff to be able to
+    unclaim people's storages properties and farms".
+
+    Storage is a container the world already has: a chest, a barrel, a
+    sack, a wardrobe. Look at one and the lock key's line says Claim this
+    as your storage when it may be claimed, and the key claims it, with
+    nothing typed. From then on only its holder opens it: the server
+    refuses the press for anybody else (storageOpened, from onActivate),
+    and a bench in the building that holds it does not draw from it for
+    anybody but its holder (stockFor). Nothing in it moves when it is
+    claimed or given up.
+
+    What may be claimed, and why each of the others may not:
+      - a container placed by the plugins. One the server set down (a
+        piece of furniture, a board's drop box) has no plugin record to
+        keep a claim on, and furniture is the building's;
+      - outside a dungeon, a cave or a sewer, whose chests fill again from
+        the place's tier for whoever comes next (the dungeon loot block);
+      - not a trade ship's or a cart stop's crate, which opens its panel;
+      - not in a building somebody holds: what is inside a held building
+        is its holder's already (#6883), and the holder's own chests need
+        no claim of their own.
+
+    A character claims one storage of their own, the way they claim one
+    property (#6894), and it lapses on the same clock: 14 real days after
+    the holder last opened it. The register is the property register's
+    storage, keyed by the container's form by plugin (#6245), and each row
+    is whose it is, the name they claimed it under, when, when they last
+    opened it, its cell and the words it is called by.
+
+    GIVING ONE UP is Give it up on its card on the property page of K, for
+    storage, a building and a farm alike, and it asks twice. Staff end any
+    of them with /unclaim (the staff block), and every one is a line in the
+    staff log.
+  */
+  var STORAGE_PER_CHARACTER = 1;
+  var STORAGE_REACH = 400;   // the same reach as a door for the mold key: standing at it
+
+  function loadStorage() {
+    var out = {};
+    var raw = registerRead.doc && registerRead.doc.storage;
+    if (!raw || typeof raw !== 'object') { return out; }
+    var kept = 0, dropped = 0;
+    for (var k in raw) {
+      if (!Object.prototype.hasOwnProperty.call(raw, k) || k === '__proto__') { continue; }
+      var c = raw[k];
+      var by = c && typeof c === 'object' ? (Number(c.by) || 0) : 0;
+      var at = by ? (Number(c.at) || 0) : 0;
+      // Only a container by its plugin: a server's own id has no colon (#6245).
+      if (!by || !at || !/^[0-9a-f]{1,8}:.+$/i.test(k)) { dropped++; continue; }
+      out[k] = { by: by, name: String(c.name || 'somebody'), at: at, touched: Number(c.touched) || at,
+                 cell: String(c.cell || ''), label: String(c.label || 'Storage') };
+      kept++;
+    }
+    if (dropped) { plog('dropped', dropped, 'storage row(s) that were not claims'); }
+    if (kept) { plog('read', kept, 'storage claim(s)'); }
+    return out;
+  }
+
+  /*
+    Who holds this storage, or null. The lapse is answered here, the way
+    holderOf answers a building's: reading it is what drops it.
+  */
+  function storageHolder(desc) {
+    desc = String(desc || '');
+    if (!desc || !Object.prototype.hasOwnProperty.call(storage, desc)) { return null; }
+    var c = storage[desc];
+    var days = lapseDays();
+    if (days > 0 && (Date.now() - c.touched) > days * 86400000) {
+      delete storage[desc];
+      save();
+      plog('the storage', c.label, 'held by', c.name, 'lapsed after', days, 'days with nobody opening it');
+      return null;
+    }
+    return c;
+  }
+
+  /* The storage this person holds, by its form by plugin. */
+  function storageHeldBy(profileId) {
+    var out = [];
+    if (!profileId) { return out; }
+    for (var d in storage) {
+      if (!Object.prototype.hasOwnProperty.call(storage, d)) { continue; }
+      var c = storageHolder(d);
+      if (c && c.by === profileId) { out.push(d); }
+    }
+    return out;
+  }
+
+  /* Its rows for the property page of K: the words, the days it has left, and the form to give it up by. */
+  function storageOf(profileId) {
+    var days = lapseDays();
+    return storageHeldBy(profileId).map(function (d) {
+      var c = storage[d];
+      var left = days > 0 ? days * 86400000 - (Date.now() - c.touched) : 0;
+      return { s: d, name: c.label, days: Math.max(0, Math.ceil(left / 86400000)) };
+    });
+  }
+
+  /* A container by its plugin (#6245), or '' when the engine has no descriptor for it. */
+  function containerDesc(id) {
+    var n = Number(id) >>> 0;
+    if (!n) { return ''; }
+    try { return String(mp.getDescFromId(n) || ''); } catch (e) { return ''; }
+  }
+
+  /* What a container's place is called, for its storage's words. */
+  function storagePlace(cell) {
+    if (cell && Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell)) { return placeOf(cell); }
+    var named = '';
+    var f = g.__thornswoodPlaceName;
+    try { named = typeof f === 'function' ? String(f(cell) || '') : ''; } catch (e) { named = ''; }
+    return named || 'the open';
+  }
+
+  /*
+    The container this press or look is about, and whether it may be
+    claimed: { desc, cell, why }, why '' when it may, or null when it is
+    not a container at all.
+  */
+  function storageAt(refrId, profileId) {
+    var id = Number(refrId) >>> 0;
+    if (!id) { return null; }
+    var base = '';
+    try { base = String(mp.get(id, 'baseDesc') || ''); } catch (e) { return null; }
+    if (!base || typeof kindIsContainer !== 'function' || !kindIsContainer(base)) { return null; }
+    var desc = '', cell = '';
+    try {
+      desc = String(mp.getDescFromId(id) || '');
+      cell = String(mp.get(id, 'worldOrCellDesc') || '');
+    } catch (e) { return null; }
+    var out = { desc: desc, cell: cell, why: '' };
+    if (id >= 0xff000000 || desc.indexOf(':') < 0) {
+      out.why = 'A chest set down in a building is the building\'s, so it is not claimed on its own.';
+      return out;
+    }
+    var loot = g.__thornswoodDungeonLoot;
+    var tier = 0;
+    try { tier = (loot && typeof loot.tierOf === 'function') ? (Number(loot.tierOf(cell)) || 0) : 0; } catch (e) { tier = 0; }
+    if (tier > 0) {
+      out.why = 'A chest in a dungeon fills again for whoever comes next, so it is nobody\'s storage.';
+      return out;
+    }
+    var crates = [g.__thornswoodTradeShips, g.__thornswoodTradeCarts];
+    for (var i = 0; i < crates.length; i++) {
+      var isCrate = false;
+      try { isCrate = !!(crates[i] && typeof crates[i].isCrate === 'function' && crates[i].isCrate(desc)); } catch (e) { isCrate = false; }
+      if (isCrate) {
+        out.why = 'This crate is where goods are loaded, so it is nobody\'s storage.';
+        return out;
+      }
+    }
+    var house = cell && Object.prototype.hasOwnProperty.call(claims, cell) ? holderOf(cell) : null;
+    if (house) {
+      out.why = house.by === profileId
+        ? 'This is in ' + nameOf(cell) + ', which you hold, so what is in it is yours already.'
+        : 'This is in ' + nameOf(cell) + ', which somebody holds, so it is theirs.';
+    }
+    return out;
+  }
+
+  /*
+    THE LINE AT A CHEST. The front plugin sends /storagelook and the id of
+    the container under the crosshair on the second look at it, the way it
+    asks about a crop and a door, and this writes the answer for that
+    person alone:
+
+      ref  the container, by its plugin (#6245), so a line never shows at another
+      t    what it is: your storage, somebody's, or why it is nobody's
+      x    'Claim this as your storage' when the lock key would claim it,
+           with 'and give up <yours>' never: one is given up on K first
+
+    A container out of reach, or not a container, writes a line with no
+    words, which takes it down. The rules stay in storageClaim, which the
+    key reaches; this only says whether it would go through.
+  */
+  var storageLineStamp = 0;
+
+  function storageLine(actorId, profileId, raw) {
+    raw = String(raw || '').toLowerCase();
+    var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
+    storageLineStamp = Math.max(storageLineStamp + 1, Date.now());
+    var line = { at: storageLineStamp, ref: refrId ? containerDesc(refrId) : '', t: '', x: '' };
+    var at = refrId ? storageAt(refrId, profileId) : null;
+    var far = at ? distanceTo(actorId, refrId) : -1;
+    if (at && far >= 0 && far <= STORAGE_REACH) {
+      var held = at.why ? null : storageHolder(at.desc);
+      if (at.why) {
+        // Only a reason worth reading: an ordinary chest in somebody's house says nothing.
+        line.t = '';
+      } else if (held && held.by === profileId) {
+        line.t = 'Your storage. Only you open it, and it stays yours while you keep opening it.';
+      } else if (held) {
+        line.t = 'Claimed storage. Only whoever claimed it opens it.';
+      } else if (profileId) {
+        var mine = storageHeldBy(profileId);
+        if (mine.length >= STORAGE_PER_CHARACTER) {
+          line.t = 'You hold ' + storage[mine[0]].label + ' already. Give it up on the property page of K to claim this one.';
+        } else {
+          line.x = 'Claim this as your storage';
+        }
+      }
+    }
+    try {
+      mp.set(actorId, STORAGE_LINE_PROPERTY, line);
+    } catch (e) {
+      plog('could not write the storage line for', actorId.toString(16) + ':', e);
+    }
+    return true;
+  }
+
+  /* The client half: the line where the front plugin reads it, on its own clock from a new stamp. */
+  function storageLineScript() {
+    return [
+      '(function(){',
+      '  try {',
+      '    var v = ctx.value;',
+      '    if (!v || typeof v !== "object") { return; }',
+      '    var was = globalThis.thornswoodStorageLine;',
+      '    if (was && was.stamp === v.at) { return; }',
+      // The container comes by plugin (#6245); the front plugin compares hex.
+      '    var hexOf = ' + clientHexOfDesc() + ';',
+      '    globalThis.thornswoodStorageLine = { stamp: v.at, seen: Date.now(),',
+      '      hex: hexOf(ctx.sp, v.ref), t: String(v.t || ""), x: String(v.x || "") };',
+      '  } catch (e) { /* a value the client cannot read leaves no line, and the server line still holds */ }',
+      '})();'
+    ].join('\n');
+  }
+
+  /*
+    The lock key at a container: /storage claim <id>. Everything is checked
+    again: a container, standing at it, one that may be claimed, nobody's,
+    and this character holding none.
+  */
+  function storageClaim(actorId, profileId, toProfile, raw) {
+    raw = String(raw || '').toLowerCase();
+    var refrId = /^[0-9a-f]{1,8}$/.test(raw) ? parseInt(raw, 16) : 0;
+    var at = refrId ? storageAt(refrId, profileId) : null;
+    if (!at) { toProfile(profileId, 'Look at the chest you mean to claim and press the key again.'); return true; }
+    var far = distanceTo(actorId, refrId);
+    if (far < 0 || far > STORAGE_REACH) {
+      toProfile(profileId, 'Stand at the chest you mean to claim.');
+      return true;
+    }
+    if (at.why) { toProfile(profileId, at.why); return true; }
+    if (!profileId) {
+      toProfile(profileId, 'The server cannot tell who you are right now. Give it a moment and try again.');
+      return true;
+    }
+    var held = storageHolder(at.desc);
+    if (held) {
+      toProfile(profileId, held.by === profileId ? 'This is your storage already.'
+                                                 : 'Somebody has claimed this already, and only they open it.');
+      return true;
+    }
+    var mine = storageHeldBy(profileId);
+    if (mine.length >= STORAGE_PER_CHARACTER) {
+      toProfile(profileId, 'You hold ' + storage[mine[0]].label + ' already, and a character claims one storage ' +
+                'of their own. Give it up on the property page of K first.');
+      return true;
+    }
+    var now = Date.now();
+    var who = personName(actorId);
+    storage[at.desc] = { by: profileId, name: who, at: now, touched: now, cell: at.cell,
+                         label: 'Storage in ' + storagePlace(at.cell) };
+    if (!save()) {
+      delete storage[at.desc];
+      toProfile(profileId, 'The register could not save your claim, so nothing changed. Ask staff to check it.');
+      return true;
+    }
+    plog(who, 'claimed', storage[at.desc].label, '(' + at.desc + ')');
+    toProfile(profileId, 'You claim this as your storage. Only you open it now, and what is in it stays as it is. ' +
+              'It stays yours while you keep opening it, and goes back after ' + lapseDays() +
+              ' days with nobody opening it.');
+    redrawPanel(actorId);
+    return true;
+  }
+
+  /*
+    A press on a container, from onActivate: '' to let it open, or the
+    line that says why it does not. The holder opening it is what keeps it,
+    the way opening a front door keeps a house.
+  */
+  function storageOpened(actorId, refrId) {
+    var desc = containerDesc(refrId);
+    var c = desc ? storageHolder(desc) : null;
+    if (!c) { return ''; }
+    var pid = 0;
+    try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+    if (pid && c.by === pid) {
+      c.touched = Date.now();
+      save();
+      return '';
+    }
+    return 'Somebody has claimed this as their storage, and only they open it.';
+  }
+
+  /*
+    GIVING A CLAIM UP (#7471): Give it up on the property page of K, which
+    asks twice and sends /giveup property <building>, /giveup farm or
+    /giveup storage <container>. Only what this character holds is theirs
+    to give up, wherever they stand.
+
+    A building given up ends the way an eviction ends it: its deed, master
+    key and mold stop working for it, its doors unlock, what is inside
+    stays, and rent owed on it stays owed (#3950). A farm is the farming
+    block's own claim. Storage given up opens for anybody again, with what
+    is in it left in it.
+  */
+  function giveUpCmd(parts, actorId, profileId, toProfile) {
+    var what = String((parts && parts[1]) || '').toLowerCase();
+    var rest = (parts && parts.length > 2) ? parts.slice(2).join(' ') : '';
+    if (!profileId) {
+      toProfile(profileId, 'The server cannot tell who you are right now. Give it a moment and try again.');
+      return true;
+    }
+    var said = '';
+    if (what === 'property') { said = endBuilding(rest, profileId).line; }
+    else if (what === 'storage') { said = endStorage(rest, profileId).line; }
+    else if (what === 'farm') { said = endFarm(profileId).line; }
+    else { said = 'Give it up on the card of what you hold, on the property page of K.'; }
+    toProfile(profileId, said);
+    redrawPanel(actorId);
+    return true;
+  }
+
+  /*
+    The three endings, each for one profile's own claim: { ended, line }.
+    The staff command reaches the same ones (unclaimFor), so a claim ended
+    by staff ends the same way as one given up.
+  */
+  function endBuilding(building, profileId, byStaff) {
+    building = String(building || '');
+    var held = building ? holderOf(building) : null;
+    if (!held || held.by !== profileId) {
+      return { ended: false, line: 'You do not hold ' + (building ? nameOf(building) : 'that') + ', so there is nothing to give up.' };
+    }
+    var debts = Object.prototype.hasOwnProperty.call(arrears, building) ? JSON.stringify(arrears[building]) : null;
+    keepOwed(building, held, Date.now());
+    delete claims[building];
+    if (!save()) {
+      claims[building] = held;
+      if (debts === null) { delete arrears[building]; } else { arrears[building] = JSON.parse(debts); }
+      return { ended: false, line: 'The register could not be written, so ' + nameOf(building) + ' is still held. Ask staff to check it.' };
+    }
+    pushAll();
+    plog(held.name, byStaff ? 'had their claim on' : 'gave up', nameOf(building), byStaff ? 'ended by staff' : '');
+    return { ended: true, name: placeOf(building),
+             line: (byStaff ? 'Staff ended your claim on ' : 'You give up ') + placeOf(building) +
+                   '. Nobody holds it now, so its doors are unlocked and its deed, master key and mold no longer work for it. ' +
+                   'What is inside stays inside' + (held.rent ? ', and rent you owed on it stays owed.' : '.') };
+  }
+
+  function endStorage(desc, profileId, byStaff) {
+    desc = String(desc || '');
+    var c = desc ? storageHolder(desc) : null;
+    if (!c || c.by !== profileId) {
+      return { ended: false, line: 'That is not your storage, so there is nothing to give up.' };
+    }
+    delete storage[desc];
+    if (!save()) {
+      storage[desc] = c;
+      return { ended: false, line: 'The register could not be written, so ' + c.label + ' is still yours. Ask staff to check it.' };
+    }
+    plog(c.name, byStaff ? 'had their storage ended by staff:' : 'gave up', c.label, '(' + desc + ')');
+    return { ended: true, name: c.label,
+             line: (byStaff ? 'Staff ended your claim on ' : 'You give up ') + c.label +
+                   '. Anybody can open it now, and what is in it stays in it.' };
+  }
+
+  function endFarm(profileId, byStaff) {
+    var F = g.__thornswoodFarming;
+    if (!F || typeof F.giveUp !== 'function') {
+      return { ended: false, line: 'Farming is not running on this server right now. Say so in the dev channel.' };
+    }
+    var r = F.giveUp(profileId);
+    if (!r.had) { return { ended: false, line: 'You hold no farm, so there is nothing to give up.' }; }
+    if (!r.saved) { return { ended: false, line: 'The farm claims could not be written, so your farm is still yours. Ask staff to check it.' }; }
+    return { ended: true, name: 'a farm',
+             line: (byStaff ? 'Staff ended your claim on your farm.' : 'You give up your farm.') +
+                   ' The ground is anybody\'s to claim now, and what is growing on it stays in the ground.' };
+  }
+
+  /*
+    What a profile holds, and staff ending it (#7471): the staff block's
+    /unclaim. kind '' lists it; property, farm, storage or all ends that
+    part, each the way giving it up ends it, and says so to them when they
+    are in the world. The staff block checks the staff roles, the proof
+    and the pass, and writes the staff log.
+  */
+  function unclaimFor(profileId, kind) {
+    var pid = Number(profileId) || 0;
+    var held = [];
+    var buildings = [];
+    for (var b in claims) {
+      if (!Object.prototype.hasOwnProperty.call(claims, b)) { continue; }
+      var h = holderOf(b);
+      if (h && h.by === pid) { buildings.push(b); held.push(placeOf(b)); }
+    }
+    var F = g.__thornswoodFarming;
+    var farm = (F && typeof F.farmOf === 'function') ? F.farmOf(pid) : null;
+    if (farm) { held.push('a farm'); }
+    var stores = storageHeldBy(pid);
+    for (var s = 0; s < stores.length; s++) { held.push(storage[stores[s]].label); }
+    kind = String(kind || '').toLowerCase();
+    var out = { held: held, ended: [], failed: [] };
+    if (!kind) { return out; }
+    var tell = function (r) {
+      if (r.ended) {
+        out.ended.push(r.name);
+        var them = onlineActorOf(pid);
+        var t = g.__thornswoodToProfile;
+        if (them && typeof t === 'function') {
+          try { t(pid, r.line); } catch (e) { plog('could not tell profile ' + pid + ' that staff ended ' + r.name + ': ' + e); }
+        }
+      } else { out.failed.push(r.line); }
+    };
+    if (kind === 'property' || kind === 'all') {
+      for (var i = 0; i < buildings.length; i++) { tell(endBuilding(buildings[i], pid, true)); }
+    }
+    if ((kind === 'farm' || kind === 'all') && farm) { tell(endFarm(pid, true)); }
+    if (kind === 'storage' || kind === 'all') {
+      for (var j = 0; j < stores.length; j++) { tell(endStorage(stores[j], pid, true)); }
+    }
+    var them2 = onlineActorOf(pid);
+    if (them2) { redrawPanel(them2); }
+    return out;
   }
 
   /*
@@ -9552,7 +10330,7 @@
                     owing: rentOwing(building) };
       // Who in the world a free building may be granted to (#6894), not the
       // steward themselves: a steward's own property is their own claim.
-      if (!held && (ours || staff)) {
+      if (!held && !isCityEntrance(building) && (ours || staff)) {
         view.door.grant = order.filter(function (op) { return op !== pid; })
           .map(function (op) { return { pid: op, name: names[op] }; }).sort(byName).slice(0, OFFICE_PEOPLE_MAX);
       }
@@ -9628,7 +10406,7 @@
     var mine = function (pid) { var n = Number(pid) || 0; return n > 0 && who.profile(n); };
     var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
     var c = { claims: 0, masterKeys: 0, offices: 0, posts: 0, handedBack: 0, owed: 0, lines: 0,
-              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0 };
+              box: 0, boxRecord: 0, guests: 0, owing: 0, arrears: 0, words: 0, storage: 0 };
     var reg = false, lawChanged = false, beds = false;
     var b;
     for (b in claims) {
@@ -9687,6 +10465,8 @@
           touched = true;
         }
         if (mine(n.deliveredTo)) { n.deliveredTo = 0; touched = true; }
+        // A letter for this character is for nobody now: the profile comes back as a new character (#4834).
+        if (mine(n.toPid)) { n.toPid = 0; touched = true; }
         if (mine(n.downBy)) { n.downBy = 0; touched = true; }
         if (mine(n.doneBy)) { n.doneBy = 0; touched = true; }
         if (touched) { c.lines++; reg = true; }
@@ -9720,6 +10500,10 @@
     }
     for (var op in owing) {
       if (has(owing, op) && mine(op)) { c.owing += owing[op].length; delete owing[op]; reg = true; }
+    }
+    // Storage they claimed (#7471) opens for anybody, with what is in it left in it.
+    for (var sd in storage) {
+      if (has(storage, sd) && mine(storage[sd].by)) { delete storage[sd]; c.storage++; reg = true; }
     }
     var words = [];
     for (var wi = 0; wi < wordBook.list.length; wi++) {
@@ -9792,6 +10576,10 @@
     rentDue: rentDue, funds: function () { return funds; },
     // Weekly upkeep (#4564): what the property page of K shows of it.
     upkeepOf: upkeepOf, upkeepCmd: upkeepCmd, upkeepTick: upkeepTick,
+    // Storage, giving a claim up and staff ending one (#7471). See STORAGE.
+    storageOf: storageOf, storageHolder: storageHolder, storageOpened: storageOpened,
+    storageLine: storageLine, unclaimFor: unclaimFor, STORAGE_LINE_PROPERTY: STORAGE_LINE_PROPERTY,
+    storage: function () { return storage; },
     // Rent still owed on a place by somebody who no longer holds it (#3893).
     arrears: function () { return arrears; },
     notices: function () { return notices; }, takedown: takedown, unpin: unpin,
@@ -9804,6 +10592,8 @@
     standBench: standBench, standBenches: standBenches,
     benchRefs: function () { return Object.assign({}, benchRefs); },
     WOODWORKING_BENCHES: WOODWORKING_BENCHES,
+    STATIONS_THE_SERVER_STANDS: STATIONS_THE_SERVER_STANDS,
+    standStation: standStation,
     boardsView: boardsView, lettersCarried: lettersCarried,
     // An item's name the way the box names it, for the trade ships' dock (#2700).
     itemName: itemName, baseItemName: baseItemName

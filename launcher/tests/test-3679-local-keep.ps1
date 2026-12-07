@@ -99,7 +99,7 @@ $targets = [regex]::Match($uninstallSrc, '(?s)public static string\[\] Targets\(
 Yes 'Uninstall.Targets is the list Begin hands back' ($targets.Success -and $uninstallSrc -match 'return Targets\(deleteMods\);')
 Yes 'and it takes Profile whole, or all of it but the game copy''s record, and config.json either way' ($targets.Groups[1].Value -match '(?s)if \(deleteMods\) leave\.Add\(Paths\.ProfileDir\);\s*else leave\.AddRange\(ProfileButGame\(\)\);\s*leave\.Add\(Paths\.CfgFile\);')
 Yes 'nothing asks to keep the saves any more' (-not (($uninstallSrc + $shellSrc + $xaml + $keepSrc) -match 'keepSaves|NotSaves'))
-Yes 'Discord.Forget deletes the account files (Discord.AccountFiles)' ($discordSrc -match '(?s)public static void Forget\(\)\s*\{\s*foreach \(string f in AccountFiles\(Folder\)\)')
+Yes 'Discord.Forget deletes the account files (Discord.AccountFiles)' ($discordSrc -match '(?s)public static void Forget\(\)\s*\{\s*lock \(AccountLock\)\s*\{\s*foreach \(string f in AccountFiles\(Folder\)\)')
 
 # ---- 4: the words -------------------------------------------------------------
 $note = [regex]::Match($xaml, 'Text="(Your characters and settings are not on this PC[^"]*)"')

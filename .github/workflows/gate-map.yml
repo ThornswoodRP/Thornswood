@@ -87,6 +87,7 @@ on:
       - scripts/dev/Gate-Map.ps1
       - scripts/dev/Nightly-Harnesses.ps1
       - scripts/dev/Gate-Harnesses.ps1
+      - scripts/dev/Harness-Files.ps1
       - scripts/dev/Affected-Harnesses.js
       - scripts/dev/Trace-HarnessReads.js
       - tests/gate-excluded.txt
@@ -98,7 +99,15 @@ on:
       - 'tests/*.py'
       - 'tests/*.c'
       - '!tests/test-*'
-      - records/build-runners.json
+      - '*/tests/*.ps1'
+      - '*/tests/*.psm1'
+      - '*/tests/*.js'
+      - '*/tests/*.cjs'
+      - '*/tests/*.mjs'
+      - '*/tests/*.py'
+      - '*/tests/*.c'
+      - '!*/tests/test-*'
+      - 'records/*-runners.json'
       - .gitattributes
       - .gitmodules
   pull_request:
@@ -140,7 +149,7 @@ jobs:
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python
@@ -269,7 +278,7 @@ jobs:
       - name: Lay the newest content build
         uses: ./.github/actions/lay-content
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Set up Python
@@ -314,7 +323,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - name: Fetch the map and both runs' lines

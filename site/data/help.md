@@ -44,6 +44,11 @@ Skyrim the way it was.
 3. Install the collection in Vortex. The link is on the Downloads page and on
    the launcher's Diagnostics page, and it opens the revision the server was
    built against. Install that revision, not a newer one Nexus may show first.
+   No Vortex yet? Download it from [its page on Nexus Mods](https://www.nexusmods.com/site/mods/1)
+   and install it. Open Vortex, log in to Nexus Mods in it with the same
+   account, and let it handle Nexus download links when it offers to. Then
+   press **Add to Vortex** on the collection's page, and Nexus hands the
+   collection to Vortex.
    Not optional: without it you have a launcher and no mods, and the server
    turns you away when you press Play. Some of the collection's mods are
    marked adult, so first turn on adult content in your Nexus Mods settings,
@@ -247,9 +252,10 @@ has not handed your microphone to something else.
 
 Type **/helpme** and a few words about what is wrong. Anybody from staff in the
 world is told at once, with where you are, and it goes to the staff channel in
-the Discord. **/report**, the person's name and what they did, reaches staff and
-nobody else. The game tells you whether it got through; if it did not, open a
-ticket in the Discord.
+the Discord. To report someone privately to staff, type **/report**, the
+number below their name (including the **#**) or their full name, and what
+happened. The game tells you whether the report went through. If delivery
+fails, open a ticket in the Discord.
 
 Wedged in a wall or a rock and cannot walk out? Type **/stuck**. It takes you
 back a few steps to where you were last standing safely, or to the nearest

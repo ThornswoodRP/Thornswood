@@ -87,7 +87,7 @@ function game(opts) {
   const g = {
     now: 1000000, logs: [], notes: [], js: [], told: [], claims: {}, handlers: {},
     pos: { x: 0, y: 0, z: 0, az: 0, ax: 0 }, hp: 100, combat: false, dead: false,
-    destroyed: 0, quit: 0, lineStarts: []
+    destroyed: 0, quit: 0, lineStarts: [], textsDestroyed: [], noticesCleared: 0, numbersCleared: 0
   };
   const box = {
     Date: { now: function () { return g.now; } }, Math: Math, Number: Number, String: String, JSON: JSON,
@@ -103,11 +103,15 @@ function game(opts) {
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
-    raceMenuOpen: function () { return false; },
+    raceWasOpen: false,   // the race handler's answer, which the idle check reads (#4478)
     myName: function () { return 'Bjorn'; },
+    nameTags: function () { return box.sp.storage.idTextNickname; },
+    clearOverhead: function () { g.noticesCleared++; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {
       on: function (ev, fn) { (g.handlers[ev] = g.handlers[ev] || []).push(fn); },
+      storage: { idTextNickname: { 42: 19, 43: 20 } },
+      destroyText: function (id) { g.textsDestroyed.push(id); },
       Game: {
         getPlayer: function () {
           if (g.nobody) return null;
@@ -122,12 +126,14 @@ function game(opts) {
       mpClientPlugin: { destroyClient: function () { g.destroyed++; } }
     }
   };
+  if (opts.withNumberTags) { box.clearCharacterNumberTags = function () { g.numbersCleared++; }; }
   vm.createContext(box);
   vm.runInContext(MENU_PHASE + blocks + '\n;globalThis.__api = { press: function () { switchAsked = true; },' +
                   ' get at() { return switchAt; }, get gone() { return afkGone; } };', box);
   g.box = box;
   g.api = box.globalThis.__api;
   g.update = function () { (g.handlers.update || []).forEach(function (fn) { fn(); }); };
+  g.openTitle = function () { (g.handlers.mainMenuOpened || []).forEach(function (fn) { fn(); }); };
   g.pass = function (ms, each) {
     const end = g.now + ms;
     while (g.now < end) { g.now = Math.min(end, g.now + 250); if (each) { each(); } g.update(); }
@@ -139,6 +145,33 @@ function game(opts) {
 }
 
 let G = game();
+{
+  const departed = game({ withNumberTags: true });
+  departed.openTitle(); // Main Menu stays paused: no Papyrus updates.
+  yes('native return to title clears the old connection and prepares the same character choice without another quit',
+      departed.destroyed === 1 && departed.quit === 0 &&
+      departed.box.globalThis.__thornswoodInWorld === false && departed.box.menuPhase === 0 &&
+      departed.box.menuAgain?.id === 4242 && departed.box.menuAgain?.switched === true);
+  yes('return to title removes the old needs display before asking for a character',
+      departed.js.some(function (s) { return /getElementById\('ts-hud'\)/.test(s); }));
+  yes('return to title removes the native labels and clears our overhead entries',
+      departed.textsDestroyed.join() === '19,20' && departed.noticesCleared === 1 &&
+      Object.keys(departed.box.sp.storage.idTextNickname).length === 0);
+  yes('return to title clears optional staff number labels while updates are paused',
+      departed.numbersCleared === 1);
+  departed.openTitle();
+  yes('a repeated native title event cannot restart the transition', departed.destroyed === 1);
+
+  const cold = game();
+  cold.box.globalThis.__thornswoodInWorld = false;
+  cold.openTitle();
+  yes('title at startup and scripted returns do not run the manual transition',
+      cold.destroyed === 0 && cold.quit === 0 && cold.box.menuPhase === 9);
+  const withoutNumberTags = game();
+  withoutNumberTags.openTitle();
+  yes('return to title also works before the number-label feature is installed',
+      withoutNumberTags.box.menuPhase === 0 && withoutNumberTags.numbersCleared === 0);
+}
 G.update();
 G.press();
 yes('the button starts the wait, and nothing leaves yet', G.api.at > 0 && !G.out());
@@ -160,6 +193,20 @@ yes('and no place in line and nothing said to the server: a change of character 
     G.lineStarts.length === 0 && G.told.length === 0);
 G.pass(5000);
 yes('it leaves once', G.destroyed === 1 && G.quit === 1);
+// #7473: a second change in the same game. After our own quit update goes
+// on at the main menu (25 Nov, main), so the idle sample sees the world gone;
+// back in the world (cameBack raises the flag) the idle check starts again
+// and the button works again. On 27 Nov on main it said "you left the world"
+// every time, because the flag never came back.
+G.box.globalThis.__thornswoodInWorld = true;
+G.pass(1000);
+yes('back in the world after the change, the idle check is on again', !G.api.gone);
+G.press();
+G.update();
+yes('a second change starts its wait, and is not refused as out of the world',
+    G.api.at > 0 && G.notes.indexOf('Change of character stopped: you left the world.') < 0);
+G.pass(10500);
+yes('and at 10 seconds it leaves again', G.destroyed === 2 && G.quit === 2);
 
 function stoppedBy(what, setup, during) {
   const h = game();
@@ -283,12 +330,12 @@ yes('a pick checks in the spare it minted, since no Play comes before the next m
     /if \(CheckIn\(id\) && spareNow > 0 && spareNow != spareWas\) CheckIn\(spareNow\);/.test(poll));
 yes('and then writes the menu\'s list again', /CheckIn\(spareNow\);\s*Chars\.Relist\(cfg\);/.test(poll));
 yes('the character left gets the time played since its pick, before the new one is written down',
-    /TimeSpan beforeRan = DateTime\.Now - PlayCountedFrom\(\);/.test(poll) &&
+    /TimeSpan beforeRan = Stopwatch\.GetElapsedTime\(PlayCountedFrom\(\)\);/.test(poll) &&
     poll.indexOf('beforeRan = ') < poll.indexOf('chosenId = id;') &&
     /Chars\.AddPlaytime\(before, beforeRan\);/.test(poll) &&
     poll.indexOf('AddPlaytime(before') < poll.indexOf('Chars.Chose(id)'));
 yes('and the last one played gets its own at close, not the whole session',
-    /TimeSpan counted = DateTime\.Now - PlayCountedFrom\(\);/.test(shellCs) &&
+    /TimeSpan counted = Stopwatch\.GetElapsedTime\(PlayCountedFrom\(\)\);/.test(shellCs) &&
     /Chars\.AddPlaytime\(playedAs, counted\);/.test(shellCs) &&
     /return choseAt > playStartedAt \? choseAt : playStartedAt;/.test(shellChars));
 const relist = lift(charsCs, 'public static void Relist(Config cfg)') || '';

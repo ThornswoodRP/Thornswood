@@ -42,7 +42,8 @@
        Gate.ps1, against stand-in pipes where they are files (not Windows,
        where a real broker may hold the names), takes a line to the second
        pipe only when the read lane hands it on, never prints @CHANGE, and
-       names what the busy lane runs when it does not take the line.
+       says the broker takes no callers when that pipe takes none in 20
+       seconds (it takes every caller in turn since #6242).
   Nothing connects anywhere and nothing outside the temp folder is touched.
 #>
 [CmdletBinding()]
@@ -109,7 +110,12 @@ Yes 'Read-MiningLines takes -Days, a number, and nothing else' ((Words 'Read-Min
 # name and a server, never a path or a script of the caller's.
 Yes 'List-GameData takes a named lister and a server, and nothing else' ((Words 'List-GameData -Lister KillMoveIdles') -eq '-Lister|KillMoveIdles' -and
     (Words 'List-GameData -Lister ToolRecords -Server dev') -eq '-Lister|ToolRecords|-Server|dev' -and
-    (Words 'List-GameData -Lister scripts/dev/List-CellRefs.py') -eq 'REFUSED' -and (Words 'List-GameData -Lister CellRefs') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister scripts/dev/List-CellRefs.py') -eq 'REFUSED' -and (Words 'List-GameData -Lister NoSuchLister') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500') -eq '-Lister|CellRefs|-Near|1a26f:Skyrim.esm,29255,-1992,2500' -and
+    (Words 'List-GameData -Lister CellRefs -Near C:/x,1,2,3') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif') -eq '-Lister|ModelNodes|-Models|Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif' -and
+    (Words 'List-GameData -Lister ModelNodes -Models Architecture/../../Thornswood-Last.nif') -eq 'REFUSED' -and
+    (Words 'List-GameData -Lister ModelNodes -Models C:/x.nif') -eq 'REFUSED' -and
     (Words 'List-GameData -Lister KillMoveIdles -Runner x') -eq 'REFUSED')
 # The box's read only checks, which only One could run before (the cloud
 # reaches neither game port nor the box's shell): each takes nothing a caller
@@ -175,8 +181,10 @@ foreach ($check in 'Check-Roster', 'Check-Load', 'Check-ServerPriority', 'Charge
 }
 Yes 'Rotate-ServerPassword makes the site''s new password on the box after a ban, never one the caller types or names' ((Words 'Rotate-ServerPassword') -eq '-Yes' -and
     (Words 'Rotate-ServerPassword -Password') -eq 'REFUSED' -and (Words 'Rotate-ServerPassword -DocsRoot C:/x') -eq 'REFUSED' -and (Words 'Rotate-ServerPassword -Vps x') -eq 'REFUSED')
-Yes '  Check-Load never waits for Enter or watches, and Chargen-Log takes a line count only' ((Words 'Check-Load') -eq '-NoPause' -and (Words 'Check-Load -Watch 10') -eq 'REFUSED' -and
-    (Words 'Chargen-Log -Lines 200') -eq '-Lines|200' -and (Words 'Chargen-Log -Lines all') -eq 'REFUSED')
+Yes '  Check-Load never waits for Enter or watches, and Chargen-Log takes a line count, -Dev and a count of days only' ((Words 'Check-Load') -eq '-NoPause' -and (Words 'Check-Load -Watch 10') -eq 'REFUSED' -and
+    (Words 'Chargen-Log -Lines 200') -eq '-Lines|200' -and (Words 'Chargen-Log -Lines all') -eq 'REFUSED' -and
+    (Words 'Chargen-Log -Dev -Days 7') -eq '-Dev|-Days|7' -and (Words 'Chargen-Log -Days 0') -eq '-Days|0' -and
+    (Words 'Chargen-Log -Days all') -eq 'REFUSED' -and (Words 'Chargen-Log -Days 1000') -eq 'REFUSED')
 # What has a server's folder open, read on the box (#5211): live or dev, and
 # a minute of Defender's log, never a folder, a file or a process of the caller's.
 Yes 'Read-ServerHolders takes live or dev and a UTC minute of Defender''s log, never a folder, file or task' ((Words 'Read-ServerHolders') -eq '' -and
@@ -242,6 +250,19 @@ Yes '  and with it, the build is the gate''s and never the script''s' ($req.Ok -
 Yes '  -Build is a full lower case commit, given once' ((Words "Deploy-Server -FromStore -Build abc123") -eq 'REFUSED' -and (Words ("Deploy-Server -FromStore -Build " + ('A' * 40))) -eq 'REFUSED' -and
     (Words "Deploy-Server -FromStore -Build $sha -Build $sha") -eq 'REFUSED' -and (Words 'Deploy-Server -FromStore -Build') -eq 'REFUSED')
 Yes '  a verb that is not live takes no -Build' ((Words "Deploy-DevGamemode -Build $sha") -eq 'REFUSED' -and (Test-ThornswoodGateRequest -Line 'Deploy-DevGamemode' -Verbs $verbs).Build -eq '')
+# #5620: a box-step card's yes names the commit of main it covers, so any
+# other verb may name it with -Commit, which the broker holds the run to as
+# it does a live verb's -Build, and which never reaches the script.
+$req = Test-ThornswoodGateRequest -Line ("Get-Logs -Commit $sha") -Verbs $verbs
+Yes '  any other verb may name a commit with -Commit, the gate''s and never the script''s (#5620)' ($req.Ok -and $req.Commit -eq $sha -and $req.Build -eq '' -and @($req.Args) -notcontains '-Commit' -and @($req.Args) -notcontains $sha -and (Get-ThornswoodGateNamedCommit $req) -eq $sha)
+$req = Test-ThornswoodGateRequest -Line 'Get-Logs' -Verbs $verbs
+Yes '  and without it, it names none and runs from main as it is' ($req.Ok -and $req.Commit -eq '' -and (Get-ThornswoodGateNamedCommit $req) -eq '')
+Yes '  -Commit is a full lower case commit, given once' ((Words "Get-Logs -Commit abc123") -eq 'REFUSED' -and (Words ("Get-Logs -Commit " + ('A' * 40))) -eq 'REFUSED' -and
+    (Words "Get-Logs -Commit $sha -Commit $sha") -eq 'REFUSED' -and (Words 'Get-Logs -Commit') -eq 'REFUSED')
+Yes '  a live verb names its build with -Build, never -Commit' ((Words "Deploy-Server -FromStore -Build $sha -Commit $sha") -eq 'REFUSED' -and (Words "Deploy-Server -FromStore -Commit $sha") -eq 'REFUSED')
+Yes '  and a live verb''s named commit is its -Build' ((Get-ThornswoodGateNamedCommit (Test-ThornswoodGateRequest -Line ("Deploy-Server -GamemodeOnly -Build $sha") -Verbs $verbs)) -eq $sha)
+$own = @($verbs.verbs.PSObject.Properties | Where-Object { $_.Value.params -and @($_.Value.params.PSObject.Properties.Name) -ccontains 'Commit' -or @($_.Value.params.PSObject.Properties.Name) -ccontains 'Build' } | ForEach-Object { $_.Name })
+Yes ('  and no verb takes a -Commit or -Build of its own, so the gate''s is never a script''s (' + ($own -join ', ') + ')') ($own.Count -eq 0)
 Yes 'Publish-Server-Main is held to -Channel main' ((Words "Publish-Server-Main -Build $sha -RequirePass on") -eq '-Channel|main|-RequirePass|on' -and
     $verbs.verbs.'Publish-Server-Main'.script -eq 'scripts/release/Publish-ServerOnBox.ps1' -and
     (Words "Publish-Server-Main -Build $sha -Channel dev") -eq 'REFUSED' -and (Words "Publish-Server-Main -Build $sha -ServerBuild x") -eq 'REFUSED')
@@ -265,6 +286,16 @@ Yes 'there is no Rebuild-ContentTables verb, and no Rebuild-OnBox.ps1' ((Words '
     -not (Test-Path -LiteralPath (Join-Path $Repo 'scripts/mods/Rebuild-OnBox.ps1')))
 # The content build (#5191, stage 3): main's plugin and tables built on the
 # box against a server's plugins, and kept by their inputs.
+Yes 'claim reset preview accepts only the explicit server and cannot apply' (
+    (Words 'Preview-ClaimReset -Server main') -eq '-Server|main' -and
+    (Words 'Preview-ClaimReset -Server dev -Apply') -eq 'REFUSED')
+Yes 'the Dev claim reset can only apply to Dev' (
+    (Words 'Reset-DevClaims') -eq '-Server|dev|-Apply' -and
+    (Words 'Reset-DevClaims -Server main') -eq 'REFUSED')
+Yes 'the Main claim reset requires a named Main build' (
+    (Words 'Reset-MainClaims') -eq 'REFUSED' -and
+    (Words "Reset-MainClaims -Build $sha") -eq '-Server|main|-Apply')
+
 Yes 'Build-Content takes -Server dev or main, and names its out parameter' ((Words 'Build-Content') -eq '' -and (Words 'Build-Content -Server main') -eq '-Server|main' -and
     (Words 'Build-Content -Server live') -eq 'REFUSED' -and (Test-ThornswoodGateRequest -Line 'Build-Content' -Verbs $verbs).Out -eq '-Out')
 Yes '  and cannot name a pull request, a cache, a runner or a build' ((Words 'Build-Content -Pull 4835') -eq 'REFUSED' -and (Words 'Build-Content -Cache C:/x') -eq 'REFUSED' -and
@@ -457,11 +488,19 @@ $brokerCode = ($broker -replace '(?s)<#.*?#>', '')
 # The pipe keeps other machines out with PIPE_REJECT_REMOTE_CLIENTS and
 # denies nothing: a NETWORK deny also shut out thornswood-deploy, whose ssh
 # key login is a network logon (30 Oct, the first ping through the gate).
-Yes 'the pipe refuses other machines itself (PIPE_REJECT_REMOTE_CLIENTS), takes one connection at a time, and nothing else may take its name first' ($brokerCode -match 'RejectRemote = 0x8' -and $brokerCode -match 'FirstInstance \| Overlapped, RejectRemote, 1,')
+Yes 'the pipe refuses other machines itself (PIPE_REJECT_REMOTE_CLIENTS), and nothing else may take its name first' ($brokerCode -match 'RejectRemote = 0x8' -and $brokerCode -match '\(first \? FirstInstance : 0u\) \| Overlapped, RejectRemote, instances,')
+# Its callers in turn (#6242): the lane that takes them makes the next
+# instance before it hands one on; tests\test-6242-gate-turns.ps1 runs it.
+Yes '  the read lane''s pipe has one instance, and the one that runs a verb at a time an instance for each caller in line, its first made first' (
+    $brokerCode.Contains('$pipe = New-GatePipe $PipeName') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $true') -and $brokerCode.Contains('$next = New-GatePipe $PipeName 255 $false') -and
+    $brokerCode.IndexOf('$next = New-GatePipe $PipeName 255 $false') -lt $brokerCode.IndexOf('$Shared.Line.Add('))
 Yes '  and its access list denies nothing, NETWORK above all' ($brokerCode -notmatch 'AccessControlType\]::Deny' -and $brokerCode -notmatch "'S-1-5-2'")
 Yes '  and allows SYSTEM and the deploy account alone' (
     $brokerCode.Contains("SecurityIdentifier('S-1-5-18')") -and $brokerCode.Contains('[string]$Cfg.deploySid') -and
-    @([regex]::Matches($brokerCode, 'AccessControlType\]::Allow')).Count -eq 2)
+    @([regex]::Matches($brokerCode, 'AccessControlType\]::Allow')).Count -eq 3 -and
+    # The third: the broker's own account, when that is not SYSTEM, so it can
+    # make the next instance (#6242); on the box it is SYSTEM, so none.
+    $brokerCode.Contains("if (`$self.Value -ne 'S-1-5-18') { `$sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule(`$self, [IO.Pipes.PipeAccessRights]::FullControl"))
 $pipeBlock = [regex]::Match($broker, "(?s)\`$GatePipeCode = @'.*?\nfunction New-GatePipe.*?\n\}\r?\n").Value
 Yes '  and the pipe is made in one block a harness can run' ($pipeBlock.Length -gt 0)
 if (-not $OnWindows) {
@@ -580,9 +619,11 @@ if (-not $gitExe) { Write-Host 'SKIP: the submodule move needs git' -ForegroundC
         Yes '  and a submodule never fetched stays unfetched' ($r2.Code -eq 0 -and -not (Test-Path -LiteralPath (Join-Path $bare 'engine/skymp/a.txt')))
     } finally { Remove-Item -LiteralPath $sm -Recurse -Force -ErrorAction SilentlyContinue }
 }
-Yes 'a live verb runs from the build it named, checked after the fetch and before the verb runs' ($brokerCode.Contains('if ($req.Build -and $req.Build -cne $commit)') -and
-    $brokerCode.IndexOf('if ($req.Build -and $req.Build -cne $commit)') -gt $brokerCode.IndexOf('$commit = Update-Checkout') -and
-    $brokerCode.IndexOf('if ($req.Build -and $req.Build -cne $commit)') -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)'))
+$heldAt = 'if ($named -and $named -cne $commit)'
+Yes 'a live verb runs from the build it named, and any other from the commit its -Commit names, checked after the fetch and before the verb runs (#5620)' (
+    $brokerCode.Contains('$named = Get-ThornswoodGateNamedCommit $req') -and $brokerCode.Contains($heldAt) -and
+    $brokerCode.IndexOf($heldAt) -gt $brokerCode.IndexOf('$commit = Update-Checkout') -and
+    $brokerCode.IndexOf($heldAt) -lt $brokerCode.IndexOf('Invoke-Child ([string]$Cfg.pwsh)'))
 # Ops #379: main moved between Patrick's answer and the run, twice on 15 Nov.
 # The checkout goes back to the named commit only when it is on main, and the
 # line is held again to that commit's own verbs.json.
@@ -590,8 +631,8 @@ $useNamed = $brokerCode.Substring($brokerCode.IndexOf('function Use-NamedBuild')
 $useNamed = $useNamed.Substring(0, $useNamed.IndexOf("`n}") + 2)
 Yes '  when main moved on, the named commit must be an ancestor of main before anything is checked out' ($useNamed.IndexOf("'merge-base', '--is-ancestor', `$Build, 'refs/remotes/origin/main'") -gt 0 -and
     $useNamed.IndexOf("'merge-base', '--is-ancestor'") -lt $useNamed.IndexOf("'checkout', '--quiet', '--force', '--detach', `$Build"))
-Yes '  and a commit not on main is refused, with nothing run' ($brokerCode -match "if \(-not \(Use-NamedBuild \`$req\.Build\)\) \{ Send \('@REFUSED")
-Yes '  and the line is held again to the named commit''s verbs.json, still a live line for that build' ($brokerCode -match '\$commit = \$req\.Build\s+try \{ \$req = Test-ThornswoodGateRequest' -and $brokerCode.Contains('if ($req.Build -cne $commit) { Send (''@REFUSED the line at '''))
+Yes '  and a commit not on main is refused, with nothing run' ($brokerCode -match "if \(-not \(Use-NamedBuild \`$named\)\) \{ Send \('@REFUSED")
+Yes '  and the line is held again to the named commit''s verbs.json, still naming that commit there' ($brokerCode -match '\$commit = \$named\s+try \{ \$req = Test-ThornswoodGateRequest' -and $brokerCode.Contains('if ((Get-ThornswoodGateNamedCommit $req) -cne $commit) { Send (''@REFUSED the line at '''))
 Yes '  and the checkout it ran from is the named commit, read back' ($useNamed.Contains("(`$o.Out -join '') -cne `$Build"))
 Yes 'the script is the verb''s from verbs.json, under the checkout' ($brokerCode.Contains('Join-Path $Repo ($req.Script.Replace(''/'', ''\'')'))
 Yes 'the program starts with no shell, and nothing on its input' ($brokerCode.Contains('$si.UseShellExecute = $false') -and $brokerCode.Contains('$p.StandardInput.Close()') -and $brokerCode -notmatch 'Invoke-Expression|\biex\b|cmd(\.exe)? /c')
@@ -1002,14 +1043,15 @@ if ($OnWindows) {
     Yes 'a verb the read lane hands on goes to the other pipe, the same line, and ends with that verb''s code' (
         $a.Code -eq 3 -and $gotRead -eq (& $b64 'Deploy-Docs') -and $gotChange -eq (& $b64 'Deploy-Docs') -and
         ($a.Out -join ';') -eq '| gate run r2: Deploy-Docs;| deployed;@END 3')
-    # The other lane busy past 20 seconds: refused, naming what it runs.
+    # That lane takes every caller and runs them in turn (#6242), so it
+    # takes none in 20 seconds only when the broker takes no callers at all.
     $readJob = Start-ThreadJob -ScriptBlock $serve -ArgumentList 'thornswood-gate-read', @('@CHANGE Build-Content -Server dev (run r1, since 23:50:48 UTC)')
     Start-Sleep -Milliseconds 500
     $a = Ask-Gate 'Deploy-Docs'
     [void](Receive-Job $readJob -Wait -AutoRemoveJob)
     $said = $a.Out -join ';'
-    Yes '  and when that lane does not take it in 20 seconds, the refusal names what it runs' ($a.Code -eq 65 -and $said.StartsWith('@REFUSED the gate did not take this verb within 20 seconds') -and
-        $said.Contains('it is running Build-Content -Server dev (run r1, since 23:50:48 UTC)') -and $said.EndsWith('@END 65') -and $said -notmatch '@CHANGE')
+    Yes '  and when that lane takes no caller in 20 seconds, the refusal says the broker takes none, not that it is busy' ($a.Code -eq 65 -and $said.StartsWith('@REFUSED the gate broker took no caller in 20 seconds on its pipe for verbs that change the box') -and
+        $said -notmatch 'is running|@CHANGE' -and $said.EndsWith('@END 65'))
     # No read lane at all: refused as before, in the words Renew-BoxKey.ps1
     # takes as proof that the key logged in.
     $a = Ask-Gate 'ping'

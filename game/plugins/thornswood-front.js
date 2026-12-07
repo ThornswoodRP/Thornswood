@@ -98,7 +98,7 @@
                     'thornswood-journal.js', 'thornswood-board.js', 'thornswood-trade.js', 'thornswood-merchant.js',
                     'thornswood-repair.js', 'thornswood-treat.js', 'thornswood-maneuvers.js', 'thornswood-ride.js',
                     'thornswood-help.js', 'thornswood-settings.js', 'thornswood-afk.js', 'thornswood-box.js', 'thornswood-ship.js',
-                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js'];
+                    'thornswood-preserve.js', 'thornswood-furniture.js', 'thornswood-stall.js', 'thornswood-dungeon.js'];
   const LOG_FILE = 'Data/Platform/thornswood-front.log';
   const INI = 'Data/SKSE/Plugins/Thornswood.ini';
   const CLIENT_SETTINGS = 'Data/Platform/Plugins/skymp5-client-settings.txt';
@@ -173,6 +173,9 @@
   */
   const spent = {};
   let frames = 0;
+  // The native isMenuOpen asks the update handlers make every frame (the
+  // race and console handlers), said on the frame line as asks a frame (#4478).
+  let menuAsks = 0;
   let spentAt = 0;
   const SPENT_EVERY = 30000;
 
@@ -223,11 +226,54 @@
     }
   }
 
+  /*
+    A HANDLER THAT KEEPS FAILING SAYS SO ONCE, WITH ITS STACK (#4476).
+
+    guard used to write every failure with its whole stack, and log() writes
+    each line to disk on the game's own thread. A handler that failed every
+    frame wrote about sixty stack traces a second from inside the frame it was
+    already slowing. Now a handler's first failure is written with its stack,
+    the same failure again is only counted, and the count is one line once its
+    thirty seconds are up. A different failure is written with its stack at
+    once. After a quiet thirty seconds the next failure is new again, stack
+    and all, so a log read later still shows what it was.
+  */
+  const FAILED_EVERY_MS = 30000;
+  const failing = {};
+  let failingRows = 0;
+  function failedSay(now) {
+    for (const k in failing) {
+      if (!Object.prototype.hasOwnProperty.call(failing, k)) { continue; }
+      const row = failing[k];
+      if (now - row.at < FAILED_EVERY_MS) { continue; }
+      if (row.again) {
+        log(k, 'threw the same ' + row.again + ' more time(s) in ' +
+            Math.round((now - row.at) / 1000) + 's:', row.said);
+      }
+      delete failing[k];
+      failingRows--;
+    }
+  }
+  function failed(name, e) {
+    const now = Date.now();
+    if (failingRows) { failedSay(now); }
+    const said = String(e && e.message !== undefined ? e.message : e);
+    const row = failing[name];
+    if (row && row.said === said) { row.again++; return; }
+    if (row) {
+      if (row.again) { log(name, 'threw the same ' + row.again + ' more time(s):', row.said); }
+    } else {
+      failingRows++;
+    }
+    failing[name] = { said: said, again: 0, at: now };
+    log(name, 'threw:', e && e.stack ? e.stack : e);
+  }
+
   function guard(name, fn) {
     return function () {
       const began = Date.now();
       try { return fn.apply(null, arguments); }
-      catch (e) { log(name, 'threw:', e && e.stack ? e.stack : e); return undefined; }
+      catch (e) { failed(name, e); return undefined; }
       finally {
         const took = Date.now() - began;
         const row = spent[name] || (spent[name] = { ms: 0, runs: 0, worst: 0 });
@@ -247,6 +293,8 @@
   function frameWent() {
     frames++;
     const now = Date.now();
+    // A handler that stopped failing still has its count said (#4476).
+    if (failingRows) { failedSay(now); }
     if (frameAt) {
       const gap = now - frameAt;
       if (gap >= PAUSE_MS) { pauses++; }
@@ -277,7 +325,8 @@
           return r.name + ' ' + r.ms + 'ms/' + r.runs + ' runs, worst ' + r.worst + 'ms';
         }).join('; ') +
         '; longest frame ' + longestFrame + 'ms, ' + hitches + ' over ' + HITCH_MS + 'ms, ' +
-        pauses + ' pause(s) of a second or more; the client draws ' + drawnByClient());
+        pauses + ' pause(s) of a second or more; ' +
+        (menuAsks / Math.max(1, frames)).toFixed(2) + ' menu asks a frame; the client draws ' + drawnByClient());
 
     for (const k in spent) {
       if (Object.prototype.hasOwnProperty.call(spent, k)) {
@@ -285,6 +334,7 @@
       }
     }
     frames = 0;
+    menuAsks = 0;
     longestFrame = 0;
     hitches = 0;
     pauses = 0;
@@ -839,12 +889,6 @@
   setMenuPhase(0);
   let menuAt = 0;
   const loadedAt = Date.now();
-  // The scroll setting as it stood when this start began, read once below.
-  // Not moved by the tick box on either screen: that box is about the next
-  // start, and the wait this session was decided before anybody saw it.
-  let menuIntroOff = false;
-  let menuWent = false;     // Continue was pressed on the scroll
-  let menuStayAt = 0;
   let menuFgAt = 0;
   let menuFgWas = null;
   // Back at the choice after being moved out for being idle (#1142):
@@ -969,6 +1013,25 @@
       menuChosenId = 0;
       menuAgain = null;
       return;
+    }
+    /*
+      Or this is a pick after a return, and its connection is open (#7473).
+      Saying the pick to the client is for its first login only (AuthService
+      takes one while it waits for it); after a return relogAs opens the
+      connection as the profile picked (storage.authGameData), so an open
+      connection after relogAs is the choice taken. The world may come by a
+      move with no load (cameBack says why), and creation is all menus, so
+      neither of the two above would end it.
+    */
+    if (menuAgain && relogAt) {
+      let up = false;
+      try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
+      if (up) {
+        log('menu: connected again as profile', menuChosenId, 'so the choice is done');
+        menuChosenId = 0;
+        menuAgain = null;
+        return;
+      }
     }
     if (now - menuChosenAt > MENU_SAY_FOR) {
       if (!menuGiveUpTold) {
@@ -1123,10 +1186,6 @@
       // 100 ms, was 600 (Djinn, 25 September: the still before the loop was up too long).
       if (now - loadedAt < 100) { return; }
       if (!menuAgain && chosenOnDisk()) { setMenuPhase(9); log('menu: a choice is already on disk for this session'); return; }
-      // Read once, here, because menuWatch below needs it on every tick and
-      // the page is not always the one that told us (menuWhere only reads it
-      // when the page came up without the choice already drawn).
-      menuIntroOff = readText(INTRO_FILE).trim() === 'off';
       try {
         sp.browser.setVisible(true);
         sp.browser.setFocused(true);
@@ -1170,9 +1229,7 @@
           if (!menuGaveUp) {
             menuGaveUp = true;
             log('menu: the page went silent three times; leaving it.',
-                menuIntroOff
-                  ? 'The scroll is switched off for this person, so the client falls back to the last character after three minutes.'
-                  : 'The scroll is on, so menuWatch goes on telling the client to wait and nothing falls back.');
+                'The client logs in only as a character picked, so the game stays at the menu.');
           }
         } else {
           menuReloads++;
@@ -1290,6 +1347,7 @@
       menuChosenAt = Date.now();
       menuSaidAt = Date.now();
       menuSaidTimes = 0;
+      if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}');
     // The list the launcher wrote for the page. Gone now, so the page
@@ -1394,9 +1452,6 @@
     LINE_EVERY_MS is only how a menu asks again after the relay restarts. The
     choice file is written at once, because that is what makes the launcher
     fetch the token and the pass for this character.
-
-    The client is told 'stay' while this waits, so its three minute fallback
-    never logs in as the last character played in the middle of the line.
   */
   const LINE_PASS_FILE = 'Data/Platform/thornswood-pass.txt';
   const LINE_ASK_MS = 5000;
@@ -1417,7 +1472,6 @@
   let lineSince = 0;
   let lineTickAt = 0;
   let lineSaidAt = 0;
-  let lineStayAt = 0;
   let linePassAt = 0;
   let linePassSent = '';
   let lineToken = '';
@@ -1472,7 +1526,7 @@
   function lineStart(id, o) {
     lineId = id;
     lineSince = Date.now();
-    lineTickAt = 0; lineSaidAt = 0; lineStayAt = 0; linePassAt = 0;
+    lineTickAt = 0; lineSaidAt = 0; linePassAt = 0;
     linePassSent = ''; lineToken = ''; lineTokenAt = 0; lineToldLauncher = false; lineAskedAt = 0;
     PROFILE = id;
     try { require('fs').writeFileSync(CHOICE_FILE, id + ' ' + Date.now() + '\n'); }
@@ -1513,11 +1567,6 @@
     }
     if (!lineId || now - lineTickAt < 1000) { return; }
     lineTickAt = now;
-
-    if (now - lineStayAt >= 10000) {
-      lineStayAt = now;
-      T.js('try{window.skyrimPlatform.sendMessage("thornswood","stay");}catch(e){}');
-    }
 
     // The relay needs this character's own voice join token, which the
     // launcher mints when asked (#1322).
@@ -1727,6 +1776,31 @@
     relogAt = 0;
   }
 
+  let outageTitlePending = false;
+  function returnedToTitle() {
+    // Esc can open the native Main Menu while Papyrus updates are paused.
+    // The outage countdown already closed the connection but still needs choice.
+    const wasInWorld = !!globalThis.__thornswoodInWorld;
+    if (!wasInWorld && !outageTitlePending) { return; }
+    outageTitlePending = false;
+    globalThis.__thornswoodInWorld = false;
+    if (wasInWorld) {
+      try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the old connection:', e); }
+    }
+    const tags = nameTags();
+    if (tags) {
+      for (const id of Object.values(tags)) {
+        try { sp.destroyText(id); } catch (e) { log('menu: could not clear a name tag:', e); }
+      }
+      sp.storage.idTextNickname = {};
+    }
+    if (typeof clearCharacterNumberTags === 'function') { clearCharacterNumberTags(); }
+    clearOverhead();
+    T.js("var oldNeeds=document.getElementById('ts-hud');if(oldNeeds)oldNeeds.remove();");
+    if (chooseAtMenu && PROFILE > 0) {
+      backToChoice({ id: PROFILE, name: '', switched: true });
+    }
+  }
   /*
     THE GAME REFUSED TO BUILD THE PICK'S SAVE (#1994).
 
@@ -1757,6 +1831,13 @@
     try { sp.mpClientPlugin.destroyClient(); } catch (e) { log('menu: could not close the connection to the game server:', e); }
     backToChoice({ id: me, name: '', ended: LOAD_REFUSED_WORDS });
     return true;
+  }
+
+  try {
+    sp.on('mainMenuOpened', guard('return to title', returnedToTitle));
+  } catch (e) {
+    // Older SkyrimPlatform builds do not expose the native title event.
+    log('menu: this engine does not expose native main menu arrival');
   }
 
   /*
@@ -1880,8 +1961,8 @@
       }
       return;
     }
-    let creating = false;
-    try { creating = raceMenuOpen(); } catch (e) { creating = false; }
+    // The race handler's answer, not an ask of its own (#4478).
+    const creating = raceWasOpen;
     if (afkInput() || creating) {
       afkLastInput = now;
       afkSince = true;
@@ -2021,8 +2102,7 @@
   function choiceUp() { return menuPhase === 1 || menuPhase === 2; }
 
   /*
-    TWO THINGS THE CHOICE PAGE CANNOT DO FOR ITSELF, every tick that it is up.
-
+    WHAT THE CHOICE PAGE CANNOT DO FOR ITSELF, every tick that it is up:
     WHICH WINDOW THE KEYS ARE GOING TO. Djinn, 25 September: the sealed scroll
     opened at 16:23:50 with nobody at the game, because four key presses typed
     into another program reached it (thornswood-input.log for that window: fg
@@ -2038,17 +2118,6 @@
     is a Windows call and the page starts out swallowing keys anyway: the only
     thing a slower answer costs is a moment before the keys of somebody really
     at the game start working.
-
-    THE WAIT THE CLIENT IS HOLDING. With the scroll on, the page tells the
-    client ('thornswood','stay') so nobody is logged in as their last
-    character for sitting at the start screen, and ('thornswood','choosing')
-    when Continue starts the choice. Both were the page's alone, and the page
-    is the part that dies: the silence watch above reloads it three times and
-    then leaves it, and from that moment nothing said either word and the
-    three minute fallback was back without anybody being told. So this says
-    them too, on the same ten seconds, exactly the way keepSayingChoice took
-    the pick's repeat over from the page after the same lesson. A client from
-    before those words ignores both.
   */
   function menuWatch(now) {
     if (now - menuFgAt > 1000) {
@@ -2071,13 +2140,6 @@
         }
       }
     }
-
-    if (menuIntroOff) { return; }
-    if (now - menuStayAt < 10000) { return; }
-    menuStayAt = now;
-    T.js('try{window.skyrimPlatform.sendMessage("thornswood","stay");' +
-         (menuWent ? 'window.skyrimPlatform.sendMessage("thornswood","choosing");' : '') +
-         '}catch(e){}');
   }
 
   /*
@@ -2107,10 +2169,14 @@
     too long causes you to lose your cursor, pressing F6 doesn't work, and you
     have to esc to quit".
 
-    Too long is three minutes. Our fork of skymp5-client waits at the menu for
-    the page's pick and, after menuChoiceFallbackMs (180000, authService.ts),
-    logs in as the settings' profileId, the last character played. The world
-    then loads under a choice nobody made. menuChose never ran, so the page
+    Too long was three minutes: the fork's skymp5-client used to log in as
+    the settings' profileId, the last character played, after three minutes
+    with no pick. It no longer does (#7687): that login never had a join pass,
+    because the launcher fetches one only for a character picked here, so the
+    server dropped it 180 s later. The client now logs in only as the
+    character picked. What still brings the world up under a choice nobody
+    made is a save something else loaded, which __thornswoodUncausedLoad
+    counts. Then menuChose never ran, so the page
     was never acked and never hid itself, and the list the launcher wrote was
     still on disk. The update tick then did what it always does when the
     world is up: stopped this block, dropped focus and reloaded the page, and
@@ -2128,20 +2194,21 @@
 
     So the page goes the way a pick takes it: the claim is let go, the page
     is told to close, and the list is removed so the reload in the world
-    cannot bring it back. The person is in the world as the character the
-    client chose for them, with their keyboard.
+    cannot bring it back, and the log says so with the uncaused load count,
+    because a world nobody picked is a fault to find.
   */
   function menuGone() {
     T.claimFocus('select', false);
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.close();}catch(e){}');
     try { require('fs').unlinkSync('Data/Platform/UI/thornswood-characters.js'); } catch (e) { }
-    // The uncaused load count tells the client's three minute fallback apart
-    // from a save something else loaded, which is a different fault.
+    // The client logs in only as a character picked here, so a world with
+    // nothing picked came from a load: the uncaused count says whether a
+    // save something else loaded is it.
     let uncaused = '?';
     try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
     log('menu: the world loaded with the choice still up and nothing picked here',
-        '(the client logs in as the last character, profile ' + PROFILE + ', after three minutes',
-        'without a pick; uncausedLoads=' + uncaused + '; the scroll was ' + (menuIntroOff ? 'off for this person, which is when that fallback is meant to happen' : 'ON, so this should not have happened: the client took no notice of stay') + ').',
+        '(profile ' + PROFILE + '; uncausedLoads=' + uncaused + '; the client logs in only as a',
+        'character picked, so something else loaded the world).',
         'Taking the choice down so it does not sit over the world with no cursor');
   }
 
@@ -2541,7 +2608,7 @@
     trade: 'thornswoodTrade', merchant: 'thornswoodMerchant', select: 'thornswoodSelect', wheel: 'thornswoodEmotes',
     afk: 'thornswoodAfk', maneuvers: 'thornswoodManeuvers', ride: 'thornswoodRide',
     help: 'thornswoodHelp', settings: 'thornswoodSettings', box: 'thornswoodBox', ship: 'thornswoodShip', stall: 'thornswoodStall',
-    furniture: 'thornswoodFurniture'
+    furniture: 'thornswoodFurniture', dungeon: 'thornswoodDungeon'
   };
 
   T.claimFocus = function (who, on) {
@@ -2930,8 +2997,14 @@
       eachOwned(row => observe(row.ref));
       scanHere();
     }
-    function reset() { classKey = null; eachOwned(row => observe(row.ref)); scanHere(); }
-    function selectProfile(id) { if (profileId !== id) { profileId = id; reset(); } }
+    function selectProfile(id) {
+      if (profileId === id) return;
+      profileId = id;
+      classKey = null;
+      // The title's browser callback runs while Papyrus is paused. Its pick
+      // must finish before the new world can load and supply an update.
+      sp.once('update', guard('torchbug profile', scanHere));
+    }
     function beforeLoad() {
       eachOwned(row => release(row));
       tracked.clear(); classKey = null; baseId = 0; resolved = false;
@@ -2951,7 +3024,7 @@
       // a lever needing the generic ACTI reactivation below.
       return true;
     }
-    return { setClass, reset, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
+    return { setClass, selectProfile, beforeLoad, loaded, unload, observe, scan, scanHere, activate };
   }
   const localTorchbugs = createLocalTorchbugGate();
   T.localCritterGate = localTorchbugs;
@@ -2971,8 +3044,8 @@
   /*
     Beds are sleepable for everybody (#839).
 
-    Vanilla marks most beds Owned by an NPC or a faction, and Sleep/Wait then
-    refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
+    Vanilla marks most beds Owned by an NPC or a faction, and the game's
+    sleep check then refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
     just a bed nobody can rest in. Clear the owner when the bed comes into the
     world here (its 3D loads, or its cell finishes loading), and when somebody actually lies down tell the
     server /rest bed so the exhaustion meter recovers the way Blade's pitch
@@ -3072,6 +3145,61 @@
     if (cleared) { say('cleared the owner of ' + cleared + ' bed(s) already here'); }
   }));
 
+
+  /*
+    WHO IS FIGHTING YOU, AND WHERE IT CAME FROM (#7482). A tester on Main
+    on 28 Nov 2026 met Falmer and other enemies near Helgen, and the server
+    held none there: no Falmer stands in Tamriel in the NPC catalogue, kept
+    or cut, and the server's own NPCs near that road were two bandits and a
+    snow fox. So the enemy was made by something in the tester's game, and
+    nothing said what. One line the first time each actor turns on this
+    character: its ref, base, name, race, cell, worldspace and position,
+    and the server's form for it when the server is the one drawing it.
+    "made here" means no server form holds it, so the game or a mod made or
+    kept it on this machine alone. Once per actor, so a long fight is one
+    line and the log stays small enough to arrive whole.
+  */
+  const enemiesSeen = new Set();
+  function serverFormOf(localId) {
+    try {
+      const view = sp.storage.view;
+      const views = (view && typeof view === 'object' && typeof view.getFormViews === 'function')
+        ? view.getFormViews() : null;
+      if (!views) { return -1; }
+      const n = views.getFormViewsArrayLength();
+      for (let i = 0; i < n; i++) {
+        const v = views.getNthFormView(i);
+        if (v && v.getLocalRefrId() === localId) { return v.getRemoteRefrId(); }
+      }
+      return 0;
+    } catch (e) {
+      return -1;
+    }
+  }
+  function formHex(form) {
+    return form ? (form.getFormID() >>> 0).toString(16) : 'none';
+  }
+  sp.on('combatState', guard('enemy on you', (e) => {
+    if (!e || !e.isCombat || !e.actor || !e.target) { return; }
+    const pc = sp.Game.getPlayer();
+    if (!pc || e.target.getFormID() !== pc.getFormID()) { return; }
+    const ac = sp.Actor.from(e.actor);
+    if (!ac) { return; }
+    const id = ac.getFormID() >>> 0;
+    if (enemiesSeen.has(id)) { return; }
+    enemiesSeen.add(id);
+    const base = ac.getBaseObject();
+    const race = ac.getRace();
+    const server = serverFormOf(id);
+    log('enemy on you: ref ' + id.toString(16) +
+        ' base ' + formHex(base) + ' "' + (base ? base.getName() : '') + '"' +
+        ' race ' + formHex(race) + ' "' + (race ? race.getName() : '') + '"' +
+        ' cell ' + formHex(ac.getParentCell()) + ' world ' + formHex(ac.getWorldSpace()) +
+        ' at ' + Math.round(ac.getPositionX()) + ',' + Math.round(ac.getPositionY()) + ',' +
+        Math.round(ac.getPositionZ()) + '; ' +
+        (server > 0 ? 'server form ' + (server >>> 0).toString(16)
+          : server === 0 ? 'made here, no server form holds it' : 'server forms not readable'));
+  }));
 
   sp.on('activate', guard('activate', (e) => {
     // Declared here, once, for the whole handler. It used to be declared
@@ -3434,12 +3562,12 @@
     try { id = ref.getFormID(); } catch (err) { }
 
     /*
-      WHAT THE DOOR WAS DOING (#7029, #6475). The same property doors come
-      back here as opened every few seconds with nobody near them, and a
-      doorway was seen standing half open. The door's open state (1 open,
+      WHAT THE DOOR WAS DOING (#7029, #6475): its open state (1 open,
       2 opening, 3 closed, 4 closing), its lock level and whether property
-      holds it shut here say which: a lock that does not take, or a door the
-      lock script locks while it stands open.
+      holds it shut here. This line is what found the hand-back loop: twelve
+      doors, all closed, reported twice a heartbeat because the lock script
+      locked each way in and then unlocked its way out, which in the game is
+      the same lock (property.ts, ONE LOCK FOR BOTH HALVES).
     */
     let doing = '';
     if (type === 29) {
@@ -3522,8 +3650,13 @@
   /*
     ------------------------------------------------- lying down in a bed (#839)
 
-    The owner cleared when a bed loads makes Sleep/Wait open. This half tells the
-    exhaustion meter: furnitureEnter on a bed is /rest bed, on any other
+    In a live world a bed press lies the character down like any furniture
+    (#6712): the engine fork sends it down the game's own furniture branch
+    instead of the Sleep/Wait picker, whose OK cannot skip hours here
+    (engine/skymp, GameplayMenuPatches.h kBedWindow), and the client no
+    longer turns waiting off, which made the game answer every bed with
+    "You cannot sleep in this location". This half tells the exhaustion
+    meter: furnitureEnter on a bed is /rest bed, on any other
     furniture /rest sit, and furnitureExit is /rest up. Nobody types them
     (#1603). The server answers by the furniture it saw pressed, so a chair
     is a seat, a chair by a fire is a campfire, and a forge or a chopping
@@ -3583,31 +3716,18 @@
     Whiterun gate stays locked. So one press was one handover and every swing
     after it was free exercise.
 
-    The events do pass through here, so this is the only place that can count
-    them. Each one is reported as /chopped on the chat overlay socket, the same
-    channel a broken lockpick already rides, and the server decides whether it
-    is worth anything: choppedSwing credits nobody it has not just watched
-    press a block, and no faster than an axe can fall. Typing the word is
-    worth nothing.
-
-    WHICH EVENT IS THE FALL. The four IdleWoodChop records in Skyrim.esm are
-    Start, EnterInstant, Stop and Exit, and those are the session, not the
-    swing: the fall itself is an annotation inside the animation and it does
-    not have to be one of those names. So this matches a family rather than a
-    name, and WRITES DOWN, ONCE EACH, EVERY EVENT IT SAW DURING A SESSION THAT
-    IT DID NOT COUNT. After one session at a block the log names the real
-    event, and this can be narrowed to exactly it instead of guessed at again.
+    Skyrim's animation graph emits the actor clip's axe impact internally.
+    The native woodChopImpact event carries that annotation to JS. The
+    server still checks the player's active chopping block, tool and cadence.
   */
-  const CHOP_START = /woodchop.*(start|enter)/i;
-  const CHOP_END = /woodchop.*(stop|exit)|idlechairexitstart|idleforcedefaultstate/i;
-  // The fall. Broad on purpose until the log says what it actually is.
-  const CHOP_HIT = /chop|hit|impact|swing/i;
-  /* A session is only this long without another event, so somebody who walks
-     away mid animation is not left counted as chopping. */
-  const CHOP_IDLE_MS = 15000;
-  let chopping = 0;          // when the session started, 0 for none
-  let chopSeen = 0;          // when an event last arrived
-  const chopUnknown = {};    // event names seen and not counted, once each
+  let hasWoodChopImpact = false;
+  function reportWoodChopImpact() { tellServer('/chopped'); }
+  try {
+    sp.on('woodChopImpact', reportWoodChopImpact);
+    hasWoodChopImpact = true;
+  } catch (err) {
+    say('chopping: this client does not expose axe impacts');
+  }
 
   /*
     ---------------------------------------------- and every fall of the pick
@@ -3667,37 +3787,16 @@
           const now = Date.now();
 
           watchTheSwing(name, now);
-
-          if (CHOP_START.test(name)) {
-            chopping = now; chopSeen = now;
-            say('chopping: session started on ' + name);
-            return;
-          }
-          if (!chopping) { return; }
-          if (now - chopSeen > CHOP_IDLE_MS) { chopping = 0; return; }
-          chopSeen = now;
-
-          if (CHOP_END.test(name)) {
-            chopping = 0;
-            say('chopping: session ended on ' + name);
-            return;
-          }
-          if (CHOP_HIT.test(name)) {
-            tellServer('/chopped');
-            return;
-          }
-          // Not counted, and worth knowing about exactly once.
-          if (!chopUnknown[name]) {
-            chopUnknown[name] = true;
-            say('chopping: saw ' + name + ' and did not count it as a swing');
+          if (!hasWoodChopImpact && (name === 'SoundPlay.NPCHumanWoodChop' ||
+              name === 'SoundPlay . NPCHumanWoodChop')) {
+            reportWoodChopImpact();
           }
         } catch (err) { }
       },
       leave() { }
     }, 0x14, 0x14);
-    say('watching for the axe');
   } catch (e) {
-    say('could not watch for the axe, so wood comes per press only: ' + e);
+    say('could not watch for mining animation events: ' + e);
   }
 
   /*
@@ -3998,6 +4097,51 @@
     }
   }
 
+  // RaceMenu sends these through SKSE, while the multiplayer client blocks
+  // their stock Papyrus receivers. Write the same native appearance fields
+  // that SkyMP reads when the player accepts the menu.
+  sp.on('modEvent', guard('RaceMenu colors', (event) => {
+    const hair = event.eventName === 'RSM_HairColorChange';
+    if (!hair && event.eventName !== 'RSM_TintColorChange') { return; }
+    if (event.sender || !raceMenuOpen() || !/^-?\d{1,10}$/.test(event.strArg)) { return; }
+    const argb = Number(event.strArg);
+    if (argb < -0x80000000 || argb > 0xffffffff) { return; }
+
+    if (hair) {
+      const player = sp.Actor.from(sp.Game.getPlayer());
+      const base = player && sp.ActorBase.from(player.getBaseObject());
+      // Use RaceMenu's own reusable ColorForm. Creating a new form for
+      // every color-picker preview would accumulate forms.
+      const color = sp.ColorForm.from(sp.Game.getFormFromFile(0x801, 'RaceMenu.esp'));
+      if (base && color) {
+        color.setColor(argb & 0xffffff);
+        base.setHairColor(color);
+        sp.Game.updateHairColor();
+      }
+      return;
+    }
+
+    const argument = event.numArg;
+    // RaceMenu encodes type * 1000 + index. Only native tint types are
+    // captured by SkyMP, and the index must name that type's actual mask.
+    if (!Number.isInteger(argument) || argument < 0 || argument >= 15000) { return; }
+    const type = Math.floor(argument / 1000);
+    const index = argument % 1000;
+    const available = sp.Game.getNumTintsByType(type);
+    if (index >= available) { return; }
+    // RaceMenu selects one native warpaint at a time. Clear the alpha of
+    // the previously selected mask so observers never receive two.
+    if (type === 7 && (argb >>> 24)) {
+      for (let i = 0; i < available; i++) {
+        if (i === index) { continue; }
+        const previous = sp.Game.getTintMaskColor(type, i) | 0;
+        if (previous >>> 24) { sp.Game.setTintMaskColor(previous & 0xffffff, type, i); }
+      }
+    }
+    sp.Game.setTintMaskColor(argb | 0, type, index);
+    sp.Game.updateTintMaskColors();
+  }));
+
   /*
     The race menu closing, told to the server as a line. The server waits
     for the face to arrive on the change form and reads it as new when its
@@ -4021,9 +4165,36 @@
     that is no longer true.
   */
   let raceWasOpen = false;
+  let raceAskedAt = 0;
+  const RACE_ASK_MS = 250;
   let raceToldAt = 0;
   const RACE_BEAT_MS = 60000;
   sp.on('update', guard('race', () => {
+    if (sp.storage?.thornswoodRaceHeightReset === true) {
+      sp.storage.thornswoodRaceHeightReset = false;
+      // Change character can reuse the same Skyrim player reference without a
+      // save load. Clear its old RaceMenu key before the new actor uses it.
+      try {
+        const pc = sp.Game.getPlayer();
+        if (pc) {
+          for (const female of [false, true]) {
+            for (const firstPerson of [false, true]) {
+              const removed = sp.callNative('NiOverride', 'RemoveNodeTransformScale', undefined, pc, firstPerson, female, 'NPC', 'RSMPlugin');
+              if (removed) { sp.callNative('NiOverride', 'UpdateNodeTransform', undefined, pc, firstPerson, female, 'NPC'); }
+            }
+          }
+        }
+      } catch (e) { log('could not clear the previous RaceMenu height:', e); }
+    }
+    // The one place an update handler asks about the race menu, four times a
+    // second like the controls tick (#4478). It used to ask every frame, and
+    // the idle check and the close key line asked again; they read
+    // raceWasOpen now. A menu that opened or closed a quarter second ago
+    // changes nothing anybody can see, and the beat below is once a minute.
+    const askedAt = Date.now();
+    if (askedAt - raceAskedAt < RACE_ASK_MS) { return; }
+    raceAskedAt = askedAt;
+    menuAsks++;
     const open = raceMenuOpen();
     if (open && T.ready && Date.now() - raceToldAt >= RACE_BEAT_MS) {
       if (!raceToldAt) { log('the race menu is up, telling the server once a minute while it is'); }
@@ -4044,9 +4215,119 @@
         return;
       }
       log('the race menu closed, telling the server');
-      tellServer('/face done');
+      let height = '';
+      try {
+        const pc = sp.Game.getPlayer();
+        const base = pc && sp.ActorBase.from(pc.getBaseObject());
+        if (base) {
+          // RaceMenu uses the NPC node override, separate from actor scale.
+          const scale = sp.callNative('NiOverride', 'GetNodeTransformScale', undefined, pc, false, base.getSex() === 1, 'NPC', 'RSMPlugin');
+          if (scale === 0) { height = ' 1.00'; } // NiOverride has no custom height.
+          else if (typeof scale === 'number' && scale >= 0.25 && scale <= 2) { height = ' ' + scale.toFixed(2); }
+        }
+      } catch (e) { log('could not read the RaceMenu height:', e); }
+      tellServer('/face done' + height);
     }
   }));
+
+  // RaceMenu preview light. Its SWF sends these SKSE events even when the
+  // stock Papyrus menu-open handler did not run. Use its own light and move
+  // it to the same spot, with no change to the general Papyrus event block.
+  let previewLight = null;
+  let previewLightWanted = true;
+
+  function previewLightRef(light) {
+    return sp.ObjectReference.from(sp.Game.getFormEx(light.id));
+  }
+  function clearPreviewLight() {
+    const light = previewLight;
+    previewLight = null;
+    previewLightWanted = true;
+    if (!light || !light.owned) { return; }
+    const ref = previewLightRef(light);
+    if (!ref) { return; }
+    ref.disableNoWait(false);
+    void ref.delete().catch(e => log('could not delete the RaceMenu preview light:', e));
+  }
+
+  function startPreviewLight() {
+    const player = sp.Game.getPlayer();
+    const base = sp.Game.getFormFromFile(0x803, 'RaceMenu.esp');
+    if (!player || !base) { return; }
+    // The initialized event comes after the menu opens. Reuse the stock
+    // light if RaceMenu already made one, and leave ownership with its script.
+    const cell = player.getParentCell();
+    if (!cell) { return; }
+    const formId = base.getFormID(), formType = base.getType();
+    const count = cell.getNumRefs(formType);
+    let existing = null, nearest = 256 * 256;
+    for (let i = 0; i < count; i++) {
+      const candidate = cell.getNthRef(i, formType);
+      const candidateBase = candidate && candidate.getBaseObject();
+      if (!candidateBase || candidateBase.getFormID() !== formId) { continue; }
+      const dx = candidate.getPositionX() - player.getPositionX();
+      const dy = candidate.getPositionY() - player.getPositionY();
+      const dz = candidate.getPositionZ() - player.getPositionZ();
+      const distance = dx * dx + dy * dy + dz * dz;
+      if (distance < nearest) { existing = candidate; nearest = distance; }
+    }
+    if (existing) {
+      previewLight = { id: existing.getFormID(), owned: false, ready: true };
+      if (!previewLightWanted) { existing.disableNoWait(false); }
+      return;
+    }
+    const ref = player.placeAtMe(base, 1, false, true);
+    if (!ref) { return; }
+    // SkyrimPlatform's Papyrus wrappers belong to the current update.
+    const light = { id: ref.getFormID(), owned: true, ready: false };
+    previewLight = light;
+    const heading = player.getAngleZ() * Math.PI / 180;
+    const onMoveFailed = e => {
+      if (previewLight === light) { clearPreviewLight(); }
+      log('could not position the RaceMenu preview light:', e);
+    };
+    try {
+      void ref.moveTo(player, 60 * Math.sin(heading), 60 * Math.cos(heading), player.getHeight(), false).then(
+        () => sp.once('update', guard('race menu preview light placed', () => {
+          if (previewLight !== light || !raceMenuOpen()) { return; }
+          const placed = previewLightRef(light);
+          if (!placed) { previewLight = null; return; }
+          light.ready = true;
+          if (previewLightWanted) { placed.enableNoWait(false); }
+        })),
+        e => sp.once('update', guard('race menu preview light placement failed', () => onMoveFailed(e))),
+      );
+    } catch (e) { onMoveFailed(e); }
+  }
+
+  sp.on('modEvent', guard('race menu preview light', e => {
+    if (!e || e.sender || !raceMenuOpen()) { return; }
+    if (e.eventName === 'RSM_Initialized' || e.eventName === 'RSM_Reinitialized') {
+      if (!previewLight) { startPreviewLight(); }
+      return;
+    }
+    if (e.eventName !== 'RSM_ToggleLight' || e.strArg !== '' || (e.numArg !== 0 && e.numArg !== 1)) { return; }
+    previewLightWanted = e.numArg === 1;
+    if (!previewLight) {
+      if (previewLightWanted) { startPreviewLight(); }
+      return;
+    }
+    if (!previewLight.ready) { return; }
+    const active = previewLightRef(previewLight);
+    if (!active) { previewLight = null; return; }
+    if (previewLightWanted) { active.enableNoWait(false); }
+    else { active.disableNoWait(false); }
+  }));
+  sp.on('menuClose', guard('race menu preview light close', e => {
+    if (e && e.name === 'RaceSex Menu') { clearPreviewLight(); }
+  }));
+  sp.on('preLoadGame', guard('race menu preview light before load', () => {
+    // The old world owns the temporary reference. This event has no VM,
+    // so invalidate it without touching it once a save transition begins.
+    previewLight = null;
+    previewLightWanted = true;
+  }));
+  // End RaceMenu preview light.
 
   /*
     ------------------------------------------ closing Skyrim while making a face
@@ -4173,7 +4454,8 @@
     if (now - closeLineAt < CLOSE_LINE_EVERY) { return; }
     closeLineAt = now;
     if (closeArmedAt && now - closeArmedAt >= CLOSE_ARM_MS) { closeArmedAt = 0; }
-    if (raceMenuOpen()) { closeLineShow(); } else { closeLineHide(); }
+    // The race handler's answer, not an ask of its own (#4478).
+    if (raceWasOpen) { closeLineShow(); } else { closeLineHide(); }
   }));
 
   sp.on('buttonEvent', guard('close key', (e) => {
@@ -4195,7 +4477,10 @@
 
   sp.on('update', guard('console', () => {
     let open = '';
+    // Every frame, since this is the console's gate: each of its two menus
+    // once (#4478 counts them on the frame line).
     for (const name of CONSOLE_MENUS) {
+      menuAsks++;
       try { if (sp.Ui.isMenuOpen(name)) { open = name; break; } } catch (e) { }
     }
     if (!open) { consoleSince = 0; return; }
@@ -4414,7 +4699,7 @@
    * have spent some of. Given no `began` it starts the clock itself and
    * takes at least one reference. True once the walk is finished.
    */
-  function walkCellSlice(cell, w, want, onThrew, began, waters) {
+  function walkCellSlice(cell, w, want, onThrew, began, waters, stationFires) {
     const from = began || sliceNow();
     // A slice of our own always gets something done; a shared one that is
     // already spent does nothing, and the next frame's slice is all walk.
@@ -4482,7 +4767,37 @@
           let off = false;
           try { off = !!r.isDisabled(); } catch (e) { off = false; }
           if (off) { continue; }
-          w.out.push([r.getPositionX(), r.getPositionY(), r.getPositionZ(), b.getFormID()]);
+          /* Its scale too: a flame drawn at half size burns half as far
+             (#7467, fireNearest). */
+          const scale = r.getScale();
+          if (!Number.isFinite(scale) || scale <= 0) {
+            throw new Error('a fire has an invalid reference scale');
+          }
+          const x = r.getPositionX(), y = r.getPositionY(), z = r.getPositionZ();
+          w.out.push([x, y, z, b.getFormID(), scale]);
+          /* The fire a forge's model draws, away from the smith's spot
+             (#7483, FIRE_BASES): placed and turned with the reference, the
+             same turn as placedWaterAt (degrees from Papyrus; a positive
+             turn about z takes +x to -y), and marked 1 so the catch counts
+             it as a flame and not as the station. */
+          const at = stationFires && stationFires[baseId];
+          if (at) {
+            const ax = (r.getAngleX() % 360) * Math.PI / 180;
+            const ay = (r.getAngleY() % 360) * Math.PI / 180;
+            const az = (r.getAngleZ() % 360) * Math.PI / 180;
+            const sx = Math.sin(ax), cx = Math.cos(ax), sy = Math.sin(ay), cy = Math.cos(ay);
+            const sz = Math.sin(az), cz = Math.cos(az);
+            const u = [cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz];
+            const v = [cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz];
+            const n = [-sy, sx * cy, cx * cy];
+            const fire = [x, y, z].map(function (p, k) {
+              return p + scale * (at[0] * u[k] + at[1] * v[k] + at[2] * n[k]);
+            });
+            if (!fire.every(Number.isFinite)) {
+              throw new Error('a forge has an invalid reference turn');
+            }
+            w.out.push([fire[0], fire[1], fire[2], baseId, scale * at[3], 1]);
+          }
         } catch (e) {
           if (onThrew) { onThrew(e); }
         }
@@ -4535,6 +4850,18 @@
     in the coals, and the Whiterun forge gave a bad burn within seconds of
     sitting down at it. game/tests/test-temp.js fails if these marks and the
     table's kinds drift apart, so a rebuild cannot quietly undo it.
+
+    A FORGE'S OWN FIRE BURNS (#7483). The forge markers' models draw the
+    whole forge, and its fire is not at the smith's spot: the forge's fire
+    in BlacksmithForgeMarker.nif, BlacksmithForgeMarkerWR.nif and
+    BlackSmithingSkyforgeMarker.nif burns about 177 units in front of the
+    marker, and the standalone BlacksmithForge01.nif's at its own origin
+    (read out of Skyrim's meshes on the box, 30 Nov). A row's fourth element
+    is that fire, x, y, z in the model and its size beside a campfire flame,
+    fires.json's "fire" (STATION_FIRES in scripts/dev/Build-FireTable.js
+    says how each was measured).
+    The walk places it with the reference's turn and scale, and it burns
+    like any flame; the smith's spot stays warmth only.
   */
   const FIRE_BASES = [
     ['Skyrim.esm', 0x13b40],   // FXFire01
@@ -4546,7 +4873,7 @@
     ['Skyrim.esm', 0x35f4a],   // FireplaceWood01Burning
     ['Skyrim.esm', 0x42521],   // bwcStatuePuzzleFlame
     ['Skyrim.esm', 0x4318b],   // FXfireWithEmbersLogs01
-    ['Skyrim.esm', 0x48748, 'craft'],   // CraftingBlacksmithForgeSTATIC
+    ['Skyrim.esm', 0x48748, 'craft', [0, -10.1, 0, 0.47]],   // CraftingBlacksmithForgeSTATIC
     ['Skyrim.esm', 0x4c5ce],   // GiantCampfire01BurningSnow01
     ['Skyrim.esm', 0x4c5cf],   // GiantCampfire01BurningSnow01B
     ['Skyrim.esm', 0x51577],   // GiantCampfire01Burning
@@ -4557,11 +4884,11 @@
     ['Skyrim.esm', 0xa9230],   // Campfire01LandBurning_Heavy_SN
     ['Skyrim.esm', 0xaa71c],   // FXfireWithEmbers02Toggle
     ['Skyrim.esm', 0xb6c08],   // Campfire01LandBurningPineForest01
-    ['Skyrim.esm', 0xbbcf1, 'craft'],   // CraftingBlackSmithForgeSkyforge
-    ['Skyrim.esm', 0xbf9e1, 'craft'],   // CraftingBlackSmithForgeWR
+    ['Skyrim.esm', 0xbbcf1, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingBlackSmithForgeSkyforge
+    ['Skyrim.esm', 0xbf9e1, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingBlackSmithForgeWR
     ['Skyrim.esm', 0xc2bf1],   // Campfire01LandBurningCoastalBeach01
     ['Skyrim.esm', 0xc6918],   // Campfire01LandBurningFallForestDirt01
-    ['Skyrim.esm', 0xcae0b, 'craft'],   // CraftingBlackSmithForge
+    ['Skyrim.esm', 0xcae0b, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingBlackSmithForge
     ['Skyrim.esm', 0xcbb23],   // Campfire01LandBurningFrozenMarshDirtSlope01
     ['Skyrim.esm', 0xcbb2f],   // Campfire01LandBurningRocks01
     ['Skyrim.esm', 0xcd823],   // FXfireWithEmbers01_lite
@@ -4600,10 +4927,10 @@
     ['Embers XD.esp', 0x19f73f],   // FXfireWithEmbersLight02
     ['Embers XD.esp', 0x19f741],   // FXfireWithEmbers01_brazier
     // #608 near a forge: these editor ids do not begin with the old craft prefixes.
-    ['North Keep.esp', 0x21152, 'craft'],   // CraftingNKPBlackSmithForge
-    ['Dawnguard.esm', 0xf812, 'craft'],   // DLC1DawnguardCraftingBlackSmithForge
+    ['North Keep.esp', 0x21152, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // CraftingNKPBlackSmithForge
+    ['Dawnguard.esm', 0xf812, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // DLC1DawnguardCraftingBlackSmithForge
     ['Dragonborn.esm', 0x3cf6e, 'craft'],   // DLC2CraftingBlackSmithForge
-    ['Dragonborn.esm', 0x2b074, 'craft'],   // DLC2CraftingBlackSmithSkaalForge
+    ['Dragonborn.esm', 0x2b074, 'craft', [-2.5, 177.2, 7.7, 0.63]],   // DLC2CraftingBlackSmithSkaalForge
     ['Thornswood-Content.esp', 0x1547e, 'craft'],   // ThornswoodCraftingCharcoalKilnMarker
   ];
   // The plugins the list spans, for the log line when they are resolved.
@@ -4905,7 +5232,12 @@
         // place it can be read.
         if (base) {
           const id = base.getFormID();
-          if (id) { fireIdOut.push(id); if (FIRE_BASES[fireIdAt - 1][2] === 'craft') { fireCraft[id] = true; } }
+          if (id) {
+            const row = FIRE_BASES[fireIdAt - 1];
+            fireIdOut.push(id);
+            if (row[2] === 'craft') { fireCraft[id] = true; }
+            if (row[3]) { fireStation[id] = row[3]; }
+          }
         }
       } catch (e) {
         if (!fireWhy) { fireWhy = String((e && e.message) || e); }
@@ -5027,7 +5359,7 @@
     const done = walkCellSlice(cell, w, walkWant, function (e) {
       fireThrew++;
       if (!fireWhy) { fireWhy = String((e && e.message) || e); }
-    }, began, waterBox);
+    }, began, waterBox, fireStation);
     fireWalked = w.walked;
     if (!done) { return; }
 
@@ -5080,9 +5412,25 @@
 
   // Runtime ids of the 'craft' rows: warmth only, never the catch (#2259).
   const fireCraft = {};
-  // The nearest lit fire that is not a crafting station, set by fireDistance.
+  // Runtime ids of the forges whose model draws a fire, and where (#7483).
+  const fireStation = {};
+  // The nearest lit fire that is not a crafting station, set by fireDistance,
+  // as that flame's own size measures it (see fireNearest).
   let fireFlame = -1;
 
+  /*
+    A FLAME BURNS AS FAR AS IT IS DRAWN (#7467). FIRE_INSIDE is the coals of
+    a campfire drawn at its own size. The same flame effects are placed
+    smaller on braziers and lanterns: in the Palace of the Kings the two
+    braziers either side of the Windhelm throne carry FXfireWithEmbersLight
+    at scale 0.49, its centre 87 and 95 units from the throne's spot (read
+    out of Skyrim.esm and every plugin of the load order on 29 Nov), so
+    walking up to the throne, sitting on it or getting up counted as standing
+    in the coals of a flame half that size, and set people alight. So the
+    catch divides the distance by the reference's scale: 44 units from a
+    half size flame is its coals, as 90 is a whole one's. Warmth (best) stays
+    the plain distance.
+  */
   /** The nearest spot in reach, or `best`; fireFlame gets the nearest that is no station. */
   function fireNearest(px, py, pz, spots, best) {
     for (let i = 0; i < spots.length; i++) {
@@ -5092,7 +5440,10 @@
       const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (dist > FIRE_REACH) { continue; }
       if (best < 0 || dist < best) { best = dist; }
-      if (!fireCraft[spots[i][3]] && (fireFlame < 0 || dist < fireFlame)) { fireFlame = dist; }
+      const flame = dist / spots[i][4];
+      // A station's own spot never catches; the fire its model draws does (#7483).
+      const station = fireCraft[spots[i][3]] && spots[i][5] !== 1;
+      if (!station && (fireFlame < 0 || flame < fireFlame)) { fireFlame = flame; }
     }
     return best;
   }
@@ -5103,9 +5454,9 @@
       USING A FORGE (OR SMELTER, OR COOKING SPIT) IS STANDING IN THE HEAT.
 
       The craft markers in FIRE_BASES are furniture. Activating one seats you
-      on that reference; the visual flames may sit a little off the marker, or
-      Embers may have swapped the FX for a base we do not list. Either way the
-      person at the anvil is in the forge. #608: chilly in a burning forge,
+      on that reference; a forge's flames are drawn 177 units in front of
+      the marker (#7483), and Embers may have swapped the FX for a base we do
+      not list. Either way the person at the anvil is in the forge's heat. #608: chilly in a burning forge,
       and it never set anybody on fire. getFurnitureReference is the engine's
       own answer for which station you are at.
     */
@@ -6271,6 +6622,7 @@
     reasons the mold line gives.
   */
   const LOCK_EVERY = 320;
+  const CONTAINER_TYPE = 28;     // a CONT base: a chest, a barrel, a sack, a wardrobe (#7471)
   // The mold line's look, a line lower, so the two never sit on each other:
   // a holder carrying a blank who looks at their own door has both.
   const LOCK_CSS =
@@ -6503,6 +6855,12 @@
       if (busyMenuOpenNow()) { return null; }
       return { hex: hex, verb: water.x === 'trap' ? 'trap' : '', words: water.w, info: water.t };
     }
+    // Storage (#7471): the server's line for the container under the crosshair.
+    if (type === CONTAINER_TYPE) {
+      const st = storageLineNow(hex);
+      if (!st || (!st.x && !st.t) || busyMenuOpenNow()) { return null; }
+      return { hex: hex, verb: st.x ? 'storage claim' : '', words: st.x, info: st.t };
+    }
     if (!baseId || !forgeIdSet()[baseId]) { return null; }
     const mold = keyMoldNow();
     if (!mold) { return null; }
@@ -6566,7 +6924,57 @@
     const now = lockKeyNow();
     if (now && now.plot) { askPlot(now.hex); } else { plotLookHex = ''; }
     if (!now) { askDoor(doorLookedAt()); } else { doorLookHex = ''; }
+    askStorage(storageLookedAt());
     drawLock(now);
+  }
+
+  /*
+    STORAGE (#7471). Whether a container may be claimed, and whose it is,
+    is the server's, so a container that stays under the crosshair for a
+    second look sends /storagelook and its id, and again every
+    STORAGE_ASK_MS while it stays there, the way a door and a crop ask. The
+    server writes thornswoodStorageLine for this person alone (storageLine
+    in the property block): what it is, and Claim this as your storage when
+    the lock key would claim it, which sends /storage claim and the id. A
+    container swept past is never asked about.
+  */
+  const STORAGE_ASK_MS = 15000;
+  const STORAGE_LINE_MS = 30000;   // an answer older than this is not drawn
+  let storageLookHex = '';
+  let storageAskedFor = '';
+  let storageAskedAt = 0;
+
+  /** The server's line for this container, while it is new enough to draw. */
+  function storageLineNow(hex) {
+    let v = null;
+    try { v = globalThis.thornswoodStorageLine; } catch (e) { v = null; }
+    if (!v || typeof v !== 'object' || v.hex !== hex) { return null; }
+    if (Date.now() - (Number(v.seen) || 0) > STORAGE_LINE_MS) { return null; }
+    return v;
+  }
+
+  /** The container under the crosshair, in hex, or ''. */
+  function storageLookedAt() {
+    let ref = null;
+    try { ref = sp.Game.getCurrentCrosshairRef(); } catch (e) { ref = null; }
+    if (!ref) { return ''; }
+    try {
+      const b = ref.getBaseObject();
+      if (!b || b.getType() !== CONTAINER_TYPE) { return ''; }
+      return (ref.getFormID() >>> 0).toString(16);
+    } catch (e) { return ''; }
+  }
+
+  function askStorage(hex) {
+    if (!hex || anyClaim() || busyMenuOpenNow()) { storageLookHex = ''; return; }
+    if (hex !== storageLookHex) { storageLookHex = hex; return; }
+    const t = Date.now();
+    const v = storageLineNow(hex);
+    if (v && t - (Number(v.seen) || 0) < STORAGE_ASK_MS) { return; }
+    if (hex === storageAskedFor && t - storageAskedAt < STORAGE_ASK_MS) { return; }
+    storageAskedFor = hex;
+    storageAskedAt = t;
+    tellServer('/storagelook ' + hex);
   }
 
   /*
@@ -6967,6 +7375,12 @@
     file only draws the lines and sends what a key means; the furniture
     block in game/gamemode.js checks everything again.
 
+    OUT OF DOORS (#8129) a bedroll may be laid outside the towns. The server
+    says the inventory line's words in a (Arrange furniture in a building,
+    Lay a bedroll down out of doors, nothing where neither may be done), and
+    p is then the bedrolls laid there that you may touch: your own, or any
+    for staff.
+
     THREE LINES, never two at once:
       in the inventory     the lock key, Arrange furniture: shuts the
                            inventory and asks for the furniture panel
@@ -7020,7 +7434,9 @@
       return;
     }
     const v = furnitureLine();
-    const html = lockRow(LOCK_NAME, 'Arrange furniture' + (v && v.n ? ' in ' + v.n : ''));
+    // The server's own words for the line (#8129): Arrange furniture in a
+    // building, Lay a bedroll down out of doors.
+    const html = lockRow(LOCK_NAME, (v && v.a) || 'Arrange furniture');
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-furniture-line");' +
              'if(!d){d=document.createElement("div");d.id="ts-furniture-line";' +
@@ -7041,7 +7457,7 @@
     if (!e || e.name !== INVENTORY_MENU) { return; }
     askFurniture(true);
     const v = furnitureLine();
-    drawArrangeLine(!!T.ready && !!(v && v.may));
+    drawArrangeLine(!!T.ready && !!(v && v.a));
   }));
   sp.on('menuClose', guard('furniture line down', (e) => {
     if (!e || e.name !== INVENTORY_MENU) { return; }
@@ -7053,12 +7469,12 @@
     if (!T.ready || claims.chat) { return false; }
     if (!inventoryOpen()) { return false; }
     const v = furnitureLine();
-    if (!v || !v.may) { drawArrangeLine(false); return false; }
+    if (!v || !v.a) { drawArrangeLine(false); return false; }
     drawArrangeLine(false);
     try { sp.TESModPlatform.closeMenu(INVENTORY_MENU); }
     catch (err) { say('furniture: closeMenu threw on the inventory: ' + err); }
     tellServer('/furniture');
-    say('pressed ' + LOCK_NAME + ' in the inventory in ' + (v.n || 'a building') + ', asked for the furniture panel');
+    say('pressed ' + LOCK_NAME + ' in the inventory for ' + v.a + ', asked for the furniture panel');
     return true;
   }
 
@@ -7140,7 +7556,7 @@
     if (cell !== -1 && cell !== furnitureCell) { furnitureCell = cell; askFurniture(true); }
     if (inventoryOpen()) {
       const v = furnitureLine();
-      drawArrangeLine(!!(v && v.may));
+      drawArrangeLine(!!(v && v.a));
       drawPiece(null);
       return;
     }
@@ -7241,6 +7657,10 @@
     never reuses an old id.
   */
   const tagWrote = {};        // form id hex -> { id: text id, colour: 'party' | 'hidden' | 'plain' }
+  const characterNumberTags = {};
+  const CHARACTER_NUMBER_COLOUR = [0.72, 0.74, 0.77, 0.84];
+  const CHARACTER_NUMBER_SIZE = 0.32;
+  const CHARACTER_NUMBER_OFFSET = 14;
   let tagParty = {};          // form id hex -> true: in your party (the server's party list)
   let tagHide = {};           // form id hex -> true: you hid their name (near list or party row h)
 
@@ -7265,6 +7685,44 @@
       const t = sp.storage['idTextNickname'];
       return (t && typeof t === 'object') ? t : null;
     } catch (e) { return null; }
+  }
+
+  function removeCharacterNumberTag(hex) {
+    const tag = characterNumberTags[hex];
+    if (!tag) { return; }
+    sp.destroyText(tag.id);
+    delete characterNumberTags[hex];
+  }
+
+  function clearCharacterNumberTags() {
+    for (const hex of Object.keys(characterNumberTags)) {
+      removeCharacterNumberTag(hex);
+    }
+  }
+
+  function drawCharacterNumberTag(hex, textId, profileId) {
+    let tag = characterNumberTags[hex];
+    if (tag && (tag.parent !== textId || tag.profileId !== profileId)) {
+      removeCharacterNumberTag(hex);
+      tag = null;
+    }
+    // Use the parent's actual position so the number follows the name through
+    // camera motion and uses the same line-of-sight and distance checks.
+    const [x, nameY] = sp.getTextPos(textId);
+    if (!Number.isFinite(x) || !Number.isFinite(nameY)) {
+      removeCharacterNumberTag(hex);
+      return;
+    }
+    const y = nameY + CHARACTER_NUMBER_OFFSET;
+    if (!tag) {
+      const id = sp.createText(x, y, '#' + profileId, CHARACTER_NUMBER_COLOUR);
+      characterNumberTags[hex] = { id, parent: textId, profileId, x, y };
+      sp.setTextSize(id, CHARACTER_NUMBER_SIZE);
+    } else if (tag.x !== x || tag.y !== y) {
+      sp.setTextPos(tag.id, x, y);
+      tag.x = x;
+      tag.y = y;
+    }
   }
 
   /*
@@ -7306,7 +7764,11 @@
   */
   sp.on('update', guard('name tags', () => {
     const tags = nameTags();
-    if (!tags) { return; }
+    if (!tags) {
+      clearCharacterNumberTags();
+      return;
+    }
+    const near = nearList() || {};
     let hideAll = false;
     try { hideAll = !!globalThis.thornswoodHideAllNames; } catch (e) { hideAll = false; }
     const seen = {};
@@ -7317,13 +7779,29 @@
       if (textId === undefined || textId === null) { continue; }
       const hex = Number(key).toString(16);
       seen[hex] = true;
+      const person = near[hex];
       const colour = (hideAll || tagHide[hex]) ? 'hidden' : (tagParty[hex] ? 'party' : 'plain');
+      const profileId = person && person.p;
+      if (colour !== 'hidden' && person && !person.h && Number.isSafeInteger(profileId) && profileId > 0) {
+        drawCharacterNumberTag(hex, textId, profileId);
+      } else {
+        removeCharacterNumberTag(hex);
+      }
       const had = tagWrote[hex];
       if (had && had.id === textId && had.colour === colour) { continue; }
       // A brand new tag that should be plain already is: the client made it white.
       if (colour !== 'plain' || (had && had.id === textId)) {
+        // A refused write is kept like a written one (#4476). setTextColor
+        // throws only for a text id the client does not have, and the same id
+        // is refused again every time, so it used to be tried and logged
+        // every frame for every such tag. It is said once here, and a new id
+        // or a new colour for the tag is tried afresh.
         try { sp.setTextColor(textId, TAG_COLOURS[colour]); wrote++; }
-        catch (e) { say('name tag: setTextColor threw for ' + hex + ': ' + e); continue; }
+        catch (e) {
+          say('name tag: setTextColor threw for ' + hex + ': ' + e);
+          tagWrote[hex] = { id: textId, colour: colour, refused: true };
+          continue;
+        }
       }
       tagWrote[hex] = { id: textId, colour: colour };
     }
@@ -7331,6 +7809,9 @@
     for (const hex in tagWrote) {
       if (!Object.prototype.hasOwnProperty.call(tagWrote, hex)) { continue; }
       if (!seen[hex]) { delete tagWrote[hex]; }
+    }
+    for (const hex of Object.keys(characterNumberTags)) {
+      if (!seen[hex]) { removeCharacterNumberTag(hex); }
     }
     if (wrote) {
       const said = Object.keys(tagWrote).filter(h => tagWrote[h].colour !== 'plain')
@@ -7471,6 +7952,15 @@
     } catch (e) { }
     rec.id = 0;
     rec.said = '';
+  }
+
+  function clearOverhead() {
+    for (const records of [overheadHeads, overheadMarks]) {
+      for (const key of Object.keys(records)) {
+        overheadDrop(records[key]);
+        delete records[key];
+      }
+    }
   }
 
   /*
@@ -7935,6 +8425,59 @@
   })(sp);
   // ==== end broken limbs ====
 
+  // >>> held down: begin >>>
+  /*
+    HELD DOWN (#7705). Going down plays the bleedout pose on your own
+    character (the thornswoodDown property's script in gamemode.js), and
+    walking in that pose is the crawl. The pose is only an animation, not
+    Skyrim's own bleedout, so any event that takes the animation graph out
+    of it stood the body up, able to run but not to fight: a stagger (the
+    server's own Break and Wreck sent one to downed people until #7705, and
+    the fork's #57 plays one that comes over the network), a hit's recoil, a
+    jump, a sprint, a change of stance, or a forced return to the default
+    state. While the script's sp.storage.thornswoodDown is set, those are
+    blanked on 0x14, your own character, so the game never starts them.
+    BleedoutStart and BleedoutStop are the script's own and always pass.
+
+    Script functions cannot be called inside a hook, so the flag is copied
+    out of sp.storage once a frame in update. Each name refused is said once
+    a down, and so is each other event the graph took while down, so the
+    session logs say what a downed body did.
+  */
+  const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
+  let heldDown = false;
+  let downSaid = {};
+
+  sp.on('update', guard('held down', () => {
+    // Skyrim Platform returns a callable placeholder for unset storage keys.
+    const d = sp.storage.thornswoodDown === true;
+    if (d !== heldDown) {
+      heldDown = d;
+      downSaid = {};
+      say('held down: ' + (d ? 'down, refusing what would stand you up' : 'up, nothing refused'));
+    }
+  }));
+
+  try {
+    sp.hooks.sendAnimationEvent.add({
+      enter: function (ctx) {
+        if (!heldDown) { return; }
+        const name = String(ctx.animEventName || '');
+        if (!name || /^Bleedout/i.test(name)) { return; }
+        if (DOWN_REFUSED.test(name)) {
+          ctx.animEventName = '';
+          if (!downSaid[name]) { downSaid[name] = true; say('held down: refused ' + name); }
+          return;
+        }
+        if (!downSaid['+' + name]) { downSaid['+' + name] = true; say('held down: let ' + name + ' through'); }
+      },
+      leave: function () { }
+    }, 0x14, 0x14);
+  } catch (e) {
+    log('held down: could not hook animation events, so a stagger can still stand a downed body up:', e);
+  }
+  // <<< held down: end <<<
+
   /**
    * A broken leg holds the sprint gate shut while the sprint key is down
    * (#1383). bSprintOK is the only condition on the sprint transition, in
@@ -8110,8 +8653,20 @@
     werewolf. A faction on Use Defaults takes the amounts from the game's
     settings and the rest carry their own (CrimeFactionReach, the Companions,
     the Skaal), so zeroing the settings would have left some, and the answer
-    is on each faction instead: its six ignore flags, which tell the game a
-    crime of that kind against a member is not a crime against it at all.
+    is on each faction instead, in two parts of its record. The six ignore
+    flags are the Creation Kit's "ignore crimes against non-members": a
+    member of the faction who sees a crime of that kind against somebody of
+    another crime faction does not report it. A crime against the faction's
+    own members is the seventh flag, "do not report crimes against members",
+    and without it every crime against a hold's own people was still
+    reported to the hold (#6718: your own clothes, dropped and picked up in
+    Belethor's, were taken from one of Whiterun's own people in front of
+    him and charged as theft, while the log said 83 of 83 took the six).
+    Skyrim's own records pair them the same way where a faction is meant to
+    report nothing: the Thieves Guild's crime faction, Serana's and most of
+    the Dark Brotherhood's contracts carry all seven, and the Companions,
+    who settle their own fights, carry the seventh alone.
+
     Every faction that tracks crime is listed, 83 of them, read out of the
     load order by scripts\dev\Build-CrimeTable.py; game\data\crime-factions.json
     says what each one charged. Escape has no flag, and the game adds it only
@@ -8122,12 +8677,13 @@
     WHEN. A faction's flags are the game's own record, so they are set once
     a game is loaded, which is when the world this session plays in starts,
     and before that no crime can be committed. Each one is read back and the
-    log says how many took all six, so the line is a measurement and not a
+    log says how many took all seven, so the line is a measurement and not a
     hope.
   */
-  // Murder, assault, stealing, trespass, pickpocket and werewolf, as the FACT
-  // record and SKSE's SetFactionFlag number them.
-  const IGNORE_CRIMES = [0x80, 0x100, 0x200, 0x400, 0x2000, 0x10000];
+  // Murder, assault, stealing, trespass, pickpocket and werewolf against
+  // somebody of another crime faction, then any crime against a member, as
+  // the FACT record and SKSE's SetFactionFlag number them.
+  const IGNORE_CRIMES = [0x80, 0x100, 0x200, 0x400, 0x2000, 0x10000, 0x800];
 
   function noBounty() {
     const NO_BOUNTY_FACTIONS = clientTable('NO_BOUNTY_FACTIONS');
@@ -8150,7 +8706,8 @@
       }
     }
     say('no bounty for any crime: ' + took.length + ' of ' + NO_BOUNTY_FACTIONS.length +
-        ' crime factions now ignore murder, assault, theft, trespass, pickpocketing and werewolves' +
+        ' crime factions now ignore murder, assault, theft, trespass, pickpocketing and werewolves,' +
+        ' against their own members and everybody else' +
         (absent.length ? '; not in this load order: ' + absent.join(', ') : '') +
         (refused.length ? '; REFUSED: ' + refused.join(', ') : ''));
   }
@@ -8475,6 +9032,11 @@
   sp.on('menuOpen', guard('journal shut', (e) => {
     if (!e || e.name !== JOURNAL_MENU) { return; }
     journalOpenAt = Date.now();
+    if (hallDoorEscapeAt && journalOpenAt - hallDoorEscapeAt < JOURNAL_PRESS_MS) {
+      hallDoorEscapeAt = 0;
+      shutJournal();
+      return;
+    }
     if (!journalPressAt) { return; }
     if (Date.now() - journalPressAt > JOURNAL_PRESS_MS) { journalPressAt = 0; return; }
     shutJournalForJ();
@@ -9262,6 +9824,8 @@
 
     if (!T.ready) return;
 
+    if (returnFromHallWalk(e)) return;
+
     // E on somebody you carry a letter for hands it over (#1595), before the
     // trader's E below takes any press on a person.
     if (deliverPress(e)) return;
@@ -9434,33 +9998,46 @@
   let tokenAt = 0;
 
   /*
-    BACK IN THE WORLD AFTER LEAVING IT (#4615).
+    BACK IN THE WORLD AFTER LEAVING IT (#4615, #7473).
 
     Every way out of the world (the idle check, the server ending the session,
     a refused connection, Change character, the server going down) clears
     __thornswoodInWorld and quits to the main menu. Only the first arrival
     above set it again, so after a return the world was up and the flag still
     said it was not: the idle check never started again, the choice went on
-    being said to the client for ninety seconds, and so did everything else
-    that asks whether the world is there.
+    being said to the client for ninety seconds, and a second Change
+    character was refused at once with "you left the world", because the
+    change character block reads the same flag.
 
-    What says a world came back is the load: skymp5-client loads the world
-    with a save of its own once it takes a pick (remoteServer.ts, while the
-    flag is down), so a load while the flag is down is an arrival like the
-    first. It is recorded on loadGame, and the flag goes up on the first
-    update after it with a character, no menu, and the game connected. Not
-    the main menu: update does not run there (the Papyrus VM's OnUpdate sends
-    it, and the main menu has none), which is why the menu code runs on tick.
-    The connection is asked because a leave's own last frames still have the
-    old world with a character and no menu, and arriving in them would tell
-    skymp5-client it is already in a game, so the pick would load no world
-    (alreadyInAGame). Every leave closes the connection before it quits, and
-    a pick opens it again (relogAs) before the world loads. The first cut of
-    this waited for the main menu in update and so never fired (#4615).
+    WHAT SAYS A WORLD CAME BACK is the connection a pick opened again, with
+    a character and no menu. Every leave closes the connection before it
+    quits and backToChoice clears relogAt, so the only way to be connected
+    again is relogAs, which a pick at the choice runs and which sets relogAt.
+    So the leave's own last frames, which still have the old world with a
+    character and no menu, are never taken for an arrival: the connection is
+    already closed in them and no pick has been made.
+
+    NOT THE LOAD. Until #7473 this waited for a loadGame while the flag was
+    down, on the reading that update does not run at the main menu, so
+    skymp5-client always places a returning character by loading a save of
+    its own (remoteServer.ts, its tick path). That is true of the main menu
+    a game starts at, and not of the one this file quits to: there the
+    update event goes on (25 Nov, main, after the server ended a session:
+    "input: 0 keys in 5s, browser focus yes, menu yes [Main Menu, Fader
+    Menu]" from the update pulse, 22:38:49), so the client's update path
+    wins and moves the character there with moveRefrToPosition, with no
+    load ("saves: 1 save(s), 0 from loadGame", and the choice gave up at
+    90 s with the character already in the creation hall). On 27 Nov on main
+    both Change characters went that way: the server let the new character
+    in within 11 s, the choice said the world never loaded, and every later
+    Change character said "you left the world". The connection is the same
+    whichever path places the character.
 
     The page is not loaded again, unlike the first arrival: it outlived the
     world on purpose, with its chat moved to whoever was picked (pickedAgain),
     so only what the first arrival does for the world itself is done again.
+    loadedOutOfWorld stays for keepSayingChoice, where a load after a pick is
+    the client taking a pick at the first login (#7098).
   */
   let loadedOutOfWorld = 0;
   sp.on('loadGame', guard('world load', () => {
@@ -9469,11 +10046,10 @@
     if (!here) { loadedOutOfWorld = Date.now(); }
   }));
   function cameBack(now) {
-    if (!loadedOutOfWorld) { return false; }
+    if (!relogAt) { return false; }
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
-    // The first arrival counted it.
-    if (here) { loadedOutOfWorld = 0; return false; }
+    if (here) { return false; }
     let up = false;
     try { up = !!sp.mpClientPlugin.isConnected(); } catch (e) { up = false; }
     if (!up || gameMenuOpen()) { return false; }
@@ -9484,8 +10060,7 @@
     // The old connection's last report can match the first sample in this
     // world. The server still needs the new session's place and fire.
     placeSaid = '';
-    log('back in the world as profile', PROFILE, Math.round((now - loadedOutOfWorld) / 1000) + 's after it loaded');
-    loadedOutOfWorld = 0;
+    log('back in the world as profile', PROFILE, Math.round((now - relogAt) / 1000) + 's after the pick connected again');
     if (choiceUp()) { menuGone(); }
     setMenuPhase(9);
     return true;
@@ -9789,6 +10364,7 @@
       quitFor = true;
       // No longer in the world, and said so before the quit rather than after,
       // because after it there is no tick to say it in.
+      outageTitlePending = !!globalThis.__thornswoodInWorld;
       try { globalThis.__thornswoodInWorld = false; } catch (e) { }
       try {
         if (sp.mpClientPlugin && sp.mpClientPlugin.destroyClient) {
@@ -9798,6 +10374,7 @@
       try {
         sp.Game.quitToMainMenu();
       } catch (e) {
+        outageTitlePending = false;
         log('could not quit to the main menu:', e);
         // On screen, because this is the one path where the person is left
         // standing in a world with no server behind it.
@@ -10123,11 +10700,34 @@
     itself says is still creating, whatever the page thinks.
   */
   let skillsCreating = false;
+  let skillsHallWalking = false;
+  let hallDoorEscapeAt = 0;
+  function returnFromHallWalk(e) {
+    if (!skillsHallWalking || claims.chat || (e.code !== SKILLS_KEY && e.code !== ESC)) return false;
+    if (e.code === ESC) {
+      hallDoorEscapeAt = Date.now();
+      try {
+        if (sp.Ui.isMenuOpen(JOURNAL_MENU)) {
+          hallDoorEscapeAt = 0;
+          shutJournal();
+        }
+      } catch (error) { log('Could not check the hall exit key menu:', error); }
+    }
+    tellServer('/pick halldoor return');
+    return true;
+  }
+
   function skillsCreatingFrom(json) {
     try {
       const v = JSON.parse(String(json));
       const p = (v && v.panel && typeof v.panel === 'object') ? v.panel : v;
       skillsCreating = !!(p && p.creating);
+      const walking = skillsCreating && !!(p.hallDoors && p.hallDoors.walking);
+      const startedWalking = walking && !skillsHallWalking;
+      skillsHallWalking = walking;
+      if (startedWalking) {
+        sp.Debug.notification('Activate a hold door to choose it. Press ' + keyName(SKILLS_KEY) + ' or Escape to return.');
+      }
     } catch (e) { }
   }
 
@@ -10173,26 +10773,6 @@
       try { require('fs').writeFileSync(INTRO_FILE, what.slice(13) + '\n'); }
       catch (e) { log('menu: could not write the scroll setting:', e); }
       log('menu: the scroll at the start is now', what.slice(13));
-      // menuIntroOff is deliberately left where it was. That flag decides
-      // whether this start waits for ever or falls back after three minutes,
-      // and this tick box is about the next start. Somebody who ticks "Show
-      // the sealed scroll next time" on the slots still has the three minutes
-      // they had a moment ago, which is what they came in under.
-      menuBeatAt = Date.now();
-      return;
-    }
-    /*
-      Continue was pressed on the scroll, so the choice starts now and the
-      client's three minutes start with it. The page says this word to the
-      client itself; it is repeated from here as well, because the page is the
-      part that dies. See menuWatch.
-    */
-    if (what === 'select:choosing') {
-      if (!menuWent) {
-        menuWent = true;
-        log('menu: Continue was pressed, so the three minutes to choose start now');
-      }
-      menuStayAt = 0;
       menuBeatAt = Date.now();
       return;
     }
@@ -10358,6 +10938,11 @@
     if (what === 'stall:opened') { T.claimFocus('stall', true); return; }
     if (what === 'stall:closed') { T.claimFocus('stall', false); return; }
     if (what === 'stall:ready') { log('the market stall panel is in'); return; }
+    // The door into a dungeon (#8088): the server's view, sent when E on the
+    // door was held back, opens it; Enter and Turn back go to the server.
+    if (what === 'dungeon:opened') { T.claimFocus('dungeon', true); return; }
+    if (what === 'dungeon:closed') { T.claimFocus('dungeon', false); return; }
+    if (what === 'dungeon:ready') { log('the dungeon door panel is in'); return; }
     if (what.indexOf('board:near ') === 0) {
       const bits = what.slice('board:near '.length).trim().split(/\s+/);
       if (bits[0] === 'none' || bits.length < 3) { boardNear = null; return; }
@@ -10381,6 +10966,10 @@
     if (what === 'help:ready') { log('the help panel is in'); helpToPage(); return; }
     // Report a problem (#3155): to the game server as /problem, which takes
     // where the character stands itself and sends it on to the site.
+    if (what.indexOf('help:prayer ') === 0) {
+      tellServer('/shrine-prayer ' + what.slice('help:prayer '.length));
+      return;
+    }
     if (what.indexOf('help:problem ') === 0) {
       const text = what.slice(13).replace(/\s+/g, ' ').trim().slice(0, 1000);
       if (text) { log('help: a problem report sent,', text.length, 'characters'); tellServer('/problem ' + text); }
@@ -10597,7 +11186,7 @@
     Patrick, 22 Oct 2026, on his page: C, on the map menu. A strip at the top
     of the screen while MapMenu is up, gone the moment it closes:
 
-      26th of Frostfall, 4E 252
+      26th of Frostfall, 4E 205
       Autumn, winter in 3 days
       Server clock 9:46 AM MDT, yours 4:46 PM
 
@@ -11702,7 +12291,8 @@
       settingsToPage('Could not save that. Thornswood.ini could not be written.');
       return;
     }
-    applySettings(readText(INI));
+    const fovApplied = applySettings(readText(INI));
+    if (name === 'Fov' && !fovApplied) { said = 'Field of view saved. The camera could not be updated.'; }
     log('settings:', name, value === null ? '(default)' : value);
     settingsToPage(said);
   }
@@ -11725,7 +12315,7 @@
       try { sp.setMenuOpenKeyBlocked('Quick Stats', commandWas, false, KEYBOARD_MENUS); } catch (e) { }
       commandKeyKept = null;
     }
-    fovChanged(text);
+    const fovApplied = fovChanged(text);
     chatSettingsToPage();
     helpToPage();
     maneuversToPage();
@@ -11739,6 +12329,7 @@
     for (let n = 0; n < others.length; n++) {
       try { others[n](text); } catch (e) { log('settings: a plugin threw reading the new settings:', e); }
     }
+    return fovApplied;
   }
 
   // ---------------------------------------------- SkyUI's favourite groups (#4511)
@@ -12207,40 +12798,37 @@
   }
 
   let wantedFov = fovOf(readText(FOV_INI));
+  let fovOverrideApplied = false;
 
   function setFov(v) {
-    try {
-      if (typeof sp.Game.setCameraFOV === 'function') {
-        sp.Game.setCameraFOV(v, v);
-      } else if (typeof sp.setCameraFOV === 'function') {
-        sp.setCameraFOV(v, v);
-      } else {
-        log('this build has no setCameraFOV, leaving the field of view alone');
-        wantedFov = 0;
-      }
-    } catch (e) { }
+    if (typeof sp.setCameraFOV !== 'function') { return false; }
+    try { sp.setCameraFOV(v, v); }
+    catch (e) { return false; }
+    fovOverrideApplied = v !== FOV_DEFAULT;
+    return true;
   }
 
   function applyFov() {
-    if (!wantedFov) { return; }
-    setFov(wantedFov);
+    if (!wantedFov && !fovOverrideApplied) { return true; }
+    return setFov(wantedFov || FOV_DEFAULT);
   }
 
   /*
-    The panel changed it. Applied now, and a field of view put back to
-    Skyrim's own is set to that once, because the camera keeps whatever it
-    was last given until the game next resets it.
+    Apply a saved preference immediately. When removing one, restore the
+    default if the previous setting reached the camera.
   */
   function fovChanged(text) {
-    const was = wantedFov;
     wantedFov = fovOf(text);
-    if (wantedFov) { applyFov(); say('field of view set to ' + wantedFov); }
-    else if (was) { setFov(FOV_DEFAULT); say('field of view back to Skyrim\'s own ' + FOV_DEFAULT); }
+    if (!wantedFov && !fovOverrideApplied) { return true; }
+    const applied = applyFov();
+    if (applied) { say(wantedFov ? 'field of view set to ' + wantedFov : 'field of view back to Skyrim\'s own ' + FOV_DEFAULT); }
+    else { log('settings: Skyrim Platform could not set the field of view'); }
+    return applied;
   }
 
   let fovAt = 0;
   sp.on('update', guard('fov', () => {
-    if (!wantedFov) { return; }
+    if (!wantedFov && !fovOverrideApplied) { return; }
     // Cheap, and it has to be repeated: loading, a menu, mounting a horse
     // and anything that swaps the camera all put it back to the game's own
     // number. Once a second is under the noise floor and is not noticeable
@@ -12251,7 +12839,6 @@
     applyFov();
   }));
   try { sp.on('cameraStateChanged', guard('fovcam', () => { applyFov(); })); } catch (e) { }
-  if (wantedFov) { say('field of view set to ' + wantedFov); }
 
   /*
     HOW FAR PEOPLE AND NPCS ARE DRAWN, the same for everybody (#963).

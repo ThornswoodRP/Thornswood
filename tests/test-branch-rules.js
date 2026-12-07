@@ -29,12 +29,14 @@
 // the command that reads the live settings, and says none of the things that
 // stopped being true.
 //
-// #3617: with enforce_admins off, GitHub holds the admin account to none of
-// main's rules, yet the guide still said "GitHub refuses it" of a push to main
-// and that enforce_admins "went on". So the documents must also say who a push
-// or force push to main is refused for, and must not say any of the lines that
-// claimed GitHub refuses everybody. With --live it reads the rulesets too,
-// since a ruleset can hold an admin even with enforce_admins off.
+// #3617: with enforce_admins off, branch protection holds the admin account to
+// none of main's rules, and the guide said "GitHub refuses it" of a push to
+// main and that enforce_admins "went on". #5877: since 31 Oct main's ruleset
+// requires a pull request, refuses a force push and a delete, and lets nobody
+// past it (records/github-repo-settings.json, bypass_actors empty), so GitHub
+// refuses a push or force push to main from everybody, the admin account
+// included. So the documents must say that, and must not say the admin account
+// is let through. With --live it reads the ruleset off GitHub too.
 //
 //     node tests/test-branch-rules.js           the files only, no network
 //     node tests/test-branch-rules.js --live    also reads branch protection
@@ -96,7 +98,9 @@ yml.forEach(function (l) {
 // #5310, #5360: "gate-linux" is the gate's shares that run on Linux, and
 // "checks" the tree checks that need no Windows; neither builds (#5386).
 // #5958, #7117: "bot" runs the bot harnesses in a venv and builds nothing.
-const NOT_BUILDS = ['tested', 'pick', 'gate', 'gate-linux', 'report', 'checks', 'bot'];
+// #6537: "landed" reads the privacy page's day from main's history on a
+// main build only, and builds nothing.
+const NOT_BUILDS = ['tested', 'pick', 'gate', 'gate-linux', 'report', 'checks', 'bot', 'landed'];
 const main = jobs.filter(function (j) { return NOT_BUILDS.indexOf(j.id) < 0; });
 yes('build.yml has exactly one build job beside its gate and checks (found ' + main.length + ': ' + main.map(function (j) { return j.id; }).join(', ') + ')', main.length === 1);
 // The required check of a pull request needs every job of build-pr.yml
@@ -295,17 +299,23 @@ const sd = docs[0].text;
   [/Main refuses a force push\./, '"Main refuses a force push." with nobody named'],
   [/stopped holding the moment it went on/, 'that enforce_admins went on and stayed on'],
   [/went on, because Ship writes nothing/, 'that enforce_admins went on, as if it still is'],
-  [/refuses a push from everybody/i, 'that main refuses a push from everybody']
+  [/holds an admin to none of main's rules/, 'that GitHub holds an admin to none of main\'s rules (#5877: the ruleset does)'],
+  [/not (refuse one )?from the admin account|from the admin account it does not|admin account is not held|none of that applies\s+to the admin account/i, 'that the admin account is let through to main (#5877)']
 ].forEach(function (b) {
   yes('The guide does not say ' + b[1], !b[0].test(sd));
 });
-yes('The guide says GitHub holds an admin to none of main\'s rules while enforce_admins is off',
-    /enforce_admins off, GitHub holds an admin to none of main's rules/.test(sd));
-yes('The guide says for whom a push to main is refused: write access, not the admin account',
-    /GitHub refuses a push to main from write access\. It does not refuse one from the admin account/.test(sd) &&
-    /GitHub refuses it from write access; from the admin account it does not/.test(sd));
-yes('The guide says for whom a force push to main is refused',
-    /Never force push main: GitHub refuses it from write access, but not from the admin account/.test(sd));
+// #5877. What the record says main's ruleset is, which the guide's lines
+// below lean on: a pull request, no force push and no delete, nobody past it.
+const recMain = (((settings.repositories || []).find(r => r.repository === 'ThornswoodRP/Thornswood') || {}).rulesets || []).find(r => r.name === 'main') || {};
+const recTypes = (recMain.rules || []).map(r => r.type);
+yes('The record\'s main ruleset requires a pull request, refuses a force push and a delete, and lets nobody past it (' + JSON.stringify(recTypes) + ', bypass ' + JSON.stringify(recMain.bypass_actors) + ')',
+    ['pull_request', 'non_fast_forward', 'deletion'].every(k => recTypes.includes(k)) &&
+    Array.isArray(recMain.bypass_actors) && recMain.bypass_actors.length === 0);
+yes('The guide says GitHub refuses a push to main from everybody, the admin account included',
+    /GitHub refuses a push to main from everybody, the admin\s+account included/.test(sd) &&
+    /GitHub refuses it from everybody, the\s+admin account included/.test(sd));
+yes('The guide says GitHub refuses a force push to main from everybody, the admin account included',
+    /Never force push main: GitHub refuses it from everybody, the admin account included/.test(sd));
 yes('Ship.ps1 does not say main refuses a push from everybody',
     !/refuses a push from everybody|refuses a\s+#?\s*push from everybody/i.test(flat(shipSrc, true)));
 yes('The guide does not say Ship bumps the version; it says the version comes from the build (#5179)',
@@ -345,8 +355,8 @@ if (!LIVE) {
     yes('live: deleting main is refused', !(p.allow_deletions && p.allow_deletions.enabled));
     yes('live: write access has to come through a pull request, as the documents say', !!p.required_pull_request_reviews);
   }
-  // Rulesets hold an admin whatever enforce_admins says, so the guide's "GitHub
-  // holds an admin to none of main's rules" is true only while none reaches main.
+  // Rulesets hold an admin whatever enforce_admins says, so the guide's "the
+  // admin account included" stands on main's ruleset letting nobody past it.
   let rs = null;
   try {
     rs = JSON.parse(execSync('gh api repos/ThornswoodRP/Thornswood/rules/branches/main', { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }).toString('utf8'));
@@ -361,6 +371,21 @@ if (!LIVE) {
       .some(function (r) { return ((r.parameters && r.parameters.required_status_checks) || []).some(function (c) { return c.context === 'Build check result'; }); });
     yes('live: main\'s ruleset requires Build check result (GitHub says ' +
         JSON.stringify(rs.map(function (r) { return r.type; })) + ')', required);
+    const types = rs.map(function (r) { return r.type; });
+    yes('live: main\'s rules require a pull request and refuse a force push and a delete (#5877)',
+        ['pull_request', 'non_fast_forward', 'deletion'].every(function (k) { return types.includes(k); }));
+    // Which ruleset each rule comes from, read whole, for who may pass it.
+    const ids = rs.map(function (r) { return r.ruleset_id; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+    let by = null;
+    try {
+      by = ids.map(function (id) {
+        return JSON.parse(execSync('gh api repos/ThornswoodRP/Thornswood/rulesets/' + id, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] }).toString('utf8')).bypass_actors;
+      });
+    } catch (e) {
+      console.log('      ' + String(e.message).split('\n')[0]);
+    }
+    yes('live: those rulesets let nobody past them, the admin account included, as the guide says (#5877; GitHub says ' + JSON.stringify(by) + ')',
+        Array.isArray(by) && ids.length > 0 && by.every(function (b) { return Array.isArray(b) && b.length === 0; }));
   }
   let auto = null;
   try {

@@ -61,6 +61,17 @@ namespace Thornswood.Tests
                     .SetupWithoutStarting();
                 return SetupLook.Run();
             }
+            // launcher\tests\test-4754-install-log.ps1: what the install says
+            // is in sight while it installs, and nothing else. Its text is
+            // shaped by Skia too, for the same reason.
+            if (argv.Length > 1 && argv[1] == "setup-log")
+            {
+                AppBuilder.Configure<App>()
+                    .UseSkia()
+                    .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false })
+                    .SetupWithoutStarting();
+                return SetupLog.Run();
+            }
 
             bool pictures = argv.Length > 1 && argv[1] == "news-pictures";
             var builder = AppBuilder.Configure<App>();

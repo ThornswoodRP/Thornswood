@@ -51,7 +51,9 @@ $k = $wf.IndexOf("`n  deploy:")
 $check = if ($i -gt 0) { $wf.Substring(0, $i) } else { '' }
 $wait = if ($i -gt 0 -and $j -gt $i) { $wf.Substring($i, $j - $i) } else { '' }
 $coll = if ($j -gt 0 -and $k -gt $j) { $wf.Substring($j, $k - $j) } else { '' }
-$promote = if ($k -gt 0) { $wf.Substring($k) } else { '' }
+# The deploy job runs to the board jobs after it (test-promote-waits.ps1).
+$w = $wf.IndexOf("`n  # THE BOARD")
+$promote = if ($k -gt 0 -and $w -gt $k) { $wf.Substring($k, $w - $k) } elseif ($k -gt 0) { $wf.Substring($k) } else { '' }
 
 Yes 'promote-main.yml is started by hand only' ($wf -match '(?m)^on:\s*\n\s+workflow_dispatch:' -and $wf -notmatch '(?m)^\s+(push|pull_request|schedule|workflow_run):')
 Yes '  on main only, one at a time' ($wf.Contains("if: `${{ github.ref == 'refs/heads/main' }}") -and $wf -match '(?m)^\s+cancel-in-progress: false\s*$')

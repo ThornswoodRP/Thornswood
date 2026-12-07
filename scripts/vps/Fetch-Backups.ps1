@@ -22,6 +22,12 @@
   it would otherwise. The passphrase is the thing to keep carefully, and it is
   not in here.
 
+  ONLY THE ENCRYPTED ONES (#4841). A thornswood-<stamp>.zip with no .enc on
+  the VPS, such as the nightly's -Plain copy, has no signature, so nothing
+  could say it had not been changed. It is named on the VPS list as not
+  encrypted and is not brought down, kept, counted among the newest seven, or
+  told to the box as the newest copy.
+
   WHERE THEY LAND: local\backups in the repository (Where.ps1 Backups), or
   the folder -To names. Until 5 October it was Downloads\Thornswood-Backups;
   Patrick's rule that day is that Thornswood work on One lives only in the
@@ -98,6 +104,8 @@ $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here 'Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here 'Send-Script.ps1')
 
 function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c; Log $m }
 function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Host ('-' * $m.Length) -ForegroundColor DarkGray; Log "-- $m" }
@@ -127,7 +135,7 @@ function Set-Aside($path) {
 function Prune {
   if ($KeepDays -le 0) { return }
   $mine = @(Get-ChildItem -LiteralPath $To -File -EA SilentlyContinue |
-            Where-Object { $_.Name -match '^thornswood-(\d{8})-(\d{6})\.zip(\.enc)?$' } |
+            Where-Object { $_.Name -match '^thornswood-(\d{8})-(\d{6})\.zip\.enc$' } |
             Sort-Object Name -Descending)
   $cut = (Get-Date).Date.AddDays(-$KeepDays)
   $dropped = 0
@@ -183,13 +191,13 @@ $script:pruneFailed = 0
 # written, so nothing else ever reaches the command line.
 function Send-OffBoxMark {
   $newest = @(Get-ChildItem -LiteralPath $To -File -EA SilentlyContinue |
-              Where-Object { $_.Name -match '^thornswood-\d{8}-\d{6}\.zip(\.enc)?$' } |
+              Where-Object { $_.Name -match '^thornswood-\d{8}-\d{6}\.zip\.enc$' } |
               Sort-Object Name -Descending | Select-Object -First 1)
   if (-not $newest.Count) { Say '  the box was not told of a copy: there is none here' 'Yellow'; return }
   $name = $newest[0].Name
   $file = $WatchRoot.Replace('/', '\') + '\offbox.txt'
-  $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes("Set-Content -LiteralPath '$file' -Value '$name' -Encoding ASCII; 'MARKED'"))
-  $said = @(Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $enc" } 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+  $farLine = Get-ThornswoodFarCommand -Script "Set-Content -LiteralPath '$file' -Value '$name' -Encoding ASCII; 'MARKED'"
+  $said = @(Invoke-ThornswoodNative { & ssh @ssh $target $farLine } 2>&1 | ForEach-Object { "$_".Trim() } | Where-Object { $_ })
   if ($said -contains 'MARKED') { Say ("  told the box the newest copy here is {0}" -f $name) 'Green'; return }
   $first = $(if ($said.Count) { $said[0] } else { 'it said nothing' })
   Say ("  NOT TOLD  the box did not take {0} into {1}: {2}" -f $name, $file, $first) 'Red'
@@ -245,7 +253,7 @@ if ($Schedule) {
   Head 'Putting the fetch on a schedule on this machine'
   $home2 = Join-Path $env:LOCALAPPDATA 'Thornswood\Backups-Fetch'
   [void](New-Item -ItemType Directory -Path $home2 -Force)
-  foreach ($n in 'Fetch-Backups.ps1', 'Restore-Backup.ps1', 'Vps.ps1', 'vps.json') {
+  foreach ($n in 'Fetch-Backups.ps1', 'Restore-Backup.ps1', 'Vps.ps1', 'Send-Script.ps1', 'vps.json') {
     $from = Join-Path $Here $n
     if (-not (Test-Path -LiteralPath $from)) { Die "$n is not beside this script, so the task would not run." }
     Copy-Item -LiteralPath $from -Destination (Join-Path $home2 $n) -Force
@@ -284,22 +292,25 @@ foreach ($t in 'ssh', 'scp') {
 }
 if (-not (Test-Path -LiteralPath $To)) { [void](New-Item -ItemType Directory -Path $To -Force) }
 
-$e = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes(@"
+$farLine = Get-ThornswoodFarCommand -Script (@"
 Get-ChildItem '$($Remote.Replace('/','\'))' -File -EA SilentlyContinue |
   Where-Object { `$_.Name -match '^thornswood-\d{8}-\d{6}\.zip(\.enc)?`$' } |
   ForEach-Object { `$_.Name + '|' + `$_.Length }
-"@))
-$listing = Invoke-ThornswoodNative { & ssh @ssh $target "pwsh -NoProfile -EncodedCommand $e" } 2>&1
+"@)
+$listing = Invoke-ThornswoodNative { & ssh @ssh $target $farLine } 2>&1
 
 Head 'On the VPS'
 $onBox = @()
 foreach ($line in $listing) {
   $s = "$line".Trim()
-  if ($s -match '^(thornswood-\d{8}-\d{6}\.zip(?:\.enc)?)\|(\d+)$') {
+  if ($s -match '^(thornswood-\d{8}-\d{6}\.zip\.enc)\|(\d+)$') {
     $onBox += [pscustomobject]@{ Name = $Matches[1]; Length = [long]$Matches[2] }
+  } elseif ($s -match '^(thornswood-\d{8}-\d{6}\.zip)\|\d+$') {
+    # No .enc, so no signature: not a backup this can vouch for (#4841).
+    Say ("  NOT ENCRYPTED  {0}  has no signature, so it is not brought down or counted" -f $Matches[1]) 'Yellow'
   } elseif ($s) { Say "  $s" 'DarkGray' }
 }
-if (-not $onBox.Count) { Die "No backups on the VPS at $Remote. Has Install-Backup.ps1 been run, and has the task fired yet?" }
+if (-not $onBox.Count) { Die "No encrypted backups on the VPS at $Remote. Has Install-Backup.ps1 been run, and has the task fired yet?" }
 Say ("  {0} backup(s)" -f $onBox.Count)
 
 $want = @()

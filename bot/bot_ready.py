@@ -16,7 +16,7 @@ from bot_holds import ensure_hold_panel
 from bot_pings import ensure_ping_panel
 from bot_rules_gate import ensure_rules_gate
 from bot_staff_channel import watch_trouble
-from bot_reports import watch_reports
+from bot_reports import watch_prayers, watch_reports
 from bot_tickets import watch_closed_tickets
 from bot_ticket_panels import ensure_panel, watch_lines
 from bot_offices import ensure_office_panel, ensure_office_roles
@@ -29,6 +29,7 @@ from bot_news import watch_release_news
 from bot_restarts import watch_restarts
 from bot_watchdog import watch_services
 from bot_problems import ensure_problem_panel, watch_problems
+from bot_posts import watch_posts
 from bot_moderation import watch_moderation
 
 
@@ -178,7 +179,9 @@ async def on_ready():
         asyncio.create_task(watch_trouble())
         asyncio.create_task(watch_services())
         asyncio.create_task(watch_reports())
+        asyncio.create_task(watch_prayers())
         asyncio.create_task(watch_problems())
+        asyncio.create_task(watch_posts())      # #suggestions, #test-findings (#8125)
         asyncio.create_task(watch_moderation())
         asyncio.create_task(watch_known_issues())
         asyncio.create_task(watch_staff_notices())

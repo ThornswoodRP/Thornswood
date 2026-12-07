@@ -257,7 +257,7 @@ const ACTOR = 0xff000000;
     };
     const run = new Function('mp', 'require', 'globalThis', 'console', 'URL', 'Buffer', 'log', 'guard',
       'voicePort', 'setInterval', 'clearInterval', 'setTimeout', 'addItem', 'idOf', 'placeActors',
-      STAFF + '\nreturn globalThis.__thornswoodStaff;');
+      require('../../tests/fixtures/character-number-source')(src) + '\n' + STAFF + '\nreturn globalThis.__thornswoodStaff;');
     w.api = run(mp, require, g, { log: function () { } }, URL, Buffer, function () { },
       function (n, fn) { return fn; }, function () { return 1; },
       function () { return 0; }, function () { },
@@ -289,11 +289,11 @@ const ACTOR = 0xff000000;
   yes('a ban the door names: told, and the same sentence as { end } on the line, before the kick',
       w.to(4001).length === 1 && /^You are banned from Thornswood/.test(w.to(4001)[0]) &&
       w.endsTo(4001).length === 1 && w.endsTo(4001)[0] === w.to(4001)[0] && w.kicked.length === 0);
-  yes('a character dead for good: told, and the same sentence as { end }, before the kick',
-      w.to(6006).length === 1 && /^This character has died for good/.test(w.to(6006)[0]) &&
-      w.endsTo(6006).length === 1 && w.endsTo(6006)[0] === w.to(6006)[0]);
+  // Played on in the Soul Cairn since #7475, so no session of the dead ends.
+  yes('a character dead for good: no end line, and no kick is set',
+      w.to(6006).length === 0 && w.endsTo(6006).length === 0);
   w.fire();
-  yes('then both kicks', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) >= 0);
+  yes('then the ban\'s kick, and none for the dead', w.kicked.indexOf(70 + 4001) >= 0 && w.kicked.indexOf(70 + 6006) < 0);
   w.api.banSweep();
   yes('and the next sweep says neither again', w.to(4001).length === 1 && w.endsTo(4001).length === 1);
 })();
@@ -380,7 +380,7 @@ function game() {
     inject: function () { },
     tellServer: function (l) { g.told.push(l); },
     keysHeldNow: function () { return 0; },
-    raceMenuOpen: function () { return false; },
+    raceWasOpen: false,   // the race handler's answer, which the idle check reads (#4478)
     myName: function () { return 'Bjorn'; },
     lineStart: function (id, o) { g.lineStarts.push({ id: id, o: o }); },
     sp: {

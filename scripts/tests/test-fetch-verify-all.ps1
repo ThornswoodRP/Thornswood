@@ -23,6 +23,11 @@
     - the box is told the newest copy that opened, into offbox.txt in the
       watchdog's folder (#2755); never one nobody opened, and a box that
       does not take it fails the run
+    - a plain thornswood-<stamp>.zip on the VPS has no signature, so it is
+      named as not encrypted and never brought down, checked, kept or told
+      to the box, even when it is the newest (#4841); one already here from
+      before is not told to the box either, and a VPS with only plain ones
+      has no backups
 
   Runs under Windows PowerShell 5.1 and PowerShell 7. No network, no VPS,
   nothing outside a scratch folder under the temp folder.
@@ -60,7 +65,9 @@ $node = $node.Source
 Set-Content -LiteralPath (Join-Path $bin 'ssh.js') -Encoding ASCII -Value @'
 const fs = require('fs');
 const cmd = String(process.argv[process.argv.length - 1]);
-const said = Buffer.from(cmd.slice(cmd.lastIndexOf(' ') + 1), 'base64').toString('utf16le');
+// The script is the word after -EncodedCommand (#7674: -OutputFormat Text follows it).
+const enc = /-EncodedCommand (\S+)/.exec(cmd);
+const said = enc ? Buffer.from(enc[1], 'base64').toString('utf16le') : '';
 const m = /offbox\.txt' -Value '([^']+)'/.exec(said);
 if (m) {
   if (process.env.FAKE_MARK_REFUSE) { process.exitCode = 1; return; }
@@ -116,6 +123,7 @@ function Scene([hashtable]$files, [switch]$NoRestore, [switch]$NoKey, [string[]]
     $null = New-Item -ItemType Directory -Force -Path $scripts, $src, $to
     Copy-Item -LiteralPath (Join-Path $Vps 'Fetch-Backups.ps1') -Destination $scripts
     Copy-Item -LiteralPath (Join-Path $Vps 'Vps.ps1') -Destination $scripts
+    Copy-Item -LiteralPath (Join-Path $Vps 'Send-Script.ps1') -Destination $scripts
     $vj = Join-Path $Vps 'vps.json'
     if (Test-Path -LiteralPath $vj) { Copy-Item -LiteralPath $vj -Destination $scripts }
     if (-not $NoRestore) { Set-Content -LiteralPath (Join-Path $scripts 'Restore-Backup.ps1') -Value $fakeRestore -Encoding UTF8 }
@@ -146,6 +154,7 @@ function Scene([hashtable]$files, [switch]$NoRestore, [switch]$NoKey, [string[]]
 
 $old = 'thornswood-20261009-031500.zip.enc'
 $new = 'thornswood-20261010-031500.zip.enc'
+$plain = 'thornswood-20261011-031500.zip'
 
 try {
     $r = Scene @{ $old = 'BAD older'; $new = 'good newest' }
@@ -196,6 +205,20 @@ try {
     Yes "a short copy fails the run and is set aside, not kept as a backup (exit $($r.Code))" (
         $r.Code -ne 0 -and $r.Out -match 'SHORT' -and ($r.Left -notcontains $old) -and
         @($r.Left | Where-Object { $_ -like "$old.failed-*" }).Count -eq 1 -and $r.Checked -notcontains $old)
+
+    # #4841: a plain zip, newest by name, beside an encrypted one.
+    $r = Scene @{ $old = 'good'; $plain = 'plain, unsigned' }
+    Yes "a plain zip on the VPS is named as not encrypted, and the run passes (exit $($r.Code))" (
+        $r.Code -eq 0 -and $r.Out -match ('NOT ENCRYPTED\s+' + [regex]::Escape($plain)))
+    Yes '  it is not brought down or checked' (($r.Left -notcontains $plain) -and ($r.Checked -notcontains $plain) -and $r.Checked -contains $old)
+    Yes '  never called good, and the box is told the encrypted one though the plain one is newer' (
+        $r.Out -notmatch ('OK\s+' + [regex]::Escape($plain)) -and $r.Mark.Count -eq 2 -and $r.Mark[1] -eq $old)
+    $keep = $r.To
+    [IO.File]::WriteAllText((Join-Path $keep $plain), 'brought down before')
+    $r = Scene @{ $old = 'good' } -Keep $keep
+    Yes "one already here from before is not told to the box as the newest (exit $($r.Code))" ($r.Code -eq 0 -and $r.Mark.Count -eq 2 -and $r.Mark[1] -eq $old)
+    $r = Scene @{ $plain = 'plain, unsigned' }
+    Yes "a VPS with only plain zips has no backups, and says so (exit $($r.Code))" ($r.Code -ne 0 -and $r.Out -match 'No encrypted backups' -and $r.Checked.Count -eq 0)
 } finally {
     $env:PATH = $oldPath
     Remove-Item -LiteralPath $root -Recurse -Force -EA SilentlyContinue

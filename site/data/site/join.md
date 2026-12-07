@@ -99,6 +99,11 @@ server was built against and names its number. Install that revision, not a
 newer one Nexus may show first: a newer one keeps Play shut until the server
 catches up.
 
+No Vortex yet? Download it from [its page on Nexus Mods](https://www.nexusmods.com/site/mods/1)
+and install it. Open Vortex, log in to Nexus Mods in it with the same account,
+and let it handle Nexus download links when it offers to. Then press **Add to
+Vortex** on the collection's page, and Nexus hands the collection to Vortex.
+
 A new Nexus account has two stops before Vortex can start. First, some of the
 collection's mods are marked adult, and Nexus hides the collection until you
 turn on adult content in your Nexus Mods settings. In some countries Nexus
@@ -152,6 +157,11 @@ slot for a new one. Pick one and you are in. There is no address to type and
 no password to remember.
 
 ## Your first character
+
+Thornswood starts in 4E 205, shortly after the Skyrim Civil War and the
+Dragon Crisis. Think about where your character was during those events and
+what they need now. The [world guide](https://thornswood.net/world) explains
+the setting.
 
 A new character arrives in a quiet stone hall in a tunic and boots, and the
 race menu opens. That is where you make your face and give your character a

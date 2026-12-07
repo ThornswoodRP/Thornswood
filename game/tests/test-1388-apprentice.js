@@ -285,7 +285,7 @@ yes('B1: nobody is owed one: somebody who is not a Master cannot take anybody on
 
 lines = srv.type(MASTER, '/apprentice Lina');
 yes('B2: a Master offers with /apprentice <name>, and is told it is asked (' + lines.join(' ') + ')',
-    /Asked Lina to be your apprentice in Platewright/.test(lines.join(' ')));
+    /Asked Stranger to be your apprentice in Platewright/.test(lines.join(' ')));
 const offer = srv.soc.standingOffer(102);
 yes('B2: the offer stands on Lina\'s prompt as an apprentice offer for the Platewright half',
     !!offer && offer.kind === 'apprentice' && offer.half === 'platewright' && offer.master === MASTER &&

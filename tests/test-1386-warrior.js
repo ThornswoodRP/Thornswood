@@ -394,6 +394,7 @@ const mpFake = {
     if (prop === 'pos') { return a.pos.slice(); }
     if (prop === 'worldOrCellDesc') { return a.cell; }
     if (prop === 'isDead') { return a.dead; }
+    if (prop === 'thornswoodDown') { return a.down; }
     if (prop === 'profileId') { return a.pid; }
     if (prop === 'lastAnimEvent') { return a.anim; }
     if (prop === 'baseDesc') { return a.base; }
@@ -649,6 +650,18 @@ settle();
 yes('Break: the next hit on a person staggers them', world.staggers.length === 2 && world.staggers[1] === STRANGER);
 heal(STRANGER);
 
+// Down is out of the fight (#7705): a stagger took a downed body out of the
+// bleedout pose and stood it up, and a downed person cannot start one.
+later(60000);
+world.actors.get(BER).p.stamina = 1;
+world.actors.get(STRANGER).down = { down: true, at: 1 };
+M.use(BER, 'break');
+strike(BER, STRANGER, 0.1, {});
+settle();
+yes('a Break on somebody who is down sends no stagger', world.staggers.length === 2);
+world.actors.get(STRANGER).down = { down: false, at: 2 };
+heal(STRANGER);
+
 // Plant refuses the stagger the server sends.
 world.actors.get(BUL).p.stamina = 1;
 world.actors.get(BER).p.stamina = 1;
@@ -842,8 +855,15 @@ heal(BUL);
 // Cover.
 later(200000);
 world.actors.get(BUL).p.stamina = 1;
+/*
+  #4840: Cover is for your side. An attacker, a person outside the party, stands
+  nearer the Bulwark than the friend does; before #4840 the nearest person of
+  any side was picked, so Cover went to the one swinging at you.
+*/
+const FOE = actor(0xff000009, { pos: [30, 0, 0] });
 const cover = M.use(BUL, 'cover');
-yes('Cover is on the nearest person within 3 metres', cover === 'Cover on Person 3, for 8 seconds. While you block within 3 metres of them, they take 20% less damage.');
+yes('Cover is on the nearest party member within 3 metres, not the nearer person outside the party (#4840)',
+  cover === 'Cover on Person 3, of your party, for 8 seconds. While you block within 3 metres of them, they take 20% less damage.');
 strike(WOLF, FRIEND, 0.5, {});
 settle();
 yes('while the Bulwark is not blocking, Cover gives nothing', health(FRIEND) === 0.5);
@@ -857,7 +877,16 @@ yes('while the Bulwark blocks, the covered person takes 20% less, and moving doe
 strike(WOLF, STRANGER, 0.5, {});
 settle();
 yes('Cover is for one person: somebody else beside them gets nothing', health(STRANGER) === 0.5);
-heal(FRIEND); heal(STRANGER);
+strike(BUL, FOE, 0.5, {});
+settle();
+yes('the attacker standing nearest the Bulwark gets nothing from Cover (#4840)', health(FOE) === 0.5);
+heal(FRIEND); heal(STRANGER); heal(FOE);
+party.members = [1, 5];
+strike(WOLF, FRIEND, 0.5, {});
+settle();
+yes('somebody who leaves the party while Cover runs gets nothing from it (#4840)', health(FRIEND) === 0.5);
+heal(FRIEND);
+party.members = [1, 3, 5];
 world.actors.get(BUL).anim = 'blockStop';
 later(100);
 strike(WOLF, FRIEND, 0.5, {});
@@ -869,9 +898,16 @@ later(100000);
 const alone = actor(0xff000008, { pos: [20000, 0, 0] });
 states.set(alone, warrior('bulwark', 'expert'));
 const staminaAlone = world.actors.get(alone).p.stamina;
-yes('Cover with nobody within 3 metres is refused before any stamina is spent',
-  M.use(alone, 'cover') === 'Cover is for one person within 3 metres of you, and nobody is.' &&
+yes('Cover with no party is refused before any stamina is spent (#4840)',
+  M.use(alone, 'cover') === 'Cover is for somebody in your party, and you are not in one. Nothing happens.' &&
   world.actors.get(alone).p.stamina === staminaAlone);
+party.members = [1, 3, 5, 8];
+world.actors.get(FOE).pos = [20030, 0, 0];
+yes('Cover with nobody of the party within 3 metres is refused before any stamina is spent, though somebody else is that near (#4840)',
+  M.use(alone, 'cover') === 'Cover is for somebody in your party within 3 metres of you, and nobody is. Nothing happens.' &&
+  world.actors.get(alone).p.stamina === staminaAlone);
+party.members = [1, 3, 5];
+world.actors.get(FOE).pos = [90000, 0, 0];
 
 // A block costs stamina, and Set halves it (Patrick's A of 12 October). The
 // game's own rule: 0 plus 0.25 of what the block stopped, and the engine lets

@@ -1,9 +1,9 @@
 # NPC population catalogue
 
-Generated from the winning records in the 107-plugin load order.
+Generated from the winning records in the 106-plugin load order.
 These are source policies and counts. Release proof is recorded separately.
 
-14,668 placements inspected; 4,883 retained; 9,785 excluded.
+14,668 placements inspected; 4,576 retained; 10,092 excluded.
 
 Named pets and named enemies are excluded even when their source record lacks the Unique flag.
 Merchant traders and exterior transport services remain available.
@@ -15,16 +15,16 @@ listed interval; the deadline persists through restart. A corpse yields one shar
 
 | Hold | Retained NPCs |
 |---|---:|
-| Eastmarch | 475 |
-| Falkreath | 401 |
-| Haafingar | 349 |
-| Hjaalmarch | 382 |
+| Eastmarch | 459 |
+| Falkreath | 390 |
+| Haafingar | 348 |
+| Hjaalmarch | 378 |
 | Solstheim | 451 |
 | Whiterun | 523 |
-| Winterhold | 505 |
-| no hold | 304 |
+| Winterhold | 501 |
+| no hold | 37 |
 | the Pale | 377 |
-| the Reach | 531 |
+| the Reach | 527 |
 | the Rift | 585 |
 
 City animals: at most six per location. Farm livestock: at most eight per location.
@@ -48,7 +48,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | Location | Hold | Habitat | Tier | NPC count | Who | Return minutes |
 |---|---|---|---:|---:|---|---|
 | Stendarr's Beacon | the Rift | wilderness |  | 2 | animal 2 | 20 |
-| Forgotten Vale Cave | no hold | cave | 2 | 5 | animal 5 | 45 |
 | open ground in Tamriel | Falkreath | wilderness |  | 1 | transport 1 | 45 |
 | Markarth Side | Hjaalmarch | city |  | 4 | animal 2, trader 2 | 20, 360 |
 | Solitude Sewers | Haafingar | sewer | 1 | 8 | animal 8 | 30 |
@@ -66,7 +65,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | Frossel | Solstheim | dungeon | 1 | 8 | animal 2, enemy 6 | 30 |
 | Gyldenhul Barrow | Solstheim | dungeon | 4 | 2 | enemy 2 | 90 |
 | Horker Island | Solstheim | wilderness |  | 4 | animal 4 | 20 |
-| Apocrypha | no hold | wilderness |  | 3 | enemy 3 | 45 |
 | Nchardak | Solstheim | dungeon | 3 | 16 | animal 4, enemy 12 | 60 |
 | Temple of Miraak | Solstheim | dungeon | 4 | 20 | enemy 20 | 90 |
 | Vahlok's Tomb | Solstheim | dungeon | 4 | 20 | enemy 20 | 90 |
@@ -84,14 +82,10 @@ than one is on more than one row, and the rows add up to the hold table.
 | Sun Stone | Solstheim | wilderness |  | 4 | enemy 4 | 45 |
 | Water Stone | Solstheim | wilderness |  | 3 | enemy 3 | 45 |
 | open ground in DLC2SolstheimWorld | Solstheim | wilderness |  | 15 | animal 10, enemy 3, transport 2 | 20, 30, 45 |
-| Apocrypha | no hold | dungeon | 3 | 7 | enemy 7 | 60 |
-| Apocrypha | no hold | dungeon | 3 | 10 | enemy 10 | 60 |
 | Raven Rock | Solstheim | city |  | 6 | trader 4, transport 2 | 45, 360 |
 | Skaal Village | Solstheim | city |  | 2 | animal 1, trader 1 | 20, 360 |
 | Tel Mithryn | Solstheim | interior |  | 1 | trader 1 | 360 |
-| Sea Cave | Winterhold | cave | 1 | 4 | animal 3, enemy 1 | 30 |
 | Kolskeggr Mine | the Reach | dungeon | 1 | 5 | enemy 5 | 30 |
-| Glacial Crevice | no hold | interior |  | 1 | animal 1 | 20 |
 | WindhelmMarketplaceExterior | Eastmarch | city |  | 6 | animal 6 | 20 |
 | RiftenCitySoutheast | the Rift | city |  | 2 | animal 2 | 20 |
 | Solstheim | Solstheim | wilderness |  | 3 | enemy 3 | 45 |
@@ -157,7 +151,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | Blind Cliff Cave | the Reach | dungeon | 1 | 6 | enemy 6 | 30 |
 | Blizzard Rest | the Pale | giant-camp |  | 3 | animal 2, enemy 1 | 240 |
 | Bloated Man's Grotto | Falkreath | dungeon | 1 | 2 | animal 2 | 30 |
-| The Mind Of A Madman | Haafingar | interior |  | 1 | animal 1 | 20 |
 | Twilight Sepulcher | Falkreath | wilderness |  | 1 | animal 1 | 20 |
 | Southfringe Sanctum | Falkreath | dungeon | 1 | 8 | animal 2, enemy 6 | 30 |
 | Broken Fang Cave | Whiterun | cave | 1 | 5 | enemy 5 | 30 |
@@ -303,7 +296,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | Robber's Gorge | Hjaalmarch | bandit-camp |  | 9 | animal 3, enemy 6 | 45 |
 | Shadowgreen Cavern | Haafingar | dungeon | 1 | 8 | animal 4, enemy 4 | 30 |
 | Shimmermist Cave | Whiterun | cave | 2 | 12 | animal 4, enemy 8 | 45 |
-| The Icerunner | Hjaalmarch | dungeon | 1 | 4 | enemy 4 | 30 |
 | Brinehammer | the Pale | dungeon | 1 | 7 | animal 7 | 30 |
 | Pride of Tel Vos | Winterhold | dungeon | 1 | 4 | animal 1, enemy 3 | 30 |
 | Winter War | Winterhold | bandit-camp |  | 4 | enemy 4 | 45 |
@@ -313,7 +305,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | Sightless Pit | Winterhold | dungeon | 2 | 12 | animal 4, enemy 8 | 45 |
 | Silent Moons Camp | Whiterun | bandit-camp |  | 7 | enemy 7 | 45 |
 | Silverdrift Lair | the Pale | dungeon | 1 | 8 | enemy 8 | 30 |
-| Skuldafn | Eastmarch | dungeon | 1 | 8 | enemy 8 | 30 |
 | Sleeping Tree Camp | Whiterun | cave | 1 | 1 | enemy 1 | 30 |
 | Sleeping Tree Camp | Whiterun | giant-camp |  | 3 | animal 2, enemy 1 | 240 |
 | Snapleg Cave | Eastmarch | cave | 2 | 12 | animal 10, enemy 2 | 45 |
@@ -357,7 +348,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | Movarth's Lair | Hjaalmarch | dungeon | 1 | 8 | animal 3, enemy 5 | 30 |
 | Ansilvund | Eastmarch | dungeon | 1 | 8 | enemy 8 | 30 |
 | open ground in DLC1HunterHQWorld | no hold | wilderness |  | 1 | animal 1 | 20 |
-| Apocrypha | no hold | dungeon | 3 | 14 | enemy 14 | 60 |
 | POIBlackreach07 | no hold | wilderness |  | 1 | enemy 1 | 45 |
 | open ground in Blackreach | no hold | wilderness |  | 1 | animal 1 | 20 |
 | open ground in Blackreach | no hold | wilderness |  | 2 | animal 2 | 20 |
@@ -380,64 +370,15 @@ than one is on more than one row, and the rows add up to the hold table.
 | Reeking Cave | Haafingar | cave | 1 | 1 | animal 1 | 30 |
 | Volkihar Ruins | Haafingar | dungeon | 2 | 12 | enemy 12 | 45 |
 | Volkihar Undercroft | Haafingar | dungeon | 2 | 12 | animal 2, enemy 10 | 45 |
-| DLC2 WarehouseSpiders | no hold | interior |  | 13 | animal 13 | 20 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 13 | enemy 13 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| SoulCairnTest | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| DLC01SoulCairnOrigin | no hold | wilderness |  | 4 | enemy 4 | 45 |
-| 0BearQOrigin | no hold | wilderness |  | 2 | animal 2 | 20 |
-| open ground in 0WHMiniBearQuestWorld | no hold | wilderness |  | 1 | animal 1 | 20 |
 | Damphall Mine | Solstheim | bandit-camp |  | 3 | enemy 3 | 45 |
 | Damphall Mine | Solstheim | dungeon | 2 | 12 | enemy 12 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| SoulCairnPOI06 | no hold | wilderness |  | 1 | enemy 1 | 45 |
 | The Midden | Winterhold | dungeon | 1 | 2 | enemy 2 | 30 |
-| DLC01SoulCairnCraterKeeper | no hold | wilderness |  | 3 | enemy 3 | 45 |
-| SoulCairnPOIRJ08 | no hold | wilderness |  | 4 | enemy 4 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 3 | enemy 3 | 45 |
-| SoulCairnPOIRJ02 | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| SoulCairnPOIRJ07 | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| SoulCairnPOIRJ09 | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| SoulCairnTome03 | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| SoulCairnPOIRJ05 | no hold | wilderness |  | 2 | animal 2 | 20 |
-| SoulCairnTest2 | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| DLC01SoulCairnForestKeeper | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| SoulCairnPOI03 | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| SoulCairnPOI08 | no hold | wilderness |  | 3 | enemy 3 | 45 |
-| SoulCairnPOIMaze | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| SCTest1 | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| SoulCairnPOI05 | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 4 | enemy 4 | 45 |
-| SoulCairnPOI04 | no hold | wilderness |  | 3 | enemy 3 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| SoulCairnTome02 | no hold | wilderness |  | 4 | enemy 4 | 45 |
-| SoulCairnPOI01 | no hold | wilderness |  | 4 | enemy 4 | 45 |
-| SoulCairnStartAmbush | no hold | wilderness |  | 3 | enemy 3 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| DLC01SoulCairnCemetaryKeeper01 | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01SoulCairn | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| SoulCairnHuskMerchant | no hold | wilderness |  | 1 | enemy 1 | 45 |
 | open ground in Blackreach | no hold | wilderness |  | 4 | animal 4 | 20 |
 | Lakeview Manor | Falkreath | wilderness |  | 4 | animal 4 | 20 |
-| Apocrypha | no hold | dungeon | 3 | 8 | enemy 8 | 60 |
 | Bristleback Cave | Solstheim | cave | 1 | 8 | enemy 8 | 30 |
 | Valthume | the Reach | dungeon | 3 | 16 | animal 1, enemy 15 | 60 |
-| open ground in BluePalaceWingWorld | no hold | wilderness |  | 1 | enemy 1 | 45 |
 | Ironbind Barrow | Winterhold | dungeon | 1 | 8 | animal 4, enemy 4 | 30 |
 | Ebony Warrior's Camp | the Rift | wilderness |  | 1 | animal 1 | 30 |
-| Apocrypha | no hold | wilderness |  | 3 | enemy 3 | 45 |
 | open ground in Tamriel | Winterhold | wilderness |  | 2 | animal 2 | 30 |
 | open ground in Tamriel | Winterhold | wilderness |  | 3 | animal 3 | 20, 30 |
 | WinterholdJailExteriorNew | Winterhold | wilderness |  | 2 | animal 2 | 20 |
@@ -451,12 +392,10 @@ than one is on more than one row, and the rows add up to the hold table.
 | open ground in Tamriel | Winterhold | wilderness |  | 2 | animal 2 | 20 |
 | open ground in Tamriel | Winterhold | wilderness |  | 2 | animal 2 | 20 |
 | Headwaters of Harstrad | Solstheim | wilderness |  | 2 | animal 2 | 20 |
-| Frozen Caverns | Eastmarch | cave | 1 | 8 | enemy 8 | 30 |
 | Bloodskal Barrow | Solstheim | bandit-camp |  | 4 | enemy 4 | 45 |
 | Bloodskal Barrow | Solstheim | dungeon | 2 | 3 | enemy 3 | 45 |
 | Colcinder Cave | Solstheim | cave | 3 | 7 | animal 4, enemy 3 | 60 |
 | The Estates' Edge | Falkreath | interior |  | 1 | trader 1 | 360 |
-| Apocrypha | no hold | dungeon | 3 | 6 | enemy 6 | 60 |
 | The Ratway | the Rift | sewer | 1 | 2 | animal 2 | 30 |
 | Moldering Ruins | Whiterun | dungeon | 1 | 5 | enemy 5 | 30 |
 | open ground in Tamriel | Haafingar | wilderness |  | 1 | animal 1 | 20 |
@@ -499,7 +438,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | DLC1AncestorGladePortcullis | no hold | wilderness |  | 2 | enemy 2 | 45 |
 | open ground in DLC1AncestorsGladeWorld | no hold | wilderness |  | 1 | enemy 1 | 45 |
 | North Skybound Watch | Falkreath | dungeon | 1 | 8 | animal 1, enemy 7 | 30 |
-| open ground in DLC1DarkfallPassageWorld | no hold | wilderness |  | 5 | animal 5 | 20 |
 | Castle Volkihar | Haafingar | wilderness |  | 4 | enemy 4 | 45 |
 | Arkngthamz | Falkreath | dungeon | 2 | 12 | animal 7, enemy 5 | 45 |
 | Redwater Den | the Rift | dungeon | 1 | 8 | enemy 8 | 30 |
@@ -512,16 +450,7 @@ than one is on more than one row, and the rows add up to the hold table.
 | Windstad Manor | Hjaalmarch | wilderness |  | 5 | animal 5 | 20 |
 | Heljarchen Hall | the Pale | wilderness |  | 4 | animal 4 | 20 |
 | Abandoned Shack | Hjaalmarch | wilderness |  | 2 | animal 2 | 20 |
-| open ground in DLC01Boneyard | no hold | wilderness |  | 15 | enemy 15 | 45 |
 | Markarth Ruins | the Reach | dungeon | 2 | 4 | animal 2, enemy 2 | 45 |
-| Obscured Passage | the Reach | dungeon | 1 | 4 | animal 4 | 30 |
-| open ground in DLC1DarkfallPassageWorld | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC1DarkfallPassageWorld | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC1DarkfallPassageWorld | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC1DarkfallPassageWorld | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| DLC1DarkfallPassageEndStart | no hold | wilderness |  | 1 | animal 1 | 60 |
-| open ground in DLC1DarkfallPassageWorld | no hold | wilderness |  | 4 | animal 4 | 20, 60 |
-| open ground in DLC1DarkfallPassageWorld | no hold | wilderness |  | 3 | enemy 3 | 45 |
 | WinterholdCollegeJailExterior | Winterhold | wilderness |  | 1 | animal 1 | 30 |
 | open ground in Tamriel | Winterhold | wilderness |  | 5 | animal 5 | 20, 30 |
 | open ground in Tamriel | Winterhold | wilderness |  | 1 | animal 1 | 20 |
@@ -534,7 +463,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | Brinewater Grotto | Haafingar | wilderness |  | 5 | animal 4, transport 1 | 20, 45 |
 | Fort Greenwall, Underworks | the Rift | sewer | 1 | 5 | animal 4, enemy 1 | 30 |
 | Sunderstone Gorge | Falkreath | dungeon | 1 | 8 | enemy 8 | 30 |
-| Reaper's Lair | no hold | dungeon | 2 | 4 | enemy 4 | 45 |
 | POIReach34 | the Reach | wilderness |  | 2 | enemy 2 | 45 |
 | Morvunskar Crypts | Eastmarch | dungeon | 2 | 12 | animal 6, enemy 6 | 45 |
 | Shroud Hearth Barrow | the Rift | dungeon | 1 | 8 | enemy 8 | 30 |
@@ -617,7 +545,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | open ground in Tamriel | the Reach | wilderness |  | 2 | animal 2 | 20 |
 | open ground in Tamriel | the Reach | wilderness |  | 3 | animal 3 | 20 |
 | open ground in Tamriel | the Reach | wilderness |  | 1 | animal 1 | 20 |
-| Quick Test Cell | no hold | interior |  | 1 | animal 1 | 20 |
 | open ground in Tamriel | the Reach | wilderness |  | 2 | animal 2 | 20 |
 | MarkarthPass | the Reach | wilderness |  | 1 | animal 1 | 20 |
 | open ground in Tamriel | the Reach | wilderness |  | 2 | animal 2 | 20 |
@@ -655,9 +582,7 @@ than one is on more than one row, and the rows add up to the hold table.
 | open ground in DLC1HunterHQWorld | no hold | wilderness |  | 1 | animal 1 | 20 |
 | DLC1HunterWorldStart | no hold | wilderness |  | 1 | animal 1 | 20 |
 | open ground in DLC1HunterHQWorld | no hold | wilderness |  | 3 | animal 1, enemy 2 | 20, 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | animal 1 | 20 |
 | Stony Creek Cave | Eastmarch | cave | 1 | 5 | enemy 5 | 30 |
-| Sharpslope Cave | no hold | cave | 2 | 5 | animal 2, enemy 3 | 45 |
 | open ground in Tamriel | Winterhold | wilderness |  | 6 | animal 6 | 20 |
 | open ground in Tamriel | Winterhold | wilderness |  | 1 | animal 1 | 30 |
 | open ground in Tamriel | Winterhold | wilderness |  | 2 | animal 2 | 20 |
@@ -1117,8 +1042,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | open ground in Tamriel | Hjaalmarch | wilderness |  | 1 | animal 1 | 20 |
 | open ground in Tamriel | Hjaalmarch | wilderness |  | 3 | animal 3 | 20 |
 | open ground in Tamriel | Hjaalmarch | wilderness |  | 1 | animal 1 | 20 |
-| JaphetsFollyMarkers | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| JaphetsFollyOrigin | no hold | wilderness |  | 3 | enemy 3 | 45 |
 | open ground in Tamriel | the Reach | wilderness |  | 1 | animal 1 | 20 |
 | open ground in Tamriel | the Reach | wilderness |  | 2 | animal 2 | 20 |
 | MilitaryCampReachSonsOLD | the Reach | wilderness |  | 1 | animal 1 | 20 |
@@ -1417,7 +1340,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | open ground in Tamriel | the Rift | wilderness |  | 1 | animal 1 | 20 |
 | open ground in Tamriel | the Rift | wilderness |  | 1 | animal 1 | 20 |
 | open ground in Tamriel | the Rift | wilderness |  | 1 | animal 1 | 20 |
-| E3 Bleak Falls Barrow | Falkreath | dungeon | 1 | 8 | enemy 8 | 30 |
 | open ground in Tamriel | Whiterun | wilderness |  | 2 | animal 2 | 240 |
 | open ground in Tamriel | Whiterun | wilderness |  | 2 | animal 2 | 20 |
 | open ground in Tamriel | Whiterun | wilderness |  | 1 | animal 1 | 20 |
@@ -1865,40 +1787,11 @@ than one is on more than one row, and the rows add up to the hold table.
 | open ground in Tamriel | the Rift | wilderness |  | 2 | animal 2 | 20 |
 | open ground in Tamriel | the Rift | wilderness |  | 1 | enemy 1 | 45 |
 | open ground in Tamriel | the Rift | wilderness |  | 1 | animal 1 | 20 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 2 | animal 2 | 20 |
-| TempleStart | no hold | wilderness |  | 4 | enemy 4 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | enemy 1 | 45 |
 | Traitor's Post | Eastmarch | wilderness |  | 4 | enemy 4 | 45 |
 | Windward Ruins | the Pale | wilderness |  | 2 | animal 2 | 20 |
 | Snowpoint Beacon | Winterhold | bandit-camp |  | 2 | enemy 2 | 45 |
 | Yorgrim Overlook | the Pale | wilderness |  | 4 | animal 2, enemy 2 | 20, 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| DLC1FVWayShrine01 | no hold | wilderness |  | 1 | animal 1 | 20 |
 | KynesgroveBurialMound09 | Eastmarch | wilderness |  | 4 | animal 4 | 20 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | animal 1 | 60 |
-| DLC1FalmerValleyPOI04 | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | animal 1 | 20 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | animal 1 | 20 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 3 | animal 1, enemy 2 | 20, 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | animal 1 | 60 |
-| DLC1FalmerValleyPOI02 | no hold | wilderness |  | 1 | animal 1 | 20 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| FalmerTempleExterior01 | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| FalmerPlayground | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 2 | animal 2 | 20 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 2 | enemy 2 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 2 | animal 2 | 20 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | animal 1 | 60 |
-| FalmerValleyStart | no hold | wilderness |  | 3 | animal 3 | 20, 60 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | animal 1 | 60 |
-| DLC1FalmerValleyPOI07 | no hold | wilderness |  | 4 | animal 3, enemy 1 | 20, 45 |
-| DLC1FalmerValleyPOI06 | no hold | wilderness |  | 1 | enemy 1 | 45 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 1 | enemy 1 | 45 |
 | Froki's Shack | the Rift | wilderness |  | 3 | animal 3 | 20 |
 | Rift Watchtower | the Rift | bandit-camp |  | 4 | animal 2, enemy 2 | 45 |
 | Rkund | the Rift | wilderness |  | 3 | enemy 3 | 45 |
@@ -1926,8 +1819,6 @@ than one is on more than one row, and the rows add up to the hold table.
 | Lund's Hut | Whiterun | interior |  | 2 | animal 2 | 20 |
 | Lund's Hut | Whiterun | wilderness |  | 4 | animal 4 | 20 |
 | Drelas Cottage | Whiterun | wilderness |  | 5 | animal 5 | 20 |
-| Warehouses | Falkreath | interior |  | 3 | animal 3 | 20 |
-| open ground in DLC01FalmerValley | no hold | wilderness |  | 5 | enemy 5 | 45 |
 | Valkygg | Hjaalmarch | dungeon | 3 | 1 | animal 1 | 60 |
 | open ground in DLC2SolstheimWorld | Solstheim | wilderness |  | 1 | enemy 1 | 45 |
 | open ground in DLC2SolstheimWorld | Solstheim | wilderness |  | 1 | enemy 1 | 45 |

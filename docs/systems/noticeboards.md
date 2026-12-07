@@ -151,14 +151,17 @@ A haul is a job with a pay and a destination. The posting fee is still
 this fee. The pay is extra. See
 [Free Skyrim Trading Company](trading-company.md).
 
-A letter is a job with a named person at the other end. You post it
+A letter is a job with one character at the other end. You post it
 from the board's panel: Write a letter, with who it is for and the
 words. The words are the letter, up to 300 characters, the same cap
 as `/ooc`.
 
-Quote marks in the recipient name remain part of that name when the letter
-is posted and handed over. The server keeps its existing name and first-name
-matching rules; it does not remove quotes or guess a different recipient.
+Who it is for is picked, not typed (Patrick, 30 Nov, #4834): the list
+is your friends, the characters whose names you know (#7476), and two
+with the same name show their profile beside it. The letter is for that
+one character, by its profile, so somebody else who carries the same
+name is not it. A friend who is not in the world can be written to.
+With no friends yet, the panel says so and offers no letter.
 
 It costs 35 gold up front. 20 is the board fee and stays with the hold.
 15 is the courier's pay, and it is held
@@ -170,9 +173,12 @@ words. Take takes it the way it takes a job. One taker. Looking at
 the named person, within the trade reach, about 10 metres, the
 courier's look prompt shows E, Hand over the letter. E hands them the
 words and pays the courier the 15. The row is there only while you
-carry a letter for the person you are looking at. A wrong person is
-refused. The server does not judge what the letter says. It checks
-the name.
+carry a letter for the character you are looking at. Anybody else is
+refused, the letter stays with the courier and nothing is paid, and the
+refusal names them only if the courier knows their name. The server
+does not judge what the letter says. It checks the character. A
+letter for a character that ends is for nobody, since the profile
+comes back as a new character: its sender takes it down for the 15.
 
 Put it back puts the letter back on the board. Take down, by the
 sender, before it is delivered, returns the 15 and keeps the board fee. A
@@ -184,7 +190,7 @@ province is not a notice. A letter is the same: you write it standing
 there.
 
 A parcel is a letter with something in it (#4560). Send a parcel, on
-the board's panel, asks who it is for, what goes in it, picked from your
+the board's panel, asks which friend it is for, as a letter does, what goes in it, picked from your
 pack (not gold, and nothing you are wearing), how many, a letter to go
 with it, and the courier's pay. It costs 20 for the board and the pay
 you name, at least 15 (Patrick, 12 Nov), held the way a haul's pay is.
@@ -195,8 +201,8 @@ with the parcel on the hold's ledger, never in your pack and never in
 the drop box.
 
 The wall shows a sealed parcel and who it is for. It is taken like a
-letter and handed over the same way, face to face: looking at the named
-person within about 10 metres, E hands it over. What is in it goes into
+letter and handed over the same way, face to face: looking at the
+character it is for within about 10 metres, E hands it over. What is in it goes into
 their pack, and the parcel comes off the board once their pack is saved
 with it. The courier's pay comes out of the ledger then. A server that
 stops between the two never loses it or makes two: it is still on the
@@ -294,12 +300,12 @@ Letters are in the server and on the panels (#1595): Write a letter
 on the board's panel, the 35, the 300 characters, the sealed line on
 the wall and the panels, Take, Put it back, the 15 back on Take
 down, and Hand over the letter on the look prompt, which pays the
-courier the 15 out of the ledger it was held on. The name on a letter
-matches the whole of a character's name or its first words. The
-prompt's row comes from the server's list of who is near you, which
-marks a person you carry a letter for; the key sends the id the
-crosshair gives, the same as Trade, and the server checks the name,
-the reach and the place again. The key is E, Skyrim's own Activate,
+courier the 15 out of the ledger it was held on. A letter is for one
+character, picked from the sender's friends and kept by profile
+(#4834). The prompt's row comes from the server's list of who is near
+you, which marks the character you carry a letter for; the key sends
+the id the crosshair gives, the same as Trade, and the server checks
+the character, the reach and the place again. The key is E, Skyrim's own Activate,
 wherever it is bound: which key was asked on #1595, and E is the
 suggested answer, because every letter is already taken and U, the
 other key on a person, is Let sleep here, which can be up at the same

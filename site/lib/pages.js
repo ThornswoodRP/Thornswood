@@ -10,7 +10,7 @@
 // needs this one back finds them (a function is there from the top of its
 // file).
 module.exports = { fillCreditsCommits, fillCreditsSupporters, fillLoreLine, fillPage,
-  pageHtml, pageMarkdown, readLines, roadmapBoard, supporterRoles };
+  noComments, pageHtml, pageMarkdown, readLines, roadmapBoard, supporterRoles };
 
 const fs     = require('fs');
 const path   = require('path');
@@ -108,8 +108,8 @@ const SITE = path.join(DATA, 'site');
    crawler read the same words. home.js kept a second list for the tab until
    #3138, and the two had drifted apart on two pages. */
 const BLURB = {
-  '/':          ['Thornswood', 'A Skyrim roleplay server set fifty years after the civil war. The world still has people in it.'],
-  '/world':     ['The world', 'Fifty years after the Stormcloaks won. A free Skyrim, an Empire with an embassy and no soldiers, and the White Harbour Accord.'],
+  '/':          ['Thornswood', 'A Skyrim roleplay server set in 4E 205, after the Civil War and the Dragon Crisis.'],
+  '/world':     ['The world', 'Skyrim in 4E 205, after the Civil War and the Dragon Crisis, while the Jarls choose a successor.'],
   '/rules':     ['Rules', 'Nine rules, short on purpose. Nobody dies without agreeing to, play a person rather than a legend, and staff decide.'],
   '/join':      ['How to join', 'What you need, how to apply, and what happens between pressing Play and arriving in your town.'],
   '/credits':   ['Credits', 'Everyone whose work Thornswood is built on.'],
@@ -371,10 +371,25 @@ function pageMarkdown(name) {
 // status lines. The file's own comment says its rules, and
 // site\tests\test-3147-lines.js holds them, so nothing here checks a line again.
 // ==== thornswood lines ====
+/* The text with its HTML comments out (#5641). One pass of the pattern
+   below can leave a new "<!--" behind: taking "<!--x-->" out of
+   "<!<!--x-->--" joins the two halves into one. So the pass runs until
+   nothing changes, and an opener left with no "-->" after it hides the rest
+   of the text, as it does where the file is shown, so a note left open is
+   never read as a line. The harnesses strip with this one too
+   (tests/html-comments.js); Go.ps1 and tests/test-3656-public-words.py
+   carry the same steps, and tests/test-5641-comment-strips.js holds them
+   to it. */
+function noComments(text) {
+  let out = String(text == null ? '' : text), was;
+  do { was = out; out = out.replace(/<!--[\s\S]*?-->/g, ''); } while (out !== was);
+  const open = out.indexOf('<!--');
+  return open < 0 ? out : out.slice(0, open);
+}
 function parseLines(md) {
   const out = { hints: [], lore: [] };
   let list = null, last = null;
-  String(md == null ? '' : md).replace(/<!--[\s\S]*?-->/g, '').split(/\r?\n/).forEach(function (l) {
+  noComments(md).split(/\r?\n/).forEach(function (l) {
     const head = /^##\s+(.*?)\s*$/.exec(l);
     if (head) {
       list = /^hints$/i.test(head[1]) ? 'hints' : /^lore lines$/i.test(head[1]) ? 'lore' : null;

@@ -192,10 +192,37 @@ WHAT IT PUTS IN THE PLUGIN
       reference carries, then its cell's, then the ground under a world's
       persistent cell, then the nearest ground within six cells that names a
       place, with the policy's place holds (4) read in. A Thornswood
-      plugin's own placement outside its hold, and one a quest or trade
-      table draws from (SOURCE_TABLES), stop the build. Which ones was
-      measured by scripts/dev/Measure-HoldResources.py, and the policy says
-      what it found beside each.
+      plugin's own placement outside its hold stops this step. The retrieval
+      step checks the manifest against all four protected source tables
+      once they are available (#6364). The policy records the measurements
+      from scripts/dev/Measure-HoldResources.py beside each resource.
+      An ore seam outside its hold is not switched off but turned (#7477):
+      the same placement, its place, scale, location and enable parent its
+      own, with the same vein of an ordinary ore as its base (seam_target),
+      so the mine keeps its ore. Switching the 88 malachite and quicksilver
+      seams off is what left Steamscorch Mine and a dozen caves with none.
+      Only one no ordinary ore has the vein of is still switched off.
+
+  10b. The rare seams outside their one place (#1380, #7477). The gamemode's
+      RARE_PLACES (game/gamemode/custom-quests.ts) bind each rare seam to one
+      building's cell, and mineRare answers "This place is shut." at every
+      other vein of it, so Redbelly Mine's three ebony seams and sixteen of
+      Gloombound Mine's were ore nobody could take. Each such seam is turned
+      the same way, master taken as expert. One whose vein no ordinary ore
+      has (the Solstheim gems, stalhrim), one a quest or trade table draws
+      from, and one in a place this plugin cannot copy stay shut.
+
+  10c. New seams in the caves and mines that have too few (#7477).
+      game/data/new-seams.json, measured by scripts/dev/Measure-NewSeams.js,
+      holds each one: a Bethesda seam's place on a kit piece of the cave
+      and mine kit, put on another placement of the same piece in a cave
+      short of seams, held to the cell's navmesh and kept clear of other
+      seams, doors and furniture. Each is placed here as this plugin's own
+      record, in its cell's temporary children, with its own id from the
+      table, so its deposit keeps its id from build to build. Its ore is an
+      ordinary one, shared out over its hold the way the hold's standing
+      seams have them. A host piece that moved since it was measured stops
+      the build: the table is measured again.
 
   A placed actor's or item's override needs the cell it stands in, and the worldspace
   for an exterior, so those are copied too, EXACTLY as the winning plugin has
@@ -225,9 +252,11 @@ WHY NOT IN Thornswood-Content.esp
 
 WHY IT IS LIGHT (ESL FLAGGED)
 
-  It adds no record of its own, only overrides, so it takes no full load order
-  slot: every full plugin keeps its index, and no world reset follows from
-  adding it. The server's load order already carries light plugins (#1715).
+  It takes no full load order slot: every full plugin keeps its index, and no
+  world reset follows from adding it. Nearly everything in it overrides a
+  record; the only records of its own are the new seams (10c), in a light
+  plugin's own ids (0x800 to 0xFFF), which the table keeps from build to
+  build. The server's load order already carries light plugins (#1715).
 
 WHAT IT READS
 
@@ -315,7 +344,9 @@ each. Exit 1 on any refusal.
 
 import argparse
 import collections
+import decimal
 import hashlib
+import math
 import io
 import json
 import os
@@ -334,6 +365,7 @@ import claimable_doors  # noqa: E402 (four individually reviewed XLOC-only overr
 sys.path.insert(0, HERE)
 import cistern_passage  # noqa: E402 (retired TG01 physical surface-passage sequence)
 import authored_doors  # noqa: E402 (default locks across the recorded load order)
+import character_colors  # noqa: E402 (the RaceMenu palettes and stock eyes, #8008)
 import last_recipe  # noqa: E402  (the recipe each machine builds this plugin from, #2791)
 import own_plugins  # noqa: E402  (where each plugin of the load order is read from, #2923)
 
@@ -343,6 +375,10 @@ VANILLA = ('skyrim.esm', 'update.esm', 'dawnguard.esm', 'hearthfires.esm', 'drag
 DATA_DIR = 'C:\\Thornswood\\Game\\Data'
 CATALOGUE = os.path.join(ROOT, 'game', 'data', 'npc-population.json')
 POLICY = os.path.join(ROOT, 'game', 'data', 'last-plugin-policy.json')
+CHARGEN = os.path.join(ROOT, 'game', 'data', 'chargen.json')
+HALL = ('skyrim unbound.esp', 0x19BAD4)
+HALL_DOOR_MODEL = ('dawnguard.esm', 0x13B83)
+HALL_DOOR_SCALE = 0.53
 MANIFEST = os.path.join(ROOT, 'game', 'data', 'last-plugin.json')
 RECOST = os.path.join(ROOT, 'game', 'data', 'recost.json')
 RECIPES = os.path.join(ROOT, 'game', 'data', 'recipes.json')
@@ -376,7 +412,7 @@ NEVER_TRUE = struct.pack('<B3sfHHIIIIi', 4 << 5, b'\x00\x00\x00', 0.0, 47, 0,
 HAS_PERK = 448
 CTDA_TRAILERS = (b'CIS1', b'CIS2')
 CTDA_OR = 0x01
-GROUP_ORDER = [b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
+GROUP_ORDER = [b'HDPT', b'RACE', b'ACTI', b'ALCH', b'COBJ', b'CELL', b'WRLD', b'QUST', b'LCTN']
 
 # The subrecords of a cell that come before its location (XLCN), in the
 # order Skyrim.esm writes a cell; a location set on a cell that had none goes
@@ -774,6 +810,27 @@ COIN_PURSES = (('skyrim.esm', 0x0D790C),   # CoinPurseSmall
 # a field this does not know would keep its old plugin's numbering, which is
 # the one mistake that would be found months later.
 FIELDS = {
+    b'RACE': {
+        'fid': {b'AHCF', b'AHCM', b'ATKR', b'DFTF', b'DFTM', b'FLMV', b'FTSF', b'FTSM', b'GNAM', b'HEAD',
+                b'LNAM', b'MTYP', b'NAM4', b'NAM5', b'NAM7', b'NAM8', b'ONAM', b'QNAM', b'RNAM', b'RNMV',
+                b'RPRF', b'RPRM', b'SNMV', b'SPLO', b'SPMV', b'SWMV', b'TINC', b'TIND', b'UNES', b'WKMV', b'WNAM'},
+        'array': {b'DNAM', b'ENAM', b'HCLF', b'HNAM', b'KWDA', b'VTCK'},
+        'structs': {b'ATKD': (44, (8, 28))},
+        'plain': {b'ANAM', b'ATKE', b'BOD2', b'BODT', b'DATA', b'EDID', b'FNAM', b'INDX', b'KSIZ',
+                  b'MNAM', b'MODL', b'MODT', b'MPAI', b'MPAV', b'MTNM', b'NAM0', b'NAM1', b'NAM2',
+                  b'NAM3', b'NAME', b'PHTN', b'PHWT', b'PNAM', b'SPCT', b'SPED', b'TINI', b'TINL',
+                  b'TINP', b'TINT', b'TINV', b'TIRS', b'UNAM', b'VNAM'},
+        'strings': {b'FULL'},
+        'dlstrings': {b'DESC'},
+        'drop': set(),
+    },
+    b'HDPT': {
+        'fid': {b'CNAM', b'HNAM', b'RNAM', b'TNAM'},
+        'array': set(),
+        'plain': {b'DATA', b'EDID', b'MODL', b'MODT', b'NAM0', b'NAM1', b'PNAM'},
+        'strings': {b'FULL'},
+        'drop': set(),
+    },
     b'ALCH': {
         'fid': {b'YNAM', b'ZNAM', b'EFID'},
         'array': {b'KWDA'},
@@ -874,6 +931,13 @@ class Renumber(object):
             self.named.add(g[0])
             return g[1]
         return (self.masters.index(g[0]) << 24) | g[1]
+
+    def own(self, obj):
+        """A record of this plugin's own (#7477): its index is the one after
+        its masters, and a light plugin's own object ids are 0x800 to 0xFFF."""
+        if self.masters is None:
+            return obj
+        return (len(self.masters) << 24) | obj
 
     def ctda(self, src, b, what):
         b = bytearray(b)
@@ -1366,14 +1430,17 @@ def floor_scan(plugins, win, bases):
 # ground under it when it stands in a world's persistent cell, and last the
 # nearest ground within HOLD_NEAREST cells that names a place.
 HOLD_ONLY = 'hold-only '
+# Every other ore seam is scanned in the same pass, so the seams a rule keeps
+# out of a place can be turned to an ordinary ore (#7477).
+SEAM = 'seam '
+ORES = os.path.join(ROOT, 'game', 'data', 'ores.json')
 CELL_UNITS = 4096.0
 HOLD_NEAREST = 6
 # The nine holds. Solstheim is a hold location in the records but not one of
 # Skyrim's holds, so nothing grows only there.
 NINE_HOLDS = HOLD_LOCATIONS[:9]
-# The tables whose rows name a placed reference a quest or a trade draws from,
-# by its reference field. A hold-only switch-off that reaches one stops the
-# build, so the quest is decided rather than emptied.
+# Source tables used by the rare-seam rule (10b). The hold-only guard runs
+# separately in the retrieval step, where all four tables are available.
 SOURCE_TABLES = ('merchant-scarce-harvest.json', 'merchant-scarce-geodes.json', 'merchant-scarce-fishing.json',
                  'merchant-orchard.json')
 
@@ -1426,6 +1493,220 @@ def quest_sources():
         if os.path.isfile(path):
             for row in json.load(open(path, encoding='utf-8')).get('sources', []):
                 out.add(ref_key(row['reference']))
+    return out
+
+
+# A seam a rule keeps out of a place (#7477). A hold-only ore outside its hold
+# (10, #3150) and a rare seam outside its one place (#1380) used to be a seam
+# nobody could work there: the hold-only one switched off, so the mine stood
+# empty, and the rare one standing and answering "This place is shut." That
+# is why Steamscorch Mine and Redbelly Mine had no ore at all, and Gloombound
+# Mine 6 of its 22. Each such seam is now the same seam of an ordinary ore:
+# Skyrim names its veins MineOre<ore><shape><ground> (MineOreQuicksilver02_
+# CaveGWall, MineOreSilver02_CaveGWall), one mesh and one ground for every ore,
+# so the vein with the other ore's name in place of its own is the same rock
+# on the same wall. The ore is one of the seam's own rank, master taken as
+# expert because every master ore is a rare one, and of those the one with
+# the most standing seams in the same hold, so a hold keeps the ores its
+# authors gave it. A seam with no such vein (the Solstheim gems, stalhrim,
+# two of the heart stone shapes) is left as it was.
+ORDINARY_RANKS = ('novice', 'advanced', 'expert')
+QUESTS_TS = os.path.join(ROOT, 'game', 'gamemode', 'custom-quests.ts')
+
+
+def js_object(text, name):
+    """The object literal var name = {...}; in text, as a dict. It holds only
+    strings, objects and bare or quoted keys, which is all custom-quests.ts
+    writes there."""
+    m = re.search(r'\bvar %s = (\{.*?\n  \});' % re.escape(name), text, re.S)
+    if not m:
+        raise SystemExit('STOP. %s has no var %s. Read it again and change js_object. Nothing was written.'
+                         % (os.path.relpath(QUESTS_TS, ROOT), name))
+    body = re.sub(r"'([^'\\]*)'", lambda x: json.dumps(x.group(1)), m.group(1))
+    body = re.sub(r'([{,]\s*)([A-Za-z_][A-Za-z0-9_]*)\s*:', r'\1"\2":', body)
+    try:
+        return json.loads(body)
+    except ValueError as x:
+        raise SystemExit('STOP. var %s in %s does not read as plain data (%s). Nothing was written.'
+                         % (name, os.path.relpath(QUESTS_TS, ROOT), x))
+
+
+def one_place_seams(text=None):
+    """{ore name: the cell gids its one place is} for every rare seam
+    (#1380), read from the gamemode's own RARE and RARE_PLACES in
+    game/gamemode/custom-quests.ts, so the plugin and mineRare never
+    disagree about where a rare seam is open."""
+    if text is None:
+        text = io.open(QUESTS_TS, encoding='utf-8').read()
+    rare, places = js_object(text, 'RARE'), js_object(text, 'RARE_PLACES')
+    out = {}
+    for ore, kind in rare.items():
+        place = places.get(kind) or {}
+        cells = [place['cell']] if 'cell' in place else [(place.get('cells') or {}).get(ore)]
+        cells = [c for c in cells if c]
+        if not cells:
+            raise SystemExit('STOP. the rare seam %s (%s) has no place in RARE_PLACES. Nothing was written.'
+                             % (ore, kind))
+        out[ore] = {ref_key(c) for c in cells}
+    return out
+
+
+def ore_word(name):
+    """How Skyrim's vein editor ids spell an ore: Iron Ore is Iron, Heart Stone HeartStone."""
+    return re.sub(r' Ore$', '', name).replace(' ', '')
+
+
+def seam_counterparts(ores, detail):
+    """{vein base gid: {ore name: the base gid of the same vein with that ore}}
+    over game/data/ores.json's rows and their editor ids (its detail)."""
+    by_edid = {}
+    for desc, d in detail.items():
+        by_edid[d['editorId']] = desc
+    out = {}
+    names = sorted({r['name'] for r in ores.values()})
+    for desc, row in ores.items():
+        edid = (detail.get(desc) or {}).get('editorId', '')
+        own = 'MineOre' + ore_word(row['name'])
+        if own not in edid:
+            continue
+        found = {}
+        for name in names:
+            if name == row['name']:
+                continue
+            other = by_edid.get(edid.replace(own, 'MineOre' + ore_word(name), 1))
+            if other and other in ores and ores[other]['name'] == name:
+                found[name] = ref_key(other)
+        if found:
+            out[ref_key(desc)] = found
+    return out
+
+
+def seam_target(row, choices, ranks, standing, hold, closed):
+    """The ordinary ore a closed seam becomes, as (ore name, base gid), or
+    None. row is the seam's ores.json row, choices its counterparts, ranks
+    {ore name: its rank}, standing {(hold, ore name): seams standing}, closed
+    the ore names a rule keeps to a place, which are never a target."""
+    rank = row['rank'] if row['rank'] in ORDINARY_RANKS else ORDINARY_RANKS[-1]
+    best = None
+    for name, base in choices.items():
+        if name in closed or ranks.get(name) != rank:
+            continue
+        here = standing.get((hold, name), 0)
+        everywhere = sum(n for (h, o), n in standing.items() if o == name)
+        k = (-here, -everywhere, name)
+        if best is None or k < best[0]:
+            best = (k, name, base)
+    return (best[1], best[2]) if best else None
+
+
+# New seams in the caves and mines that have too few (#7477, step 10c).
+# scripts/dev/Measure-NewSeams.js measures each one's place out of the load
+# order's own plugins: a Bethesda seam's place on a kit piece, put on another
+# placement of the same piece, held to the cell's navmesh. This plugin places
+# them as its own records, in a light plugin's own ids, so a seam keeps its
+# id (and the deposit the server keeps under it) from build to build.
+NEW_SEAMS = os.path.join(ROOT, 'game', 'data', 'new-seams.json')
+NEW_SEAM_IDS = (0x800, 0xFFF)
+
+
+def shape_bases(ores, detail):
+    """{vein shape: {ore name: the base gid of that ore's vein of the shape}}.
+    A shape is what follows MineOre<ore> in a vein's editor id."""
+    out = {}
+    for desc, row in ores.items():
+        edid = (detail.get(desc) or {}).get('editorId', '')
+        own = 'MineOre' + ore_word(row['name'])
+        if edid.startswith(own):
+            out.setdefault(edid[len(own):], {})[row['name']] = ref_key(desc)
+    return out
+
+
+def new_seam_ores(rows, hold_of, standing, by_shape, ranks, closed):
+    """[(ore name, base gid)] for rows, in their order: each new seam gets an
+    ordinary ore (not a rare one, not one a rule keeps to a place), shared
+    out over its hold's seams in the proportions the hold's standing seams
+    have them, so a hold keeps the ores its authors gave it. A hold with no
+    ordinary seam standing shares them out as the whole load order has them.
+    hold_of(row) is the row's hold, standing {(hold, ore name): seams}."""
+    ordinary = sorted(n for n, r in ranks.items() if r in ORDINARY_RANKS and n not in closed)
+    everywhere = collections.Counter()
+    for (h, o), n in standing.items():
+        if o in ordinary:
+            everywhere[o] += n
+    given = collections.defaultdict(collections.Counter)
+    out = []
+    for row in rows:
+        hold = hold_of(row)
+        have = by_shape.get(row['shape']) or {}
+        weights = {o: standing.get((hold, o), 0) for o in ordinary if o in have}
+        if not sum(weights.values()):
+            weights = {o: everywhere[o] for o in ordinary if o in have}
+        if not sum(weights.values()):
+            weights = {o: 1 for o in ordinary if o in have}
+        if not weights:
+            raise SystemExit('STOP. no ordinary ore has the vein shape %r of new seam %d. Run '
+                             'scripts/dev/Measure-NewSeams.js again. Nothing was written.'
+                             % (row['shape'], row['id']))
+        total, done = float(sum(weights.values())), sum(given[hold].values()) + 1
+        name = max(sorted(weights), key=lambda o: weights[o] / total * done - given[hold][o])
+        given[hold][name] += 1
+        out.append((name, have[name]))
+    return out
+
+
+def js_fixed(v, n):
+    """v to n decimals as scripts/dev/Measure-NewSeams.js writes a host's
+    place (Number(v.toFixed(n))): the float's exact value, a half rounded away
+    from zero. Python's round() sends a half to the even digit instead, so a
+    host standing at exactly 408.125 (a float32 holds an eighth exactly) was
+    408.13 in the table and 408.12 here, and a host that never moved stopped
+    every content build as moved (#7477, new seam 2523, 30 Nov 2026)."""
+    return float(decimal.Decimal(v).quantize(decimal.Decimal(1).scaleb(-n), rounding=decimal.ROUND_HALF_UP))
+
+
+def new_seam_places(table, plugins, win, canon, blocked):
+    """The new seams' rows, each held to the load order as it was measured:
+    [(row, cell gid, host entry, template entry)]. A host that moved, a cell
+    that went, or an id outside a light plugin's own stops the build, so the
+    table is measured again rather than a seam set where no rock stands."""
+    out, ids = [], set()
+    lo, hi = NEW_SEAM_IDS
+    for row in table.get('seams', []):
+        what = 'new seam %s in %s' % (row.get('id'), row.get('cell'))
+        if not isinstance(row.get('id'), int) or not lo <= row['id'] <= hi or row['id'] in ids:
+            raise SystemExit('STOP. %s has an id outside 0x%X to 0x%X, or one used twice. Nothing was written.'
+                             % (what, lo, hi))
+        ids.add(row['id'])
+        cg, hg, tg = ref_key(row['cell']), ref_key(row['host']), ref_key(row['from'])
+        cell = win.get((b'CELL', cg))
+        host = win.get((b'REFR', hg))
+        template = win.get((b'REFR', tg))
+        why = None
+        if cell is None or cell.ctx[0] is not None:
+            why = 'its cell is not an interior cell of the load order'
+        elif plugins[cell.pi].name.lower() in blocked:
+            why = 'its cell is won by %s, which this plugin does not copy' % plugins[cell.pi].name
+        elif host is None or host.flags & (DELETED | DISABLED):
+            why = 'its host %s is not standing' % row['host']
+        elif template is None:
+            why = 'the seam it was copied from, %s, is not in the load order' % row['from']
+        else:
+            src = plugins[host.pi]
+            pairs = dict(subrecords(src.data(host)))
+            d = pairs.get(b'DATA', b'')
+            scale = struct.unpack('<f', pairs[b'XSCL'])[0] if b'XSCL' in pairs else 1.0
+            at = list(struct.unpack('<6f', d[:24])) if len(d) >= 24 else None
+            if host.ctx[1] is None or src.gid(host.ctx[1]) != cg:
+                why = 'its host %s stands in another cell' % row['host']
+            elif src.gid(struct.unpack('<I', pairs[b'NAME'])[0]) != ref_key(row['hostBase']):
+                why = 'its host %s is no longer %s' % (row['host'], row['hostBase'])
+            elif at is None or [js_fixed(v, 2) for v in at[:3]] + [js_fixed(v, 5) for v in at[3:]] \
+                    + [js_fixed(scale, 4)] != [float(v) for v in row['hostAt']]:
+                why = 'its host %s no longer stands where it was measured' % row['host']
+        if why:
+            raise SystemExit('STOP. %s: %s. Measure them again (scripts/dev/Measure-NewSeams.js --out '
+                             'game/data/new-seams.json). Nothing was written.' % (what, why))
+        out.append((row, cg, host, template))
     return out
 
 
@@ -1493,6 +1774,71 @@ def ref_holds(plugins, win, planned=None, rooms=None):
     return place
 
 
+def color_overrides(variants, plugins, rn, strings):
+    races, eyes = variants
+    hair = [rn.gid((character_colors.CONTENT, fid)) for fid, *_ in character_colors.HAIR_COLORS]
+    scales = [(rn.gid((character_colors.CONTENT, fid)), character_colors.SCALE_PRESET_START + i,
+               character_colors.SCALE_STRENGTH) for i, (fid, *_) in enumerate(character_colors.SCALE_COLORS)]
+    for entry, argonian in races:
+        src = plugins[entry.pi]
+        what = '%s RACE 0x%08X' % (src.name, entry.fid)
+        pairs = copy_record(src, entry, rn, strings, what)
+        try:
+            pairs = character_colors.add_palette(pairs, hair, scales if argonian else [])
+        except ValueError as error:
+            raise SystemExit(f'STOP. {what}: {error}. Nothing was written.') from error
+        yield entry.tag, (rn.one(src, entry.fid, what), entry.flags & ~COMPRESSED, pack_subrecords(pairs), entry)
+    for entry in eyes:
+        src = plugins[entry.pi]
+        if rn.masters is None:
+            # The restored flags can match Skyrim exactly. Require the mod
+            # whose winning record disabled them even if its IDs are all Skyrim's.
+            rn.named.add(src.name.lower())
+            rn.named.update(name.lower() for name in src.masters)
+        what = '%s HDPT 0x%08X' % (src.name, entry.fid)
+        pairs = character_colors.make_eye_playable(copy_record(src, entry, rn, strings, what))
+        flags = entry.flags & ~(COMPRESSED | character_colors.NON_PLAYABLE)
+        yield entry.tag, (rn.one(src, entry.fid, what), flags, pack_subrecords(pairs), entry)
+
+
+def color_variants(plugins, policy):
+    winning = winners(plugins, {b'RACE', b'HDPT', b'FLST', b'TXST', b'CLFM'})
+    try:
+        races, eyes = character_colors.variants(plugins, winning, subrecords)
+    except ValueError as error:
+        raise SystemExit(f'STOP. Character creation colors: {error}. Nothing was written.') from error
+    denied = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
+    for entry in [e for e, _ in races] + eyes:
+        if plugins[entry.pi].name.lower() in denied:
+            raise SystemExit(f'STOP. A character color needs a record from {plugins[entry.pi].name}, '
+                             'which the build does not copy. Nothing was written.')
+    return races, eyes
+
+
+def hall_door_plan():
+    with open(CHARGEN, encoding='utf-8') as f:
+        data = json.load(f)
+    poses = data.get('hallDoors', {})
+    towns = {row['key']: row['hold'] for row in data['towns'].values() if row.get('start')}
+    if set(poses) != set(towns) or len(towns) != 9:
+        raise SystemExit('STOP. The Creation Hall needs one door per starting hold. Nothing was written.')
+    return [dict(row, town=town, name=towns[town], cell='%x:Skyrim Unbound.esp' % HALL[1])
+            for town, row in poses.items()]
+
+
+def hall_door_base(row, source, model):
+    fields = dict(subrecords(source.data(model)))
+    return pack_subrecords([(b'EDID', ('ThornswoodHallDoor_' + row['town']).encode('ascii') + b'\0'),
+                            (b'OBND', fields[b'OBND']), (b'FULL', row['name'].encode('latin1') + b'\0'),
+                            (b'MODL', fields[b'MODL'])])
+
+
+def hall_door_ref(row, base):
+    return pack_subrecords([(b'NAME', struct.pack('<I', base)),
+                            (b'XSCL', struct.pack('<f', HALL_DOOR_SCALE)),
+                            (b'DATA', struct.pack('<6f', *row['pos'], 0, 0, math.radians(row['yaw'])))])
+
+
 def build(data_dir, tables_dir=None):
     catalogue = json.load(open(CATALOGUE, encoding='utf-8'))
     policy = json.load(open(POLICY, encoding='utf-8'))
@@ -1505,6 +1851,13 @@ def build(data_dir, tables_dir=None):
         if key not in tables:
             tables[key] = string_table(data_dir, src.name, kind)
         return tables[key]
+
+    colors = color_variants(plugins, policy)
+    hall_doors = hall_door_plan()
+    hall_cell = win.get((b'CELL', HALL))
+    hall_model = win.get((b'DOOR', HALL_DOOR_MODEL))
+    if not hall_cell or hall_cell.ctx[0] is not None or not hall_model:
+        raise SystemExit('STOP. The measured Creation Hall or its door mesh is missing. Nothing was written.')
 
     # 1. The cut actors.
     keep_corpses = policy['corpses']['action'] == 'keep'
@@ -1695,9 +2048,24 @@ def build(data_dir, tables_dir=None):
             raise SystemExit('STOP. %s is a floor item and a hold-only %s at once. Nothing was written.'
                              % (desc_of(g, canon), row['kind']))
         scan[g] = HOLD_ONLY + row['produce']
+    # The ore seams (#7477): every vein base of game/data/ores.json, what a
+    # closed seam may become, and which ores a rule keeps to a place.
+    with open(ORES, encoding='utf-8') as f:
+        ore_table = json.load(f)
+    seam_rows = {ref_key(b): r for b, r in ore_table['ores'].items()}
+    seam_ranks = {r['name']: r['rank'] for r in seam_rows.values()}
+    seam_others = seam_counterparts(ore_table['ores'], ore_table.get('detail') or {})
+    rare_places = one_place_seams()
+    closed_ores = set(rare_places) | {r['name'] for r in hold_rows if r['kind'] == 'ore'}
+    for g, row in seam_rows.items():
+        if g in bases:
+            raise SystemExit('STOP. %s is a floor item and an ore seam at once. Nothing was written.'
+                             % desc_of(g, canon))
+        scan.setdefault(g, SEAM + row['name'])
     found, parents = floor_scan(plugins, win, scan)
     hold_found = {g: v for g, v in found.items() if v[1].startswith(HOLD_ONLY)}
-    found = {g: v for g, v in found.items() if not v[1].startswith(HOLD_ONLY)}
+    seam_found = {g: v for g, v in found.items() if v[1].startswith(SEAM)}
+    found = {g: v for g, v in found.items() if not v[1].startswith((HOLD_ONLY, SEAM))}
 
     def in_blocked_place(e):
         """Whether e stands in a cell or world a never-copied plugin wins."""
@@ -1755,16 +2123,49 @@ def build(data_dir, tables_dir=None):
     # answer A): each hold has 2 to 3 hold-only plants, ores or animals, which
     # grow only in their own hold. Every placed one of them standing anywhere
     # but its own hold is switched off the way a floor item is; the ones in
-    # their hold stay. A Thornswood plugin's own placement outside its hold,
-    # and one a quest or trade table draws from, stop the build, so each is
-    # decided rather than switched off unasked.
+    # their hold stay. A Thornswood plugin's own placement outside its hold
+    # stops this step; the merchant retrieval step checks the other placements
+    # against the quest and trade source tables (#6364).
     hold_planned = {ref_key(r['location']): ref_key(r['parent'])
                     for r in (policy.get('placeHolds') or {}).get('locations', [])}
     hold_rooms = {ref_key(r['cell']): ref_key(r['location'])
                   for r in (policy.get('placeHolds') or {}).get('cells', [])}
     hold_place = ref_holds(plugins, win, hold_planned, hold_rooms)
     sources = quest_sources()
+
+    def seam_base(e):
+        src = plugins[e.pi]
+        return src.gid(struct.unpack('<I', dict(subrecords(src.data(e)))[b'NAME'])[0])
+
+    # The seams standing in each hold, by ore, which pick what a closed seam
+    # becomes (#7477).
+    seam_standing = collections.Counter()
+    for g, (e, kind) in list(seam_found.items()) + list(hold_found.items()):
+        row = seam_rows.get(seam_base(e))
+        if row and not e.flags & (DELETED | DISABLED):
+            seam_standing[(hold_place(e), row['name'])] += 1
+
+    def turned(g, e, what):
+        """(g, e, what, (ore name, base gid)) when the seam e becomes an
+        ordinary one, or None: when it is off already, or no vein of an
+        ordinary ore of its rank has its shape."""
+        if e.flags & DISABLED:
+            return None
+        b = seam_base(e)
+        row = seam_rows.get(b)
+        target = row and seam_target(row, seam_others.get(b) or {}, seam_ranks, seam_standing, hold_place(e),
+                                     closed_ores)
+        return (g, e, what, target) if target else None
+
+    def swapped_rows(swaps):
+        """The manifest's rows for turned seams: the placement, the ore it
+        was and the one it is now, with that vein's base."""
+        return [{'ref': desc_of(g, canon), 'was': seam_rows[seam_base(e)]['name'], 'is': name,
+                 'base': desc_of(base, canon)}
+                for g, e, _, (name, base) in sorted(swaps, key=lambda x: desc_of(x[0], canon))]
+
     hold_off, hold_left, hold_server = [], {'deleted': [], 'alreadyOff': []}, []
+    hold_swap = []
     hold_by_produce = {r['produce']: r for r in hold_rows}
     hold_count = {r['produce']: collections.Counter() for r in hold_rows}
     for g in sorted(hold_found, key=lambda g: (canon[g[0]].lower(), g[1])):
@@ -1780,13 +2181,75 @@ def build(data_dir, tables_dir=None):
                              'is Patrick\'s to keep or take out (#3150), never switched off unasked. '
                              'Nothing was written.' % (src.name, row['name'], desc_of(g, canon), where or 'no hold',
                                                        row['holdEdid']))
-        if g in sources:
-            raise SystemExit('STOP. %s %s stands in %s, outside %s, and a quest or trade table draws from it '
-                             '(game/data/%s). Decide it on #3150. Nothing was written.'
-                             % (row['name'], desc_of(g, canon), where or 'no hold', row['holdEdid'],
-                                ' or '.join(SOURCE_TABLES)))
         hold_count[row['produce']]['outside'] += 1
-        sort_off(g, e, row['name'], hold_off, hold_left, hold_server)
+        if row['kind'] != 'ore':
+            sort_off(g, e, row['name'], hold_off, hold_left, hold_server)
+            continue
+        # An ore seam outside its hold is the same vein of an ordinary ore
+        # (#7477), not a seam switched off, so the mine it stands in keeps
+        # its ore; it is switched off only when there is no such vein.
+        closing = []
+        sort_off(g, e, row['name'], closing, hold_left, hold_server)
+        for g2, e2, what in closing:
+            swap = turned(g2, e2, what)
+            if swap:
+                hold_swap.append(swap)
+            else:
+                hold_off.append((g2, e2, what))
+
+    # 10b. The rare seams outside their one place (#1380, #7477). mineRare
+    # answers "This place is shut." at every one of them, so a mine full of
+    # them, as Redbelly Mine is, had no ore anybody could take. Each is the
+    # same vein of an ordinary ore instead; one with no such vein, one a
+    # quest or trade table draws from, and one this plugin cannot copy stay
+    # as they are, shut.
+    rare_swap = []
+    rare_left = collections.Counter()
+    for g in sorted(seam_found, key=lambda g: (canon[g[0]].lower(), g[1])):
+        e, kind = seam_found[g]
+        name = kind[len(SEAM):]
+        if name not in rare_places:
+            continue
+        src = plugins[e.pi]
+        cell = src.gid(e.ctx[1]) if e.ctx[1] is not None else None
+        if cell in rare_places[name]:
+            continue
+        if own_plugins.is_own(canon[g[0]]) or own_plugins.is_own(src.name):
+            rare_left['ours'] += 1
+            continue
+        if g in sources:
+            rare_left['quest or trade source'] += 1
+            continue
+        if src.name.lower() in blocked and not carries(b'REFR', g) and under(e, b'REFR', g) is None:
+            # A never-copied plugin's own seam: its record is not copied, and
+            # a shut seam is no reason to stop the build the way a floor item
+            # it cannot switch off is.
+            rare_left['in a place the plugin does not copy'] += 1
+            continue
+        closing, rows, server = [], {'deleted': [], 'alreadyOff': []}, []
+        sort_off(g, e, name, closing, rows, server)
+        rare_left['deleted'] += len(rows['deleted'])
+        rare_left['already off'] += len(rows['alreadyOff'])
+        rare_left['in a place the plugin does not copy'] += len(server)
+        for g2, e2, what in closing:
+            swap = turned(g2, e2, what)
+            if swap:
+                rare_swap.append(swap)
+            else:
+                rare_left['no ordinary vein of its shape' if not e2.flags & DISABLED else 'already off'] += 1
+    # 10c. New seams in the caves and mines that have too few (#7477):
+    # game/data/new-seams.json, measured by scripts/dev/Measure-NewSeams.js,
+    # each held to the load order as it was measured, and each given an
+    # ordinary ore by its hold's own seams.
+    new_table = {'seams': []}
+    if os.path.isfile(NEW_SEAMS):
+        with open(NEW_SEAMS, encoding='utf-8') as f:
+            new_table = json.load(f)
+    new_places = new_seam_places(new_table, plugins, win, canon, blocked)
+    new_ores = new_seam_ores([row for row, _, _, _ in new_places],
+                             lambda row: hold_place(win[(b'REFR', ref_key(row['host']))]), seam_standing,
+                             shape_bases(ore_table['ores'], ore_table.get('detail') or {}), seam_ranks, closed_ores)
+    new_seams = [(row, cg, host, template, ore) for (row, cg, host, template), ore in zip(new_places, new_ores)]
     # A reference whose enable parent is a floor item would go out with it, or
     # come on as it goes (the opposite flag). Neither is decided by this. Only
     # a floor item's followers count: a cut actor's go out with it, as they
@@ -1839,9 +2302,18 @@ def build(data_dir, tables_dir=None):
     # plugin copies from other authors (#2791), counted by who wins each.
     had = set(cells)
     floor_cells = {stand(e) for _, e, _ in floor} - had
-    # And the ones only the hold-only plants and ores need (#3150).
+    # And the ones only the hold-only plants and ores need (#3150), and the
+    # seams turned to an ordinary ore (#7477).
     had = set(cells)
     hold_only_cells = {stand(e) for _, e, _ in hold_off} - had
+    had = set(cells)
+    seam_cells = {stand(e) for _, e, _, _ in hold_swap + rare_swap} - had
+    # And the cells the new seams stand in (#7477): each copied from its own
+    # winner, like every other cell here.
+    had = set(cells)
+    for row, cg, host, template, ore in new_seams:
+        cells[cg] = win[(b'CELL', cg)]
+    new_seam_cells = set(cells) - had
 
     # 5. The places given a hold (#2551). A room given a location is copied
     # like any other cell, with nothing placed under it unless an actor here
@@ -1849,8 +2321,11 @@ def build(data_dir, tables_dir=None):
     hold_locs, hold_cells = place_holds(policy, plugins, win, canon)
     for g, (e, le, row) in hold_cells.items():
         cells[g] = e
+    cells[HALL] = hall_cell
     floor_cells -= set(hold_cells)
     hold_only_cells -= set(hold_cells)
+    seam_cells -= set(hold_cells)
+    new_seam_cells -= set(hold_cells)
 
     # 5. The re-costed smith recipes (#613).
     with open(RECOST, encoding='utf-8') as f:
@@ -1922,7 +2397,17 @@ def build(data_dir, tables_dir=None):
     rn = Renumber()
 
     def copies():
-        out = {'achr': [], 'refr': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [], 'alch': []}
+        out = {'achr': [], 'refr': [], 'new': [], 'cell': {}, 'wrld': {}, 'qust': [], 'lctn': [], 'cobj': [],
+               'alch': [], 'race': [], 'hdpt': [], 'acti': []}
+        for row in hall_doors:
+            base_key, ref_key_ = ref_key(row['base']), ref_key(row['ref'])
+            if any(owner != PLUGIN.lower() or not 0x800 <= obj <= 0xFFF for owner, obj in (base_key, ref_key_)):
+                raise SystemExit('STOP. Hall doors need their own ESL object IDs. Nothing was written.')
+            base = rn.own(base_key[1])
+            out['acti'].append((base, 0, hall_door_base(row, plugins[hall_model.pi], hall_model), hall_model))
+            out['new'].append((rn.own(ref_key_[1]), 0, hall_door_ref(row, base), hall_cell, HALL))
+        for tag, row in color_overrides(colors, plugins, rn, strings):
+            out[tag.decode('ascii').lower()].append(row)
         for e, pairs, what in foods:
             src = plugins[e.pi]
             cooked = copy_record(src, e, rn, strings, what, pairs)
@@ -1999,6 +2484,36 @@ def build(data_dir, tables_dir=None):
                                  % what)
             flags = (e.flags & ~(COMPRESSED | DELETED)) | DISABLED
             out['refr'].append((rn.one(src, e.fid, what), flags, pack_subrecords(keep), e))
+        # A seam turned to an ordinary ore (#7477): the same placement, with
+        # the other ore's vein as its base. Its place, its scale, its location
+        # and its enable parent are its own; nothing else of it is copied,
+        # since the vein's base carries what the server works.
+        for g, e, kind, (_, base) in hold_swap + rare_swap:
+            src = plugins[e.pi]
+            what = '%s REFR 0x%08X' % (src.name, e.fid)
+            keep = []
+            for t, b in subrecords(src.data(e)):
+                if t == b'NAME':
+                    keep.append((t, struct.pack('<I', rn.gid(base))))
+                elif t in (b'XLCN', b'XESP'):
+                    keep.append((t, struct.pack('<I', rn.one(src, struct.unpack_from('<I', b, 0)[0], what)) + b[4:]))
+                elif t in (b'EDID', b'XSCL', b'DATA'):
+                    keep.append((t, b))
+            if b'NAME' not in [t for t, _ in keep] or b'DATA' not in [t for t, _ in keep]:
+                raise SystemExit('STOP. %s does not have its base and its position. Nothing was written.'
+                                 % what)
+            out['refr'].append((rn.one(src, e.fid, what), e.flags & ~(COMPRESSED | DELETED), pack_subrecords(keep),
+                                e))
+        # A new seam (#7477): this plugin's own record, in its cell's
+        # temporary children, with its vein, its place, its turn and its
+        # scale, and nothing else. The seam it was measured from is the
+        # record the recipe reads it against.
+        for row, cg, host, template, (name, base) in new_seams:
+            pairs = [(b'NAME', struct.pack('<I', rn.gid(base)))]
+            if row['scale'] != 1:
+                pairs.append((b'XSCL', struct.pack('<f', row['scale'])))
+            pairs.append((b'DATA', struct.pack('<6f', *(list(row['pos']) + list(row['rot'])))))
+            out['new'].append((rn.own(row['id']), 0, pack_subrecords(pairs), template, cg))
         for g, e in cells.items():
             src = plugins[e.pi]
             what = '%s CELL 0x%08X' % (src.name, e.fid)
@@ -2200,9 +2715,34 @@ def build(data_dir, tables_dir=None):
             'deleted': sorted(hold_left['deleted']),
             'alreadyOff': sorted(hold_left['alreadyOff']),
             'heldByServer': sorted(desc_of(g, canon) for g, _ in hold_server),
+            'swapped': swapped_rows(hold_swap),
             'cellsAdded': len(hold_only_cells),
         }
         manifest['counts']['holdOnlyOff'] = len(hold_off)
+        manifest['counts']['holdOnlySwapped'] = len(hold_swap)
+    # The rare seams outside their one place (#1380), each turned to an
+    # ordinary ore, and how many stay shut and why (#7477).
+    manifest['onePlace'] = {
+        'issue': 7477,
+        'places': {name: sorted(desc_of(c, canon) for c in cs) for name, cs in sorted(rare_places.items())},
+        'swapped': swapped_rows(rare_swap),
+        'left': dict(sorted(rare_left.items())),
+        'seamCellsAdded': len(seam_cells),
+    }
+    manifest['counts']['onePlaceSwapped'] = len(rare_swap)
+    # The new seams (#7477): each by its id here, its cell, and the ore it
+    # was given, with the vein that ore has in its shape.
+    manifest['newSeams'] = {
+        'issue': 7477,
+        'table': os.path.relpath(NEW_SEAMS, ROOT).replace(os.sep, '/'),
+        'seams': [{'ref': '%x:%s' % (row['id'], PLUGIN), 'cell': desc_of(cg, canon), 'ore': name,
+                   'base': desc_of(base, canon)} for row, cg, host, template, (name, base) in new_seams],
+        'byOre': dict(sorted(collections.Counter(name for _, _, _, _, (name, _) in new_seams).items())),
+        'cells': len({cg for _, cg, _, _, _ in new_seams}),
+        'cellsAdded': len(new_seam_cells),
+    }
+    manifest['counts']['newSeams'] = len(new_seams)
+    manifest['hallDoors'] = hall_doors
     # The recipe each machine builds the plugin from (#2791): its bytes, how
     # many plugins and string tables it reads, and how much of the plugin
     # it writes as Thornswood's own (headers, renumbered form ids, the
@@ -2231,7 +2771,9 @@ def make_recipe(plugin, made, plugins):
     """The recipe for the plugin (scripts/mods/last_recipe.py, #2791), held
     to make these exact bytes back from the plugins and tables it read."""
     index = {}
-    for tag, rows in ((b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
+    for tag, rows in ((b'RACE', made.get('race', [])), (b'HDPT', made.get('hdpt', [])),
+                      (b'ACTI', made.get('acti', [])),
+                      (b'ACHR', made['achr']), (None, made['refr']), (b'CELL', made['cell'].values()),
                       (b'WRLD', made['wrld'].values()), (b'QUST', made['qust']), (b'LCTN', made['lctn']),
                       (b'COBJ', made['cobj']), (b'ALCH', made['alch'])):
         for fid, flags, data, e in rows:
@@ -2239,6 +2781,10 @@ def make_recipe(plugin, made, plugins):
             if key in index:
                 raise SystemExit('STOP. the build made %s 0x%08X twice. Nothing was written.' % (key[0].decode(), fid))
             index[key] = (data, e)
+    for fid, flags, data, e, cg in made.get('new', []):
+        if (b'REFR', fid) in index:
+            raise SystemExit('STOP. the build made REFR 0x%08X twice. Nothing was written.' % fid)
+        index[(b'REFR', fid)] = (data, e)
     tables = {}
     for (name, kind), (fname, data) in RAW_TABLES.items():
         tables[(name, kind)] = (fname, data)
@@ -2696,6 +3242,14 @@ def write_plugin(made, masters, plugins, rn):
         for fid, flags, data, e in made[tag]:
             src = plugins[e.pi]
             children[src.gid(e.ctx[1])][e.ctx[2]].append((fid, e.tag, flags, data))
+    # This plugin's own new seams stand in the cell they were measured in
+    # (#7477), not the one of the seam they were measured from.
+    for fid, flags, data, e, cg in made.get('new', []):
+        children[cg][9].append((fid, b'REFR', flags, data))
+    own = [fid & 0xFFFFFF for fid, _, _, _, _ in made.get('new', [])]
+    own += [fid & 0xFFFFFF for fid, _, _, _ in made.get('acti', [])]
+    if len(own) != len(set(own)):
+        raise SystemExit('STOP. The build reused one of its own ESL object IDs. Nothing was written.')
 
     def cell_and_children(cg):
         cfid, cflags, cdata, ce = made['cell'][cg]
@@ -2761,7 +3315,13 @@ def write_plugin(made, masters, plugins, rn):
         out[b'ALCH'] = g(b'ALCH', 0, b''.join(r(b'ALCH', f, i, d)
                                               for i, f, d, e in sorted(made['alch'], key=lambda x: x[0])))
 
-    head = [(b'HEDR', struct.pack('<fiI', 1.71, count, 0x800)),
+    for tag in (b'HDPT', b'RACE', b'ACTI'):
+        rows = made.get(tag.decode('ascii').lower(), [])
+        if rows:
+            out[tag] = g(tag, 0, b''.join(r(tag, flags, fid, data)
+                                        for fid, flags, data, _ in sorted(rows, key=lambda row: row[0])))
+
+    head = [(b'HEDR', struct.pack('<fiI', 1.71, count, max([0x800] + [o + 1 for o in own]))),
             (b'CNAM', b'Thornswood\x00'),
             (b'SNAM', b'Built by scripts/mods/Build-LastPlugin.py. Loads last. Do not edit.\x00')]
     for m in masters:
@@ -2805,6 +3365,19 @@ def verify(data_dir, plugin_bytes, manifest):
     blocked = {row['plugin'].lower() for row in policy.get('notCopiedFrom', [])}
     perks_off = perk_recipes_copied(policy)
     fails = []
+    hall_doors = hall_door_plan()
+    if manifest.get('hallDoors') != hall_doors:
+        fails.append('the Creation Hall door manifest differs from the town plan')
+    model = source_win.get((b'DOOR', HALL_DOOR_MODEL))
+    for row in hall_doors:
+        base = win.get((b'ACTI', ref_key(row['base'])))
+        ref = win.get((b'REFR', ref_key(row['ref'])))
+        if not model or not base or base.pi != last.index or last.data(base) != hall_door_base(row, plugins[model.pi], model):
+            fails.append('missing or wrong Creation Hall activator for %s' % row['town'])
+        if (not base or not ref or ref.pi != last.index or ref.flags or
+                not ref.ctx[1] or last.gid(ref.ctx[1]) != HALL or ref.ctx[2] != 9 or
+                last.data(ref) != hall_door_ref(row, base.fid)):
+            fails.append('missing or wrong unlinked Creation Hall placement for %s' % row['town'])
     source_catalogue = json.load(open(RECIPES, encoding='utf-8'))['recipes']
     cut_sources = {ref_key(key) for key, row in source_catalogue.items() if row.get('book') == 'cut'}
     expected_seasoned = seasoned_recipe_entries(json.load(open(FOOD_GROUPS, encoding='utf-8')), source_plugins, source_win, cut_sources)
@@ -2829,6 +3402,13 @@ def verify(data_dir, plugin_bytes, manifest):
     else:
         fails.extend(claimable_doors.verify(plugins, source_win, win, last, manifest, policy,
                                            subrecords, vmad_parse, rn))
+    colors = color_variants(source_plugins, policy)
+    final_colors = {(e.tag, e.fid): e for e in last.walk({b'RACE', b'HDPT'})}
+    for tag, (fid, flags, data, _) in color_overrides(
+            colors, source_plugins, rn, lambda src, kind: string_table(data_dir, src.name, kind)):
+        entry = final_colors.get((tag, fid))
+        if entry is None or entry.flags != flags or last.data(entry) != data:
+            fails.append('%s 0x%08X has no correct character color override' % (tag.decode(), fid))
     for row in expected_seasoned:
         actual = win.get((b'COBJ', ref_key(row['recipe'])))
         if actual is None or actual.pi != last.index:
@@ -3006,6 +3586,32 @@ def verify(data_dir, plugin_bytes, manifest):
     if hold_here != len((manifest.get('holdOnly') or {}).get('off') or []):
         fails.append('%d hold-only plants and ores are off by this plugin, and the manifest says %d'
                      % (hold_here, len((manifest.get('holdOnly') or {}).get('off') or [])))
+    # Every seam the manifest turns to an ordinary ore (#7477) wins here,
+    # standing, with that ore's vein as its base, and the vein is one of
+    # game/data/ores.json that gives that ore.
+    with open(ORES, encoding='utf-8') as f:
+        seam_rows = {ref_key(b): r for b, r in json.load(f)['ores'].items()}
+    for row in ((manifest.get('holdOnly') or {}).get('swapped') or []) + \
+            ((manifest.get('onePlace') or {}).get('swapped') or []):
+        e = win.get((b'REFR', ref_key(row['ref'])))
+        if e is None or e.pi != last.index or e.flags & (DELETED | DISABLED):
+            fails.append('the seam %s is not standing in this plugin' % row['ref'])
+            continue
+        b = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
+        if b != ref_key(row['base']) or (seam_rows.get(b) or {}).get('name') != row['is']:
+            fails.append('the seam %s is not the %s vein %s here' % (row['ref'], row['is'], row['base']))
+    # Every new seam (#7477) is this plugin's own, standing in its cell, on
+    # the vein of its ore.
+    for row in (manifest.get('newSeams') or {}).get('seams') or []:
+        e = win.get((b'REFR', ref_key(row['ref'])))
+        if e is None or e.pi != last.index or e.flags & (DELETED | DISABLED):
+            fails.append('the new seam %s is not standing in this plugin' % row['ref'])
+            continue
+        if e.ctx[1] is None or last.gid(e.ctx[1]) != ref_key(row['cell']):
+            fails.append('the new seam %s is not in %s' % (row['ref'], row['cell']))
+        b = last.gid(struct.unpack('<I', dict(subrecords(last.data(e)))[b'NAME'])[0])
+        if b != ref_key(row['base']) or (seam_rows.get(b) or {}).get('name') != row['ore']:
+            fails.append('the new seam %s is not the %s vein %s' % (row['ref'], row['ore'], row['base']))
     for g, (e, p) in parents.items():
         if p in mine:
             fails.append('%s has the floor item or hold-only placement %s as its enable parent'
@@ -3106,6 +3712,15 @@ def main():
         print('  %d hold-only plants and ores off; left as they are: %d deleted by a plugin, %d already off; '
               '%d held off by the server; %d cells copied only for them'
               % (len(ho['off']), len(ho['deleted']), len(ho['alreadyOff']), len(ho['heldByServer']), ho['cellsAdded']))
+    if ho:
+        print('  %d hold-only ore seams turned to an ordinary ore outside their hold (#7477)'
+              % len(ho.get('swapped') or []))
+    op = manifest.get('onePlace')
+    if op:
+        print('  %d rare seams turned to an ordinary ore outside their one place (#7477); left shut: %s; '
+              '%d cells copied only for the turned seams'
+              % (len(op['swapped']), ', '.join('%d %s' % (n, k) for k, n in op['left'].items()) or 'none',
+                 op['seamCellsAdded']))
     print('  %d cells copied only for the floor items, by the plugin that wins each:' % fl['cellsAdded'])
     for name, n in sorted(fl['cellsAddedByWinner'].items(), key=lambda x: -x[1]):
         print('    %6d  %s%s' % (n, name, '' if name.lower() in committed else

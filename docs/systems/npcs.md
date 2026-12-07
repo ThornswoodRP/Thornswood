@@ -137,6 +137,16 @@ Animals are limited by suitable habitat and a shared cap; they are not
 removed as a whole. Bandits and other enemies outside the city surface
 stay in their proper encounters.
 
+No NPC lives where nobody can go (#7474). A place keeps its NPCs only when
+a door people can use leads into it, from Tamriel or from a world a ride
+stops in (Solstheim's ferry), or onward from one of those. A door the game
+starts hidden, by its own flag or by the switch it follows, leads nowhere,
+since no quest here opens it. So the realms quests take you to (Apocrypha,
+Skuldafn) and rooms only a quest reaches stand empty. The Soul Cairn and
+its Boneyard hold no NPC whatever door leads in: Patrick said on 28 Nov 2026
+that no NPC should ever be in a place people will not be, such as the Soul
+Cairn, and it is where the dead go (#7475).
+
 The embassy's 20 are people on a roll, not actors. See
 [The Imperial Embassy](embassy.md).
 
@@ -160,13 +170,24 @@ controller, population catalogue, habitat limits and difficulty tiers are live.
 Guards, courts, priests, town fillers and named creatures are not placed.
 Stock controls and merchant quests are still being implemented and verified.
 
+When the NPCs do not start, the server is closed (#4777). Without its
+population the world holds every NPC of the plugins, each back after
+25 seconds with a fresh body to search, and no trader. So everybody online
+is told "The server's world did not start, so nobody can play on it until
+staff fix it. Your character is safe. Try again later." and their session
+ends five seconds later, and so does anybody who joins. The log names why
+the start failed. A load whose NPCs start, after the cause is fixed, opens
+it again.
+
 No bounty for anything (#502): Patrick, 12 October, "the whole bounty
 system should be removed in its entirety". The bounty was Skyrim's own
 crime system in each person's game, and nothing of ours added one. Once a
-game is loaded, the front plugin sets all six ignore flags (murder, assault,
-stealing, trespass, pickpocket, werewolf) on every faction that tracks
-crime, 83 of them, so a crime of any kind against a member, or against
-something the faction owns, is not a crime against it. The list is read out
+game is loaded, the front plugin sets seven flags on every faction that
+tracks crime, 83 of them: the six that ignore a crime against somebody of
+another crime faction (murder, assault, stealing, trespass, pickpocket,
+werewolf) and the one that reports no crime against the faction's own
+members. The six alone still let a theft from a hold's own people, such as
+picking up your own clothes in Belethor's, be charged (#6718). The list is read out
 of the load order by `scripts\dev\Build-CrimeTable.py` into
 `game\data\crime-factions.json`, which also lists every script that adds a
 bounty or sends somebody to jail by itself (guard dialogue, quest stages)
