@@ -355,7 +355,7 @@
     var room = copy && copy.cells ? copy.cells[found.way.room] : '';
     if (!room) {
       dlog('no tier', tier, 'copy of', found ? found.way.room : '?', 'behind', ask.desc);
-      return { line: 'That tier has no way in here. Say so in the dev channel.', close: true };
+      return { line: 'That tier has no way in here. Tell staff with /helpme.', close: true };
     }
     var deg = 180 / Math.PI;
     try {
@@ -366,7 +366,7 @@
       });
     } catch (e) {
       dlog('Enter tier', tier, 'at', ask.desc, 'for', Number(actorId).toString(16), 'did not go:', String(e));
-      return { line: 'The door did not open. Say so in the dev channel.', close: true };
+      return { line: 'The door did not open. Tell staff with /helpme.', close: true };
     }
     var stuck = g.__thornswoodStuck;
     if (stuck && stuck.resetTrail) stuck.resetTrail(actorId);
@@ -394,7 +394,7 @@
         { type: 'form', desc: ask.desc }, [{ type: 'form', desc: mp.getDescFromId(actorId) }, false]);
     } catch (e) {
       dlog('Enter at', ask.desc, 'for', Number(actorId).toString(16), 'did not go:', String(e));
-      return { line: 'The door did not open. Say so in the dev channel.', close: true };
+      return { line: 'The door did not open. Tell staff with /helpme.', close: true };
     } finally {
       entering = null;
     }

@@ -509,15 +509,15 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('the burn heals in a day', !woundOf(r, me, 'burn') && r.H.burntWear(me) === null &&
       r.lines(me).some(function (l) { return /burn has healed/.test(l); }));
 
-    // What the needs block makes of it: the cover halves.
+    // What the needs block makes of it: the clothes are worth half.
     const two = r.person(0x81);
     let fur = null;
     for (const dsc in WARMTH.items) { if (WARMTH.items[dsc].m === 'fur' && WARMTH.items[dsc].c === 'body') { fur = dsc; break; } }
     r.set(two, 'worn', [{ baseId: r.idOf(fur), worn: true }]);
     r.needs(two, { place: 'outdoors' });
-    const before = r.N.view(two).cover;
+    const before = r.N.view(two).clothes;
     r.H.burning(two, true); r.clock.now += 6000; r.H.burning(two, false);
-    const after = r.N.view(two).cover;
+    const after = r.N.view(two).clothes;
     yes('with a bad burn a fur cuirass counts at half its warmth (' + before + ' to ' + after + ')',
       !!fur && before > 0 && Math.abs(after - before / 2) <= 1);
   }
