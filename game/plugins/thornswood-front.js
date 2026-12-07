@@ -11360,7 +11360,7 @@
   }
 
   function mapDateLine() {
-    let day = NaN, month = NaN, year = NaN, days = NaN;
+    let day, month, year, days;
     try {
       day = gameGlobal(GAME_DAY);
       month = gameGlobal(GAME_MONTH);
