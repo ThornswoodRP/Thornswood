@@ -108,15 +108,16 @@ def dragonborn(folder, records):
         data = acr.pack_subrecords(pairs)
         body += b'ACTI' + struct.pack('<III', len(data), 0, 0x02000000 | obj) + bytes(8) + data
     out += b'GRUP' + struct.pack('<I', 24 + len(body)) + b'ACTI' + struct.pack('<i', 0) + bytes(8) + body
-    open(os.path.join(folder, 'Dragonborn.esm'), 'wb').write(out)
+    with open(os.path.join(folder, 'Dragonborn.esm'), 'wb') as f:
+        f.write(out)
     os.makedirs(os.path.join(folder, 'Strings'), exist_ok=True)
     ids = sorted(STRINGS)
     blob, index = b'', b''
     for sid in ids:
         index += struct.pack('<II', sid, len(blob))
         blob += STRINGS[sid] + b'\x00'
-    open(os.path.join(folder, 'Strings', 'dragonborn_english.strings'), 'wb').write(
-        struct.pack('<II', len(ids), len(blob)) + index + blob)
+    with open(os.path.join(folder, 'Strings', 'dragonborn_english.strings'), 'wb') as f:
+        f.write(struct.pack('<II', len(ids), len(blob)) + index + blob)
 
 
 def ore_of(vmad):
@@ -199,7 +200,8 @@ text, unnamed = acr.description_of(geode_keys)
 yes('4 the geodes are named by a row of their own', not unnamed and b'gem geodes' in text)
 laid = os.path.join(ROOT, 'game', 'content', 'Thornswood-Content.esp')
 if os.path.isfile(laid):
-    buf = open(laid, 'rb').read()
+    with open(laid, 'rb') as f:
+        buf = f.read()
     head = 24 + struct.unpack_from('<I', buf, 4)[0]
     keys = ['%s %s' % (r.tag.decode(), r.editor_id()) for r in acr.every_record(acr.parse(buf, head, len(buf)))
             if r.tag not in (b'REFR', b'CELL', b'WRLD')]
