@@ -138,13 +138,19 @@ jobs:
             if (-not (Test-Path $own[$n])) { throw "$($own[$n]) is not there, so $n cannot go with the file." }
             Copy-Item $own[$n] (Join-Path $lic $n)
           }
-          $share = Join-Path $env:TRUEHUD_SRC 'build/vcpkg_installed/x64-windows-static-md/share'
-          $ports = @(Get-ChildItem $share -Directory | Sort-Object Name)
-          if (-not $ports.Count) { throw "No vcpkg libraries under $share." }
-          foreach ($d in $ports) {
-            $c = Join-Path $d.FullName 'copyright'
-            if (-not (Test-Path $c)) { throw "vcpkg installed $($d.Name) with no copyright file." }
-            Copy-Item $c (Join-Path $lic "$($d.Name).txt")
+          # The ports are what vcpkg says it installed for the target triplet
+          # (vcpkg/info/<port>_<version>_<triplet>.list; a port name has no
+          # underscore), not every folder under share, which also holds the
+          # CMake packages some ports install under another name.
+          $installed = Join-Path $env:TRUEHUD_SRC 'build/vcpkg_installed'
+          $triplet = 'x64-windows-static-md'
+          $ports = @(Get-ChildItem (Join-Path $installed 'vcpkg/info') -Filter "*_$triplet.list" |
+            ForEach-Object { $_.Name.Substring(0, $_.Name.IndexOf('_')) } | Sort-Object -Unique)
+          if (-not $ports.Count) { throw "vcpkg lists no library it installed for $triplet." }
+          foreach ($port in $ports) {
+            $c = Join-Path $installed "$triplet/share/$port/copyright"
+            if (-not (Test-Path $c)) { throw "vcpkg installed $port with no copyright file." }
+            Copy-Item $c (Join-Path $lic "$port.txt")
           }
           $licences = @(Get-ChildItem $lic -File | Sort-Object Name | ForEach-Object {
             [ordered]@{ name = $_.Name; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } })
