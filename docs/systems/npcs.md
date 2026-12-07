@@ -40,6 +40,8 @@ else. A spot Skyrim fills from a leveled list keeps one creature, picked
 once among the creatures on that list that belong where the spot is, so
 the server and every game show the same creature there. A marsh spot
 that could once come out as a chaurus is a spider or a troll now.
+A trader or a ride stop whose looks come from a list is not drawn: what
+it is comes from its own base, so it stays a trader with its own wares.
 
 Only Merchant's Guild traders and a small, suitable animal population
 belong inside city walls. Vanilla courts, priests, guards, soldiers and

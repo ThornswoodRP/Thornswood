@@ -371,8 +371,18 @@ def pick_draw(context, ref, actor):
     list's head the plugins place, which Thornswood-Last.esp replaces. A spot
     none of whose creatures belongs here is cut. An ambush placement (an
     ...Ambush... head) stays one whatever it draws.
+
+    A trader or a ride stop is never drawn. What it is comes from its own
+    base, its vendor or carriage factions, and a list it takes its traits
+    from gives only its looks. The townsfolk such a list holds sell nothing,
+    so judging the draw instead cut the trader, and from #8164 (7 Dec 2026)
+    every content build stopped at MerchantRoster's check that each guild
+    merchant is kept. Its base stays the one the plugins place, so
+    Thornswood-Last.esp leaves its factions as they are.
     """
     head = classify(context, ref, actor)
+    if head['role'] in ('trader', 'transport'):
+        return head, actor
     draws = list_draws(context, actor.get('base'))
     if draws is None:
         return head, actor
