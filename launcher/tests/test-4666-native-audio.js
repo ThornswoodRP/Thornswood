@@ -27,7 +27,7 @@ check('render stays stereo and receives the spatial mix', /FloatFormat\(VoiceMix
   /mix\.Render\(samples, \(int\)room\)/.test(playback) && /mix\.SetLevel\(id, level,/.test(session) &&
   session.includes('mix.SetPosition(id, right, up, -forward)') && mix.includes('s.Panner.Pan('));
 check('capture stays one mono frame per Opus encode while talking', capture.includes('new float[VoiceMix.Frame]') &&
-  /if \(!micLive\) return;[\s\S]*?encoder\.Encode\(pcm, VoiceMix\.Frame, packet, packet\.Length\)/.test(session));
+  /bool on = micLive;[\s\S]*?if \(!on\) return;[\s\S]*?encoder\.Encode\(pcm, VoiceMix\.Frame, packet, packet\.Length\)/.test(session));
 check('both workers use the Windows watcher and the existing selection policies',
   /using var watcher = WatchDefaults\(enumerator, label\);[\s\S]*?VoiceEndpointWorker\.Run\(flow, stopping, watcher\?\.Changes/.test(audio) &&
   audio.includes('Mics.OpenForVoice(enumerator, cfg') && audio.includes('AudioOutput.OpenForVoice(enumerator, cfg.AudioOutputId'));
