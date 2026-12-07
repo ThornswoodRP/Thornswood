@@ -60,7 +60,14 @@ const boots = (RECIPES.recipes || {})[BOOTS_R];
 yes('P0 the server\'s recipe table has Leather Boots, at the forge', !!boots && boots.bench === '88105:Skyrim.esm');
 if (!boots) { t.done(); }
 
-const w = standIn.world({ name: 'disease', settings: { thornswoodDevs: [1006] }, tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
+/*
+  The water is the server's too (#8318): a placed pool in the city, a metre
+  deep, just wide enough for Aldis where she stands (near(5), below) and
+  nobody else.
+*/
+const POOL = { snow: {}, water: { worlds: {}, cells: {}, rooms: {} },
+  placed: { '1691d:Skyrim.esm': [[2250, 0, 100, 0, 0, 0, 1, -15, -50, 15, 50]] } };
+const w = standIn.world({ name: 'disease', settings: { thornswoodDevs: [1006] }, tables: { GROUND: POOL, FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
 // The server measures the fire (#4722, #4940): one flame at 20000, 0, 0 in the city (CITY, below),
 // far from everybody, and fireAt walks somebody to it, that far from it, or
 // back home with null, and says the client's /place as they arrive.

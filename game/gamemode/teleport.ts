@@ -1216,22 +1216,23 @@
     */
     /*
       NOT A COMMAND ANYBODY TYPES. The client reports where somebody is
-      standing, as far as temperature cares: indoors, rain, snow, water. The
-      server cannot see the weather or the water around them, the same way it
-      cannot see the axe fall at a chopping block, so it is told. Registered
+      standing, as far as temperature cares, whenever any of it changes, so
+      the server measures the place again at once. The weather it reports is
+      the sky its machine draws, which the season block rolls over. Registered
       in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
       /help never invites anybody to type it. The fire (#4940), the room, the
-      roof and the height (#7805) are the server's own measures: the line's
-      last three fields, the client's roof, height and fire distance, are not
-      passed on, so typed ones change nothing, and a room is never taken out
-      of doors.
+      roof and the height (#7805), the night, the snow underfoot and the
+      water (#8318) are the server's own measures: of the line only the word
+      (read for the rain alone) and the weather are passed on, so a typed
+      night bit, roof, height or fire distance changes nothing, and a typed
+      word cannot claim a room, dry land or bare ground the server cannot see.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
       if (pl && pl.place && actorId) {
-        // kind, the weather's form id in hex, night.
+        // The word and the weather's form id in hex.
         try {
-          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
+          pl.place(actorId, String(parts[1] || ''), parts[2]);
         } catch (e) { }
       }
       return true;

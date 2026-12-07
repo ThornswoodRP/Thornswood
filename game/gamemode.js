@@ -94,6 +94,9 @@ const FIRE_SPOTS = table('FIRE_SPOTS');
 // Where every tent of the load order stands, turned and scaled, with the box
 // its model fills (#6479); see tentHere in the needs block.
 const TENT_SPOTS = table('TENT_SPOTS');
+// The snow on the ground, the water planes and the placed waters of the load
+// order (#8318); see the place in the needs block.
+const GROUND = table('GROUND');
 const WELLS = table('WELLS');
 const WEATHER = table('WEATHER');
 const WARMTH = table('WARMTH');
@@ -50688,22 +50691,23 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     */
     /*
       NOT A COMMAND ANYBODY TYPES. The client reports where somebody is
-      standing, as far as temperature cares: indoors, rain, snow, water. The
-      server cannot see the weather or the water around them, the same way it
-      cannot see the axe fall at a chopping block, so it is told. Registered
+      standing, as far as temperature cares, whenever any of it changes, so
+      the server measures the place again at once. The weather it reports is
+      the sky its machine draws, which the season block rolls over. Registered
       in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
       /help never invites anybody to type it. The fire (#4940), the room, the
-      roof and the height (#7805) are the server's own measures: the line's
-      last three fields, the client's roof, height and fire distance, are not
-      passed on, so typed ones change nothing, and a room is never taken out
-      of doors.
+      roof and the height (#7805), the night, the snow underfoot and the
+      water (#8318) are the server's own measures: of the line only the word
+      (read for the rain alone) and the weather are passed on, so a typed
+      night bit, roof, height or fire distance changes nothing, and a typed
+      word cannot claim a room, dry land or bare ground the server cannot see.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
       if (pl && pl.place && actorId) {
-        // kind, the weather's form id in hex, night.
+        // The word and the weather's form id in hex.
         try {
-          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
+          pl.place(actorId, String(parts[1] || ''), parts[2]);
         } catch (e) { }
       }
       return true;
@@ -57904,6 +57908,17 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       cloud: 1,
       sun: 4,          // a clear day with no roof over you, and not at night
       night: 6,
+      /*
+        THE NIGHT IS THE SERVER'S CLOCK (#8318). Night is from nightFrom to
+        nightUntil on the game's hour, the same cut the front plugin used on
+        GameHour (#841). The engine's TimeService paints every sky from UTC
+        plus the client setting hoursOffset, which the launcher writes as 0
+        (AutoJoin.cs), so the hour of the sky everybody sees is the UTC hour,
+        and the server reads it off its own clock (nightNow) rather than
+        taking the night bit of a /place line, which anybody can type as 0.
+      */
+      nightFrom: 20,
+      nightUntil: 6,
       highFrom: 6000,  // the tundra is about zero, Ivarstead about 3,000
       highPer1000: 1.2,
       highMost: 14,    // the Throat of the World, and then no worse
@@ -58298,9 +58313,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       swimming leave you wet for 3 minutes after you are under a roof or out
       of the water. The exposure from rain or from the water place fades
       across those 3 minutes. It does not snap off at the door." The wet
-      places are the ones the client reports for them.
+      places are the rain and the water the server measures (#8318).
     */
     wetMinutes: 3,
+    /*
+      HOW DEEP IS WADING AND HOW DEEP IS SWIMMING (#8318). The water over
+      somebody's feet, measured by the server from the water planes and the
+      placed waters of the load order (GROUND, Build-GroundTable.js): above
+      the feet and under `deep` is wading, the shallow place, and `deep` or
+      more is the water place. 70 is the front plugin's WADE_DEEP, about
+      waist deep on a character 128 units tall (test-8318-typed-place.js
+      holds the two together).
+    */
+    wading: { deep: 70 },
     wetPlaces: { rain: true, water: true, shallow: true },
     /*
       WET CLOTHES KEEP LESS HEAT, AND A FIRE DRIES THEM (#6479). Patrick,
@@ -60807,34 +60832,201 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
-    The client's word for where it stands, against the cell. In a room the
-    only word it can add is the water it is in (a flooded cave, a pool);
-    anything else there is the room. Out of doors a room cannot be claimed,
-    and neither can a word the meter has no number for, which used to count
-    as comfortable: both are the open air, which the season's roll then
-    turns to rain where it is raining (skyAdjust).
+    THE NIGHT, THE SNOW UNDERFOOT AND THE WATER ARE THE SERVER'S TOO (#8318).
+
+    After #7805 three parts of a /place line were still the client's word,
+    and anybody can type the line: "/place outdoors" standing in the snow got
+    the open air's 40 instead of the snow's 16, in the sea it got 40 instead
+    of the water's 8, and a night bit of 0 took the night's cold off. Each is
+    a fact the server holds:
+
+    - the night is the hour of the sky, which the engine paints from UTC
+      (NEEDS.weather.nightFrom says how), and the server has the same clock;
+    - the snow underfoot is the land's texture where somebody stands, which
+      is in the LAND records of the load order, the same material the
+      client asks the game for (GROUND.snow, Build-GroundTable.js);
+    - the water is the depth of the water over their feet, from their cell's
+      water plane or a placed water's (GROUND.water and GROUND.placed), the
+      same two the client measures wading by.
+
+    So the place is measured here, on every /place line and on every needs
+    tick, in the client's own order of what wins: the water, then a room,
+    then the snow, then the rain, then the open air (placeKind in the front
+    plugin). The client's word is read for the rain alone, out of doors on
+    bare ground: the rain is the weather it reports, and the season block's
+    roll (skyAdjust) puts it on or takes it off whatever the line said.
   */
-  var ROOM_WATER = { water: true, shallow: true };
-  var OPEN_AIR = { outdoors: true, rain: true, snow: true, water: true, shallow: true };
-  function placeIn(kind, inside) {
-    if (inside) { return ROOM_WATER[kind] ? kind : 'indoors'; }
-    return OPEN_AIR[kind] ? kind : 'outdoors';
+  var DAY_MS = 24 * 60 * 60 * 1000;
+  var HOUR_MS = 60 * 60 * 1000;
+  function nightNow(now) {
+    var ms = ((Number(now) % DAY_MS) + DAY_MS) % DAY_MS;
+    var hour = ms / HOUR_MS;
+    return hour < NEEDS.weather.nightUntil || hour >= NEEDS.weather.nightFrom;
+  }
+
+  function groundTable() {
+    return (typeof GROUND !== 'undefined' && GROUND) ? GROUND : null;
+  }
+
+  // The points of a LAND quadrant, a cell and a quadrant's grid
+  // (Build-GroundTable.js lays the bits out the same way).
+  var LAND_CELL = 4096;
+  var LAND_SIDE = 17;
+  var LAND_STEP = 128;
+  var snowBits = {};          // "<world>|<x>|<y>" -> the cell's points, as bytes
+  var snowBitsOf = null;      // the GROUND those were decoded from
+
+  /*
+    Whether the land where the server has somebody is snow: their exterior
+    cell's point nearest them, the same point of the same LAND the game reads
+    the material of. A room has no land.
+  */
+  function snowHere(at) {
+    var G = groundTable();
+    if (!G || !G.snow || !at.cell || !WORLDSPACES.has(at.cell)) { return false; }
+    var pos = at.pos;
+    if (!Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return false; }
+    var world = G.snow[at.cell];
+    if (!world) { return false; }
+    var gx = Math.floor(pos[0] / LAND_CELL), gy = Math.floor(pos[1] / LAND_CELL);
+    var key = gx + '|' + gy;
+    var code = Object.prototype.hasOwnProperty.call(world, key) ? world[key] : 0;
+    if (!code) { return false; }
+    if (code === 1) { return true; }
+    if (snowBitsOf !== G) { snowBits = {}; snowBitsOf = G; }
+    var whole = at.cell + '|' + key;
+    var bytes = snowBits[whole];
+    if (!bytes) { bytes = snowBits[whole] = Buffer.from(String(code), 'base64'); }
+    var lx = pos[0] - gx * LAND_CELL, ly = pos[1] - gy * LAND_CELL;
+    var half = LAND_CELL / 2;
+    var qx = lx >= half ? 1 : 0, qy = ly >= half ? 1 : 0;
+    var vx = Math.max(0, Math.min(LAND_SIDE - 1, Math.round((lx - qx * half) / LAND_STEP)));
+    var vy = Math.max(0, Math.min(LAND_SIDE - 1, Math.round((ly - qy * half) / LAND_STEP)));
+    var bit = (qy * 2 + qx) * LAND_SIDE * LAND_SIDE + vy * LAND_SIDE + vx;
+    return !!((bytes[bit >> 3] >> (bit & 7)) & 1);
   }
 
   /*
-    THE ROOM AND THE HEIGHT MOVE WITH THE PERSON, SETTLED FIRST, like the
-    fire (measureFire): asked on every needs tick, so walking out of a door
-    takes the room's warmth away whatever the client says, or does not say.
-    Answers the record, written when either changed.
+    The height of the water plane of the cell the server has somebody in, or
+    null with none: a room's own (only a room whose record has water), or an
+    exterior cell's, which is its worldspace's default unless the cell gives
+    its own or has no water at all.
   */
-  function measureRoom(actorId, n, at) {
+  function planeHere(at, inside) {
+    var G = groundTable();
+    if (!G || !G.water || !at.cell) { return null; }
+    var W = G.water;
+    if (inside) {
+      return (W.rooms && Object.prototype.hasOwnProperty.call(W.rooms, at.cell)) ? W.rooms[at.cell] : null;
+    }
+    var pos = at.pos;
+    if (!Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return null; }
+    var key = Math.floor(pos[0] / LAND_CELL) + '|' + Math.floor(pos[1] / LAND_CELL);
+    var own = W.cells && W.cells[at.cell];
+    if (own && Object.prototype.hasOwnProperty.call(own, key)) { return own[key]; }
+    var h = W.worlds ? W.worlds[at.cell] : null;
+    return typeof h === 'number' ? h : null;
+  }
+
+  /*
+    THE PLACED WATERS (#2302), the pools and troughs a cell's plane does not
+    know: each placed by a reference, turned and scaled with it, with its
+    activator's footprint. Put in squares like the tents, once a place, each
+    in every square its footprint can reach. Somebody is in one when the
+    vertical line through them meets its surface inside the footprint, the
+    same sum as the front plugin's placedWaterAt: the surface is found
+    first and only then taken into the water's own frame.
+  */
+  var waterSquares = {};            // place -> { 'x|y': [waters] }
+  var waterSquaresOf = null;        // the GROUND those squares were made from
+
+  function waterSquaresAt(where) {
+    var G = groundTable();
+    if (G !== waterSquaresOf) { waterSquares = {}; waterSquaresOf = G; }
+    if (Object.prototype.hasOwnProperty.call(waterSquares, where)) { return waterSquares[where]; }
+    var out = {};
+    var list = (G && G.placed && Object.prototype.hasOwnProperty.call(G.placed, where)) ? G.placed[where] : [];
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i];
+      var t = tentFrom([s[0], s[1], s[2], s[3], s[4], s[5], s[6], s[7], s[8], 0, s[9], s[10], 0]);
+      var b = s, r = 0;
+      for (var c = 0; c < 4; c++) {
+        var cxr = c & 1 ? b[9] : b[7], cyr = c & 2 ? b[10] : b[8];
+        r = Math.max(r, Math.sqrt(cxr * cxr + cyr * cyr));
+      }
+      r = r * t.scale;
+      var x0 = Math.floor((t.at[0] - r) / FIRE_SQUARE), x1 = Math.floor((t.at[0] + r) / FIRE_SQUARE);
+      var y0 = Math.floor((t.at[1] - r) / FIRE_SQUARE), y1 = Math.floor((t.at[1] + r) / FIRE_SQUARE);
+      for (var gx = x0; gx <= x1; gx++) {
+        for (var gy = y0; gy <= y1; gy++) { (out[gx + '|' + gy] = out[gx + '|' + gy] || []).push(t); }
+      }
+    }
+    waterSquares[where] = out;
+    return out;
+  }
+
+  // How deep a placed water is over these feet, or -Infinity outside it.
+  function placedDeep(t, pos) {
+    var n = t.w;
+    if (Math.abs(n[2]) < 0.000001) { return -Infinity; }
+    var dx = pos[0] - t.at[0], dy = pos[1] - t.at[1];
+    var dz = -(n[0] * dx + n[1] * dy) / n[2];
+    var top = t.at[2] + dz;
+    var x = (t.u[0] * dx + t.u[1] * dy + t.u[2] * dz) / t.scale;
+    var y = (t.v[0] * dx + t.v[1] * dy + t.v[2] * dz) / t.scale;
+    var b = t.box;
+    if (!(x >= b[0] && x <= b[3] && y >= b[1] && y <= b[4])) { return -Infinity; }
+    return top - pos[2];
+  }
+
+  /*
+    'water', 'shallow' or '' for where the server has somebody: the deepest
+    water over their feet, of their cell's plane and the placed waters there.
+  */
+  function waterHere(at, inside) {
+    var pos = at.pos;
+    if (!at.cell || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return ''; }
+    var deep = -Infinity;
+    var plane = planeHere(at, inside);
+    if (typeof plane === 'number' && isFinite(plane)) { deep = plane - pos[2]; }
+    var list = waterSquaresAt(at.cell)[Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE)] || [];
+    for (var i = 0; i < list.length; i++) { deep = Math.max(deep, placedDeep(list[i], pos)); }
+    if (!(deep > 0)) { return ''; }
+    return deep >= NEEDS.wading.deep ? 'water' : 'shallow';
+  }
+
+  /*
+    The place as the server measures it, in the front plugin's order of what
+    wins. `said` is the client's word, read for the rain alone, out of doors
+    on bare ground; a word the meter has no number for, which used to count
+    as comfortable, is the open air like any other.
+  */
+  function placeHere(at, said) {
+    var inside = indoorsHere(at);
+    var wet = waterHere(at, inside);
+    if (wet) { return wet; }
+    if (inside) { return 'indoors'; }
+    if (snowHere(at)) { return 'snow'; }
+    return said === 'rain' ? 'rain' : 'outdoors';
+  }
+
+  /*
+    THE PLACE MOVES WITH THE PERSON, SETTLED FIRST, like the fire
+    (measureFire): asked on every needs tick, so walking out of a door, into
+    a river, onto the snow or into the night is measured whatever the client
+    says, or does not say. Answers the record, written when any of it
+    changed.
+  */
+  function measurePlace(actorId, n, at) {
     var inside = indoorsHere(at);
     var high = heightHere(at);
-    var kind = placeIn(n.place, inside);
-    if (kind === n.place && !!n.roof === inside && n.high === high) { return false; }
+    var kind = placeHere(at, n.place);
+    var isNight = nightNow(Date.now());
+    if (kind === n.place && !!n.roof === inside && n.high === high && !!n.night === isNight) { return false; }
     if (kind !== n.place) { moveTo(actorId, n, kind, n.sky); }
     n.roof = inside;
     n.high = high;
+    n.night = isNight;
     write(actorId, n);
     return true;
   }
@@ -60842,15 +61034,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   /*
     Where somebody is standing, as far as temperature cares.
 
-    Whether it is snowing on you and whether you are in the water are facts
-    about the machine drawing the world, so the client reports them the same
-    way it reports each fall of an axe. Whether there is a room around you,
-    how high you stand and how far the nearest fire is are the server's own
-    measures (indoorsHere, heightHere and fireHere, above): the client's
-    roof, height and fire fields are not read, and its word is held to the
-    cell (placeIn).
+    The client sends this line whenever anything about where it stands
+    changes, so the server measures the place the moment it does. Everything
+    in it is the server's own measure: the room, the height and the fire
+    (#4940, #7805), and the night, the snow underfoot and the water (#8318).
+    The client's word is read for the rain alone (placeHere), and its weather
+    is the sky it reports, which the season block rolls over out of doors.
   */
-  function place(actorId, kind, skyHex, night) {
+  function place(actorId, kind, skyHex) {
     kind = String(kind || '').toLowerCase();
     if (kind && typeof NEEDS.place[kind] !== 'number') { return ''; }
     /*
@@ -60863,10 +61054,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     */
     var n = settle(actorId);
     var sky = (skyHex && skyHex !== '-') ? String(skyHex).toLowerCase() : '';
-    var isNight = String(night) === '1';
+    var isNight = nightNow(Date.now());
     var at = whereNow(actorId);
     var hasRoof = indoorsHere(at);
-    kind = placeIn(kind, hasRoof);
+    kind = placeHere(at, kind);
     var high = heightHere(at);
     var away = fireHere(actorId, at).away;
     var tent = tentHere(actorId);
@@ -61662,10 +61853,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         // Settled first, at the place the time was spent in, and then the
         // sky's new roll moves them (#3136). See moveTo.
         var n = settle(who, Date.now());
-        // The room and the height, from the cell and the position the server
-        // has them at (#7805), before the sky is rolled for wherever that is.
+        // The room, the height, the water, the snow underfoot and the night,
+        // from the cell, the position and the clock the server has (#7805,
+        // #8318), before the sky is rolled for wherever that is.
         var at = whereNow(who);
-        measureRoom(who, n, at);
+        measurePlace(who, n, at);
         try {
           var Ssn = g.__thornswoodSeason;
           if (Ssn && Ssn.skyAdjust) {

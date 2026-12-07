@@ -76,8 +76,11 @@ yes('the everyday clothes are in the installed table, a body and a pair of boots
 // The rig's one cell, out of doors, and its one room (#7805).
 const OPEN_AIR = 'cell:X.esm';
 const ROOM = 'room:X.esm';
+const SNOWY = 'snow:X.esm';      // a world all snow (#8318)
+const LAKE = 'lake:X.esm';       // a world whose water is at 0 (#8318)
 
-function rig() {
+function rig(opts) {
+  opts = opts || {};
   const store = {};
   // The server's globals, for a block another one answers (the furniture
   // block's inTown, #6479), and the fires, under 'cell:X.esm'.
@@ -90,7 +93,21 @@ function rig() {
   const cells = {};
   const pos = {};
   const props = {};
-  const clock = { now: 1700000000000 };
+  /*
+    THE NIGHT IS THE SERVER'S CLOCK (#8318): noon UTC, or nine at night for a
+    rig made with { night: true }, the hour the engine paints the sky from.
+  */
+  const clock = { now: opts.night ? Date.UTC(2023, 10, 14, 21, 0, 0) : Date.UTC(2023, 10, 14, 12, 0, 0) };
+  /*
+    AND THE SNOW AND THE WATER ARE ITS GROUND (#8318): a world all snow round
+    the rig's one spot, a lake whose water is at 0, and a room's pool at 0
+    for any room somebody is said to swim in (the place wrapper, below).
+  */
+  const GROUND = {
+    snow: { 'snow:X.esm': { '-1|-1': 1, '0|-1': 1, '-1|0': 1, '0|0': 1 } },
+    water: { worlds: { 'lake:X.esm': 0 }, cells: {}, rooms: {} },
+    placed: {}
+  };
   const ids = {};
   let nextId = 0x10;
   function idOf(desc) {
@@ -135,7 +152,7 @@ function rig() {
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
     'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
-    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'TENT_SPOTS', 'WORLDSPACES',
+    'idOf', 'WARMTH', 'WEATHER', 'WATERS', 'FIRE_SPOTS', 'TENT_SPOTS', 'WORLDSPACES', 'GROUND',
     block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     G, Fake, { now: function () { return clock.now; } },
@@ -147,7 +164,7 @@ function rig() {
     function (n, f) { return f; },
     function () { }, function () { },
     Math, Number, String, Object, isFinite,
-    idOf, WARMTH, WEATHER, WATERS, FIRES, TENTS, new Set([OPEN_AIR]));
+    idOf, WARMTH, WEATHER, WATERS, FIRES, TENTS, new Set([OPEN_AIR, SNOWY, LAKE]), GROUND);
   api.clock = clock;
   /*
     THE ROOM IS THE CELL (#7805). The server takes indoors from the cell it
@@ -155,12 +172,34 @@ function rig() {
     whose client says indoors is stood in the rig's room first, the only
     place a real client says it, and taken back out to the open air when it
     says anything out of doors. A cell a check put them in stays theirs.
+
+    THE SNOW AND THE WATER ARE THE GROUND (#8318) the same way: somebody
+    whose client says snow is stood in the snowy world, and somebody who
+    says water or shallow is stood in the lake, or in their room's pool,
+    as deep as the word, and taken back to their own spot after. The night
+    bit is not read at all: a check that wants the night makes its rig at
+    night.
   */
   const placeSaid = api.place;
+  const dryAt = {};
   api.place = function (id, kind) {
     const here = cells[id] || OPEN_AIR;
+    const wet = kind === 'water' || kind === 'shallow';
     if (kind === 'indoors' && here === OPEN_AIR) { cells[id] = ROOM; }
-    else if (kind !== 'indoors' && here === ROOM && kind !== 'water' && kind !== 'shallow') { delete cells[id]; }
+    else if (kind !== 'indoors' && here === ROOM && !wet) { delete cells[id]; }
+    if (here === SNOWY && kind !== 'snow') { delete cells[id]; }
+    if (here === LAKE && !wet) { delete cells[id]; }
+    if (kind === 'snow' && !cells[id]) { cells[id] = SNOWY; }
+    if (wet) {
+      if (!cells[id]) { cells[id] = LAKE; }
+      if (cells[id] !== LAKE) { GROUND.water.rooms[cells[id]] = 0; }
+      if (!Object.prototype.hasOwnProperty.call(dryAt, id)) { dryAt[id] = pos[id]; }
+      const p = pos[id] || [0, 0, 0];
+      pos[id] = [p[0], p[1], kind === 'water' ? -100 : -30];
+    } else if (Object.prototype.hasOwnProperty.call(dryAt, id)) {
+      if (dryAt[id]) { pos[id] = dryAt[id]; } else { delete pos[id]; }
+      delete dryAt[id];
+    }
     return placeSaid.apply(this, arguments);
   };
   api.G = G;
@@ -286,13 +325,14 @@ if (block) {
         /'\/place '/.test(where) && /tellServer\(line\)/.test(where));
     yes('and the server answers that command',
         /word === '\/place'/.test(src));
-    // The line carries the weather and the clock as well as the word, and
-    // the server reads those three. The roof, the height and the fire are
-    // its own measures (#4940, #7805), so it passes none of them on.
+    // The line carries the weather and the clock as well as the word. The
+    // server reads the word and the weather: the roof, the height and the
+    // fire are its own measures (#4940, #7805), and so are the night, the
+    // snow and the water (#8318), so it passes none of them on.
     yes('the line carries the weather and the clock',
         /skyId/.test(where) && /night/.test(where));
-    yes('and the server takes the word, the weather and the clock off the command, and no more',
-        /pl\.place\(actorId, String\(parts\[1\] \|\| ''\), parts\[2\], parts\[3\]\);/.test(src));
+    yes('and the server takes the word and the weather off the command, and no more',
+        /pl\.place\(actorId, String\(parts\[1\] \|\| ''\), parts\[2\]\);/.test(src));
     /*
       #841: night must follow GameHour (what paints the sky), not
       Utility.getCurrentGameTime (GameDaysPassed). SkyMP TimeService writes
@@ -902,10 +942,11 @@ if (block) {
           !!calm && !!gale);
 
       function tempIn(opts) {
-        const api = rig();
-        // The height is where the server has them, and a fire is one at
-        // their feet, in the room or the open air (#4940, #7805), laid
-        // before the first look, which reads the cell's fires once.
+        const api = rig({ night: !!opts.night });
+        // The night is the server's clock (#8318), the height is where the
+        // server has them, and a fire is one at their feet, in the room or
+        // the open air (#4940, #7805), laid before the first look, which
+        // reads the cell's fires once.
         api.putAt(20, [0, 0, opts.high || 0]);
         if (opts.fire) { api.fireAt([0, 0, opts.high || 0], opts.place === 'indoors' ? ROOM : OPEN_AIR); }
         api.view(20);
@@ -1208,7 +1249,7 @@ if (block) {
   }
   // 2 and 3. Nights and height, which were already in.
   {
-    const day = rig(), night = rig(), high = rig();
+    const day = rig(), night = rig({ night: true }), high = rig();
     [day, night, high].forEach(a => a.view(9));
     day.place(9, 'outdoors', '-', '0', '0', '0');
     night.place(9, 'outdoors', '-', '1', '0', '0');
@@ -1254,7 +1295,7 @@ if (block) {
         inTent.tent && !inRain.tent && inTent.exposure === 0 && inRain.exposure < 0 && !inTent.sheltered);
     yes('and the rain is the open air in there: dry clothes and the outdoor target (' + inTent.tempTarget + ' against ' + inRain.tempTarget + ')',
         inTent.wet === 0 && inRain.wet === 100 && inTent.tempTarget > inRain.tempTarget);
-    const nightTent = rig();
+    const nightTent = rig({ night: true });
     nightTent.tentAt([1000, 1000, 0], [0, 0, Math.PI / 2], 1.5, BOX);
     nightTent.putAt(9, [1000, 1000 - 190, 10]);
     nightTent.view(9);
