@@ -1,32 +1,31 @@
 const observedOfferVersion = require('../../tests/fixtures/trade-version');
 // test-4520-trade-whole.js
 //
-// #4520. A trade moves both sides or neither, and a failure says what
+// #4520, #5814. A trade moves both sides or neither, and a failure says what
 // happened. Each side's pile used to move in its own pair of pack writes,
 // one side after the other, so a failure on the second side came after the
 // first side's pile had moved, and the trade still said "Nothing was taken."
-// A sale to a worker wrote its two packs with nothing between them either.
+// Then each person's pack had one mp.set, but two mp.set calls could still
+// leave half a trade: the fork's SetInventory sets a pack before it queues
+// its save and tells its owner, so a throw there from the first left that
+// pack written and the second never set (#5814). Now both packs go in one
+// mp.setInventoriesTogether, which the fork sets both or neither.
 //
 // Driven out of the real trade block in game/gamemode.js over a stand-in
-// engine that does what the fork does with a pack write
-// (InventoryBinding::Set, MpObjectReference::SetInventory):
-//   - a count past 4294967295 is not refused but cut to 32 bits, as
-//     nlohmann narrows it into Inventory::Entry::count;
-//   - a throw after the pack is set (the save queue, the send to its owner)
-//     leaves the pack written.
+// engine that does what the fork's setInventoriesTogether does
+// (ScampServer::SetInventoriesTogether, MpObjectReference::
+// SetInventoriesTogether): a count it cannot hold throws, false sets
+// nothing, and true has set both.
 //
 //   A  the second side's things would take a stack past its limit: refused,
 //      both packs as they were, and the message says why
 //   B  the same for a sale to a worker: the seller's gold
-//   C  the second pack's write throws after it is set: the trade is done and
-//      says so, and both packs hold the trade
-//   D  the first pack's write throws after it is set and the second is never
-//      written: the message says whose pack was written, never "Nothing was
-//      taken", and the trade is closed
-//   E  an ordinary trade still moves both piles, in one write per person
-//   F  half a trade, and telling the first person throws: the second is
-//      still told, and the server log names who was not, with the error
-//   G  the same for half a sale to a worker
+//   C  the engine sets neither pack (false): refused, nothing taken, the
+//      trade stays open
+//   D  the engine refuses with a throw: the same, and the server log says why
+//   E  an ordinary trade moves both piles in one engine call
+//   F  a sale to a worker sets both packs in one engine call
+//   G  the trade block writes no pack on its own and has no half trade left
 //
 // Read only.
 const REPO_DIR = require('path').join(__dirname, '..', '..');
@@ -89,13 +88,18 @@ const MAX = 4294967295;
 
 function tradeWorld(company) {
   const store = {};
+  // Each together write, [first, second]; and any pack set on its own.
   const writes = [];
-  // throwAfter[id]: the next write to this pack sets it, then throws, as a
-  // throw in the save queue or the send would.
-  const throwAfter = {};
+  const lone = [];
+  // The engine's next together write: refuse returns false, throws throws
+  // with why; neither sets anything.
+  const engine = { refuse: false, throws: false, why: '' };
   const g = {};
   // The social block's names, which is where the trade block asks for one.
-  g.__thornswoodSocial = { nameOfPerson: function (id) { return (store[id] && store[id].name) || 'somebody'; } };
+  // Everybody here knows everybody (#7476): the names a stranger is told
+  // are in game/tests/test-7476-stranger-names.js.
+  const realName = function (id) { return (store[id] && store[id].name) || 'somebody'; };
+  g.__thornswoodSocial = { nameOfPerson: realName, nameSeenBy: function (viewer, id) { return realName(id); } };
   if (company) {
     g.__thornswoodProperty = {
       inCompany: function (pid) { return company.indexOf(pid) !== -1; },
@@ -114,13 +118,24 @@ function tradeWorld(company) {
       return p[prop];
     },
     set: function (id, prop, value) {
-      if (prop === 'inventory') {
-        writes.push(id);
-        store[id].inventory = asEngineKeeps(JSON.parse(JSON.stringify(value)));
-        if (throwAfter[id]) { throwAfter[id] = false; throw new Error('the send to its owner failed'); }
-        return;
-      }
+      if (prop === 'inventory') { lone.push(id); }
       if (store[id]) { store[id][prop] = value; }
+    },
+    setInventoriesTogether: function (a, packA, b, packB) {
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      [packA, packB].forEach(function (pack) {
+        (pack.entries || []).forEach(function (e) {
+          if (!(e.count >= 1 && e.count <= MAX && e.count === Math.floor(e.count))) {
+            throw new Error('Inventory integer is outside its native range');
+          }
+        });
+      });
+      if (engine.refuse) { engine.refuse = false; return false; }
+      if (engine.throws) { engine.throws = false; throw new Error(engine.why); }
+      writes.push([a, b]);
+      store[a].inventory = asEngineKeeps(JSON.parse(JSON.stringify(packA)));
+      store[b].inventory = asEngineKeeps(JSON.parse(JSON.stringify(packB)));
+      return true;
     },
     makeProperty: function () { },
     lookupEspmRecordById: function (baseId) {
@@ -131,21 +146,15 @@ function tradeWorld(company) {
   };
   const said = [];
   const logged = [];
-  // sayThrows[id]: say throws for this person, as http.request does on a
-  // port that is not a whole number (ERR_SOCKET_BAD_PORT).
-  const sayThrows = {};
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',
     require('../../tests/fixtures/ordinary-quest-items') + require('../../tests/fixtures/form-desc-helpers') + TRADE)(
     require, g, mp, { log: function (s) { logged.push(String(s)); } }, function () { return 1; }, function () { },
     function (n, f) { return f; },
-    function (id, line) {
-      if (sayThrows[id]) { throw new RangeError('Port should be >= 0 and < 65536. Received type number (7778.5).'); }
-      said.push([id, line]);
-    }, function () { });
+    function (id, line) { said.push([id, line]); }, function () { });
   const tr = g.__thornswoodTrade;
   return {
-    trade: tr, store: store, writes: writes, said: said, throwAfter: throwAfter, logged: logged, sayThrows: sayThrows,
+    trade: tr, store: store, writes: writes, lone: lone, said: said, engine: engine, logged: logged,
     person: function (id, pack, pid, name) {
       store[id] = { worldOrCellDesc: 'town:X.esm', pos: [0, 0, 0], profileId: pid || 0, name: name,
                     inventory: asEngineKeeps({ entries: pack }) };
@@ -201,49 +210,47 @@ attempt('B: a sale whose share would pass the seller\'s gold stack', function ()
   yes('B3 the message says why', /a stack holds at most 4294967295\. Nothing was taken\.$/.test(r));
 });
 
-// --------------------------- C. the second write throws after it is set --
-attempt('C: the second pack is written and its send throws', function () {
+// ------------------------------------- C. the engine sets neither pack --
+attempt('C: the engine answers false and sets neither pack', function () {
   const w = tradeWorld();
   w.person(A, [{ baseId: SWORD, count: 1 }]);
   w.person(B, [{ baseId: GOLD, count: 50 }]);
+  const packA = w.pack(A), packB = w.pack(B);
   w.trade.begin(A, B);
   w.trade.add(A, '#' + w.line(A, 'Iron Sword').p, 1);
   w.trade.gold(B, 50);
   w.trade.confirm(A, observedOfferVersion(w.trade, A));
-  w.throwAfter[B] = true;
+  w.engine.refuse = true;
   const r = w.trade.confirm(B, observedOfferVersion(w.trade, B));
-  yes('C1 the trade is done: "' + r + '"', r === '' && !w.trade.tradeOf(A));
-  yes('C2 both packs hold the trade',
-      w.count(A, GOLD) === 50 && w.count(A, SWORD) === 0 && w.count(B, SWORD) === 1 && w.count(B, GOLD) === 0);
-  yes('C3 both are told it traded, and nobody is told nothing was taken',
-      w.said.some(function (s) { return s[0] === A && /^Traded\./.test(s[1]); }) &&
-      w.said.some(function (s) { return s[0] === B && /^Traded\./.test(s[1]); }) &&
-      !w.said.some(function (s) { return /Nothing was taken/.test(s[1]); }));
+  yes('C1 the trade is refused and says nothing was taken: "' + r + '"', /Nothing was taken\.$/.test(r));
+  yes('C2 both packs are as they were', w.pack(A) === packA && w.pack(B) === packB && w.writes.length === 0);
+  yes('C3 the trade stays open with both agreements taken back',
+      !!w.trade.tradeOf(A) && !w.trade.tradeOf(A).okA && !w.trade.tradeOf(A).okB);
+  yes('C4 nobody is told it traded', !w.said.some(function (s) { return /^Traded\./.test(s[1]); }));
 });
 
-// ---------------- D. the first write throws after it is set, half done --
-attempt('D: the first pack is written, its send throws, the second never is', function () {
+// --------------------------------- D. the engine refuses with a throw --
+attempt('D: the engine throws and sets neither pack', function () {
   const w = tradeWorld();
   w.person(A, [{ baseId: SWORD, count: 1 }], 0, 'Aldis');
   w.person(B, [{ baseId: GOLD, count: 50 }], 0, 'Sera');
+  const packA = w.pack(A), packB = w.pack(B);
   w.trade.begin(A, B);
   w.trade.add(A, '#' + w.line(A, 'Iron Sword').p, 1);
   w.trade.gold(B, 50);
   w.trade.confirm(A, observedOfferVersion(w.trade, A));
-  w.throwAfter[A] = true;
+  w.engine.throws = true;
+  w.engine.why = 'setInventoriesTogether - form 4278190081 is not an object reference';
   const r = w.trade.confirm(B, observedOfferVersion(w.trade, B));
-  yes('D1 it does not say nothing was taken: "' + r + '"', r !== '' && !/Nothing was taken/.test(r));
-  yes('D2 it says whose pack was written and whose was not',
-      r === 'The trade went only half through: Aldis\'s pack was written and Sera\'s was not. ' +
-            'Tell staff, it is in the server log.' &&
-      w.said.filter(function (s) { return s[1] === r; }).length === 2);
-  yes('D3 and the packs are as it says: the first written, the second untouched',
-      w.count(A, GOLD) === 50 && w.count(A, SWORD) === 0 && w.count(B, GOLD) === 50);
-  yes('D4 the trade is closed, so nothing moves a second time', !w.trade.tradeOf(A) && w.writes.length === 1);
+  yes('D1 the trade is refused and says nothing was taken: "' + r + '"', /Nothing was taken\.$/.test(r));
+  yes('D2 both packs are as they were', w.pack(A) === packA && w.pack(B) === packB && w.writes.length === 0);
+  yes('D3 the server log names both people and the engine\'s refusal',
+      w.logged.some(function (l) { return /PACKS NOT SET: Aldis and Sera: setInventoriesTogether - form 4278190081/.test(l); }));
+  yes('D4 the trade stays open', !!w.trade.tradeOf(A));
 });
 
 // ------------------------------------------- E. an ordinary trade, whole --
-attempt('E: both piles move, one write per person', function () {
+attempt('E: both piles move in one engine call', function () {
   const w = tradeWorld();
   w.person(A, [{ baseId: SWORD, count: 1 }, { baseId: GOLD, count: 5 }]);
   w.person(B, [{ baseId: GOLD, count: 50 }, { baseId: LEEK, count: 3 }]);
@@ -256,31 +263,15 @@ attempt('E: both piles move, one write per person', function () {
   yes('E2 each pack holds its new things',
       w.count(A, GOLD) === 55 && w.count(A, LEEK) === 2 && w.count(A, SWORD) === 0 &&
       w.count(B, SWORD) === 1 && w.count(B, LEEK) === 1 && w.count(B, GOLD) === 0);
-  yes('E3 one write each, two in all', w.writes.length === 2 && w.writes[0] === A && w.writes[1] === B);
+  yes('E3 one together write, of both packs, and no pack set on its own',
+      w.writes.length === 1 && w.writes[0][0] === A && w.writes[0][1] === B && w.lone.length === 0);
+  yes('E4 both are told it traded',
+      w.said.some(function (s) { return s[0] === A && /^Traded\./.test(s[1]); }) &&
+      w.said.some(function (s) { return s[0] === B && /^Traded\./.test(s[1]); }));
 });
 
-// --------------- F. telling the first person throws: the second is told --
-attempt('F: half a trade, and say throws for the first person', function () {
-  const w = tradeWorld();
-  w.person(A, [{ baseId: SWORD, count: 1 }], 0, 'Aldis');
-  w.person(B, [{ baseId: GOLD, count: 50 }], 0, 'Sera');
-  w.trade.begin(A, B);
-  w.trade.add(A, '#' + w.line(A, 'Iron Sword').p, 1);
-  w.trade.gold(B, 50);
-  w.trade.confirm(A, observedOfferVersion(w.trade, A));
-  w.throwAfter[A] = true;
-  w.sayThrows[A] = true;
-  const r = w.trade.confirm(B, observedOfferVersion(w.trade, B));
-  yes('F1 the second person is still told', w.said.some(function (s) { return s[0] === B && s[1] === r; }));
-  yes('F2 the server log names who was not told, the line, and the error',
-      w.logged.some(function (l) {
-        return /NOT TOLD: Aldis was not told "The trade went only half through/.test(l) && /Received type number \(7778\.5\)/.test(l);
-      }));
-  yes('F3 and the half trade itself is still logged', w.logged.some(function (l) { return /HALF A TRADE: Aldis was written and Sera was not/.test(l); }));
-});
-
-// --------------- G. the same for half a sale to a worker --
-attempt('G: half a sale, and say throws for the seller', function () {
+// ------------------------------------------- F. a sale to a worker, whole --
+attempt('F: a sale sets both packs in one engine call', function () {
   const w = tradeWorld([7]);
   w.person(A, [{ baseId: GOLD, count: 100 }], 7, 'Brenna');
   w.person(B, [{ baseId: LEEK, count: 1 }], 8, 'Thora');
@@ -289,13 +280,20 @@ attempt('G: half a sale, and say throws for the seller', function () {
   w.trade.add(B, '#' + w.line(B, 'Leek').p, 1);
   w.trade.gold(A, 50);
   w.trade.confirm(A, observedOfferVersion(w.trade, A));
-  w.throwAfter[B] = true;
-  w.sayThrows[B] = true;
   const r = w.trade.confirm(B, observedOfferVersion(w.trade, B));
-  yes('G1 it is half a sale, said as it is: "' + r + '"', /^The sale went only half through: Thora's pack was written and Brenna's was not\./.test(r));
-  yes('G2 the worker is still told', w.said.some(function (s) { return s[0] === A && s[1] === r; }));
-  yes('G3 the server log names the seller as not told, with the error',
-      w.logged.some(function (l) { return /NOT TOLD: Thora was not told "The sale went only half through/.test(l) && /7778\.5/.test(l); }));
+  yes('F1 it sells: "' + r + '"', r === '' && !w.trade.tradeOf(A));
+  yes('F2 one together write, the seller\'s pack first, and no pack set on its own',
+      w.writes.length === 1 && w.writes[0][0] === B && w.writes[0][1] === A && w.lone.length === 0);
+  yes('F3 the leek left the seller, who got their share; the worker paid the price less their cut',
+      w.count(B, LEEK) === 0 && w.count(B, GOLD) === 40 && w.count(A, GOLD) === 55);
+});
+
+// ---------------------------------------- G. no lone write, no half trade --
+attempt('G: the trade block sets no pack on its own and has no half trade', function () {
+  yes('G1 no mp.set of an inventory in the trade block', !/mp\.set\([^)]*'inventory'/.test(TRADE));
+  yes('G2 both packs go through mp.setInventoriesTogether', /mp\.setInventoriesTogether\(/.test(TRADE));
+  yes('G3 nothing is left that says a trade or sale went half through',
+      !/half through|HALF A|halftrade|whatLanded/.test(TRADE));
 });
 
 done();

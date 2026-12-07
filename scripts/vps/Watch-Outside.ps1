@@ -10,7 +10,6 @@
       ./Watch-Outside.ps1 -Run -Folder state -For 55
                                               a pass every -Minutes by the clock for 55 minutes (what the workflow runs, #4170)
       ./Watch-Outside.ps1 -TestPost           post one test message through WATCH_WEBHOOK
-      ./Watch-Outside.ps1 -Export <folder>    write the public repository's files into <folder>
       .\scripts\vps\Watch-Outside.ps1 -Remove take the old scheduled task off a Windows machine (One), from an administrator shell
 
   WHY (issue #448). Watch-Services.ps1 runs on the VPS and watches the
@@ -21,13 +20,11 @@
 
   WHERE IT RUNS (issue #2755, Patrick's option A on #2750, 19 Oct 2026). Until
   then it was a scheduled task on One, so it saw nothing while One was off.
-  Now it runs on GitHub's Linux runners, under PowerShell 7, from a small
-  public repository that holds only this script, its settings and the
-  workflow (-Export writes them; scripts\vps\watch-outside\ holds the
-  workflow and the README). Actions minutes on a public repository are not
-  billed. It cannot run on the VPS runners, because it has to be off the box.
-  After this script changes, run -Export into a clone of that repository and
-  push it, or the runner keeps asking with the old copy.
+  Now it runs on GitHub's Linux runners, under PowerShell 7, from this
+  repository's own workflow, .github\workflows\watch-outside.yml (#3690),
+  which runs this file as it is on main. This repository is public, so its
+  Actions minutes are not billed. It cannot run on the VPS runners, because
+  it has to be off the box.
 
   WHAT IT ASKS, measured from One on 28 September:
     site      https://thornswood.net/ answers over HTTPS with a certificate
@@ -73,7 +70,7 @@
               (Install-Runner.ps1 -Number, 4 October). Since the flip
               (#4013, 30 Oct 2026) they are registered to the private
               ThornswoodRP/Thornswood-Ops, where the box's own jobs run,
-              and the public repository has none on purpose (#3792), so
+              and this public repository has none on purpose (#3792), so
               that is the repository asked. Asked over REST with
               WATCH_RUNNER_TOKEN, which watch-outside.yml fills with a token
               of the thornswood-watch App, minted each run, that can only
@@ -86,6 +83,11 @@
     nexus     the Nexus collection still exists, once an hour. Nexus refuses
               a plain page request (403), but its public GraphQL answers a
               stranger: collection "Thornswood", revision 1, that day.
+    tokens    every token the automation holds has a written end date more
+              than 14 days off, or 'never' or 'each run' with why, once a
+              day (#4175). It reads records\access-expiry.json in this
+              repository and asks no token or issuer anything; a token
+              with no date written is wrong and names who reads it.
 
   What it no longer asks, since it left One: the copy of the backups off the
   VPS is judged by the watchdog on the box now, from what Fetch-Backups.ps1
@@ -121,8 +123,9 @@
   that and changes nothing, so a dropped connection is never an outage.
 
   HOW A PERSON IS TOLD: straight to #staff-updates through the Discord
-  webhook in WATCH_WEBHOOK, a secret of the public repository: the same
-  webhook the VPS watchdog keeps. No mentions, so nothing can ping anybody.
+  webhook in WATCH_WEBHOOK, which the workflow fills from STAFF_WEBHOOK in
+  this repository's watch environment: the same webhook the VPS watchdog
+  keeps. No mentions, so nothing can ping anybody.
   The first run that finds something wrong (or the second or third, as above)
   writes ONE message saying what is wrong and when it was first noticed; the
   message saying it is fixed comes once it has been fine on two runs in a
@@ -141,7 +144,7 @@
   messages name private things (the runners), and not as an artifact, which
   anybody can download. Fork pull requests' workflows could read the cache,
   which is why the repository needs approval for every outside
-  contributor's workflow (its README says so).
+  contributor's workflow (#3685).
 
   THE RUN LOG IS PUBLIC. Everything -Run prints says only what anybody can
   already see: the site, feeds, certificate, name, registration and the
@@ -163,7 +166,6 @@ param(
   [string]$Folder   = '',
   [int]$Minutes     = 5,
   [int]$For         = 0,
-  [string]$Export   = '',
   [string]$TaskName = 'Thornswood Watch Outside',
   [switch]$Run,
   [switch]$TestPost,
@@ -177,13 +179,8 @@ if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition 
 
 # ------------------------------------------------------------ settings ---
 # What it asks is read out of the repository, so an address changed there is
-# changed here. The public repository has no Thornswood repository beside it
-# and reads watch-outside.json, which -Export writes from these: only the
-# keys in $PublicSettings, each something anybody can already see or a name
-# the runner check needs.
-$PublicSettings = @('Site', 'SiteHost', 'Feeds', 'GameHost', 'FrontRanges', 'Repo', 'RunnerName', 'NexusGame', 'NexusSlug', 'StaffChannel', 'CertDays', 'DomainDays')
-
-function Read-Settings([string]$repo, [string]$saved) {
+# changed here.
+function Read-Settings([string]$repo) {
   $s = @{
     Site = 'https://thornswood.net/'; SiteHost = 'thornswood.net'
     Feeds = @(); GameHost = ''; FrontRanges = @(); StaffChannel = ''
@@ -196,40 +193,43 @@ function Read-Settings([string]$repo, [string]$saved) {
     CertDays = 14; DomainDays = 30; Minutes = $(if ($Minutes) { $Minutes } else { 5 })
   }
   $config = Join-Path $repo 'launcher/app/Config.cs'
-  if ($repo -and (Test-Path -LiteralPath $config)) {
-    $cfg = Get-Content -LiteralPath $config -Raw
-    # The site the launcher names (Config.cs's SiteUrl). The launcher stopped
-    # reading the update feeds with #5608; they stay on the site for older
-    # launchers until #5783, so they are watched until then.
-    $site = [regex]::Match($cfg, 'public string SiteUrl\s*=\s*"(https://[^"/]+)"').Groups[1].Value
-    $s.SiteHost = ([uri]$site).Host
-    $s.Site = 'https://' + $s.SiteHost + '/'
-    $s.Feeds = @(@{ Name = 'feed'; Say = 'The live update feed'; Url = $s.Site + 'feed/version.json' }, @{ Name = 'feed-dev'; Say = 'The dev update feed'; Url = $s.Site + 'feed-dev/version.json' })
-    $m = [regex]::Match($cfg, 'nexusmods\.com/games/([A-Za-z0-9]+)/collections/([A-Za-z0-9]+)')
-    $s.NexusGame = $m.Groups[1].Value; $s.NexusSlug = $m.Groups[2].Value
-    # Through Vps.ps1, so this machine's own VPS file and THORNSWOOD_VPS count
-    # (#459). Since #3690 that is the game's own name, never the box's
-    # address, so the address is in no file here or in the export.
-    . (Join-Path $repo 'scripts/vps/Vps.ps1')
-    $s.GameHost = Get-ThornswoodVpsAddress
-    # Cloudflare's ranges, the ones the box takes 443 from (#2995).
-    $cf = Join-Path $repo 'scripts/deploy/cloudflare-ranges.txt'
-    if (Test-Path -LiteralPath $cf) { $s.FrontRanges = @(Get-Content -LiteralPath $cf | ForEach-Object { ("$_" -replace '#.*$', '').Trim() } | Where-Object { $_ }) }
-    # #staff-updates, the channel the bot says the watchdog's messages in and
-    # so the one the webhook has to post in: the id the bot reads (#2501).
-    $sc = Join-Path $repo 'bot/staff-channel.txt'
-    if (Test-Path -LiteralPath $sc) { $s.StaffChannel = ("$(Get-Content -LiteralPath $sc -Raw)").Trim() }
-    if ($s.StaffChannel -notmatch '^\d{17,20}$') { $s.StaffChannel = '' }
-    return $s
+  if (-not ($repo -and (Test-Path -LiteralPath $config))) {
+    throw 'launcher/app/Config.cs is not in the repository this script is in, so there is nothing to say what to ask.'
   }
-  if ($saved -and (Test-Path -LiteralPath $saved)) {
-    $j = Get-Content -LiteralPath $saved -Raw | ConvertFrom-Json
-    foreach ($p in $j.PSObject.Properties) { if ($PublicSettings -contains $p.Name) { $s[$p.Name] = $p.Value } }
-    $s.Feeds = @($j.Feeds | ForEach-Object { @{ Name = $_.Name; Say = $_.Say; Url = $_.Url } })
-    $s.FrontRanges = @($j.FrontRanges | Where-Object { $_ } | ForEach-Object { '' + $_ })
-    return $s
+  $cfg = Get-Content -LiteralPath $config -Raw
+  # The site the launcher names (Config.cs's SiteUrl). The launcher stopped
+  # reading the update feeds with #5608; they stay on the site for older
+  # launchers until #5783, so they are watched until then.
+  $site = [regex]::Match($cfg, 'public string SiteUrl\s*=\s*"(https://[^"/]+)"').Groups[1].Value
+  $s.SiteHost = ([uri]$site).Host
+  $s.Site = 'https://' + $s.SiteHost + '/'
+  $s.Feeds = @(@{ Name = 'feed'; Say = 'The live update feed'; Url = $s.Site + 'feed/version.json' }, @{ Name = 'feed-dev'; Say = 'The dev update feed'; Url = $s.Site + 'feed-dev/version.json' })
+  $m = [regex]::Match($cfg, 'nexusmods\.com/games/([A-Za-z0-9]+)/collections/([A-Za-z0-9]+)')
+  $s.NexusGame = $m.Groups[1].Value; $s.NexusSlug = $m.Groups[2].Value
+  # Through Vps.ps1, so this machine's own VPS file and THORNSWOOD_VPS count
+  # (#459). Since #3690 that is the game's own name, never the box's
+  # address, so the address is in no file here.
+  . (Join-Path $repo 'scripts/vps/Vps.ps1')
+  $s.GameHost = Get-ThornswoodVpsAddress
+  # Cloudflare's ranges, the ones the box takes 443 from (#2995).
+  $cf = Join-Path $repo 'scripts/deploy/cloudflare-ranges.txt'
+  if (Test-Path -LiteralPath $cf) { $s.FrontRanges = @(Get-Content -LiteralPath $cf | ForEach-Object { ("$_" -replace '#.*$', '').Trim() } | Where-Object { $_ }) }
+  # #staff-updates, the channel the bot says the watchdog's messages in and
+  # so the one the webhook has to post in: the id the bot reads (#2501).
+  $sc = Join-Path $repo 'bot/staff-channel.txt'
+  if (Test-Path -LiteralPath $sc) { $s.StaffChannel = ("$(Get-Content -LiteralPath $sc -Raw)").Trim() }
+  if ($s.StaffChannel -notmatch '^\d{17,20}$') { $s.StaffChannel = '' }
+  # When each token the automation holds runs out (#4175), as written in
+  # records/access-expiry.json. A record that is missing or will not parse is
+  # the tokens check's could not check, never fine.
+  $s.Tokens = @(); $s.TokenError = ''; $s.TokenDays = 14
+  $tf = Join-Path $repo 'records/access-expiry.json'
+  if (-not (Test-Path -LiteralPath $tf)) { $s.TokenError = 'records/access-expiry.json is not in the repository' }
+  else {
+    try { $s.Tokens = @((Get-Content -LiteralPath $tf -Raw | ConvertFrom-Json).tokens) }
+    catch { $s.TokenError = 'records/access-expiry.json will not parse' }
   }
-  throw 'Neither the repository (launcher/app/Config.cs) nor watch-outside.json is beside this script, so there is nothing to say what to ask.'
+  return $s
 }
 
 # -------------------------------------------------- asking the internet ---
@@ -432,7 +432,7 @@ function Check-Cert($S) {
 # Whether an address is inside one of the ranges, each an address and a
 # prefix length. The same rule as scripts\vps\vps-web-firewall.ps1's and
 # scripts\deploy\CloudflareRanges.ps1's, which
-# tests\test-2995-cloudflare-front.ps1 holds the three to. An entry that is
+# scripts\tests\test-2995-cloudflare-front.ps1 holds the three to. An entry that is
 # not an address and a prefix length is skipped, as there (#4580): a prefix
 # that is not a number from 1 to the address's size, or an IPv4 part that is
 # not four dotted numbers. A /0 here once counted every address as inside,
@@ -602,6 +602,48 @@ function Check-Nexus($S) {
   return (Ok ('"' + $c.name + '", revision ' + $c.latestPublishedRevision.revisionNumber))
 }
 
+# The tokens the automation holds, by the dates written for them in
+# records/access-expiry.json (#4175). Until then nothing said a token was
+# about to run out: the watcher's own RUNNER_TOKEN and the bot's fallback
+# token both stopped working before anybody was told. It reads the written
+# dates only and asks no token anything, so it can never use or show one. A
+# date $S.TokenDays days off or less, or gone by, is wrong; so is a token
+# with no end date written, which names who reads it. 'never' and 'each
+# run' are fine.
+function Check-Tokens($S) {
+  if ($S.TokenError) { return (Unknown $S.TokenError) }
+  if (-not @($S.Tokens).Count) { return (Unknown 'records/access-expiry.json lists no tokens') }
+  $now = (Get-Now).ToUniversalTime()
+  $inv = [Globalization.CultureInfo]::InvariantCulture
+  $wrong = @(); $next = $null
+  foreach ($t in @($S.Tokens)) {
+    $name = '' + $t.name
+    $x = $t.expires
+    if ($null -eq $x -or ('' + $x) -eq '') {
+      $wrong += ($name + ' has no end date written in records/access-expiry.json; ' + $t.read_at + ' reads it')
+      continue
+    }
+    if (('' + $x) -in @('never', 'each run')) { continue }
+    $end = [datetime]::MinValue
+    if (-not [datetime]::TryParseExact(('' + $x), 'yyyy-MM-dd', $inv, [Globalization.DateTimeStyles]::AdjustToUniversal -bor [Globalization.DateTimeStyles]::AssumeUniversal, [ref]$end)) {
+      $wrong += ($name + '''s end date in records/access-expiry.json, ' + $x + ', is not a date')
+      continue
+    }
+    $when = $end.ToString('d MMMM yyyy', $inv)
+    $left = ($end - $now).TotalDays
+    if ($left -le 0) { $wrong += ($name + ' ran out on ' + $when + ' (' + $t.where + '). ' + $t.replace); continue }
+    if ($left -le $S.TokenDays) {
+      $d = [math]::Floor($left)
+      $wrong += ($name + ' runs out on ' + $when + ', in ' + $d + ' day' + $(if ($d -eq 1) { '' } else { 's' }) + ' (' + $t.where + '). ' + $t.replace)
+      continue
+    }
+    if (-not $next -or $end -lt $next.End) { $next = @{ Name = $name; End = $end } }
+  }
+  if ($wrong.Count) { return (Wrong ($wrong -join '; ')) }
+  if ($next) { return (Ok ('the next written end is ' + $next.Name + ', ' + $next.End.ToString('d MMMM yyyy', $inv))) }
+  return (Ok 'none of them has an end date')
+}
+
 # Everything it watches. Misses is how many runs in a row before it counts,
 # Back how many good runs before it is said to be fixed, Every how often it
 # is asked, in minutes (0 is every run). Say, Fails and Recovers make the
@@ -625,7 +667,7 @@ function Get-Checks($S) {
     @{ Name = 'game'; Say = ('The game''s name, ' + $S.GameHost + ','); What = ('where ' + $S.GameHost + ' points'); Fails = 'does not point at the box'; Recovers = 'points at the box again'; Misses = 2; Back = 2; Every = 0
        Fix = 'Every launcher and the game reach the box by this name. In the Cloudflare dashboard, DNS, Records, it is an A record to the box, DNS only (the grey cloud): the game port is UDP, which the free plan cannot proxy.' },
     @{ Name = 'ranges'; Say = 'Cloudflare''s list of its addresses'; What = 'Cloudflare''s list of its addresses'; Fails = 'has changed'; Recovers = 'matches ours again'; Misses = 1; Back = 1; Every = 1440
-       Fix = 'The VPS takes 443 only from the ranges in scripts\deploy\cloudflare-ranges.txt, and Caddy believes only those for the visitor''s address. Put Cloudflare''s list into that file and the Caddyfile''s trusted_proxies line (tests\test-2995-cloudflare-front.ps1 holds the two equal), merge it, then send the Caddyfile with Setup-Domain.ps1 and run Set-WebFirewall.ps1.' },
+       Fix = 'The VPS takes 443 only from the ranges in scripts\deploy\cloudflare-ranges.txt, and Caddy believes only those for the visitor''s address. Put Cloudflare''s list into that file and the Caddyfile''s trusted_proxies line (scripts\tests\test-2995-cloudflare-front.ps1 holds the two equal), merge it, then send the Caddyfile with Setup-Domain.ps1 and run Set-WebFirewall.ps1.' },
     @{ Name = 'domain'; Say = ('The registration of ' + $S.SiteHost); What = ('the registration of ' + $S.SiteHost); Fails = 'runs out soon'; Recovers = 'was renewed'; Misses = 1; Back = 1; Every = 1440
        Fix = 'It is registered through Cloudflare: renew it there, under Domain Registration.' },
     @{ Name = 'runner'; Say = ('The build runners, ' + $S.RunnerName + ' and the numbered ones,'); What = 'the build runners'; Fails = 'are not all online on GitHub'; Recovers = 'are all online again'; Misses = 3; Back = 2; Every = 0; Private = $true
@@ -635,7 +677,9 @@ function Get-Checks($S) {
        Fix = 'The box deploy agent marks every Deployment it applies within about a minute. Silence means agent.json does not name that environment or the agent is not running: pwsh scripts/vps/Box-Run.ps1 -Line ''Install-DeployAgent -Status'' says what the box sees, and -Main puts main back in agent.json (#5181).'
        Blind = 'It reads the Deployments with the run''s own token (deployments: read on this repository).' },
     @{ Name = 'nexus'; Say = 'The Nexus collection'; What = 'the Nexus collection'; Fails = 'cannot be reached'; Recovers = 'is reachable again'; Misses = 2; Back = 2; Every = 60
-       Fix = 'A new install gets its mods through this collection.' }
+       Fix = 'A new install gets its mods through this collection.' },
+    @{ Name = 'tokens'; Say = 'A token the automation holds'; What = 'when the automation''s tokens run out'; Fails = 'runs out soon or has no end date written'; Recovers = 'has a written end date more than two weeks off again'; Misses = 1; Back = 1; Every = 1440
+       Fix = 'Each one''s place and how it is replaced are in records/access-expiry.json. Replacing a token, or reading its end date from its issuer, is Patrick''s; then change its expires there in a pull request.' }
   )
   return $list
 }
@@ -651,6 +695,7 @@ function Invoke-Check($S, $c) {
     'runner'  { return (Check-Runner $S) }
     'deploys' { return (Check-Deploys $S) }
     'nexus'   { return (Check-Nexus $S) }
+    'tokens'  { return (Check-Tokens $S) }
     default   { return (Check-Feed $S $c.Feed) }
   }
 }
@@ -1111,7 +1156,6 @@ function Say($m, $c = 'Gray') { Write-Host $m -ForegroundColor $c }
 function Done([int]$code) { Write-Host ''; if (-not $NoPause -and -not $Run -and -not $env:GITHUB_ACTIONS) { [void](Read-Host 'Enter to close') }; exit $code }
 
 $repo = Split-Path -Parent (Split-Path -Parent $Here)
-$saved = Join-Path $Here 'watch-outside.json'
 
 if ($Remove) {
   # One ran this as a scheduled task until #2755. Its folder holds a copy of
@@ -1121,24 +1165,7 @@ if ($Remove) {
   Done (Remove-OldWatch $TaskName $old $line ${function:Say})
 }
 
-$S = Read-Settings $repo $saved
-
-if ($Export) {
-  # The public repository's files: this script, the settings it reads there,
-  # the workflow that runs it and the README. Nothing else of the repository.
-  $src = Join-Path $Here 'watch-outside'
-  $null = New-Item -ItemType Directory -Path (Join-Path $Export '.github/workflows') -Force
-  Copy-Item -LiteralPath $MyInvocation.MyCommand.Path -Destination (Join-Path $Export 'Watch-Outside.ps1') -Force
-  Copy-Item -LiteralPath (Join-Path $src 'README.md') -Destination (Join-Path $Export 'README.md') -Force
-  Copy-Item -LiteralPath (Join-Path $src 'watch-outside.yml') -Destination (Join-Path $Export '.github/workflows/watch-outside.yml') -Force
-  Copy-Item -LiteralPath (Join-Path $src 'keep-alive.yml') -Destination (Join-Path $Export '.github/workflows/keep-alive.yml') -Force
-  $keep = [ordered]@{}
-  foreach ($k in $PublicSettings) { $keep[$k] = $S[$k] }
-  $keep.Feeds = @($S.Feeds | ForEach-Object { [ordered]@{ Name = $_.Name; Say = $_.Say; Url = $_.Url } })
-  [IO.File]::WriteAllText((Join-Path $Export 'watch-outside.json'), (ConvertTo-Json $keep -Depth 5) + "`n", (New-Object Text.UTF8Encoding($false)))
-  Say ('  wrote the watcher, watch-outside.json, its two workflows and the README to ' + $Export) 'Green'
-  Done 0
-}
+$S = Read-Settings $repo
 
 if ($Run) {
   if (-not $Folder) { Say '  STOP. -Run needs -Folder, where it remembers what is down between runs.' 'Red'; exit 1 }

@@ -22,8 +22,6 @@ box.PING_EVERY = declared('PING_EVERY');
 const rows = [
   ['THORNSWOOD_CHAT_DIR', 'chat beside the service'],
   ['THORNSWOOD_CHAT_DAYS', String(declared('CHAT_DAYS_MIN')) + ' days'],
-  ['THORNSWOOD_TURN_USER', declared('TURN_USER') || 'empty'],
-  ['THORNSWOOD_TURN_PASS', declared('TURN_PASS') || 'empty'],
   ['THORNSWOOD_TURN_TTL', String(declared('TURN_TTL')) + ' seconds'],
   ['THORNSWOOD_VOICE_PING_MS', String(box.PING_EVERY) + ' ms'],
   ['THORNSWOOD_VOICE_SILENT_MS', String(declared('SILENT_AFTER')) + ' ms']
@@ -36,6 +34,7 @@ for (const [name, value] of rows) {
 yes('chat retention describes deletion of old day files', /day files older than the keeping time are deleted/i.test(doc));
 yes('chat retention describes the minimum and invalid values', /whole number of 365 or more/.test(doc) && /invalid values use 365/.test(doc));
 yes('silence default follows three ping intervals', /three ping intervals/.test(doc));
-yes('static relay credentials require both values and no shared key', /both are needed/.test(doc) && /shared key takes precedence/.test(doc));
+yes('relay documentation requires an expiring credential',
+  /shared key generates short-lived credentials/.test(doc) && /Fixed\s+logins are not issued/.test(doc));
 console.log('\n' + passed + ' passed, ' + failed + ' failed');
 process.exitCode = failed ? 1 : 0;

@@ -247,9 +247,11 @@ yes('W the bot asks Discord for reaction events',
     bot.client.intents.guild_reactions and bot.client.intents.members)
 yes('W its start puts the message up in every server',
     'await ensure_rules_gate(g)' in src['bot_ready.py'])
-yes('W the reaction handlers on the running client are its own',
-    getattr(bot.client, 'on_raw_reaction_add', None) is G.on_raw_reaction_add
-    and getattr(bot.client, 'on_raw_reaction_remove', None) is G.on_raw_reaction_remove)
+yes('W the running client hands every reaction to its handlers (#8126)',
+    getattr(bot.client, 'on_raw_reaction_add', None) is bot.on_raw_reaction_add
+    and G.on_raw_reaction_add in bot.REACTION_ADDS
+    and getattr(bot.client, 'on_raw_reaction_remove', None) is bot.on_raw_reaction_remove
+    and G.on_raw_reaction_remove in bot.REACTION_REMOVES)
 spec = importlib.util.spec_from_file_location(
     'build_discord_rules_gate', os.path.join(HERE, 'Apply-Discord.py'))
 B = importlib.util.module_from_spec(spec)

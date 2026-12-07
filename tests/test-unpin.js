@@ -74,6 +74,8 @@ const PIECES = {
   storeRead: 'function storeRead(file, what) {',
   storeWrite: 'function storeWrite(file, text, read) {',
   loadPart: 'function loadPart(key, fallback) {',
+  keepPropertyItems: 'function keepPropertyItems(doc) {',
+  hasNumericPluginIds: 'function hasNumericPluginIds(value) {',
   save: 'function save(durable) {',
   // A job's reward comes back to its poster on a take down (#2554), owed
   // into their pack and paid on the server's tick (#4258).
@@ -172,6 +174,8 @@ function boot(dir, eng) {
     'var wordBook = { list: [] };',
     // Rent still owed by somebody who no longer holds the place (#3893), written with them.
     'var arrears = {};',
+    // And the storage people claimed (#7471), written with them.
+    'var storage = {};',
     // Nobody guards this board, keeps it or is its Jarl; a guard's take down
     // (#502) is game/tests/test-502-guard-board.js, the offices (#2551)
     // tests/test-2551-hold-offices.js.

@@ -698,15 +698,8 @@
     A CLAIM IS KEYED BY THE PROFILE THAT HOLDS IT. One claim per person is the
     rule, so it is the shape of the record: writing a second claim for somebody
     replaces the first by itself, rather than a loop walking every claim in the
-    file deleting the ones that match.
-
-    CLAIMS IN THE OLD SHAPE ARE DROPPED, and the log says how many. They were
-    keyed by a grid square and carried no position, and there is no honest way to
-    turn a square into the plot somebody was standing at: the middle of the
-    square is a guess, and the guess would be wrong by up to 2896 units, which is
-    a farm and a half. So they go, and the holder says /claim again, standing in
-    the farm. This is a dev server in closed playtest and the file has a handful
-    of rows in it.
+    file deleting the ones that match. Every claim carries the cell and the spot
+    it was made at; a row without them is not one this block wrote.
   */
   function loadClaims() {
     var out = {};
@@ -714,7 +707,7 @@
     if (!raw) { return out; }
     var held = (raw && typeof raw === 'object' && raw.claims && typeof raw.claims === 'object')
       ? raw.claims : {};
-    var kept = 0, old = 0;
+    var kept = 0;
     for (var k in held) {
       if (!Object.prototype.hasOwnProperty.call(held, k)) { continue; }
       if (k === '__proto__') { continue; }
@@ -725,13 +718,12 @@
       if (!by || !at) { continue; }
       var cell = String(c.cell || '');
       var x = Number(c.x), y = Number(c.y);
-      if (!cell || !isFinite(x) || !isFinite(y)) { old++; continue; }
+      if (!cell || !isFinite(x) || !isFinite(y)) { continue; }
       out[String(by)] = { by: by, name: String(c.name || 'somebody'), at: at,
                           cell: cell, x: x, y: y };
       kept++;
     }
-    flog('read', kept, 'farm claims from', claimsPath(),
-         old ? '(' + old + ' in the old grid shape were dropped, and whoever held one says /claim again)' : '');
+    flog('read', kept, 'farm claims from', claimsPath());
     return out;
   }
 
@@ -1067,7 +1059,7 @@
 
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     if (grant ? !awardQuestCrop(actorId,refrId,baseDesc,crop,1,original,null,grant) : !clearPlot(refrId,original)) {
       return 'The ' + crop.name + ' will not come out of the ground. Try it again in a moment.';
@@ -1296,7 +1288,7 @@
     */
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     /*
       The sower's yield, then the season's share of it (#3144): a quarter more
@@ -1775,8 +1767,7 @@
     grepping the ten produce descriptors over this file finds them nowhere but
     the crop table, so no kit, no station and no other verb can hand one over.
     Worse, every Farmer who picked the class before this release is in that state
-    already, because they have a character property so migrate() never runs for
-    them and the pick they made is long past. This release blocks the engine's
+    already, because the pick they made is long past. This release blocks the engine's
     own free pick on every crop base in Skyrim, so without a way back it would
     have taken farming away from the people who already chose it.
 
@@ -1861,6 +1852,27 @@
   }
 
   /*
+    A FARM GIVEN UP (#7471): Give it up on the farm's card on the property
+    page of K, or staff's /unclaim, both through the property block. The
+    ground is anybody's to claim again, as a lapsed claim's is, and a crop
+    sown on it stays on its plot, as it does at a lapse. Answers whether
+    there was one and whether the write took; one that did not take is put
+    back, so the farm is still theirs after a restart as it is now.
+  */
+  function giveUp(profileId) {
+    var key = String(Number(profileId) || '');
+    if (!key || key === '0' || !P.has(claims, key) || lapsed(key)) { return { had: false, saved: true }; }
+    var was = claims[key];
+    delete claims[key];
+    if (!saveClaims()) {
+      claims[key] = was;
+      return { had: true, saved: false };
+    }
+    flog('the farm', was.name, 'held in', was.cell, 'was given up');
+    return { had: true, saved: true };
+  }
+
+  /*
     A DELETED CHARACTER'S FARM, LET GO (#2351). Asked once, as this block
     loads, through __thornswoodRelease (the release of deleted characters,
     above), with the list Delete-Person.ps1 wrote: the farm
@@ -1885,7 +1897,7 @@
   if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('farms', release); }
 
   g.__thornswoodFarming = {
-    PROPERTY: PLOT_PROPERTY, release: release,
+    PROPERTY: PLOT_PROPERTY, release: release, giveUp: giveUp,
     // For answerFlora (#7472): this block sets what a crop looks like, so a
     // crop is never shown picked to the presser alone.
     ownsLook: function (baseDesc) { return P.has(CROPS, String(baseDesc || '')); },

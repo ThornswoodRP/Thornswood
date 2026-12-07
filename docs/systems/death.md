@@ -41,14 +41,18 @@ on Solstheim wakes in Raven Rock, which is not one of them.
 
 ## While you are down
 
-The downed clock is 3 real minutes, on the injury page.
+The downed clock is 1 real minute, on the injury page. Anybody near
+can help you up in it.
 
 If the world did it, and nobody stabilizes you, the wake is the
 temple.
 
-If another person did it, those 3 minutes are when the question is
-asked. Silence is the temple, with the breaks and diseases you already
-had, and no new loss.
+If another person did it, that minute is when the question is asked.
+Silence is the temple, with the breaks and diseases you already had,
+and no new loss.
+
+Give up, on your own panel while you are down, is the temple now, the
+same wake the clock gives (#7705).
 
 ## What needs a yes
 
@@ -75,8 +79,31 @@ for others.
 ## Staff
 
 Staff can end a character for serious rule breaking, or in an event
-its owner agreed to. That character is not used again. A new character
-is allowed. Nobody else is told.
+its owner agreed to. A new character is allowed, in the slot it freed.
+Nobody else is told.
+
+## The Soul Cairn
+
+A character staff end for good goes to the Soul Cairn, and lives on
+there and nowhere else (Patrick, 28 Nov 2026, #7475: "We will use
+Soul Cairn as the place for PKs"). At the menu it holds no slot and
+says it is dead for good; picking it goes to the Soul Cairn. If it was
+in the world when it died, it is taken there at once.
+
+- It arrives at the start of the Soul Cairn, where its wandering souls
+  are. A death there wakes there, and so does a death that happened
+  while it was away.
+- /stuck moves it back a few steps when those steps are in the Soul
+  Cairn, and otherwise to where the dead arrive.
+- No teleport takes it out, and staff cannot bring it out. Staff can go
+  to the Soul Cairn (`/tp soul cairn`) and bring the living in for a
+  scene.
+- It holds nothing of the living: no office, no staff standing, no
+  business, company or place in the line.
+- No door from Tamriel leads to the Soul Cairn, and nobody stands in it
+  but the dead and whoever staff bring (#7474).
+- An admin's /unpk brings it back to the living, where it was taken
+  from, and puts it back in a free slot.
 
 ## What a kill is worth
 

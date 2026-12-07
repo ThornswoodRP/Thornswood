@@ -69,8 +69,17 @@ function Fit([string]$t, [string]$sealDir) {
     }
     return $t
 }
+# The script goes to the box's PowerShell in a file, the way the box takes a
+# script over Invoke-ThornswoodRemote's limit (Get-ThornswoodRemoteRunner:
+# read whole, made a block, dot-sourced), never on its command line. Since
+# #7697 put SiteRestart.ps1 in front of step 3, that script with the stubs
+# is over Windows' 32767-character command line as -EncodedCommand, and
+# Process.Start refused it on every Windows runner.
 function Run-Box([string]$t, [string]$stdin = '') {
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($t))
+    $file = Join-Path $work ('box-' + [Guid]::NewGuid().ToString('N') + '.ps1')
+    [IO.File]::WriteAllText($file, $t, (New-Object Text.UTF8Encoding($false)))
+    $load = '. ([scriptblock]::Create([IO.File]::ReadAllText(''' + $file.Replace("'", "''") + ''', [Text.Encoding]::UTF8)))'
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($load))
     $psi = New-Object Diagnostics.ProcessStartInfo
     $psi.FileName = $boxShell
     $psi.Arguments = '-NoProfile -NonInteractive -EncodedCommand ' + $enc
@@ -83,6 +92,7 @@ function Run-Box([string]$t, [string]$stdin = '') {
     $p.StandardInput.Close()
     $out = $p.StandardOutput.ReadToEnd() + $p.StandardError.ReadToEnd()
     $p.WaitForExit()
+    Remove-Item -LiteralPath $file -Force
     return @($out -split "`r?`n" | Where-Object { $_ -ne '' })
 }
 
@@ -165,6 +175,8 @@ try {
     $widgetSecret = '0x4AAAAAAFharness-secret-' + [Guid]::NewGuid().ToString('N')
     $docs = Join-Path $work 'docs'
     New-Item -ItemType Directory -Path $docs -Force | Out-Null
+    $watchDir = Join-Path $work 'watch'
+    New-Item -ItemType Directory -Path $watchDir -Force | Out-Null
     $noMark = New-Object Text.UTF8Encoding($false)
     [IO.File]::WriteAllText((Join-Path $docs 'config.json'), '{ "password": "not-a-real-one", "botKey": "not-a-real-key" }', $noMark)
 
@@ -173,10 +185,11 @@ try {
     # cmdlets of the same name.
     $stubs = @'
 function Get-CimInstance { }
-function Stop-Process { }
+function Stop-ScheduledTask { }
 function Start-ScheduledTask { 'STUB Start-ScheduledTask' }
 function Start-Sleep { }
-function Get-NetTCPConnection { $true }
+function Get-NetTCPConnection { }
+function Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } }
 function Invoke-RestMethod {
   param($Uri, $Headers, [switch]$UseBasicParsing, $TimeoutSec)
   if ($Uri -like 'https://api.cloudflare.com/*') {
@@ -202,6 +215,9 @@ function Invoke-RestMethod {
         $t = [Text.Encoding]::Unicode.GetString([Convert]::FromBase64String($mm.Groups[1].Value))
         [void]$handed.Add($t)
         if ($t -match 'thornswood-remote-[0-9a-f]{32}\.ps1' -and $null -ne $state.copied) { $t = $state.copied; $state.copied = $null }
+        # The hold the site restart writes goes to a scratch watchdog folder,
+        # not this machine's C:\Thornswood-Watch.
+        $t = $t.Replace("`$ThornswoodHoldRoot = 'C:\Thornswood-Watch'", ("`$ThornswoodHoldRoot = '" + $watchDir + "'"))
         $in = @($input) -join "`n"
         [void]$handed.Add($in)
         foreach ($l in (Run-Box ($stubs + (Fit $t $sealDir)) $in)) { $l }

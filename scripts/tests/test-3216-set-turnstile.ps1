@@ -10,7 +10,9 @@
   Send-Secret.ps1, so the secret goes on standard input exactly as it would.
   ssh is a function here that runs the command line it was handed, in
   PowerShell 7 (the box's PowerShell since #5356), against a scratch folder, with the site restart's
-  commands replaced by ones that only say they were called, and the site's
+  commands replaced by ones that find no old site, say they started its task
+  and have its front page answer at once, the hold put in a scratch
+  watchdog folder, and the site's
   answer to /api/report/form made from the config the run wrote, the way
   server.js's turnstileOn() reads it: the site key only when both are there.
   Nothing on this machine is stopped or started, and nothing connects
@@ -70,6 +72,8 @@ Yes 'it asks for the secret hidden, never as a parameter' (
 . (Join-Path $Root 'scripts\deploy\SiteConfigSet.ps1')
 . (Join-Path $Root 'scripts\vps\Send-Secret.ps1')
 . (Join-Path $Root 'scripts\vps\Send-Script.ps1')
+. (Join-Path $Root 'scripts\vps\ServerHold.ps1')
+. (Join-Path $Root 'scripts\deploy\SiteRestart.ps1')
 
 # ---- what runs it -------------------------------------------------------------
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
@@ -83,11 +87,12 @@ if (-not $node) {
 # The restart's commands and the site's answer, replaced. Functions win over
 # cmdlets of the same name.
 $stubs = @'
-function Get-CimInstance { 'STUB looked for the site' }
-function Stop-Process { 'STUB Stop-Process' }
+function Get-CimInstance { }
+function Stop-ScheduledTask { }
 function Start-ScheduledTask { 'STUB Start-ScheduledTask' }
 function Start-Sleep { }
-function Get-NetTCPConnection { $true }
+function Get-NetTCPConnection { }
+function Invoke-WebRequest { [pscustomobject]@{ StatusCode = 200 } }
 function Invoke-RestMethod {
   $c = [IO.File]::ReadAllText($env:TW_CFG) | ConvertFrom-Json
   $on = [string]$c.turnstileSiteKey -and [string]$c.turnstileSecret
@@ -110,8 +115,14 @@ function ssh {
     # Off Windows a backslash is no folder separator to .NET, so the scratch
     # folder's path is turned round here; on Windows the script runs as sent.
     if (-not $OnWindows) { $t = $t.Replace('\config.json', '/config.json') }
-    $run = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($stubs + $t))
-    @($input) | & $shell -NoProfile -NonInteractive -EncodedCommand $run
+    # In a file of its own, run with -File, as the box's runner reads a long
+    # script from the file scp put there (Send-Script.ps1). As -EncodedCommand
+    # it was 29,308 characters on pwsh's command line, close to the 32,767
+    # Windows starts a process with, which test-3216-turnstile-seal.ps1's
+    # passed (#7771).
+    $file = Join-Path $work ('box-' + [Guid]::NewGuid().ToString('N') + '.ps1')
+    [IO.File]::WriteAllText($file, $stubs + $t, (New-Object Text.UTF8Encoding($true)))
+    @($input) | & $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file
 }
 # Over the command line's length the far side goes by scp (Send-Script.ps1).
 # Here the copy is kept in memory for the runner that follows, not sent.
@@ -156,6 +167,10 @@ console.log(JSON.stringify(out));
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-3216-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
+# The watchdog's folder, so the hold the restart writes and takes away lands
+# here and not on this machine's C:.
+$ThornswoodHoldRoot = Join-Path $work 'watch'
+New-Item -ItemType Directory -Path $ThornswoodHoldRoot -Force | Out-Null
 try {
     $noMark = New-Object Text.UTF8Encoding($false)
     $readerJs = Join-Path $work 'read.js'
@@ -191,6 +206,8 @@ try {
     Yes 'on: the site is restarted and says the check is on' (
         ($said -join ' ') -match 'STUB Start-ScheduledTask' -and ($said -join ' ') -match 'the report form is told the site key: the check is on')
     if (-not (($said -join ' ') -match 'the check is on')) { Write-Host ('      the far side said: ' + ($said -join ' | ')) }
+    Yes 'on: the restart waited for the front page and said the site is back, before the form was asked' (
+        [array]::IndexOf(@($said), 'site restarted') -ge 0 -and [array]::IndexOf(@($said), 'site restarted') -lt [array]::IndexOf(@($said), 'the report form is told the site key: the check is on'))
     $wire = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($sec))
     $sent = $script:lines -join "`n"
     Yes 'the secret is on no command line handed to ssh, nor in the script, plain or base64 (#451)' (

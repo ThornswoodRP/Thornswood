@@ -75,7 +75,7 @@ function send(where, type, body) {
     req.end(body);
   });
 }
-const submit = (name) => send('/api/gallery/submit?name=' + encodeURIComponent(name) + '&by=Ada', 'image/png', PNG);
+const submit = (name) => send('/api/gallery/submit?name=' + encodeURIComponent(name) + '&by=Ada&alt=A%20test%20picture', 'image/png', PNG);
 const hub = (name) => send('/api/upload?name=' + encodeURIComponent(name) + '&by=Ada', 'text/plain', Buffer.from('a log line\n'));
 // What the site keeps of the name after its stamp (<date>-<time>-<12 hex>-).
 const kept = (saved) => String(saved || '').replace(/^\d{8}-\d{4}-[0-9a-f]{12}-/, '');

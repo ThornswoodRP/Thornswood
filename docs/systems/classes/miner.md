@@ -93,8 +93,12 @@ the sister half, at a forge, and the forge burns a charcoal. See
 ## The one place
 
 Each rare seam is one building. Every vein of that seam inside it is
-the place. The same seam anywhere else, in another building or on open
-ground, stays shut.
+the place. Anywhere else, in another building or on open ground, the
+vein is not that seam: it is the same vein of an ordinary ore, gold or
+moonstone, whichever that hold has more of, so a mine full of them, as
+Redbelly Mine and Gloombound Mine are, is a mine people work (#7477).
+A rare vein whose shape no ordinary ore has (the Solstheim gems,
+stalhrim, and two of the heart stone veins) stays shut where it is.
 
 | Seam | The one place |
 | --- | --- |
@@ -149,8 +153,20 @@ the smith's Might.
 Malachite and quicksilver are the Pale's own ores (Patrick, 22 Oct
 2026, #3150: each hold has plants or ores of its own). Their seams
 are only in the Pale. Mine them there, or trade for them anywhere
-else. Outside the Pale the seams are not in the world at all. Every
+else. Outside the Pale each of their veins is the same vein of
+another ore of its rank, the one that hold has the most of: a
+quicksilver vein is corundum, silver or orichalcum, and a malachite
+vein gold or moonstone. So Steamscorch Mine, whose seams are all
+malachite, is a mine of another ore, not an empty one (#7477). Every
 other hold's own are plants: see [Gatherer](gatherer.md).
+
+## Caves that had too few seams
+
+A cave or mine with fewer seams than its size holds has new ones. Each
+new seam stands where Bethesda set a seam on the same piece of rock in
+another cave, so it sits on a wall that is really there, and a person
+can stand at it. Its ore is an ordinary one, in the mix the hold's other
+seams have. A cave of any size has at least 3 where its rock has room for them.
 
 ## Where this is
 
@@ -159,8 +175,14 @@ the chance of one more is the rank table above, out of the same 20.
 The common seams come back on the clock above. Heart stone is master.
 The pickaxe has 50 uses. Each rare seam is bound to the
 building in the table under The one place, by that building's cell in
-`game/data/mine-buildings.json`, and every other vein of that seam is
-shut. A scarce quest is the only way in, and its cooldown starts at
+`game/data/mine-buildings.json`. Every other vein of that seam, and every
+malachite and quicksilver vein outside the Pale, is turned to the same
+vein of an ordinary ore in Thornswood-Last.esp
+(`scripts/mods/Build-LastPlugin.py`, step 10 and 10b), which reads the
+places from the gamemode's own RARE_PLACES; one it cannot turn is
+shut. The new seams of the caves that had too few are measured by
+`scripts/dev/Measure-NewSeams.js` into `game/data/new-seams.json` and
+placed by the same plugin (step 10c). A scarce quest is the only way in, and its cooldown starts at
 the turn-in. A swing at a scarce place gives 1, without the chance of
 one more. The open quest, what it has drawn, and the cooldown are
 kept on the character, so a restart of the server keeps them. The

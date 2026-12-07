@@ -65,6 +65,20 @@
        else, are refused; the real run discards the draft with
        discardRevision and reads back that no draft is waiting.
 
+  HOW IT RUNS THEM (#7654). Each run of a script is its own runspace in
+  this one process: a session of its own, with its own variables, functions
+  and scope, started fresh, so nothing one run leaves carries into the next,
+  but without a new pwsh. Until 7 Dec 2026 each of its 108 runs started a
+  pwsh of its own, and starting PowerShell and loading the scripts again took
+  about 2.6 s of processor a run on GitHub's Windows runner (281 s of
+  processor, 190 s on the clock and 1198 processes, measured 7 Dec 2026), so
+  it ran close to the gate's 300 s and over it on a slow runner. Now only the
+  two cases below start a pwsh. What pwsh -File would do
+  differently is held instead: each script ends in exit and has no return
+  outside a function, so the exit code read from the run is the one pwsh
+  -File gives, and two cases, one passing and one stopping, are run both
+  ways and must print the same and end with the same code.
+
   Needs node. The collection part needs 7-Zip and says SKIP without it.
   Everything it writes
   is under its own temp folder, which it removes.
@@ -219,17 +233,26 @@ $env:THORNSWOOD_NEXUS_API_KEY = $null
 $env:THORNSWOOD_NEXUS_STANDIN_SINGLE_MAX = $null
 $env:THORNSWOOD_SCRATCH_ROOT = (Join-Path $T 'scratch')
 $realAppData = $env:LOCALAPPDATA
+$script:nexusCache = Join-Path $T 'nexus-cache'
 
 $script:outs = New-Object System.Collections.Generic.List[string]
-function Run([string]$name, [string[]]$arguments) {
-    $psi = New-Object Diagnostics.ProcessStartInfo
-    $psi.FileName = $pwsh
+function Get-RunArguments([string]$name, [string[]]$arguments) {
     # New-NexusRevision holds every mod to a permission record (#3649): the
     # stand-in's mods are in one of the test's own, never the real one.
     if ($name -eq 'New-NexusRevision.ps1') { $arguments = @($arguments) + @('-Permissions', $script:perm, '-PageRecord', $script:pageRec) }
     # And its light flags to a plugin record of the test's own (#4279).
     if ($name -eq 'New-NexusRevision.ps1' -and $script:plugRec) { $arguments = @($arguments) + @('-PluginRecord', $script:plugRec) }
-    $psi.Arguments = ((@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Q (Join-Path $rel $name))) + @($arguments | ForEach-Object { Q $_ }) + @('-NoPause')) -join ' ')
+    # And its download cache to one of the test's own (#4500), never this
+    # machine's, so an archive is downloaded unless a case puts it there.
+    if ($name -eq 'New-NexusRevision.ps1' -and @($arguments) -notcontains '-Cache') { $arguments = @($arguments) + @('-Cache', $script:nexusCache) }
+    return @(@($arguments) + @('-NoPause'))
+}
+# A script run as Patrick runs it, in a pwsh of its own, for the cases that
+# hold Run to it (HOW IT RUNS THEM).
+function RunProcess([string]$name, [string[]]$arguments) {
+    $psi = New-Object Diagnostics.ProcessStartInfo
+    $psi.FileName = $pwsh
+    $psi.Arguments = ((@('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Q (Join-Path $rel $name))) + @(Get-RunArguments $name $arguments | ForEach-Object { Q $_ })) -join ' ')
     $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
     $p = [Diagnostics.Process]::Start($psi)
     $e = $p.StandardError.ReadToEndAsync()
@@ -238,6 +261,65 @@ function Run([string]$name, [string[]]$arguments) {
     $text = $o + $e.Result
     $script:outs.Add($text)
     return [pscustomobject]@{ Code = $p.ExitCode; Out = $text }
+}
+# A script run in a runspace of its own in this process (HOW IT RUNS THEM).
+# Its arguments are bound by name from the script's own parameters, as pwsh
+# -File binds them: a switch alone, anything else with the value after it.
+# Every stream is merged in the order it was written, Write-Host's lines as
+# they read; an exit sets the run's code; a stop that nothing caught is code 1
+# with its message, as pwsh -File ends.
+function Run([string]$name, [string[]]$arguments) {
+    $path = Join-Path $rel $name
+    $takes = (Get-Command -Name $path).Parameters
+    $bound = @{}
+    $list = @(Get-RunArguments $name $arguments)
+    for ($i = 0; $i -lt $list.Count; $i++) {
+        $m = [regex]::Match([string]$list[$i], '^-([A-Za-z]+)$')
+        if (-not $m.Success -or -not $takes.ContainsKey($m.Groups[1].Value)) { throw ('the harness gives ' + $name + ' "' + $list[$i] + '", which is not one of its parameters') }
+        $k = $m.Groups[1].Value
+        if ($takes[$k].SwitchParameter) { $bound[$k] = $true; continue }
+        if ($i + 1 -ge $list.Count) { throw ('the harness gives ' + $name + ' -' + $k + ' with no value') }
+        $bound[$k] = $list[++$i]
+    }
+    $ps = [powershell]::Create()
+    try {
+        [void]$ps.AddScript('param($script, $bound) & $script @bound *>&1').AddArgument($path).AddArgument($bound)
+        $lines = New-Object System.Collections.Generic.List[string]
+        $code = 0
+        try {
+            foreach ($o in $ps.Invoke()) {
+                if ($o -is [Management.Automation.InformationRecord]) { $lines.Add([string]$o.MessageData) }
+                elseif ($o -is [Management.Automation.WarningRecord]) { $lines.Add('WARNING: ' + $o.Message) }
+                else { $lines.Add(($o | Out-String).TrimEnd()) }
+            }
+            $exited = $ps.Runspace.SessionStateProxy.GetVariable('LASTEXITCODE')
+            if ($null -ne $exited) { $code = [int]$exited }
+        } catch {
+            $code = 1
+            $lines.Add($(if ($_.Exception.InnerException) { $_.Exception.InnerException.Message } else { $_.Exception.Message }))
+        }
+    } finally { $ps.Runspace.Dispose(); $ps.Dispose() }
+    $text = ($lines -join "`n") + "`n"
+    $script:outs.Add($text)
+    return [pscustomobject]@{ Code = $code; Out = $text }
+}
+# Two runs of one case, the one above and one as a pwsh of its own, are the
+# same run: the same code and the same lines.
+function SameRun($a, $b) {
+    $said = { param($t) (($t -replace "`r`n", "`n").TrimEnd() -split "`n" | ForEach-Object { $_.TrimEnd() }) -join "`n" }
+    return ($a.Code -eq $b.Code -and (& $said $a.Out) -ceq (& $said $b.Out))
+}
+# The exit code a runspace gives is pwsh -File's only when the script ends by
+# exit: a return outside any function, or a last statement that is not exit,
+# would leave the code of whatever program it ran last.
+foreach ($ps1 in 'Send-NexusFile.ps1', 'Set-NexusKey.ps1', 'Set-NexusDescription.ps1', 'New-NexusRevision.ps1', 'Read-NexusFile.ps1') {
+    $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $rel $ps1), [ref]$null, [ref]$null)
+    $loose = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.ReturnStatementAst] }, $true) | Where-Object {
+        $up = $_.Parent
+        while ($up -and $up -isnot [Management.Automation.Language.ScriptBlockAst]) { $up = $up.Parent }
+        $up -eq $ast })
+    $last = @($ast.EndBlock.Statements)[-1]
+    Yes ($ps1 + ' ends by exit, with no return outside a function, so a run in this process reads the code pwsh -File gives') ($loose.Count -eq 0 -and $last -is [Management.Automation.Language.ExitStatementAst])
 }
 # The permission record for the stand-in's mods (#3649), with what each
 # page says set per run: ours, a reading's collections value, or null.
@@ -313,10 +395,14 @@ $got = @(Since $n0)
 YesR '-WhatIf reads the mod and says the upload and the version it would make' ($r.Code -eq 0 -and $r.Out -match ('POST /v3/uploads\s+\{"size_bytes":300000,"filename":"Thornswood Client Runtime-1\.0\.1\.7z","md5":"' + $md5 + '"\}') -and $r.Out -match 'POST /v3/mod-files/file-runtime/versions' -and $r.Out -match '"archive_existing_file":true' -and $r.Out -match 'which archives 1\.0\.0 \(file id 809366\)') $r
 Yes '-WhatIf sends only reads' ($got.Count -ge 3 -and @(Writes $got).Count -eq 0)
 Yes 'every API request carries the key and both Application headers' (@($got | Where-Object { $_.key -ne 'right' -or -not $_.appName -or $_.appVersion -notmatch '^\d+\.\d+' }).Count -eq 0)
+$p = RunProcess 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.1', '-WhatIf')
+YesR 'the same -WhatIf as a pwsh of its own prints the same and ends 0 the same (#7654)' (SameRun $r $p) $p
 
 $n0 = Count
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', 'one point one!')
 YesR 'a version Nexus refuses stops before anything is asked' ($r.Code -eq 1 -and $r.Out -match 'not a version Nexus takes' -and (Count) -eq $n0) $r
+$p = RunProcess 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', 'one point one!')
+YesR '  and as a pwsh of its own it stops with the same lines and the same code (#7654)' (SameRun $r $p) $p
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192762', '-Archive', $archive, '-Version', '1.0.0')
 YesR 'a version already on the file stops before any write' ($r.Code -eq 1 -and $r.Out -match 'already on that file, as file id 809366' -and @(Writes @(Since $n0)).Count -eq 0) $r
 $r = Run 'Send-NexusFile.ps1' @('-Mod', '192001', '-File', 'nothing of ours', '-Archive', $archive, '-Version', '1.3', '-WhatIf')
@@ -1158,6 +1244,31 @@ $md5Fish = (Get-FileHash -LiteralPath $want -Algorithm MD5).Hash.ToLowerInvarian
 $md5Light = (Get-FileHash -LiteralPath (Join-Path $fishMod 'Fish-Light.esp') -Algorithm MD5).Hash.ToLowerInvariant()
 & $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const e=b.mods.find(m=>m.source.fileId===191234);process.exitCode=e&&e.patches&&e.patches['FishingInSkyrim.esp']===process.argv[2]&&Object.keys(e.patches).length===1&&JSON.stringify(e.hashes)===JSON.stringify([{path:'Fish-Light.esp',md5:process.argv[4]},{path:'FishingInSkyrim.esp',md5:process.argv[3]}])&&Object.keys(e).indexOf('hashes')===Object.keys(e).indexOf('source')+1?0:1" (Join-Path $xl 'collection.json') $crcHas $md5Fish $md5Light
 Yes 'its entry lists the files its installer puts in its folder, each with the archive copy''s md5, and patches the plugin under the CRC-32 of the archive''s copy' ($LASTEXITCODE -eq 0 -and $crcM.Groups[1].Value -eq $crcHas)
+# #4500: the layout's run left the archive in the download cache, checked by
+# size and md5, so the same run downloads nothing and leaves the cache as it
+# found it.
+$cachedDir = Join-Path $script:nexusCache '191234'
+New-Item -ItemType Directory -Force -Path $cachedDir | Out-Null
+$cachedFish = Join-Path $cachedDir (Split-Path -Leaf $fishArc)
+Copy-Item -LiteralPath $fishArc -Destination $cachedFish -Force
+$cachedStamps = Join-Path $script:nexusCache 'md5-passed.tsv'
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Replicate', '191234', '-Layout', $lay, '-WhatIf')
+$got = @(Since $n0)
+$crcC = [regex]::Match($r.Out, 'patch: FishingInSkyrim\.esp CRC-32 ([0-9A-F]{8})')
+YesR '#4500 with the archive in the download cache, -SetLight -Replicate -WhatIf takes it from there and asks Nexus for no download' ($r.Code -eq 0 -and $crcC.Success -and $crcC.Groups[1].Value -eq $crcHas -and $r.Out -match 'file 191234: from the download cache' -and @($got | Where-Object { $_.path -like '*191234*' }).Count -eq 0 -and @(Writes $got).Count -eq 0) $r
+Yes '  and the cache keeps the archive and writes no stamps' ((Test-Path -LiteralPath $cachedFish) -and (Get-FileHash -LiteralPath $cachedFish -Algorithm MD5).Hash -eq (Get-FileHash -LiteralPath $fishArc -Algorithm MD5).Hash -and -not (Test-Path -LiteralPath $cachedStamps))
+# A cached file that is not the revision's archive is not used, and is not
+# this script's to delete: the archive is downloaded and the file stays.
+$wrongFish = Join-Path $cachedDir 'Fishing In Skyrim-47618-0-9.7z'
+Remove-Item -LiteralPath $cachedFish
+[IO.File]::WriteAllBytes($wrongFish, [byte[]](1..200 | ForEach-Object { [byte]($_ % 256) }))
+$n0 = Count
+$r = Run 'New-NexusRevision.ps1' @('-From', $lightBase, '-SetLight', 'FishingInSkyrim.esp', '-Replicate', '191234', '-Layout', $lay, '-WhatIf')
+$got = @(Since $n0)
+YesR '#4500 a cached file of another size or md5 is passed over: the archive is downloaded for both steps' ($r.Code -eq 0 -and $r.Out -notmatch 'from the download cache' -and @($got | Where-Object { $_.path -eq '/cdn/file/191234' }).Count -eq 2) $r
+Yes '  and the cache''s file stays as it was' ((Test-Path -LiteralPath $wrongFish) -and (Get-Item -LiteralPath $wrongFish).Length -eq 200)
+Remove-Item -LiteralPath $cachedDir -Recurse -Force
 # Read back the way Install-NexusRevision.ps1 applies it, with NexusLayout.cs.
 $diffPath = Join-Path $xl ('patches\A Fishing Mod, ' + $E + 'dition\FishingInSkyrim.esp.diff')
 $applied = Join-Path $fl 'applied.esp'

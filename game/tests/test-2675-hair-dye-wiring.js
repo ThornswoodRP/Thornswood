@@ -96,7 +96,7 @@ const topFns = ['function unfitToMake(actorId, workbenchId) {', 'function minted
   'function takeItem(', 'function takeItemById(', 'function bodyShapeGuard(appearance) {'].map((h) => lift(h, '\n}\n'));
 const atomic = lift('function addItemsAtomic(', '\n}\n');
 const bodyConsts = lift('const BODY_APPEARANCE_FIELDS', "'name'];") + '\nconst BODY_WEIGHT_MIN = 0;\nconst BODY_WEIGHT_MAX = 100;\nconst BODY_WEIGHT_DEFAULT = 50;\n';
-const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+) \}/.exec(gm);
+const boilSecs = /boilSeconds: (\d+)/.exec(gm), fireReach = /fire: \{ at: \d+, master: \d+, reach: (\d+)[,} ]/.exec(gm);
 yes('S0 the hair dye block and the needs and item helpers are found',
     !!blockSrc && needsFns.every(Boolean) && topFns.every(Boolean) && !!atomic && !!boilSecs && !!fireReach);
 if (fail) done();
@@ -157,6 +157,10 @@ function world() {
     SOCIAL: { offerFor: 45000 }, offers: offers,
     profileOf: (a) => (W.profiles || {})[a] || 0,
     nameOfPerson: (a) => (W.names || {})[a] || 'Somebody',
+    // Everybody here knows everybody: what a stranger is told is
+    // game/tests/test-7476-stranger-names.js (#7476).
+    nameSeenBy: (viewer, a) => (W.names || {})[a] || 'Somebody',
+    nameInLine: (viewer, a) => (W.names || {})[a] || 'Somebody',
     findPerson: (w) => { const id = parseInt(w, 16); return (W.names || {})[id] ? { actorId: id, why: '' } : { actorId: 0, why: 'Nobody here by that name.' }; },
     offer: (kind, from, to, about) => {
       const f = W.profiles[from], t = W.profiles[to];
@@ -474,8 +478,11 @@ const BOWL = idFor(DATA.item);
   try { plain = SET.takeEntries(snap, 7, 4); } catch (e) { plain = null; }
   yes('M9b with no skip it is as it was, by the record', !!plain && plain.entries.length === 2);
   const MT = read('game/merchant-trading.js');
-  yes('M10 the merchant counts, carry and take all ask minted', /if \(minted\(entry\)\) return;/.test(MT) &&
-      /!minted\(entries\[i\]\)\) n \+=/.test(MT) && /asked\.count : gold, minted\)/.test(MT) && /minted: minted,/.test(MT));
+  // Goods are counted and taken through offShelf, which asks minted first
+  // and then whether the entry is the plain piece the book prices (#4721).
+  yes('M10 the merchant counts, carry and take all ask minted',
+      /function offShelf\(entry\) \{ return minted\(entry\) \|\| /.test(MT) && /if \(offShelf\(entry\)\) return;/.test(MT) &&
+      /!minted\(entries\[i\]\)\) n \+=/.test(MT) && /npcBuys \? offShelf : minted\)/.test(MT) && /minted: minted,/.test(MT));
   yes('M11 the gamemode hands merchants mintedEntry, and the bundle matches', /minted: mintedEntry,/.test(gm) &&
       cp.spawnSync(process.execPath, [path.join(REPO, 'scripts', 'dev', 'Build-MerchantGamemode.js'), '--check'], { cwd: REPO }).status === 0);
 }

@@ -24,8 +24,16 @@ function merchantSnapshot(value, compact, extended) {
   return snapshot;
 }
 function pendingSnapshot(pending,value,compact) {return merchantSnapshot(value,compact,pending.version===4);}
+// A refusal is a sentence written for the person trading, and the panel says
+// it as it is (#4781). Every other error is the server's own: it is logged
+// with its cause, and the person reads one plain sentence instead.
+function refusal(text) {
+  var error = new Error(text);
+  error.refusal = true;
+  return error;
+}
 function bounded(value, limit) {
-  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > limit) throw new Error('The trade is too large.');
+  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > limit) throw refusal('The trade is too large.');
   return value;
 }
 function inventory(value) {
@@ -50,11 +58,41 @@ function addEntries(snapshot, entries) {
     var key = metadataKey(entry);
     var held = next.entries.find(function (row) { return metadataKey(row) === key; });
     if (held) {
-      if (held.count + entry.count > MAX_COUNT) throw new Error('Inventory count is too large.');
+      if (held.count + entry.count > MAX_COUNT) throw refusal('Inventory count is too large.');
       held.count += entry.count;
     } else next.entries.push(copy(entry));
   });
   return inventory(next);
+}
+/*
+  A TRADER'S GOODS ARE THE PLAIN PIECE (#4721). A price book prices a record:
+  "Iron Sword" is one sound, ordinary iron sword. An entry carries whatever
+  else the engine keeps beside its base and count (Inventory.h in the fork):
+  a name, which is where a piece's condition, its quality tier and a maker's
+  mark are written ("Iron Sword (Masterwork) (85%)", the durability and bench
+  blocks), an enchantment and its charge, a temper, a soul, a poison, and
+  whether it is worn. An entry with any of those is a different piece from
+  the one the book prices, so a trader neither takes it nor shelves it, and
+  the shelf only ever holds plain pieces. worn and wornLeft are false on a
+  piece that was worn once and taken off (Entry::SetWorn), and that piece is
+  plain; true is a piece on the body, which stays on it.
+
+  ONE NAME IS NOT ANOTHER PIECE: food's days left (#8118). The spoilage
+  block writes how fresh food is on its name ("Venison (2 days left)",
+  "Venison (salted)"), and that freshness is meant to travel onto the shelf,
+  age there and reach the buyer, who reads it before they pay. It says when
+  the piece goes off, not what it is worth. freshName, when given, is that
+  block's own test of a name it wrote (spoilage ownName); such a name leaves
+  the piece plain. Any other name is a different piece.
+*/
+function plainPiece(entry, freshName) {
+  if (!entry || typeof entry !== 'object') return false;
+  return Object.keys(entry).every(function (key) {
+    if (key === 'baseId' || key === 'count') return true;
+    if (key === 'worn' || key === 'wornLeft') return entry[key] === false;
+    if (key === 'name') return typeof freshName === 'function' && freshName(entry) === true;
+    return false;
+  });
 }
 // skip, when given, names entries that are not the plain item even though
 // they are on its record (a hair dye on the Bowl, #2675): they are never taken.
@@ -68,7 +106,7 @@ function takeEntries(snapshot, baseId, count, skip) {
     taken.push(Object.assign({}, copy(row), {count:n}));
     row.count -= n; left -= n;
   }
-  if (left) throw new Error('You are not carrying that.');
+  if (left) throw refusal('You are not carrying that.');
   next.entries = next.entries.filter(function (row) { return row.count > 0; });
   return {inventory:inventory(next), entries:taken};
 }
@@ -147,6 +185,19 @@ function createSettlement(deps) {
   var active = true, cursor = 0, busy = false;
   var errors = new Map();
   /*
+    The hashes a pending transfer's terms keep are over its pieces by plugin
+    (#6245), so terms saved under one load order still hold under another,
+    once the ledger has given the pieces back in this one's ids.
+    deps.stableForm is the gamemode's packIds out. Terms saved before that
+    hashed the ids of the load order they were saved in, and hold while it
+    is the same one.
+  */
+  function hashesOver(form) {
+    return {digest:function(value) {return digest(form(value));},goods:function(items) {return goodsDigest(form(items));}};
+  }
+  var keptHashes=hashesOver(typeof deps.stableForm==='function'?deps.stableForm:function(value) {return value;});
+  var rawHashes=hashesOver(function(value) {return value;});
+  /*
     How each transfer this instance finished ended, by its pending id, until
     the trading layer asks (#5419). A transfer finishes in a later tick, once
     the engine's save storage has acknowledged its receipts, never inside the
@@ -197,7 +248,7 @@ function createSettlement(deps) {
     var id=COMMISSION_STATE.formIdOf(human && human.desc);
     return id>0 && owner[0]===id;
   }
-  function supplyTransition(pending,previous,next,fresh,moved) {
+  function supplyTransition(pending,previous,next,moved) {
     if(pending.kind!=='supply') {
       if(!equal(canonical(previous.supply),canonical(next.supply))) throw new Error('Merchant supply cannot be verified.');
       return;
@@ -207,18 +258,14 @@ function createSettlement(deps) {
     delete before[key];delete after[key];
     if(!equal(canonical(before),canonical(after))) throw new Error('Merchant supply cannot be verified.');
     try {owner=JSON.parse(key);} catch(error) {owner=null;}
-    if(fresh || pending.terms!==undefined) {
-      if(!Array.isArray(owner) || owner.length!==3 || !supplier(owner,pending.human) || owner[1]!==pending.human.profileId ||
-          typeof owner[2]!=='string' || !owner[2] || owner[2]!==owner[2].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
-      if(moved) {
-        var labels=Array.from(new Set(moved.map(function(row) {return row.label;})));
-        if(labels.length!==1 || owner[2]!==labels[0].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
-      }
-    } else if(Array.isArray(owner) && (owner.length!==3 || !supplier(owner,pending.human) || owner[1]!==pending.human.profileId ||
-        typeof owner[2]!=='string' || !owner[2]))
-      throw new Error('Merchant supply owner cannot be verified.');
+    if(!Array.isArray(owner) || owner.length!==3 || !supplier(owner,pending.human) || owner[1]!==pending.human.profileId ||
+        typeof owner[2]!=='string' || !owner[2] || owner[2]!==owner[2].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
+    if(moved) {
+      var labels=Array.from(new Set(moved.map(function(row) {return row.label;})));
+      if(labels.length!==1 || owner[2]!==labels[0].toLowerCase()) throw new Error('Merchant supply owner cannot be verified.');
+    }
   }
-  function conservation(pending, fresh) {
+  function conservation(pending) {
     bounded(pending,MAX_INTENT_BYTES);
     var credit=nativeRows({entries:pending.credit}), next=pendingSnapshot(pending,pending.next);
     stockRows(next.stock);
@@ -228,25 +275,27 @@ function createSettlement(deps) {
         throw new Error('Merchant recovery inventory cannot be verified.');
     }
     var isCompact=compact(pending), previous=pendingSnapshot(pending,pending.previous,isCompact);
-    supplyTransition(pending,previous,next,fresh);
+    supplyTransition(pending,previous,next);
     if(isCompact) {
       if(pending.kind==='buy') {
         if(!credit.length || credit.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
       } else goldCount(credit);
-      if(pending.terms!==undefined) {
-        var terms=pending.terms;
-        if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
-            !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
-            ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}) ||
-            terms.credit!==goodsDigest(credit) || terms.next!==digest(next) || terms.previousSupply!==digest(previous.supply) ||
-            (pending.kind==='buy'?terms.goods!==goodsDigest(credit):terms.gold!==goldCount(credit)))
-          throw new Error('Merchant compact terms cannot be verified.');
-        if(pending.version===4) {
-          if(terms.previousCommissions!==digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
-          commissionTransition(pending,previous,next,null,terms.gold);
-        }
+      var terms=pending.terms;
+      if(!terms || terms.version!==(pending.version===4?2:1) || terms.kind!==pending.kind || Object.keys(terms).length!==(pending.version===4?8:7) ||
+          !Number.isInteger(terms.gold) || terms.gold<0 || terms.gold>MAX_COUNT ||
+          ![terms.goods,terms.credit,terms.next,terms.previousSupply].every(function(hash) {return typeof hash==='string' && /^[0-9a-f]{64}$/.test(hash);}))
+        throw new Error('Merchant compact terms cannot be verified.');
+      var held=function(h) {
+        return terms.credit===h.goods(credit) && terms.next===h.digest(next) && terms.previousSupply===h.digest(previous.supply) &&
+          (pending.kind==='buy'?terms.goods===h.goods(credit):terms.gold===goldCount(credit));
+      };
+      var by=held(keptHashes)?keptHashes:held(rawHashes)?rawHashes:null;
+      if(!by) throw new Error('Merchant compact terms cannot be verified.');
+      if(pending.version===4) {
+        if(terms.previousCommissions!==by.digest(previous.commissions))throw new Error('Commission terms cannot be verified.');
+        commissionTransition(pending,previous,next,null,terms.gold);
       }
-      return pending.terms;
+      return terms;
     }
     // A saved full transfer must still fit its eventual native replacement.
     nativeRows(addEntries(pending.debit,pending.credit));
@@ -255,20 +304,24 @@ function createSettlement(deps) {
       difference(stockRows(next.stock),stockRows(previous.stock),true);
     if(!moved.length || moved.some(function(row) {return row.entry.baseId===15;})) throw new Error('Merchant goods cannot be verified.');
     // A commission's pay is new gold (#6180): the trader's purse stays as it
-    // was, and the person is paid the promise's gold. A turn-in saved before
-    // that took the pay from the purse, and it finishes as it was saved.
+    // was, and the person is paid the promise's gold.
     var gold=pending.kind==='buy'?next.purse-previous.purse:pending.kind==='commission'?goldCount(credit):previous.purse-next.purse;
-    if(pending.kind==='commission'&&next.purse!==previous.purse&&next.purse!==previous.purse-gold)
+    if(pending.kind==='commission'&&next.purse!==previous.purse)
       throw new Error('Merchant transfer does not conserve goods and gold.');
     if(gold<0 || gold>MAX_COUNT || (pending.kind==='buy'?
       goldCount(removed)!==gold || goodsDigest(credit)!==goodsDigest(moved):
       removed.some(function(row) {return row.entry.baseId===15;}) || goodsDigest(removed)!==goodsDigest(moved) || goldCount(credit)!==gold))
       throw new Error('Merchant transfer does not conserve goods and gold.');
-    supplyTransition(pending,previous,next,fresh,moved);
+    supplyTransition(pending,previous,next,moved);
     if(pending.version===4)commissionTransition(pending,previous,next,moved,gold);
-    var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:goodsDigest(moved),credit:goodsDigest(credit),next:digest(next),previousSupply:digest(previous.supply)};
-    if(pending.version===4)summary.previousCommissions=digest(previous.commissions);
-    if(pending.terms!==undefined && !equal(canonical(pending.terms),canonical(summary))) throw new Error('Merchant terms cannot be verified.');
+    var summaryBy=function(h) {
+      var summary={version:pending.version===4?2:1,kind:pending.kind,gold:gold,goods:h.goods(moved),credit:h.goods(credit),next:h.digest(next),previousSupply:h.digest(previous.supply)};
+      if(pending.version===4)summary.previousCommissions=h.digest(previous.commissions);
+      return summary;
+    };
+    var summary=summaryBy(keptHashes);
+    if(pending.terms!==undefined && !equal(canonical(pending.terms),canonical(summary)) &&
+        !equal(canonical(pending.terms),canonical(summaryBy(rawHashes)))) throw new Error('Merchant terms cannot be verified.');
     return summary;
   }
   function commissionTransition(pending,previous,next,moved,gold) {
@@ -303,10 +356,10 @@ function createSettlement(deps) {
         var state=record && record.state, pending=state && state.pending;
         if(!record || !state || !Number.isInteger(record.merchantId) || record.merchantId<=0 || record.merchantId>0xffffffff ||
             record.reference!==state.reference || !valid(pending,state)) throw new Error('Pending merchant records cannot be verified.');
-        if(pending.version!==4&&state.commissions!==undefined)throw new Error('Legacy transfer cannot own commission promises.');
+        if(pending.version!==4&&state.commissions!==undefined)throw new Error('A transfer without commission terms cannot own commission promises.');
         var previous=pendingSnapshot(pending,pending.previous,pending.phase==='credit'), next=pendingSnapshot(pending,pending.next);
         if(!equal(pendingSnapshot(pending,state),pending.phase==='debit'?previous:next)) throw new Error('Pending merchant records cannot be verified.');
-        conservation(pending,false);
+        conservation(pending);
         [[merchants,record.merchantId],[references,record.reference],[transactions,pending.id],[humans,humanKey(pending.human)],
           [receipts,pending.debitReceipt],[receipts,pending.finalReceipt]].forEach(function(pair) {
           if(pair[0].has(pair[1])) throw new Error('Pending merchant records cannot be verified.');
@@ -347,7 +400,7 @@ function createSettlement(deps) {
     return equal(human, pending.human) ? id : 0;
   }
   function valid(pending, state) {
-    return state && pending && (pending.version===2 && pending.terms===undefined || (pending.version===3||pending.version===4) && pending.terms!==undefined) && pending.world === world &&
+    return state && pending && (pending.version===3||pending.version===4) && pending.terms!==undefined && pending.world === world &&
       pending.reference === state.reference && pending.base === state.base &&
       typeof pending.id === 'string' && pending.id.length>0 && humanKey(pending.human) &&
       (['buy','sell','supply'].indexOf(pending.kind)>=0||pending.version===4&&pending.kind==='commission') &&
@@ -402,7 +455,7 @@ function createSettlement(deps) {
   function complete(id, state) {
     var pending = state.pending, next = Object.assign({}, copy(state), {pending:null});
     if (pending.kind === 'supply') {
-      // Completion, including legacy intents, follows the exact saved final
+      // Completion follows the exact saved final
       // receipt. A disconnect cannot consume the six-hour window in advance.
       var key = changedSupplyKey(pending.previous, pending.next), at = now();
       if (!key || !Number.isSafeInteger(at) || at <= 0) throw new Error('Supply completion cannot be verified.');
@@ -519,7 +572,7 @@ function createSettlement(deps) {
       [expected,pending.debit,addEntries(pending.debit,pending.credit)].forEach(function (snapshot) {
         if(transfer.validate(snapshot)!==true) throw new Error('Native inventory validation failed.');
       });
-      pending.terms=conservation(pending,true);
+      pending.terms=conservation(pending);
       var armed = Object.assign({}, copy(state), {pending:pending});
       if(!valid(pending,state)) {active=false;throw new Error('Pending merchant records cannot be verified.');}
       // Either recovery inventory can reach the native/JS inventory limit.
@@ -527,7 +580,7 @@ function createSettlement(deps) {
       // inventory growth. The 512 KiB intent bound stays unchanged.
       var recovery = creditState(armed);
       if (Buffer.byteLength(JSON.stringify(recovery), 'utf8') + 2 * MAX_INVENTORY_BYTES + 64 > MAX_INTENT_BYTES)
-        throw new Error('The trade is too large to recover.');
+        throw refusal('The trade is too large to recover.');
       if (!save(offer.merchantId, state, bounded(armed, MAX_INTENT_BYTES),undefined,offer.caller)) return {accepted:false,done:false,reason:'The offer changed.'};
       var done = false;
       if (active) {
@@ -599,12 +652,6 @@ function createSettlement(deps) {
       return !!human && admitted(human,'',false) && transfer.saved(actorId)===transfer.receipt(actorId) && active;
     } finally {busy=false;}
   }
-  function canRetire() {
-    if(!available() || busy) return false;
-    busy=true;
-    try {return records().every(function(record) {return record.state.pending.version===3||record.state.pending.version===4;});}
-    finally {busy=false;}
-  }
   function changeCommissions(id,state,next,human,caller,action) {
     if(!available()||busy||purses.callerGuard!==true||typeof caller!=='function')return null;
     busy=true;
@@ -632,10 +679,13 @@ function createSettlement(deps) {
     var how = outcomes.get(pendingId); outcomes.delete(pendingId);
     return how;
   }
-  return {begin:begin,tick:tick,outcome:outcome,available:available,canRetire:canRetire,changeCommissions:changeCommissions,pruneSupplyHistory:pruneSupplyHistory,
+  return {begin:begin,tick:tick,outcome:outcome,available:available,changeCommissions:changeCommissions,pruneSupplyHistory:pruneSupplyHistory,
     withInventoryMutation:withInventoryMutation,withPairedInventoryMutation:withPairedInventoryMutation,
-    canInventoryMutation:canInventoryMutation,shutdown:function () { active=false; }};
+    canInventoryMutation:canInventoryMutation,shutdown:function () { active=false; },
+    // True once the settlement has failed closed or been shut down: it never
+    // trades again in this run (#4781).
+    stopped:function () { return !active; }};
 }
 
 module.exports = {createSettlement:createSettlement,stockRows:stockRows,inventory:inventory,takeEntries:takeEntries,
-  addEntries:addEntries,metadataKey:metadataKey,MAX_PENDING:MAX_PENDING};
+  addEntries:addEntries,metadataKey:metadataKey,plainPiece:plainPiece,refusal:refusal,MAX_PENDING:MAX_PENDING};

@@ -462,8 +462,10 @@ function keys(p) { return pack(p).filter(function (e) { return e.baseId === idOf
   // And the page draws them.
   const parts = ['function propertyRows() {', 'function drawProperty() {', 'function rentLine(rent) {',
                  'function drawGuests(card, r) {', 'function upkeepHours(h) {', 'function drawUpkeep(card, r) {',
-                 'function el(tag, cls, text) {']
+                 'function el(tag, cls, text) {', 'function drawGiveUp(card, line, what) {']
     .map(function (f) { return liftFrom(skills, f, '  '); });
+  // Give it up on each card you hold (#7471), and the press it waits on.
+  parts.push('var GIVE_UP_ARM_MS = 5000, giveUpArmed = null;');
   yes('the page\'s pieces are in thornswood-skills.js', parts.every(Boolean));
   if (parts.every(Boolean)) {
     function node(tag) {

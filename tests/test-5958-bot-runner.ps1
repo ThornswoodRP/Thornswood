@@ -1,5 +1,6 @@
 <# #5958: exercise the actual shared runner with real Python processes.
    No Discord, repository data, package install or network is used here.
+   #5712: a failed harness's annotation carries its FAIL lines.
    #7158: a fixture's child is held by a handle from the moment it is
    ready, and is judged gone by that handle the moment the runner returns.
    Windows gives a freed process id to the next new process, and other
@@ -8,6 +9,7 @@
 [CmdletBinding()]
 param([string]$Python = 'python')
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $runner = Join-Path (Split-Path $PSScriptRoot) 'scripts/dev/Run-BotHarnesses.ps1'
 $scratchParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
 $scratch = Join-Path $scratchParent ('bot-runner-5958-' + [Guid]::NewGuid().ToString('N'))
@@ -120,18 +122,46 @@ print('err' * 30000, file=sys.stderr)
         $output -split '\r?\n' | Where-Object { $_ -match '^(?:::error|Traceback|AssertionError|Bot harnesses:)' } | Write-Host
     }
     Yes 'stdout and stderr details survive the runner into the job log' ($output -match 'first: ✓' -and $output -match 'stderr detail')
+    # Two virtual environments of the same Python give two distinct
+    # executables of one name. The same folder twice on PATH is found once
+    # on Windows, so it never tested a choice (#8059). A .pth file in the
+    # second one's site-packages, which Python runs as it starts, marks that
+    # it ran and stops it, so a runner that takes it instead of the
+    # first fails here.
     $oldPath = $env:PATH
     try {
         $pythonPath = (Get-Command $Python -CommandType Application | Select-Object -First 1).Source
-        $dir = Split-Path $pythonPath
-        $env:PATH = $dir + [IO.Path]::PathSeparator + $dir + [IO.Path]::PathSeparator + $oldPath
-        $name = Split-Path -Leaf $pythonPath
-        Yes 'the named-Python fixture really resolves multiple Applications' (@(Get-Command $name -CommandType Application).Count -gt 1)
-        Yes 'a named executable selects the first Application even with duplicate PATH entries' ((Run -Executable $name) -eq 0)
+        $bins = foreach ($v in 'named-first', 'named-second') {
+            $venv = Join-Path $scratch $v
+            & $pythonPath -m venv --without-pip $venv
+            Join-Path $venv $(if ($OnWindows) { 'Scripts' } else { 'bin' })
+        }
+        $name = if ($OnWindows) { 'python.exe' } else { 'python' }
+        $purelib = & (Join-Path $bins[1] $name) -c "import sysconfig; print(sysconfig.get_path('purelib'))"
+        $marker = Join-Path $purelib 'second-python-ran'
+        [IO.File]::WriteAllText((Join-Path $purelib 'second-python.pth'), "import pathlib, sys; pathlib.Path(r'$marker').write_text('yes'); sys.exit(9)`n")
+        $env:PATH = $bins[0] + [IO.Path]::PathSeparator + $bins[1] + [IO.Path]::PathSeparator + $oldPath
+        $found = @(Get-Command $name -CommandType Application | ForEach-Object { [IO.Path]::GetDirectoryName($_.Source) } | Select-Object -First 2)
+        Yes 'the named-Python fixture resolves two distinct executables of one name, the first one first' (
+            $found.Count -eq 2 -and $found[0] -eq $bins[0] -and $found[1] -eq $bins[1])
+        $null = & (Join-Path $bins[1] $name) -c 'pass' 2>&1
+        Yes 'the second one fails and says so when it runs' ($LASTEXITCODE -ne 0 -and (Test-Path -LiteralPath $marker))
+        Remove-Item -LiteralPath $marker
+        Yes 'a named executable runs the first Application of that name on PATH, not the second' ((Run -Executable $name) -eq 0 -and -not (Test-Path -LiteralPath $marker))
     } finally { $env:PATH = $oldPath }
-    Fixture 'test-a.py' "import sys; sys.exit(7)"
+    Fixture 'test-a.py' @'
+import sys
+print('PASS  the first thing')
+print('FAIL  the door opens for the holder')
+print('      the holder has no key')
+sys.exit(7)
+'@
     Remove-Item -LiteralPath (Join-Path $scratch 'last-ran')
     Yes 'a failed harness makes the runner fail while the remaining harness still runs' ((Run) -ne 0 -and (Test-Path (Join-Path $scratch 'last-ran')) -and $output -match 'test-a.py.*exit 7')
+    # #5712: the annotation, which the checks page shows, carries its FAIL
+    # lines and the reason under them, as a gate share's does.
+    $said = [regex]::Match($output, '(?m)^::error file=[^\r\n]*test-a\.py::harness failed[^\r\n]*').Value
+    Yes ('   and its annotation carries its FAIL line with the reason under it (' + $said + ')') ($said -match '::harness failed \(exit 7\): its FAIL lines%0AFAIL  the door opens for the holder%0A    the holder has no key$')
     Yes 'missing Python fails closed' ((Run -Executable (Join-Path $scratch 'missing-python.exe')) -ne 0)
     # A cold harness may time out before executing any fixture code. This
     # actual, uninstrumented run must still fail and continue the suite.

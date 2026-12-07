@@ -1,0 +1,423 @@
+// test-7705-down-way-out.js
+//
+// #7705. Going down had no way out for most people: on main on 28 and 29 Nov
+// eight people went down and none was stood back up, because every way up
+// took a bandage, a healing spell from somebody else or a potion. Somebody
+// down could walk out of the bleedout pose and run, a blow on them opened
+// cuts that bled them back down once they were up, there was no way to give
+// up, the clock was 3 minutes, and staff /heal filled the bars and left the
+// down, so the clock still killed them at full health.
+//
+// This checks, on the REAL injury and disease block and the REAL mp.onDying
+// out of game/gamemode.js, over the same fake engine test-4607-going-down.js
+// uses:
+//   - somebody near helps a downed person up with nothing in hand, at a quarter
+//   - their own panel opens when they go down, with Give up and the time left,
+//     and shuts when they are up
+//   - Give up lets the death through now, to the temple, with the breaks
+//   - Help them up and Give up show only where they fit
+//   - a blow on somebody down opens no wound
+//   - down is a crawl: crouched and slowed, with sneaking, pressing things,
+//     sprint and jump held besides fighting, each given back only when
+//     nothing else holds it
+//   - staffHeal stands them up and clears the wounds and the sickness, and
+//     leaves an agreed loss
+//
+// Run it on main and the hand up, Give up, the crawl, the blow and staffHeal
+// fail there.
+//
+//   node game/tests/test-7705-down-way-out.js
+//
+// Read only.
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const REPO_DIR = path.join(__dirname, '..', '..');
+const CR = String.fromCharCode(13);
+const src = fs.readFileSync(path.join(REPO_DIR, 'game', 'gamemode.js'), 'utf8').split(CR).join('');
+
+let pass = 0, fail = 0;
+function yes(what, cond) {
+  if (cond) { pass++; console.log('PASS  ' + what); }
+  else { fail++; console.log('FAIL  ' + what); }
+}
+function slice(a, b) {
+  const i = src.indexOf(a);
+  const j = i < 0 ? -1 : src.indexOf(b, i);
+  return (i >= 0 && j >= 0) ? src.slice(i, j + b.length) : null;
+}
+
+const HURT_SRC = slice('// ==== thornswood injury and disease ====', '// ==== end thornswood injury and disease ====');
+const DYING_SRC = slice("mp.onDying = guard('onDying',", '\n});');
+yes('the injury block and mp.onDying are in the gamemode', !!HURT_SRC && !!DYING_SRC);
+
+const ME = 0xff000010, HELPER = 0xff000011, WOLF = 0xff000012;
+const BANDAGE = '154c0:Thornswood-Content.esp';
+const POTION = 0x3eadd, STEW = 0x3eade, RESTORE = 0x3eb15, BOW = 0x3eb20;
+
+/*
+  The rig. The engine half is death(): what MpActor::AskBeforeDeath and the
+  death after it do, reached from a blow (hitToNothing) or from the
+  gamemode's own write of health to nothing (mp.set of percentages).
+*/
+function rig(opts) {
+  opts = opts || {};
+  const G = {};
+  const clock = { now: 1700000000000 };
+  const actors = {};
+  const props = {};
+  const made = {};
+  const said = [];
+  const papyrus = [];
+  const deaths = [];
+  const timers = [];
+  const pack = {};
+  const taken = [];
+  let dyingHealth = null;
+  function actor(id, o) {
+    actors[id] = Object.assign({ pid: 0, dead: false, health: 1, magicka: 0.5, stamina: 0.75,
+                                 cell: '3c:Skyrim.esm', pos: [0, 0, 0] }, o || {});
+    return id;
+  }
+  const records = {};
+  records[POTION] = { type: 'ALCH', fields: [{ type: 'ENIT', data: [10, 0, 0, 0, 0, 0, 0, 0] }, { type: 'EFID', data: [0x15, 0xeb, 0x03, 0x00] }] };
+  records[STEW] = { type: 'ALCH', fields: [{ type: 'ENIT', data: [10, 0, 0, 0, 2, 0, 0, 0] }, { type: 'EFID', data: [0x15, 0xeb, 0x03, 0x00] }] };
+  records[RESTORE] = { type: 'MGEF', editorId: 'AlchRestoreHealth', fields: [] };
+  // A bow: DNAM's first byte is the animation type, 7 a bow (weaponKind).
+  records[BOW] = { type: 'WEAP', fields: [{ type: 'DNAM', data: [7, 0, 0, 0] }] };
+  const mp = {
+    makeProperty: function (name, o) { made[name] = o; },
+    getDescFromId: function (id) { return 'ff' + id.toString(16) + ':Runtime'; },
+    lookupEspmRecordById: function (id) {
+      return records[id] ? { record: records[id], toGlobalRecordId: function (x) { return x; } } : null;
+    },
+    get: function (id, key) {
+      if (id === 0 && key === 'onlinePlayers') {
+        return Object.keys(actors).map(Number).filter(function (a) { return actors[a].pid > 0; });
+      }
+      const a = actors[id] || {};
+      if (key === 'profileId') { return a.pid || 0; }
+      if (key === 'isDead') { return !!a.dead; }
+      if (key === 'worldOrCellDesc') { return a.cell; }
+      if (key === 'pos') { return a.pos; }
+      if (key === 'percentages') { return { health: a.health, magicka: a.magicka, stamina: a.stamina }; }
+      return props[id] ? props[id][key] : undefined;
+    },
+    set: function (id, key, v) {
+      if (key === 'dyingHealth') { dyingHealth = v; return; }
+      if (key === 'percentages') {
+        const a = actors[id];
+        if (!(v.health > 0) && !a.dead) { death(id, 0); }
+        else { a.health = v.health; }
+        a.magicka = v.magicka; a.stamina = v.stamina;
+        return;
+      }
+      if (!props[id]) { props[id] = {}; }
+      props[id][key] = JSON.parse(JSON.stringify(v));
+    },
+    callPapyrusFunction: function (kind, cls, fn, self, args) { papyrus.push({ fn: fn, self: self, args: args }); }
+  };
+  // MpActor::AskBeforeDeath, then the death and onDeath.
+  function death(id, killer) {
+    dyingHealth = null;
+    const answer = mp.onDying(id, killer || 0, actors[id].health);
+    if (answer === false) {
+      actors[id].health = dyingHealth === null ? actors[id].health : dyingHealth;
+      return false;
+    }
+    actors[id].dead = true;
+    actors[id].health = 0;
+    deaths.push(id);
+    // mp.onDeath for a person: the injury block's died() (event-handlers.ts).
+    if (actors[id].pid > 0 && G.__thornswoodHurt) { G.__thornswoodHurt.died(id); }
+    return true;
+  }
+  const D = { now: function () { return clock.now; } };
+  const names = ['globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval', 'guard', 'notify',
+                 'say', 'Math', 'idOf', 'BENCH_BY_BASE', 'packCount', 'takeItem'];
+  const vals = [G, mp, D, { log: function () { } },
+                function (f, ms) { timers.push({ f: f, ms: ms }); return 0; }, function () { },
+                function (n, f) { return f; }, function () { },
+                function (id, line) { said.push({ id: id, line: line }); }, Math,
+                function (desc) { return desc === BANDAGE ? 0x154c0 : 0; }, {},
+                function (id, desc) { return (pack[id] && pack[id][desc]) || 0; },
+                function (id, desc, n) {
+                  if (!pack[id] || (pack[id][desc] || 0) < n) { return false; }
+                  pack[id][desc] -= n; taken.push(id.toString(16) + ' ' + desc); return true;
+                }];
+  new Function(names.join(','), HURT_SRC).apply(null, vals);
+  if (opts.cheatDeath) { G.__thornswoodPerks = { cheatDeath: opts.cheatDeath }; }
+  // The healing spells, the way the progression block names them.
+  const H = G.__thornswoodHurt;
+  const healingName = H && H.HEALING ? Object.keys(H.HEALING).filter(function (k) { return !H.HEALING[k].self; })[0] : '';
+  G.__thornswoodProgression = {
+    spellByDesc: function (desc) { return desc === 'heal-other' ? { name: healingName, rank: 'novice' } : null; }
+  };
+  const box = { guard: function (n, f) { return f; }, mp: mp };
+  box.globalThis = G;
+  vm.createContext(box);
+  vm.runInContext(DYING_SRC || '', box);
+  return {
+    G: G, H: H, mp: mp, made: made, said: said, papyrus: papyrus, deaths: deaths, taken: taken, pack: pack,
+    actors: actors, clock: clock, actor: actor, timers: timers,
+    hitToNothing: function (id, killer) { return death(id, killer); },
+    downProp: function (id) { return (props[id] && props[id].thornswoodDown) || {}; },
+    treatView: function (id) { return (props[id] && props[id].thornswoodTreatView) || null; },
+    rec: function (id) { return H.read(id); },
+    lines: function (id) { return said.filter(function (s) { return s.id === id; }).map(function (s) { return s.line; }); },
+    minutes: function (m) { clock.now += m * 60000; }
+  };
+}
+
+
+const BREAK_ROW = 'break';
+
+if (HURT_SRC && DYING_SRC) {
+  // ------------------------------------------------- a hand up, no item --
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    r.pack[HELPER] = {};
+    r.H.wound(ME, 'cut', '', r.clock.now);
+    r.hitToNothing(ME, WOLF);
+    const own = r.treatView(ME);
+    yes('P1 going down opens their own panel', !!own && own.open === true && own.target === 'me');
+    yes('P1 ...with Give up on it', !!own && own.rows.some(function (x) { return x.id === 'giveup' && x.can; }));
+    yes('P1 ...and the time until the wake, a minute', !!own && !!own.down && own.down.left === 60000);
+    yes('P1 ...and no Help them up on yourself', !!own && !own.rows.some(function (x) { return x.id === 'up'; }));
+    const theirs = r.H.viewFor(HELPER, ME, '');
+    yes('P2 on somebody down, Help them up is offered with nothing in hand',
+      theirs.rows.some(function (x) { return x.id === 'up' && x.can; }));
+    yes('P2 ...and Give up is not theirs to press', !theirs.rows.some(function (x) { return x.id === 'giveup'; }));
+    const t = r.H.treat(HELPER, ME, 'up');
+    yes('H1 a hand up stands them up', t.ok === true && !r.rec(ME).down && /help .* back to their feet/.test(t.line));
+    yes('H1 ...at a quarter of their health', r.actors[ME].health === 0.25 && !r.actors[ME].dead);
+    yes('H1 ...nothing taken from anybody\'s pack', r.taken.length === 0);
+    yes('H1 ...their machine is told they are up', r.downProp(ME).down === false);
+    yes('H1 ...their own panel is shut', !!r.treatView(ME) && r.treatView(ME).close === true);
+    yes('H1 ...and they are told who helped', /helps you back to your feet/.test(t.them));
+    yes('H1 the cut is still open: a hand up does not treat it', r.rec(ME).wounds.some(function (w) { return w.k === 'cut' && w.bleed; }));
+    const up = r.H.viewFor(HELPER, ME, '');
+    yes('H2 on somebody up, Help them up is not on the panel', !up.rows.some(function (x) { return x.id === 'up'; }));
+    yes('H3 nobody gets themselves up with a hand', r.H.treat(ME, ME, 'up').ok === false);
+  }
+
+  // A hand up is within reach only.
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9, pos: [5000, 0, 0] });
+    r.hitToNothing(ME, 0);
+    const far = r.H.treat(HELPER, ME, 'up');
+    yes('H4 a hand up from across the room is refused', far.ok === false && /closer/.test(far.line) && !!r.rec(ME).down);
+  }
+
+  // --------------------------------------------------------- give up --
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    r.H.wound(ME, BREAK_ROW, 'leg', r.clock.now);
+    r.H.wound(ME, 'cut', '', r.clock.now);
+    r.hitToNothing(ME, HELPER);
+    yes('G1 somebody else cannot give up for them', r.H.treat(HELPER, ME, 'giveup').ok === false && !r.actors[ME].dead);
+    const line = r.H.panel(ME, ['me', 'giveup']);
+    yes('G2 Give up lets the death through now', r.actors[ME].dead && r.deaths.join() === String(ME) &&
+      /give up/.test(line));
+    const rec = r.rec(ME);
+    yes('G2 ...to the temple\'s wake: the cut cleaned, the break kept', rec.wounds.length === 1 && rec.wounds[0].k === 'break');
+    yes('G2 ...and the down is over', !rec.down && rec.wake === false && r.downProp(ME).down === false);
+    yes('G2 ...and their panel is shut', !!r.treatView(ME) && r.treatView(ME).close === true);
+    r.actors[ME].dead = false; r.actors[ME].health = 1;
+    yes('G3 not down, there is nothing to give up', r.H.treat(ME, ME, 'giveup').ok === false &&
+      !r.H.viewFor(ME, ME, '').rows.some(function (x) { return x.id === 'giveup'; }));
+  }
+
+  // ------------------------------------------------- a blow while down --
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.actor(HELPER, { pid: 9 });
+    r.hitToNothing(ME, HELPER);
+    r.actors[ME].health = 0.2;
+    r.H.blow(ME, HELPER, BOW, 0, false, false, false, false);
+    r.actors[ME].health = 0.1;
+    r.H.landed();
+    yes('B1 an arrow on somebody down opens no wound', r.rec(ME).wounds.length === 0);
+    r.H.standUp(ME, 'a test');
+    r.actors[ME].health = 0.4;
+    r.H.blow(ME, HELPER, BOW, 0, false, false, false, false);
+    r.actors[ME].health = 0.3;
+    r.H.landed();
+    yes('B2 the same arrow on somebody up is a cut, as before', r.rec(ME).wounds.some(function (w) { return w.k === 'cut'; }));
+  }
+
+  // ------------------------------------------------------- staff /heal --
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7, health: 0.3 });
+    r.H.wound(ME, BREAK_ROW, 'arm', r.clock.now);
+    r.H.wound(ME, 'cut', '', r.clock.now);
+    r.H.staff(ME, ['scar', 'agreed', 'a', 'line'], 'Staff');
+    r.hitToNothing(ME, 0);
+    const before = r.rec(ME);
+    before.ills.push({ k: 'fever', at: r.clock.now, cold: false, told: '' });
+    r.H.write(ME, before);
+    const healed = r.H.staffHeal ? r.H.staffHeal(ME) : { ok: false, did: [] };
+    const rec = r.rec(ME);
+    yes('S1 staffHeal stands somebody down up', healed.ok === true && !rec.down && r.downProp(ME).down === false);
+    yes('S1 ...and clears every wound and the sickness', rec.wounds.length === 0 && rec.ills.length === 0);
+    yes('S1 ...and says what it cleared', healed.ok && /down/.test(healed.did.join()) &&
+      /wounds/.test(healed.did.join()) && /sickness/.test(healed.did.join()));
+    yes('S1 ...and shuts their down panel', !!r.treatView(ME) && r.treatView(ME).close === true);
+    r.minutes(5);
+    r.H.tick();
+    yes('S2 the clock that ran out after does nothing', !r.actors[ME].dead && r.deaths.length === 0);
+    const again = r.H.staffHeal ? r.H.staffHeal(ME) : { ok: false, did: ['x'] };
+    yes('S3 nothing left to heal: nothing written, nothing said', again.ok === true && again.did.length === 0);
+  }
+
+  // Each new owner needs a defined down value, even if never injured.
+  {
+    const r = rig();
+    r.actor(ME, { pid: 7 });
+    r.actor(HELPER, { pid: 8 });
+    r.hitToNothing(ME, 0);
+    const initial = r.downProp(ME);
+    if (r.H.cameIn) { r.H.cameIn(HELPER); }
+    yes('A1 an uninjured arrival sends an explicit false for its owner model',
+      r.downProp(HELPER).down === false && r.downProp(HELPER).actorId === HELPER && !r.rec(HELPER).down);
+    r.minutes(0.1);
+    if (r.H.cameIn) { r.H.cameIn(ME); }
+    yes('A2 reconnecting while down republishes true, preserving the original countdown',
+      r.downProp(ME)?.down === true && r.downProp(ME)?.at > initial?.at &&
+      r.rec(ME).down?.at === initial?.at);
+    r.H.staffHeal(ME);
+    if (r.H.cameIn) { r.H.cameIn(ME); }
+    yes('A3 a staff-healed owner reconnects up', r.downProp(ME)?.down === false && !r.rec(ME).down);
+  }
+
+  // ---------------------------------------------- their own machine --
+  const script = (r0 => (r0.made.thornswoodDown && r0.made.thornswoodDown.updateOwner) || '')(rig());
+  function client(storage) {
+    const log = [];
+    const anim = { bSprintOK: true };
+    const sp = {
+      storage: storage || {},
+      printConsole: function (s) { log.push('console ' + s); },
+      Game: {
+        getPlayer: function () { return pc; },
+        disablePlayerControls: function () { log.push('off ' + Array.prototype.slice.call(arguments, 0, 8).map(Number).join('')); },
+        enablePlayerControls: function () { log.push('on ' + Array.prototype.slice.call(arguments, 0, 8).map(Number).join('')); },
+        getGameSettingFloat: function (k) { return k === 'fJumpHeightMin' ? 76 : 0; },
+        setGameSettingFloat: function (k, x) { log.push(k + ' ' + x); }
+      },
+      Debug: { sendAnimationEvent: function (who, e) { log.push('anim ' + e); if (e === 'SneakStop') { pc.sneaking = false; } if (e === 'SprintStop') { pc.sprinting = false; } } }
+    };
+    const pc = { cell: 1, interior: false, ws: 60,
+                 getParentCell: function () { return { getFormID: function () { return pc.cell; }, isInterior: function () { return pc.interior; } }; },
+                 getWorldSpace: function () { return { getFormID: function () { return pc.ws; } }; },
+                 isWeaponDrawn: function () { return false; }, sheatheWeapon: function () { },
+                 getAnimationVariableBool: function (k) { return !!anim[k]; },
+                 setAnimationVariableBool: function (k, x) { anim[k] = x; log.push(k + ' ' + x); } };
+    const st = {};
+    return { sp: sp, pc: pc, anim: anim, log: log,
+             frame: function (value) { new Function('ctx', script)({ sp: sp, state: st, value: value }); } };
+  }
+  if (script) {
+    // The flags in disablePlayerControls' order: movement, fighting, camera,
+    // looking, sneaking, menus, activate, journal.
+    const c = client();
+    c.frame({ down: true, at: 1 });
+    yes('M1 down: fighting, sneaking and pressing things off; walking (the crawl), camera, looking, menus and journal left',
+      c.log.indexOf('off 01001010') !== -1);
+    yes('M1 ...the bleedout pose, not a crouch, and the jump left alone', c.log.indexOf('anim BleedoutStart') !== -1 &&
+      !c.log.some(function (l) { return /crouch|fJumpHeightMin|Sneak/.test(l); }));
+    const held = c.sp.storage.thornswoodControlsHeld || {};
+    yes('M1 ...each named held for being down, and walking not', held.fighting === 'down' &&
+      held.sneaking === 'down' && held.activate === 'down' && !held.movement);
+    yes('M1 ...and the front plugin is told, so it refuses what would stand them up', c.sp.storage.thornswoodDown === true);
+    const n = c.log.length;
+    c.pc.cell = 2;
+    c.frame({ down: true, at: 1 });
+    yes('M2 crawling across outdoor cells does not throw the pose again (the "go down again")', c.log.length === n);
+    c.pc.ws = 61; c.pc.cell = 9;
+    c.frame({ down: true, at: 1 });
+    yes('M2 ...a load into another worldspace plays it again', c.log.length === n + 1 && c.log[n] === 'anim BleedoutStart');
+    c.frame({ down: false, at: 2 });
+    yes('M3 up: all three back, nothing named held, the pose ended', c.log.indexOf('on 01001010') !== -1 &&
+      Object.keys(c.sp.storage.thornswoodControlsHeld).length === 0 && c.log[c.log.length - 1] === 'anim BleedoutStop');
+    yes('M3 ...and the front plugin is told they are up', c.sp.storage.thornswoodDown === false);
+    const cuffed = client({ thornswoodControlsHeld: { fighting: 'cuffed' } });
+    cuffed.frame({ down: true, at: 3 });
+    cuffed.frame({ down: false, at: 4 });
+    yes('M4 up while cuffed: the rest back, fighting still held for the cuffs',
+      cuffed.log.indexOf('on 00001010') !== -1 && cuffed.sp.storage.thornswoodControlsHeld.fighting === 'cuffed');
+    const switched = client({ thornswoodControlsHeld: { fighting: 'cuffed' } });
+    switched.frame({ down: true, at: 5, actorId: ME });
+    switched.frame({ down: true, at: 5, actorId: HELPER });
+    yes('M5 a second downed owner gets its pose even when sharing a timestamp',
+      switched.log.filter(function (line) { return line === 'anim BleedoutStart'; }).length === 2);
+    switched.frame({ down: false, at: 5, actorId: ME });
+    yes('M5 different owners can share a timestamp; the new healthy owner clears Down alone',
+      switched.sp.storage.thornswoodDown === false && switched.log.includes('on 00001010') &&
+      switched.sp.storage.thornswoodControlsHeld.fighting === 'cuffed');
+
+  } else {
+    yes('M0 the down property has an owner script', false);
+  }
+}
+
+// ------------------------------------- the front plugin holds them down --
+// The real block between its markers, over a fake skyrimPlatform: what the
+// down script says in sp.storage, a frame, and the hook on their own
+// character. FRONT=<path> runs it on another copy of the plugin.
+{
+  const FR = fs.readFileSync(process.env.FRONT || path.join(REPO_DIR, 'game', 'plugins', 'thornswood-front.js'), 'utf8').split(CR).join('');
+  const a = FR.indexOf('  // >>> held down: begin >>>');
+  const b = FR.indexOf('  // <<< held down: end <<<');
+  yes('F0 the front plugin has the held down block', a >= 0 && b > a);
+  if (a >= 0 && b > a) {
+    const hooks = [], updates = [], said = [];
+    const sp = {
+      // Skyrim Platform returns a callable sentinel for unset storage keys.
+      storage: new Proxy({}, {
+        get: function (target, key) {
+          if (key in target) { return target[key]; }
+          return function () { throw new Error('Unset storage key ' + key); };
+        }
+      }),
+      hooks: { sendAnimationEvent: { add: function (h, from, to, pattern) { hooks.push({ h: h, from: from, to: to, pattern: pattern }); } } },
+      on: function (ev, fn) { if (ev === 'update') { updates.push(fn); } }
+    };
+    new Function('sp', 'guard', 'say', 'log', FR.slice(a, b))(
+      sp, function (n, fn) { return fn; }, function (t) { said.push(String(t)); },
+      function () { said.push(Array.prototype.slice.call(arguments).join(' ')); });
+    const frame = function () { updates.forEach(function (f) { f(); }); };
+    const send = function (name) { const ctx = { animEventName: name, selfId: 0x14 }; hooks[0].h.enter(ctx); return ctx.animEventName; };
+    const UP = ['staggerStart', 'recoilStart', 'recoilLargeStart', 'JumpStandingStart', 'JumpDirectionalStart',
+                'SprintStart', 'SneakStart', 'SneakStop', 'IdleForceDefaultState', 'IdleStop'];
+    yes('F1 one hook, on their own character and nobody else\'s', hooks.length === 1 && hooks[0].from === 0x14 && hooks[0].to === 0x14);
+    frame();
+    yes('F2 a never-downed character can jump, sprint, and reset when storage returns its unset-key sentinel',
+      typeof sp.storage.thornswoodDown === 'function' && UP.every(function (n) { return send(n) === n; }));
+    yes('F2 ...and the front never reports that character as down', !said.some(function (l) { return l.startsWith('held down: down'); }));
+    sp.storage.thornswoodDown = true;
+    frame();
+    yes('F3 down: a stagger, a recoil, a jump, a sprint, a change of stance and a reset are all refused',
+      UP.every(function (n) { return send(n) === ''; }));
+    yes('F3 ...the pose itself and walking in it pass', send('BleedoutStart') === 'BleedoutStart' &&
+      send('BleedoutStop') === 'BleedoutStop' && send('FootLeft') === 'FootLeft');
+    send('staggerStart');
+    yes('F4 each refused name is said once', said.filter(function (l) { return l === 'held down: refused staggerStart'; }).length === 1 &&
+      said.some(function (l) { return l === 'held down: let FootLeft through'; }));
+    sp.storage.thornswoodDown = false;
+    frame();
+    yes('F5 up again: everything plays', UP.every(function (n) { return send(n) === n; }));
+  }
+}
+
+console.log('\n' + pass + ' passed, ' + fail + ' failed');
+process.exitCode = fail ? 1 : 0;

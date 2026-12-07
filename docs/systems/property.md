@@ -11,6 +11,9 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [City entrances](#city-entrances)
+- [Giving a claim up](#giving-a-claim-up)
+- [Storage](#storage)
 - [The deed](#the-deed)
 - [Locks and keys](#locks-and-keys)
 - [The master key](#the-master-key)
@@ -19,6 +22,7 @@ court's, and the server does not pick a side.
 - [What a home is for](#what-a-home-is-for)
 - [Upkeep](#upkeep)
 - [Furniture](#furniture)
+  - [A bedroll on the road](#a-bedroll-on-the-road)
 - [A shop](#a-shop)
 - [What is not a house](#what-is-not-a-house)
 - [Word to the holder](#word-to-the-holder)
@@ -78,6 +82,63 @@ its own, and the limit counts properties only. The holder works every
 plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
+
+## City entrances
+
+Only the steward of the city's hold can claim an unheld gate or door that
+takes you directly into the city. A steward can claim more than one entrance.
+City entrances do not count against anyone's ordinary property claim.
+
+To transfer an entrance, give its current deed to the new owner. They take
+ownership when they open a door of that entrance, just as with an ordinary
+deed. The new owner does not need to hold office.
+
+## Giving a claim up
+
+Patrick, 28 Nov (#7471): people give up their storage, their property
+and their farm, and staff end anybody's. On the property page of K, the
+card of each thing you hold has Give it up. It asks twice: the first
+press says what the second does, and the second gives it up. Nothing is
+typed, and you need not stand there.
+
+- A building given up ends the way an eviction ends it. Nobody holds it,
+  its doors unlock, and its deed, master key and mold stop working for
+  it. What is inside stays inside, keys already cut still open it, and
+  rent you owed on it stays yours (#3950).
+- A farm given up is ground anybody can claim. What is growing on it stays
+  in the ground.
+- Storage given up opens for anybody, with what is in it left in it.
+
+Staff end any of them from anywhere with `/unclaim` (see
+[Staff commands](../guide/staff-commands.md#claims)): `/unclaim <person>`
+says what they hold, and `property`, `farm`, `storage` or `all` after the
+name ends that part, the same way as giving it up. They are told when they
+are in the world, and each claim ended is a line in the staff log. Evict on
+the Office page still ends a building's claim at its door.
+
+## Storage
+
+Storage is a container the world already has: a chest, a barrel, a sack, a
+wardrobe (#7471). Look at one and, when it may be claimed, the line under
+the crosshair says Claim this as your storage on the lock key, X unless you
+changed it. Press it and it is yours. Nothing in it moves, and nothing is
+typed.
+
+From then on only you open it: anybody else who presses it is told it is
+claimed storage, and not whose. A bench in the building it stands in does
+not draw from it for anybody but you. Opening it keeps it, and it lapses
+like a house: 14 real days after you last opened it, it is anybody's again,
+with what is in it left in it. It is on the property page of K with the
+days it has left, and Give it up.
+
+A character claims one storage of their own, the way they claim one
+property. These are never storage:
+
+- a chest in a building somebody holds, which is the holder's already;
+- a chest in a dungeon, a cave or a sewer, which fills again for whoever
+  comes next ([Dungeon loot](dungeon-loot.md));
+- a trade ship's or a cart stop's crate, which opens its panel;
+- a chest set down as furniture, which is the building's.
 
 ## The deed
 
@@ -301,11 +362,12 @@ nothing runs down while you are away, and after a night you come back
 with rest full and 25 back on hunger and on thirst. A bed in an inn
 or a temple nobody holds is 40 an hour, 45 with a fire in reach, and
 logging out in it is the same, with 15 back instead of 25 (Patrick,
-12 Oct, #2246). A bed or bedroll in any other building nobody holds,
-or out on the road, is nobody's to lend: 25 an hour, or 45 with a fire
-in reach. Logged out there, hunger, thirst and rest fall at half their
-pace and the time away takes none below 25, and a night leaves rest at
-least 50. The whole table is on [Exhaustion](exhaustion.md), Logging
+12 Oct, #2246). A bed in any other building nobody holds is nobody's
+to lend: 25 an hour, or 45 with a fire in reach. Logged out there,
+hunger, thirst and rest fall at half their pace and the time away takes
+none below 25, and a night leaves rest at least 50. A bedroll rests
+less than a bed in each of these places, 70 for your own down to 22 on
+the road (Patrick, 6 Dec, #8129). The whole table is on [Exhaustion](exhaustion.md), Logging
 out. A bed in a
 building somebody else holds, who has not let you, is no rest at all.
 Lying down in the bed is how you rest in it, and there is nothing to
@@ -331,7 +393,9 @@ The fire in the hearth is a fire. It warms the way any fire does on
 hotter.
 
 Chests and barrels in the building are storage. A claim does not add
-slots. The server already owns containers. When a claim ends, the
+slots. A chest somebody claimed as their own storage before the building
+was claimed stays theirs (see [Storage](#storage)), and the holder's
+bench does not draw from it. The server already owns containers. When a claim ends, the
 containers stay as they are for the next holder.
 
 A crafting bench in a building you hold draws from its chests (#3159,
@@ -407,6 +471,27 @@ hands and how far one press turns it are staff numbers in
 `game/data/furniture.json`, with the catalog. Tables, shelves and other
 statics are in the catalog and switched off until a dev check shows
 the server keeps one that was set down.
+
+### A bedroll on the road
+
+Patrick, 6 Dec 2026 (#8129, answer A): a bedroll may be laid anywhere
+out of doors outside a town, with no campfire needed. Out of doors,
+with a bedroll in your pack, the inventory shows Lay a bedroll down on
+the lock key. The panel lists only the bedroll there, and Place lays it
+in front of you. Indoors and in a town it stays in your pack and the
+server says why. A town is the game's own: ground whose location, or
+the location it is inside, is a city or a town in the game's records
+(Whiterun, Solitude, Markarth, Riften and Windhelm throughout, Riverwood,
+Falkreath, Dawnstar, Raven Rock and the other towns where they stand).
+A farm, a mill, a mine or a camp is not a town.
+
+A bedroll laid on the road stays yours until you pick it up: only you
+move it or pick it up, the same keys as furniture indoors. Anybody may
+lie on it. It rests as a bedroll where nobody holds a roof over it, 22
+an hour and 38 with a fire in reach (see
+[Exhaustion](exhaustion.md)). Staff may pick up anybody's, and
+that is a staff press in the staff log. The next server restart takes
+every bedroll laid on the road out of the world, and the item with it.
 
 ## A shop
 
@@ -606,3 +691,13 @@ there keeps the default and is logged. The words wait in the register,
 `private/property.json`, under `word`, so a restart keeps them and a
 wipe moves them aside. A word that has gone out is kept only while the
 limits count it. `game\tests\test-2680-holder-word.js` drives all of it.
+
+### Storage and giving a claim up
+
+Storage and giving a claim up (#7471) are the property block's storage
+section: `storage` in the register, keyed by the container's form by
+plugin, with `storageLine`, `storageClaim`, `storageOpened` (asked by
+`onActivate` before anything else answers a container), `giveUpCmd` and
+`unclaimFor`, which the staff block's `/unclaim` calls. A farm given up is
+`giveUp` in the farming block. `tests/test-7471-storage-claims.js` drives
+it.

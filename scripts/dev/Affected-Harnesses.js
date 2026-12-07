@@ -71,10 +71,9 @@ const FORCE = [
   // And one beside a product's harnesses, in its own tests folder (plan
   // line 42), should a product's harnesses ever share one of their own.
   [/^[^/]+\/tests\/(?!test-)[^/]+\.(ps1|psm1|js|cjs|mjs|py|c)$/, 'a test helper in a product\'s tests folder'],
-  // Run-Gate.ps1's Get-MachineBuilds counts the runners build-runners.json
-  // lists on the box and, on One, the offBox runners every records\*-runners.json
-  // names for that machine, and the gate's share of the cores comes from that
-  // count. So every runner record forces, not only build-runners.json (#4293).
+  // Run-Gate.ps1's Get-MachineBuilds counts, on One, the offBox runners every
+  // records\*-runners.json names for that machine, and the gate's share of
+  // the cores comes from that count. So every runner record forces (#4293).
   [/^records\/[^/]*-runners\.json$/, 'a runner record, which the gate step counts for its share of the cores'],
   [/^\.gitattributes$/, 'line endings of every file a Windows checkout writes'],
   [/^\.gitmodules$/, 'the submodules a checkout has'],
@@ -96,6 +95,28 @@ const RUNS_IN = [
 ];
 
 function lower(p) { return p.toLowerCase(); }
+// A harness reads its own file before anything else it does: node or pwsh
+// opens it to run it. A trace that holds no read of it lost the harness's
+// process, so its reads are not what it read, and the map cannot clear it.
+// Main's map traced on 30 Nov 2026 held six harnesses with no reads at all,
+// test-1713-bench-table.js and test-quest-harvest-sources.js among them:
+// each reads every gamemode table, and with nothing to show it read one
+// they were no content checks, so a pull request that added a table ran
+// them over the older build without it, and they stopped on the missing
+// file (#4722, PR #7804). Read where a map is built, and where one built
+// before this is read, so the map already kept says it too.
+function ownPath(name) { return lower(name.indexOf('/') >= 0 ? name : 'tests/' + name); }
+function lostTrace(name, reads) {
+  const own = ownPath(name);
+  return reads.some(r => lower(r) === own) ? '' : 'the trace holds no read of its own file, so the tracer lost its run';
+}
+// The map's entry for a harness, with always set for a lost trace.
+function entryOf(map, name) {
+  const h = map && map.harnesses ? map.harnesses[name] : null;
+  if (!h || h.always) { return h; }
+  const lost = lostTrace(name, h.reads || []);
+  return lost ? { always: lost, seconds: h.seconds } : h;
+}
 
 // ---- the gate's shape in the build workflows (#3874) ------------------------
 
@@ -108,16 +129,20 @@ function lower(p) { return p.toLowerCase(); }
 // On 26 and 27 Oct 2026 three of five changes to build.yml (2dd37857,
 // 49f4dae9, ebdb9d0c) were all outside it, and each one sent every pull
 // request to the whole gate (611 harnesses) until a main build traced again.
-// A workflow that cannot be read this way (no gate step found) has no shape,
-// and a change to it runs the whole gate as before.
+// A workflow that cannot be read this way (no gate step found, or a gate job
+// without its gate step) has no shape, and a change to it runs the whole
+// gate as before.
 // The box's fallback job, launcher-vps, went with #4983. The gate step left
 // the launcher job for a job of its own, "gate", run in shares, on 31 Oct 2026.
-const GATE_JOBS = ['gate'];
+// "gate-linux" runs the gate's Linux shares through its own gate step the
+// same way, so it is part of the shape too (#5674): until it was, a change to
+// how the Linux shares run ran only the harnesses that read build.yml.
+const GATE_JOBS = ['gate', 'gate-linux'];
 const WORKFLOWS = ['.github/workflows/build.yml', '.github/workflows/build-pr.yml'];
 function gatePart(text) {
   const lines = String(text).split('\r\n').join('\n').split('\n').map(l => l.replace(/\s+$/, '')).filter(l => l && !/^\s*#/.test(l));
   const out = [];
-  let inJobs = false, sawGate = false;
+  let inJobs = false, sawGate = false, lost = false;
   for (let i = 0; i < lines.length;) {
     const l = lines[i];
     if (/^\S/.test(l)) {
@@ -140,12 +165,14 @@ function gatePart(text) {
         let k = g + 1;
         while (k < body.length && !/^      - /.test(body[k])) { k++; }
         body = body.slice(0, k);
+      } else {
+        lost = true;
       }
       out.push(...body);
     }
     i = j;
   }
-  return sawGate ? out.join('\n') + '\n' : null;
+  return sawGate && !lost ? out.join('\n') + '\n' : null;
 }
 // texts: the two workflows' text, in WORKFLOWS order. null when either has
 // no gate part.
@@ -171,6 +198,32 @@ function readTraces(from, commit) {
   const traces = text.toString('utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l));
   traces.sort((a, b) => (a.harness < b.harness ? -1 : a.harness > b.harness ? 1 : 0));
   return { commit: commit, traces: traces };
+}
+
+// Several shares' traces in one file (#8060). gate-map.yml traces the gate
+// in shares, each on a runner of its own, since the whole of it no longer
+// fits one runner's budget, and the map is built from all of them at once.
+// The shares split one list, so a harness traced in two of them, or a share
+// that traced none, means they did not, and nothing is written.
+function joinTraces(out, files) {
+  const zlib = require('zlib');
+  const seen = new Map(), lines = [];
+  for (const f of files) {
+    let text = fs.readFileSync(f);
+    if (f.endsWith('.gz')) { text = zlib.gunzipSync(text); }
+    const mine = text.toString('utf8').split('\n').filter(l => l.trim());
+    if (!mine.length) { throw new Error(f + ' holds no trace'); }
+    for (const l of mine) {
+      const t = JSON.parse(l);
+      if (typeof t.harness !== 'string' || !t.harness) { throw new Error(f + ' holds a trace that names no harness'); }
+      if (seen.has(t.harness)) { throw new Error(t.harness + ' is traced in both ' + seen.get(t.harness) + ' and ' + f); }
+      seen.set(t.harness, f);
+      lines.push(l);
+    }
+  }
+  const body = Buffer.from(lines.join('\n') + '\n', 'utf8');
+  fs.writeFileSync(out, out.endsWith('.gz') ? zlib.gzipSync(body) : body);
+  return { files: files.length, harnesses: seen.size };
 }
 
 function build(from, root, commitArg) {
@@ -211,6 +264,7 @@ function build(from, root, commitArg) {
       reads.push(p);
     }
     if (t.exit !== 0 && !why) { why = 'did not pass when traced (exit ' + t.exit + ')'; }
+    if (!why) { why = lostTrace(t.harness, reads); }
     if (!onWindows) {
       if ((t.windowsPaths || []).length && !why) { why = 'looks for a Windows path (' + t.windowsPaths[0] + ')'; }
       if (t.blind && !why) { why = 'set up an io_uring, whose file work strace does not see'; }
@@ -309,7 +363,7 @@ function select(opts) {
     }
   }
   for (const n of gate) {
-    const h = map.harnesses[n];
+    const h = entryOf(map, n);
     if (!h) { out.run.push(n); out.why[n] = 'not in the read map (new to the gate)'; continue; }
     if (h.always) { out.run.push(n); out.why[n] = 'always: ' + h.always; continue; }
     let hit = null;
@@ -455,11 +509,13 @@ function pick(tracesFile, treeFile, commit, gate) {
   it cannot clear (always run, or not in the map) its own text decides,
   with the text of each file of this repository it requires: naming a
   file the build writes, or a folder the build writes into that git holds
-  nothing in. The merge release runs them all over the merge's own build
-  before anything carries it.
+  nothing in, or such a folder by its own name as a part of a path.join.
+  The merge release runs them all over the merge's own build before
+  anything carries it.
 
   The files it requires count because a harness reads the build through
-  them. test-merchant-role-stage.js reads the tables through
+  them, and so does test code it names by its path and runs or compiles
+  itself, not by require (#7819). test-merchant-role-stage.js reads the tables through
   tests/gamemode-tables.js, which loads scripts/dev/GamemodeTables.js, and
   only that one names game/gamemode-tables. It did not pass when main's map
   was traced, so the map could not clear it, and on its own text it ran over
@@ -485,8 +541,43 @@ function contentChecks(map, gate, files, writes) {
   return select({ map: map, gate: gate, changes: writtenFiles(writes, files).map(p => ({ status: 'M', path: p })), baseFiles: files, headFiles: files });
 }
 function harnessFile(name) { return name.indexOf('/') >= 0 ? path.join(REPO, name) : path.join(REPO, 'tests', name); }
-// A harness's file and every file of this repository it requires, by a
-// relative require, and each of theirs: the files that say what it reads.
+// The code files of this repository a file names: by a relative require, and
+// by its path when the file is test code, in a tests folder, the way a
+// harness runs another's fixture in a sandbox or compiles it itself (#7819).
+// test-merchant-roster-runtime.js runs test-merchant-trading.js's fixture in
+// a vm, and test-6869-board-submission-intent.js compiles
+// test-6869-board-submission-page.js; neither requires what it runs, so
+// until #7819 their text named nothing the build writes, and over the older
+// build in the queue both stopped on the FIRE_SPOTS table the gamemode they
+// boot reads as it loads. Product code named by its path is not followed:
+// game/gamemode.js names its tables' folder, and a harness that reads the
+// gamemode as text, or lifts a block out of it, reads no table (measured on
+// 30 Nov 2026: following it held 131 more of the 1073 .js harnesses). A
+// path is a path.join of __dirname and string parts, or one string, from the
+// file's folder. Only a .js file that is there counts.
+function namedCode(file, text) {
+  const dir = path.dirname(file), out = [];
+  const add = (to) => { if (/\.(c|m)?js$/i.test(to) && out.indexOf(to) < 0) { out.push(to); } };
+  const testCode = (to) => /(^|[\\/])tests[\\/][^\\/]+$/.test(path.relative(REPO, to));
+  const re = /require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
+  let r;
+  while ((r = re.exec(text))) {
+    const to = path.resolve(dir, r[1]);
+    const hit = [to, to + '.js', path.join(to, 'index.js')].find(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
+    if (hit) { add(hit); }
+  }
+  const named = [];
+  const joined = /join\(\s*__dirname((?:\s*,\s*'[^'\n]*'|\s*,\s*"[^"\n]*")+)\s*\)/g;
+  while ((r = joined.exec(text))) {
+    named.push(path.resolve(dir, ...[...r[1].matchAll(/'([^'\n]*)'|"([^"\n]*)"/g)].map(m => (m[1] !== undefined ? m[1] : m[2]))));
+  }
+  const one = /['"]((?:\.{1,2}\/)?[\w.\/-]+\.(?:c|m)?js)['"]/g;
+  while ((r = one.exec(text))) { named.push(path.resolve(dir, r[1])); }
+  for (const to of named) { if (testCode(to)) { add(to); } }
+  return out.filter(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
+}
+// A harness's file and every code file of this repository it names, by
+// namedCode, and each of theirs: the files that say what it reads.
 function requiredFiles(file) {
   const seen = [], todo = [path.resolve(file)];
   const root = path.resolve(REPO) + path.sep;
@@ -497,14 +588,10 @@ function requiredFiles(file) {
     try { text = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
     seen.push(f);
     if (!/\.(c|m)?js$/i.test(f)) { continue; }
-    const re = /require\(\s*['"](\.{1,2}\/[^'"]+)['"]\s*\)/g;
-    let r;
-    while ((r = re.exec(text))) {
-      const to = path.resolve(path.dirname(f), r[1]);
-      const hit = [to, to + '.js', path.join(to, 'index.js')].find(x => { try { return fs.statSync(x).isFile(); } catch (e) { return false; } });
-      // Code only: a data file a harness requires is what it reads, not what
-      // says where it reads, and plugin names stand in its rows.
-      if (hit && hit.startsWith(root) && /\.(c|m)?js$/i.test(hit) && seen.indexOf(hit) < 0) { todo.push(hit); }
+    // Code only: a data file a harness requires is what it reads, not what
+    // says where it reads, and plugin names stand in its rows.
+    for (const hit of namedCode(f, text)) {
+      if (hit.startsWith(root) && seen.indexOf(hit) < 0 && todo.indexOf(hit) < 0) { todo.push(hit); }
     }
   }
   return seen.length ? seen : [path.resolve(file)];
@@ -523,9 +610,15 @@ function staleChecks(map, gate, base, head, writes, inputs) {
   // pull request that adds a table failed it over the old build (#6893).
   const folders = [...new Set(writes.filter(w => path.extname(w)).map(w => w.split('/').slice(0, -1).join('/')))]
     .filter(d => d && !files.some(f => lower(f).startsWith(lower(d) + '/')));
+  // And such a folder by its own name as a part of a path.join, as a harness
+  // lays it beside the gamemode it boots: test-server-tick-cost.js copies
+  // path.join(path.dirname(SRC), 'gamemode-tables'), the tables the gamemode
+  // reads as it loads, and names no other path of the build (#7819).
+  const segments = folders.map(d => d.split('/').pop());
+  const inJoin = (text) => segments.find(s => new RegExp('join\\([^;]*?[\'"]' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\'"]').test(text));
   const marks = writes.map(w => (path.extname(w) ? path.basename(w) : w)).concat(folders);
   for (const n of checks.run) {
-    const h = map && map.harnesses ? map.harnesses[n] : null;
+    const h = entryOf(map, n);
     if (h && !h.always) {
       if (reach.run.indexOf(n) >= 0) { out.run.push(n); out.why[n] = checks.why[n] + ', and ' + reach.why[n]; }
       continue;
@@ -535,6 +628,7 @@ function staleChecks(map, gate, base, head, writes, inputs) {
       let text = '';
       try { text = fs.readFileSync(f, 'utf8'); } catch (e) { text = ''; }
       m = marks.find(k => text.indexOf(k) >= 0 || text.indexOf(k.split('/').join('\\')) >= 0);
+      if (!m) { const s = inJoin(text); if (s) { m = s + ' in a path'; } }
       if (m) { by = f === path.resolve(harnessFile(n)) ? '' : ' through ' + path.relative(REPO, f).split(path.sep).join('/'); break; }
     }
     if (m) { out.run.push(n); out.why[n] = (h ? 'the map cannot clear it (' + h.always + ')' : 'not in the read map') + ', and it names ' + m + by + ', which the build writes'; }
@@ -611,6 +705,11 @@ function cli() {
     fs.writeFileSync(b, JSON.stringify(map, null, 1) + '\n');
     const all = Object.values(map.harnesses);
     console.log(`wrote ${b}: ${all.length} harnesses, ${all.filter(h => !h.always).length} mapped, ${all.filter(h => h.always).length} always run`);
+  } else if (cmd === 'join' && a && b) {
+    const from = process.argv.slice(4);
+    let r;
+    try { r = joinTraces(a, from); } catch (err) { console.error('no joined traces: ' + err.message); return 1; }
+    console.log(`wrote ${a}: ${r.harnesses} harnesses traced, from ${r.files} shares`);
   } else if (cmd === 'platforms' && a && b && c) {
     const p = platforms(a, b, d);
     fs.writeFileSync(c, JSON.stringify(p, null, 1) + '\n');
@@ -658,8 +757,8 @@ function cli() {
     fs.writeFileSync(cmd === 'checks' ? process.argv[8] : process.argv[9], r.run.map(n => n + '\n').join(''));
     for (const n of r.run) { console.log('  ' + n + ': ' + r.why[n]); }
   } else {
-    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
+    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | join <out.jsonl.gz> <traces.jsonl.gz>... | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
     return 2;
   }
 }
-module.exports = { contentChecks: contentChecks, staleChecks: staleChecks, platforms: platforms, build: build, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };
+module.exports = { contentChecks: contentChecks, staleChecks: staleChecks, platforms: platforms, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };

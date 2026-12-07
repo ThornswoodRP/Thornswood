@@ -518,9 +518,11 @@ yes('the front joins the relay only with this character own voice token, and ask
     /if \(!tok \|\| tokenProfile\(tok\) !== lineId\) \{/.test(front) &&
     /function tokenProfile\(tok\) \{ return Number\(String\(tok \|\| ''\)\.split\('\.'\)\[1\]\) \|\| 0; \}/.test(front) &&
     /askToken\(lineId\)/.test(front));
-yes('the front says /line every ten seconds, sends the pass, and tells the client to stay',
+// The client waits for the pick however long the line takes (#7687), so
+// nothing tells it to stay.
+yes('the front says /line every ten seconds and sends the pass',
     /const LINE_EVERY_MS = 10000;/.test(front) && /thornswoodNet\.say\("\/line",\{quiet:true\}\)/.test(front) &&
-    /'\/joinpass ' \+ pass/.test(front) && /sendMessage\("thornswood","stay"\)/.test(front));
+    /'\/joinpass ' \+ pass/.test(front) && !/sendMessage\("thornswood","stay"\)/.test(front));
 yes('closing the game from the page gives the place up', /log\('menu: closing the game, asked from the character choice page'\);[\s\S]{0,80}try \{ lineLeave\(\); \} catch \(e\) \{ \}/.test(front));
 yes('the words on the page have no em dash and never the forbidden word',
     clean((page.match(/KEEP_OPEN = [\s\S]*?;\n/) || [''])[0]) && clean((page.match(/function lineSays[\s\S]*?\n  \}\n/) || [''])[0]));
@@ -617,6 +619,8 @@ async function join(standing, status, channel) {
     chars: require('../site/lib/characters'),
     body: async function () { return JSON.stringify({ ticket: 'D1', profileId: 4242, channel: channel || '' }); },
     readTicket: function (s) { return s ? { d: String(s), n: 'name' } : null; },
+    // A yes hands back a fresh ticket (#7957); test-play-join.js runs that answer.
+    makeTicket: function (d) { return String(d); },
     standing: async function () {
       return Object.assign({ id: 'D1', name: 'name', inGuild: true, banned: false, play: true,
                              dev: false, admin: false, staffRole: false, roles: ['Playtester'] }, standing || {});

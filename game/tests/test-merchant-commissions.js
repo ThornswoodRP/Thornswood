@@ -14,7 +14,7 @@ vm.createContext(fixtureContext);
 vm.runInContext(fs.readFileSync(ffile,'utf8').split('const roleMarket=')[0]+';this.fixture={memoryPurses,worldOf};',fixtureContext);
 const fixture=fixtureContext.fixture,catalog=require('../../game/data/merchant-traders.json'),tables=require('../../game/data/merchant-role-tables.json');
 const raw=copy(bundle.commissionRows()),source=require('../../game/data/merchant-quests.json').quests.concat(require('../../game/data/merchant-ranked-quests.json').quests);
-assert.equal(raw.length,241);
+assert.equal(raw.length,242);
 for(const defect of ['missing','empty','hash','substitution','definition','grandfather']) {
  const damaged=copy(raw);if(defect==='missing')damaged.pop();if(defect==='empty')damaged.length=0;
  if(defect==='hash')damaged[0].sourceHash='0'.repeat(64);
@@ -28,16 +28,13 @@ for(const defect of ['missing','empty','hash','substitution','definition','grand
 }
 for(const row of raw)assert.equal(row.sourceHash,crypto.createHash('sha256').update(JSON.stringify(source.find(q=>q.id===row.id))).digest('hex'));
 const ids=new Map();function id(desc){if(!ids.has(desc))ids.set(desc,1000+ids.size);return ids.get(desc);}
-const retiredArmour=new Set(raw.filter(row=>row.accepting===false&&
- ['q-solitude-enchanter-advanced-parcel','q-riften-smith-advanced-parcel'].includes(row.id))
- .flatMap(row=>row.goods.map(good=>good.item)).filter(desc=>['56a9e:Skyrim.esm','18388:Skyrim.esm'].includes(desc)));
 const allRows=prepareCommissions(raw,catalog,{
  resolveMerchant(reference,base){assert.equal(require('../../game/data/merchant-roster.json').merchants.find(q=>q.reference===reference).base,base);return id(reference);},
  resolveItem(desc,type){const record=tables.records[desc];
-  assert.ok(record||retiredArmour.has(desc),'missing role metadata must be one of the two retained retired armour items');
-  assert.equal(record?record.type:'ARMO',type);return id(desc);}
+  assert.ok(record,'every commission good has role metadata');
+  assert.equal(record.type,type);return id(desc);}
 });
-const rows=allRows.filter(row=>row.deliveryVersion!==2),ranked=allRows.filter(row=>row.deliveryVersion===2&&row.accepting!==false);
+const rows=allRows.filter(row=>row.deliveryVersion!==2),ranked=allRows.filter(row=>row.deliveryVersion===2);
 const roles=Object.fromEntries(Object.entries(tables.tables).map(([name,table])=>[name,
  Object.fromEntries(Object.entries(table).map(([direction,descs])=>[direction,descs.map(id)]))]));
 const itemNames=new Map(allRows.flatMap(row=>(row.goods||[row]).map(good=>[good.itemId,'Goods '+good.itemId])));
@@ -76,6 +73,22 @@ function world(startingPurse=250) {
  return {get api(){return api;},box,purses,deps,native,command,open,select,quote,take,token,
   reload:()=>{api.shutdown();api=bundle.createMerchantTrading(deps);},unit:n=>{unit=n;},rank:n=>{standing=n;},
   clock:n=>{time=n;},now:()=>time,settle:()=>{for(let i=0;i<3;i++)api.recover();}};
+}
+
+{
+ const row=ranked.find(row=>row.id==='q-whiterun-charburner-forge-supply'),w=world();
+ const check=()=>w.open(row).quests.find(offer=>offer.id===row.id);
+ w.rank({v:1,prof:'woodworker',ranks:{woodwright:'novice'}});
+ assert.equal(check().canTake,false,'the new order requires Charburner standing');
+ w.rank({v:1,prof:'woodworker',ranks:{charburner:'novice'}});
+ const offer=check();
+ assert.equal(offer.canTake,true,'the new order is open at Charburner Novice');
+ assert.match(w.command('quest','take',row.id,'@'+offer.quoteToken).text,/take the work/);
+ row.goods.forEach(good=>{w.box.inv[10][good.itemId]=good.count;});
+ w.command('quest','return',row.id,w.token(row));
+ w.settle();
+ assert.equal(w.box.inv[10][15],44);
+ assert.equal(check().state,'cooldown');
 }
 for(const row of rows) {
  const w=world();assert.equal(w.quote(row).canTake,true,row.id);
@@ -195,7 +208,7 @@ for(const row of [rows[0],ranked[0]]) {
  assert.ok(reads>=2);assert.equal(w.purses.read(row.merchantId).commissions,undefined,
   'native replacement during the final eligibility callback cannot reserve a promise');
 }
-console.log('PASS '+ranked.length+' accepting ranked compiled parcel jobs: actual gates, complete delivery, original multi-item quote, exact cadence and stale-panel refusal');
+console.log('PASS '+ranked.length+' ranked compiled parcel jobs: actual gates, complete delivery, original multi-item quote, exact cadence and stale-panel refusal');
 {
  const row=ranked[ranked.length-1],w=world(1),quote=w.quote(row);
  assert.ok(quote.gold>1);assert.equal(quote.canTake,true,'a poor trader still gives out work: the pay is new gold (#6180)');

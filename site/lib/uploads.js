@@ -18,8 +18,10 @@ const path   = require('path');
 const crypto = require('crypto');
 const { DATA, UP } = require('./base');
 const { jsonFile, putJson } = require('./store');
-const { reportFrom } = require('./limits');
-const { exifTags, mediaSignature, stripMedia, uploadBudgets } = require('./media');
+const { senderKeys } = require('./limits');
+const { exifTags, mediaSignature, stripMedia } = require('./media');
+const { uploadBudget, UPLOAD_BYTES } = require('./budgets');
+const takeUploadBudget = uploadBudget();
 
 // --------------------------------------------------------------- uploads --
 /* Somewhere to put a screenshot or a papyrus log without a share link and
@@ -68,6 +70,20 @@ const UPLOAD_CAP = 100 * 1024 * 1024;
    addresses, through the site and the launcher, could fill the queue for 90
    days. A sender with no Discord account (the hub's password) counts as one. */
 const GALLERY_WAITING_EACH = 20;
+/* What a gallery picture shows a screen reader (#4575): the short
+   description it is sent with, as alt on /api/gallery/submit. Before it
+   nothing asked for one, so every picture said only "Skyrim scene shared
+   by" and a name. The rule is the launcher's GalleryAlt.Clean, agreed with
+   it: each control character and line break becomes a space, the ends are
+   trimmed, and what is left is 1 to GALLERY_ALT_MOST characters. Anything
+   else is refused, and nothing is kept. */
+const GALLERY_ALT_MOST = 200;
+function galleryAlt(raw) {
+  const text = String(raw == null ? '' : raw).replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').trim();
+  if (!text) return { why: 'Say in a few words what the picture shows. It is what someone using a screen reader hears in its place.' };
+  if (text.length > GALLERY_ALT_MOST) return { why: 'Keep the description to ' + GALLERY_ALT_MOST + ' characters. It has ' + text.length + '.' };
+  return { alt: text };
+}
 /* The room the disk keeps free (#4404). The site, its stores and its logs
    share the disk with uploads/, so no upload is taken that could leave less
    than this, counting the file at its declared size or the door's cap. */
@@ -395,21 +411,11 @@ function receiveUpload(req, res, asked, cap, allow, saved, copy) {
       return sendJson(res, 415, { error: 'that kind of file is not allowed here', allowed: allow });
     }
   }
-  const now = Date.now(), key = reportFrom(req);
-  for (const [k, row] of uploadBudgets) if (!row.active && now - row.start >= 3600000) uploadBudgets.delete(k);
-  let budget = uploadBudgets.get(key);
-  if (!budget) {
-    if (uploadBudgets.size >= 4096) return sendJson(res, 503, {error:'Uploads are busy. Try again shortly.'});
-    budget = {start:now, count:0, bytes:0, active:0}; uploadBudgets.set(key, budget);
-  }
-  if (budget.active >= 2 || budget.count >= 40 || budget.bytes >= 500 * 1048576) {
-    req.resume();
-    return send(res, 429, JSON.stringify({error:'This connection has reached its upload limit. Try again later.'}),
-      null, {'Retry-After':String(Math.max(1, Math.ceil((budget.start + 3600000 - now) / 1000))), Connection:'close'});
-  }
   /* Room on the disk first (#4404): nothing checked it, so uploads could fill
      the disk the site and its stores write to. The file counts at the size
-     it declares, or at the door's cap when it declares none. */
+     it declares, or at the door's cap when it declares none. Read before the
+     sender's budget is taken (#4316), so a file refused for room costs the
+     sender nothing. */
   let room;
   try {
     const st = fs.statfsSync(UP);
@@ -427,8 +433,16 @@ function receiveUpload(req, res, asked, cap, allow, saved, copy) {
     return send(res, 507, JSON.stringify({ error: 'The site is short of disk space, so it is not taking files just now. Staff can see this in its log.' }),
       null, { Connection: 'close' });
   }
-  if (!copy) budget.count++;
-  budget.active++;
+  const now = Date.now();
+  // Counted by budgets.js at the narrowest width of the sender's address with
+  // room (#4316), so a full table no longer turns every new sender away.
+  const { row: budget, wait, full } = takeUploadBudget(senderKeys(req), now, copy);
+  if (full) return sendJson(res, 503, {error:'Uploads are busy. Try again shortly.'});
+  if (!budget) {
+    req.resume();
+    return send(res, 429, JSON.stringify({error:'This connection has reached its upload limit. Try again later.'}),
+      null, {'Retry-After':String(wait), Connection:'close'});
+  }
   const d = new Date();
   const two = (n) => String(n).padStart(2, '0');
   const stamp = d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + '-' +
@@ -461,9 +475,9 @@ function receiveUpload(req, res, asked, cap, allow, saved, copy) {
   req.on('data', (c) => {
     got += c.length;
     budget.bytes += c.length;
-    if (budget.bytes > 500 * 1048576) quotaExceeded = true;
+    if (budget.bytes > UPLOAD_BYTES) quotaExceeded = true;
     if (prefix.length < 12) prefix = Buffer.concat([prefix, c.subarray(0, 12 - prefix.length)]);
-    if ((got > cap || budget.bytes > 500 * 1048576) && !over) { over = true; req.unpipe(out); out.destroy(); }
+    if ((got > cap || budget.bytes > UPLOAD_BYTES) && !over) { over = true; req.unpipe(out); out.destroy(); }
   });
   const drop = () => { if (!req.complete && !over && !cut) { cut = true; req.unpipe(out); out.destroy(); } };
   req.on('error', drop);
@@ -523,7 +537,7 @@ function receiveUpload(req, res, asked, cap, allow, saved, copy) {
 
 // ==== end thornswood upload guard ====
 
-Object.assign(module.exports, { GALLERY, GALLERY_ALLOW, GALLERY_CAP,
+Object.assign(module.exports, { GALLERY, GALLERY_ALLOW, GALLERY_ALT_MOST, GALLERY_CAP, galleryAlt,
   GALLERY_HOLD_DAYS, GALLERY_WAITING_EACH, GPENDING, GREPORTS, KIND, SMALL_CAP, SMALL_KINDS,
   SMALL_WIDTHS, UP_PART, UP_SMALL, UPLOAD_CAP, UPLOAD_FREE_FLOOR, UPMETA });
 
