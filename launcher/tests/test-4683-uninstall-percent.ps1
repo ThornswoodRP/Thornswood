@@ -73,22 +73,24 @@ $scriptSrc = Lift $src 'public static string Script(string[] targets, int waitFo
 Yes 'Uninstall.cs has Script' ($null -ne $scriptSrc)
 if ($null -eq $scriptSrc) { Done }
 # Read from the code, so it holds with no compiler too: every value Script
-# puts between quotes in a line goes through CmdPath, bar the process id.
+# puts between quotes in a line goes through CmdFile.Literal, bar the process
+# id. The helper lives in CmdFile.cs since #6324, where every .cmd file the
+# launcher writes takes it from.
 $quotedExprs = @([regex]::Matches($scriptSrc, '\\"" \+ (.+?) \+ "\\"') | ForEach-Object { $_.Groups[1].Value.Trim() } | Where-Object { $_ -ne 'waitFor' })
-$raw = @($quotedExprs | Where-Object { -not $_.StartsWith('CmdPath(') })
+$raw = @($quotedExprs | Where-Object { -not $_.StartsWith('CmdFile.Literal(') })
 Yes ("Script writes values between quotes ($($quotedExprs.Count))") ($quotedExprs.Count -ge 6)
-Yes ('each goes through CmdPath' + $(if ($raw.Count) { ' (not: ' + ($raw -join ', ') + ')' } else { '' })) ($quotedExprs.Count -gt 0 -and $raw.Count -eq 0)
+Yes ('each goes through CmdFile.Literal' + $(if ($raw.Count) { ' (not: ' + ($raw -join ', ') + ')' } else { '' })) ($quotedExprs.Count -gt 0 -and $raw.Count -eq 0)
 
-# The helper Script writes every path through, when Uninstall.cs has it.
-$helpers = New-Object System.Text.StringBuilder
-$h = Lift $src 'static string CmdPath(string path)'
-if ($h) { [void]$helpers.AppendLine($h) }
+# The file Script takes its head and its path helper from, built beside it.
+$cmdFile = Join-Path (Join-Path (Join-Path $Root 'launcher') 'app') 'CmdFile.cs'
+Yes 'launcher\app\CmdFile.cs is there' (Test-Path -LiteralPath $cmdFile)
+if (-not (Test-Path -LiteralPath $cmdFile)) { Done }
 
 $stub = "using System;`nusing System.IO;`nusing System.Text;`nnamespace Thornswood`n{`n" +
         "    static class Paths { public static string Root; }`n" +
-        "    static class Uninstall`n    {`n" + $helpers.ToString() + "`n" + $scriptSrc + "`n    }`n}`n"
+        "    static class Uninstall`n    {`n" + $scriptSrc + "`n    }`n}`n"
 $asm = $null
-try { $asm = Add-LauncherType -Source $stub }
+try { $asm = Add-LauncherType -Source $stub -File $cmdFile }
 catch { Write-Host ('      ' + $_.Exception.Message) }
 Yes 'Script compiles with the compiler the build runs' ($null -ne $asm)
 if ($null -eq $asm) { Done }
@@ -106,7 +108,11 @@ function Build([string]$root, [string[]]$targets, [int]$pid_, $note, $update, $r
 }
 
 # ---- 1. the text --------------------------------------------------------------
-$sep = [IO.Path]::DirectorySeparatorChar
+# A backslash, as the launcher's paths have on Windows: Script fences its
+# targets to Root plus a backslash, so off Windows a target joined with /
+# fell outside the fence, was left out of the script, and the Game folder
+# failed to read back as itself here.
+$sep = '\'
 $scratch = Join-Path ([IO.Path]::GetTempPath()) ('ts-4683-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $scratch | Out-Null
 try {
