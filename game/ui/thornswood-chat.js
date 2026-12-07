@@ -797,13 +797,13 @@
       return send(text, false, true, how && how.since);
     },
 
-    /* P's Voice as words switches, from the P view (#7845). */
-    setCaptions: setCaptions,
-
     state: function () {
       return { host: HOST, port: PORT, joined: joined,
                ready: ws ? ws.readyState : -1, queued: queue.length };
     },
+
+    /* P's Voice as words switches, from the P view (#7845). */
+    setCaptions: setCaptions,
 
     /** Whoever else wants the socket, as the line at the character choice
         does. Voice gets on with board, below. */
