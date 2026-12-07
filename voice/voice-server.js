@@ -686,7 +686,8 @@ chatPrune();
  * in the box and above the head, regardless of the plain chat setting:
  * 1000 units for whispers, 12000 for shouts, and 4000 for the others.
  * Plain lines above the head use 4000 units too. Other slashes, including
- * /roll, are still queued for the game server.
+ * /roll, are still queued for the game server; a /roll asks the chat limit
+ * on its way (#8203).
  */
 function chatRangeOf(v) {
   const s = String(v == null ? '' : v).trim().toLowerCase();
@@ -1080,10 +1081,12 @@ function relayCaption(me, raw, now) {
  * with it.
  *
  * SAID LINES AND EMOTES, NOT COMMANDS. What reaches other people asks: a
- * typed line, a /me, /do, /w, /s or /ooc, and an emote from the wheel, all
- * from the one bucket (#4466: an emote asked nothing and was a free-text
- * line over the head as often as a socket liked). A command is asked after
- * the slash branch, never before.
+ * typed line, a /me, /do, /w, /s or /ooc, an emote from the wheel, and a
+ * /roll or /r, all from the one bucket (#4466: an emote asked nothing and was
+ * a free-text line over the head as often as a socket liked; #8203: a roll
+ * asked nothing, though the gamemode tells it to everybody near). Any other
+ * command is never asked, and a roll is asked inside the slash branch, by
+ * its first word alone (headlines.roomCommand), never ahead of the branch.
  * The plugins report gameplay down this same socket as slash lines: /chopped
  * on every fall of the axe, /place as somebody walks about, /burn, the
  * journal, the party and the trade window. A limit ahead of that branch
@@ -3579,6 +3582,12 @@ server.on('upgrade', (req, socket, head) => {
           }
           return;
         }
+        // A /roll or /r reaches everybody near once the gamemode rolls it, so
+        // it draws from the chat limit as an /ooc does (#8203). Asked after the
+        // full queue, so a roll the queue refused spends nothing. Every other
+        // command is the game server's alone and is never asked; see the chat
+        // limit note above the websocket code.
+        if (headlines.roomCommand(text) && !chatAllow(me, myId, Date.now())) return;
         // What the chat log keeps of it: the pass masked, and a waiting
         // menu's repeated "/line" and the front plugin's own reports not at
         // all (commandLogText). Asked before lineMark below, which is what
