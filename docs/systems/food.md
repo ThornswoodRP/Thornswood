@@ -7,18 +7,34 @@ kind it is. The state says how good a meal it is.
 
 | State | Hunger | Also |
 | --- | --- | --- |
-| Raw meat or fish | 8 | Can start food sickness. What you eat with no fire |
-| Burnt | 8 | Stamina recovery -10% for 10 real minutes |
+| Raw meat or fish | 8 | Can start food sickness. What you eat with no fire. Restores no health or stamina |
+| Burnt | 8 | Stamina recovery -10% for 10 real minutes. Restores no health or stamina |
 | Spoiled | 0 | Starts food sickness. Food that ran out of days ([Spoilage](spoilage.md)) |
-| Ordinary food the table does not special-case | 15 | Nothing else |
-| Cooked | 25 | A small help for 20 real minutes, from what went in it (below) |
-| A feast | 40 | A stronger help for 10 real minutes. The four festival dishes are the feasts (below) |
+| Ordinary food the table does not special-case | 15 | Nothing else. Restores no health or stamina |
+| Cooked | 25 | Restores a tenth of health and of stamina, and a small help for 20 real minutes, from what went in it (below) |
+| A feast | 40 | Restores a fifth of health and of stamina, and a stronger help for 10 real minutes. The four festival dishes are the feasts (below) |
 
 A cooked meal's help is one of these, not all of them: stamina recovery
 +10%, or the temperature target 4 degrees warmer, or the chance of
 catching a disease cut in half while it lasts. A feast is the same
 list at double the help and half the time, so the disease chance is
-a quarter. It is not a heal. A potion still does the healing.
+a quarter.
+
+## Only cooked food restores health and stamina
+
+A properly cooked meal puts back a tenth of your health and a tenth of
+your stamina the moment it goes down, and a feast a fifth of each
+(Patrick, 5 December 2026, #8082). Properly cooked is a dish a Cook
+makes at the pot or the oven, a soup, stew or chowder included, that
+came out plain or fine. The same dish bought or found counts too: the
+server knows a dish by its record, and the record cannot say whose
+hands it went through. Raw food, ingredients (vegetables, fruit, honey), prepared
+food (bread, cheese, sweets), the drugs and the Burnt Meal still feed
+you but restore neither; the Burnt Meal still slows stamina. A meal
+refused inside the 8 seconds or eaten on a full stomach restores
+nothing, the same as its help, and a meal never stands somebody up who
+is down. Magicka is not touched. It is a meal's restore, not a heal: a
+potion still does the real healing, and potions work as they did.
 
 Which help a meal gives (Patrick, 18 October 2026, #2682):
 
@@ -35,9 +51,11 @@ Which help a meal gives (Patrick, 18 October 2026, #2682):
 ## Food's own magic
 
 Food does not carry its own magic. The regeneration boosts the game's
-food records came with are gone, so the help above and the alchemist's
-potions are what a meal or a bottle is for (Patrick, 18 October 2026).
-Hunger and thirst are not touched.
+food records came with are gone, so the restore and the help above and
+the alchemist's potions are what a meal or a bottle is for (Patrick,
+18 October 2026). Hunger and thirst are not touched. The cooked restore
+is the server's, by the meal's group, so a fine dish restores what its
+plain dish does.
 
 Frostwheat Bread, the Sack of Frostwheat Flour and Snowberry Juice keep
 their frost resistance. The Thornswood-Last.esp recipe removes their
@@ -125,4 +143,4 @@ salts or smokes raw meat and fish. See [Spoilage](spoilage.md).
 
 ## Where this is
 
-The table that marks food, drink, ale, potion and poison is in the server, and an unknown edible is 15 hunger. The 8 seconds and the full-stomach sickness are in it too. The groups are in the server too (#1382), by record in game/data/food-groups.json: raw meat or fish is 8 and can start food sickness, cooked is 25 (the Homecooked Meal is cooked), a soup, stew or chowder counts as cooked and is 25 hunger and 10 thirst, and ingredients (vegetables, fruit, honey, butter, flour), prepared food (bread, cheese, sweets, spiced beef) and the six drugs are 15. The six drugs also take the stimulant in [Exhaustion](exhaustion.md). The Bee and Barb's mixed drinks, the Battle-Brew meads and Red Eagle's Rye are ale, milk and snowberry juice are drink, and Goodberry is a potion. Tea is a group of its own: the three teas are drinks, 20 thirst, and take the tea stimulant in [Exhaustion](exhaustion.md). The feast group is the four festival dishes and their fine records, and which help each gives is the same file's `feasts` (#3152); a feast's help is twice as strong for half as long, its guard the injury block's feast row. Which herb is picked in which season is the same file's `inSeason`, read by the harvest. The festival dishes and brews are the content plugin's own. Burnt is a cooking quality level, not a group: the Burnt Meal and a fine record of each of the 63 dishes are the content plugin's, named in the same file's `quality`, and the server rolls which one a cook gives in mp.onCraft and has the engine give it (#2906). The odds are in the server, `NEEDS.cookQuality`. The cooked help and food's own magic are in the server too (#2682), in the same file: which groups lose their own magic and the three frost foods exempt from whole-record scaling (`strip`), which group warms on its own and which extra ingredient gives which help (`season`). The disease guard is the injury system's, from [Disease](disease.md). The seasoned dishes are not in the content plugin yet, so until they are, only the warmth and the taking away of food's own magic are live.
+The table that marks food, drink, ale, potion and poison is in the server, and an unknown edible is 15 hunger. The 8 seconds and the full-stomach sickness are in it too. The groups are in the server too (#1382), by record in game/data/food-groups.json: raw meat or fish is 8 and can start food sickness, cooked is 25 (the Homecooked Meal is cooked), a soup, stew or chowder counts as cooked and is 25 hunger and 10 thirst, and ingredients (vegetables, fruit, honey, butter, flour), prepared food (bread, cheese, sweets, spiced beef) and the six drugs are 15. The six drugs also take the stimulant in [Exhaustion](exhaustion.md). The Bee and Barb's mixed drinks, the Battle-Brew meads and Red Eagle's Rye are ale, milk and snowberry juice are drink, and Goodberry is a potion. Tea is a group of its own: the three teas are drinks, 20 thirst, and take the tea stimulant in [Exhaustion](exhaustion.md). The feast group is the four festival dishes and their fine records, and which help each gives is the same file's `feasts` (#3152); a feast's help is twice as strong for half as long, its guard the injury block's feast row. Which herb is picked in which season is the same file's `inSeason`, read by the harvest. The festival dishes and brews are the content plugin's own. Burnt is a cooking quality level, not a group: the Burnt Meal and a fine record of each of the 63 dishes are the content plugin's, named in the same file's `quality`, and the server rolls which one a cook gives in mp.onCraft and has the engine give it (#2906). The odds are in the server, `NEEDS.cookQuality`. The cooked restore is the server's `NEEDS.foodGroup` rows' `restore`, a share of each bar (#8082). The cooked help and food's own magic are in the server too (#2682), in the same file: which groups lose their own magic and the three frost foods exempt from whole-record scaling (`strip`), which group warms on its own and which extra ingredient gives which help (`season`). The disease guard is the injury system's, from [Disease](disease.md). The seasoned dishes are not in the content plugin yet, so until they are, only the warmth and the taking away of food's own magic are live.
