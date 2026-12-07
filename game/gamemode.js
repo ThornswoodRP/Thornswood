@@ -35448,6 +35448,25 @@ module.exports = {
           !Number.isInteger(saved.gold) || saved.gold<GOLD_SPAN[saved.tier][0] || saved.gold>GOLD_SPAN[saved.tier][1] ||
           !Array.isArray(saved.items)) throw new Error('Invalid dungeon reward reservation');
       }
+      // Each character's tier 1 runs (#8103), keyed by the character's actor id in hex.
+      if(ledger.runs!==undefined) {
+        if(!ledger.runs || typeof ledger.runs!=='object' || Array.isArray(ledger.runs)) throw new Error('Invalid tier 1 runs');
+        for(var who of Object.keys(ledger.runs)) {
+          var r=ledger.runs[who];
+          if(!/^[0-9a-f]{1,8}$/.test(who) || !r || !Number.isInteger(r.count) || r.count<0) throw new Error('Invalid tier 1 runs');
+          if(r.visit!==null && (!r.visit || typeof r.visit.room!=='string' || !Number.isSafeInteger(r.visit.at) ||
+            r.visit.at<=0 || typeof r.visit.counted!=='boolean')) throw new Error('Invalid tier 1 run');
+        }
+      }
+      // Who took each one-of-a-kind item (#8114); actor 0 went with a deleted character.
+      if(ledger.uniques!==undefined) {
+        if(!ledger.uniques || typeof ledger.uniques!=='object' || Array.isArray(ledger.uniques)) throw new Error('Invalid one-of-a-kind ledger');
+        for(var one of Object.keys(ledger.uniques)) {
+          var u=ledger.uniques[one];
+          if(!/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(one) || !u || !Number.isInteger(u.actor) || u.actor<0 ||
+            !Number.isSafeInteger(u.at) || u.at<=0 || typeof u.place!=='string') throw new Error('Invalid one-of-a-kind holder');
+        }
+      }
     }
   } catch(error) { active=false;console.log('[dungeon] rewards unavailable: '+error); }
   var LOOT_WORD = new RegExp('chest|urn|coffin|sarcophag|strongbox|coffer|safe|knapsack', 'i');
@@ -35702,29 +35721,43 @@ module.exports = {
     and that a Gatherer or a Hunter gathers (scripts\dev\Check-Makers.js
     holds every row to a maker), at the same tier and weight.
   */
+  /*
+    THEMED BY PLACE (#8104). Patrick, 6 Dec 2026: loot is themed by the
+    place, burial goods in a barrow, hunter gear in a den, never a random
+    steel sword beside fur boots in a draugr tomb. A row with no themes is in
+    every pile: the common supplies, the soul gems, and the food and
+    ingredients, which tier 1 keeps plenty of because only Gatherers pick
+    plants and only Hunters loot animals. A row with themes is only in those
+    piles. 'general' is the mixed pile every chest drew from before, for a
+    place Skyrim gives no type and no enemies tell; bodies draw from it too.
+    Each room's theme comes from the population catalogue
+    (Build-NpcPopulation.py, dungeon_themes), read from its location's type
+    in the masters, and a tier copy takes its original's.
+  */
+  var THEMES = ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn', 'den', 'sewer'];
   var GOODS = [
     { desc: 'a:Skyrim.esm', name: 'lockpick', plural: 'lockpicks', count: 2, weight: 16, tier: 1 },
     { desc: '34cdf:Skyrim.esm', name: 'salt pile', plural: 'salt piles', count: 2, weight: 12, tier: 1 },
     { desc: '34cdd:Skyrim.esm', name: 'bone meal', plural: 'bone meal', count: 2, weight: 12, tier: 1 },
-    { desc: '5ace4:Skyrim.esm', name: 'iron ingot', plural: 'iron ingots', count: 1, weight: 10, tier: 1 },
+    { desc: '5ace4:Skyrim.esm', name: 'iron ingot', plural: 'iron ingots', count: 1, weight: 10, tier: 1, themes: ['general', 'bandit', 'mine', 'dwemer'] },
     { desc: '800e4:Skyrim.esm', name: 'leather strip', plural: 'leather strips', count: 3, weight: 8, tier: 1 },
     { desc: '2e4e2:Skyrim.esm', name: 'petty soul gem', plural: 'petty soul gems', count: 1, weight: 8, tier: 1 },
     { desc: '4da23:Skyrim.esm', name: 'imp stool', plural: 'imp stools', count: 2, weight: 10, tier: 1 },
     { desc: '516c8:Skyrim.esm', name: 'deathbell', plural: 'deathbells', count: 2, weight: 6, tier: 1 },
     { desc: '2f44c:Skyrim.esm', name: 'nightshade', plural: 'nightshade', count: 2, weight: 6, tier: 2 },
-    { desc: '5ace5:Skyrim.esm', name: 'steel ingot', plural: 'steel ingots', count: 1, weight: 8, tier: 2 },
-    { desc: '63b45:Skyrim.esm', name: 'garnet', plural: 'garnets', count: 1, weight: 5, tier: 2 },
+    { desc: '5ace5:Skyrim.esm', name: 'steel ingot', plural: 'steel ingots', count: 1, weight: 8, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer'] },
+    { desc: '63b45:Skyrim.esm', name: 'garnet', plural: 'garnets', count: 1, weight: 5, tier: 2, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
     { desc: '2e4e4:Skyrim.esm', name: 'lesser soul gem', plural: 'lesser soul gems', count: 1, weight: 6, tier: 2 },
     { desc: '7e8b7:Skyrim.esm', name: 'swamp fungal pod', plural: 'swamp fungal pods', count: 2, weight: 6, tier: 2 },
-    { desc: '5ace3:Skyrim.esm', name: 'silver ingot', plural: 'silver ingots', count: 1, weight: 4, tier: 2 },
-    { desc: '5ad93:Skyrim.esm', name: 'corundum ingot', plural: 'corundum ingots', count: 1, weight: 5, tier: 3 },
-    { desc: '63b46:Skyrim.esm', name: 'amethyst', plural: 'amethysts', count: 1, weight: 4, tier: 3 },
+    { desc: '5ace3:Skyrim.esm', name: 'silver ingot', plural: 'silver ingots', count: 1, weight: 4, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer', 'barrow', 'vampire'] },
+    { desc: '5ad93:Skyrim.esm', name: 'corundum ingot', plural: 'corundum ingots', count: 1, weight: 5, tier: 3, themes: ['general', 'bandit', 'mine', 'dwemer'] },
+    { desc: '63b46:Skyrim.esm', name: 'amethyst', plural: 'amethysts', count: 1, weight: 4, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
     { desc: '2e4e6:Skyrim.esm', name: 'common soul gem', plural: 'common soul gems', count: 1, weight: 4, tier: 3 },
-    { desc: '5ad9e:Skyrim.esm', name: 'gold ingot', plural: 'gold ingots', count: 1, weight: 3, tier: 3 },
-    { desc: '5ad99:Skyrim.esm', name: 'orichalcum ingot', plural: 'orichalcum ingots', count: 1, weight: 4, tier: 4 },
-    { desc: '5ad9d:Skyrim.esm', name: 'ebony ingot', plural: 'ebony ingots', count: 1, weight: 3, tier: 4 },
+    { desc: '5ad9e:Skyrim.esm', name: 'gold ingot', plural: 'gold ingots', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'dwemer', 'barrow', 'vampire'] },
+    { desc: '5ad99:Skyrim.esm', name: 'orichalcum ingot', plural: 'orichalcum ingots', count: 1, weight: 4, tier: 4, themes: ['general', 'bandit', 'mine', 'dwemer'] },
+    { desc: '5ad9d:Skyrim.esm', name: 'ebony ingot', plural: 'ebony ingots', count: 1, weight: 3, tier: 4, themes: ['general', 'bandit', 'mine', 'dwemer'] },
     { desc: '2e4f4:Skyrim.esm', name: 'greater soul gem', plural: 'greater soul gems', count: 1, weight: 3, tier: 4 },
-    { desc: '68521:Skyrim.esm', name: 'flawless garnet', plural: 'flawless garnets', count: 1, weight: 2, tier: 4 },
+    { desc: '68521:Skyrim.esm', name: 'flawless garnet', plural: 'flawless garnets', count: 1, weight: 2, tier: 4, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
     { desc: '2e4fc:Skyrim.esm', name: 'grand soul gem', plural: 'grand soul gems', count: 1, weight: 2, tier: 4 },
     { desc: '77e1d:Skyrim.esm', name: 'red mountain flower', plural: 'red mountain flowers', count: 3, weight: 6, tier: 2 },
     { desc: '77e1d:Skyrim.esm', name: 'red mountain flower', plural: 'red mountain flowers', count: 2, weight: 8, tier: 1 },
@@ -35746,55 +35779,112 @@ module.exports = {
     { desc: '64b3e:Skyrim.esm', name: 'grilled leeks', plural: 'grilled leeks', count: 1, weight: 4, tier: 2 },
     { desc: '64b3a:Skyrim.esm', name: 'baked potatoes', plural: 'baked potatoes', count: 1, weight: 4, tier: 2 },
     { desc: '64b30:Skyrim.esm', name: 'boiled creme treat', plural: 'boiled creme treats', count: 1, weight: 4, tier: 2 },
-    { desc: '71cf3:Skyrim.esm', name: 'iron ore', plural: 'iron ore', count: 2, weight: 8, tier: 1 },
-    { desc: '5acdf:Skyrim.esm', name: 'silver ore', plural: 'silver ore', count: 1, weight: 4, tier: 2 },
-    { desc: '5acde:Skyrim.esm', name: 'gold ore', plural: 'gold ore', count: 1, weight: 3, tier: 3 },
-    { desc: '5acdb:Skyrim.esm', name: 'corundum ore', plural: 'corundum ore', count: 1, weight: 4, tier: 2 },
-    { desc: '5acdc:Skyrim.esm', name: 'ebony ore', plural: 'ebony ore', count: 1, weight: 2, tier: 4 },
-    { desc: '63b42:Skyrim.esm', name: 'ruby', plural: 'rubies', count: 1, weight: 3, tier: 3 },
-    { desc: '63b44:Skyrim.esm', name: 'sapphire', plural: 'sapphires', count: 1, weight: 3, tier: 3 },
-    { desc: '63b43:Skyrim.esm', name: 'emerald', plural: 'emeralds', count: 1, weight: 3, tier: 3 },
-    { desc: '63b47:Skyrim.esm', name: 'diamond', plural: 'diamonds', count: 1, weight: 2, tier: 4 },
-    { desc: '6851f:Skyrim.esm', name: 'flawless diamond', plural: 'flawless diamonds', count: 1, weight: 1, tier: 4 },
-    { desc: '3ad5e:Skyrim.esm', name: 'fire salts', plural: 'fire salts', count: 1, weight: 4, tier: 2 },
-    { desc: '3ad5f:Skyrim.esm', name: 'frost salts', plural: 'frost salts', count: 1, weight: 4, tier: 2 },
-    { desc: '3ad60:Skyrim.esm', name: 'void salts', plural: 'void salts', count: 1, weight: 3, tier: 3 },
+    { desc: '71cf3:Skyrim.esm', name: 'iron ore', plural: 'iron ore', count: 2, weight: 8, tier: 1, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acdf:Skyrim.esm', name: 'silver ore', plural: 'silver ore', count: 1, weight: 4, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acde:Skyrim.esm', name: 'gold ore', plural: 'gold ore', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acdb:Skyrim.esm', name: 'corundum ore', plural: 'corundum ore', count: 1, weight: 4, tier: 2, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '5acdc:Skyrim.esm', name: 'ebony ore', plural: 'ebony ore', count: 1, weight: 2, tier: 4, themes: ['general', 'bandit', 'mine', 'dwemer', 'falmer'] },
+    { desc: '63b42:Skyrim.esm', name: 'ruby', plural: 'rubies', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '63b44:Skyrim.esm', name: 'sapphire', plural: 'sapphires', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '63b43:Skyrim.esm', name: 'emerald', plural: 'emeralds', count: 1, weight: 3, tier: 3, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '63b47:Skyrim.esm', name: 'diamond', plural: 'diamonds', count: 1, weight: 2, tier: 4, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '6851f:Skyrim.esm', name: 'flawless diamond', plural: 'flawless diamonds', count: 1, weight: 1, tier: 4, themes: ['general', 'bandit', 'mine', 'barrow', 'falmer', 'dwemer', 'vampire', 'warlock', 'forsworn'] },
+    { desc: '3ad5e:Skyrim.esm', name: 'fire salts', plural: 'fire salts', count: 1, weight: 4, tier: 2, themes: ['general', 'warlock', 'vampire', 'dwemer', 'barrow', 'falmer'] },
+    { desc: '3ad5f:Skyrim.esm', name: 'frost salts', plural: 'frost salts', count: 1, weight: 4, tier: 2, themes: ['general', 'warlock', 'vampire', 'dwemer', 'barrow', 'falmer'] },
+    { desc: '3ad60:Skyrim.esm', name: 'void salts', plural: 'void salts', count: 1, weight: 3, tier: 3, themes: ['general', 'warlock', 'vampire', 'dwemer', 'barrow', 'falmer'] },
     { desc: '34d22:Skyrim.esm', name: 'garlic', plural: 'garlic', count: 2, weight: 6, tier: 1 },
     { desc: '45c28:Skyrim.esm', name: 'lavender', plural: 'lavender', count: 2, weight: 6, tier: 1 },
     { desc: '77e1c:Skyrim.esm', name: 'blue mountain flower', plural: 'blue mountain flowers', count: 2, weight: 5, tier: 1 },
     { desc: '4b0ba:Skyrim.esm', name: 'wheat', plural: 'wheat', count: 2, weight: 6, tier: 1 },
     { desc: '669a5:Skyrim.esm', name: 'leek', plural: 'leeks', count: 2, weight: 6, tier: 1 },
-    { desc: '12eb7:Skyrim.esm', name: 'iron sword', plural: 'iron swords', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13790:Skyrim.esm', name: 'iron war axe', plural: 'iron war axes', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '1397e:Skyrim.esm', name: 'iron dagger', plural: 'iron daggers', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '1359d:Skyrim.esm', name: 'iron greatsword', plural: 'iron greatswords', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13982:Skyrim.esm', name: 'iron mace', plural: 'iron maces', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e4d:Skyrim.esm', name: 'iron helmet', plural: 'iron helmets', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e49:Skyrim.esm', name: 'iron armor', plural: 'iron armor', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e4b:Skyrim.esm', name: 'iron boots', plural: 'iron boots', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12e46:Skyrim.esm', name: 'iron gauntlets', plural: 'iron gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '12eb6:Skyrim.esm', name: 'iron shield', plural: 'iron shields', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13985:Skyrim.esm', name: 'hunting bow', plural: 'hunting bows', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '3b562:Skyrim.esm', name: 'long bow', plural: 'long bows', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '1397d:Skyrim.esm', name: 'iron arrow', plural: 'iron arrows', count: 8, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13911:Skyrim.esm', name: 'hide armor', plural: 'hide armor', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13913:Skyrim.esm', name: 'hide helmet', plural: 'hide helmets', count: 1, weight: 2, tier: 1, kind: 'gear' },
-    { desc: '13989:Skyrim.esm', name: 'steel sword', plural: 'steel swords', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13983:Skyrim.esm', name: 'steel war axe', plural: 'steel war axes', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13986:Skyrim.esm', name: 'steel dagger', plural: 'steel daggers', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13954:Skyrim.esm', name: 'steel helmet', plural: 'steel helmets', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13952:Skyrim.esm', name: 'steel armor', plural: 'steel armor', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13955:Skyrim.esm', name: 'steel shield', plural: 'steel shields', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '1397f:Skyrim.esm', name: 'steel arrow', plural: 'steel arrows', count: 8, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '3619e:Skyrim.esm', name: 'leather armor', plural: 'leather armor', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13922:Skyrim.esm', name: 'leather helmet', plural: 'leather helmets', count: 1, weight: 2, tier: 2, kind: 'gear' },
-    { desc: '13991:Skyrim.esm', name: 'orcish sword', plural: 'orcish swords', count: 1, weight: 1, tier: 3, kind: 'gear' },
-    { desc: '13999:Skyrim.esm', name: 'dwarven sword', plural: 'dwarven swords', count: 1, weight: 1, tier: 3, kind: 'gear' },
-    { desc: '139a1:Skyrim.esm', name: 'elven sword', plural: 'elven swords', count: 1, weight: 1, tier: 3, kind: 'gear' },
-    { desc: '139b1:Skyrim.esm', name: 'ebony sword', plural: 'ebony swords', count: 1, weight: 1, tier: 4, kind: 'gear' },
-    { desc: '139a9:Skyrim.esm', name: 'glass sword', plural: 'glass swords', count: 1, weight: 1, tier: 4, kind: 'gear' },
-    { desc: '13961:Skyrim.esm', name: 'ebony armor', plural: 'ebony armor', count: 1, weight: 1, tier: 4, kind: 'gear' },
-    { desc: '13939:Skyrim.esm', name: 'glass armor', plural: 'glass armor', count: 1, weight: 1, tier: 4, kind: 'gear' }
+    { desc: '12eb7:Skyrim.esm', name: 'iron sword', plural: 'iron swords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '13790:Skyrim.esm', name: 'iron war axe', plural: 'iron war axes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '1397e:Skyrim.esm', name: 'iron dagger', plural: 'iron daggers', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine', 'sewer'] },
+    { desc: '1359d:Skyrim.esm', name: 'iron greatsword', plural: 'iron greatswords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '13982:Skyrim.esm', name: 'iron mace', plural: 'iron maces', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e4d:Skyrim.esm', name: 'iron helmet', plural: 'iron helmets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e49:Skyrim.esm', name: 'iron armor', plural: 'iron armor', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e4b:Skyrim.esm', name: 'iron boots', plural: 'iron boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12e46:Skyrim.esm', name: 'iron gauntlets', plural: 'iron gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '12eb6:Skyrim.esm', name: 'iron shield', plural: 'iron shields', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'mine'] },
+    { desc: '13985:Skyrim.esm', name: 'hunting bow', plural: 'hunting bows', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '3b562:Skyrim.esm', name: 'long bow', plural: 'long bows', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '1397d:Skyrim.esm', name: 'iron arrow', plural: 'iron arrows', count: 8, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '13911:Skyrim.esm', name: 'hide armor', plural: 'hide armor', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '13913:Skyrim.esm', name: 'hide helmet', plural: 'hide helmets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['general', 'bandit', 'den', 'forsworn'] },
+    { desc: '13989:Skyrim.esm', name: 'steel sword', plural: 'steel swords', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13983:Skyrim.esm', name: 'steel war axe', plural: 'steel war axes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13986:Skyrim.esm', name: 'steel dagger', plural: 'steel daggers', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13954:Skyrim.esm', name: 'steel helmet', plural: 'steel helmets', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13952:Skyrim.esm', name: 'steel armor', plural: 'steel armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13955:Skyrim.esm', name: 'steel shield', plural: 'steel shields', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '1397f:Skyrim.esm', name: 'steel arrow', plural: 'steel arrows', count: 8, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '3619e:Skyrim.esm', name: 'leather armor', plural: 'leather armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit', 'den', 'sewer'] },
+    { desc: '13922:Skyrim.esm', name: 'leather helmet', plural: 'leather helmets', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['general', 'bandit', 'den', 'sewer'] },
+    { desc: '13991:Skyrim.esm', name: 'orcish sword', plural: 'orcish swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13999:Skyrim.esm', name: 'dwarven sword', plural: 'dwarven swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['general', 'bandit', 'dwemer'] },
+    { desc: '139a1:Skyrim.esm', name: 'elven sword', plural: 'elven swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '139b1:Skyrim.esm', name: 'ebony sword', plural: 'ebony swords', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '139a9:Skyrim.esm', name: 'glass sword', plural: 'glass swords', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13961:Skyrim.esm', name: 'ebony armor', plural: 'ebony armor', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    { desc: '13939:Skyrim.esm', name: 'glass armor', plural: 'glass armor', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['general', 'bandit'] },
+    // Every theme has goods and gear of its own (#8104), only in the piles its rows name.
+    { desc: '3b97c:Skyrim.esm', name: 'silver ring', plural: 'silver rings', count: 1, weight: 3, tier: 1, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '9171b:Skyrim.esm', name: 'silver necklace', plural: 'silver necklaces', count: 1, weight: 3, tier: 1, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '1cf2b:Skyrim.esm', name: 'gold ring', plural: 'gold rings', count: 1, weight: 3, tier: 2, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877d5:Skyrim.esm', name: 'gold necklace', plural: 'gold necklaces', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877ab:Skyrim.esm', name: 'silver garnet ring', plural: 'silver garnet rings', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877a7:Skyrim.esm', name: 'silver amethyst ring', plural: 'silver amethyst rings', count: 1, weight: 2, tier: 3, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '87833:Skyrim.esm', name: 'silver emerald necklace', plural: 'silver emerald necklaces', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877dc:Skyrim.esm', name: 'gold ruby necklace', plural: 'gold ruby necklaces', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '877c9:Skyrim.esm', name: 'gold diamond ring', plural: 'gold diamond rings', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow', 'vampire'] },
+    { desc: '1cdb1:Dragonborn.esm', name: 'nordic sword', plural: 'nordic swords', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow'] },
+    { desc: '1cdb2:Dragonborn.esm', name: 'nordic war axe', plural: 'nordic war axes', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow'] },
+    { desc: '26232:Dragonborn.esm', name: 'nordic bow', plural: 'nordic bows', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['barrow'] },
+    { desc: '1cd99:Dragonborn.esm', name: 'nordic carved helmet', plural: 'nordic carved helmets', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow'] },
+    { desc: '1cd97:Dragonborn.esm', name: 'nordic carved armor', plural: 'nordic carved armor', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['barrow'] },
+    { desc: '3ad57:Skyrim.esm', name: 'chaurus chitin', plural: 'chaurus chitin', count: 1, weight: 4, tier: 1, themes: ['falmer'] },
+    { desc: '2e6d1:Skyrim.esm', name: 'falmer sword', plural: 'falmer swords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: '38340:Skyrim.esm', name: 'falmer bow', plural: 'falmer bows', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: '38341:Skyrim.esm', name: 'falmer arrow', plural: 'falmer arrows', count: 8, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: 'b83cd:Skyrim.esm', name: 'falmer boots', plural: 'falmer boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: 'b83cf:Skyrim.esm', name: 'falmer gauntlets', plural: 'falmer gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['falmer'] },
+    { desc: '302cd:Skyrim.esm', name: 'falmer war axe', plural: 'falmer war axes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: '4c3cb:Skyrim.esm', name: 'falmer helmet', plural: 'falmer helmets', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: 'b83cb:Skyrim.esm', name: 'falmer armor', plural: 'falmer armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: '5c06c:Skyrim.esm', name: 'falmer shield', plural: 'falmer shields', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['falmer'] },
+    { desc: 'db8a2:Skyrim.esm', name: 'dwarven metal ingot', plural: 'dwarven metal ingots', count: 1, weight: 6, tier: 1, themes: ['dwemer', 'falmer'] },
+    { desc: '13996:Skyrim.esm', name: 'dwarven dagger', plural: 'dwarven daggers', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13993:Skyrim.esm', name: 'dwarven war axe', plural: 'dwarven war axes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13995:Skyrim.esm', name: 'dwarven bow', plural: 'dwarven bows', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '139bc:Skyrim.esm', name: 'dwarven arrow', plural: 'dwarven arrows', count: 8, weight: 2, tier: 2, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13998:Skyrim.esm', name: 'dwarven mace', plural: 'dwarven maces', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394f:Skyrim.esm', name: 'dwarven helmet', plural: 'dwarven helmets', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394c:Skyrim.esm', name: 'dwarven boots', plural: 'dwarven boots', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394e:Skyrim.esm', name: 'dwarven gauntlets', plural: 'dwarven gauntlets', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '13950:Skyrim.esm', name: 'dwarven shield', plural: 'dwarven shields', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '1394d:Skyrim.esm', name: 'dwarven armor', plural: 'dwarven armor', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['dwemer'] },
+    { desc: '106661:Skyrim.esm', name: 'black robes', plural: 'black robes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['vampire', 'warlock'] },
+    { desc: '107108:Skyrim.esm', name: 'hooded black robes', plural: 'hooded black robes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['vampire', 'warlock'] },
+    { desc: '19adf:Dawnguard.esm', name: 'vampire robes', plural: 'vampire robes', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['vampire'] },
+    { desc: '10d2b4:Skyrim.esm', name: 'novice robes', plural: 'novice robes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['warlock'] },
+    { desc: '10cee3:Skyrim.esm', name: 'adept robes', plural: 'adept robes', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['warlock'] },
+    { desc: '10d662:Skyrim.esm', name: 'expert robes', plural: 'expert robes', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['warlock'] },
+    { desc: '10d664:Skyrim.esm', name: 'master robes', plural: 'master robes', count: 1, weight: 1, tier: 4, kind: 'gear', themes: ['warlock'] },
+    { desc: 'cade9:Skyrim.esm', name: 'forsworn sword', plural: 'forsworn swords', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'cc829:Skyrim.esm', name: 'forsworn axe', plural: 'forsworn axes', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d4e:Skyrim.esm', name: 'forsworn boots', plural: 'forsworn boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d55:Skyrim.esm', name: 'forsworn gauntlets', plural: 'forsworn gauntlets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d52:Skyrim.esm', name: 'forsworn headdress', plural: 'forsworn headdresses', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['forsworn'] },
+    { desc: 'd8d50:Skyrim.esm', name: 'forsworn armor', plural: 'forsworn armor', count: 1, weight: 2, tier: 2, kind: 'gear', themes: ['forsworn'] },
+    { desc: '13910:Skyrim.esm', name: 'hide boots', plural: 'hide boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '13912:Skyrim.esm', name: 'hide bracers', plural: 'hide bracers', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '13914:Skyrim.esm', name: 'hide shield', plural: 'hide shields', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '6f393:Skyrim.esm', name: 'fur armor', plural: 'fur armor', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: 'a6d7f:Skyrim.esm', name: 'fur boots', plural: 'fur boots', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '6f39b:Skyrim.esm', name: 'fur bracers', plural: 'fur bracers', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '6f39e:Skyrim.esm', name: 'fur helmet', plural: 'fur helmets', count: 1, weight: 2, tier: 1, kind: 'gear', themes: ['den'] },
+    { desc: '1399d:Skyrim.esm', name: 'elven bow', plural: 'elven bows', count: 1, weight: 1, tier: 3, kind: 'gear', themes: ['den'] }
   ];
 
   var TOMES = {
@@ -35906,6 +35996,29 @@ module.exports = {
     { desc: '2e500:Skyrim.esm', name: 'Black Soul Gem', tier: 4, weight: 2 }
   ];
 
+  /*
+    ONE OF A KIND (#8114). Patrick, 6 Dec 2026: tier 4 and tier 5 give rare
+    and one-of-a-kind items, once, never duplicated by another run. Each row
+    is made once in the world: the end chest (BOSS_WORD) of its place at its
+    tier puts it in the pile of whoever opens that chest first, and the
+    ledger keeps who that was, when and in which room. A later clear of the
+    same tier gets the ordinary pile only. The item is then like anything
+    else in a pack: it can be traded, sold or kept, and it goes with a
+    deleted character, never made again.
+    These are the items Skyrim itself put at these places (Wuuthrad at
+    Ysgramor's Tomb, the Golden Claw at Bleak Falls Barrow), measured on
+    7 Dec in the masters: the only other holders are a test cell's chests,
+    Ysgramor himself in Sovngarde and a placed Golden Claw Skyrim starts
+    switched off, none of which anybody reaches, and neither item is cut or
+    made. Morokei is not here: the
+    rooms of Labyrinthian anybody can reach have no end chest, and Morokei's
+    own chamber is reached only by a quest (docs\systems\npcs.md).
+  */
+  var UNIQUES = [
+    { desc: '956b5:Skyrim.esm', name: 'Wuuthrad', say: 'Wuuthrad', place: 'Ysgramor\'s Tomb', tier: 5 },
+    { desc: '39647:Skyrim.esm', name: 'Golden Claw', say: 'the Golden Claw', place: 'Bleak Falls Barrow', tier: 4 }
+  ];
+
   function clampTier(tier) {
     tier = Number(tier) || 1;
     if (tier < 1) return 1;
@@ -35939,12 +36052,32 @@ module.exports = {
     return list[list.length - 1];
   }
 
-  function goodsFor(tier) {
+  function inTheme(row, theme) {
+    return !row.themes || row.themes.indexOf(theme || 'general') >= 0;
+  }
+
+  function goodsFor(tier, theme) {
     var out = [];
     for (var i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].tier <= tier) out.push(GOODS[i]);
+      if (GOODS[i].tier <= tier && inTheme(GOODS[i], theme)) out.push(GOODS[i]);
     }
     return out;
+  }
+
+  /* A room's loot theme: the catalogue's, a copy's original's, or 'general'. */
+  var COPY_OF = {};
+  TIER_PLACES.forEach(function (place) {
+    Object.keys(place.copies || {}).forEach(function (t) {
+      var cells = place.copies[t].cells;
+      Object.keys(cells).forEach(function (c) { COPY_OF[String(cells[c]).toLowerCase()] = String(c).toLowerCase(); });
+    });
+  });
+  function themeOf(cell) {
+    var data = populationData();
+    var themes = (data && data.themes) || {};
+    var key = String(cell || '').toLowerCase();
+    var theme = themes[key] || themes[COPY_OF[key] || ''] || 'general';
+    return THEMES.indexOf(theme) >= 0 ? theme : 'general';
   }
 
   function exclusiveFor(tier) {
@@ -36019,13 +36152,13 @@ module.exports = {
     return true;
   }
 
-  function roll(tier, rng, boss) {
+  function roll(tier, rng, boss, theme) {
     tier = clampTier(tier);
     if (typeof rng !== 'function') rng = Math.random;
     var span = GOLD_SPAN[tier];
     var gold = span[0] + Math.floor(rng() * (span[1] - span[0] + 1));
     var items = [];
-    var pool = goodsFor(tier);
+    var pool = goodsFor(tier, theme);
     var draw;
     for (draw = 0; draw < 2; draw++) {
       if (rng() < GOODS_CHANCE[tier]) {
@@ -36064,6 +36197,7 @@ module.exports = {
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       if (it.count > 1) bits.push(it.count + ' ' + (it.plural || it.name));
+      else if (it.say) bits.push(it.say);
       else bits.push(article(it.name));
     }
     if (!bits.length) return '';
@@ -36109,6 +36243,164 @@ module.exports = {
   }
 
   /*
+    THE END CHEST WAITS FOR THE BOSS (#8105). Patrick, 6 Dec 2026, tier 2:
+    "chest will not open without defeating the medium-level boss", so nobody
+    runs past everything for the loot; how they beat the place is theirs.
+    The end chest is the boss chest (BOSS_WORD), and its boss is any actor
+    the catalogue marks as the boss of the chest's own room (flag 4 of a
+    keep row, from Skyrim's Boss location ref type): in every place with a
+    pick of tiers the boss and its chest share a room (measured over the
+    masters on 7 Dec), and a tier copy carries its original's marks. A boss
+    the world does not hold now (switched off) is no guard. One the server
+    cannot read is taken as standing, so a fault keeps the chest shut rather
+    than open. The boss comes back on its own return, and its chest refills
+    on its own rest, so each run beats it again.
+  */
+  var END_CHEST_SHUT = 'This is the end chest, and it stays shut until the boss of this room is beaten.';
+  var bossRooms = null;
+  function bossesIn(cell) {
+    if (!bossRooms) {
+      bossRooms = {};
+      var keep = populationKeep();
+      for (var i = 0; i < keep.length; i++) {
+        var row = keep[i];
+        if (!row || !row[0] || !((Number(row[11]) || 0) & 4)) continue;
+        var room = String(row[2] || '').toLowerCase();
+        (bossRooms[room] = bossRooms[room] || []).push(String(row[0]));
+      }
+    }
+    return bossRooms[String(cell || '').toLowerCase()] || [];
+  }
+  function bossStanding(cell) {
+    var bosses = bossesIn(cell);
+    for (var i = 0; i < bosses.length; i++) {
+      var id = 0, state = null;
+      try { id = idOf(bosses[i]); } catch (e) { id = 0; }
+      if (!id) continue;
+      try { state = mp.getNpcAIState(id); } catch (e2) { state = null; }
+      if (!state) return true;
+      if (state.isDisabled) continue;
+      if (!state.isDead) return true;
+    }
+    return false;
+  }
+
+  /*
+    TIER 1 IS FOR GETTING STARTED: A FEW RUNS, THEN MOVE ON (#8103).
+    Patrick, 6 Dec 2026: "3 to 5 runs period", then a character moves on to
+    the harder tiers. The designer's answer, which he took, counts it per
+    character, because a second character needs the same start the first
+    one did; so it is keyed by the character's actor, and every tier 1 place
+    counts toward the one number. RUN_LIMIT is 3, the low end of his range
+    and the number his own example pointed at (five runs gave steel armour,
+    six weapons and too many ingredients); the number is his call on the
+    report page.
+
+    A run is going into a tier 1 place and opening a chest there. Going in
+    by the door (the panel's Enter, dungeon-entry.ts) starts a new visit; the
+    first chest opened in that place counts it. Somebody already inside who
+    never came through the door (a login inside, a door chain) starts one
+    with their first chest. Every room joined to the place by doors is the
+    same run (the door block's placeOf). Inside one run a chest pays a
+    character once, so waiting inside for its rest is not a second run.
+    After the last run tier 1 chests pay that character nothing, the door
+    says so, and tier 2 and up are unchanged.
+  */
+  var RUN_LIMIT = 3;
+  var RUNS_USED = 'You have used your ' + RUN_LIMIT + ' tier 1 runs, so tier 1 chests pay you nothing more. Tier 2 and up still pay.';
+  var PAID_THIS_RUN = 'This chest already paid you on this run.';
+  function runKey(actorId) { return (Number(actorId) >>> 0).toString(16); }
+  function runOf(actorId) {
+    var runs = (ledger && ledger.runs) || {};
+    return Object.prototype.hasOwnProperty.call(runs, runKey(actorId)) ? runs[runKey(actorId)] : { count: 0, visit: null };
+  }
+  function placeCells(cell) {
+    cell = String(cell || '').toLowerCase();
+    var door = g.__thornswoodDungeonEntry;
+    var place = null;
+    try { place = door && door.placeOf ? door.placeOf(cell) : null; } catch (e) { place = null; }
+    if (place && Object.prototype.hasOwnProperty.call(place, cell)) return place;
+    var one = {};
+    one[cell] = true;
+    return one;
+  }
+  function inVisit(visit, cell) {
+    return !!visit && Object.prototype.hasOwnProperty.call(placeCells(visit.room), String(cell || '').toLowerCase());
+  }
+  /*
+    What a tier 1 chest does about the runs: { refuse: line } or the
+    character's run record as it is once this chest pays.
+  */
+  function runCheck(actorId, cell, prior, now) {
+    var run = runOf(actorId);
+    var visit = run.visit;
+    var here = inVisit(visit, cell);
+    if (here && visit.counted) {
+      if (prior && prior.actor === actorId && prior.at >= visit.at) return { refuse: PAID_THIS_RUN };
+      return { run: run };
+    }
+    if (run.count >= RUN_LIMIT) return { refuse: RUNS_USED };
+    return {
+      fresh: true,
+      run: { count: run.count + 1, visit: { room: here ? visit.room : String(cell).toLowerCase(), at: here ? visit.at : now, counted: true } }
+    };
+  }
+  /* The door's Enter into a tier 1 place: a new visit, counted at its first chest. */
+  function beginRun(actorId, cell) {
+    if (!active || !storage || !ledger || !actorId || tierOf(cell) !== 1) return false;
+    var next = JSON.parse(JSON.stringify(ledger));
+    next.runs = next.runs || {};
+    var run = runOf(actorId);
+    next.runs[runKey(actorId)] = { count: run.count, visit: { room: String(cell).toLowerCase(), at: Date.now(), counted: false } };
+    try { storage.save(next); } catch (error) {
+      console.log('[dungeon] the start of a tier 1 run was not saved: ' + error);
+      return false;
+    }
+    ledger = next;
+    return true;
+  }
+  /* What the door says about this character's tier 1 runs. '' where rewards are not kept. */
+  function runsLine(actorId) {
+    if (!active || !ledger) return '';
+    var left = RUN_LIMIT - runOf(actorId).count;
+    if (left < 0) left = 0;
+    if (!left) return 'You have used your ' + RUN_LIMIT + ' tier 1 runs, so its chests pay you nothing more.';
+    return 'You have ' + left + ' of your ' + RUN_LIMIT + ' tier 1 runs left. One is used when you open a chest inside.';
+  }
+
+  /* The place a tiered room belongs to (dungeon-tiers.json), by name, or ''. */
+  function placeNameOf(cell) {
+    var key = String(cell || '').toLowerCase();
+    for (var i = 0; i < TIER_PLACES.length; i++) {
+      var place = TIER_PLACES[i];
+      var rooms = place.cells.slice();
+      Object.keys(place.copies || {}).forEach(function (t) {
+        var cells = place.copies[t].cells;
+        Object.keys(cells).forEach(function (c) { rooms.push(cells[c]); });
+      });
+      for (var j = 0; j < rooms.length; j++) {
+        if (String(rooms[j]).toLowerCase() === key) return place.name;
+      }
+    }
+    return '';
+  }
+  /* Who took a one-of-a-kind item, or null while it has not been made (#8114). */
+  function uniqueHolder(desc) {
+    var all = (ledger && ledger.uniques) || {};
+    return Object.prototype.hasOwnProperty.call(all, desc) ? all[desc] : null;
+  }
+  /* The one-of-a-kind item this end chest makes now: its place and tier match, and it has never been made. */
+  function uniqueFor(cell, tier) {
+    var name = placeNameOf(cell);
+    if (!name) return null;
+    for (var i = 0; i < UNIQUES.length; i++) {
+      var row = UNIQUES[i];
+      if (row.place === name && row.tier === tier && !uniqueHolder(row.desc)) return row;
+    }
+    return null;
+  }
+
+  /*
     Called when a container is opened. The container itself holds nothing
     the world put there (#3078). The pile goes into the pack of the person
     who opened it, not into the container, because it pays once and to
@@ -36146,11 +36438,32 @@ module.exports = {
     if (clearedAt && last >= clearedAt) return null;
     var wait = RETURN_MIN[tier] * 60000;
     if (last && (now - last) < wait) return null;
+    var counted = null;
+    if (tier === 1) {
+      counted = runCheck(actorId, cell, prior, now);
+      if (counted.refuse) {
+        try { say(actorId, counted.refuse); } catch (e4) { /* the chest pays nothing either way */ }
+        return null;
+      }
+    }
     var boss = BOSS_WORD.test(baseName);
+    // From tier 2 up the end chest waits for its room's boss (#8105).
+    if (boss && tier >= 2 && bossStanding(cell)) {
+      try { say(actorId, END_CHEST_SHUT); } catch (e5) { /* the chest stays shut either way */ }
+      return null;
+    }
     var rolled = roll(payTierFor(tier, baseName), Math.random,
-      boss ? { secondExclusive: tier === TOP_TIER } : null);
+      boss ? { secondExclusive: tier === TOP_TIER } : null, themeOf(cell));
+    // The end chest makes its place's one-of-a-kind item, once (#8114).
+    var unique = boss ? uniqueFor(cell, tier) : null;
+    if (unique) {
+      rolled.items.push({ desc: unique.desc, name: unique.name, plural: unique.name, count: 1,
+        exclusive: false, rank: '', unique: true, say: unique.say });
+    }
     var next=JSON.parse(JSON.stringify(ledger));
     next.entries[reference]={at:now,actor:actorId,tier:rolled.tier,gold:rolled.gold,items:rolled.items};
+    if (counted) { next.runs = next.runs || {}; next.runs[runKey(actorId)] = counted.run; }
+    if (unique) { next.uniques = next.uniques || {}; next.uniques[unique.desc] = { actor: actorId, at: now, place: String(cell).toLowerCase() }; }
     // Reserve durably before touching inventory. The ledger is the only
     // record of when a chest paid, so an uncertain inventory write cannot be
     // replayed by reopening or reload.
@@ -36158,12 +36471,20 @@ module.exports = {
     ledger=next;
     if (!give(actorId, rolled)) return null;
     var line = heldLine(rolled);
+    if (counted && counted.fresh) {
+      // The chest that counts a tier 1 run holds a clue to a deeper place (#8113).
+      var page = '';
+      try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(cell, counted.run.count) : ''; } catch (e8) { page = ''; }
+      if (page) line = (line ? line + ' ' : '') + page;
+      line = (line ? line + ' ' : '') + 'This is your tier 1 run ' + counted.run.count + ' of ' + RUN_LIMIT + '.';
+    }
+    if (unique) line = (line ? line + ' ' : '') + 'There is only one ' + unique.name + ' in the world, and nobody will find another.';
     if (line) {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }
     }
     try {
       console.log('[dungeon] tier ' + tier + (rolled.tier !== tier ? ' boss chest paid tier ' + rolled.tier + ',' : '') +
-        ' paid ' + rolled.gold + ' gold from ' + cell);
+        ' paid ' + rolled.gold + ' gold from ' + cell + (unique ? ' and made ' + unique.name + ' (' + unique.desc + ') for actor ' + actorId : ''));
     } catch (e7) { /* logging is not the pay */ }
     return rolled;
   }
@@ -36188,7 +36509,7 @@ module.exports = {
   var BODY_WILD = { gold: 0.20, goldN: 4, minor: 0.12, decent: 0.02, good: 0.005, rare: 0.0005 };
   var places = null;
 
-  function populationKeep() {
+  function populationData() {
     var data = null;
     try {
       if (typeof NPC_POPULATION_DATA !== 'undefined' && NPC_POPULATION_DATA && NPC_POPULATION_DATA.keep) {
@@ -36198,6 +36519,10 @@ module.exports = {
     if (!data && typeof globalThis !== 'undefined' && globalThis.NPC_POPULATION_DATA) {
       data = globalThis.NPC_POPULATION_DATA;
     }
+    return data;
+  }
+  function populationKeep() {
+    var data = populationData();
     return (data && data.keep) || [];
   }
 
@@ -36234,7 +36559,7 @@ module.exports = {
   function supplyExact(tier) {
     var out = [];
     for (var i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear') continue;
+      if (GOODS[i].kind === 'gear' || !inTheme(GOODS[i], 'general')) continue;
       if (GOODS[i].tier === tier) out.push(GOODS[i]);
     }
     return out;
@@ -36244,7 +36569,7 @@ module.exports = {
     var out = [];
     var i;
     for (i = 0; i < GOODS.length; i++) {
-      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2) out.push(GOODS[i]);
+      if (GOODS[i].kind === 'gear' && GOODS[i].tier <= 2 && inTheme(GOODS[i], 'general')) out.push(GOODS[i]);
     }
     var books = TOMES.novice || [];
     for (i = 0; i < books.length; i++) {
@@ -36422,7 +36747,16 @@ module.exports = {
       var e = next.entries[key];
       if (e && e.kind !== 'body' && e.actor > 0 && who.actor(e.actor)) { e.actor = 0; c.chests++; }
     });
-    if (!c.chests) { return { counts: c, saved: true }; }
+    // A deleted character's tier 1 runs go with it (#8103).
+    Object.keys(next.runs || {}).forEach(function (key) {
+      if (who.actor(parseInt(key, 16))) { delete next.runs[key]; c.runs = (c.runs || 0) + 1; }
+    });
+    // A one-of-a-kind item a deleted character took is not made again (#8114); only the name goes.
+    Object.keys(next.uniques || {}).forEach(function (key) {
+      var u = next.uniques[key];
+      if (u.actor > 0 && who.actor(u.actor)) { u.actor = 0; c.uniques = (c.uniques || 0) + 1; }
+    });
+    if (!c.chests && !c.runs && !c.uniques) { return { counts: c, saved: true }; }
     try { storage.save(next); } catch (error) {
       console.log('[dungeon] release failed: ' + error);
       return { counts: c, saved: false };
@@ -36438,6 +36772,12 @@ module.exports = {
     roll: roll,
     rollBody: rollBody,
     onChest: onChest,
+    bossesIn: bossesIn,
+    beginRun: beginRun,
+    runsLine: runsLine,
+    RUN_LIMIT: RUN_LIMIT,
+    UNIQUES: UNIQUES,
+    uniqueHolder: uniqueHolder,
     onDeath: onDeath,
     onBody: onBody,
     onStand: onStand,
@@ -36446,6 +36786,8 @@ module.exports = {
     payTierFor: payTierFor,
     ranksFor: ranksFor,
     goodsFor: goodsFor,
+    themeOf: themeOf,
+    THEMES: THEMES,
     exclusiveFor: exclusiveFor,
     tomesFor: tomesFor,
     heldLine: heldLine,
@@ -36509,6 +36851,19 @@ module.exports = {
 // out where the place's door stands. Every other tiered place offers its one
 // tier, as before.
 //
+// HOW MANY GO IN (#8107). Patrick's design, 6 Dec 2026: tier 3 is 2 to 4
+// people recommended, and tier 4 needs an organised group of 3 or more. The
+// panel says each tier's group size. Enter on a tier with a minimum counts
+// the person's party standing at this door (the person and every party
+// member online within GROUP_REACH of it, in the same cell) and refuses with
+// the count when it falls short. Every door into a tier 4 place asks this,
+// one with a pick of tiers or not. Which tier 3 places have a hard minimum
+// of 2 is Patrick's call on the report page; until then tier 3 recommends.
+//
+// TIER 1 RUNS (#8103). Tier 1 shows how many of the character's tier 1 runs
+// are left, and its Enter starts a new run, which the first chest opened
+// inside counts (the dungeon loot block keeps the number).
+//
 // The panel itself is game/ui/thornswood-dungeon.js. The view goes out on
 // the owner-only property thornswoodDungeonView, the way the ride panel's
 // does, and its buttons send /dungeon enter <tier> and /dungeon back.
@@ -36532,6 +36887,14 @@ module.exports = {
     5: 'Its enemies have two and a half times the health and hit half again as hard.'
   };
   var TIER_WORD = { 1: 'Tier 1', 2: 'Tier 2', 3: 'Tier 3', 4: 'Tier 4', 5: 'Tier 5' };
+  // The fewest people from a party at the door who may go in, by tier (#8107).
+  var GROUP_MIN = { 4: 3 };
+  var GROUP_WORDS = {
+    3: 'It is best with 2 to 4 people.',
+    4: 'It needs 3 or more people from your party at this door.'
+  };
+  // A few steps from the door: where a party gathers before going in.
+  var GROUP_REACH = 800;
   var TOP_TIER = 5;
   // How far from the door Enter still goes in: the reach of a press.
   var REACH = 400;
@@ -36758,10 +37121,19 @@ module.exports = {
     } else {
       choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId), legendOf(legendName(cell))));
     }
+    // Tier 1 says how many of this character's runs are left (#8103).
+    var l = loot();
+    // Each tier says its group size, and a tier with a minimum how many are at the door (#8107).
+    var ask = state.asked[actorId];
+    var here = ask ? partyAtDoor(actorId, ask.door) : 1;
+    for (var k = 0; k < choices.length; k++) {
+      choices[k].runs = choices[k].tier === 1 && l && l.runsLine ? l.runsLine(actorId) : '';
+      choices[k].group = groupLine(choices[k].tier, here);
+    }
     var first = choices[0];
     return {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
-      enemies: first.enemies, chests: first.chests, inside: first.inside,
+      enemies: first.enemies, chests: first.chests, runs: first.runs, group: first.group, inside: first.inside,
       people: first.people, party: first.party, choices: choices, note: note || '',
       // A Legend alone at its door says it is sealed or cleared (#8112).
       status: choices.length === 1 && first.shut ? 'This place is sealed'
@@ -36831,14 +37203,41 @@ module.exports = {
     return 'asked';
   }
 
-  function near(actorId, refrId) {
+  function near(actorId, refrId, reach) {
+    var r = reach || REACH;
     try {
       if (lower(mp.get(actorId, 'worldOrCellDesc')) !== lower(mp.get(refrId, 'worldOrCellDesc'))) return false;
       var a = mp.get(actorId, 'pos'), b = mp.get(refrId, 'pos');
       if (!a || !b) return false;
       var dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
-      return dx * dx + dy * dy + dz * dz <= REACH * REACH;
+      return dx * dx + dy * dy + dz * dz <= r * r;
     } catch (e) { return false; }
+  }
+
+  /* The person and every member of their party online and standing at this door (#8107). */
+  function partyAtDoor(actorId, doorId) {
+    var count = 1;
+    var soc = g.__thornswoodSocial;
+    var pid = profileOf(actorId);
+    var party = soc && soc.partyOf && pid ? soc.partyOf(pid) : null;
+    var members = (party && party.members) || [];
+    if (!members.length) return count;
+    var mine = {};
+    for (var m = 0; m < members.length; m++) mine[members[m]] = true;
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { online = []; }
+    for (var i = 0; i < online.length; i++) {
+      if (online[i] === actorId) continue;
+      var other = profileOf(online[i]);
+      if (other && other !== pid && mine[other] && near(online[i], doorId, GROUP_REACH)) count++;
+    }
+    return count;
+  }
+
+  function groupLine(tier, here) {
+    var words = GROUP_WORDS[tier] || '';
+    if (!GROUP_MIN[tier] || !words) return words;
+    return words + ' ' + (here === 1 ? 'You are on your own here now.' : here + ' of you are here now.');
   }
 
   /*
@@ -36886,6 +37285,18 @@ module.exports = {
     if (tier === TOP_TIER && legendOf(sealedName(ask)).state === 'waiting') return { line: SEALED, close: true };
     if (tiers.indexOf(tier) < 0) return { line: 'This door does not offer that tier. Press it again to pick one.', close: true };
     if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
+    var need = GROUP_MIN[tier] || 0;
+    if (need) {
+      var here = partyAtDoor(actorId, ask.door);
+      if (here < need) {
+        dlog(Number(actorId).toString(16), 'refused tier', tier, 'at', ask.desc + ':', here, 'of', need, 'at the door');
+        return {
+          line: TIER_WORD[tier] + ' needs ' + need + ' or more people from your party at this door, and ' +
+            (here === 1 ? 'you are on your own' : 'only ' + here + ' of you are here') + '. Gather your party at the door and press it again.',
+          close: true
+        };
+      }
+    }
     if (tier !== tiers[0]) return enterCopy(actorId, ask, tier);
     entering = { actor: actorId, door: ask.door };
     try {
@@ -36897,6 +37308,9 @@ module.exports = {
     } finally {
       entering = null;
     }
+    // Going in at tier 1 starts a new run, counted at its first chest (#8103).
+    var l = loot();
+    if (tier === 1 && l && l.beginRun) l.beginRun(actorId, lower(ask.building));
     dlog(Number(actorId).toString(16), 'went into', placeName(ask.building));
     return { line: '', close: true };
   }
@@ -36925,7 +37339,8 @@ module.exports = {
 
   g.__thornswoodDungeonEntry = {
     pressed: pressed, command: command, view: view, placeOf: placeOf, tierOfCell: tierOfCell, wayInOf: wayInOf,
-    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH
+    insideLine: insideLine, chestLine: chestLine, ENEMIES: ENEMIES, PANEL_PROPERTY: PANEL_PROPERTY, REACH: REACH,
+    GROUP_MIN: GROUP_MIN, GROUP_REACH: GROUP_REACH, partyAtDoor: partyAtDoor
   };
 })();
 // ==== end thornswood dungeon entry ====
@@ -37450,6 +37865,191 @@ module.exports = {
   };
 })();
 // ==== end thornswood legends ====
+// ==== thornswood dungeon rumours ====
+/*
+  CLUES AND RUMOURS: HOW A PLACE IS FOUND (#8113).
+
+  Patrick's dungeon design, 6 Dec 2026: places are discovered through the
+  world, by rumours from the Merchant's Guild traders, books and maps,
+  notices, faction missions, written expedition reports, and clues in a lower
+  tier that lead to a higher one. No new kind of NPC: the rumours are the
+  guild traders' (his answer of 6 Dec). Until this, a place with a pick of
+  tiers could only be found by somebody who already knew where it was.
+
+  Two ways in, both about the places with a pick of tiers (dungeon-tiers.json,
+  through the dungeon loot block's TIER_PLACES):
+
+  - A RUMOUR. A guild trader's panel says what talk in the shop is of: one
+    place in the trader's own hold, or, in a hold with none, one of the two
+    nearest its guild town. Which one turns over each day, so the traders of a
+    hold do not all say the same thing on the same day.
+  - A CLUE. The chest that counts a character's tier 1 run (#8103) also holds
+    a torn page of an expedition report naming a place that goes down to tier
+    3 or deeper, the nearest first, a different one each run. Said with the
+    chest's line; nothing more is kept of it.
+
+  Each says where the place is: the way from its hold's guild town and
+  roughly how far, worked out from the door outside it (its doors are in
+  BUILDING_BY_DOOR; the one in Tamriel is read from the world, the way /tp
+  finds a building, teleport.ts namedPlace) and the town's notice board
+  (MERCHANT_GUILD_SITES). A place whose outside door the server cannot read
+  is said to be in its hold.
+
+  What a clue does at the door: nothing more (option A on the report page,
+  q-8114-unique-and-clues, while it is open). Every tier stays offered to
+  everybody; the page names the place, says where it is and how deep it goes.
+*/
+(function () {
+  'use strict';
+  var g = (typeof globalThis !== 'undefined') ? globalThis : this;
+  var TAMRIEL = '3c:skyrim.esm';
+  // Skyrim's x grows to the east and its y to the north.
+  var WAYS = ['east', 'north-east', 'north', 'north-west', 'west', 'south-west', 'south', 'south-east'];
+  var NEAR = 25000, FAR = 60000;
+  var DAY_MS = 24 * 60 * 60 * 1000;
+
+  function lower(s) { return String(s || '').toLowerCase(); }
+  function rlog(what) { try { console.log('[dungeon rumours] ' + what); } catch (e) { } }
+
+  function places() {
+    var loot = g.__thornswoodDungeonLoot;
+    return (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+  }
+  function deepest(place) {
+    var t = (place.tiers || []).map(Number);
+    return t.length ? Math.max.apply(null, t) : 0;
+  }
+  var guildTowns = null;
+  function townOf(hold) {
+    if (!guildTowns) {
+      guildTowns = {};
+      var sites = [];
+      try { sites = table('MERCHANT_GUILD_SITES'); } catch (e) { rlog('no guild sites: ' + e); sites = []; }
+      for (var i = 0; i < sites.length; i++) { guildTowns[sites[i].hold] = sites[i]; }
+    }
+    return guildTowns[hold] || null;
+  }
+  var traders = null;
+  function traderHold(merchantRef) {
+    if (!traders) {
+      try { traders = table('MERCHANT_TRADERS').byRef || {}; } catch (e) { rlog('no trader catalogue: ' + e); traders = {}; }
+    }
+    var key = lower(merchantRef);
+    for (var ref in traders) {
+      if (Object.prototype.hasOwnProperty.call(traders, ref) && lower(ref) === key) return traders[ref].hold || '';
+    }
+    return '';
+  }
+
+  // The outside door of each place, read once it can be read.
+  var spots = {};
+  function spotOf(place) {
+    if (Object.prototype.hasOwnProperty.call(spots, place.name)) return spots[place.name];
+    var doors = typeof BUILDING_BY_DOOR !== 'undefined' ? BUILDING_BY_DOOR : {};
+    var rooms = {};
+    (place.cells || []).forEach(function (c) { rooms[lower(c)] = true; });
+    for (var door in doors) {
+      if (!Object.prototype.hasOwnProperty.call(doors, door) || !rooms[lower(doors[door])]) continue;
+      var id = 0, pos = null, where = '';
+      try { id = idOf(door); } catch (e) { id = 0; }
+      if (!id) continue;
+      try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { continue; }
+      if (where !== TAMRIEL || !pos) continue;
+      spots[place.name] = { x: Number(pos[0]), y: Number(pos[1]) };
+      return spots[place.name];
+    }
+    return null;
+  }
+  /* A guild town's notice board as a point in Tamriel; one indoors (Raven Rock's inn) is none. */
+  function pointOf(town) {
+    return town && !town.cell ? { x: Number(town.x), y: Number(town.y) } : null;
+  }
+  function holdWords(hold) {
+    return /^the /.test(hold) ? hold : hold + ' hold';
+  }
+  /* Where a place is, in words: the way from its hold's guild town and how far. */
+  function whereIs(place) {
+    var town = townOf(place.hold), at = pointOf(town), spot = spotOf(place);
+    if (!at || !spot) return 'somewhere in ' + holdWords(place.hold);
+    var dx = spot.x - at.x, dy = spot.y - at.y;
+    var far = Math.sqrt(dx * dx + dy * dy);
+    var way = WAYS[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8];
+    if (far < NEAR) return 'a short way ' + way + ' of ' + town.place;
+    if (far < FAR) return way + ' of ' + town.place;
+    return 'far to the ' + way + ' of ' + town.place;
+  }
+  function tiersWords(place) {
+    var t = (place.tiers || []).map(Number);
+    if (t.length === 1) return 'Its door offers tier ' + t[0] + ' only.';
+    return 'Its door offers tiers ' + t.slice(0, -1).join(', ') + ' and ' + t[t.length - 1] + '.';
+  }
+  function placeOfRoom(cell) {
+    var key = lower(cell), all = places();
+    for (var i = 0; i < all.length; i++) {
+      var p = all[i];
+      if ((p.cells || []).some(function (c) { return lower(c) === key; })) return p;
+      for (var t in (p.copies || {})) {
+        var cells = p.copies[t].cells || {};
+        for (var c in cells) { if (lower(cells[c]) === key) return p; }
+      }
+    }
+    return null;
+  }
+  /* How far a place's outside door is from a point; a place the server cannot place is farthest. */
+  function distance(point, place) {
+    var s = spotOf(place);
+    if (!point || !s) return Infinity;
+    return Math.sqrt((point.x - s.x) * (point.x - s.x) + (point.y - s.y) * (point.y - s.y));
+  }
+  function byNearness(point, list) {
+    return list.map(function (p) { return { p: p, d: distance(point, p) }; }).sort(function (a, b) {
+      if (a.d !== b.d) return a.d < b.d ? -1 : 1;
+      return a.p.name < b.p.name ? -1 : a.p.name > b.p.name ? 1 : 0;
+    }).map(function (row) { return row.p; });
+  }
+  function turn(text) {
+    var n = 0;
+    for (var i = 0; i < text.length; i++) n = (n * 31 + text.charCodeAt(i)) >>> 0;
+    return n;
+  }
+
+  /*
+    The rumour a guild trader tells today, or '' when there is no place to
+    tell of. A place in the trader's own hold; in a hold with none, one of the
+    two nearest its guild town.
+  */
+  function rumour(merchantRef, now) {
+    var hold = traderHold(merchantRef);
+    if (!hold) return '';
+    var all = places();
+    var here = all.filter(function (p) { return p.hold === hold; }).sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    // A hold with no such place hears of the two nearest its town; Solstheim,
+    // over the sea, of the first two by name.
+    if (!here.length) here = byNearness(pointOf(townOf(hold)), all).slice(0, 2);
+    if (!here.length) return '';
+    var day = Math.floor((now === undefined ? Date.now() : now) / DAY_MS);
+    var place = here[(day + turn(lower(merchantRef))) % here.length];
+    return 'Talk in the shop is of ' + place.name + ', ' + whereIs(place) + '. ' + tiersWords(place);
+  }
+
+  /*
+    The clue in the chest that counts a tier 1 run: a place that goes to tier
+    3 or deeper, the nearest to this one first, a different one each run.
+  */
+  function clue(cell, run) {
+    var from = placeOfRoom(cell);
+    if (!from) return '';
+    var deep = places().filter(function (p) { return p.name !== from.name && deepest(p) >= 3; });
+    if (!deep.length) return '';
+    var list = byNearness(spotOf(from), deep);
+    var place = list[(Math.max(1, Number(run) || 1) - 1) % list.length];
+    return 'Tucked in it is a torn page of an expedition report. It names ' + place.name + ', ' + whereIs(place) +
+      ', and says its halls go down to tier ' + deepest(place) + '.';
+  }
+
+  g.__thornswoodDungeonRumours = { rumour: rumour, clue: clue, whereIs: whereIs };
+})();
+// ==== end thornswood dungeon rumours ====
 // ==== thornswood trade ships ====
 /*
   TRADE SHIPS ON THE SERVER (#511), SWITCHED OFF BY DEFAULT.
@@ -73761,8 +74361,16 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   }
   checkPrivate();
   const file=path.join(dir,name+'-ledger.json'),marker=path.join(dir,name+'-ledger.initialized');
-  const checksum=doc=>require('crypto').createHash('sha256').update(JSON.stringify([doc.version,doc.entries])).digest('hex');
-  const kept=doc=>engine ? {version:doc.version,entries:packIds(engine,doc.entries,'out','the '+name+' ledger')} : doc;
+  // What a ledger keeps beside its entries (#8103, #8114): the dungeon's per
+  // character tier 1 runs and who holds each one-of-a-kind item. They are
+  // written and checked with the entries; a section a document does not
+  // carry adds nothing to its checksum.
+  const sections=name==='dungeon-rewards' ? ['runs','uniques'] : [];
+  const more=doc=>sections.filter(k=>doc[k]!==undefined);
+  const checksum=doc=>require('crypto').createHash('sha256')
+    .update(JSON.stringify(more(doc).reduce((parts,k)=>parts.concat([k,doc[k]]),[doc.version,doc.entries]))).digest('hex');
+  const kept=doc=>more(doc).reduce((out,k)=>{out[k]=doc[k];return out;},
+    {version:doc.version,entries:engine ? packIds(engine,doc.entries,'out','the '+name+' ledger') : doc.entries});
   const given=doc=>engine ? Object.assign({},doc,{entries:packIds(engine,doc.entries,'in','the '+name+' ledger')}) : doc;
   function requireMerchantEvidence() {
     if(name==='merchant' && (!fs.existsSync(file) || !fs.existsSync(marker)))
@@ -73771,7 +74379,7 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   function save(state) {
     checkPrivate();
     const doc=kept(state);
-    const bytes=JSON.stringify({version:doc.version,entries:doc.entries,sha256:checksum(doc)});
+    const bytes=JSON.stringify(Object.assign({},doc,{sha256:checksum(doc)}));
     requireMerchantEvidence();
     if(typeof durableWriter==='function') {
       if(durableWriter(name,bytes)!==true) throw new Error('Durable merchant save acknowledgement is missing');
@@ -73804,10 +74412,15 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     requireMerchantEvidence();
     if(typeof durableWriter==='function') save(doc);
     // This marker distinguishes a first deployment from a deleted ledger.
-    if(name!=='merchant' && !fs.existsSync(marker)) {
-      fs.writeFileSync(marker,'1');
-      const fd=fs.openSync(marker,'r+');
-      try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    // It is made by one exclusive create, so nothing can come between
+    // asking whether it is there and writing it. EEXIST is the answer
+    // "an earlier start made it".
+    if(name!=='merchant') {
+      let fd=null;
+      try {fd=fs.openSync(marker,'wx');} catch(error) {if(!error || error.code!=='EEXIST') throw error;}
+      if(fd!==null) {
+        try {fs.writeSync(fd,'1');fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+      }
     }
     return doc;
   }
@@ -78651,6 +79264,11 @@ function createMerchantTrading(deps) {
     return JSON.stringify([human.desc,human.profileId,human.lifeGeneration,human.runtimeIdentity]);
   }
 
+  function rumourFor(reference) {
+    var rumours=typeof deps.rumours==='function' && deps.rumours();
+    try { return rumours && typeof rumours.rumour==='function' ? String(rumours.rumour(reference) || '') : ''; } catch (error) { return ''; }
+  }
+
   function questView(actorId,merchantId) {
     var quests=typeof deps.quests==='function' && deps.quests();
     return (quests ? quests.describe(actorId,merchantId) : []).concat(commissions.view(actorId,merchantId));
@@ -78796,6 +79414,8 @@ function createMerchantTrading(deps) {
       keptNote: kept.length ? 'Traders buy and sell only plain pieces. These stay in your pack: ' + listed(kept) + '.' : '',
       supply: supply,
       quests: questView(actorId,merchantId),
+      // What talk in the shop is of today (#8113, dungeon-rumours.ts).
+      rumour: rumourFor(state.reference),
       note: note || (settlement.available() ? '' : 'Buying and selling wait on the native transfer. Nothing has moved.')
     };
     var currentIdentity = viewIdentity ? sessionIdentity(world.actor(actorId)) : null;
@@ -78809,6 +79429,8 @@ function createMerchantTrading(deps) {
     var copy = Object.assign({}, view);
     delete copy.at;
     delete copy.note;
+    // The day's rumour turning over is not a change to the trade.
+    delete copy.rumour;
     return JSON.stringify(copy);
   }
 
@@ -79389,6 +80011,7 @@ function installMerchantTrading(env) {
     },
     suspended: env.suspended,
     quests: function () { return g.__thornswoodQuests; },
+    rumours: function () { return g.__thornswoodDungeonRumours; },
     resolve: function (name) {
       var fn = g.__thornswoodResolveItem;
       if (typeof fn !== 'function') return null;
