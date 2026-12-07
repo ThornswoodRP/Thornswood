@@ -19,7 +19,15 @@
 //      #7072 as it was when the queue landed it (a draft) is refused, so is
 //      one whose auto-merge was turned off on its timeline's second page, a
 //      pull request nobody held passes, and a pull request that cannot be
-//      read, or a branch that names none, is refused.
+//      read, or a branch that names none, is refused;
+//   4. #6392: a Claude session's branch that changes what runs on the box
+//      lands only with Bramble's word that Patrick authorized its head, or
+//      that his yes carries to it: #6243's new head on its old head's card is
+//      refused, so is a card that only waits, or the same words from anyone
+//      but Bramble; a head with its card, or a carried yes, read on the
+//      comments' second page, passes, as do a claude/ branch that changes
+//      nothing of the box's, Patrick's own branch, and a renamed box file
+//      counts by its old name. Main's records that cannot be read refuse it.
 //
 // Read only. The stand-in listens on 127.0.0.1 only and is closed at the end.
 'use strict';
@@ -67,6 +75,35 @@ const t7072 = [ev('auto_merge_enabled', '2026-11-27T00:51:00Z'), ev('auto_merge_
 const t7201 = [ev('auto_merge_enabled', 'a'), ev('added_to_merge_queue', '2026-11-30T17:00:00Z')];
 const t7201b = [ev('labeled', 'c'), ev('auto_merge_disabled', '2026-11-30T17:01:00Z', 'EvilPatrick06')];
 const calm = [ev('auto_merge_enabled', 'a'), ev('added_to_merge_queue', 'b')];
+// ---- 4. the Main card (#6392) ---------------------------------------------
+console.log('the Main card');
+const h6243 = '85fa1e8' + '0'.repeat(33), h605 = '605eecd' + '0'.repeat(33);
+const bramble = (body) => ({ user: { login: hold.BRAMBLE_LOGIN }, body: body });
+const authorized = (h) => bramble('Patrick authorized this head, ' + h.slice(0, 7) + ', on its Main card. Bramble puts it on auto-merge.\n\n<!-- tw:main-card:' + h + ' -->');
+const carries = (from, to) => bramble("Patrick's yes for " + from.slice(0, 7) + ' carries to this head, ' + to.slice(0, 7) + ': it changes the workflows exactly as the head he authorized did, so no new card is asked.\n\n<!-- tw:main-card:' + to + ' -->');
+const waits = (h) => bramble('A Main card for this head, ' + h.slice(0, 7) + ', waits for Patrick in the Hermes Agents app.\n\n<!-- tw:main-card:' + h + ' -->');
+const AM = require(path.join(__dirname, '..', 'scripts', 'ops', 'Auto-Merge.js'));
+const boxScripts = AM.boxScripts(path.join(__dirname, '..'));
+const wf = ['.github/workflows/build.yml'];
+const pr6243 = { number: 6243, draft: false, head: { ref: 'claude/6243-thing', sha: h6243 } };
+yes("#6243's new head on its old head's card is held, and names the file and the head",
+  /^#6243 is a Claude session's branch that changes what runs on the live box \(\.github\/workflows\/build\.yml\), and Patrick has not authorized its head, 85fa1e8, on its Main card$/.test(
+    hold.cardHeld(pr6243, wf, boxScripts, [authorized(h605)])));
+yes('  and passes once Bramble says Patrick authorized that head', hold.cardHeld(pr6243, wf, boxScripts, [authorized(h605), authorized(h6243)]) === '');
+yes('  or that his yes carries to it', hold.cardHeld(pr6243, wf, boxScripts, [authorized(h605), carries(h605, h6243)]) === '');
+yes('a card that only waits for Patrick holds it', hold.cardHeld(pr6243, wf, boxScripts, [waits(h6243)]) !== '');
+yes('  and so do the same words from anyone but Bramble',
+  hold.cardHeld(pr6243, wf, boxScripts, [{ user: { login: 'EvilPatrick06' }, body: authorized(h6243).body }]) !== '');
+yes('a verb\'s script counts as the box\'s (' + boxScripts[0] + ')', hold.cardHeld(pr6243, [boxScripts[0]], boxScripts, []) !== '');
+yes('a claude/ branch that changes nothing of the box\'s needs no card', hold.cardHeld(pr6243, ['docs/README.md'], boxScripts, []) === '');
+yes("Patrick's own branch needs none here", hold.cardHeld({ number: 1, head: { ref: 'patrick/wf', sha: h6243 } }, wf, boxScripts, []) === '');
+
+const card = {
+  6243: { pr: pr6243, files: [{ filename: '.github/workflows/build.yml' }], comments: [authorized(h605)] },
+  6244: { pr: { number: 6244, draft: false, head: { ref: 'claude/6244-x', sha: h6243 } }, files: [{ filename: 'docs/x.md', previous_filename: '.github/workflows/old.yml' }],
+    comments: [waits(h6243)], more: [{ user: { login: 'someone' }, body: 'hi' }, carries(h605, h6243)] },
+  6245: { pr: { number: 6245, draft: false, head: { ref: 'claude/6245-x', sha: h6243 } }, files: [{ filename: 'docs/x.md', previous_filename: '.github/workflows/old.yml' }], comments: [] },
+};
 const seen = [];
 const server = http.createServer((req, res) => {
   seen.push(req.method + ' ' + req.url + ' ' + (req.headers.authorization || ''));
@@ -85,13 +122,23 @@ const server = http.createServer((req, res) => {
   if (u === '/repos/ThornswoodRP/Thornswood/issues/7201/timeline?per_page=100&page=2') return send(200, t7201b);
   if (u === '/repos/ThornswoodRP/Thornswood/pulls/7200') return send(200, { number: 7200, draft: false });
   if (u === '/repos/ThornswoodRP/Thornswood/issues/7200/timeline?per_page=100') return send(200, calm);
+  for (const k of Object.keys(card)) {
+    const c = card[k];
+    if (u === '/repos/ThornswoodRP/Thornswood/pulls/' + k) return send(200, c.pr);
+    if (u === '/repos/ThornswoodRP/Thornswood/issues/' + k + '/timeline?per_page=100') return send(200, calm);
+    if (u === '/repos/ThornswoodRP/Thornswood/pulls/' + k + '/files?per_page=100') return send(200, c.files);
+    if (u === '/repos/ThornswoodRP/Thornswood/issues/' + k + '/comments?per_page=100')
+      return send(200, c.comments, c.more ? '<' + base + '/repos/ThornswoodRP/Thornswood/issues/' + k + '/comments?per_page=100&page=2>; rel="next"' : null);
+    if (u === '/repos/ThornswoodRP/Thornswood/issues/' + k + '/comments?per_page=100&page=2') return send(200, c.more || []);
+  }
+  if (/^\/repos\/ThornswoodRP\/Thornswood\/(pulls\/72\d\d\/files|issues\/72\d\d\/comments)\?per_page=100$/.test(u) || /^\/repos\/ThornswoodRP\/Thornswood\/(pulls\/7072\/files|issues\/7072\/comments)\?per_page=100$/.test(u)) return send(200, []);
   return send(404, { message: 'Not Found' });
 });
 
-async function run(ref) {
+async function run(ref, root) {
   const said = [];
   const code = await hold.check({ QUEUE_REF: ref, GITHUB_REPOSITORY: 'ThornswoodRP/Thornswood', GH_TOKEN: 'stand-in',
-    GITHUB_API_URL: 'http://127.0.0.1:' + server.address().port }, (l) => said.push(l));
+    GITHUB_API_URL: 'http://127.0.0.1:' + server.address().port, CARD_ROOT: root }, (l) => said.push(l));
   return { code: code, said: said.join('\n') };
 }
 
@@ -107,7 +154,16 @@ server.listen(0, '127.0.0.1', async () => {
     yes('  which it read on the timeline\'s second page, with the run\'s token',
       seen.some((s) => /7201\/timeline\?per_page=100&page=2 Bearer stand-in$/.test(s)));
     r = await run('gh-readonly-queue/main/pr-7200-' + sha);
-    yes('a pull request nobody held passes', r.code === 0 && /^#7200 is not a draft, and nothing turned its auto-merge off/.test(r.said));
+    yes('a pull request nobody held passes', r.code === 0 && /^#7200 is not a draft, nothing turned its auto-merge off since it entered the queue, and it needs no Main card/.test(r.said));
+    r = await run('gh-readonly-queue/main/pr-6243-' + sha);
+    yes("#6243's new head on its old head's card is refused (exit " + r.code + ')',
+      r.code === 1 && /^::error::#6243 is a Claude session's branch .* has not authorized its head, 85fa1e8, on its Main card, so the queue may not land it \(#6392\)/.test(r.said));
+    r = await run('gh-readonly-queue/main/pr-6244-' + sha);
+    yes('a head whose carried yes is on the comments\' second page passes, its renamed workflow counted', r.code === 0 && seen.some((x) => /6244\/comments\?per_page=100&page=2 Bearer stand-in$/.test(x)));
+    r = await run('gh-readonly-queue/main/pr-6245-' + sha);
+    yes('  and with no card, that renamed workflow holds it', r.code === 1 && /\(\.github\/workflows\/old\.yml\)/.test(r.said));
+    r = await run('gh-readonly-queue/main/pr-7200-' + sha, path.join(__dirname, 'no-such-folder-6392'));
+    yes("main's records that cannot be read refuse it", r.code === 1 && /verb lists or records\/remote-commands\.json could not be read, so the queue may not land #7200/.test(r.said));
     r = await run('gh-readonly-queue/main/pr-7300-' + sha);
     yes('a pull request that cannot be read is refused, and says so', r.code === 1 && /could not be read, so the queue may not land it: GET .* answered 404/.test(r.said));
     r = await run('main');

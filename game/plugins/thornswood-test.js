@@ -41,7 +41,7 @@
 //   {"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}  the nearest crop plot of those bases
 //   {"do":"watch","what":"activate","form":"64b3f:Skyrim.esm"}  was a press on it sent, is it picked
 //   {"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}  stand before that reference
-//   {"do":"refs","refs":["a9d96:Skyrim.esm"]}  what the game holds for each: drawn, open, loaded
+//   {"do":"refs","refs":["a9d96:Skyrim.esm"],"nodes":["DoorLeft"]}  what the game holds for each: drawn, open, loaded, its nodes
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
 // Any step may carry "task": <issue>; a failing one ends that test task and
@@ -470,6 +470,26 @@ function readRefs(pc, s) {
       cell: read(function () { const c = ref.getParentCell(); return c ? (c.getFormID() >>> 0).toString(16) : ''; }),
       dist: typeof x === 'number' && typeof y === 'number' && typeof z === 'number' ? Math.round(Math.hypot(x - px, y - py, z - pz)) : null
     });
+    // Named nodes of its 3D (#7480: a gate's two leaves, DoorLeft and
+    // DoorRight, against the frame they hang in): whether the node is there,
+    // its scale, and its spot in the world and in its parent, as the game's
+    // own NetImmerse reads them. Only once the 3D is loaded, when there is a
+    // node to read.
+    if (Array.isArray(s.nodes) && rows[rows.length - 1].loaded === true) {
+      const N = sp.NetImmerse;
+      rows[rows.length - 1].nodes = s.nodes.map(function (nm) {
+        const n = String(nm);
+        if (!N) { return { node: n, has: 'no NetImmerse in this platform' }; }
+        const has = read(function () { return N.hasNode(ref, n, false); });
+        if (has !== true) { return { node: n, has: has }; }
+        return {
+          node: n, has: true,
+          scale: read(function () { return Math.round(N.getNodeScale(ref, n, false) * 1000) / 1000; }),
+          world: [round(read(function () { return N.getNodeWorldPositionX(ref, n, false); })), round(read(function () { return N.getNodeWorldPositionY(ref, n, false); })), round(read(function () { return N.getNodeWorldPositionZ(ref, n, false); }))],
+          local: [round(read(function () { return N.getNodeLocalPositionX(ref, n, false); })), round(read(function () { return N.getNodeLocalPositionY(ref, n, false); })), round(read(function () { return N.getNodeLocalPositionZ(ref, n, false); }))]
+        };
+      });
+    }
   }
   let on = '';
   try { const r = sp.Game.getCurrentCrosshairRef(); on = r ? refName(r) : ''; } catch (e) { on = 'threw: ' + e; }
@@ -710,7 +730,7 @@ let ackReadAt = 0;
 function ask(what, arg) {
   askNo++;
   const row = { t: 'ask', n: askNo, do: what, arg: arg };
-  if (what === 'wheel') { row.i = at; }
+  if (what === 'wheel' || what === 'turn') { row.i = at; }
   write(row);
   return askNo;
 }
@@ -748,11 +768,16 @@ let passed = 0;
 // own "task" results line, passed or failed.
 const failedTasks = [];
 let inventoryKey = null;
-let cameraWheelStart = null;
-let cameraWheelRequest = null;
+let cameraInputStart = null;
+let cameraInputRequest = null;
 
-// #6593: an explicitly opted-in timed wait observes the first wheel attempts.
-// No camera, position, input or control setter is called. Only local run receipts.
+function isCameraInput(step) {
+  return step && ((step.do === 'wheel' && (step.delta === 120 || step.delta === -120)) ||
+    (step.do === 'turn' && (step.delta === 96 || step.delta === -96)));
+}
+
+// Camera traces run only in opted-in steps and write local receipts. This
+// plugin observes game state while the runner delivers requested mouse input.
 // buttonEvent is delivered outside the update/Papyrus context, so its "before"
 // is the last update sample (with its age), not a synchronous camera read.
 if (steps.some(s => s && s.cameraTrace === true)) {
@@ -761,7 +786,7 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     'TweenMenu', 'Console Native UI Menu', 'Dialogue Menu'];
   let active = null;
   let receipts = 0;
-  let wheelCount = 0;
+  let inputCount = 0;
   let traceUntil = 0;
   function safe(read) { try { return read(); } catch (e) { return null; } }
   function number(value) { return typeof value === 'number' && Number.isFinite(value) ? value : null; }
@@ -801,22 +826,23 @@ if (steps.some(s => s && s.cameraTrace === true)) {
       lookingControls: flag(() => sp.Game.isLookingControlsEnabled()),
       menus: menus.filter(name => !!openMenus[name]) };
   }
-  function record(phase, value, wheel) {
+  function record(phase, value, input) {
     if (receipts >= 64) { return; }
     const row = { t: 'camera-trace', phase: phase, i: active.i, sample: value };
-    if (wheel) {
-      row.wheel = wheel.n;
-      row.direction = wheel.direction;
-      row.eventSource = wheel.platform ? 'platform-request' : 'game-buttonEvent';
-      row.wheelAt = wheel.at;
-      row.beforeSampleAgeMs = Math.max(0, wheel.at - wheel.before.sampledAt);
-      if (wheel.platform) {
-        row.requestedDelta = wheel.direction === 'up' ? 120 : -120;
-        row.platformAccepted = wheel.acknowledged ? wheel.acknowledged.ok : null;
-        row.platformAckAt = wheel.acknowledged ? wheel.acknowledged.at : null;
+    if (input) {
+      row[input.kind] = input.n;
+      row.direction = input.direction;
+      row.eventSource = input.platform ? 'platform-request' : 'game-buttonEvent';
+      row[input.kind + 'At'] = input.at;
+      row.beforeSampleAgeMs = Math.max(0, input.at - input.before.sampledAt);
+      if (input.platform) {
+        row.requestedDelta = input.delta;
+        row.platformAccepted = input.acknowledged ? input.acknowledged.ok : null;
+        row.platformAckAt = input.acknowledged ? input.acknowledged.at : null;
+        if (input.kind === 'turn') { row.gameMouseObserved = input.gameMouseObserved; }
       }
-      if (phase !== 'wheel-before' && phase !== 'wheel-request-before') {
-        const before = wheel.before;
+      if (!phase.endsWith('-before')) {
+        const before = input.before;
         row.sameOwnerEpoch = before.ownerEpoch !== null && before.ownerEpoch === value.ownerEpoch &&
           before.targetWorld === value.targetWorld && before.cell === value.cell && before.world === value.world;
         row.actorDeltaXYZ = before.actorXYZ && value.actorXYZ && before.cell === value.cell && before.world === value.world
@@ -826,23 +852,35 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     receipts++;
     write(row);
   }
-  cameraWheelStart = function (delta) {
-    if (!active || active.i !== at || Date.now() >= active.until || wheelCount >= 8 || receipts >= 63) { return false; }
-    cameraWheelRequest = { n: ++wheelCount, direction: delta === 120 ? 'up' : 'down', at: Date.now(),
-      before: active.last, platform: true, acknowledged: null, after: false, done: false };
-    active.pending.push(cameraWheelRequest);
-    record('wheel-request-before', cameraWheelRequest.before, cameraWheelRequest);
+  cameraInputStart = function (kind, delta) {
+    if (!active || active.i !== at || Date.now() >= active.until || inputCount >= 8 || receipts >= 63) { return false; }
+    let direction = delta > 0 ? 'right' : 'left';
+    if (kind === 'wheel') { direction = delta > 0 ? 'up' : 'down'; }
+    cameraInputRequest = { kind: kind, n: ++inputCount, direction: direction, delta: delta, at: Date.now(),
+      before: active.last, platform: true, acknowledged: null, after: false, done: false, gameMouseObserved: false };
+    active.pending.push(cameraInputRequest);
+    record(kind + '-request-before', cameraInputRequest.before, cameraInputRequest);
     return true;
   };
   sp.on('buttonEvent', function (e) {
-    if (!active || finished || failing || at !== active.i || Date.now() >= active.until || wheelCount >= 8 ||
+    if (!active || finished || failing || at !== active.i || Date.now() >= active.until || inputCount >= 8 ||
         !e || e.device !== 1 || (e.code !== 8 && e.code !== 9) || !e.isDown || e.isUp || e.isRepeating || e.isHeld) { return; }
     // Native ButtonEventData exports the device-local mouse idCode (8/9),
     // not the 256-offset DxScanCode enum (264/265).
-    const wheel = { n: ++wheelCount, direction: e.code === 8 ? 'up' : 'down', at: Date.now(), before: active.last, after: false };
+    const wheel = { kind: 'wheel', n: ++inputCount, direction: e.code === 8 ? 'up' : 'down', at: Date.now(), before: active.last, after: false };
     active.pending.push(wheel);
     record('wheel-before', wheel.before, wheel);
   });
+  if (steps.some(s => s && s.do === 'turn' && s.cameraTrace === true)) {
+    sp.on('mouseMove', function (e) {
+      const turn = cameraInputRequest;
+      if (!active || finished || failing || at !== active.i || Date.now() >= active.until ||
+          !turn || turn.kind !== 'turn' || turn.done || !active.pending.includes(turn)) { return; }
+      if (e && e.device === 1 && Number.isFinite(e.inputX) && e.inputX * turn.delta > 0) {
+        turn.gameMouseObserved = true;
+      }
+    });
+  }
   sp.on('update', function () {
     const now = Date.now();
     if (active && (finished || failing || at !== active.i || now >= active.until || receipts >= 63)) {
@@ -852,8 +890,7 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     if (finished || failing) { return; }
     const step = steps[at];
     const timed = step && step.do === 'wait' && step.for === 'time' && Number.isFinite(step.ms) && step.ms > 0;
-    const wheelStep = step && step.do === 'wheel' && (step.delta === 120 || step.delta === -120);
-    if (!active && receipts < 63 && (!traceUntil || now < traceUntil) && !seen.has(at) && step && step.cameraTrace === true && (timed || wheelStep)) {
+    if (!active && receipts < 63 && (!traceUntil || now < traceUntil) && !seen.has(at) && step && step.cameraTrace === true && (timed || isCameraInput(step))) {
       seen.add(at);
       if (!traceUntil) { traceUntil = now + 30000; }
       active = { i: at, until: timed ? Math.min(now + step.ms, traceUntil) : traceUntil, last: sample(), pending: [] };
@@ -863,11 +900,12 @@ if (steps.some(s => s && s.cameraTrace === true)) {
     const due = active.pending.some(w => (!w.platform || w.acknowledged) && (!w.after || now - (w.acknowledged ? w.acknowledged.at : w.at) >= 250));
     if (!due && now - active.last.sampledAt < 250) { return; }
     const value = sample();
-    for (const wheel of active.pending) {
-      if (wheel.platform && !wheel.acknowledged) { continue; }
-      const since = wheel.acknowledged ? wheel.acknowledged.at : wheel.at;
-      if (!wheel.after) { record(wheel.platform ? 'wheel-ack-after' : 'wheel-after', value, wheel); wheel.after = true; }
-      else if (now - since >= 250) { record(wheel.platform ? 'wheel-ack-settled' : 'wheel-settled', value, wheel); wheel.done = true; }
+    for (const input of active.pending) {
+      if (input.platform && !input.acknowledged) { continue; }
+      const since = input.acknowledged ? input.acknowledged.at : input.at;
+      const phase = input.kind + (input.platform ? '-ack' : '');
+      if (!input.after) { record(phase + '-after', value, input); input.after = true; }
+      else if (now - since >= 250) { record(phase + '-settled', value, input); input.done = true; }
     }
     active.pending = active.pending.filter(w => !w.done);
     if (value.cameraState !== active.last.cameraState) { record('state', value); }
@@ -993,26 +1031,27 @@ sp.on('tick', function () {
   const late = now - stepAt > limit;
 
   switch (s.do) {
-    case 'wheel': {
-      if (s.cameraTrace !== true || (s.delta !== 120 && s.delta !== -120)) {
-        fail('a wheel step needs cameraTrace and exactly one signed detent (120 or -120)'); return;
+    case 'wheel':
+    case 'turn': {
+      if (s.cameraTrace !== true || !isCameraInput(s)) {
+        fail('a camera input step needs cameraTrace and one supported signed delta'); return;
       }
-      if (late) { fail('the bounded wheel request or its camera samples did not complete'); return; }
+      if (late) { fail('the camera input request or its samples did not complete'); return; }
       if (!waitingAsk) {
         // The update handler must capture the before sample before Windows
         // receives this request. No game API is called from this tick.
-        if (cameraWheelStart && cameraWheelStart(s.delta)) { waitingAsk = ask('wheel', s.delta); }
+        if (cameraInputStart && cameraInputStart(s.do, s.delta)) { waitingAsk = ask(s.do, s.delta); }
         return;
       }
       const reply = readAck(waitingAsk);
-      if (reply && cameraWheelRequest) {
-        if (!cameraWheelRequest.acknowledged) {
-          cameraWheelRequest.acknowledged = { ok: reply.ok === true, at: now };
+      if (reply && cameraInputRequest) {
+        if (!cameraInputRequest.acknowledged) {
+          cameraInputRequest.acknowledged = { ok: reply.ok === true, at: now };
           return;
         }
-        if (cameraWheelRequest.done) {
-          if (cameraWheelRequest.acknowledged.ok) { pass('Windows accepted one wheel event; camera observations are separate evidence'); }
-          else { fail(String(reply.note || 'Windows did not accept the wheel request')); }
+        if (cameraInputRequest.done) {
+          if (cameraInputRequest.acknowledged.ok) { pass('Windows accepted one mouse event; camera observations are separate evidence'); }
+          else { fail(String(reply.note || 'Windows did not accept the mouse request')); }
         }
       }
       return;

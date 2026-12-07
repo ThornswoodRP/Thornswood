@@ -231,7 +231,7 @@ function load() {
   };
   vm.runInContext(PLACE_ACTORS + '\n' +
                   COMMANDS.split('const WORDS').join('var WORDS').split('const PLAYER_WORDS').join('var PLAYER_WORDS') +
-                  '\n' + STUCK + '\n' + STAFF, box, { filename: 'gamemode.js (commands, stuck and staff)' });
+'\n' + STUCK + '\n' + require('./fixtures/character-number-source')(src) + '\n' + STAFF, box, { filename: 'gamemode.js (commands, stuck and staff)' });
   w.box = box;
   w.poll = w.timers.filter(function (t) { return t.ms === 1500; })[0];
   w.stuck = box.__thornswoodStuck;

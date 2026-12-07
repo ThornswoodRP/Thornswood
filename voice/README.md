@@ -244,5 +244,5 @@ it the way the chat page does (`scripts\bot\relay.js`, #5196). `.\scripts\deploy
 `voice-server.js` and `headlines.js`, restarts the task and waits
 for `/health` on the box; the dev service is the same script with
 `-Root C:\Thornswood-Voice-Dev -Port 7789 -TaskName 'Thornswood Dev Voice'`.
-`Go.ps1` without `-SkipServer` also copies this file over the live one and
-restarts it.
+It is the only way voice reaches the box: `Go.ps1` reads `/health` and changes
+nothing (#4621).

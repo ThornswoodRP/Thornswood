@@ -20,8 +20,22 @@
 # A line "Test task for #N: <title>" in the pull request's body, with the
 # steps under it, marks it as the fix for #N. The block runs to the next such
 # line, a heading, a --- rule, a line that starts with an emoji (the
-# "Generated with" footer) or the end. Patrick approved this on the board
-# review page, 21 Oct. bot/pr_tasks.py reads the body with the same three
+# "Generated with" footer), one of the pull request's own lines or the end.
+#
+# ONLY THE TEST TASK'S OWN LINES (#8127). A "Release note:" or "Whose work:"
+# line is the pull request's, never the test task's, and ends the block
+# wherever it is. After a blank line, the block goes on only with a line of
+# its own: a numbered step, "What should happen:", "What it checks:",
+# "Server:" or "Build:".
+# Anything else there, a review or draft note, the template's checkboxes, is
+# the pull request talking and ends it. Until then the block ran to the next
+# heading, so the Release note block and the draft notes written under the
+# test task were copied onto the issue and posted for testers: on 6 Dec 2026
+# 74 of the 263 Main posts up ended in a Release note block and 12 in
+# "Whose work" or a draft note. Of 400 merged pull requests with a test task
+# read that day, the only text this rule leaves out that was not one of those
+# was one note to developers. Patrick approved this on the board
+# review page, 21 Oct. bot/pr_tasks.py reads the body with the same
 # patterns while the pull request is open, and test-tasks.yml holds every
 # block to the bot's post rules there (#5199); change a pattern here and
 # change it there, or bot/tests/test-5199-pr-tasks.py fails.
@@ -157,12 +171,16 @@ jobs:
               $k = [regex]::Match($l, '^\s*Known issue for #(\d+)\s*:\s*(.+?)\s*$')
               if ($m.Success -or $k.Success) {
                 $g = if ($m.Success) { $m } else { $k }
-                $cur = [ordered]@{ issue = [int]$g.Groups[1].Value; title = $g.Groups[2].Value; rest = New-Object System.Collections.Generic.List[string] }
+                $cur = [ordered]@{ issue = [int]$g.Groups[1].Value; title = $g.Groups[2].Value; rest = New-Object System.Collections.Generic.List[string]; task = $m.Success; gap = $false }
                 if ($m.Success) { $tasks.Add($cur) } else { $known.Add($cur) }
                 continue
               }
               if ($cur -and ($l -match '^\s*#{1,6}\s' -or $l -match '^\s*---\s*$' -or $l -match '^\s*[\uD800-\uDBFF]')) { $cur = $null; continue }
-              if ($cur) { $cur.rest.Add($l) }
+              # The pull request's own lines are never the block's (#8127,
+              # header, ONLY THE TEST TASK'S OWN LINES).
+              if ($cur -and $l -match '(?i)^\s*(?:Release note|Whose work)\s*:') { $cur = $null; continue }
+              if ($cur -and $cur.task -and $cur.gap -and $l.Trim() -and $l -notmatch '(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)') { $cur = $null; continue }
+              if ($cur) { $cur.rest.Add($l); $cur.gap = -not $l.Trim() }
             }
             # Each known issue, as the bot reads it (header, A KNOWN ISSUE).
             foreach ($t in $known) {
@@ -209,7 +227,10 @@ jobs:
               } else {
                 $when = 'The main release that carries it closes this issue once the live server runs it, with a comment holding exactly this (close-shipped.yml, scripts/release/Close-ShippedIssues.ps1):'
               }
-              $body = ('Pull request #{0} merged ({1}), so this is in Merged and stays open: the merge puts the fix on the main branch, not on the main server testers play. {2}' -f $num, ([string]$p.merge_commit_sha).Substring(0, 12), $when) + "`n`n" + '```' + "`n" + 'Test task: ' + $t.title + "`n" + $steps + "`n" + '```' + "`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"
+              $unchanged = @($known | Where-Object { $_.issue -eq $t.issue -and $_.title -match '^\s*unchanged\b' -and -not (($_.rest -join "`n").Trim()) }).Count -gt 0
+              $body = ('Pull request #{0} merged ({1}), so this is in Merged and stays open: the merge puts the fix on the main branch, not on the main server testers play. {2}' -f $num, ([string]$p.merge_commit_sha).Substring(0, 12), $when) + "`n`n" + '```' + "`n" + 'Test task: ' + $t.title + "`n" + $steps + "`n" + '```'
+              if ($unchanged) { $body += "`n`n<!-- tw-known-unchanged -->" }
+              $body += "`n`n---`n_Done on merge, .github/workflows/done-on-merge.yml_"
               Invoke-RestMethod -Method Post -Uri ("$api/issues/" + $t.issue + '/comments') -Headers $h -Body (@{ body = $body } | ConvertTo-Json -Compress) -ContentType 'application/json' | Out-Null
               Write-Host ("#{0} finishes #{1}: test task written on the issue" -f $num, $t.issue)
             }
