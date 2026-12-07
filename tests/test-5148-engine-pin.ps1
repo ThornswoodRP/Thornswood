@@ -330,6 +330,23 @@ $n = Get-EnginePinNotes $P $H $fake
 Yes '  two notes join into one, the second headline as a line under the first' ($n.ReleaseNote -eq "The loading screen shows no flash`n- The screen stays dark until the picture is up.`n- An equipped form stays on`n- A worn piece is never drunk by mistake.")
 $pin = [IO.File]::ReadAllText((Join-Path $root 'scripts/release/Update-EnginePin.ps1'))
 
+# #8317: GitHub's own cross-repository form and the issue's address name an
+# issue too, and so does a block headed that way; a bare "#N" is the fork's
+# own number, and another repository called Thornswood-something is not ours.
+$script:body81 = @'
+Refs ThornswoodRP/Thornswood#7689 and EvilPatrick06/Thornswood#4890.
+See https://github.com/ThornswoodRP/Thornswood/issues/6621 for the report.
+Not ThornswoodRP/Thornswood-Ops#12, ThornswoodRP/skymp#180, MyThornswood #5 or #42.
+
+Test task for ThornswoodRP/Thornswood#6796: Sit once and stay seated
+Server: Main
+1. Sit on a bench.
+What should happen: You stay seated.
+'@
+$cross = Get-EnginePinNotes $P $H $fake
+Yes 'the cross-repository form and the address name issues, and nothing else does' ((@($cross.Issues) -join ',') -eq '3130,4890,6621,6796,7689')
+Yes 'a test task headed with the cross-repository form comes over as done-on-merge.yml reads it' ($cross.TestTasks.Count -eq 2 -and $cross.TestTasks[1] -ceq "Test task for #6796: Sit once and stay seated`nServer: Main`n1. Sit on a bench.`nWhat should happen: You stay seated.")
+
 # Explicit fork-authored known issues travel beside test tasks. A reference
 # alone must never invent an unchanged declaration for the author.
 $script:body81 = @'
