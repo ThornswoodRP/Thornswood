@@ -52,8 +52,8 @@ const SPOTS = table('FIRE_SPOTS', { reach: 300, inside: 90, items: {} });
 const FIRE_SPOTS = { reach: SPOTS.reach, inside: SPOTS.inside, items: {} };
 /*
   EVERYDAY CLOTHES (#6479): the starting farm clothes and boots. The place
-  targets are for somebody dressed like this, and bare skin takes
-  NEEDS.wear.bare off, so a scenario wears these unless it says otherwise.
+  targets are for somebody dressed like this, and each piece is worth its own
+  degrees against them, so a scenario wears these unless it says otherwise.
 */
 const EVERYDAY = ['1be1a:Skyrim.esm', '1be1b:Skyrim.esm'];
 
@@ -130,7 +130,7 @@ function run(what, place, opts) {
     at.push(Math.round(api.view(id).temp));
   }
   const v = api.view(id);
-  return { what: what, target: v0.tempTarget, at: at, band: v.tempBand, cover: v.cover };
+  return { what: what, target: v0.tempTarget, at: at, band: v.tempBand, clothes: v.clothes };
 }
 
 function warm(desc) {
@@ -145,6 +145,10 @@ function warm(desc) {
 const furBody = warm({ m: 'fur', c: 'body' });
 const furFeet = warm({ m: 'fur', c: 'feet' });
 const clothBody = warm({ m: 'cloth', c: 'body' });
+const furHead = warm({ m: 'fur', c: 'head,hair,circlet,ears' }) || warm({ m: 'fur', c: 'head' });
+const furHands = warm({ m: 'fur', c: 'hands' });
+const steelBody = warm({ m: 'heavy', c: 'body' });
+const steelFeet = warm({ m: 'heavy', c: 'feet' });
 
 /*
   A weather id out of the installed table, by what kind it is, AS THE CLIENT
@@ -194,6 +198,15 @@ rows.push(run('at a forge', 'fire', { roof: true }));
 if (furBody && furFeet) {
   rows.push(run('snow, nothing on', 'snow', { sky: sky('snow'), wear: [] }));
   rows.push(run('snow, fur body and boots', 'snow', { sky: sky('snow'), wear: [furBody, furFeet] }));
+  if (furHead && furHands) {
+    const furs = [furBody, furFeet, furHead, furHands];
+    rows.push(run('snow, fur head to toe', 'snow', { sky: sky('snow'), wear: furs }));
+    rows.push(run('indoors, fur head to toe', 'indoors', { roof: true, wear: furs }));
+    rows.push(run('at a forge, fur head to toe', 'fire', { roof: true, wear: furs }));
+  }
+}
+if (steelBody && steelFeet) {
+  rows.push(run('snow, steel cuirass and boots', 'snow', { sky: sky('snow'), wear: [steelBody, steelFeet] }));
 }
 if (clothBody) {
   rows.push(run('snow, a cloth shirt', 'snow', { sky: sky('snow'), wear: [clothBody] }));
@@ -206,13 +219,13 @@ console.log('comfort is 50. target is where it is heading; the four numbers are'
 console.log('what the meter reads after 10s, 30s, 1m and 3m from a fresh 50.');
 console.log('everybody wears the starting farm clothes and boots unless it says.');
 console.log('');
-console.log('  ' + 'situation'.padEnd(38) + 'target   10s  30s   1m   3m   cover  band');
+console.log('  ' + 'situation'.padEnd(38) + 'target   10s  30s   1m   3m  clothes band');
 console.log('  ' + '-'.repeat(84));
 for (const r of rows) {
   console.log('  ' + r.what.padEnd(38) +
               String(r.target).padStart(5) + '   ' +
               r.at.map((n) => String(n).padStart(4)).join(' ') + '   ' +
-              (r.cover + '%').padStart(5) + '  ' + r.band);
+              String(r.clothes).padStart(6) + '  ' + r.band);
 }
 console.log('');
 

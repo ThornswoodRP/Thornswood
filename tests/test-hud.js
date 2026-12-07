@@ -375,6 +375,49 @@ if (hud) {
     yes('S4 but a real change does draw', !!d.handed);
   }
 
+  /*
+    S8: THE READING IS LIVE (#6479). Patrick, 7 December: "the indicator is
+    either completly wrong so fucking behind", "make it all live". The server
+    stamps each record with where the reading is heading and its half life
+    (needs.ts, heading), and the HUD runs that curve itself between records,
+    so the number moves while you stand at a fire instead of at the next
+    write.
+  */
+  {
+    const realNow = Date.now;
+    let clock = 5000000;
+    Date.now = function () { return clock; };
+    try {
+      const st = {};
+      const shown = r => (r.made['ts-hud'] ? r.made['ts-hud'].innerHTML.match(/(Freezing|Cold|Chilly|Fine|Warm|Hot|Burning) (\d+)/) : null);
+      const atFire = { food: 80, drink: 80, rest: 80, temp: 50, at: 1000, tempTo: 82, tempHalf: 30000 };
+      const a = shown(run(made, atFire, st));
+      yes('S8 a record heading up shows its own reading first (' + (a && a[0]) + ')', !!a && a[2] === '50');
+      clock += 30000;
+      const b = shown(run(made, atFire, st));
+      yes('S8 thirty seconds on, with no new record, it has climbed half the way (' + (b && b[0]) + ')',
+          !!b && b[0] === 'Warm 66');
+      clock += 200;
+      yes('S8 and a frame that rounds the same draws nothing', !run(made, atFire, st).handed);
+      // Stepping back: the server writes 66 heading for 40 at 90 seconds.
+      const away = { food: 80, drink: 80, rest: 80, temp: 66, at: 31000, tempTo: 40, tempHalf: 90000 };
+      const c = run(made, away, st);
+      yes('S8 a new record starts again from the server\'s own reading, which the screen already shows',
+          !c.handed);
+      clock += 90000;
+      const d = shown(run(made, away, st));
+      yes('S8 and ninety seconds on it has cooled half the way (' + (d && d[0]) + ')', !!d && d[2] === '53');
+      // A record with nowhere to head (god mode, creation, an older server).
+      const still = { food: 80, drink: 80, rest: 80, temp: 47, at: 99000, tempTo: 47, tempHalf: 0 };
+      run(made, still, st); clock += 60000;
+      const e = shown(run(made, still, st)) || shown(run(made, Object.assign({}, still, { food: 79 }), st));
+      yes('S8 a record that heads nowhere stays where the server put it (' + (e && e[0]) + ')', !!e && e[2] === '47');
+      const old = { food: 80, drink: 80, rest: 80, temp: 44, at: 100000 };
+      const f = shown(run(made, old, st));
+      yes('S8 and a record with no heading at all is drawn as it is (' + (f && f[0]) + ')', !!f && f[2] === '44');
+    } finally { Date.now = realNow; }
+  }
+
   // S5: no state, no drawing. Fails shut rather than every frame.
   {
     const r = run(made, { food: 50, drink: 50, rest: 50, temp: 50 }, null);

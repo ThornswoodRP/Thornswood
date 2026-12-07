@@ -229,7 +229,12 @@
       docs/systems/professions/woodworker.md, "the hottest the warmth rules
       allow: +48 at your feet, and still 0 at 300". See carverFire().
     */
-    fire: { at: 34, master: 48, reach: 300 },
+    /*
+      every and step: how often the server measures everybody's fire from
+      where it has them, and how far they move before that changes the
+      record (#6479, fireTick). 25 units is about 3 degrees of a fire.
+    */
+    fire: { at: 34, master: 48, reach: 300, every: 1000, step: 25 },
 
     /*
       AND IT SPREADS.
@@ -292,10 +297,23 @@
       on cloth, the middle, so an unclassified mod piece is neither a blessing
       nor a punishment.
 
+      EACH PIECE IS WORTH DEGREES (#6479). Patrick, 7 December: "Injdividual
+      clothes should affect it so like 2 clothes items should be warmer than
+      1" and "Different clothes/armor should be warmer or colder depending on
+      the armour/clothes". Until then clothes only pulled the target toward
+      comfortable by a share of how far the place was from 50, so on a mild
+      day nothing anybody wore moved the number. Now each part somebody has
+      covered is worth perPart x material x `degrees`, by the warmest piece
+      on that part, and the parts add up: a shirt and boots are worth 10, a
+      hood on top of them another 1 or 4, fur head to toe 32, steel head to
+      toe 14. Everything together is never worth more than `most` x
+      `degrees`.
+
       AND IT CUTS BOTH WAYS, which is the part that makes it a choice rather
-      than a number to maximise. Warm clothes pull a cold place back toward
-      comfortable. In a HOT place they push it further the other way: full
-      plate at a forge is worse than a shirt, and `heat` is how much worse.
+      than a number to maximise. Less than everyday clothes is colder
+      anywhere. More than them counts in full up to comfortable and at
+      `heat` past it, so fur at a forge is hotter than a shirt, and fur in an
+      inn is warm rather than an oven.
     */
     wear: {
       perPart: { body: 0.26, pelvis: 0.09, legs: 0.04, head: 0.10, hair: 0.03,
@@ -305,32 +323,23 @@
       material: { fur: 1.0, leather: 0.75, light: 0.55, cloth: 0.5,
                   heavy: 0.45, none: 0 },
       most: 0.8,
-      heat: 0.5,
+      heat: 0.25,
+      degrees: 60,
       /*
         BARE SKIN IS COLDER, WHEREVER YOU ARE (#6479).
 
-        Patrick, 23 September: "no clothes should equal colder". The pull
-        toward comfortable above is a share of how far the place is from 50,
-        so on a mild day there was almost nothing for clothes to pull: the
-        starting farm clothes and boots were worth 0.7 of a degree indoors
-        and 1 on a clear day, the reading rounded the same, and he reported
-        it twice (23 September, then 17 November on main) as clothes doing
-        nothing. Measured on the box on 6 December: the server records the
-        clothes going on and off and the warmth table resolves every row, so
-        the clothes were counted, and counted as worth nothing.
+        Patrick, 23 September: "no clothes should equal colder". Measured on
+        the box on 6 December: the server records the clothes going on and
+        off and the warmth table resolves every row, so the clothes were
+        counted, and counted as worth under a degree on a mild day.
 
-        So the place targets are for somebody in everyday clothes, something
-        on the body and something on the feet, and bare skin takes `bare`
-        degrees off wherever they are, a roof and a fire included. `dressed`
-        is how much of a person everyday clothes cover (perPart's body and
-        feet). A share of it uncovered takes that share of `bare`: boots
-        alone leave most of the chill, a shirt alone a fifth of it. Each
-        piece covers its own parts once, whatever it is made of; what it is
-        made of is still the pull above. A bad burn halves the cover the
-        same way it halves the warmth.
+        So the place targets are for somebody in everyday clothes, cloth on
+        the body and on the feet, which are worth 10 (everyday()). Whatever
+        somebody has on is measured against that: bare skin is 10 colder
+        anywhere, a roof and a fire included, boots alone 8, and anything
+        warmer than a shirt and boots adds (see `degrees` above).
       */
-      bare: 10,
-      dressed: 0.33,
+      everyday: ['body', 'feet'],
       /*
         A Master Weaver's garment (#1398): "ignores 4 degrees of exposure on
         top of the table", docs/systems/temperature.md. mark is what the craft
@@ -998,8 +1007,41 @@
 
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
+    heading(actorId, n);
     try { mp.set(actorId, NEEDS_PROPERTY, n); return true; }
     catch (e) { return false; }
+  }
+
+  /*
+    WHERE THE READING IS HEADING, ON EVERY RECORD WRITTEN (#6479).
+
+    Patrick, 7 December: "the indicator is either completly wrong so fucking
+    behind and I keep saying make it all live". The HUD drew the reading the
+    server last wrote, and the server writes it when something changes or at
+    the 20 second tick. Between writes the meter was moving and the screen
+    was not: at a fire the number jumped every 20 seconds, and in between a
+    change the server had already taken (a step out of the rain, a coat put
+    on) showed nothing at all.
+
+    So every record carries the target the reading is moving toward from
+    this moment and its half life, and the HUD runs the same curve itself,
+    frame by frame, from when the record reached it (hudScript, liveTemp).
+    Each write starts it again from the server's own reading, so the screen
+    never drifts from the server by more than the time since the last one.
+    Somebody whose meter does not move (in creation, god mode) heads
+    nowhere. read() drops both fields: they are worked out afresh here.
+  */
+  function heading(actorId, n) {
+    var to = Number(n.temp), half = 0;
+    try {
+      if (!n.creating && isFinite(to) && !ignoresNeeds(actorId)) {
+        var target = warmthTarget(actorId, n);
+        half = halfLife(to, target, target > to ? 1 : outdoorCooling(actorId, n)) * 60000;
+        to = target;
+      }
+    } catch (e) { to = Number(n.temp); half = 0; }
+    n.tempTo = to;
+    n.tempHalf = half;
   }
 
   /*
@@ -1406,15 +1448,15 @@
     what clothes and if you are weaing them no clothes should equal colder some
     clothes/armor should be hotter than others etc".
 
-    The place gives a raw target and the clothes move it toward comfortable.
-    Bare skin in a blizzard gets the blizzard's own 16; the same person in fur
-    head to toe gets about 38, which is cold and survivable, which is what fur
-    is for.
+    The place gives a raw target for somebody in everyday clothes and what
+    they have on moves it by what it is worth against those (#6479, see
+    NEEDS.wear): the snow's 16 is 6 bare and 38 in fur head to toe, before
+    the weather, which is cold and survivable, which is what fur is for.
 
-    IT CUTS BOTH WAYS ON PURPOSE. At a forge the raw target is 92 and warm
-    clothes push it HIGHER rather than lower, so the best thing to wear in a
-    blizzard is the worst thing to wear at a smelter and there is no outfit
-    that wins everywhere. That is NEEDS.wear.heat.
+    IT CUTS BOTH WAYS ON PURPOSE. At a forge warm clothes push the target
+    HIGHER, so the best thing to wear in a blizzard is the worst thing to
+    wear at a smelter and there is no outfit that wins everywhere. That is
+    NEEDS.wear.heat.
   */
   /*
     Out under the province's sky. A worldspace with coordinates of its own
@@ -1467,10 +1509,15 @@
     return worth + (n.wetPlace - worth) * left;
   }
 
+  /* The half life toward target from temp, in minutes, winter cooling in. */
+  function halfLife(temp, target, coolingShare) {
+    return target > temp ? (NEEDS.settleWarmMinutes || NEEDS.settleMinutes)
+      : NEEDS.settleMinutes / (coolingShare || 1);
+  }
+
   function approachTemperature(n, target, ms, coolingShare) {
     // The same documented half-gap curve, including winter cooling.
-    var half = target > n.temp ? (NEEDS.settleWarmMinutes || NEEDS.settleMinutes)
-      : NEEDS.settleMinutes / coolingShare;
+    var half = halfLife(n.temp, target, coolingShare);
     var k = Math.min(1, 1 - Math.pow(0.5, ms / (half * 60000)));
     if (k > 0) { n.temp = clamp(n.temp + (target - n.temp) * k); }
   }
@@ -1480,22 +1527,35 @@
     var known = typeof raw === 'number';
     if (!known) { raw = NEEDS.comfort; }
     raw = wetPlaceWorth(n, raw);
-    var worn = wearCounted(actorId);
     raw = raw + outdoorSeason(actorId, n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
-    // Bare skin, wherever this is (#6479): see NEEDS.wear.bare. An unknown
-    // place is comfortable, bare or not, so it takes nothing there.
-    if (known) { raw = raw - NEEDS.wear.bare * worn.bare; }
+    // What is worn, against everyday clothes, wherever this is (#6479). An
+    // unknown place is comfortable whatever is on.
+    if (known) { raw = dressedFor(raw, wearCounted(actorId).worth - everyday()); }
     if (raw < 0) { raw = 0; }
     if (raw > 100) { raw = 100; }
-    if (raw === NEEDS.comfort) { return mealWarmed(n, raw); }
-    var ins = worn.ins;
-    var away = raw - NEEDS.comfort;
-    var out = (away < 0)
-      ? NEEDS.comfort + away * (1 - ins)
-      : NEEDS.comfort + away * (1 + ins * NEEDS.wear.heat);
-    if (out < 0) { out = 0; }
-    if (out > 100) { out = 100; }
-    return mealWarmed(n, out);
+    return mealWarmed(n, raw);
+  }
+
+  /*
+    A target for somebody in everyday clothes, moved by `extra` degrees of
+    clothing more or less than those (#6479). Less is colder anywhere. More
+    counts in full up to comfortable and at NEEDS.wear.heat past it, so the
+    same furs that keep the snow off make a forge hotter and an inn warm,
+    not an oven.
+  */
+  function dressedFor(target, extra) {
+    if (!(extra > 0)) { return target + (extra || 0); }
+    var c = NEEDS.comfort, heat = NEEDS.wear.heat;
+    if (target >= c) { return target + extra * heat; }
+    if (target + extra <= c) { return target + extra; }
+    return c + (target + extra - c) * heat;
+  }
+
+  /* What everyday clothes are worth: cloth on each NEEDS.wear.everyday part. */
+  function everyday() {
+    var w = 0;
+    NEEDS.wear.everyday.forEach(function (part) { w += NEEDS.wear.perPart[part] || 0; });
+    return w * NEEDS.wear.material.cloth * NEEDS.wear.degrees;
   }
 
   /*
@@ -1728,18 +1788,16 @@
   }
 
   /*
-    How well dressed somebody is, 0 for bare skin up to NEEDS.wear.most.
+    What each wearable is made of and what it covers, for wearing().
 
     WARMTH is tools\warmth.json, built by tools\Build-WarmthTable.js out of the
     ARMO records of the whole load order: what each wearable is made of and
     what it covers. Descriptors, like every other table in this file, so it is
     resolved to the numbers the running game uses once and then kept.
 
-    TWO PIECES OVER THE SAME SKIN ADD UP, which is not quite right and is
-    capped rather than solved: a cuirass and a cloak both say they cover a
-    torso and this counts both. The cap is what stops that mattering, and
-    working out what is underneath what is a wardrobe simulator nobody asked
-    for.
+    TWO PIECES OVER THE SAME SKIN DO NOT ADD UP: each part counts once, by
+    the warmest piece on it (#6479), so a hood under a helmet is the helmet.
+    Different parts do, which is what makes two pieces warmer than one.
   */
   var wearIndex = null;
 
@@ -2306,16 +2364,12 @@
           out.push({ name: wornName(e.baseId, null), worth: 0, known: false });
           continue;
         }
-        var mat = NEEDS.wear.material[row.m];
-        if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
+        // Degrees on its own (#6479). A part another piece covers better
+        // counts once, by that piece, in wearing().
         var worth = 0;
-        var parts = String(row.c || '').split(',');
-        for (var p = 0; p < parts.length; p++) {
-          var w = NEEDS.wear.perPart[parts[p]];
-          if (w) { worth += w * mat; }
-        }
+        pieceParts(row).forEach(function (pp) { worth += pp.worth; });
         out.push({ name: wornName(e.baseId, row),
-                   worth: Math.round(worth * 100), known: true });
+                   worth: Math.round(worth * NEEDS.wear.degrees), known: true });
       }
     } catch (e) { return out; }
     return out;
@@ -2361,13 +2415,12 @@
   }
 
   /*
-    WHAT IS WORN, AS WARMTH: ins, the pull toward comfortable (capped at
-    NEEDS.wear.most), and bare, the share of everyday cover that is missing
-    (#6479). One pass over the same worn entries, so the two cannot disagree
-    about what somebody has on.
+    WHAT IS WORN, AS DEGREES OF WARMTH (#6479): each covered part by the
+    warmest piece on it, perPart x material x NEEDS.wear.degrees, added up
+    and capped at NEEDS.wear.most of a whole person. A bad burn (#1383)
+    halves what is worn on the burnt parts.
   */
   function wearing(actorId) {
-    var total = 0;
     var covered = {};
     /*
       A BAD BURN HALVES WHAT IS WORN (#1383): injury.md, clothing on that part
@@ -2384,31 +2437,34 @@
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         if (!e || !e.worn) { continue; }
-        var row = wearRow(e.baseId);
-        if (!row) { continue; }
-        var mat = NEEDS.wear.material[row.m];
-        if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
-        var parts = String(row.c || '').split(',');
+        var parts = pieceParts(wearRow(e.baseId));
         for (var p = 0; p < parts.length; p++) {
-          var w = NEEDS.wear.perPart[parts[p]];
-          if (w && burnt && (burnt.all || burnt[parts[p]])) { w = w * burnt.counts; }
-          if (!w) { continue; }
-          total += w * mat;
-          // A part is covered once, by the piece that covers it most (a robe
-          // over a cuirass is not two bodies), and only by something that
-          // keeps anything out at all.
-          if (mat > 0 && !(covered[parts[p]] >= w)) { covered[parts[p]] = w; }
+          var w = parts[p].worth;
+          if (burnt && (burnt.all || burnt[parts[p].part])) { w = w * burnt.counts; }
+          if (w > 0 && !(covered[parts[p].part] >= w)) { covered[parts[p].part] = w; }
         }
       }
-    } catch (e) { return { ins: 0, bare: 1 }; }
-    if (total > NEEDS.wear.most) { total = NEEDS.wear.most; }
-    var cover = 0;
+    } catch (e) { return { worth: 0 }; }
+    var total = 0;
     for (var part in covered) {
-      if (Object.prototype.hasOwnProperty.call(covered, part)) { cover += covered[part]; }
+      if (Object.prototype.hasOwnProperty.call(covered, part)) { total += covered[part]; }
     }
-    var dressed = NEEDS.wear.dressed || 1;
-    var bare = 1 - Math.min(1, cover / dressed);
-    return { ins: total, bare: bare < 0 ? 0 : bare };
+    if (total > NEEDS.wear.most) { total = NEEDS.wear.most; }
+    return { worth: total * NEEDS.wear.degrees };
+  }
+
+  /* The parts a warmth row covers, each with what it keeps out there. */
+  function pieceParts(row) {
+    if (!row) { return []; }
+    var mat = NEEDS.wear.material[row.m];
+    if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
+    var out = [];
+    var parts = String(row.c || '').split(',');
+    for (var p = 0; p < parts.length; p++) {
+      var w = NEEDS.wear.perPart[parts[p]];
+      if (w) { out.push({ part: parts[p], worth: w * mat }); }
+    }
+    return out;
   }
 
   /*
@@ -2666,9 +2722,9 @@
       exposure: Math.round(weathered(actorId, n)),
       // How much slower a storm makes you right now, 0 when not in one (#3176).
       storm: stormy(n) ? NEEDS.weather.storm : 0,
-      cover: Math.round(wearCounted(actorId).ins * 100),
-      // What bare skin takes off the target, in degrees (#6479).
-      bare: Math.round(NEEDS.wear.bare * wearCounted(actorId).bare),
+      // What is worn, in degrees, and what everyday clothes are (#6479).
+      clothes: Math.round(wearCounted(actorId).worth),
+      everyday: Math.round(everyday()),
       worn: wornList(actorId)
     };
   }
@@ -3688,6 +3744,43 @@
   }
 
   /*
+    THE FIRE, MEASURED EVERY SECOND FROM WHERE THE SERVER HAS YOU (#6479).
+
+    Patrick, 7 December: "Temperature is reactive to distance of things like
+    fire". The fire was measured at the 20 second tick and on a /place line,
+    and the client sends one only when its own fire probe's distance moves.
+    That probe knows 44 kinds of fire and the server's table every lit fire
+    placed in the load order, so walking up to a fire the probe does not
+    know sent nothing, and the warmth arrived at the next tick, up to 20
+    seconds later, in one step.
+
+    Now the server asks itself every NEEDS.fire.every, out of its own table
+    and the position it already holds, and once somebody has moved
+    NEEDS.fire.step nearer or further, or into or out of reach, settles
+    them at the old distance and writes the new one. Nobody's client is
+    asked anything.
+  */
+  function fireMoved(was, away) {
+    var had = typeof was === 'number' && was >= 0, has = away >= 0;
+    if (had !== has) { return true; }
+    return had && Math.abs(was - away) >= NEEDS.fire.step;
+  }
+
+  function fireTick() {
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    for (var i = 0; i < online.length; i++) {
+      var who = online[i];
+      try {
+        var before = read(who);
+        if (!before || !fireMoved(before.fire, fireHere(who).away)) { continue; }
+        var n = settle(who);
+        if (measureFire(who, n)) { boilSay(who, n); }
+      } catch (e) { }
+    }
+  }
+
+  /*
     ===================== THE FOUR BARS ON SCREEN, AND WHY THEY ARE HERE =====
 
     Patrick, 22 September: "There is no indicator for the hunger food or
@@ -3840,7 +3933,22 @@
       '    var food = Math.round(Number(v.food));',
       '    var drink = Math.round(Number(v.drink));',
       '    var rest = Math.round(Number(v.rest));',
-      '    var temp = Math.round(Number(v.temp));',
+      /*
+        THE READING NOW, NOT AT THE LAST WRITE (#6479). The server stamps
+        every record with the target the reading is moving toward and its
+        half life (heading), and this runs the same curve from the moment the
+        record arrived, so the number climbs at a fire and falls in the snow
+        while you stand there instead of jumping at the next write.
+      */
+      '    var temp = Number(v.temp);',
+      '    if (st.thornswoodTempAt !== v.at || st.thornswoodTempFrom !== temp) {',
+      '      st.thornswoodTempAt = v.at; st.thornswoodTempFrom = temp; st.thornswoodTempSince = Date.now();',
+      '    }',
+      '    var to = Number(v.tempTo), half = Number(v.tempHalf);',
+      '    if (isFinite(temp) && isFinite(to) && half > 0) {',
+      '      temp = to + (temp - to) * Math.pow(0.5, Math.max(0, Date.now() - st.thornswoodTempSince) / half);',
+      '    }',
+      '    temp = Math.round(temp);',
       '    if (!isFinite(food) || !isFinite(drink) || !isFinite(rest)) { return; }',
       '    if (!isFinite(temp)) { temp = 50; }',
       /*
@@ -4344,6 +4452,9 @@
   if (g.__thornswoodNeedsTimer) { try { clearInterval(g.__thornswoodNeedsTimer); } catch (e) { } }
   g.__thornswoodNeedsTimer = setInterval(guard('needsTick', tick), TICK_MS);
 
+  if (g.__thornswoodFireTimer) { try { clearInterval(g.__thornswoodFireTimer); } catch (e) { } }
+  g.__thornswoodFireTimer = setInterval(guard('fireTick', fireTick), NEEDS.fire.every);
+
   g.__thornswoodNeeds = {
     NEEDS: NEEDS, COST: COST, TEMP_COST: TEMP_COST, CRAFT_REST: CRAFT_REST,
     bandOf: bandOf, tempBand: tempBand, consumed: consumed, kindOf: foodKind, groupOf: foodGroup,
@@ -4378,6 +4489,7 @@
     read: read, setForTesting: setForTesting,
     // One pass of the minute tick, for the harnesses (#1382).
     tick: tick,
+    fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged,

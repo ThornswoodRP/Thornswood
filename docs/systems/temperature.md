@@ -33,8 +33,8 @@ It moves both ways, toward whatever the place is worth.
 
 The Body page on K says the reading, whether you are warming or
 cooling, the target, the roof, the night, the fire, what weather and
-height are worth, what bare skin takes off, and every worn piece it can
-see.
+height are worth, what your clothes are worth against everyday clothes,
+and every worn piece it can see, with what each is worth.
 
 ## What it costs
 
@@ -59,6 +59,13 @@ winter, the same way it ignores the sky. Warming is the same in every
 season. A fire is obvious while you stand in it.
 Snow is not an emergency in the first few seconds. An unknown place is
 comfortable. A room nobody has classified is not a trap.
+
+The reading on screen moves while you stand there. Every record the
+server writes says where the reading is heading and how fast, and the
+bar runs that curve itself between records; each new record starts it
+again from the server's own reading (#6479). Before, the bar showed the
+last record, and the server writes one when something changes or every
+20 seconds, so at a fire the number jumped every 20 seconds.
 
 It does not move while you are logged out. You come back at the reading
 you left with, and it moves from there toward wherever you are standing.
@@ -249,8 +256,10 @@ smelters, cooking spits and campfires count, including Embers XD.
 Unlit versions do not.
 
 The server measures how far the nearest fire is from where it has you,
-out of a table of every lit fire placed in the load order (#4940). What the
-client says about a fire is not taken, so typing a fire changes nothing.
+out of a table of every lit fire placed in the load order (#4940), every
+second, and changes your target once you are 25 units nearer or further
+or step into or out of reach (#6479). What the client says about a fire
+is not taken, so typing a fire changes nothing.
 
 A master woodworker's fire or kiln adds 48 at your feet and still
 nothing at 300. A blizzard still applies. The fire does not delete the
@@ -313,15 +322,27 @@ of being in the water.
 
 ## Clothing
 
-Bare skin is 10 colder, wherever you are: indoors, outdoors, at a fire
-and in the water. Everyday clothes, something on the body and something
-on the feet, take all of that away. Each piece takes away its share of
-the cover those two give, whatever it is made of, so boots alone leave
-most of the 10 and a shirt alone about 2. An unknown place is comfortable
-bare or not, and takes nothing (#6479).
+Every piece you wear is worth degrees of its own, by what it covers and
+what it is made of: the share of a person below, times the material,
+times 60. Each part of you counts once, by the warmest piece on it, and
+the parts add up, so two pieces are warmer than one (#6479).
 
-So indoors is 58 in everyday clothes and 48 bare, and a clear day is
-about 45 dressed and 34 bare.
+The place targets are for everyday clothes, cloth on the body and on the
+feet, which are worth 10. What you wear is measured against that.
+
+| What you wear | Worth |
+| --- | --- |
+| Nothing | 0, so 10 colder than everyday clothes |
+| Cloth boots alone | 2 |
+| A cloth shirt alone | 8 |
+| A shirt and boots | 10 |
+| A shirt, boots and a cloth hood | 14 |
+| Steel cuirass, helmet, gauntlets and boots | 14 |
+| Fur head to toe | 32 |
+
+So indoors is 58 in everyday clothes and 48 bare, a clear day is 44
+dressed and 34 bare, and the snow's 16 is 38 in fur head to toe, before
+the weather.
 
 Every worn piece counts on its own.
 
@@ -352,13 +373,14 @@ Every worn piece counts on its own.
 | Heavy armour | 0.45 |
 | None | 0 |
 
-An unknown material counts as cloth. The total is capped at 0.80, so a
-cuirass and a cloak on the same torso cannot add without limit.
+An unknown material counts as cloth. Everything together is capped at
+0.80 of a person, 48 degrees.
 
-Warm clothes pull a cold place back toward 50 by that fraction. In a
-hot place they push further away, at half that fraction (the heat
-factor is 0.5). Full kit at a forge is worse than a shirt, and bare skin
-there is cooler still.
+Less than everyday clothes is colder anywhere, a roof and a fire
+included. More counts in full up to 50 and at a quarter past it, so fur
+keeps the snow off, makes a room warm rather than hot (63 in fur head to
+toe), and makes a forge hotter than a shirt does. Bare skin at a forge
+is cooler still. An unknown place is comfortable whatever you wear.
 
 Clothes count from the moment they go on or come off. The time before is
 counted in what you wore then.
@@ -371,7 +393,7 @@ armour instead, which is not this meter. See
 
 A bad burn, from [Injury](injury.md), one that has taken 30 health or
 more, means everything you wear counts at half for warmth until the burn
-heals, the cover against bare skin included. The server is not told where the fire touched, and the flames
+heals. The server is not told where the fire touched, and the flames
 cover the whole body, so it is everything worn and not one part.
 
 The server reads equipment. A piece handed to the client inside its own
@@ -394,9 +416,11 @@ stamina or the guard, not warmth. See [Food](food.md).
 ## Where this is
 
 The place targets, the weather numbers, the fire of 34 at 300 units,
-the water classes, the clothing table, the cap of 0.80, the heat factor
-of 0.5, bare skin's 10, the settle times, the on-fire damage, the spread, and the Body
-page on K are in the server.
+the water classes, the clothing table, the 60 degrees a whole person
+is worth, the cap of 0.80, the quarter past 50, everyday clothes' 10,
+the settle times, the fire measured every second, the on-fire damage,
+the spread, and the Body page on K are in the server. The bar on screen
+runs the server's curve between records.
 
 In it: the season shift on an outdoor target, the roll of the sky, the
 winter's quarter faster cooling under the sky (#3144), the

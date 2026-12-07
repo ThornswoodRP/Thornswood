@@ -197,9 +197,10 @@ if (block !== null && smoke) {
   {
     // Two of the same person in the rain at its own target. In one the sky
     // stays; in the other it rolls clear at the next tick. Nobody here wears
-    // anything, so each target is the place's less bare skin's 10 (#6479):
-    // the rain's 34 is 24 and the open sky's 40 is 30.
-    const RAIN = 34 - 10, OPEN = 40 - 10;
+    // anything, so each target is the place's less what everyday clothes are
+    // worth, a cloth body and feet at 60 degrees a whole person (#6479): the
+    // rain's 34 is 24.1 and the open sky's 40 is 30.1.
+    const BARE = (0.26 + 0.07) * 0.5 * 60, RAIN = 34 - BARE, OPEN = 40 - BARE;
     const stays = someone(), rolls = someone();
     [stays, rolls].forEach(function (r) {
       withSky(r);
@@ -221,7 +222,7 @@ if (block !== null && smoke) {
     yes('S3 halfway through the 3 minutes the target is between the rain and the open (' + mid + ')',
         mid > RAIN && mid < OPEN);
     rolls.clock.now += 120000;
-    yes('S3 and after them it is the open sky\'s', rolls.view(ME).tempTarget === OPEN);
+    yes('S3 and after them it is the open sky\'s', rolls.view(ME).tempTarget === Math.round(OPEN));
   }
 
   // ----------------------------------------- H: a bed is a bed, night or not

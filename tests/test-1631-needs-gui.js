@@ -445,7 +445,7 @@ function needsRig() {
     [words].concat(rest, parts).join('\n') + '\nreturn { draw: drawNeeds, worries: bodyWorries, view: bodyView };');
   const view = { food: 64, drink: 22, rest: 80, temp: 44, foodBand: 'fine', drinkBand: 'bad', restBand: 'fine',
                  tempBand: 'fine', resting: 'campfire', place: 'snow', roof: false, night: true, fireAway: 120,
-                 fireWorth: 30, tempTarget: 58, exposure: -12, cover: 41,
+                 fireWorth: 30, tempTarget: 58, exposure: -12, clothes: 25, everyday: 10,
                  worn: [{ name: 'Fur Armor', worth: 31, known: true }, { name: 'Odd Hat', worth: 0, known: false }] };
   const page = draw({ body: view }, node, elBody, function (w) { told.push(w); });
   page.draw();
@@ -455,9 +455,9 @@ function needsRig() {
   yes('D4 where you are resting', /Resting now, sitting by a fire\./.test(t));
   yes('D4 the warmth with its target and what sets it',
       /Warming toward 58/.test(t) && /out in the snow/.test(t) && /with no roof/.test(t) && /at night/.test(t) &&
-      /a fire 120 away, worth 30/.test(t) && /worth -12/.test(t) && /covers 41 per cent/.test(t));
+      /a fire 120 away, worth 30/.test(t) && /worth -12/.test(t) && /What you are wearing is worth 25; a shirt and boots are worth 10/.test(t));
   yes('D4 and what is counted as worn, and what the warmth table does not know',
-      /Fur Armor/.test(t) && /31%/.test(t) && /Odd Hat/.test(t) && /not in the warmth table/.test(t));
+      /Fur Armor/.test(t) && /worth 31/.test(t) && /Odd Hat/.test(t) && /not in the warmth table/.test(t));
   const again = find(elBody, 'Read again');
   if (again && again.onclick) { again.onclick({ stopPropagation: function () { } }); }
   yes('D5 Read again asks the server for the panel again, the line K sends as it opens',

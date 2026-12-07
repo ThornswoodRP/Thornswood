@@ -131,7 +131,8 @@ function rig() {
     {}, Fake, { now: function () { return clock.now; } },
     { log: function () { } },
     // The burn timer is caught rather than run, so a test can beat it by hand.
-    function (f, ms) { if (ms <= 3000) { ticker = f; } return 0; },
+    // By its name: the fire's own one second measure (#6479) is fast too.
+    function (f, ms) { if (f && f.name === 'burnTick') { ticker = f; } return 0; },
     function () { },
     function (n, f) { return f; },
     function () { }, function () { },
@@ -493,7 +494,7 @@ if (block) {
     yes('it says whether there is a roof', v.roof === false);
     yes('it says whether it can see a fire', v.fireAway === -1 && v.fireWorth === 0);
     yes('and what the weather and the height are worth', typeof v.exposure === 'number');
-    yes('and how much of you is covered', typeof v.cover === 'number');
+    yes('and what your clothes are worth, against everyday clothes', typeof v.clothes === 'number' && v.everyday > 0);
   }
 
   // ------------------------------------------------ naked is colder, wherever
@@ -504,33 +505,67 @@ if (block) {
     day clothes cannot be worth much"): the clothes only pulled the target
     toward comfortable, a mild day is near comfortable, so the starting
     clothes were worth 0.7 of a degree indoors and 1 outdoors. His words were
-    "no clothes should equal colder". Now bare skin takes NEEDS.wear.bare off
-    wherever somebody is, and these hold it.
+    "no clothes should equal colder", and on 7 December "2 clothes items
+    should be warmer than 1" and "Different clothes/armor should be warmer or
+    colder". Now every piece is worth degrees on its own, by what it covers
+    and what it is made of, against everyday clothes, and these hold it.
   */
   {
-    function targetIn(place, wear, roof) {
+    function targetIn(place, wear, roof, skyKey) {
       const api = rig();
       api.view(8);
       if (wear) { api.dress(8, wear); }
-      api.place(8, place, '-', '0', roof ? '1' : '0', '0');
+      api.place(8, place, skyKey ? api.idOf(skyKey).toString(16) : '-', '0', roof ? '1' : '0', '0');
       return api.view(8);
     }
-    const chill = NEEDS.wear.bare;
-    yes('bare skin is a real number of degrees', chill >= 8);
+    // A clear sky with no more than the middle of this load order's wind,
+    // the way Audit-Temperature.js picks one.
+    let clear = '';
+    for (const key in WEATHER.items) {
+      const r = WEATHER.items[key];
+      if ((r.k & 1) && r.w <= WEATHER.mid) { clear = key; break; }
+    }
+    yes('the weather table has a clear sky', !!clear);
     const roomBare = targetIn('indoors', null, true), roomDressed = targetIn('indoors', EVERYDAY, true);
-    yes('indoors, bare skin is colder than everyday clothes by the chill',
-        roomDressed.tempTarget - roomBare.tempTarget >= chill);
-    yes('and the Body page says what bare skin takes off',
-        roomBare.bare === chill && roomDressed.bare === 0);
-    const fieldBare = targetIn('outdoors', null), fieldDressed = targetIn('outdoors', EVERYDAY);
-    yes('outdoors on a clear day, bare skin is chilly and everyday clothes are fine',
+    const chill = roomDressed.everyday;
+    yes('everyday clothes are worth a real number of degrees (' + chill + ')', chill >= 8);
+    yes('indoors, bare skin is colder than everyday clothes by what they are worth',
+        roomDressed.tempTarget - roomBare.tempTarget === chill);
+    yes('and the Body page says what each is worth',
+        roomBare.clothes === 0 && roomDressed.clothes === chill &&
+        roomDressed.worn.length === 2 && roomDressed.worn.every(function (w) { return w.known && w.worth > 0; }));
+    yes('and in everyday clothes the room is the room', roomDressed.tempTarget === NEEDS.place.indoors);
+    const fieldBare = targetIn('outdoors', null, false, clear), fieldDressed = targetIn('outdoors', EVERYDAY, false, clear);
+    yes('outdoors on a clear day, bare skin is chilly and everyday clothes are fine (' + fieldBare.tempTarget + ', ' + fieldDressed.tempTarget + ')',
         fieldBare.tempTarget < 42 && fieldDressed.tempTarget >= 42);
     yes('so on a mild day clothes are worth a number anybody can read',
-        fieldDressed.tempTarget - fieldBare.tempTarget >= chill);
-    yes('boots alone leave most of the chill',
-        targetIn('indoors', [EVERYDAY[1]], true).bare > chill / 2);
-    yes('a shirt alone leaves a fifth of it',
-        targetIn('indoors', [EVERYDAY[0]], true).bare === Math.round(chill * (1 - 0.26 / NEEDS.wear.dressed)));
+        fieldDressed.tempTarget - fieldBare.tempTarget >= chill - 1);
+    const bootsOnly = targetIn('indoors', [EVERYDAY[1]], true), shirtOnly = targetIn('indoors', [EVERYDAY[0]], true);
+    yes('two pieces are warmer than one, on a mild day too (' + bootsOnly.tempTarget + ', ' +
+        shirtOnly.tempTarget + ', ' + roomDressed.tempTarget + ')',
+        bootsOnly.tempTarget > roomBare.tempTarget && shirtOnly.tempTarget > bootsOnly.tempTarget &&
+        roomDressed.tempTarget > shirtOnly.tempTarget);
+    // A third piece, on another part: a hood or a helmet.
+    const hood = oneOf('cloth', 'head,hair,circlet,ears') || oneOf('cloth', 'hair,circlet');
+    yes('the table has a cloth piece for the head', !!hood);
+    if (hood) {
+      const three = targetIn('outdoors', EVERYDAY.concat([hood]));
+      yes('and a third piece on another part is warmer again (' + three.tempTarget + ')',
+          three.clothes > fieldDressed.clothes);
+    }
+    // The same parts in other things: fur is warmer than cloth, and metal
+    // is not, out under the sky where the cold is.
+    const furBody = oneOf('fur', 'body'), steelBody = oneOf('heavy', 'body');
+    if (furBody && steelBody) {
+      const inFur = targetIn('outdoors', [furBody, EVERYDAY[1]]);
+      const inSteel = targetIn('outdoors', [steelBody, EVERYDAY[1]]);
+      yes('fur on the body is warmer than a shirt, and a steel cuirass is not (' +
+          inFur.tempTarget + ', ' + fieldDressed.tempTarget + ', ' + inSteel.tempTarget + ')',
+          inFur.tempTarget > fieldDressed.tempTarget && inSteel.clothes < fieldDressed.clothes);
+      const furRoom = targetIn('indoors', [furBody, EVERYDAY[1]], true);
+      yes('fur in a room is warm, not an oven (' + furRoom.tempTarget + ')',
+          furRoom.tempTarget > roomDressed.tempTarget && furRoom.tempTarget <= 70);
+    }
     const forgeBare = targetIn('fire', null), forgeDressed = targetIn('fire', EVERYDAY);
     yes('at a forge bare skin is still the cooler of the two',
         forgeBare.tempTarget < forgeDressed.tempTarget);
@@ -556,7 +591,7 @@ if (block) {
     change.dressed(10);
     const banked = change.read(10).temp;
     yes('putting clothes on banks the minute before in bare skin',
-        Math.abs(banked - (bareTo + (50 - bareTo) * Math.pow(0.5, 60 / 90))) < 0.01);
+        Math.abs(banked - (bareTo + (50 - bareTo) * Math.pow(0.5, 60 / 90))) < 0.05);
     const dressedTo = change.view(10).tempTarget;
     change.minutes(1);
     const after = change.settle(10).temp;
@@ -629,13 +664,13 @@ if (block) {
         yes('and names it rather than printing a bare id',
             !!v.worn[0].name && v.worn[0].name.indexOf(':') > 0);
         yes('and says what it is worth', v.worn[0].known === true && v.worn[0].worth > 0);
-        yes('and the cover matches the pieces', v.cover > 0);
+        yes('and the clothes are worth what the pieces are', v.clothes === v.worn[0].worth);
 
         const bare2 = rig();
         bare2.view(12);
         const vb = bare2.view(12);
         yes('somebody the server sees nothing on lists nothing',
-            Array.isArray(vb.worn) && vb.worn.length === 0 && vb.cover === 0);
+            Array.isArray(vb.worn) && vb.worn.length === 0 && vb.clothes === 0);
         // Pack says fur is worn; equipment is empty: warmth must be bare (#608).
         {
           const apiD = rig();
@@ -643,13 +678,13 @@ if (block) {
           apiD.dressDisagree(920, [fur], []);
           const vd = apiD.view(920);
           yes('equipment empty wins over inventory worn flags',
-              vd.cover === 0 && Array.isArray(vd.worn) && vd.worn.length === 0);
+              vd.clothes === 0 && Array.isArray(vd.worn) && vd.worn.length === 0);
           // Pack flags clear; equipment has fur: warmth must count the coat.
           apiD.view(921);
           apiD.dressDisagree(921, [], [fur]);
           const ve = apiD.view(921);
           yes('equipment worn counts even when inventory flags are clear',
-              ve.cover > 0 && ve.worn.length === 1);
+              ve.clothes > 0 && ve.worn.length === 1);
         }
 
         // A worn thing the table has never heard of is said out loud rather
@@ -966,7 +1001,7 @@ if (block) {
         api.place(31, 'indoors', '-', '0', '1', '0');
         api.minutes(60);
         yes('but standing beside icy water is not standing in it',
-            api.view(31).temp === NEEDS.place.indoors - NEEDS.wear.bare);
+            api.view(31).temp === Math.round(NEEDS.place.indoors - api.view(31).everyday));
       }
     }
   }

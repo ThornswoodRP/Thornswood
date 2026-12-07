@@ -13,9 +13,10 @@ const actors = Array.from({ length: 5 }, (_, i) => w.person(0xff006490 + i, {
 }));
 const approach = (temp, target, ms) => target + (temp - target) * Math.pow(0.5, ms / (target > temp ? 30000 : 90000));
 const close = (actual, expected) => Math.abs(actual - expected) < 0.00001;
-// A room is 58, less bare skin's 10: nobody here wears anything (#6479).
-// A fire at the feet adds its 34 to that.
-const ROOM = 48, FIRE = ROOM + 34;
+// A room is 58, less what everyday clothes are worth, a cloth body and feet
+// at 60 degrees a whole person: nobody here wears anything (#6479). A fire
+// at the feet adds its 34 to that.
+const ROOM = 58 - (0.26 + 0.07) * 0.5 * 60, FIRE = ROOM + 34;
 yes('the whole gamemode loads', w.boot());
 if (w.loaded()) {
   actors.forEach(w.arrive); w.run(30000);
@@ -28,7 +29,9 @@ if (w.loaded()) {
   // Each one's flame, and a step out of its reach (#4722): the server takes
   // a /burn 1 only from somebody it measures in the coals.
   const home = actor => [actors.indexOf(actor) * 1000, 0, 0];
-  const stepOut = actor => w.moveTo(actor, '3c:Skyrim.esm', [actors.indexOf(actor) * 1000, 5000, 0]);
+  // Out of the fire's reach, and the server's own measure of it, which runs
+  // every second (#6479) and is called here because the clock is stalled.
+  const stepOut = actor => { w.moveTo(actor, '3c:Skyrim.esm', [actors.indexOf(actor) * 1000, 5000, 0]); N.fireTick(); };
   function reset(actor, temp = 20, fire = -1) {
     w.moveTo(actor, '3c:Skyrim.esm', home(actor));
     N.clearBurning(actor);
@@ -59,15 +62,15 @@ if (w.loaded()) {
   const started = raw(a), ambient = approach(20, ROOM, 60000);
   yes('starting fire settles the preceding minute at the old ambient target', close(started.temp, ambient) && started.at === now && before.at < now);
   let view = panel(a);
-  yes('actual burning away from a nearby fire raises the warmth target by the existing fire-at-feet worth', view.tempTarget === FIRE && view.burning === true);
+  yes('actual burning away from a nearby fire raises the warmth target by the existing fire-at-feet worth', view.tempTarget === Math.round(FIRE) && view.burning === true);
   yes('the current temperature is not snapped to its newly raised target', view.temp === Math.round(ambient) && view.temp < view.tempTarget);
   yes('the actual Body renderer distinguishes current temperature, warming target and fire on the body',
-    bodyText(view).includes('Warming toward ' + FIRE + '.') && /You are on fire/.test(bodyText(view)));
+    bodyText(view).includes('Warming toward ' + Math.round(FIRE) + '.') && /You are on fire/.test(bodyText(view)));
   for (let i = 0; i < 10; i++) { now += 3000; say(a, '/burn 1'); }
   const half = approach(ambient, FIRE, 30000);
   yes('a sustained reported fire covers exactly half the remaining gap in thirty seconds', close(raw(a).temp, half));
   view = panel(a);
-  yes('Read again returns the current saved temperature and the active target', view.temp === Math.round(half) && view.tempTarget === FIRE && view.burning === true);
+  yes('Read again returns the current saved temperature and the active target', view.temp === Math.round(half) && view.tempTarget === Math.round(FIRE) && view.burning === true);
   // They step out of the fire, which the client says with a /place, and it
   // goes out after them.
   stepOut(a); say(a, '/place indoors - 0 1 0 -');
@@ -75,7 +78,7 @@ if (w.loaded()) {
   const stopped = approach(half, FIRE, 2000);
   yes('the real stop report settles the final burning interval before ending heat', close(raw(a).temp, stopped));
   view = panel(a);
-  yes('the Body view immediately returns to the ambient target after fire stops', view.tempTarget === ROOM && view.burning === false && !/You are on fire/.test(bodyText(view)));
+  yes('the Body view immediately returns to the ambient target after fire stops', view.tempTarget === Math.round(ROOM) && view.burning === false && !/You are on fire/.test(bodyText(view)));
   now += 3000; N.settle(a);
   yes('time after fire stops uses the existing ambient curve', close(raw(a).temp, approach(stopped, ROOM, 3000)));
 
@@ -84,7 +87,7 @@ if (w.loaded()) {
   const expired = approach(approach(20, FIRE, 6000), ROOM, 4000);
   yes('a delayed settle splits exactly six seconds of fire from the remaining ambient interval', close(raw(b).temp, expired));
   view = panel(b);
-  yes('a silent fire expires without leaving a warming target or Body label', view.tempTarget === ROOM && view.burning === false);
+  yes('a silent fire expires without leaving a warming target or Body label', view.tempTarget === Math.round(ROOM) && view.burning === false);
   reset(b, 80); say(b, '/burn 1'); stepOut(b); now += 10000; N.settle(b);
   yes('expiry can change warming to the original ninety-second cooling curve within one delayed settle',
     close(raw(b).temp, approach(approach(80, FIRE, 6000), ROOM, 4000)));
@@ -92,11 +95,11 @@ if (w.loaded()) {
   yes('settling exactly at expiry includes the full burning interval and no later heat', close(raw(b).temp, approach(20, FIRE, 6000)) && panel(b).burning === false);
 
   const c = actors[2]; reset(c, 20, 0); say(c, '/burn 1');
-  yes('burning at a known fire uses the stronger contribution instead of adding two fires', panel(c).tempTarget === FIRE);
+  yes('burning at a known fire uses the stronger contribution instead of adding two fires', panel(c).tempTarget === Math.round(FIRE));
   say(c, '/burn 0');
-  yes('ending a body fire does not remove the known nearby fire', panel(c).tempTarget === FIRE);
+  yes('ending a body fire does not remove the known nearby fire', panel(c).tempTarget === Math.round(FIRE));
   stepOut(c); say(c, '/place indoors - 0 1 0 -');
-  yes('the real place report still removes nearby-fire warmth independently, once they step away', panel(c).tempTarget === ROOM);
+  yes('the real place report still removes nearby-fire warmth independently, once they step away', panel(c).tempTarget === Math.round(ROOM));
 
   const d = actors[3]; reset(d); now += 30000; N.settle(d);
   yes('with no fire the original thirty-second warming half-gap is unchanged', close(raw(d).temp, approach(20, ROOM, 30000)));
@@ -108,12 +111,12 @@ if (w.loaded()) {
     w.row(d).equipment = { inv: { entries: [{ baseId: w.idOf(fur[0]), count: 1, worn: true }] } };
     const clothed = panel(d);
     yes('the actual worn-ID path counts its named warmth piece and changes the target',
-      clothed.cover > 0 && clothed.worn.some(row => row.known && row.worth > 0) && clothed.tempTarget > ROOM);
+      clothed.clothes > 0 && clothed.worn.some(row => row.known && row.worth > 0) && clothed.tempTarget > ROOM);
   }
   reset(d, 80); now += 90000; N.settle(d);
   yes('with no fire the original ninety-second cooling half-gap is unchanged', close(raw(d).temp, approach(80, ROOM, 90000)));
-  reset(c); say(c, '/burn 1'); w.die(c, 0, null); w.row(c).isDead = false;
-  yes('canonical death and immediate revival cannot retain the old fire warmth', panel(c).tempTarget === ROOM && panel(c).burning === false);
+  reset(c); say(c, '/burn 1'); w.die(c, 0, null); w.row(c).isDead = false; stepOut(c);
+  yes('canonical death and immediate revival cannot retain the old fire warmth', panel(c).tempTarget === Math.round(ROOM) && panel(c).burning === false);
   reset(b); say(b, '/burn 1');
   const saved = raw(b).temp; w.leave(b); now += 60000; w.run(2500); w.arrive(b);
   yes('rejoining does not apply the former burning interval to time spent away', close(N.settle(b).temp, saved));
@@ -139,7 +142,7 @@ if (w.loaded()) {
   yes('even when all pre-fire banks fail a successful later settle preserves the old ambient interval',
     close(raw(refused).temp, approach(20, ROOM, 60000)));
   yes('a failed needs bank does not disable the canonical fire report or its active warmth target',
-    w.prop(refused, 'thornswoodBurnVisual').on === true && panel(refused).tempTarget === FIRE);
+    w.prop(refused, 'thornswoodBurnVisual').on === true && panel(refused).tempTarget === Math.round(FIRE));
   const beforeProjection = Object.assign(N.fresh(), { at: now - 10000, temp: 20, place: 'indoors', roof: true, fire: -1 });
   const untouched = JSON.stringify(beforeProjection), getter = box.mp.get;
   const environment = { workMultiplier: () => 1, restingGain: () => 0, outdoorCooling: () => 1,
@@ -193,5 +196,34 @@ if (w.loaded()) {
   now += 2000;
   yes('a stopped fire cannot apply warmth during a later settle after a failed bank',
     close(N.settle(d).temp, approach(20, ROOM, 4000)));
+
+  /*
+    LIVE (#6479). Patrick, 7 December: "the indicator is either completly
+    wrong so fucking behind", "make it all live". Every record the server
+    writes says where the reading is heading and how fast, for the HUD to
+    run the curve between writes; and the server measures the fire from
+    where it has somebody every second, with nothing said by their client.
+  */
+  const e = actors[4];
+  reset(e, 20); stepOut(e); now += 1000; N.settle(e);
+  let rec = raw(e);
+  yes('a written record carries where the reading is heading and its warming half life',
+    close(rec.tempTo, ROOM) && rec.tempHalf === 30000);
+  reset(e, 80); stepOut(e); now += 1000; N.settle(e);
+  rec = raw(e);
+  yes('and its cooling half life when it is heading down', close(rec.tempTo, ROOM) && rec.tempHalf === 90000);
+  // 150 units from the fire, with no /place line: the server's own measure.
+  w.moveTo(e, '3c:Skyrim.esm', [4000 + 150, 0, 0]);
+  w.run(1100);
+  rec = raw(e);
+  yes('the server measures a fire 150 away within a second, with no word from the client (' + rec.fire + ')',
+    Math.abs(rec.fire - 150) < 0.001 && close(rec.tempTo, ROOM + 17));
+  w.moveTo(e, '3c:Skyrim.esm', [4000 + 160, 0, 0]);
+  w.run(1100);
+  yes('a step of 10 units is not a new record', Math.abs(raw(e).fire - 150) < 0.001);
+  w.moveTo(e, '3c:Skyrim.esm', [4000 + 400, 0, 0]);
+  w.run(1100);
+  rec = raw(e);
+  yes('and out of its reach the warmth goes within a second', rec.fire === -1 && close(rec.tempTo, ROOM));
 }
 t.done(w);
