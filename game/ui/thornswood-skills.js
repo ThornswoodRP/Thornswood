@@ -2394,7 +2394,7 @@
     if (!worn.length) {
       card.appendChild(el('div', 'inn',
         'The server has no record of anything on you. Whatever you are wearing was handed to your own ' +
-        'game and never reached it, so it cannot count toward warmth. Say so in the dev channel.'));
+        'game and never reached it, so it cannot count toward warmth. Tell staff with /helpme.'));
     }
     worn.forEach(function (w) {
       var row = el('div', 'guest');
