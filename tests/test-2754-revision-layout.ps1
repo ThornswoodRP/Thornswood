@@ -13,14 +13,23 @@
 
   WHAT IT HOLDS:
     1. -Game is required, and a folder in a Steam library or one Vortex
-       deploys into is refused before anything is asked;
+       deploys into is refused before anything is asked; so is (#4861) each
+       switch that goes with another or with node, a bad slug or game
+       domain, no revision, a cache inside -Game or -Record, no place for
+       the cache, a whole drive, Vortex's own folder and PowerShell 5.1;
     2. a revision with a kind not laid out here (an optional mod, a later
-       phase) is refused naming each entry, with nothing downloaded;
+       phase) is refused naming each entry, with nothing downloaded; so is
+       (#4861) a collection archive that is not there or does not say its
+       revision, no collection.json, more beside it, bundled files, and a
+       patch with no diff;
     3. a download whose md5 is not the revision's stops the run naming the
        file, and leaves nothing of it in the cache; a free account's 403 on
-       download-link stops it the same way;
+       download-link stops it the same way, and so does a download-link with
+       no address (#4861). A download the CDN sends with no name is named
+       for its entry by its first bytes, and one that is no archive goes;
     4. the cache: a second run downloads nothing, and a cached archive that
-       changed is downloaded again, that one only; once a run has every
+       changed is downloaded again, that one only, its size changed or not
+       (#4861); once a run has every
        archive, the folder of a file id the revision does not list leaves
        the cache, and nothing else in it does (#4324);
     5. with 7-Zip: the layout itself. A plain archive cut at its first stop
@@ -31,9 +40,16 @@
        file with its sha256, and layout.json the revision and file ids;
     6. a run again replaces the layout; a layout file that changed, and a
        file no layout put there, are never written over; two mods sharing a
-       file with no rule between them stop the run with -Game untouched;
+       file with no rule between them stop the run with -Game untouched, and
+       so does a files.txt line that is not four columns (#4861). A patch for
+       a file the mod lacks, for another CRC-32, cut short or not bzip2, a
+       script extender the collection does not call dinput, and a plugin
+       list that breaks the collection's own plugin rules each stop the run
+       before anything is made (#4861);
     7. -Revision through the API: GraphQL's downloadLink, the v2
-       download_link, and the CDN, which never gets the key;
+       download_link, and the CDN, which never gets the key; a revision with
+       no download link, one that is not the API path, or a download_link
+       with no address stops the run with nothing downloaded (#4861);
     8. Compare-NexusLayout.ps1 (#2969): a record against a copy of itself,
        and against a game folder as Vortex leaves it, each difference named:
        the plugin order held to the collection's plugin rules, which
@@ -49,7 +65,7 @@
        from its pinned archive, the profile's mod priority from the mod
        rules and its plugin order from the record, every "$type" first, the
        same bytes on a second run; and a pin that is not MO2's GitHub
-       release refused.
+       release, or with no sha256 (#4861), refused.
    10. -Scripts (#7000): refused without -Record; with it, scripts.json
        beside the record, a row for every placed compiled script, a dinput
        mod's Data\Scripts too, with its file id and sha256, and nothing of
@@ -299,6 +315,60 @@ YesR 'and so is one with only the dinput record at its top' ($r.Code -eq 1 -and 
 Yes 'none of these asked the stand-in anything' ((Count) -eq $n0)
 }
 
+# ---- 1b: what is asked for (#4861) ---------------------------------------------------
+# Each of these stops before anything is asked or made. Taking any one of
+# them out of Install-NexusRevision.ps1 failed no test before #4861.
+$n0 = Count
+$asked = @(
+    @('-KeepPlugins with no -Record is refused', @('-Game', (P $T 'kp'), '-KeepPlugins'), 'goes with -Record', 'kp'),
+    @('a -Slug that is not a collection slug is refused', @('-Slug', 'Not/A-Slug', '-Record', (P $T 'sl')), 'is not a collection slug', 'sl'),
+    @('-RecordSlug with no -RecordRevision is refused', @('-RecordSlug', 'abc', '-Record', (P $T 'rs')), '-RecordSlug and -RecordRevision go together', 'rs'),
+    @('a -RecordSlug that is not a collection slug is refused', @('-RecordSlug', 'Not/A-Slug', '-RecordRevision', '3', '-Record', (P $T 'rs2')), '-RecordSlug Not/A-Slug is not a collection slug', 'rs2'),
+    @('a -GameDomain that is not a game domain is refused', @('-GameDomain', 'skyrim special', '-Record', (P $T 'gd')), 'is not a game domain', 'gd'),
+    @('a cache inside -Record is refused', @('-Record', (P $T 'rc'), '-Cache', (P $T 'rc\cache')), 'is inside -Record', 'rc')
+)
+foreach ($c in $asked) {
+    $r = Run (@('-CollectionArchive', $colPlain, '-Revision', '5') + $c[1])
+    YesR $c[0] ($r.Code -eq 1 -and $r.Out -match [regex]::Escape($c[2]) -and -not (Test-Path -LiteralPath (P $T $c[3]))) $r
+}
+$r = Run @('-Record', (P $T 'nr'))
+YesR 'with neither -Revision nor -CollectionArchive it stops and says to give one' ($r.Code -eq 1 -and $r.Out -match 'Say which revision with -Revision' -and -not (Test-Path -LiteralPath (P $T 'nr'))) $r
+# -Scripts and -KeepPlugins read with node: with node off PATH, each stops
+# before anything is asked, rather than part way.
+$path = $env:PATH
+$nodeExe = $(if ($win) { 'node.exe' } else { 'node' })
+try {
+    $env:PATH = (@($path.Split([IO.Path]::PathSeparator) | Where-Object { $_ -and -not (Test-Path -LiteralPath (Join-Path $_ $nodeExe)) }) -join [IO.Path]::PathSeparator)
+    $noNode = -not (Get-Command node -ErrorAction SilentlyContinue)
+    $r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Record', (P $T 'sc'), '-Scripts')
+    YesR '-Scripts with no node on PATH is refused' ($noNode -and $r.Code -eq 1 -and $r.Out -match '-Scripts reads the compiled scripts with node' -and -not (Test-Path -LiteralPath (P $T 'sc'))) $r
+    $r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Record', (P $T 'kn'), '-KeepPlugins')
+    YesR '-KeepPlugins with no node on PATH is refused' ($noNode -and $r.Code -eq 1 -and $r.Out -match '-KeepPlugins keeps the archives' -and -not (Test-Path -LiteralPath (P $T 'kn'))) $r
+}
+finally { $env:PATH = $path }
+if ($win) {
+    $r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Game', ([IO.Path]::GetPathRoot($T)))
+    YesR 'a whole drive as -Game is refused' ($r.Code -eq 1 -and $r.Out -match 'is a whole drive') $r
+    $vortexOwn = Join-Path $env:APPDATA ('Vortex\ts-2754-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+    $r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Game', $vortexOwn)
+    YesR 'a folder inside Vortex''s own folder as -Game is refused' ($r.Code -eq 1 -and $r.Out -match 'is inside Vortex''s own folder' -and -not (Test-Path -LiteralPath $vortexOwn)) $r
+    $r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Game', (P $T 'gc'), '-Cache', (P $T 'gc\cache'))
+    YesR 'a cache inside -Game is refused' ($r.Code -eq 1 -and $r.Out -match 'is inside -Game' -and -not (Test-Path -LiteralPath (P $T 'gc'))) $r
+    # With no -Cache, the cache is %LOCALAPPDATA%'s; with none, it says so.
+    $lad = $env:LOCALAPPDATA
+    try { $env:LOCALAPPDATA = $null; $r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Game', (P $T 'nl')) } finally { $env:LOCALAPPDATA = $lad }
+    YesR 'with no %LOCALAPPDATA% and no -Cache it stops and says to give one' ($r.Code -eq 1 -and $r.Out -match 'There is no %LOCALAPPDATA% here for the download cache; give one with -Cache' -and -not (Test-Path -LiteralPath (P $T 'nl'))) $r
+    # Windows PowerShell 5.1 has no System.Text.Json, so the run stops at once.
+    $ps51 = Get-Command 'powershell.exe' -ErrorAction SilentlyContinue
+    if ($ps51) {
+        $pwshWas = $pwsh
+        try { $pwsh = $ps51.Source; $r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Game', (P $T 'ps5')) } finally { $pwsh = $pwshWas }
+        YesR 'run in Windows PowerShell 5.1 it stops and says it needs PowerShell 7' ($r.Code -eq 1 -and $r.Out -match 'This needs PowerShell 7 \(pwsh\)' -and -not (Test-Path -LiteralPath (P $T 'ps5'))) $r
+    }
+    else { Skip 'run in Windows PowerShell 5.1: there is no powershell.exe here' }
+}
+Yes 'none of these asked the stand-in anything' ((Count) -eq $n0)
+
 # ---- 2: a kind not laid out here ------------------------------------------------------------
 $colOdd = P $T 'col-odd'
 $oddA = Entry 'alpha' 'Alpha' @{ optional = $true }
@@ -307,6 +377,36 @@ Write-Col $colOdd (Collection @($oddA, $oddB) @())
 $n0 = Count
 $r = Run (@('-CollectionArchive', $colOdd, '-Revision', '5', '-Cache', (P $T 'cache')) + (To 'game-odd'))
 YesR 'an optional mod and a later phase are refused, each named, and nothing is downloaded' ($r.Code -eq 1 -and $r.Out -match 'Alpha \(mod 101, file 900001\) is optional' -and $r.Out -match 'Beta \(mod 102, file 900002\) is in phase 1' -and $r.Out -match 'nothing was downloaded' -and (Count) -eq $n0 -and -not (Test-Path -LiteralPath (P $T 'cache')) -and -not (Test-Path -LiteralPath (P $T 'game-odd'))) $r
+
+# ---- 2b: the collection archive itself (#4861) ---------------------------------------------
+# Each of these stops before anything is downloaded, and before -Game (or
+# -Record) is made.
+$colNoJson = P $T 'col-nojson'
+New-Item -ItemType Directory -Force -Path (P $colNoJson 'bundled') | Out-Null
+$colExtra = P $T 'col-extra'
+Write-Col $colExtra (Collection @($alphaE) @())
+Put (P $colExtra 'INI Tweaks\Alpha.ini') '[General]'
+$colBundled = P $T 'col-bundled'
+Write-Col $colBundled (Collection @($alphaE) @())
+Put (P $colBundled 'bundled\Own Mod.7z') 'a mod the collection carries itself'
+$colNoDiff = P $T 'col-nodiff'
+Write-Col $colNoDiff (Collection @($alphaE, (Entry 'eps' 'Epsilon' @{ patches = [ordered]@{ 'Eps.esp' = '0a1b2c3d' } })) @())
+$n0 = Count
+$cases2b = @(
+    @('a collection archive that is not there', @('-CollectionArchive', (P $T 'no-such-collection'), '-Revision', '5'), 'There is nothing at '),
+    @('a collection archive whose name does not say its revision, with no -Revision', @('-CollectionArchive', $colExtra), 'col-extra does not say which revision it is; say it with -Revision'),
+    @('a revision with no collection.json at its top', @('-CollectionArchive', $colNoJson, '-Revision', '5'), 'The revision has no collection\.json at its top'),
+    @('a revision holding more than collection.json, bundled and patches', @('-CollectionArchive', $colExtra, '-Revision', '5'), 'The collection archive holds INI Tweaks beside collection\.json'),
+    @('a revision that bundles files of its own', @('-CollectionArchive', $colBundled, '-Revision', '5'), 'The collection bundles files of its own'),
+    @('a patch with no diff in the collection', @('-CollectionArchive', $colNoDiff, '-Revision', '5'), 'Epsilon \(mod 105, file 900005\) has a patch for Eps\.esp, and the collection has no patches.Epsilon.Eps\.esp\.diff for it')
+)
+$i2b = 0
+foreach ($c in $cases2b) {
+    $i2b++
+    $r = Run ($c[1] + @('-Cache', (P $T 'cache')) + (To ('game-2b' + $i2b)))
+    YesR ($c[0] + ' is refused, and nothing is made') ($r.Code -eq 1 -and $r.Out -match $c[2] -and -not (Test-Path -LiteralPath (P $T ('game-2b' + $i2b)))) $r
+}
+Yes 'none of these asked the stand-in anything, or made the cache' ((Count) -eq $n0 -and -not (Test-Path -LiteralPath (P $T 'cache')))
 
 $shallow = "$(& git -C $repo rev-parse --is-shallow-repository 2>$null)".Trim() -eq 'true'
 if ($shallow) { Skip "sections 3 to 9, -Scripts and the key across every run, which download from the stand-in Nexus: the launcher's number goes to Nexus as Application-Version on every request, and this is a shallow checkout, which cannot work that number out (LauncherVersion.ps1, #5297)"; Done }
@@ -332,7 +432,30 @@ Control @{ premium = $false }
 $r = Run (@('-CollectionArchive', $colPlain, '-Revision', '5', '-Cache', $cache) + (To 'game'))
 Control @{ premium = $true }
 YesR 'a free account''s 403 on download-link stops it naming the file' ($r.Code -eq 1 -and $r.Out -match 'Asking for the download of Beta \(mod 102, file 900002\) was refused: HTTP 403' -and $r.Out -match 'Premium') $r
+Control @{ noLinks = @('900002') }
+$r = Run (@('-CollectionArchive', $colPlain, '-Revision', '5', '-Cache', $cache) + (To 'game'))
+Control @{ noLinks = @() }
+YesR 'a download-link that gives no address stops it naming the file (#4861)' ($r.Code -eq 1 -and $r.Out -match 'Nexus gave no download address for Beta \(mod 102, file 900002\)\.' -and -not (Test-Path -LiteralPath (P $T 'game'))) $r
 Yes 'a run that stops before it has every archive takes nothing else out of the cache' (Test-Path -LiteralPath (P $cache '900099\Old Mod 900099.zip'))
+
+# ---- 3b: a download the CDN sends with no name (#4861) ---------------------------------------
+# Measured on 20 Oct: the CDN sends no Content-Disposition for some files.
+# Then the archive is named for its entry, with the extension its first
+# bytes say, and a download whose first bytes are no archive goes.
+$cacheNn = P $T 'cache-noname'
+$arc['omi'] = P $T 'archives\Omicron.bin'
+Put $arc.omi 'these bytes are not an archive'
+$ids['omi'] = 900011
+$serve['900011'] = @{ path = $arc.omi; name = 'Omicron.bin' }
+Control @{ serve = $serve; noName = @('900002', '900011') }
+$colOmi = P $T 'col-omicron'
+Write-Col $colOmi (Collection @((Entry 'omi' 'Omicron' @{})) @())
+$r = Run (@('-CollectionArchive', $colOmi, '-Revision', '5', '-Cache', $cacheNn) + (To 'game-omi'))
+YesR 'a download with no name whose first bytes are not a 7z, zip or rar archive stops the run, and goes from the cache' ($r.Code -eq 1 -and $r.Out -match 'The download of Omicron \(mod 111, file 900011\) came with no name, and its first bytes are not a 7z, zip or rar archive' -and @(Get-ChildItem -LiteralPath (P $cacheNn '900011') -File -ErrorAction SilentlyContinue).Count -eq 0 -and -not (Test-Path -LiteralPath (P $T 'game-omi'))) $r
+$r = Run (@('-CollectionArchive', $colPlain, '-Revision', '5', '-Cache', $cacheNn) + (To 'game-noname'))
+Control @{ noName = @() }
+$nn = @(Get-ChildItem -LiteralPath (P $cacheNn '900002') -File -ErrorAction SilentlyContinue)
+YesR 'a download with no name is named for its entry and file id, with the extension its first bytes say' ($r.Out -match 'Beta 900002\.zip, ' -and $r.Out -match 'every one the revision''s size and md5' -and $nn.Count -eq 1 -and $nn[0].Name -eq 'Beta 900002.zip' -and (Md5 $nn[0].FullName) -eq (Md5 $arc.beta)) $r
 
 # ---- 4: the cache ----------------------------------------------------------------------
 # A whole run that places nothing: -WhatIf on Windows, a -Record of its own off it.
@@ -353,6 +476,17 @@ $n0 = Count
 $r = Run (@('-CollectionArchive', $colPlain, '-Revision', '5', '-Cache', $cache) + (Look))
 $got = @(Since $n0)
 YesR 'a cached archive that changed is downloaded again, that one only' ((Cdn $got).Count -eq 1 -and (Cdn $got '900003').Count -eq 1 -and $r.Out -match 'is not the archive the revision lists for file 900003, so it is replaced' -and (Md5 $cachedGamma) -eq (Md5 $arc.gamma)) $r
+# The same, with its size unchanged (#4861): only its md5 tells it from the
+# revision's archive, so a cache held to the size alone would keep it.
+$bytes = [IO.File]::ReadAllBytes($cachedGamma)
+$bytes[$bytes.Length - 1] = $bytes[$bytes.Length - 1] -bxor 0xFF
+[IO.File]::WriteAllBytes($cachedGamma, $bytes)
+[IO.File]::SetLastWriteTimeUtc($cachedGamma, [IO.File]::GetLastWriteTimeUtc($cachedGamma).AddMinutes(1))
+$sameSize = (Get-Item -LiteralPath $cachedGamma).Length -eq (Get-Item -LiteralPath $arc.gamma).Length -and (Md5 $cachedGamma) -ne (Md5 $arc.gamma)
+$n0 = Count
+$r = Run (@('-CollectionArchive', $colPlain, '-Revision', '5', '-Cache', $cache) + (Look))
+$got = @(Since $n0)
+YesR 'a cached archive that changed without changing its size is downloaded again, that one only (#4861)' ($sameSize -and (Cdn $got).Count -eq 1 -and (Cdn $got '900003').Count -eq 1 -and $r.Out -match 'is not the archive the revision lists for file 900003, so it is replaced' -and (Md5 $cachedGamma) -eq (Md5 $arc.gamma)) $r
 
 if (-not $sz) { Skip 'the layout itself, a run again and -Revision through the API: 7-Zip is not on this machine'; Done }
 
@@ -444,6 +578,11 @@ if ($win) {
     [IO.File]::WriteAllText((P $game 'Data\Alpha.esp'), 'edited by hand')
     $r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Game', $game, '-Cache', $cache)
     YesR 'a layout file that changed is not taken out, and the run stops naming it' ($r.Code -eq 1 -and $r.Out -match 'not what its files.txt says' -and $r.Out -match 'Data\\Alpha.esp' -and (Text 'Data\Alpha.esp') -eq 'edited by hand') $r
+    $ftWas = [IO.File]::ReadAllText($ft)
+    [IO.File]::AppendAllText($ft, "0000`t4`tData\Odd.esp`r`n")
+    $r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Game', $game, '-Cache', $cache)
+    [IO.File]::WriteAllText($ft, $ftWas)
+    YesR 'a files.txt line that is not sha256, size, file id and path stops the run, quoting it, and nothing is taken out (#4861)' ($r.Code -eq 1 -and $r.Out -match 'has a line that is not sha256, size, file id and path: 0000\s+4\s+Data\\Odd\.esp' -and (Text 'Data\Alpha.esp') -eq 'edited by hand' -and (Text 'Data\Gamma.esp') -eq 'gamma two') $r
     $game2 = P $T 'game2'
     Put (P $game2 'Data\Beta.esp') 'somebody else''s'
     $r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Game', $game2, '-Cache', $cache)
@@ -491,6 +630,36 @@ Write-Col $colRar (Collection @((Entry 'xi' 'Xi' @{})) @())
 $r = Run (@('-CollectionArchive', $colRar, '-Revision', '5', '-Cache', $cache) + (To 'game-rar'))
 YesR 'a RAR archive this 7-Zip cannot test stops the run, saying so' ($r.Code -eq 1 -and $r.Out -match '1 of the archives are RAR \(Xi\)' -and $r.Out -notmatch 'Cannot convert value' -and -not (Test-Path -LiteralPath (P $T 'game-rar'))) $r
 
+# ---- 6b: patches, a mod type and the plugin order (#4861) --------------------------------------
+# Each stops the run before -Game (or -Record) is made.
+function EpsCol([string]$name, $patches, [byte[]]$diffBytes, [string]$diffName) {
+    $d = P $T $name
+    Write-Col $d (Collection @($alphaE, $betaE, $gammaE, (Entry 'eps' 'Epsilon' @{ patches = $patches })) @($rule))
+    New-Item -ItemType Directory -Force -Path (P $d 'patches\Epsilon') | Out-Null
+    [IO.File]::WriteAllBytes((P $d ('patches\Epsilon\' + $diffName)), $diffBytes)
+    return $d
+}
+$cases6b = @(
+    @('a patch for a file the mod does not have', (EpsCol 'col-p-key' ([ordered]@{ 'Other.esp' = $crcOld }) $patch 'Other.esp.diff'), 'Epsilon \(mod 105, file 900005\): the collection patches Other\.esp, which its installer does not put in the mod'),
+    @('a patch for another CRC-32 than the archive''s file', (EpsCol 'col-p-crc' ([ordered]@{ 'Eps.esp' = '0A0B0C0D' }) $patch 'Eps.esp.diff'), 'Epsilon \(mod 105, file 900005\): the patch for Eps\.esp is for a file with CRC-32 0A0B0C0D, and the archive''s is ' + $crcOld),
+    @('a patch shorter than its header says', (EpsCol 'col-p-short' ([ordered]@{ 'Eps.esp' = $crcOld }) ([byte[]]([Text.Encoding]::ASCII.GetBytes('BSDIFF40') + (OffT 1000) + (OffT 0) + (OffT 4) + @(1, 2, 3, 4))) 'Eps.esp.diff'), 'Eps\.esp\.diff is not a whole BSDIFF40 patch'),
+    @('a patch whose blocks are not bzip2', (EpsCol 'col-p-bz' ([ordered]@{ 'Eps.esp' = $crcOld }) ([byte[]]([Text.Encoding]::ASCII.GetBytes('BSDIFF40') + (OffT 4) + (OffT 0) + (OffT 4) + [Text.Encoding]::ASCII.GetBytes('junk'))) 'Eps.esp.diff'), '7-Zip could not unpack block 0 of .*Eps\.esp\.diff')
+)
+$colType = P $T 'col-type'
+Write-Col $colType (Collection @($alphaE, (Entry 'delta' 'Delta' @{})) @())
+$cases6b += , @('a script extender the collection does not call dinput', $colType, 'Delta \(mod 104, file 900004\): its installer makes it mod type dinput and the collection says ""')
+$colOrder = P $T 'col-order'
+$cOrder = Collection @($alphaE, $gammaE) @($rule)
+$cOrder.plugins = @(@{ name = 'Gamma.esp'; enabled = $true }, @{ name = 'Alpha.esp'; enabled = $true })
+Write-Col $colOrder $cOrder
+$cases6b += , @('a plugin list that breaks the collection''s own plugin rules', $colOrder, 'The collection''s plugin order breaks its own plugin rules: gamma\.esp is to load after alpha\.esp\.')
+$i6b = 0
+foreach ($c in $cases6b) {
+    $i6b++
+    $r = Run (@('-CollectionArchive', $c[1], '-Revision', '5', '-Cache', $cache) + (To ('game-6b' + $i6b)))
+    YesR ($c[0] + ' stops the run, saying so, and nothing is made') ($r.Code -eq 1 -and $r.Out -match $c[2] -and -not (Test-Path -LiteralPath (P $T ('game-6b' + $i6b)))) $r
+}
+
 # ---- 7: -Revision through the API -----------------------------------------------------------
 $colArc = P $T 'collection_6.7z'
 Push-Location $colFull; & $sz a -t7z -y $colArc 'collection.json' 'bundled' 'patches' | Out-Null; Pop-Location
@@ -504,6 +673,21 @@ YesR '-Revision reads the revision from Nexus and lays it out' ($r.Code -eq 0 -a
 $lj6 = Get-Content -Raw -LiteralPath (P $rec6 'layout.json') | ConvertFrom-Json
 Yes 'its layout.json says the revision id, the status and the collection archive''s md5' ($lj6.collection.revision -eq 6 -and $lj6.collection.revisionId -eq '906006' -and $lj6.collection.status -eq 'draft' -and $lj6.collection.archiveMd5 -eq (Md5 $colArc))
 Yes 'the v2 download_link was asked with the key, and the collection''s CDN download without it' (@($got | Where-Object { $_.path -eq '/v2/collections/515846/revisions/906006/download_link' -and $_.key -eq 'right' }).Count -eq 1 -and @($got | Where-Object { $_.path -eq '/cdn/collection/906006' -and $_.key -eq 'none' }).Count -eq 1)
+# What Nexus may answer for a revision instead (#4861).
+$cases7 = @(
+    @('a revision with no download link', @{ revisionLink = $null }, 'Nexus has no revision 6 of \w+ that this key can download\.'),
+    @('a revision whose download link is not the API path for a collection', @{ revisionLink = '/v2/elsewhere/6' }, 'Nexus gave the revision''s download link as /v2/elsewhere/6, which is not the API path it gives for a collection\.'),
+    @('a revision whose download_link gives no address', @{ noRevisionLinks = $true }, 'Nexus gave no download address for revision 6\.')
+)
+$i7 = 0
+foreach ($c in $cases7) {
+    $i7++
+    Control $c[1]
+    $n0 = Count
+    $r = Run (@('-Revision', '6', '-Cache', $cache) + (To ('game6-' + $i7)))
+    Control @{ revisionLink = ''; noRevisionLinks = $false }
+    YesR ($c[0] + ' stops the run, saying so, and downloads nothing') ($r.Code -eq 1 -and $r.Out -match $c[2] -and (Cdn (Since $n0)).Count -eq 0 -and @(Since $n0 | Where-Object { $_.path -like '/cdn/collection/*' }).Count -eq 0 -and -not (Test-Path -LiteralPath (P $T ('game6-' + $i7)))) $r
+}
 
 # ---- 8: Compare-NexusLayout.ps1 (#2969) ----------------------------------------------
 $cmp = P $repo 'scripts\release\Compare-NexusLayout.ps1'
@@ -604,6 +788,9 @@ YesR '-Modlist with no -Record is refused' ($r.Code -eq 1 -and $r.Out -match '-M
 Write-Mo2 'https://example.com/ModOrganizer.7z'
 $r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'wj-bad'), '-Modlist', '-Mo2Record', $moRec)
 YesR 'a Mod Organizer 2 record whose address is not its GitHub release is refused' ($r.Code -eq 1 -and $r.Out -match 'not a Mod Organizer 2 release on GitHub') $r
+Put $moRec ([ordered]@{ version = '9.9.9'; url = ('https://github.com/ModOrganizer2/modorganizer/releases/download/v9.9.9/' + $moName); name = $moName; size = (Get-Item -LiteralPath $moFile).Length } | ConvertTo-Json)
+$r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'wj-nosha'), '-Modlist', '-Mo2Record', $moRec)
+YesR 'a Mod Organizer 2 record with no sha256 is refused, so it is never unpinned (#4861)' ($r.Code -eq 1 -and $r.Out -match 'has no sha256, so Mod Organizer 2 is not pinned' -and -not (Test-Path -LiteralPath (P $T 'wj-nosha'))) $r
 Write-Mo2 ('https://github.com/ModOrganizer2/modorganizer/releases/download/v9.9.9/' + $moName)
 $wjRec = P $T 'wj-record'
 $r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', $wjRec, '-Modlist', '-Mo2Record', $moRec)
