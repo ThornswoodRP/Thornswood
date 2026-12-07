@@ -87,7 +87,7 @@ $applyAt = $velo.IndexOf('public static void ApplyLauncher(LauncherUpdate u)')
 $fetch = if ($fetchAt -ge 0 -and $applyAt -gt $fetchAt) { $velo.Substring($fetchAt, $applyAt - $fetchAt) } else { '' }
 Yes 'FetchLauncher is there, before ApplyLauncher' ($fetch.Length -gt 0)
 $pkgAt = $fetch.IndexOf('VeloPackage.Refusal(pkg, list, setup, ExpectedSigner,')
-$exeAt = $fetch.IndexOf('Signature.Refusal(updateExe, ExpectedSigner, out exeSaid)')
+$exeAt = $fetch.IndexOf('SignatureSaid.Refusal(updateExe, ExpectedSigner, "Update.exe", out exeSaid)')
 $markAt = $fetch.IndexOf('u.Checked = true;')
 $catchAt = $fetch.IndexOf('catch (Exception ex)')
 Yes '  every file in the package is checked, then the Update.exe that applies it, then it is marked as passed' (

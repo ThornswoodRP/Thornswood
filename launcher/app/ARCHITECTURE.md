@@ -438,16 +438,19 @@ packages folder.
 **Signature** (Signature.cs). Whether a program is really Thornswood's, asked
 of every program in a launcher update (VeloPackage.cs) and of Velopack's
 `Update.exe` (VeloUpdate.cs), and of the signed release catalogs (issue
-#912). `Signature.cs:102 Refusal()` has Windows verify the signature and its
+#912). `Signature.cs:111 Refusal()` has Windows verify the signature and its
 chain (WinVerifyTrust, the call behind Get-AuthenticodeSignature's Valid),
-takes the chain Windows built from `Signature.cs:300 Trust()`, and then pins
+takes the chain Windows built from `Signature.cs:305 Trust()`, and then pins
 Microsoft's Artifact Signing: the root, an "ID Verified CS" issuer, a
 timestamp, and Thornswood's durable identity value in the certificate, which
 stays the same when the three day certificate renews. Only then does it look
 for `ExpectedSigner` in the Subject. `scripts\release\Assert-PublishSigned.ps1`
 runs the same class before a Ship publishes, and
 `tests\test-signer-check.ps1` compiles it on its own and points it at signed,
-unsigned, self-signed and changed files.
+unsigned, self-signed and changed files. When the file cannot be opened at
+all, Refusal hands the exception back and never puts Windows' words in its
+sentence (#6168); the launcher asks through `SignatureSaid.Refusal`
+(SignatureSaid.cs), which has Failure say it.
 
 **ReleaseManifest** (ReleaseManifest.cs). The catalog half of the signed
 release record (#2163, docs\SIGNED-RELEASES.md): `CatalogDigests` lists the

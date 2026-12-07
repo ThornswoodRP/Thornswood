@@ -93,21 +93,31 @@ namespace Thornswood
         /// Empty when the file at path is signed by Thornswood; otherwise the
         /// rest of a sentence that starts with the file's name, saying which
         /// check it failed. said is the line for the log when it passed.
+        ///
+        /// unopened is the exception when the file could not be opened at
+        /// all, and the sentence then only says so (#6168). The sentence never
+        /// carries the exception's Message: that is Windows' own words, which
+        /// the launcher never shows a person (#4633). Each caller says the
+        /// exception its own way: the launcher through Failure
+        /// (SignatureSaid.cs), the publish and deploy agent scripts and
+        /// the deploy agent itself as their logs always did. This file is
+        /// compiled outside the launcher too, so it cannot reach Failure.
         /// </summary>
-        public static string Refusal(string path, string expectedSigner, out string said)
+        public static string Refusal(string path, string expectedSigner, out string said, out Exception unopened)
         {
-            return Refusal(path, expectedSigner, Identities, out said);
+            return Refusal(path, expectedSigner, Identities, out said, out unopened);
         }
 
-        public static string Refusal(string path, string expectedSigner, string[] identities, out string said)
+        public static string Refusal(string path, string expectedSigner, string[] identities, out string said, out Exception unopened)
         {
             said = "";
+            unopened = null;
             if (String.IsNullOrEmpty(expectedSigner) || identities == null || identities.Length == 0)
                 return "cannot be checked, because this build names no signer to expect.";
 
             FileStream fs;
             try { fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read); }
-            catch (Exception ex) { return "could not be opened to check its signature: " + ex.Message; }
+            catch (Exception ex) { unopened = ex; return "could not be opened to check its signature."; }
 
             // Held open, sharing only reads, from the first check to the last,
             // so the file checked is the file the chain was read from.

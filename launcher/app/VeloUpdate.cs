@@ -172,7 +172,7 @@ namespace Thornswood
                 string exeSaid;
                 string exeWhy = string.IsNullOrEmpty(updateExe) || !File.Exists(updateExe)
                     ? "is not there."
-                    : Signature.Refusal(updateExe, ExpectedSigner, out exeSaid);
+                    : SignatureSaid.Refusal(updateExe, ExpectedSigner, "Update.exe", out exeSaid);
                 if (exeWhy.Length > 0) throw new Exception("Velopack's Update.exe, which applies the update, " + exeWhy);
                 u.Record = m;
                 u.Game = list;

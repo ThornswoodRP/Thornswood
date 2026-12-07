@@ -180,7 +180,7 @@ namespace Thornswood
             {
                 File.WriteAllBytes(catPath, cat);
                 string signedSaid;
-                string why = Signature.Refusal(catPath, Updater.ExpectedSigner, out signedSaid);
+                string why = SignatureSaid.Refusal(catPath, Updater.ExpectedSigner, "the catalog of " + tag, out signedSaid);
                 if (why.Length > 0) throw new Exception("The release record of " + tag + ": its catalog " + why);
                 string jsonSha = Sha256(json);
                 if (!ReleaseManifest.CatalogDigests(catPath).Contains(jsonSha))
