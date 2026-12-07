@@ -17,8 +17,9 @@ the ruby geodes' own bytes, read on One on 7 Dec 2026, without the game:
      changes;
   3  a ruby geode that is not the record it was read as (another editor id,
      another model or another Ore) or is missing stops the build;
-  4  the header's description names them once and still fits its 512 bytes
-     (read over the laid content plugin when there is one).
+  4  the header's description names them once and still fits its 512 bytes,
+     and no other record has their form ids (read over the laid content
+     plugin when there is one).
 
     python tests/test-4674-gem-geodes.py
 
@@ -135,8 +136,8 @@ try:
     # 1
     want = ['ThornswoodMineGem%s0%d' % (g, n) for g in ('Garnet', 'Diamond') for n in (1, 2, 3)]
     yes('1 six geodes, a garnet and a diamond of each shape', sorted(by) == sorted(want) and len(made) == 6)
-    yes('1 under form ids 0x501C000 to 0x501C005, ACTI, in the content plugin\'s own index',
-        [r.fid for r in made] == list(range(0x501C000, 0x501C006)) and all(r.tag == b'ACTI' for r in made)
+    yes('1 under form ids 0x501D000 to 0x501D005, ACTI, in the content plugin\'s own index',
+        [r.fid for r in made] == list(range(0x501D000, 0x501D006)) and all(r.tag == b'ACTI' for r in made)
         and all(r.fid >> 24 == len(masters) for r in made))
     yes('1 named Garnet Geode and Diamond Geode',
         all(dict(acr.subrecords(by[e].data))[b'FULL'] == z(e[17:-2] + ' Geode') for e in want))
@@ -203,6 +204,10 @@ if os.path.isfile(laid):
     keys = ['%s %s' % (r.tag.decode(), r.editor_id()) for r in acr.every_record(acr.parse(buf, head, len(buf)))
             if r.tag not in (b'REFR', b'CELL', b'WRLD')]
     keys = [k for k in keys if k not in geode_keys] + geode_keys
+    taken = {r.fid for r in acr.every_record(acr.parse(buf, head, len(buf)))
+             if r.editor_id() not in [k[5:] for k in geode_keys]}
+    yes('4 no other record of the laid content plugin has one of the geodes\' form ids',
+        not taken & {g[0] for g in acr.GEM_GEODES})
     text, unnamed = acr.description_of(keys + ['CELL ', 'WRLD ', 'REFR '])
     yes('4 with every record of the laid content plugin the description names the geodes once and fits '
         '%d bytes (%d)' % (acr.DESCRIPTION_MOST, len(text) + 1),

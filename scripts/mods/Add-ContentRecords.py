@@ -2348,9 +2348,11 @@ GEM_GEODE_SCRIPT = 'MineOreScript'
 GEM_GEODE_ORE = 'Ore'
 GEM_RUBY = 0x00063B42
 # (form id, editor id, name, the ruby geode it copies and its editor id,
-# the gem it gives, its model).
+# the gem it gives, its model). The form ids are 0x501D000 on, a block no
+# record of this plugin or of its tables has used (0x501C000 on is the
+# seasoned dishes').
 GEM_GEODES = tuple(
-    (0x501C000 + 3 * i + n, 'ThornswoodMineGem%s0%d' % (gem, n + 1), '%s Geode' % gem,
+    (0x501D000 + 3 * i + n, 'ThornswoodMineGem%s0%d' % (gem, n + 1), '%s Geode' % gem,
      0x28EA0 + n, 'DLC2MineGemRuby0%d' % (n + 1), ore, 'DLC02\\Effects\\GemMine%s0%d.nif' % (colour, n + 1))
     for i, (gem, ore, colour) in enumerate((('Garnet', 0x00063B45, 'Orange'), ('Diamond', 0x00063B47, 'White')))
     for n in range(3))

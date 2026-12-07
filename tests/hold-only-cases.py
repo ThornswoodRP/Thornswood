@@ -286,25 +286,25 @@ yes('5 garnet\'s place is Fort Frostmoth and diamond\'s White Ridge Barrow (#467
 # that gem's geode of the same shape.
 gores = {'28ea0:Dragonborn.esm': {'name': 'Ruby'}, '28ea1:Dragonborn.esm': {'name': 'Ruby'},
          '28e94:Dragonborn.esm': {'name': 'Emerald'},
-         '1c000:Thornswood-Content.esp': {'name': 'Garnet'}, '1c001:Thornswood-Content.esp': {'name': 'Garnet'},
-         '1c003:Thornswood-Content.esp': {'name': 'Diamond'}, '10:Skyrim.esm': {'name': 'Iron Ore'}}
+         '1d000:Thornswood-Content.esp': {'name': 'Garnet'}, '1d001:Thornswood-Content.esp': {'name': 'Garnet'},
+         '1d003:Thornswood-Content.esp': {'name': 'Diamond'}, '10:Skyrim.esm': {'name': 'Iron Ore'}}
 gdetail = {'28ea0:Dragonborn.esm': {'editorId': 'DLC2MineGemRuby01'},
            '28ea1:Dragonborn.esm': {'editorId': 'DLC2MineGemRuby02'},
            '28e94:Dragonborn.esm': {'editorId': 'DLC2MineGemEmerald01'},
-           '1c000:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemGarnet01'},
-           '1c001:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemGarnet02'},
-           '1c003:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemDiamond01'},
+           '1d000:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemGarnet01'},
+           '1d001:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemGarnet02'},
+           '1d003:Thornswood-Content.esp': {'editorId': 'ThornswoodMineGemDiamond01'},
            '10:Skyrim.esm': {'editorId': 'MineOreIron01_W'}}
 gc = bl.gem_counterparts(gores, gdetail)
 yes('5b a geode\'s counterparts are the other gems\' geodes of its shape, Dragonborn\'s and the content plugin\'s',
     gc[('dragonborn.esm', 0x28ea0)] == {'Emerald': ('dragonborn.esm', 0x28e94),
-                                         'Garnet': ('thornswood-content.esp', 0x1c000),
-                                         'Diamond': ('thornswood-content.esp', 0x1c003)} and
-    gc[('dragonborn.esm', 0x28ea1)] == {'Garnet': ('thornswood-content.esp', 0x1c001)})
+                                         'Garnet': ('thornswood-content.esp', 0x1d000),
+                                         'Diamond': ('thornswood-content.esp', 0x1d003)} and
+    gc[('dragonborn.esm', 0x28ea1)] == {'Garnet': ('thornswood-content.esp', 0x1d001)})
 yes('5b an ore vein is no geode', ('skyrim.esm', 0x10) not in gc)
-dup = dict(gores, **{'1c009:Thornswood-Content.esp': {'name': 'Garnet'}})
+dup = dict(gores, **{'1d009:Thornswood-Content.esp': {'name': 'Garnet'}})
 yes('5b two geodes of one gem and one shape stop the build',
-    stops(bl.gem_counterparts, dup, dict(gdetail, **{'1c009:Thornswood-Content.esp':
+    stops(bl.gem_counterparts, dup, dict(gdetail, **{'1d009:Thornswood-Content.esp':
                                                      {'editorId': 'ThornswoodMineGemGarnet01'}})))
 gplaces = {'Ruby': {('dragonborn.esm', 0x3c7f5)}, 'Emerald': {('dragonborn.esm', 0x1)},
            'Garnet': {('dragonborn.esm', 0x142f8)}, 'Diamond': {('dragonborn.esm', 0x142ed)}}
