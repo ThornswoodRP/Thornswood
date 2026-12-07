@@ -131,18 +131,20 @@ namespace Thornswood
         static void Open()
         {
             if (string.IsNullOrEmpty(trackPath)) return;
+            Playback p = null;
             try
             {
-                var p = new Playback(trackPath, mixerName, mixerIcon, audioOutputId);
+                p = new Playback(trackPath, mixerName, mixerIcon, audioOutputId);
                 p.Set(wantPlay, wantVol);
                 playback = p;
                 Opened++;
+                p.Step("starting the theme's own thread");
                 p.Begin();
             }
             catch (Exception ex)
             {
                 playback = null;
-                Stamp("Menu music: did not start (" + Failure.Why("MenuMusic, starting", ex) + ")");
+                Stamp("Menu music: did not start (" + Failure.Why("MenuMusic, starting", ex) + ")" + (p != null ? p.After() : ""));
             }
         }
 
@@ -177,8 +179,29 @@ namespace Thornswood
             readonly AutoResetEvent wake = new AutoResetEvent(false);
             // Set once the thread has closed the track, or never had it.
             readonly ManualResetEvent released = new ManualResetEvent(false);
+            // From the playback being made, for the time on each step's line.
+            readonly System.Diagnostics.Stopwatch since = System.Diagnostics.Stopwatch.StartNew();
             volatile bool play, stop, begun;
             double vol;
+
+            /// <summary>
+            /// One line for each step the playback reaches on its way to the
+            /// sound (#7862), with how long after Play it got there. Until
+            /// #7862 only the outcome was said, so on a stalled Windows gate
+            /// share (#7424) ten seconds of silence named no step. Each line
+            /// says what it is about to do, so the last one is the step that
+            /// is slow. "Menu music, " and not "Menu music: ", which starts
+            /// the outcome and every failure.
+            /// </summary>
+            public void Step(string what)
+            {
+                Stamp("Menu music, " + since.ElapsedMilliseconds + " ms after Play: " + what);
+            }
+
+            public string After()
+            {
+                return " (" + since.ElapsedMilliseconds + " ms after Play)";
+            }
 
             public Playback(string path, string name, string icon, string outputId)
             {
@@ -229,6 +252,7 @@ namespace Thornswood
                 bool paused = false;
                 try
                 {
+                    Step("reading " + path + " with NLayer");
                     file = new NLayer.MpegFile(path);
                     int channels = file.Channels;
                     int rate = file.SampleRate;
@@ -245,6 +269,7 @@ namespace Thornswood
                         Extra = 0
                     };
                     var completion = done.SafeWaitHandle.DangerousGetHandle();
+                    Step("NLayer read it, " + rate + " Hz in " + channels + " channels; opening a sound output");
                     int output = AudioOutput.WaveOutIndex(outputId);
                     int r = waveOutOpen(out dev, output, ref fmt, completion, IntPtr.Zero, CallbackEvent);
                     if (r != 0 && output != AudioOutput.WaveMapper)
@@ -252,10 +277,12 @@ namespace Thornswood
                     if (r != 0)
                     {
                         dev = IntPtr.Zero;
-                        Stamp("Menu music: Windows would not open a sound output (waveOutOpen " + r + ")");
+                        Stamp("Menu music: Windows would not open a sound output (waveOutOpen " + r + ")" + After());
                         return;
                     }
+                    Step("the sound output is open; naming its entry in the Volume Mixer");
                     MixerEntry.Name(name, icon, Stamp);
+                    Step("decoding the first " + Buffers + " tenths of a second and handing them to the output");
 
                     var floats = new float[FramesPerBuffer * channels];
                     var pcm = new short[FramesPerBuffer * channels];
@@ -276,7 +303,7 @@ namespace Thornswood
                         r = waveOutWrite(dev, heads[i], HeaderSize);
                         if (r != 0) { Stamp("Menu music: waveOutWrite " + r); return; }
                     }
-                    Stamp("Menu music: the theme is on, from " + path);
+                    Stamp("Menu music: the theme is on, from " + path + After());
 
                     var waits = new WaitHandle[] { done, wake };
                     while (true)
@@ -299,7 +326,7 @@ namespace Thornswood
                 }
                 catch (Exception ex)
                 {
-                    Stamp("Menu music: stopped (" + Failure.Why("MenuMusic, playing", ex) + ")");
+                    Stamp("Menu music: stopped (" + Failure.Why("MenuMusic, playing", ex) + ")" + After());
                 }
                 finally
                 {
