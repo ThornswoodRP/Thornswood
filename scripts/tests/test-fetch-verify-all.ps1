@@ -28,6 +28,10 @@
       to the box, even when it is the newest (#4841); one already here from
       before is not told to the box either, and a VPS with only plain ones
       has no backups
+    - a listing that fails (ssh cannot connect, or the host key does not
+      match) stops naming ssh and its exit code, shows what ssh said, and
+      never says there are no backups on the VPS (#4845); nothing is
+      brought down and the box is told nothing
 
   Runs under Windows PowerShell 5.1 and PowerShell 7. No network, no VPS,
   nothing outside a scratch folder under the temp folder.
@@ -55,7 +59,9 @@ $null = New-Item -ItemType Directory -Force -Path $bin
 
 # The fake ssh prints the listing in FAKE_LIST, or, asked to write
 # offbox.txt, writes the name it was given into FAKE_MARK and says MARKED
-# (nothing at all when FAKE_MARK_REFUSE is set); the fake scp copies from
+# (nothing at all when FAKE_MARK_REFUSE is set). With FAKE_LIST_FAIL set it
+# says that on stderr and ends 255, the way ssh ends when it cannot connect
+# or the host key does not match. The fake scp copies from
 # FAKE_SRC, and copies only FAKE_SHORT_BYTES bytes of the file FAKE_SHORT.
 # Both are node, not PowerShell (#3168): the ten runs start them 35 times,
 # and a PowerShell start costs the box about ten times a node start.
@@ -76,6 +82,7 @@ if (m) {
   process.stdout.write('MARKED\n');
   return;
 }
+if (process.env.FAKE_LIST_FAIL) { process.stderr.write(process.env.FAKE_LIST_FAIL + '\n'); process.exitCode = 255; return; }
 process.stdout.write(fs.readFileSync(process.env.FAKE_LIST));
 '@
 # Each is started through a .cmd on Windows; elsewhere through a shell script,
@@ -219,7 +226,20 @@ try {
     Yes "one already here from before is not told to the box as the newest (exit $($r.Code))" ($r.Code -eq 0 -and $r.Mark.Count -eq 2 -and $r.Mark[1] -eq $old)
     $r = Scene @{ $plain = 'plain, unsigned' }
     Yes "a VPS with only plain zips has no backups, and says so (exit $($r.Code))" ($r.Code -ne 0 -and $r.Out -match 'No encrypted backups' -and $r.Checked.Count -eq 0)
+
+    # #4845: the listing itself fails.
+    $env:FAKE_LIST_FAIL = 'Host key verification failed.'
+    $r = Scene @{ $old = 'good'; $new = 'good' }
+    $env:FAKE_LIST_FAIL = ''
+    Yes "a listing ssh could not make stops the run (exit $($r.Code)), naming ssh and its exit code" (
+        $r.Code -ne 0 -and $r.Out -match 'STOP\. The listing of the backups on the VPS failed: ssh to nobody@203\.0\.113\.9 ended with exit 255')
+    Yes '  shows what ssh said' ($r.Out -match 'Host key verification failed\.')
+    Yes '  never says there are no backups on the VPS' ($r.Out -notmatch 'No encrypted backups' -and $r.Out -notmatch 'Install-Backup')
+    $log = Get-Content -Raw -LiteralPath (Join-Path $r.To 'fetch.log')
+    Yes '  and the last line fetch.log keeps is that one' ((@($log -split "`r?`n" | Where-Object { $_ })[-1]) -match 'STOP\. The listing of the backups on the VPS failed')
+    Yes '  nothing is brought down, checked or told to the box' (@($r.Left | Where-Object { $_ -like 'thornswood-*' }).Count -eq 0 -and $r.Checked.Count -eq 0 -and $r.Mark.Count -eq 0)
 } finally {
+    $env:FAKE_LIST_FAIL = ''
     $env:PATH = $oldPath
     Remove-Item -LiteralPath $root -Recurse -Force -EA SilentlyContinue
 }
