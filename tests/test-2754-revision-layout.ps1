@@ -327,6 +327,11 @@ $asked = @(
     @('a -GameDomain that is not a game domain is refused', @('-GameDomain', 'skyrim special', '-Record', (P $T 'gd')), 'is not a game domain', 'gd'),
     @('a cache inside -Record is refused', @('-Record', (P $T 'rc'), '-Cache', (P $T 'rc\cache')), 'is inside -Record', 'rc')
 )
+# A record's plugins folder holds plugins only; one holding more is not a
+# record's, and is left as it is.
+Put (P $T 'rp\plugins\notes.txt') 'somebody''s notes'
+$r = Run @('-CollectionArchive', $colPlain, '-Revision', '5', '-Record', (P $T 'rp'))
+YesR 'a -Record whose plugins folder holds more than plugins is refused, and left as it is' ($r.Code -eq 1 -and $r.Out -match 'has a plugins entry that holds more than plugins' -and @(Get-ChildItem -LiteralPath (P $T 'rp') -Recurse -Force).Count -eq 2) $r
 foreach ($c in $asked) {
     $r = Run (@('-CollectionArchive', $colPlain, '-Revision', '5') + $c[1])
     YesR $c[0] ($r.Code -eq 1 -and $r.Out -match [regex]::Escape($c[2]) -and -not (Test-Path -LiteralPath (P $T $c[3]))) $r
