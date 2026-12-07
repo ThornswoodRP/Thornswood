@@ -1,0 +1,66 @@
+# Sends main's .NET packages to GitHub's dependency graph, the graph
+# Dependabot reads for its alerts (#6380, Patrick's answer A on 6 Dec 2026).
+#
+# WHY THIS AND NOT GITHUB'S OWN. Automatic dependency submission, the
+# repository setting, ran a job of its own on every push to every branch:
+# 40 of its runs had failed by 6 Dec 2026, every one on a branch that was not
+# main, each a red run on somebody's pull request and minutes spent for
+# nothing. Dependabot reads only the default branch's graph, so a snapshot of
+# any other branch was never read. This does what that job did (set up .NET,
+# restore every project, read the restored packages with Component
+# Detection) on a push to main only. Once this has run green on main, the
+# setting is turned off, on its own card.
+#
+# WHAT IT SENDS. The NuGet packages every .csproj restores, direct and
+# transitive, from the restore's own project.assets.json files. The npm and
+# Python manifests are not here: GitHub reads those from the files on its
+# own, without a run.
+name: Dependency snapshot
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: dependency-snapshot
+  cancel-in-progress: true
+jobs:
+  nuget:
+    name: Send the .NET packages to the dependency graph
+    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # The dependency submission API takes a snapshot with contents: write.
+    permissions:
+      contents: write
+    steps:
+      - name: Check out main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+      # Every project, as GitHub's job found them. A project that does not
+      # restore stops the run: a snapshot without it would tell Dependabot
+      # its packages are gone.
+      - name: Restore every project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t projects < <(git ls-files '*.csproj' '*.fsproj' '*.vbproj' | sort)
+          if [ "${#projects[@]}" -eq 0 ]; then
+            echo "::error::No .NET project found to restore"
+            exit 1
+          fi
+          for p in "${projects[@]}"; do
+            echo "Restoring $p"
+            dotnet restore "$p"
+          done
+      - name: Send the snapshot
+        uses: advanced-security/component-detection-dependency-submission-action@9887d3a4295305f4e7b03a1cfdb2099d44cadf52 # v0.2.1
+        with:
+          detectorsCategories: NuGet
+          fail-on-empty: 'true'
