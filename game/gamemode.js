@@ -1856,9 +1856,9 @@ function creditWork(actorId, key, n) {
     hot reload mid-tick, is the check below: the work is still counted and
     there is nothing to charge it to. Everything worked() reaches either
     catches its own engine call or is arithmetic, and notify and say catch
-    their own, so a throw from here is a bug in our own code, and it goes
-    up to the event's guard and the log rather than the work being counted
-    with its rest unpaid.
+    their own, so a throw from here is a bug or a refused write (#5999),
+    and it goes up to the event's guard and the log rather than the work
+    being counted with its rest unpaid.
   */
   const needs = globalThis.__thornswoodNeeds;
   if (needs && needs.worked) {
@@ -28872,8 +28872,11 @@ module.exports = {
       if (kind === e.kind) { return ''; }
       // Still a place they may rest, at another rate: a key handed over in the
       // night, a key lost with the night still given, a fire reached or left.
-      e.kind = kind;
-      try { needs.resting(actorId, kind); } catch (err) { }
+      // The beds' book takes the new rate only once the needs record has it
+      // (#5999): a refused write leaves both on the old one, and has said
+      // itself in the needs block's write().
+      try { needs.resting(actorId, kind); e.kind = kind; }
+      catch (err) { if (!(err && err.notSaved)) { plog('the rest rate for', personName(actorId), 'failed:', err); } }
       return '';
     }
     if (e.guestAt && v.building && v.held) {
@@ -50705,7 +50708,10 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         try {
           pl.place(actorId, String(parts[1] || ''), parts[2], parts[3],
                    parts[4], parts[5]);
-        } catch (e) { }
+        } catch (e) {
+          // A refused needs write has said itself in the needs block (#5999).
+          if (!(e && e.notSaved)) { log('/place failed:', e); }
+        }
       }
       return true;
     }
@@ -58616,11 +58622,38 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     };
   }
 
+  /*
+    A WRITE THE ENGINE REFUSES STOPS WHATEVER MADE IT (#5999).
+
+    mp.set refuses a needs record only with a reason: the form is gone
+    ("Form with id ... doesn't exist", a character deleted or released while
+    something still held its number) or the property was never made. Until
+    #5999 this caught the refusal and answered false, and not one caller read
+    the answer, so settle(), worked() and the rest carried on as if the
+    meters were saved: a swing of work was counted with its rest never
+    taken, a meal was said to go down with its hunger never filled, and
+    nothing reached the log.
+
+    So the refusal is said here, with the engine's own reason, and goes up
+    as a throw. Every caller stops at the write it made, before its line,
+    its effects or the next step that leans on the record, and the work
+    gates already let a throw from worked() go up uncounted (#4955). A
+    caller that answers for itself (setForTesting) catches it and says
+    nothing changed. notSaved marks it, so a loop that logs its own
+    failures does not say this one twice.
+  */
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
     heading(actorId, n);
-    try { mp.set(actorId, NEEDS_PROPERTY, n); return true; }
-    catch (e) { return false; }
+    try { mp.set(actorId, NEEDS_PROPERTY, n); }
+    catch (e) {
+      var who = Number(actorId).toString(16);
+      var why = (e && e.message) ? e.message : String(e);
+      nlog('the needs of', who, 'were not saved: the engine refused them:', why);
+      var refused = new Error('The needs of ' + who + ' were not saved: ' + why);
+      refused.notSaved = true;
+      throw refused;
+    }
   }
 
   /*
@@ -58737,7 +58770,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     });
     next[key] = value;
     next.at = now;
-    if (!write(actorId, next)) { return { ok: false, why: 'The server could not save those needs. Nothing changed.' }; }
+    try { write(actorId, next); }
+    catch (e) { return { ok: false, why: 'The server could not save those needs. Nothing changed.' }; }
     if (arriving) { here[actorId] = true; }
     /* Character refresh asks settle/view again. During this synchronous
        delivery it must see the committed snapshot, not charge a few more
@@ -58809,7 +58843,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (ignoresNeeds(actorId)) {
       if (!n) { n = fresh(); }
       n.at = now;
-      if (!write(actorId,n)) { throw new Error('The paused needs clock could not be saved.'); }
+      write(actorId, n);
       counted(actorId);
       return n;
     }
@@ -58844,6 +58878,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     if (!n) { n = fresh(); write(actorId, n); counted(actorId); return n; }
 
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
+    // Saved before anything leans on it (#5999): a write the engine refuses
+    // goes up from here, with the time still unbanked and nothing said.
+    if (projected.changed) { write(actorId, projected.needs); }
     // The time up to now is banked in what was worn; from now on, what is.
     counted(actorId);
     /*
@@ -58864,9 +58901,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
            'thirst', Math.round(n.drink), '->', Math.round(after.drink),
            projected.slept ? '(a night slept)' : '(no night given)');
     }
-    if (!projected.changed) { return projected.needs; }
-    write(actorId, projected.needs);
-    projectionEffects(actorId, projected);
+    if (projected.changed) { projectionEffects(actorId, projected); }
     return projected.needs;
   }
 
@@ -59782,17 +59817,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var lasts = Number(minutes) > 0 ? Number(minutes) : NEEDS.mealHelp.minutes;
     if (help === 'guard') {
       if (!H || !H.guarded) { return ''; }
-      H.guarded(actorId, !!feast, lasts);
       n.mealHelp = '';
       n.mealHelpUntil = 0;
       n.mealFeast = false;
     } else {
-      if (H && H.unguarded) { H.unguarded(actorId); }
       n.mealHelp = help;
       n.mealHelpUntil = Date.now() + lasts * 60000;
       n.mealFeast = !!feast;
     }
+    // The needs record first, and the injury block's guard only once it is
+    // saved (#5999): a refused write goes up before either help is changed.
     write(actorId, n);
+    if (help === 'guard') { H.guarded(actorId, !!feast, lasts); }
+    else if (H && H.unguarded) { H.unguarded(actorId); }
     pushEffects(actorId);
     return NEEDS.mealHelp.lines[help] || '';
   }
@@ -61275,7 +61312,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     n.ale = 0; n.aleAt = null; n.aleHelpUntil = 0; n.drunk = false;
     n.drugUntil = 0; n.drugCrash = 0; n.drugged = false; n.doses = [];
     n.withdrawalUntil = 0; n.hangoverUntil = 0; n.look = '';
-    if (!write(actorId,n)) { throw new Error('The cleared effects could not be saved.'); }
+    write(actorId, n);
     pushEffects(actorId); hangoverCare(actorId);
   }
 
@@ -61596,18 +61633,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         // Settled first, at the place the time was spent in, and then the
         // sky's new roll moves them (#3136). See moveTo.
         var n = settle(who, Date.now());
+        // Only the season block's answer is caught: a refused write of the
+        // move goes up and stops this person's tick (#5999).
+        var rolled = null;
         try {
           var Ssn = g.__thornswoodSeason;
-          if (Ssn && Ssn.skyAdjust) {
-            var rolled = Ssn.skyAdjust(who, n);
-            var toSky = (rolled && rolled.sky) ? rolled.sky : n.sky;
-            var toPlace = (rolled && rolled.place) ? rolled.place : n.place;
-            if (rolled && (toSky !== n.sky || toPlace !== n.place)) {
-              moveTo(who, n, toPlace, toSky);
-              write(who, n);
-            }
+          if (Ssn && Ssn.skyAdjust) { rolled = Ssn.skyAdjust(who, n); }
+        } catch (eSky) { nlog('the sky for', who.toString(16), 'failed:', eSky); rolled = null; }
+        if (rolled) {
+          var toSky = rolled.sky ? rolled.sky : n.sky;
+          var toPlace = rolled.place ? rolled.place : n.place;
+          if (toSky !== n.sky || toPlace !== n.place) {
+            moveTo(who, n, toPlace, toSky);
+            write(who, n);
           }
-        } catch (eSky) { }
+        }
         // And the fire, measured from where they stand now (#4940), so
         // walking away from one cools them whatever their client says.
         if (measureFire(who, n)) { boilSay(who, n); }
@@ -61649,7 +61689,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           try { notify(who, line); } catch (e) { }
           try { say(who, line); } catch (e) { }
         }
-      } catch (e) { }
+      } catch (e) {
+        // One person's tick going wrong stops theirs and not everybody's,
+        // and is said (#5999). A refused write has said itself in write().
+        if (!(e && e.notSaved)) { nlog('the needs tick for', Number(who).toString(16), 'failed:', e); }
+      }
     }
   }
 
@@ -61731,7 +61775,10 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         if (tented) { moveTo(who, n, n.place, n.sky, tent); }
         if (measureFire(who, n)) { boilSay(who, n); }
         else if (square || banded || tented) { write(who, n); }
-      } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
+      } catch (e) {
+        // A refused write has said itself in write() (#5999).
+        if (!(e && e.notSaved)) { nlog('the fire measure for ' + who + ' failed:', e); }
+      }
     }
   }
 
@@ -62238,7 +62285,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var wasBurning = burningUntil(actorId, false, identity) > Date.now();
       // A new fire cannot warm the time before the report. A heartbeat also
       // banks the old interval before extending its deadline.
-      settle(actorId);
+      try { settle(actorId); }
+      catch (eBank) {
+        // A refused bank (#5999) is said by write() and changes nothing
+        // here: burnStarts, set below, is what keeps the fire off the time
+        // before it, and the next settle that saves charges that time at
+        // the old place. Anything else is not a refusal and goes up.
+        if (!(eBank && eBank.notSaved)) { throw eBank; }
+      }
       if (!wasBurning) {
         burnStarts[actorId] = Date.now();
         // Caught from somebody, the report after the catch: that fire's
