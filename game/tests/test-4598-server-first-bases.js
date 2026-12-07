@@ -100,7 +100,9 @@ if (chopWoodSrc) {
   function rig(o) {
     const r = { ends: [], given: [], CHOP_AT: {} };
     const fn = new Function('blockIsOff', 'halfGate', 'toolGate', 'addItem', 'ITEMS', 'swingEnd', 'CHOP_AT', 'economyGathered',
-      'creditWork', 'wearTool', 'notify', 'say', 'ALLOW', 'Date', chopWoodSrc + '\nreturn chopWood;');
+      'creditWork', 'wearTool', 'notify', 'say', 'ALLOW', 'Date',
+      // Beside the block: test-4795-gather-reach.js holds the reach (#4795).
+      'function withinResourceReach() { return true; }\n' + chopWoodSrc + '\nreturn chopWood;');
     r.chop = fn(function () { return o.off || null; }, function () { return o.half || null; }, function () { return o.tool || null; },
       function (a, d, n) { if (o.noWood) { return false; } r.given.push(n); return true; }, { firewood: 'wood' },
       function (a) { r.ends.push(a); }, r.CHOP_AT, function () { }, function () { return ''; }, function () { return ''; },
@@ -132,7 +134,7 @@ if (mineOreSrc) {
   const mp = new Proxy({}, { get: function (t, k) { return function () { calls.push(k); }; } });
   const SESSION = {};
   const fn = new Function('mp', 'isVein', 'ORES_BY_BASE', 'ORE_ONE_PLACE', 'globalThis', 'classGate', 'toolGate', 'MINE_SESSION',
-    mineOreSrc + '\nreturn mineOre;');
+    'function withinResourceReach() { return true; }\n' + mineOreSrc + '\nreturn mineOre;');
   [['M1 not a miner', function () { return 'Only a miner works a seam.'; }, function () { return null; }],
    ['M2 no pickaxe', function () { return null; }, function () { return 'You need a pickaxe.'; }]].forEach(function (c) {
     calls.length = 0;

@@ -674,7 +674,7 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('the one OnHit handler hands a hit to the injury block', JSON.stringify(hitCalls) === '[[11,22,33]]');
     yes('there is one OnSpellCast handler in the file', (src.match(/mp\['onPapyrusEvent:OnSpellCast'\] =/g) || []).length === 1);
     yes('one OnHit handler, still', (src.match(/mp\['onPapyrusEvent:OnHit'\] =/g) || []).length === 1);
-    const bless = slice('function bless(actorId, baseDesc) {', '\n}\n');
+    const bless = slice('function bless(actorId, refrId, baseDesc) {', '\n}\n');
     yes('a shrine press asks for the temple rite', !!bless && /hurt\.rite\(actorId\)/.test(bless));
     yes('the needs block reads a disease and a wound', /H\.forNeeds\(actorId\)/.test(NEEDS_SRC) && /H\.burntWear\(actorId\)/.test(NEEDS_SRC));
     const words = /^const WORDS = \[([\s\S]*?)\];/m.exec(src);

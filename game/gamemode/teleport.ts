@@ -1289,6 +1289,21 @@
     }
 
     /*
+      The door into a dungeon (#8088). Sent by the dungeon panel's Enter and
+      Turn back as /dungeon enter and /dungeon back; nobody types it. The
+      dungeon entry block answers it.
+    */
+    if (word === '/dungeon') {
+      var dungeonDoor = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodDungeonEntry;
+      if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
+      try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
+        log('/dungeon threw:', eDungeon);
+        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+      }
+      return true;
+    }
+
+    /*
       The embassy roll and the remnant roll (#1390). Staff commands: an admin
       writes both, and nobody else is told to type them. The embassy and
       remnant block, after the property block, answers.
@@ -2338,7 +2353,8 @@
       if (!needCharacter()) { return; }
       var arrange = g.__thornswoodFurniture;
       if (!arrange) { toProfile(profileId, 'Furniture is not running on this server.'); return; }
-      var arranged = arrange.command(actorId, parts.slice(1));
+      // The line itself, so a staff press is proved the way every staff press is (#8129).
+      var arranged = arrange.command(actorId, parts.slice(1), cmd);
       if (arranged) { toProfile(profileId, arranged); }
       return;
     }

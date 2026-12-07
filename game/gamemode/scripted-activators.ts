@@ -650,6 +650,8 @@ function isWorldProduce(baseDesc) {
 /** ALLOW for a record anybody may take, so the engine hands it over; the
  *  record's reason for one nobody may; the nobody sentence for the rest. */
 function worldProduce(actorId, refrId, baseDesc) {
+  // An ALLOW below hands the produce over, so the reach is asked first (#4795).
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this plant.';
   if (Object.prototype.hasOwnProperty.call(WORLD_PRODUCE_ANYBODY, baseDesc)) { return ALLOW; }
   if (Object.prototype.hasOwnProperty.call(WORLD_PRODUCE_NOBODY, baseDesc)) {
     return WORLD_PRODUCE_NOBODY[baseDesc];
@@ -955,9 +957,11 @@ function armBard(actorId) {
 }
 
 /** One blessing at a time, the way the shrines themselves work. */
-function bless(actorId, baseDesc) {
+function bless(actorId, refrId, baseDesc) {
   const shrine = SHRINES[baseDesc];
   if (!shrine) return null;
+  // The reach first (#4795): a blessing is taken at the shrine.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
   for (const d in SHRINES) {
     if (d === baseDesc) continue;
     spellOn(actorId, SHRINES[d].spell, false);
@@ -1040,6 +1044,9 @@ function harvest(actorId, refrId, baseDesc) {
 
   const plant = plantAt(baseDesc);
   if (!plant) return null;
+
+  // The reach before the class (#4795), the order fish() and game() keep.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this plant.';
 
   // The gatherer's verb. Asked before the cooldown so that somebody who is
   // not a gatherer gets the same answer at every plant, every time, rather
@@ -1729,6 +1736,7 @@ function isChurn(baseDesc) {
  */
 function churn(actorId, refrId, baseDesc) {
   if (!isChurn(baseDesc)) return null;
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this churn.';
 
   // The class first, and before the wait, the same order harvest(), fish() and
   // game() settled on: somebody who is not a farmer is never going to work this
@@ -1792,6 +1800,7 @@ function collectEgg(actorId, refrId, baseDesc) {
   if (!isChickenNest(baseDesc)) return null;
 
   log('egg: chicken nest press', baseDesc, 'by', actorId);
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this nest.';
 
   const refusal = classGate(actorId, 'farm');
   if (refusal) return refusal;
@@ -1830,6 +1839,7 @@ function isHive(baseDesc) {
 
 function hive(actorId, refrId, baseDesc) {
   if (!isHive(baseDesc)) return null;
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this hive.';
 
   const refusal = classGate(actorId, 'farm');
   if (refusal) return refusal;
@@ -1908,6 +1918,8 @@ function milk(actorId, refrId, baseDesc) {
   // farmer, which is the trap on the issue.
   const refusal = classGate(actorId, 'farm');
   if (refusal) return null;
+  // After the class, so a press by anybody else still leaves this file untouched.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this cow.';
 
   const wait = cooldownLeft(actorId, refrId, HARVEST_COOLDOWN_MS);
   if (wait > 0) {
@@ -2238,6 +2250,8 @@ function farmActivate(actorId, refrId, baseDesc) {
     const result=quests.harvestOrchard(actorId,refrId,baseDesc);
     if(result!==null)return result.text;
   }
+  // The reach (#4795), after the orchard, whose sources ask it themselves.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this crop.';
   const f = globalThis.__thornswoodFarming;
   if (!f || !f.activate) {
     log('the farming block is not loaded, so the crop at', refrId.toString(16),
@@ -2324,6 +2338,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   } catch (e) {
     return;
   }
+  const chargen = globalThis.__thornswoodChargen;
+  if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
 
 
   /*
@@ -2561,6 +2577,24 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
   /*
+    THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
+    block. After the locks, so a door shut to this person says so and asks
+    nothing, and before the door they came in by, so a press the panel held
+    back is not one they came in by. The panel's Enter presses the door
+    again for them, and that press is let through here.
+  */
+  const dungeonDoor = globalThis.__thornswoodDungeonEntry;
+  if (dungeonDoor && dungeonDoor.pressed) {
+    let asked = '';
+    try {
+      asked = dungeonDoor.pressed(casterRefrId, refrId, mp.getDescFromId(refrId));
+    } catch (e) {
+      log('the dungeon door at', Number(refrId).toString(16), 'threw, so the press goes on:', e);
+      asked = '';
+    }
+    if (asked) return false;
+  }
+  /*
     THE DOOR THEY CAME IN BY (#1909), written on the character after the lock
     above, so a door that refused them is not one they came in by. Only for a
     person: a profileId is what tells one from the rest of Skyrim. It answers
@@ -2657,7 +2691,7 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // ProcessActivateNormal sits the person down on it.
   else if (isChoppingBlock(baseDesc)) message = chopWood(casterRefrId, refrId);
   else if (SHRINES[baseDesc]) {
-    message = bless(casterRefrId, baseDesc);
+    message = bless(casterRefrId, refrId, baseDesc);
     const prayers = globalThis.__thornswoodAskStaff;
     if (prayers && prayers.offerPrayer) {
       try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who); }

@@ -658,7 +658,7 @@
   var GUIDE_MANEUVER = {
     Set: 'a block costs half the stamina for 8 seconds',
     Plant: 'nothing staggers you for 8 seconds',
-    Cover: 'one person within 3 metres takes 20% less damage while you block',
+    Cover: 'one person in your party within 3 metres takes 20% less damage while you block',
     Wall: 'you and your party within 3 metres take 20% less damage for 10 seconds',
     Rush: '+4 speed for 5 seconds',
     Heavy: 'the next power attack within 8 seconds deals 25% more',
@@ -2336,9 +2336,13 @@
   var BAND_WORDS = { fine: 'fine', weary: 'weary', bad: 'bad', spent: 'spent' };
   var REST_WORDS = {
     sit: 'sitting', campfire: 'sitting by a fire', rough: 'in a bed nobody can lend you',
-    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed', bedroll: 'in a bedroll',
+    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed',
     // An inn or a temple nobody holds (#2246).
-    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire'
+    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire',
+    // A bedroll, under the bed of the same place (#8129).
+    rollrough: 'on a bedroll, sleeping rough', rollcamp: 'on a bedroll by a fire',
+    rollinn: 'on a bedroll you may use', rollbed: 'on your own bedroll',
+    rollcommon: 'on an inn or temple bedroll nobody holds', rollcommonfire: 'on an inn or temple bedroll by a fire'
   };
   var PLACE_WORDS = {
     indoors: 'indoors', outdoors: 'out of doors', rain: 'out in the rain', snow: 'out in the snow',
@@ -3747,6 +3751,12 @@
 
   function drawHome() {
     var towns = (mine && mine.towns) || [];
+    if (mine && mine.hallDoors && !haveHome()) {
+      var walk = el('button', 'tsbtn ghost', 'Choose at a door');
+      walk.type = 'button';
+      walk.onclick = function () { tell('pick', 'halldoor walk'); };
+      elBody.appendChild(walk);
+    }
     var wrap = el('div', 'cards three');
     var p = picked.home || {};
     towns.forEach(function (t, i) {
@@ -3761,6 +3771,24 @@
     });
     if (!towns.length) elBody.appendChild(el('p', 'lead', 'The server has not sent the town list yet. Give it a moment.'));
     elBody.appendChild(wrap);
+  }
+
+  function applyHallDoorView(before) {
+    var doors = creating() && mine.hallDoors;
+    if (!doors) return;
+    if (doors.walking) {
+      if (root.className !== 'gone') {
+        root.className = 'gone';
+        tell('closed');
+      }
+      return;
+    }
+    var previous = before && before.hallDoors;
+    if (doors.choice && (!previous || previous.choice !== doors.choice) &&
+        mine.towns.some(function (town) { return town.key === doors.town; })) {
+      choose('home', doors.town, []);
+      goTo('review');
+    }
   }
 
   /*
@@ -4761,6 +4789,7 @@
   var api = {
     open: function () {
       if (root.className !== 'gone') return;
+      if (creating() && mine.hallDoors && mine.hallDoors.walking) return;
       root.className = '';
       fit();
       draw();
@@ -4860,6 +4889,7 @@
       if (got && typeof got === 'object') {
         var before = mine;
         mine = (got.panel && typeof got.panel === 'object') ? got.panel : got;
+        applyHallDoorView(before);
         answered(before, mine);
         apprAnswered();
         // A note is new when its time, its words or what it is about

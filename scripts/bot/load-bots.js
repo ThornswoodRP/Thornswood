@@ -147,8 +147,7 @@ const PAY_SAID = [
   [/^Nobody has asked you anything\.$/, 'payNoOffer'],
   [/^You are not trading\.$/, 'payNotTrading'],
   [/already trading|already in a trade/, 'payBusy'],
-  [/^The trade timed out\.$/, 'payTimedOut'],
-  [/went only half through/, 'payHalf']
+  [/^The trade timed out\.$/, 'payTimedOut']
 ];
 const PLAYER_IDS = 0xff000000; // a person's character; an NPC's refrId is its form id plus 2^32 (PartOne.cpp)
 const QUEST_REACH = 400;       // merchant-trading-bundle.ts REACH: the panel answers somebody this near

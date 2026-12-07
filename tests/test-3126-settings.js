@@ -258,6 +258,9 @@ attempt('A', function () {
       /\/needs in the chat says them as a line of text/.test(screen) && /Body page on K shows/.test(screen));
   yes('A8 and says the display settings that need a restart stay on the launcher',
       /Resolution, the display mode, the frame limit and VSync[^<]*launcher/.test(screen));
+  yes('A8 the loot popup help uses the current mod settings key and names the TrueHUD controls',
+      /with F4 and choose TrueHUD, then Recent Loot/.test(screen) &&
+      /Scale 0.82, Anchor X 0.97 and Anchor Y 0.93/.test(screen));
   p.told.length = 0;
   const range = body().querySelector('#' + ID + '-fov');
   range.value = '100';
@@ -270,6 +273,8 @@ attempt('A', function () {
       sets().join('; ') === 'Fov 100; Fov 65; ChatFade 0; NeedsBars 1');
   s.setState({ keys: Object.assign({}, keys, { SkillsKey: 33 }), mods: {}, needsBars: true });
   yes('A9 the needs bars line names the skills key as bound', /Body page on F shows/.test(body().html));
+  yes('A9 the loot popup help is hidden when the mod settings shortcut is unavailable',
+      !/Recent Loot/.test(body().html));
 
   p.fire('keydown', { key: 'Escape', keyCode: 27 });
   yes('A10 Escape closes it and tells the plugin', !s.isOpen() && root.className === '' &&
@@ -285,7 +290,7 @@ attempt('A', function () {
   keyName. applySettings is replaced by one that records the text it was
   handed and reads it the way readKeys does, so the next refusal sees it.
 */
-function writerRig(fileText, mapped) {
+function writerRig(fileText, mapped, fovApplied = true) {
   const block = between(front, '  const SETTINGS_KEYS = {', '\n  /*\n    Thornswood.ini changed:');
   const pieces = [liftFrom(front, 'function iniNumber(text, key, fallback) {', '  '),
                   liftFrom(front, 'function keyName(code) {', '  ')];
@@ -293,7 +298,7 @@ function writerRig(fileText, mapped) {
   const w = { file: fileText, writes: [], applied: [], said: [], log: [], js: [] };
   const fsStub = { writeFileSync(p, t) { w.writes.push(p); w.file = t; } };
   const sp = { Input: { getMappedKey(control, device) { return device === 0 && mapped[control] !== undefined ? mapped[control] : -1; } } };
-  const made = new Function('sp', 'T', 'readText', 'require', 'log', 'record',
+  const made = new Function('sp', 'T', 'readText', 'require', 'log', 'record', 'fovApplied',
     "'use strict';\n" +
     "const INI = 'Data/SKSE/Plugins/Thornswood.ini';\n" +
     'let ini = readText(INI);\n' +
@@ -305,14 +310,14 @@ function writerRig(fileText, mapped) {
     'let TEXT_SIZE = 100;\n' +
     pieces.join('\n') + '\n' +
     'let SKILLS_KEY = 37;\n' +
-    'function applySettings(text) { ini = text; SKILLS_KEY = iniNumber(ini, "SkillsKey", 37); record(text); }\n' +
+    'function applySettings(text) { ini = text; SKILLS_KEY = iniNumber(ini, "SkillsKey", 37); record(text); return fovApplied; }\n' +
     block + '\n' +
     'return { setSetting: setSetting, iniWith: iniWith, keyRefusal: keyRefusal, settingsState: settingsState };')(
     sp, { js(code) { w.js.push(code); } },
     function () { return w.file; },
     function (m) { if (m !== 'fs') { throw new Error('require ' + m); } return fsStub; },
     function () { w.log.push(Array.prototype.join.call(arguments, ' ')); },
-    function (text) { w.applied.push(text); });
+    function (text) { w.applied.push(text); }, fovApplied);
   w.api = made;
   w.set = function (name, raw) {
     w.js.length = 0;
@@ -367,6 +372,11 @@ attempt('B', function () {
 
   w.set('Fov', 90);
   yes('B4 the field of view is written', /\r\nFov = 90\r\n/.test(w.file) && w.said[w.said.length - 1] === 'Field of view set to 90.');
+  const unavailableFov = writerRig(FILE, MAPPED, false);
+  const savedFov = unavailableFov.set('Fov', 90);
+  yes('B4 a failed camera update reports the preference was saved without claiming it applied',
+      /Fov = 90/.test(unavailableFov.file) && !!savedFov &&
+      savedFov.said === 'Field of view saved. The camera could not be updated.');
   w.set('Fov', 200);
   yes('B4 one outside 60 to 140 is refused', /goes from 60 to 140/.test(w.said[w.said.length - 1]) && /Fov = 90/.test(w.file));
   w.set('Fov', 65);
@@ -465,15 +475,37 @@ attempt('C', function () {
   if (fv.every(Boolean)) {
     const cam = [];
     const said = [];
-    const fov = new Function('sp', 'say', 'log', "'use strict';\nconst FOV_MIN = 60, FOV_MAX = 140, FOV_DEFAULT = 65;\nlet wantedFov = 0;\n" +
-      fv.join('\n') + '\nreturn { changed: fovChanged, wanted: function () { return wantedFov; } };')(
-      { Game: { setCameraFOV(a, b) { cam.push(a + '/' + b); } } }, function (t) { said.push(t); }, function () { });
+    const makeFov = new Function('sp', 'say', 'log', "'use strict';\nconst FOV_MIN = 60, FOV_MAX = 140, FOV_DEFAULT = 65;\nlet wantedFov = 0;\nlet fovOverrideApplied = false;\n" +
+      fv.join('\n') + '\nreturn { changed: fovChanged, apply: applyFov, wanted: function () { return wantedFov; } };');
+    const fov = makeFov({ setCameraFOV(a, b) { cam.push(a + '/' + b); } },
+      function (t) { said.push(t); }, function () { });
+    const rejected = makeFov({ setCameraFOV() { throw new Error('camera unavailable'); } },
+      function (t) { said.push(t); }, function () { });
+    const missing = makeFov({}, function (t) { said.push(t); }, function () { });
+    yes('C6 absent or throwing native reports failure and keeps the preference',
+        rejected.changed('Fov = 90\n') === false && rejected.wanted() === 90 &&
+        missing.changed('Fov = 90\n') === false && missing.wanted() === 90 &&
+        !said.some(function (t) { return t.includes('field of view set to'); }));
     fov.changed('Fov = 90\n');
     yes('C6 set on Settings, the camera has it at once', cam.join() === '90/90' && fov.wanted() === 90);
     fov.changed('');
     yes('C6 put back to Skyrim\'s own, the camera is set to 65 once and then left alone', cam.join() === '90/90,65/65' && fov.wanted() === 0);
     fov.changed('');
     yes('C6 and not again', cam.length === 2);
+    const retried = [];
+    let cameraReady = true;
+    const recovering = makeFov({ setCameraFOV(a) {
+      if (!cameraReady) { throw new Error('camera unavailable'); }
+      retried.push(a);
+    } }, function () { }, function () { });
+    recovering.changed('Fov = 90\n');
+    cameraReady = false;
+    const reset = recovering.changed('');
+    cameraReady = true;
+    recovering.apply();
+    recovering.apply();
+    yes('C6 a failed restore retries through the existing camera hook and only applies once',
+        reset === false && retried.join() === '90,65');
   }
   yes('C7 the page is one of the overlays, and the cap can close it',
       /const OVERLAYS = \[[\s\S]*?'thornswood-settings\.js'[\s\S]*?\];/.test(front) &&

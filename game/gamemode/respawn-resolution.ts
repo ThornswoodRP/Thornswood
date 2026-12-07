@@ -295,15 +295,6 @@ function ensureProperties() {
       updateOwner: '',
       updateNeighbor: '',
     });
-    // How much work each tool in the pack has done (wearTool). Nothing on the
-    // client reads it and nobody standing next to you has any business knowing
-    // it, so it is invisible to both.
-    mp.makeProperty(TOOL_PROPERTY, {
-      isVisibleByOwner: false,
-      isVisibleByNeighbors: false,
-      updateOwner: '',
-      updateNeighbor: '',
-    });
     // The door a person came in by (#1909, see nextCameIn). Only the death
     // code on the server reads it, so it is invisible to both.
     mp.makeProperty(CAME_IN_PROPERTY, {
