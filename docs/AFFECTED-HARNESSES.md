@@ -21,7 +21,11 @@ that always run, run on its Windows shares under the trace; every other
 harness read nothing that changed, so it keeps its entry from that map
 (`Affected-Harnesses.js compose`). A change that reaches the whole gate
 keeps no map in the queue: gate-map.yml traces again after it.
-`Gate-Map.ps1 -Fetch` reads the newer of the two.
+`Gate-Map.ps1 -Fetch` reads the newer of the two. Given a map, the queue's
+run then runs only what its change reaches, all on Windows under the trace,
+and `Tested-Tree.js` counts that as main's whole gate for the queue's run
+alone: every other harness passed on the map's tree and reads nothing the
+change touched.
 build.yml's job "Pick the gate harnesses" (`Run-Gate.ps1 -Pick`) fetches it
 with `Gate-Map.ps1 -Fetch`, picks what a pull request's change can reach,
 and splits that over the five shares by measured seconds; each share runs
@@ -247,16 +251,20 @@ less says ", what the change reaches" in its name), and "Tree checks" and
 except the content checks the newest content build cannot check, which main
 would leave out too and the merge release runs over the merge's own build;
 its shares then say ", content checks at release", and Tested-Tree counts
-that for a merge queue run only. So after a queued merge main finds that run
-and builds nothing again; after a pull request whose gate ran less, main
-builds in full.
+that for a merge queue run only. Since #5961 a queue run given a map runs
+only what its change from that map reaches; its shares say ", what the
+change from the map reaches", and Tested-Tree counts that for a merge queue
+run only too. So after a queued merge main finds that run and builds nothing
+again; after a pull request whose gate ran less, main builds in full.
 
 ## 4. Forcing rules: a change to any of these runs the whole gate
 
-Only a `pull_request` run is narrowed at all. On main, in the merge queue
-and on a run by hand, `Run-Gate.ps1 -Pick` runs the whole gate every time,
-and the map only times it, and in the queue and by hand says which
-harnesses run under the trace for the run's own map (#5961). On a pull request the rules below, from `FORCE`
+A `pull_request` run is narrowed, and since #5961 a merge queue run that
+finds a map. On main and on a run by hand `Run-Gate.ps1 -Pick` runs the
+whole gate every time, and the map only times it; in the queue and by hand
+it says which harnesses run under the trace for the run's own map (#5961).
+A change that forces the whole gate on a pull request forces it in the
+queue too. On a pull request the rules below, from `FORCE`
 in `scripts/dev/Affected-Harnesses.js`, send it to the whole gate.
 
 | Path | Why |

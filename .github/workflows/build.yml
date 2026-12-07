@@ -123,7 +123,11 @@ jobs:
   # lands on main, so this job finds that run by HEAD's commit and tree and
   # main builds nothing again. Since #5961 that run also keeps a gate map of
   # its tree (the job "map" says how), so a pull request measures its change
-  # from a map of a main minutes old, not of the night's.
+  # from a map of a main minutes old, not of the night's; and, given a map,
+  # it runs only what its change from that map reaches, which
+  # scripts\dev\Tested-Tree.js counts as the whole gate for the queue's run
+  # alone (its header says why). With no map, or a change to what runs the
+  # gate, it runs the whole gate as before.
   tested:
     name: Already tested in its pull request
     if: ${{ github.event_name == 'push' }}
@@ -200,9 +204,10 @@ jobs:
   # harnesses its change can reach, from main's newest gate map (the merge
   # queue's, below, or gate-map.yml's nightly one; Gate-Map.ps1 -Fetch reads
   # it with this job's token, actions: read), each with why in its log; on
-  # main and in the queue the whole gate. In the queue, and in a run by
-  # hand, it also says which harnesses run under the trace (trace and base,
-  # the job "map" says why). The
+  # main and on a run by hand the whole gate; in the queue what its change
+  # from the newest map reaches, all on Windows (#5961). In the queue, and
+  # in a run by hand, it also says which harnesses run under the trace
+  # (trace and base, the job "map" says why). The
   # split is by the seconds each harness took when traced, so the shares end
   # together. Every share runs its part of that one plan; a share fetching
   # the map for itself could read a different one, or none, and a harness
@@ -356,7 +361,7 @@ jobs:
   # the trace, and on Windows Server 2025 the trace misses node's stats
   # (#5183, gate-map.yml says how it was found).
   gate:
-    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
+    name: Gate harnesses (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.left == 'map' && ', what the change from the map reaches' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
     needs: [tested, pick]
     if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.shares != '[]' }}
     runs-on: windows-2022
@@ -587,7 +592,7 @@ jobs:
   # commit, runs in the job above. Tested-Tree.js counts these shares with
   # the Windows ones.
   gate-linux:
-    name: Gate harnesses on Linux (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
+    name: Gate harnesses on Linux (${{ matrix.shard }} of ${{ strategy.job-total }}${{ needs.pick.outputs.left == 'content' && ', content checks at release' || needs.pick.outputs.left == 'map' && ', what the change from the map reaches' || needs.pick.outputs.whole != 'true' && ', what the change reaches' || '' }})
     needs: [tested, pick]
     if: ${{ !cancelled() && needs.tested.outputs.run == '' && needs.pick.result == 'success' && needs.pick.outputs.linux_shares != '[]' }}
     runs-on: ubuntu-latest
@@ -674,7 +679,8 @@ jobs:
   # issues/5961.md). The merge queue's run already runs the whole gate on
   # the tree that lands, so it keeps a map of that tree: the harnesses its
   # change from the map it read can reach, and those that always run, ran
-  # on a Windows share under the trace (the pick put them there), and every
+  # on a Windows share under the trace (the pick put them there, and since
+  # option 2 runs nothing else in the queue), and every
   # other harness read nothing that changed, so it makes the same calls and
   # keeps its entry from that map (scripts\dev\Affected-Harnesses.js,
   # compose). Gate-Map.ps1 -Fetch reads the newest map of either. A change

@@ -411,9 +411,18 @@ if ($Pick -gt 0) {
         # longer than the queue waits, and gate-map.yml traces again after
         # such a merge (#5296). A run by hand has no such wait, so it traces
         # every harness.
+        # THE QUEUE'S NARROWED GATE (#5961, option 2). The queue's run then
+        # runs only those, all on Windows under the trace: every other
+        # harness passed on the map's tree and reads nothing the change
+        # touched, so it would pass again, and scripts\dev\Tested-Tree.js
+        # counts the run as main's whole gate (its header says why). A run
+        # by hand still runs the whole gate.
         if (@('merge_group', 'workflow_dispatch') -contains [string]$env:GITHUB_EVENT_NAME) {
             $reached = Select-Affected
-            if ($null -ne $reached) { $traced = $reached }
+            if ($null -ne $reached) {
+                $traced = $reached
+                if ($env:GITHUB_EVENT_NAME -eq 'merge_group') { $list = $reached; $whole = $false; $left = 'map' }
+            }
             elseif ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') { $traced = $gate; Say 'A run by hand traces the whole gate for its map.' }
             else { Say 'So this run keeps no map of its own: every gate harness would run under the trace.' }
         }
@@ -453,6 +462,29 @@ if ($Pick -gt 0) {
     $mustTrace = [System.Collections.Generic.HashSet[string]]::new([string[]]@($(if ($null -ne $traced) { $traced })))
     if ($LinuxShares -gt 0) { $toLinux = @($list | Where-Object { $script:OnLinux.Contains($_) -and -not $mustTrace.Contains($_) }) }
     $toWindows = @($list | Where-Object { $toLinux -notcontains $_ })
+    # The queue's narrowed gate runs all of it on Windows, so it may have the
+    # Linux shares' runners too, but no more shares than its seconds need: a
+    # Windows share spends about a minute before its harnesses start (20
+    # queue shares of 7 Dec 2026: 52 to 72 s), and the whole gate's shares
+    # then ran 267 to 660 s of harnesses each, so a share of the narrowed
+    # gate gets at least 300 s, below most of those, and the queue waits no
+    # longer than it did.
+    $ShareSeconds = 300
+    $winMost = $Pick
+    if ($left -eq 'map') {
+        $winMost = $Pick + $LinuxShares
+        if ($script:Seconds.Count) {
+            $known = @($script:Seconds.Values | Sort-Object)
+            $guess = $known[[int][Math]::Floor($known.Count / 2)]
+            $total = 0.0
+            foreach ($n in $toWindows) { $total += $(if ($script:Seconds.ContainsKey($n)) { $script:Seconds[$n] } else { $guess }) }
+            $need = [Math]::Max(1, [int][Math]::Ceiling($total / $ShareSeconds))
+            if ($need -lt $winMost) {
+                Say ('The queue''s narrowed gate is about {0:N0} s of harnesses, so {1} Windows share(s) of at least {2} s each, not {3}.' -f $total, $need, $ShareSeconds, $winMost)
+                $winMost = $need
+            }
+        }
+    }
     # At most that many shares each, and no more than there are harnesses to
     # run (#5292): a share with nothing in it still waited for a runner of its
     # own, about a minute, to run nothing. A change that reaches none on a
@@ -474,9 +506,9 @@ if ($Pick -gt 0) {
     }
     if ($script:Seconds.Count) { Say ('Split by the seconds each took when traced.') }
     else { Say ('Split by place in the list, with no seconds to split by: ' + $(if ($script:MapWhy) { $script:MapWhy } else { 'the map holds none' }) + '.') }
-    $w = Split-For $toWindows $Pick 'Windows'
+    $w = Split-For $toWindows $winMost 'Windows'
     $l = Split-For $toLinux $LinuxShares 'Linux'
-    Say ('{0} of the gate''s {1} harnesses run, {2}: {3} on Windows, {4} on Linux.' -f $list.Count, $gate.Count, $(if ($whole) { 'the whole gate' } else { 'what this change can reach' }), $toWindows.Count, $toLinux.Count)
+    Say ('{0} of the gate''s {1} harnesses run, {2}: {3} on Windows, {4} on Linux.' -f $list.Count, $gate.Count, $(if ($whole) { 'the whole gate' } elseif ($left -eq 'map') { 'what the change from the map reaches' } else { 'what this change can reach' }), $toWindows.Count, $toLinux.Count)
     $plan = [ordered]@{ of = $w.Of; whole = $whole; gate = $gate.Count; shares = $w.Parts; linux = [ordered]@{ of = $l.Of; shares = $l.Parts } }
     Set-StepOutput 'plan' ($plan | ConvertTo-Json -Compress -Depth 5)
     Set-StepOutput 'shares' $(if ($w.Of -eq 0) { '[]' } else { '[' + ((1..$w.Of) -join ',') + ']' })
