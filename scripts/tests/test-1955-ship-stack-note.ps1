@@ -54,8 +54,7 @@ $box = Join-Path ([IO.Path]::GetTempPath()) ('ts-1955-' + [Guid]::NewGuid().ToSt
 $release = Join-Path $box 'scripts\release'
 $deploy = Join-Path $box 'scripts\deploy'
 $record = Join-Path $box 'record'
-$dist = Join-Path $box 'dist'
-New-Item -ItemType Directory -Force -Path $release, $deploy, $record, $dist | Out-Null
+New-Item -ItemType Directory -Force -Path $release, $deploy, $record | Out-Null
 $copy = Join-Path $release 'Ship-Stack.ps1'
 Copy-Item -LiteralPath $stack -Destination $copy
 
@@ -106,7 +105,7 @@ function Invoke-Stack([hashtable]$with, [string]$bare) {
 $note = "The door answers on the first knock`n- The door no longer needs a second try before it opens."
 try {
     # ---- dev, with a note: it reaches Deploy-DevGamemode as -Note ---------------
-    $r = Invoke-Stack @{ Channel = 'dev'; Note = $note; DistRoot = $dist; NoPause = $true }
+    $r = Invoke-Stack @{ Channel = 'dev'; Note = $note; NoPause = $true }
     Yes 'a dev run with -Note finishes' ($r.Code -eq 0)
     Yes '  and runs the dev gamemode and the remirror' (($r.Ran -join ',') -eq 'Deploy-DevGamemode,Publish-PostShip')
     $g = Get-Record 'Deploy-DevGamemode'
@@ -114,30 +113,33 @@ try {
     Yes '  and nothing else, so it deploys with its own defaults as before' ($null -ne $g -and @($g.PSObject.Properties).Count -eq 1)
     $post = Get-Record 'Publish-PostShip'
     Yes '  the remirror is not given the note' ($null -ne $post -and -not $post.PSObject.Properties['Note'])
+    Yes '  and is given the channel, -Only Remirror and -NoPause, with no install or staging folder (#7619)' (
+        $null -ne $post -and (@($post.PSObject.Properties.Name | Sort-Object) -join ',') -eq 'Channel,NoPause,Only' -and
+        $post.Channel -eq 'dev' -and $post.Only -eq 'Remirror')
 
     # ---- dev, the note bare --------------------------------------------------
-    $r = Invoke-Stack @{ DistRoot = $dist; NoPause = $true } $note
+    $r = Invoke-Stack @{ NoPause = $true } $note
     $g = Get-Record 'Deploy-DevGamemode'
     Yes 'a bare note after the script is the note' ($r.Code -eq 0 -and $null -ne $g -and $g.Note -eq $note)
 
     # ---- dev, no note: stops before any step --------------------------------
-    $r = Invoke-Stack @{ Channel = 'dev'; DistRoot = $dist; NoPause = $true }
+    $r = Invoke-Stack @{ Channel = 'dev'; NoPause = $true }
     Yes 'a dev run without -Note stops' ($r.Code -eq 1)
     Yes '  before any step runs' ($r.Ran.Count -eq 0)
     Yes '  and says to give -Note' ($r.Out -match 'Ship-Stack\.ps1 -Note "')
-    $r = Invoke-Stack @{ Channel = 'dev'; Note = '   '; DistRoot = $dist; NoPause = $true }
+    $r = Invoke-Stack @{ Channel = 'dev'; Note = '   '; NoPause = $true }
     Yes 'a note of only spaces is no note' ($r.Code -eq 1 -and $r.Ran.Count -eq 0)
 
     # ---- dev, gamemode skipped: no note wanted ------------------------------
-    $r = Invoke-Stack @{ Channel = 'dev'; SkipGameMode = $true; DistRoot = $dist; NoPause = $true }
+    $r = Invoke-Stack @{ Channel = 'dev'; SkipGameMode = $true; NoPause = $true }
     Yes 'a dev run with -SkipGameMode needs no note' ($r.Code -eq 0 -and ($r.Ran -join ',') -eq 'Publish-PostShip')
-    $r = Invoke-Stack @{ Channel = 'dev'; SkipGameMode = $true; Note = $note; DistRoot = $dist; NoPause = $true }
+    $r = Invoke-Stack @{ Channel = 'dev'; SkipGameMode = $true; Note = $note; NoPause = $true }
     Yes '  and refuses one, which nothing would post, before any step runs' ($r.Code -eq 1 -and $r.Ran.Count -eq 0 -and $r.Out -match 'SkipGameMode leaves it out')
 
     # ---- main: no note, the two main deploys as before ----------------------
-    $r = Invoke-Stack @{ Channel = 'main'; DistRoot = $dist; NoPause = $true }
+    $r = Invoke-Stack @{ Channel = 'main'; NoPause = $true }
     Yes 'a main run needs no note and runs Deploy-Gamemode then Deploy-Server' ($r.Code -eq 0 -and ($r.Ran -join ',') -eq 'Deploy-Gamemode,Deploy-Server,Publish-PostShip')
-    $r = Invoke-Stack @{ Channel = 'main'; Note = $note; DistRoot = $dist; NoPause = $true }
+    $r = Invoke-Stack @{ Channel = 'main'; Note = $note; NoPause = $true }
     Yes '  and refuses a note, which its deploys do not post, before any step runs' ($r.Code -eq 1 -and $r.Ran.Count -eq 0 -and $r.Out -match 'Main''s gamemode deploys post none')
 }
 finally { Remove-Item -LiteralPath $box -Recurse -Force }
