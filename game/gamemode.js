@@ -49416,6 +49416,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // which the P panel's Name buttons send and which was missing
                // here, so it ran before the character was in the world (#1628).
                '/friend', '/party', '/party-action-v1', '/mute', '/hidename', '/trade', '/journal', '/book', '/merchant',
+               // P's Voice as words switches (#7845). Sent by the P panel,
+               // never typed, so not in PLAYER_WORDS.
+               '/captions',
                // Contracts between people (#4561): K's Contracts section
                // sends them. Never typed, so not in PLAYER_WORDS.
                '/contract',
@@ -50893,7 +50896,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
 
     if (word === '/friend' || word === '/party' || word === '/mute' ||
         word === '/hidename' || word === '/trade' || word === '/journal' ||
-        word === '/yes' || word === '/no') {
+        word === '/captions' || word === '/yes' || word === '/no') {
       var soc = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       if (!soc) { toProfile(profileId, 'That is not running on this server.'); return true; }
       if (!actorId) { toProfile(profileId, 'You are not in the world yet.'); return true; }
@@ -51093,6 +51096,24 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         var nameOn = soc.toggleName(actorId, nameWho.pid, nameWho.name);
         toProfile(profileId, nameOn ? ('You will not see ' + nameWho.name + '\'s name.')
                                     : ('You will see ' + nameWho.name + '\'s name again.'));
+        soc.push(actorId);
+        return true;
+      }
+      /*
+        P's two Voice as words switches (#7845): /captions share on|off is
+        "Show my voice as words", /captions see on|off is "See other
+        people's words". Sent by the P panel's buttons with the state they
+        show, never typed; see setCaptions in the social block.
+      */
+      if (word === '/captions') {
+        var capM = /^(share|see) (on|off)$/.exec(rest);
+        if (!capM) { toProfile(profileId, 'Use the Voice as words switches on P.'); return true; }
+        var capOn = soc.setCaptions(actorId, capM[1], capM[2] === 'on');
+        toProfile(profileId, capM[1] === 'share'
+          ? (capOn ? 'Your voice shows as words above your head to people who can hear you.'
+                   : 'Your voice no longer shows as words.')
+          : (capOn ? 'You see other people\'s voices as words above their heads.'
+                   : 'You no longer see other people\'s voices as words.'));
         soc.push(actorId);
         return true;
       }
@@ -65606,7 +65627,10 @@ module.exports = {
   // ------------------------------------------------------------- storage --
 
   function fresh() {
-    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false, journals: [], at: 0 };
+    // captionShare and captionSee are P's two Voice as words switches
+    // (#7845): your own voice as words starts off, other people's on.
+    return { friends: {}, muted: {}, textOff: {}, namesOff: {}, namesAll: false,
+             captionShare: false, captionSee: true, journals: [], at: 0 };
   }
 
   /*
@@ -65670,6 +65694,8 @@ module.exports = {
     if (v.textOff && typeof v.textOff === 'object') { out.textOff = v.textOff; }
     if (v.namesOff && typeof v.namesOff === 'object') { out.namesOff = v.namesOff; }
     out.namesAll = !!v.namesAll;
+    out.captionShare = v.captionShare === true;
+    out.captionSee = v.captionSee !== false;
     if (Array.isArray(v.journals)) { out.journals = v.journals; }
     out.at = Number(v.at) || 0;
     return out;
@@ -66211,6 +66237,7 @@ module.exports = {
     var on = !s.muted[pid];
     if (on) { s.muted[pid] = name || true; } else { delete s.muted[pid]; }
     write(actorId, s);
+    pushMutes();
     return on;
   }
 
@@ -66220,7 +66247,7 @@ module.exports = {
     var on = !s.textOff[pid];
     if (on) { s.textOff[pid] = name || true; } else { delete s.textOff[pid]; }
     write(actorId, s);
-    pushTextMutes();
+    pushMutes();
     return on;
   }
 
@@ -66238,6 +66265,24 @@ module.exports = {
     s.namesAll = !s.namesAll;
     write(actorId, s);
     return !!s.namesAll;
+  }
+
+  /*
+    VOICE AS WORDS, P'S TWO SWITCHES (#7845, decided on #2475 and #4605,
+    18 Oct). "Show my voice as words" (share) starts off and "See other
+    people's words" (see) starts on, both kept on the character. The server
+    only keeps them: the game's chat connection tells the voice service on
+    each new connection and whenever one changes (setCaptions in
+    game/ui/thornswood-chat.js, from the view's captions), because the
+    service forgets them when the person's last connection closes.
+    Set to the state the button shows, not flipped, so two presses that
+    cross with a push still land where the second one said.
+  */
+  function setCaptions(actorId, which, on) {
+    var s = stateOf(actorId);
+    if (which === 'share') { s.captionShare = !!on; } else { s.captionSee = !!on; }
+    write(actorId, s);
+    return !!on;
   }
 
   /*
@@ -66311,35 +66356,60 @@ module.exports = {
     return { actorId: a, why: '' };
   }
 
-  var lastTextSig = '';
-  function pushTextMutes() {
-    var http;
-    try { http = require('http'); } catch (e) { return; }
+  /*
+    THE PERSONAL MUTE LISTS, TO THE VOICE SERVICE. Text off (/textmute) and
+    voice off (/voicemute, #7845), each the whole map, listener profile to
+    the speaker profiles they switched off, for everybody online. The
+    service needs them only for what it sends: a typed line and a caption
+    go nowhere near a listener who turned that speaker off. The sound
+    itself is the listener's own page (toggleMute). Each list goes when it
+    changed, from a switch or a pass of the tick, both from here.
+  */
+  var MUTE_LISTS = [
+    { field: 'textOff', path: '/textmute', sig: '' },
+    { field: 'muted', path: '/voicemute', sig: '' }
+  ];
+
+  function muteMap(field) {
     var by = {};
     var all = online();
     for (var i = 0; i < all.length; i++) {
       var s = read(all[i]);
-      if (!s || !s.textOff) { continue; }
+      var kept = s && s[field];
+      if (!kept) { continue; }
       var list = [];
-      for (var k in s.textOff) {
-        if (!Object.prototype.hasOwnProperty.call(s.textOff, k)) { continue; }
-        if (s.textOff[k]) { list.push(Number(k)); }
+      for (var k in kept) {
+        if (!Object.prototype.hasOwnProperty.call(kept, k)) { continue; }
+        if (kept[k]) { list.push(Number(k)); }
       }
       if (list.length) { by[profileOf(all[i])] = list; }
     }
-    var sig = JSON.stringify(by);
-    if (sig === lastTextSig) { return; }
-    lastTextSig = sig;
-    var body = JSON.stringify({ by: by });
+    return by;
+  }
+
+  function postMutes(http, path, body) {
     try {
       var req = http.request({
-        host: '127.0.0.1', port: voicePort(), path: '/textmute', method: 'POST', timeout: 2000,
+        host: '127.0.0.1', port: voicePort(), path: path, method: 'POST', timeout: 2000,
         headers: { 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }
       }, function (res) { try { res.resume(); } catch (e2) { } });
       req.on('error', function () { });
       req.on('timeout', function () { req.destroy(); });
       req.end(body);
     } catch (e3) { }
+  }
+
+  function pushMutes() {
+    var http;
+    try { http = require('http'); } catch (e) { return; }
+    for (var m = 0; m < MUTE_LISTS.length; m++) {
+      var one = MUTE_LISTS[m];
+      var by = muteMap(one.field);
+      var sig = JSON.stringify(by);
+      if (sig === one.sig) { continue; }
+      one.sig = sig;
+      postMutes(http, one.path, JSON.stringify({ by: by }));
+    }
   }
 
   /*
@@ -67012,6 +67082,8 @@ module.exports = {
       together: partyNear(actorId),
       bonus: Math.round(SOCIAL.partyBonus * 100),
       namesAll: !!s.namesAll,
+      // P's Voice as words switches (#7845); the chat connection reads them.
+      captions: { share: !!s.captionShare, see: s.captionSee !== false },
       offer: offerNow ? { kind: offerNow.kind, from: offerNow.from, name: offerNow.fromName,
                           about: offerNow.about || '' } : null,
       // The hair dyes carried, for Dye hair under Near you (#2675).
@@ -67076,6 +67148,9 @@ module.exports = {
       // The voice page holds the gain nodes. Handing it the mute list is the
       // whole of muting; see toggleMute.
       '      "if(window.thornswoodVoice&&window.thornswoodVoice.setMuted){window.thornswoodVoice.setMuted(d.muted||{});}" +',
+      // And the chat connection the two Voice as words switches, which it
+      // says to the voice service (#7845); see setCaptions.
+      '      "if(window.thornswoodNet&&window.thornswoodNet.setCaptions){window.thornswoodNet.setCaptions(d.captions||{});}" +',
       '      "}catch(e){}})();";',
       '    try { ctx.sp.browser.executeJavaScript(src); } catch (e) { }',
       '  } catch (e) { }',
@@ -67150,7 +67225,7 @@ module.exports = {
   function tickBody() {
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
-    try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
+    try { pushMutes(); } catch (e) { slog('mutes:', e); }
     try { knownPass(); } catch (e) { slog('known names:', e); }
     var all = online();
     // The public list can fail or omit a face still loading. Only a successful
@@ -67242,7 +67317,7 @@ module.exports = {
     actorForProfile: actorForProfile,
     offer: offer, standingOffer: standingOffer, offers: offers,
     addFriend: addFriend, befriend: befriend, dropFriend: dropFriend, isFriend: isFriend,
-    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName,
+    toggleMute: toggleMute, toggleText: toggleText, toggleName: toggleName, setCaptions: setCaptions,
     toggleNamesAll: toggleNamesAll, resolveKnown: resolveKnown, friendNow: friendNow,
     partyOf: partyOf, joinParty: joinParty, leaveParty: leaveParty,
     partyMember: partyMember, kickParty: kickParty, leadParty: leadParty,

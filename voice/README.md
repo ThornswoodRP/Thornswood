@@ -154,8 +154,10 @@ many did not, and the settings below.
 `THORNSWOOD_CAPTION_TAIL_MS` (2000), `THORNSWOOD_CAPTION_BURST` (3),
 `THORNSWOOD_CAPTION_REFILL_MS` (1000) and `THORNSWOOD_CAPTION_REACH` (unset: the
 voice reach; a number of units caps it, never past the voice reach) tune it
-without a release. Nothing sends one yet (#4605 has the launcher and game
-halves), so every service is left without it until they land.
+without a release. The game draws them over heads and says P's two
+switches on its chat connection (#7845), and the gamemode sends the voice
+mutes; the launcher making words (#4605) is what is left, so every service is
+left without it until that lands.
 `voice\tests\test-2475-voice-captions.js` covers it.
 `THORNSWOOD_VOICE_FORWARD` (off when unset) is the audio coming through
 here (#4665, option V3). With it `on`, the roster says `forward: true`, and

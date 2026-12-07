@@ -761,7 +761,8 @@ function hearers(myId, me, reach) {
  * other people's is on unless you turn it off, captions are kept nowhere,
  * they reach as far as voice does, and a Voice or a Text mute hides
  * someone's words. The setting is how a server is turned on once the
- * launcher makes words and the game draws them; nothing sends one yet.
+ * launcher makes words (#4605); the game draws them and says the switches
+ * (#7845).
  *
  * NOBODY'S VOICE IS SHOWN UNLESS THEY SAID SO. A person's captions go out
  * only after one of their connections has sent { t: 'captions', share: true }.

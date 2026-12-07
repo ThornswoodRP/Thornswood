@@ -26,7 +26,7 @@
 
   Everything this panel DOES it does by sending the server the lines its
   commands were, through window.thornswoodNet.say: /friend, /trade, /party,
-  /mute, /hidename, /yes, /no. There is no second protocol, and the panel
+  /mute, /hidename, /captions, /yes, /no. There is no second protocol, and the panel
   cannot do anything those lines could not. Nobody is told to type them
   (#1628): this panel, the look prompt and the trade window are the way in.
 */
@@ -606,6 +606,24 @@
       Skyrim's compass, and it is worth saying so rather than letting somebody
       wonder why the game's own compass never changed.
     */
+    /*
+      VOICE AS WORDS (#7845). Your own voice shown as words above your head
+      starts off, other people's start on (decided on #2475 and #4605). Each
+      button sends the state it names, so a second press before the server
+      answers cannot flip it back. A server too old to say them is read as
+      the two starting states.
+    */
+    var cap = data.captions || {};
+    var capShare = cap.share === true, capSee = cap.see !== false;
+    html += '<div><h3>Voice as words</h3>' +
+            '<div class="row"><span class="nm">Show my voice as words: ' + (capShare ? 'on' : 'off') +
+            '</span><span class="tools"><button data-do="capshare" data-who="' + (capShare ? 'off' : 'on') + '">' +
+            (capShare ? 'Turn off' : 'Turn on') + '</button></span></div>' +
+            '<div class="row"><span class="nm">See other people\'s words: ' + (capSee ? 'on' : 'off') +
+            '</span><span class="tools"><button data-do="capsee" data-who="' + (capSee ? 'off' : 'on') + '">' +
+            (capSee ? 'Turn off' : 'Turn on') + '</button></span></div>' +
+            '</div>';
+
     html += '<div><h3>Finding each other</h3><div class="note">' +
             'Everybody in your party has their name in green above their head, ' +
             'a marker on your map, and an arrow on the strip under your compass ' +
@@ -640,6 +658,8 @@
         else if (verb === 'mtext') { net('/mute text ' + who); }
         else if (verb === 'mname') { net('/hidename ' + who); }
         else if (verb === 'nameall') { net('/hidename all'); }
+        else if (verb === 'capshare') { net('/captions share ' + (who === 'on' ? 'on' : 'off')); }
+        else if (verb === 'capsee') { net('/captions see ' + (who === 'on' ? 'on' : 'off')); }
         else if (verb === 'befriend') { net('/friend ' + who); }
         else if (verb === 'trade') { net('/trade ' + who); }
         else if (verb === 'raid') { net('/cart raid ' + who); }
