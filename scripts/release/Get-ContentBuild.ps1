@@ -190,12 +190,38 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
     return $rec
 }
 
+# ---- the list of kept builds, over the network ----
+# A request over the network, so the one failure here outside our control
+# and expected is GitHub's own server error (HTTP 5xx): on 7 Dec 2026 the
+# pick of run 47760607926 got a 502 for this list and the whole build check
+# went red (#8283; #7115 made it the check's one list). A 5xx is GitHub's
+# side and passes, so it is asked again, at most $ListTries times in all,
+# $ListGapSeconds seconds apart, and each one is said. Anything else (no
+# access, no such repository, a 4xx) stops at once, and so does the last
+# 5xx, with GitHub's own words.
+$ListTries = 3
+$ListGapSeconds = 5
+function Get-ContentArtifactList {
+    $path = "repos/$GitHubRepo/actions/artifacts?name=content-$Server&per_page=50"
+    for ($try = 1; ; $try++) {
+        $all = @(gh api $path 2>&1)
+        $code = $LASTEXITCODE
+        $said = @($all | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ })
+        if ($code -eq 0) { return (@($all | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) -join "`n") }
+        $words = if ($said.Count) { $said -join ' ' } else { "gh exited $code with nothing said" }
+        if ($words -notmatch '\(HTTP 5\d\d\)' -or $try -ge $ListTries) {
+            Stop-Take "GitHub did not list the artifacts named content-$Server ($words)"
+        }
+        Write-Host "GitHub answered the list of content-$Server builds with a server error ($words), try $try of $ListTries; asking again in $ListGapSeconds s"
+        Start-Sleep -Seconds $ListGapSeconds
+    }
+}
+
 # ---- the newest build main took, for a harness or a developer's checkout ----
 # The newest content-<server> build a run on main kept, from the list of
 # artifacts: the merge release keeps it 90 days; newest first, main only.
 function Get-NewestContentArtifact {
-    $json = if ($ArtifactsFile) { [IO.File]::ReadAllText($ArtifactsFile) } else { (gh api "repos/$GitHubRepo/actions/artifacts?name=content-$Server&per_page=50") -join "`n" }
-    if (-not $ArtifactsFile -and $LASTEXITCODE -ne 0) { Stop-Take "GitHub did not list the artifacts named content-$Server" }
+    $json = if ($ArtifactsFile) { [IO.File]::ReadAllText($ArtifactsFile) } else { Get-ContentArtifactList }
     $list = @(($json | ConvertFrom-Json).artifacts | Where-Object { -not $_.expired -and [string]$_.workflow_run.head_branch -ceq 'main' } | Sort-Object { [DateTimeOffset]$_.created_at } -Descending)
     if (-not $list.Count) { Stop-Take "no merge release on main has kept a content-$Server build yet (merge-release.yml, Keep what was taken)" }
     return $list[0]
