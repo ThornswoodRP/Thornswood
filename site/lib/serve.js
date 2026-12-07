@@ -2938,7 +2938,7 @@ async function handle(req, res) {
                   'September. The address form goes once no door says this.');
     }
     const linked = jsonFile(LINKED, {});
-    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
+    const out = { profiles: [], devProfiles: [], adminProfiles: [], offices: {}, jarlClash: [], staffRoleProfiles: [], businessOwnerProfiles: [], factionLeaderProfiles: {}, factionLeaderClash: [], factionProfiles: {}, devRoleProfiles: [], companyProfiles: [], priorityProfiles: [], frontProfiles: [], people: [], lookupFailed: false, lookupFailedWhy: '', failedProfiles: [], at: Date.now() };
     const seen = new Set();
     const seenDev = new Set();
     const seenAdmin = new Set();
@@ -3008,6 +3008,12 @@ async function handle(req, res) {
         if (!leaderAccounts.has(role)) leaderAccounts.set(role, new Map());
         leaderAccounts.get(role).set(String(d), profiles);
       }
+      // The factions the account is in, by any of its roles (#8110): the
+      // tier 5 dungeons only a faction may fight for, and the base it keeps.
+      for (const f of (st.factions || [])) {
+        if (!out.factionProfiles[f]) out.factionProfiles[f] = [];
+        for (const n of profiles) if (out.factionProfiles[f].indexOf(n) < 0) out.factionProfiles[f].push(n);
+      }
       if (st.devRole) {
         for (const n of profiles) if (!seenDevRole.has(n)) { seenDevRole.add(n); out.devRoleProfiles.push(n); }
       }
@@ -3067,6 +3073,7 @@ async function handle(req, res) {
       if (Array.isArray(out.people)) out.people = [];
       out.offices = {};
       out.factionLeaderProfiles = {};
+      out.factionProfiles = {};
     }
     const dead = new Set(out.pk);
     if (dead.size) {
@@ -3078,6 +3085,10 @@ async function handle(req, res) {
       for (const role of Object.keys(out.factionLeaderProfiles)) {
         out.factionLeaderProfiles[role] = out.factionLeaderProfiles[role].filter((n) => !dead.has(Number(n)));
         if (!out.factionLeaderProfiles[role].length) delete out.factionLeaderProfiles[role];
+      }
+      for (const f of Object.keys(out.factionProfiles)) {
+        out.factionProfiles[f] = out.factionProfiles[f].filter((n) => !dead.has(Number(n)));
+        if (!out.factionProfiles[f].length) delete out.factionProfiles[f];
       }
     }
     const barred = new Set();
@@ -3096,6 +3107,10 @@ async function handle(req, res) {
       for (const role of Object.keys(out.factionLeaderProfiles)) {
         out.factionLeaderProfiles[role] = out.factionLeaderProfiles[role].filter((n) => !barred.has(Number(n)));
         if (!out.factionLeaderProfiles[role].length) delete out.factionLeaderProfiles[role];
+      }
+      for (const f of Object.keys(out.factionProfiles)) {
+        out.factionProfiles[f] = out.factionProfiles[f].filter((n) => !barred.has(Number(n)));
+        if (!out.factionProfiles[f].length) delete out.factionProfiles[f];
       }
       out.people = out.people.map((p) => Object.assign({}, p, { profiles: p.profiles.filter((n) => !barred.has(Number(n))) }))
         .filter((p) => p.profiles.length);

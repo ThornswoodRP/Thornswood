@@ -276,17 +276,48 @@
       out.chests = '';
       out.shut = true;
     } else if (tier === TOP_TIER && legend && legend.state === 'cleared') {
-      out.enemies = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.';
+      out.enemies = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.' +
+        (legend.faction ? ' It is the base of ' + factionWords(legend.faction) + '.' : '');
       out.chests = 'Its chests do not fill again.';
       out.cleared = true;
+    } else if (tier === TOP_TIER && legend && legend.factions && legend.factions.length && !legend.member) {
+      /*
+        A FACTION'S LEGEND (#8110, legends.ts): only its factions' people
+        go in, and whichever of them clears it takes it as its base.
+      */
+      out.enemies = factionOnly(legend.factions);
+      out.chests = '';
+      out.shut = true;
+    } else if (tier === TOP_TIER && legend && legend.factions && legend.factions.length) {
+      out.chests = (out.chests ? out.chests + ' ' : '') + 'Whichever of ' + eitherWords(legend.factions) +
+        ' clears it takes it as its base.';
     }
     return out;
   }
 
-  /* Where the tier 5 of a table place stands: { state } from the legends block. */
-  function legendOf(name) {
+  /*
+    Where the tier 5 of a table place stands: { state, factions, faction }
+    from the legends block, and member: whether this person may fight for it
+    (a faction's Legend, #8110).
+  */
+  function legendOf(name, actorId) {
     var L = g.__thornswoodLegends;
-    return L && L.standing && name ? L.standing(name) : { state: '' };
+    var out = L && L.standing && name ? L.standing(name) : { state: '' };
+    var pid = 0;
+    try { pid = actorId ? Number(mp.get(actorId, 'profileId')) || 0 : 0; } catch (e) { pid = 0; }
+    out.member = !!(L && L.mayFight && name && pid && L.mayFight(name, pid));
+    return out;
+  }
+  function factionWords(name) {
+    var L = g.__thornswoodLegends;
+    return L && L.theFaction ? L.theFaction(name) : name;
+  }
+  function eitherWords(names) {
+    var L = g.__thornswoodLegends;
+    return L && L.eitherFaction ? L.eitherFaction(names) : names.join(' or ');
+  }
+  function factionOnly(names) {
+    return 'Only the people of ' + eitherWords(names) + ' go in: whichever clears it takes it as its base.';
   }
   var SEALED = 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.';
   /* The Legend a door asked at leads into: its table place, or its room's. */
@@ -312,10 +343,10 @@
     if (found) {
       for (var i = 0; i < found.place.tiers.length; i++) {
         var t = Number(found.place.tiers[i]);
-        choices.push(choice(t, inside(roomsOfTier(found.place, t), actorId), legendOf(String(found.place.name))));
+        choices.push(choice(t, inside(roomsOfTier(found.place, t), actorId), legendOf(String(found.place.name), actorId)));
       }
     } else {
-      choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId), legendOf(legendName(cell))));
+      choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId), legendOf(legendName(cell), actorId)));
     }
     // Tier 1 says how many of this character's runs are left (#8103).
     var l = loot();
@@ -332,7 +363,7 @@
       enemies: first.enemies, chests: first.chests, runs: first.runs, group: first.group, inside: first.inside,
       people: first.people, party: first.party, choices: choices, note: note || '',
       // A Legend alone at its door says it is sealed or cleared (#8112).
-      status: choices.length === 1 && first.shut ? 'This place is sealed'
+      status: choices.length === 1 && first.shut ? (first.enemies === SEALED ? 'This place is sealed' : 'This place is for its factions')
         : (choices.length === 1 && first.cleared ? 'This place is cleared' : '')
     };
   }
@@ -478,7 +509,14 @@
     var tiers = tiersAt(ask);
     var tier = wanted === undefined || wanted === '' ? tiers[0] : Number(wanted);
     // A Legend that waits in the line is sealed (#8112).
-    if (tier === TOP_TIER && legendOf(sealedName(ask)).state === 'waiting') return { line: SEALED, close: true };
+    if (tier === TOP_TIER) {
+      var legend = legendOf(sealedName(ask), actorId);
+      if (legend.state === 'waiting') return { line: SEALED, close: true };
+      // Only a faction's people go into its Legend until it is cleared (#8110).
+      if (legend.state === 'open' && legend.factions && legend.factions.length && !legend.member) {
+        return { line: factionOnly(legend.factions), close: true };
+      }
+    }
     if (tiers.indexOf(tier) < 0) return { line: 'This door does not offer that tier. Press it again to pick one.', close: true };
     if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
     var need = GROUP_MIN[tier] || 0;

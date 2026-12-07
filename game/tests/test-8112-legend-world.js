@@ -299,6 +299,19 @@ let sealedView = null;
     /This place is sealed/.test(all) && /Its way in is sealed/.test(all) && !/data-do="enter"/.test(all));
 }
 
+// ===================================================================== the real line
+{
+  const tiers = JSON.parse(read('game/data/dungeon-tiers.json'));
+  const line = tiers.places.filter(p => (p.tiers || [])[0] === 5).map(p => p.name);
+  yes('the real line: thirteen Legends, the ten picked open first, three waiting (page card q-8112-legend-line)',
+    JSON.stringify(line) === JSON.stringify(['Labyrinthian', "Ysgramor's Tomb", 'Snow Veil Sanctum', 'Raldbthar', 'Mzinchaleft',
+      "Dead Men's Respite", 'Dimhollow Crypt', 'Nightcaller Temple', 'Volkihar Ruins', "Dustman's Cairn",
+      'Morvunskar', "Hob's Fall Cave", 'Korvanjund']));
+  yes('the real line: each Legend is tier 5 only, with no copies, and shares no room with another place',
+    tiers.places.filter(p => (p.tiers || [])[0] === 5).every(p => JSON.stringify(p.tiers) === '[5]' && !Object.keys(p.copies || {}).length) &&
+    (function () { const all = []; tiers.places.forEach(p => p.cells.forEach(c => all.push(c.toLowerCase()))); return new Set(all).size === all.length; })());
+}
+
 // ===================================================================== C. where it is asked
 const EV = read('game/gamemode/event-handlers.ts');
 const respawn = slice(EV, 'mp.onRespawn = guard(', '\n});');

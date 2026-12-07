@@ -102,7 +102,7 @@
   }
 
   /*
-    place name -> { name, hold, rooms: { room: true } }, room -> place name,
+    place name -> { name, hold, rooms: { room: true }, factions }, room -> place name,
     and LINE, the place names in the table's order: the line they open in.
   */
   var PLACES = {};
@@ -126,7 +126,13 @@
       }
       if (!rooms.length) { continue; }
       if (PLACES[p.name]) { continue; }
-      var row = PLACES[p.name] = { name: p.name, hold: typeof p.hold === 'string' ? p.hold : '', rooms: {} };
+      var row = PLACES[p.name] = { name: p.name, hold: typeof p.hold === 'string' ? p.hold : '', rooms: {}, factions: [] };
+      // A faction's Legend (#8110): the factions that may fight for it, by
+      // the name of their member role in Discord.
+      var fs0 = Array.isArray(p.factions) ? p.factions : [];
+      for (var f = 0; f < fs0.length; f++) {
+        if (typeof fs0[f] === 'string' && /^[^\n]{1,96}$/.test(fs0[f]) && row.factions.indexOf(fs0[f]) < 0) { row.factions.push(fs0[f]); }
+      }
       LINE.push(p.name);
       for (var r = 0; r < rooms.length; r++) {
         var key = String(rooms[r]).toLowerCase();
@@ -166,7 +172,11 @@
     for (var name in raw) {
       if (!Object.prototype.hasOwnProperty.call(raw, name)) { continue; }
       var row = raw[name];
-      if (row && Number.isSafeInteger(row.at) && row.at > 0) { out[name] = { at: row.at }; }
+      if (row && Number.isSafeInteger(row.at) && row.at > 0) {
+        out[name] = { at: row.at };
+        // The faction that took a faction's Legend as its base (#8110).
+        if (typeof row.faction === 'string' && /^[^\n]{1,96}$/.test(row.faction)) { out[name].faction = row.faction; }
+      }
     }
     return out;
   }
@@ -198,6 +208,7 @@
           (t.what === 'opened' || t.what === 'cleared')) {
         var row = { at: t.at, what: t.what, place: t.place, hold: typeof t.hold === 'string' ? t.hold : '' };
         if (t.what === 'cleared' && Number.isSafeInteger(t.people) && t.people > 0) { row.people = t.people; }
+        if (t.what === 'cleared' && typeof t.faction === 'string' && /^[^\n]{1,96}$/.test(t.faction)) { row.faction = t.faction; }
         out.timeline.push(row);
       }
     }
@@ -244,6 +255,9 @@
       return where + ' opened as a Legend.';
     }
     var who = t.people ? (t.people === 1 ? 'one adventurer' : 'a party of ' + t.people) : 'adventurers';
+    if (t.faction) {
+      return where + ' was cleared by ' + who + ' of ' + theFaction(t.faction) + ', who took it as their base.';
+    }
     return where + ' was cleared by ' + who + ', who became its champions.';
   }
 
@@ -420,6 +434,79 @@
     return out;
   }
 
+  // ------------------------------------------------ a faction's Legend (#8110) --
+  /*
+    A FACTION'S LEGEND. Patrick's design, 6 Dec 2026: some tier 5 dungeons
+    are only for certain factions, and the winner takes the place as its
+    base. The table row names the factions (dungeon-tiers.json factions, by
+    the name of each one's member role in Discord). Only their people go in
+    (the door asks mayFight); at the clear, the faction with the most of its
+    people among the champions takes every room of the place as a claim
+    (the property block's grantFaction), held by its Leader's character. A
+    tie, or champions of none of them, gives it to nobody; then a Leader of
+    one of its factions may claim it at its door, the way a claim lapsed by
+    its faction may be claimed again.
+  */
+  function theFaction(name) { return /^the /i.test(name) ? name : 'the ' + name; }
+  function eitherFaction(names) {
+    var out = names.map(theFaction);
+    return out.length > 1 ? out.slice(0, -1).join(', ') + ' or ' + out[out.length - 1] : (out[0] || '');
+  }
+  /* The factions this character's account is in, as the site read its roles (door.ts). */
+  function factionsOf(pid) {
+    var f = g.__thornswoodFactionsOf;
+    var out = typeof f === 'function' ? f(pid) : [];
+    return Array.isArray(out) ? out : [];
+  }
+  /* Whether this character may fight for the place: anybody, unless only factions may. */
+  function mayFight(place, pid) {
+    var row = PLACES[place];
+    if (!row || !row.factions.length) { return true; }
+    var mine = factionsOf(pid);
+    for (var i = 0; i < row.factions.length; i++) {
+      if (mine.indexOf(row.factions[i]) >= 0) { return true; }
+    }
+    return false;
+  }
+  function pidOf(actorId) {
+    try { return Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { return 0; }
+  }
+  /* The faction with the most of its people among the champions, or '' for a tie or none. */
+  function winnerOf(place, champions) {
+    var row = PLACES[place];
+    var best = '', most = 0, tie = false;
+    for (var i = 0; i < row.factions.length; i++) {
+      var n = 0;
+      for (var j = 0; j < champions.length; j++) {
+        if (factionsOf(pidOf(champions[j])).indexOf(row.factions[i]) >= 0) { n++; }
+      }
+      if (n > most) { best = row.factions[i]; most = n; tie = false; }
+      else if (n && n === most) { tie = true; }
+    }
+    return tie ? '' : best;
+  }
+  /*
+    Whose character holds the base for the faction: the one that holds its
+    Leader role, as its faction book says (staff-spells.ts, the book follows
+    the role), or else the first of its champions. A Leader who opens the
+    base's door later takes the holding over (property.ts).
+  */
+  function holderFor(faction, champions) {
+    var B = g.__thornswoodBooks;
+    var books = B && typeof B.books === 'function' ? B.books() : [];
+    for (var i = 0; i < books.length; i++) {
+      var b = books[i];
+      if (b && b.kind === 'faction' && b.leader === faction + ' Leader' && Number(b.owner) > 0) {
+        return Number(b.owner);
+      }
+    }
+    for (var j = 0; j < champions.length; j++) {
+      var pid = pidOf(champions[j]);
+      if (pid && factionsOf(pid).indexOf(faction) >= 0) { return pid; }
+    }
+    return 0;
+  }
+
   /*
     Called at every death (event-handlers.ts). Answers the place it cleared,
     or ''.
@@ -434,9 +521,14 @@
     var champions = peopleIn(place);
     if (!champions.length) { return ''; }
     var now = Date.now();
+    var faction = PLACES[place].factions.length ? winnerOf(place, champions) : '';
     var next = JSON.parse(JSON.stringify(record));
     next.cleared[place] = { at: now };
     next.timeline.push({ at: now, what: 'cleared', place: place, hold: PLACES[place].hold, people: champions.length });
+    if (faction) {
+      next.cleared[place].faction = faction;
+      next.timeline[next.timeline.length - 1].faction = faction;
+    }
     // The next in the line opens in the same write (#8112).
     var opened = fillOpen(next, now);
     // The world's record first: a place whose clear could not be kept makes
@@ -453,11 +545,31 @@
     }
     llog(place, 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
          champions.map(function (a) { return a.toString(16); }).join(' '));
+    // The winning faction takes it as its base (#8110).
+    if (faction) { takeBase(place, faction, holderFor(faction, champions)); }
+    else if (PLACES[place].factions.length) {
+      llog(place, 'went to no faction: the champions were not more of one of', PLACES[place].factions.join(', '));
+    }
     // The world hears of it (#8112).
     tellEveryone('Word spreads: ' + entryLine(next.timeline[next.timeline.length - (opened.length + 1)]) +
       (opened.length ? ' ' + openedLine(opened) : ''));
     if (opened.length) { llog('opened', opened.join(', '), 'in its place'); }
     return place;
+  }
+
+  /*
+    Hands the place's rooms to the faction as a claim (property.ts
+    grantFaction). A holding that could not be written is said in the log;
+    the place stays the faction's in the record, and its Leader may claim it
+    at the door (property.ts, A FACTION'S BASE).
+  */
+  function takeBase(place, faction, pid) {
+    var P = g.__thornswoodProperty;
+    var rooms = Object.keys(PLACES[place].rooms);
+    var done = (P && typeof P.grantFaction === 'function' && pid) ? P.grantFaction(rooms, faction, pid) : 0;
+    if (done) { llog(place, 'is now the base of', faction + ',', done, 'room(s) held by profile', pid); }
+    else { llog(place, 'could not be handed to', faction, '(profile ' + pid + '); its Leader may claim it at the door'); }
+    return done;
   }
 
   // ------------------------------------------- what the rest of the world asks --
@@ -470,9 +582,13 @@
   */
   function standing(place) {
     if (!PLACES[place]) { return { state: '' }; }
-    if (record.cleared[place]) { return { state: 'cleared', at: record.cleared[place].at, date: gameDate(record.cleared[place].at) }; }
-    if (isOpen(place)) { return { state: 'open' }; }
-    return { state: 'waiting' };
+    var factions = PLACES[place].factions.slice();
+    if (record.cleared[place]) {
+      return { state: 'cleared', at: record.cleared[place].at, date: gameDate(record.cleared[place].at),
+               factions: factions, faction: record.cleared[place].faction || '' };
+    }
+    if (isOpen(place)) { return { state: 'open', factions: factions }; }
+    return { state: 'waiting', factions: factions };
   }
 
   /*
@@ -514,6 +630,14 @@
     opened: function () { return JSON.parse(JSON.stringify(record.opened)); },
     timeline: function () { return JSON.parse(JSON.stringify(record.timeline)); },
     standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, placeOfRoom: placeOfRoom,
+    // A faction's Legend (#8110).
+    mayFight: mayFight, factionsOf: factionsOf, theFaction: theFaction, eitherFaction: eitherFaction,
+    factionPlace: function (room) {
+      var place = placeOfRoom(room);
+      return place && PLACES[place].factions.length ? place : '';
+    },
+    placeFactions: function (place) { return PLACES[place] ? PLACES[place].factions.slice() : []; },
+    roomsOf: function (place) { return PLACES[place] ? Object.keys(PLACES[place].rooms) : []; },
     isOpen: isOpen, gameDate: gameDate, entryLine: entryLine, LEGEND_OPEN: LEGEND_OPEN,
     LEGEND_PROPERTY: LEGEND_PROPERTY, RENOWN_PER_LEGEND: RENOWN_PER_LEGEND
   };

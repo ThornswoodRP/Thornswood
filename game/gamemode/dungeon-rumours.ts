@@ -46,7 +46,20 @@
 
   function places() {
     var loot = g.__thornswoodDungeonLoot;
-    return (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    var all = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
+    return all.filter(goesIn);
+  }
+  /*
+    Whether a place is one to go to: a Legend (a place that is tier 5 only)
+    that waits sealed in the line, or that was cleared, is told of by nobody
+    (#8112, legends.ts).
+  */
+  function goesIn(place) {
+    var t = (place.tiers || []).map(Number);
+    if (!(t.length && t[0] === 5)) return true;
+    var L = g.__thornswoodLegends;
+    var state = L && typeof L.standing === 'function' ? L.standing(place.name).state : '';
+    return state !== 'waiting' && state !== 'cleared';
   }
   function deepest(place) {
     var t = (place.tiers || []).map(Number);

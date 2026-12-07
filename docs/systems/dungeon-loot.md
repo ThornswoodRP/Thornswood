@@ -233,6 +233,42 @@ added to the table later waits its turn.
 
 When a Legend is cleared or opens, everybody in the world is told.
 
+The line today (page card q-8112-legend-line): Labyrinthian, Ysgramor's
+Tomb, Snow Veil Sanctum, Raldbthar, Mzinchaleft, Dead Men's Respite,
+Dimhollow Crypt, Nightcaller Temple, and the two Legends of the factions
+below are the ten open; Morvunskar, Hob's Fall Cave and Korvanjund wait.
+A place in the line is a Legend only: its door offers tier 5 and no lower
+tier. The rumours at the guild traders tell of no Legend that waits or
+was cleared.
+
+## A faction's Legend
+
+Patrick's design: some Legends are only for certain factions, and "the
+winner takes it as base". A row in `game/data/dungeon-tiers.json` names
+them under factions, by each one's member role in Discord: Volkihar Ruins
+for the Volkihar Clan or the Dawnguard, and Dustman's Cairn for the
+Companions or the Silver Hand (page card q-8110-faction-legends).
+
+- **Who goes in.** Only somebody whose account holds the member, Officer
+  or Leader role of one of its factions. Anybody else finds the door shut
+  and is told who may go in. The site reads the roles and sends them with
+  the list of who may play.
+- **Who wins.** At the clear, the faction with the most of its people
+  among the champions takes the place. A tie gives it to nobody. The
+  timeline says which faction took it.
+- **The base.** Each room of the place becomes the faction's claim, held
+  the way any claim is held (see [Property](property.md)): held by the
+  character of the account with the faction's Leader role, and when the
+  role moves to another account, that account's character takes the
+  holding over when they open its door. Everybody in the faction passes
+  its locked doors, and anybody of the faction going in keeps it. There
+  is no deed, since the base goes with the Leader role. It is not the
+  Leader's own one property. It lapses like any claim when nobody of the
+  faction goes in for two weeks.
+- **Nobody else claims it.** No person claims a room of a faction's
+  Legend. Once it is cleared and nobody holds it, after a tie or a lapse,
+  a Leader of one of its factions claims it at the door, for the faction.
+
 ## The lore timeline
 
 Patrick: "Whatever happens in these dungeons is added to the lore
