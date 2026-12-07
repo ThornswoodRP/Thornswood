@@ -68,6 +68,7 @@ sys.path.insert(0, HERE)
 import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
 import asyncio
 import json
+import time
 import shutil
 import tempfile
 from types import SimpleNamespace
@@ -2068,27 +2069,37 @@ try:
 
     real_open = bot.urllib.request.urlopen
     bot.urllib.request.urlopen = lambda req, timeout=None: (wrote.append(req.full_url), _Answer())[1]
-    token = os.environ.get('GITHUB_TOKEN')
-    os.environ['GITHUB_TOKEN'] = 'stand-in'
+    # A token the App made, as the box admin service writes it (#8226).
+    standin = os.path.join(TMP, 'stand-in-token.json')
+    with open(standin, 'w', encoding='utf-8') as f:
+        json.dump({'token': 'ghs_stand_in', 'expires_at': time.strftime(
+            '%Y-%m-%dT%H:%M:%SZ', time.gmtime(time.time() + 3600))}, f)
+    file_was = bot.bot_github.GITHUB_TOKEN_FILE
+    bot.bot_github.GITHUB_TOKEN_FILE = standin
     try:
         bot.github_say(2216, 'x')
         bot.github_file('t', 'b', [])
     finally:
         bot.urllib.request.urlopen = real_open
-        if token is None:
-            os.environ.pop('GITHUB_TOKEN', None)
-        else:
-            os.environ['GITHUB_TOKEN'] = token
+        bot.bot_github.GITHUB_TOKEN_FILE = file_was
     yes('  and its comments and new issues go to the name it has now',
         wrote == [bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues/2216/comments',
                   bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues'])
     # The App's token from the box admin service (#5184, Patrick's A of 1 Nov).
     tf = os.path.join(TMP, 'github-token.json')
     t0 = 1793502400  # 2026-11-01T03:06:40Z
+    # GITHUB_TOKEN in bot.env.json is no fallback any more (#8226): set, it
+    # is never used.
+    token = os.environ.get('GITHUB_TOKEN')
     os.environ['GITHUB_TOKEN'] = 'github_pat_old'
     try:
-        yes('no token file: the bot uses GITHUB_TOKEN',
-            bot.github_token(tf, t0) == 'github_pat_old' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
+        del said[:]
+        yes('no token file: the bot has no token, though GITHUB_TOKEN is set (#8226)',
+            bot.github_token(tf, t0) == '' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
+        yes('  and its log says why and that nothing goes to GitHub, naming no other token',
+            len([x for x in said if 'github:' in x]) == 1
+            and 'is not there, so no token: nothing is read or written on GitHub' in next(x for x in said if 'github:' in x)
+            and not any('GITHUB_TOKEN from' in x or 'github_pat_old' in x for x in said))
         with open(tf, 'w', encoding='utf-8') as f:
             json.dump({'token': 'ghs_app', 'expires_at': '2026-11-01T04:06:40Z'}, f)
         del said[:]
@@ -2099,13 +2110,11 @@ try:
         bot.github_token(tf, t0)
         yes('  (said once while it stays the same)', len([x for x in said if 'github:' in x]) == 1)
         yes('  one with under two minutes left is not used',
-            bot.github_token(tf, t0 + 3600 - 60) == 'github_pat_old' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
+            bot.github_token(tf, t0 + 3600 - 60) == '' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
         with open(tf, 'w', encoding='utf-8') as f:
             f.write('{half')
         yes('  a file that will not read is not used, and why names no token',
-            bot.github_token(tf, t0) == 'github_pat_old' and 'will not read' in bot._token_from_file(tf, t0)[1])
-        os.environ['GITHUB_TOKEN'] = ''
-        yes('  with neither there is no token', bot.github_token(tf, t0) == '')
+            bot.github_token(tf, t0) == '' and 'will not read' in bot._token_from_file(tf, t0)[1])
     finally:
         if token is None:
             os.environ.pop('GITHUB_TOKEN', None)

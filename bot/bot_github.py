@@ -162,14 +162,20 @@ def _token_from_file(path=None, now=None):
 
 def github_token(path=None, now=None):
     """The token for KNOWN_REPO's issues: the App's from GITHUB_TOKEN_FILE
-       while it has one, else GITHUB_TOKEN. Says in the log each time the
-       one it uses changes, and why, never the token."""
+       while it has one, else ''. Says in the log each time that changes,
+       and why, never the token.
+
+       It is the bot's only token (#8226). Until 7 Dec it fell back to
+       GITHUB_TOKEN in bot.env.json, Patrick's "Thornswood bot known issues"
+       token, which had expired and which he deleted on 6 Dec (#6073), so
+       the fallback could only fail, and its log line read as though a
+       second token were held. With no App token the bot does nothing on
+       GitHub until the box admin service writes one again."""
     token, why = _token_from_file(path, now)
     if token:
         line = 'github: the App\'s token from %s' % (GITHUB_TOKEN_FILE if path is None else path)
     else:
-        token = os.environ.get('GITHUB_TOKEN', '').strip()
-        line = 'github: %s, so %s' % (why, 'GITHUB_TOKEN from bot.env.json' if token else 'no token')
+        line = 'github: %s, so no token: nothing is read or written on GitHub until the box admin service writes one' % why
     if line != _TOKEN_SAID['line']:
         _TOKEN_SAID['line'] = line
         log(line)

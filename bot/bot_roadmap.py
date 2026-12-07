@@ -203,7 +203,7 @@ async def watch_known_issues():
         try:
             token_ready = bool(github_token())
             disk_state = _known_read() if token_ready else None
-            blocked = ('no GitHub token is available (GITHUB_TOKEN_FILE or GITHUB_TOKEN).'
+            blocked = ('no GitHub token is available (none in GITHUB_TOKEN_FILE).'
                        if not token_ready else
                        'the saved known-issues index cannot be read as an object. Repair known-issues.json.'
                        if disk_state is None else '')

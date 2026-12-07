@@ -226,7 +226,6 @@ run(state, w, {}, {33: issue(33)})
 yes('a message already gone is said so', state['unsaid']['33'] == 'gone' and 'already gone' in w.comments[-1][1])
 
 # ---- the ETag --------------------------------------------------------------
-os.environ['GITHUB_TOKEN'] = 'not-a-real-token'
 
 
 class Answer(io.BytesIO):

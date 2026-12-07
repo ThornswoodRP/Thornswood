@@ -50,7 +50,7 @@ from bot_forums import _bot_threads
 # report in the staff channel carries the link to that account's sessions by
 # their Discord id, where only staff read it.
 #
-# GITHUB_TOKEN needs issues write for this, as for github_say. A refusal is
+# The App's token (GITHUB_TOKEN_FILE) needs issues write for this, as for github_say. A refusal is
 # said once in the staff channel and the report stays in the inbox, where the
 # next look files it once GitHub takes it.
 PROBLEM_LABELS = [l.strip() for l in
@@ -186,7 +186,7 @@ def github_file(title, body, labels):
        this, as for github_say. Returns the issue's number."""
     token = github_token()
     if not token:
-        raise RuntimeError('no GitHub token: none in GITHUB_TOKEN_FILE and no GITHUB_TOKEN in bot.env.json')
+        raise RuntimeError('no GitHub token: none in GITHUB_TOKEN_FILE')
     req = urllib.request.Request(
         '%s/repos/%s/issues' % (GITHUB_API, known_repo_now()),
         data=json.dumps({'title': title, 'body': body, 'labels': labels}).encode('utf-8'),
