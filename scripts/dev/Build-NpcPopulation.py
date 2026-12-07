@@ -119,6 +119,65 @@ def location_chain(context, location):
         location = row.get('parent')
 
 
+# THE THEME OF A DUNGEON'S LOOT (#8104). Patrick, 6 Dec 2026: loot is themed
+# by place, burial goods in a barrow, orc gear at Malacath's, hunter gear at
+# Hircine's, never a random steel sword beside fur boots in a draugr tomb.
+# Skyrim says what a place is in its location's keywords; the nearest
+# location in the chain with one of these wins, and inside one location the
+# first row here. Measured over the masters on 7 Dec 2026 (Ops issues/8104.md):
+# 143 of the 175 tiered rooms carry one. The rest take the theme of the
+# enemies kept in them, by the species most of them are, and a room with
+# neither is 'general', the mixed pile it always had (the gamemode's default,
+# so it is not written).
+THEMES = [('barrow', {'LocTypeDraugrCrypt', 'LocTypeDragonPriestLair'}),
+          ('falmer', {'LocTypeFalmerHive'}),
+          ('dwemer', {'LocTypeDwarvenAutomatons'}),
+          ('vampire', {'LocTypeVampireLair'}),
+          ('warlock', {'LocTypeWarlockLair'}),
+          ('forsworn', {'LocTypeForswornCamp', 'LocTypeHagravenNest'}),
+          ('den', {'LocTypeAnimalDen', 'LocTypeWerewolfLair', 'LocTypeSprigganGrove'}),
+          ('bandit', {'LocTypeBanditCamp', 'LocTypeMilitaryFort'}),
+          ('mine', {'LocTypeMine'}),
+          ('sewer', {'LocTypeSewer'})]
+SPECIES_THEMES = [('vampire', re.compile(r'vampire')),
+                  ('barrow', re.compile(r'draugr|skeleton')),
+                  ('falmer', re.compile(r'falmer|chaurus')),
+                  ('dwemer', re.compile(r'dwarven')),
+                  ('forsworn', re.compile(r'hagraven')),
+                  ('den', re.compile(r'^(wolf|bear|sabre-cat|spider|troll|skeever|dlc2riekling|riekling)$')),
+                  ('bandit', re.compile(r'^(nord|breton|imperial|redguard|darkelf|highelf|woodelf|argonian|khajiit|orc)$'))]
+
+
+def theme_of_location(context, location):
+    for _identity, row in location_chain(context, location):
+        keys = {context.kw.get(k) for k in row.get('keywords', [])}
+        for theme, words in THEMES:
+            if keys & words:
+                return theme
+    return ''
+
+
+def dungeon_themes(context, rows, rooms):
+    """{lower-case cell: theme} for every room with a dungeon tier: the
+       tier table's rooms and every interior holding a kept enemy with a
+       tier. 'general' is left out."""
+    enemies = collections.defaultdict(collections.Counter)
+    for r in rows:
+        if r['keep'] and r['role'] == 'enemy' and r.get('tier') and not r.get('world') and r.get('cell'):
+            enemies[r['cell']][r['species']] += 1
+    cells = {key.lower(): key for key in context.cells}
+    wanted = set(enemies) | {cells[room] for room in rooms if room in cells}
+    out = {}
+    for cell in sorted(wanted):
+        theme = theme_of_location(context, context.cells.get(cell, {}).get('location'))
+        if not theme and enemies.get(cell):
+            species = enemies[cell].most_common(1)[0][0]
+            theme = next((t for t, word in SPECIES_THEMES if word.search(species)), '')
+        if theme:
+            out[cell.lower()] = theme
+    return out
+
+
 HABITAT_POLICY = HERE.parent.parent / 'records' / 'npc-habitats.json'
 
 
@@ -435,10 +494,22 @@ def pick_draw(context, ref, actor):
     return policy, dict(actor, base=creature)
 
 
+# THE BOSS OF A PLACE (#8105). Skyrim marks the actor a place's end chest
+# belongs to with the location ref type Boss (LCRT 130F7, edid "Boss") on the
+# placed actor (XLRT), and that chest with BossContainer. From tier 2 up the
+# end chest stays shut until the boss of its room is down, so the boss has to
+# stand: before this the habitat cap cut by form id order and took the Bandit
+# Chief at Pinewatch, the Master Vampire at Haemar's Shame and the Draugr
+# Overlord in Bleak Falls Sanctum (measured over the masters on 7 Dec). A
+# boss is counted first, so the cap cuts others in its place.
+BOSS_TYPES = {'130f7:Skyrim.esm'}
+
+
 def assign_caps(rows):
     counts = collections.Counter()
     # Source identity order makes selection reproducible across connections/reloads.
-    for row in sorted(rows, key=lambda r: r['ref']):
+    # A boss first (#8105), then the rest by identity.
+    for row in sorted(rows, key=lambda r: (not r.get('boss'), r['ref'])):
         if not row['keep']:
             continue
         habitat, role, species = row['habitat'], row['role'], row.get('species')
@@ -503,6 +574,8 @@ def read_details(plugin, tables):
                     row = tables.setdefault(tag, {}).setdefault(identity, {})
                 if tag == b'ACHR':
                     row['startsDead'] = bool(flags & 0x200)
+                    # Set again from each winning record, as the teleport is.
+                    row['boss'] = False
                 if tag == b'REFR':
                     # teleport: the door at the far end of a load door (XTEL),
                     # set again from each winning record, so an override that
@@ -516,6 +589,9 @@ def read_details(plugin, tables):
                     elif tag in {b'ACHR', b'REFR'} and st == b'DATA' and len(body) >= 24:
                         row['pos'] = list(struct.unpack_from('<fff', body))
                         row['rot'] = [v * 180 / math.pi for v in struct.unpack_from('<fff', body, 12)]
+                    elif tag == b'ACHR' and st == b'XLRT' and len(body) >= 4:
+                        row['boss'] = any(plugin.desc(v) in BOSS_TYPES
+                                          for v in struct.unpack_from('<%dI' % (len(body) // 4), body))
                     elif tag == b'REFR' and st == b'NAME' and len(body) >= 4:
                         row['base'] = plugin.desc(C.u32(body))
                     elif tag == b'REFR' and st == b'XTEL' and len(body) >= 4:
@@ -650,7 +726,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                    cell=actor.get('cell'), world=actor.get('world'), pos=actor.get('pos'), rot=actor.get('rot'),
                    hold=context.hold_name(hold) if hold else 'no hold', holdFrom=via,
                    locationName=context.loc.get(policy['location'], {}).get('name') or context.cell_label(actor),
-                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None)
+                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None,
+                   boss=bool(actor.get('boss')))
         if row['pos'] is None or len(row['pos']) != 3 or not all(math.isfinite(v) for v in row['pos']):
             row.update(keep=False, reason='Invalid authored position')
         rows.append(row)
@@ -701,7 +778,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
     return {'version': 1, 'builtBy': 'scripts/dev/Build-NpcPopulation.py', 'loadOrder': sources,
             'summary': {'catalogued': len(rows), 'retained': sum(counts.values()),
                         'excluded': sum(not r['keep'] for r in rows), 'retainedByRole': dict(counts)},
-            'tierRules': TIERS, 'npcs': rows, 'locations': locations}
+            'tierRules': TIERS, 'npcs': rows, 'locations': locations,
+            'themes': dungeon_themes(context, rows, rooms)}
 
 
 def activate_guild(payload):
@@ -776,11 +854,15 @@ def write_runtime(payload):
     compact = {'version': 1, 'plugins': [s['name'] for s in payload['loadOrder']],
         'merchantHistory': payload['merchantHistory'], 'merchantRoster': payload['merchantRoster'],
         'merchantRoles': {r['ref']: r['guildRole'] for r in payload['npcs'] if r['keep'] and r['role'] == 'trader'},
+        # Each tiered room's loot theme (#8104); a room not named is 'general'.
+        'themes': payload.get('themes', {}),
         'keep': [[r['ref'], r['base'], r['world'] or r['cell'], r['pos'], r['leash'],
                   r['returnMinutes'], r['role'], r['habitat'], r['tier'], r.get('cap'),
                   r.get('populationBucket'),
-                  # 1: swims and cannot walk; 2: an ambush placement (#2067).
-                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0), r['species']] +
+                  # 1: swims and cannot walk; 2: an ambush placement (#2067);
+                  # 4: the boss of its room (#8105).
+                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0) |
+                  (4 if r.get('boss') else 0), r['species']] +
                  ([r['displayName']] if 'displayName' in r else [])
                  for r in payload['npcs'] if r['keep']]}
     # The gamemode reads it as table('NPC_POPULATION_DATA') where it runs (#5191,
