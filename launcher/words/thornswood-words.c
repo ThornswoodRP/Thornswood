@@ -33,7 +33,11 @@
 #endif
 
 /* Whisper's own measure of "nobody spoke": a segment it thinks more likely
-   silence than speech is left out rather than guessed at. */
+   silence than speech is left out rather than guessed at. whisper.cpp reads
+   it from the token that follows the prompt, so the prompt must end at the
+   start token, as OpenAI's Whisper reads it: with no_timestamps the prompt
+   ends at <|notimestamps|>, where the model never says "no speech", and a
+   second of silence came back as "you" (words.yml, 7 Dec 2026). */
 #define TW_NO_SPEECH 0.6f
 
 /* The CPU parts ggml picks from (one per instruction set) sit beside this
@@ -68,8 +72,8 @@ TW_API int tw_words_make(void *handle, const float *pcm, int n, int threads, cha
     p.n_threads = threads > 0 ? threads : 2;
     p.translate = false;
     p.no_context = true;         /* each phrase stands alone */
-    p.no_timestamps = true;
-    p.single_segment = false;
+    p.no_timestamps = false;     /* keeps the no-speech measure on the start token (above) */
+    p.single_segment = true;     /* one pass over the phrase: its timestamps end no segment */
     p.print_special = false;
     p.print_progress = false;
     p.print_realtime = false;
@@ -84,10 +88,13 @@ TW_API int tw_words_make(void *handle, const float *pcm, int n, int threads, cha
        to 30 s and encodes all of it, so one second of audio cost as much as
        eleven (2.0 s and 2.2 s on four threads, measured on words.yml's
        runner, 7 Dec 2026), and the service drops words that come more than
-       two seconds after the talk key is up. 50 encoder positions are a
-       second; a little room past the end keeps the last word whole. */
+       two seconds after the talk key is up. OpenAI's own model only ever saw
+       30 s and loses words when the encoder is shorter ("ask not" came back
+       "asked not"), so the model is FUTO's fine-tune of it for exactly this
+       (upstream.json), sized as FUTO measured it: 50 encoder positions a
+       second, rounded, and 8 more. */
     {
-        int positions = (int)(((long long)n * 50 + 15999) / 16000) + 32;
+        int positions = (int)(((long long)n * 50 + 8000) / 16000) + 8;
         if (positions < 1500) p.audio_ctx = positions;
     }
     if (whisper_full(ctx, p, pcm, n) != 0) return -1;

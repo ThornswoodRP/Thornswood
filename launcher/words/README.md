@@ -11,7 +11,7 @@ This folder is the engine the launcher uses for it, and how it is built.
 
 | File | What it is |
 | --- | --- |
-| `upstream.json` | whisper.cpp at one release commit, the English base model at one revision with its sha256, the notices that go with them, and the sample the check uses |
+| `upstream.json` | whisper.cpp at one release commit, the English base model with its sha256, the notices that go with them, and the sample the check uses |
 | `thornswood-words.c` | `thornswood-words.dll`: the three calls the launcher makes (open the model from bytes, one phrase to words, close). Every whisper setting is set here, so the launcher holds no copy of whisper's structures |
 | `CMakeLists.txt` | Builds that DLL with whisper.cpp and ggml, and `check-words.exe` |
 | `check-words.c` | Proves a build: speech to its words in under three seconds, silence to nothing, long words cut on a whole letter |
@@ -25,9 +25,17 @@ and for a build of main attests that list and publishes the Release
 ## Why it is built this way
 
 - **whisper.cpp, on the CPU.** It runs offline, in a library the launcher
-  calls, under the MIT licence, and its English base model turns a spoken
-  phrase into words well. The GPU is the game's, so whisper never asks for
-  it.
+  calls, under the MIT licence, and an English base Whisper model turns a
+  spoken phrase into words well. The GPU is the game's, so whisper never
+  asks for it.
+- **An encoder as long as the phrase, and a model made for that.** Whisper
+  pads every input to 30 seconds and encodes all of it, so a one second
+  phrase cost two seconds on words.yml's runner, as long as the voice
+  service waits after the talk key comes up. OpenAI's model, run on only
+  the phrase, loses words ("ask not" came back "asked not"), because it
+  only ever saw 30 seconds. FUTO fine-tuned it to hear a shorter encoder as
+  the full one hears 30 seconds (github.com/futo-org/whisper-acft), and the
+  engine runs that model, sized the way FUTO measured it.
 - **A CPU part for every processor.** ggml builds one part per instruction
   set (`GGML_CPU_ALL_VARIANTS`) and loads the best one for the PC at run
   time, from the engine's own folder only (`ggml_backend_load_all_from_path`),
@@ -46,7 +54,7 @@ and for a build of main attests that list and publishes the Release
 
 ## Licences
 
-whisper.cpp and ggml: MIT (`LICENSE` in whisper.cpp). The model: OpenAI's
-Whisper weights, MIT, converted to ggml form by whisper.cpp's authors (the
-model card says MIT). `words-licences.zip` carries all three notices with
-every Release.
+whisper.cpp and ggml: MIT (`LICENSE` in whisper.cpp). The model: FUTO's
+fine-tune of OpenAI's English base Whisper, Apache-2.0 (FUTO's model card),
+from OpenAI's weights, MIT, in the ggml form FUTO publishes for whisper.cpp.
+`words-licences.zip` carries all four notices with every Release.

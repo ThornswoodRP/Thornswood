@@ -4,8 +4,8 @@
 # WHAT IT DOES. Takes whisper.cpp at the commit launcher/words/upstream.json
 # names, builds it with launcher/words (thornswood-words.dll, the three calls
 # the launcher makes, and whisper's and ggml's DLLs, with a CPU part for each
-# instruction set), takes the English base model at the revision the same file
-# names and holds it to its sha256, then runs check-words.exe on what it built:
+# instruction set), takes the English base model the same file names and
+# holds it to its sha256, then runs check-words.exe on what it built:
 # a sample of speech must come back as its words, fast enough, and silence as
 # nothing. Only then does it list every file by sha256 in words-build.json,
 # with the licence notices that go with them (words-licences.zip). A build of
@@ -187,7 +187,7 @@ jobs:
         run: |
           $tag = 'words-' + $env:GITHUB_SHA.Substring(0, 12)
           $model = (Get-Content dist/words-build.json -Raw | ConvertFrom-Json).model.name
-          $notes = "The engine the launcher uses to turn a person's own voice into words on their own PC, for the captions above their head: whisper.cpp (MIT) at the commit launcher/words/upstream.json names, built with launcher/words from $($env:GITHUB_SHA) by run $($env:GITHUB_RUN_ID), and OpenAI's English base Whisper model (MIT) in ggml form. words-build.json lists every file by sha256 and carries this run's build attestation; words-licences.zip holds the notices. Source: https://github.com/$($env:GITHUB_REPOSITORY)/tree/$($env:GITHUB_SHA)/launcher/words"
+          $notes = "The engine the launcher uses to turn a person's own voice into words on their own PC, for the captions above their head: whisper.cpp (MIT) at the commit launcher/words/upstream.json names, built with launcher/words from $($env:GITHUB_SHA) by run $($env:GITHUB_RUN_ID), and FUTO's English base Whisper model fine-tuned for short audio (Apache-2.0, from OpenAI's Whisper, MIT) in ggml form. words-build.json lists every file by sha256 and carries this run's build attestation; words-licences.zip holds the notices. Source: https://github.com/$($env:GITHUB_REPOSITORY)/tree/$($env:GITHUB_SHA)/launcher/words"
           # A draft first, the files into it, then published: releases here are
           # immutable once published (records/github-repo-settings.json, #3287).
           gh release create $tag --draft --target $env:GITHUB_SHA --title "Words engine $($env:GITHUB_SHA.Substring(0, 12))" --notes $notes --latest=false
