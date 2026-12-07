@@ -192,6 +192,17 @@ folder here is named below, under the heading it belongs to.
   checks it, and `tests\test-3287-frida-sources.ps1` holds it to the notice
   and `THIRD-PARTY.md`. No script writes this one: it is changed by hand in
   a pull request.
+- `truehud-build.json`: Thornswood's build of TrueHUD.dll (#4555), from
+  Ersh's GPL source with the patch in `game\truehud`: the Release
+  `.github\workflows\truehud.yml` put it on, the file by size and sha256,
+  the source commits and the notices that go with it.
+  `scripts\release\Sync-TrueHud.ps1` puts that file in the game folder,
+  `Ship-Rules.ps1` packs the path only when its bytes are these, and
+  `Source-Notice.ps1` says where its source is in every download that carries
+  it. `scripts\release\New-TrueHudRecord.ps1` writes it from a build's Release.
+- `truehud-licences\`: those notices, one file each, as the build collected
+  them: TrueHUD's and CommonLibSSE-NG's exceptions, the MIT notice
+  CommonLibSSE-NG keeps, OpenVR's licence and each vcpkg library's.
 - `asset-provenance.json`: the asset provenance register (issue #2177). Every
   picture, video, sound, font, mesh, texture, interface file and plugin
   Thornswood hands to people or shows them: where it came from, who made it,
