@@ -103,9 +103,14 @@ NO_PALACE = {
 
 
 def key_of(d):
-    """A doors.json key, '165a3:Skyrim.esm', as the plugin reader keys it."""
+    """A doors.json key, '165a3:Skyrim.esm', as the plugin reader keys it, or
+    None for a site that is no record of a plugin (gate:whiterun-main, the
+    town gates Build-DoorTable.py groups under one name)."""
     h, f = d.split(':', 1)
-    return (f.lower(), int(h, 16))
+    try:
+        return (f.lower(), int(h, 16))
+    except ValueError:
+        return None
 
 
 def measure(plugins, doors):
@@ -159,7 +164,8 @@ def measure(plugins, doors):
     buildings = doors['buildings']
     found = {}
     for b in sorted(buildings):
-        c = cells.get(key_of(b))
+        k = key_of(b)
+        c = cells.get(k) if k else None
         if not c or not c['interior']:
             continue
         for k in chain(c['loc']):

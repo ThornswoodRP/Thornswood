@@ -18,7 +18,8 @@ This holds its reading to small plugins made here, without the game:
   4  the build stops on a palace building the BUILDING_HOLD table puts in
      another hold, on a hold with no palace NO_PALACE does not name, and on
      one it names that has a palace; and passes when they agree;
-  5  the table is each palace building to its hold.
+  5  the table is each palace building to its hold; a town gate site,
+     named by doors.json and no plugin record, is read past.
 
     python tests/palace-cases.py
 
@@ -172,6 +173,9 @@ D.into(C_CELLAR, key(C_DRAGONSREACH), key(C_HOUSE))
 D.into(C_BLUE_PALACE, OUTSIDE)
 D.into(C_DOUR, OUTSIDE)
 D.into(C_WHITE_HALL, OUTSIDE)
+# A town gate is a site of doors.json with a name of its own, no plugin record.
+D.d['doors']['gate1:Skyrim.esm'] = {'cell': OUTSIDE, 'base': 'b:Skyrim.esm'}
+D.d['buildings']['gate:whiterun-main'] = ['gate1:Skyrim.esm']
 
 tmp = tempfile.mkdtemp(prefix='palace-cases-')
 try:
@@ -195,6 +199,7 @@ try:
     yes('2b in a hold where none does, the CWCapitalHQ location is the palace',
         hold(C_WHITE_HALL) == 'dawnstar' and seats.get('dawnstar', {}).get('keyword') == 'CWCapitalHQ')
     yes('2c a hold with neither has no palace', 'markarth' not in seats and len(seats) == 3)
+    yes('2d a town gate named by doors.json, no plugin record, is read past and is no palace', 'gate:whiterun-main' not in found)
     # 3
     yes('3a a room entered only from inside the palace is the palace\'s', hold(C_WING) == 'whiterun')
     yes('3b and one entered only from that room too', hold(C_CLOSET) == 'whiterun')
