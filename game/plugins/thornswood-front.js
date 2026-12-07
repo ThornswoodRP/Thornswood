@@ -2994,8 +2994,8 @@
   /*
     Beds are sleepable for everybody (#839).
 
-    Vanilla marks most beds Owned by an NPC or a faction, and Sleep/Wait then
-    refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
+    Vanilla marks most beds Owned by an NPC or a faction, and the game's
+    sleep check then refuses them. Under SkyMP there is nobody home to ask, so an Owned bed is
     just a bed nobody can rest in. Clear the owner when the bed comes into the
     world here (its 3D loads, or its cell finishes loading), and when somebody actually lies down tell the
     server /rest bed so the exhaustion meter recovers the way Blade's pitch
@@ -3600,8 +3600,13 @@
   /*
     ------------------------------------------------- lying down in a bed (#839)
 
-    The owner cleared when a bed loads makes Sleep/Wait open. This half tells the
-    exhaustion meter: furnitureEnter on a bed is /rest bed, on any other
+    In a live world a bed press lies the character down like any furniture
+    (#6712): the engine fork sends it down the game's own furniture branch
+    instead of the Sleep/Wait picker, whose OK cannot skip hours here
+    (engine/skymp, GameplayMenuPatches.h kBedWindow), and the client no
+    longer turns waiting off, which made the game answer every bed with
+    "You cannot sleep in this location". This half tells the exhaustion
+    meter: furnitureEnter on a bed is /rest bed, on any other
     furniture /rest sit, and furnitureExit is /rest up. Nobody types them
     (#1603). The server answers by the furniture it saw pressed, so a chair
     is a seat, a chair by a fire is a campfire, and a forge or a chopping
@@ -7305,6 +7310,12 @@
     file only draws the lines and sends what a key means; the furniture
     block in game/gamemode.js checks everything again.
 
+    OUT OF DOORS (#8129) a bedroll may be laid outside the towns. The server
+    says the inventory line's words in a (Arrange furniture in a building,
+    Lay a bedroll down out of doors, nothing where neither may be done), and
+    p is then the bedrolls laid there that you may touch: your own, or any
+    for staff.
+
     THREE LINES, never two at once:
       in the inventory     the lock key, Arrange furniture: shuts the
                            inventory and asks for the furniture panel
@@ -7358,7 +7369,9 @@
       return;
     }
     const v = furnitureLine();
-    const html = lockRow(LOCK_NAME, 'Arrange furniture' + (v && v.n ? ' in ' + v.n : ''));
+    // The server's own words for the line (#8129): Arrange furniture in a
+    // building, Lay a bedroll down out of doors.
+    const html = lockRow(LOCK_NAME, (v && v.a) || 'Arrange furniture');
     if (T.js('(function(){try{' +
              'var d=document.getElementById("ts-furniture-line");' +
              'if(!d){d=document.createElement("div");d.id="ts-furniture-line";' +
@@ -7379,7 +7392,7 @@
     if (!e || e.name !== INVENTORY_MENU) { return; }
     askFurniture(true);
     const v = furnitureLine();
-    drawArrangeLine(!!T.ready && !!(v && v.may));
+    drawArrangeLine(!!T.ready && !!(v && v.a));
   }));
   sp.on('menuClose', guard('furniture line down', (e) => {
     if (!e || e.name !== INVENTORY_MENU) { return; }
@@ -7391,12 +7404,12 @@
     if (!T.ready || claims.chat) { return false; }
     if (!inventoryOpen()) { return false; }
     const v = furnitureLine();
-    if (!v || !v.may) { drawArrangeLine(false); return false; }
+    if (!v || !v.a) { drawArrangeLine(false); return false; }
     drawArrangeLine(false);
     try { sp.TESModPlatform.closeMenu(INVENTORY_MENU); }
     catch (err) { say('furniture: closeMenu threw on the inventory: ' + err); }
     tellServer('/furniture');
-    say('pressed ' + LOCK_NAME + ' in the inventory in ' + (v.n || 'a building') + ', asked for the furniture panel');
+    say('pressed ' + LOCK_NAME + ' in the inventory for ' + v.a + ', asked for the furniture panel');
     return true;
   }
 
@@ -7478,7 +7491,7 @@
     if (cell !== -1 && cell !== furnitureCell) { furnitureCell = cell; askFurniture(true); }
     if (inventoryOpen()) {
       const v = furnitureLine();
-      drawArrangeLine(!!(v && v.may));
+      drawArrangeLine(!!(v && v.a));
       drawPiece(null);
       return;
     }
