@@ -58,7 +58,7 @@
   function llog() {
     var a = ['[thornswood legends]'];
     for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
-    try { console.log(a.join(' ')); } catch (e) { }
+    console.log(a.join(' '));
   }
 
   /* place name -> { name, rooms: { room: true } }, and room -> place name. */
@@ -95,11 +95,12 @@
     var fs = require('fs');
     var path = require('path');
     var priv = 'private';
-    try {
-      var cfg = mp.getServerSettings();
-      if (cfg && cfg.privDir) { priv = String(cfg.privDir); }
-    } catch (e) { }
-    try { if (!fs.existsSync(priv)) { fs.mkdirSync(priv, { recursive: true }); } } catch (e2) { }
+    var cfg = mp.getServerSettings();
+    if (cfg && cfg.privDir) { priv = String(cfg.privDir); }
+    // A folder that cannot be made says so here; the write after it then
+    // fails, says so, and clears nobody.
+    try { if (!fs.existsSync(priv)) { fs.mkdirSync(priv, { recursive: true }); } }
+    catch (e2) { llog('could not make', priv + ':', e2); }
     return path.join(priv, 'legends.json');
   }
 
