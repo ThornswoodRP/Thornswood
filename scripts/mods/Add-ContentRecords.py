@@ -500,7 +500,7 @@ CONTENTS = (
     # The teas, the burnt, fine and spoiled food (#3163) and the festival
     # feasts and brews (#3152) share one row, which keeps the description
     # under its 512.
-    (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned)\w+$'
+    (r'(ALCH ThornswoodFood|COBJ ThornswoodRecipe)(Tea|Feast|Brew|Seasoned|Staple)\w+$'
      r'|ALCH Thornswood(FoodBurntMeal|FoodFine\w+|FoodSpoiled|FoodRiverWater)$'
      r'|COBJ ThornswoodRecipeEmptyBottleFromMilk|MGEF Thornswood(TeaSteep|Burnt|Fine|Feast|Brew|Spoiled|RiverWater)Effect$'
      r'|MGEF ThornswoodSeasoned(Guard|Stamina)$',
@@ -1355,6 +1355,55 @@ BREWS = (
      ((HONEYCOMB, 1), (SNOWBERRIES, 1), (JUNIPER_BERRIES, 1))),
 )
 
+# THE STAPLES (#4648). The dungeon and body loot hands out plain bread, goat
+# and Eidar cheese wedges and ale, and the fondue rows (Gourmet.esp's and the
+# seasoned ones of this plugin) ask for White Wine, the cheese wheels and the
+# Mammoth Cheese Bowl, and the Honey Nut Treat asks for Honey, but no recipe
+# in the load order made any of them (docs/systems/who-makes-it.md). Each is
+# Skyrim's own record, as the lockpick and the instruments are, so a made
+# one is the same thing the loot hands out and the fondue asks for. None
+# carries Gourmet.esp's dessert keyword, so all are a Hearthcook's by the
+# cook's bench rule, ranked by what their inputs cost: cheese from a farmer's
+# milk and a miner's salt; a wedge cut from its wheel, four to a wheel, as the
+# fondue rows count them; plain bread at the oven from flour and salt (the
+# loaf adds milk); honey pressed from a farmer's comb; ale brewed from a
+# farmer's wheat; white wine from a gatherer's grapes. Form ids after the
+# festival brews', in the range they opened.
+MAMMOTH_CHEESE_BOWL = 0x000669A3                # MAG_FoodMammothCheeseBowl
+GOAT_CHEESE_WHEEL = 0x00064B33                  # MAG_FoodCheeseWheelGoat02
+SLICED_GOAT_CHEESE_WHEEL = 0x00064B35           # MAG_FoodCheeseWheelGoat01
+GOAT_CHEESE_WEDGE = 0x00064B31                  # MAG_FoodCheeseWedgeGoat
+EIDAR_CHEESE_WHEEL = 0x00064B34                 # MAG_FoodCheeseWheelEidar02
+SLICED_EIDAR_CHEESE_WHEEL = 0x00064B36          # MAG_FoodCheeseWheelEidar01
+EIDAR_CHEESE_WEDGE = 0x00064B32                 # MAG_FoodCheeseWedgeEidar
+BREAD = 0x00065C98                              # MAG_FoodBread, the plain bread the loot hands out
+HONEY = 0x0010394D                              # MAG_FoodHoney
+ALE = 0x00034C5E                                # MAG_DrinkAle
+WHITE_WINE = 0x0003133C                         # MAG_DrinkWineWhite
+CHEESE_MILK, CHEESE_SALT = 2, 1
+WEDGES_PER_WHEEL = 4
+STAPLES = (
+    # recipe     editor id                                  inputs                                    makes  bench
+    (0x501A060, 'ThornswoodRecipeStapleGoatCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     GOAT_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A061, 'ThornswoodRecipeStapleSlicedGoatCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     SLICED_GOAT_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A062, 'ThornswoodRecipeStapleGoatCheeseWedge', ((GOAT_CHEESE_WHEEL, 1),),
+     GOAT_CHEESE_WEDGE, WEDGES_PER_WHEEL, COOKPOT_KEYWORD),
+    (0x501A063, 'ThornswoodRecipeStapleEidarCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     EIDAR_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A064, 'ThornswoodRecipeStapleSlicedEidarCheeseWheel', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     SLICED_EIDAR_CHEESE_WHEEL, 1, COOKPOT_KEYWORD),
+    (0x501A065, 'ThornswoodRecipeStapleEidarCheeseWedge', ((EIDAR_CHEESE_WHEEL, 1),),
+     EIDAR_CHEESE_WEDGE, WEDGES_PER_WHEEL, COOKPOT_KEYWORD),
+    (0x501A066, 'ThornswoodRecipeStapleMammothCheeseBowl', ((MILK_JUG, CHEESE_MILK), (SALT_PILE, CHEESE_SALT)),
+     MAMMOTH_CHEESE_BOWL, 1, COOKPOT_KEYWORD),
+    (0x501A067, 'ThornswoodRecipeStapleBread', ((FLOUR, 1), (SALT_PILE, 1)), BREAD, 2, OVEN_KEYWORD),
+    (0x501A068, 'ThornswoodRecipeStapleHoney', ((HONEYCOMB, 2),), HONEY, 1, COOKPOT_KEYWORD),
+    (0x501A069, 'ThornswoodRecipeStapleAle', ((WHEAT, 2),), ALE, 1, COOKPOT_KEYWORD),
+    (0x501A06A, 'ThornswoodRecipeStapleWhiteWine', ((JAZBAY_GRAPES, 2),), WHITE_WINE, 1, COOKPOT_KEYWORD),
+)
+
 # A bench's furniture marker numbers, as Skyrim's own benches carry them: one
 # marker, entered from the front (MNAM, FNPR), and its WBDT, the kind of bench
 # and the skill it uses (01 is a bench that makes things from a recipe list).
@@ -2012,6 +2061,9 @@ def seasonal_records():
     for item, recipe, edid, name, inputs in BREWS:
         out.append(cobj(recipe, edid.replace('ThornswoodFood', 'ThornswoodRecipe'), list(inputs), item,
                         COOKPOT_KEYWORD))
+    # Skyrim's own cheese, bread, honey, ale and wine (#4648, THE STAPLES above).
+    for recipe, edid, inputs, item, makes, bench_kw in STAPLES:
+        out.append(cobj(recipe, edid, list(inputs), item, bench_kw, makes=makes))
     return out
 
 

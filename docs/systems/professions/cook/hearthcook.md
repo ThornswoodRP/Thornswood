@@ -12,6 +12,22 @@ season, made from that season's two herbs (#3152, [Food](../../food.md),
 and the brews the cookpot. A festival dish is a feast and comes out
 burnt, plain or fine like any dish; a brew is an ale.
 
+## Cheese, bread, honey, ale and wine
+
+The staples the loot hands out and the fondue asks for are yours too
+(#4648), each Skyrim's own, so what you make is what a cellar or a body
+gives up:
+
+- At the cookpot, a goat or Eidar cheese wheel, whole or sliced, or a
+  Mammoth Cheese Bowl, from 2 jugs of milk and a salt pile.
+- At the cookpot, 4 wedges cut from a goat or an Eidar wheel.
+- At the oven, 2 plain bread from a sack of flour and a salt pile. The
+  loaf adds a jug of milk.
+- At the cookpot, honey from 2 honeycombs, ale from 2 wheat, and white
+  wine from 2 jazbay grapes.
+
+Each one's rank is on the [Hearthcook recipe list](../../lists/cook-hearthcook.md).
+
 ## Benches and the mill
 
 The oven wants Hearthcook or Confectioner from novice. The mill's one
