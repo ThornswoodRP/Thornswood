@@ -439,8 +439,6 @@ async function gallerySender(url, w, signIn) {
     'That Discord account is banned from Thornswood.' } };
   if (!st.inGuild) return { ok: false, code: 403, body: { ok: false, why: 'guild', error:
     'That Discord account is not in the Thornswood Discord.' } };
-  if (!st.play) return { ok: false, code: 403, body: { ok: false, why: 'role', error:
-    'That Discord account has no role that lets it in yet.' } };
   return { ok: true, from: 'launcher', discordId: String(t.d), dev: !!st.dev };
 }
 
