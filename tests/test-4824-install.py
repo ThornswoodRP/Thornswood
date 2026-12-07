@@ -37,7 +37,7 @@ What this holds:
         CODE.txt, the licence texts, and licences/ replaced whole (#421, #3099);
       * the checks at the end: the script extender and the address library
         are [next], a wrong build is [next] for the Downgrade button, a
-        missing multiplayer client is a [MISS] that fails the install;
+        missing multiplayer client is a [MISS] that stops the install on a STOP line naming it (#5274);
       * the bar ends full;
   - the agreements: Install is on for exactly one of the sixteen ways the
     four boxes can be ticked; Profile/accepted.json has the time, each page's
@@ -619,7 +619,7 @@ else:
         r = run('install', root, pkg, steam, game, '0', '')
         check('a missing multiplayer client is a [MISS] that fails it',
               r['bad'] == 1 and '  [MISS] Multiplayer' in r['lines']
-              and '1 check failed. Send staff a screenshot of this window in the Discord.' in r['lines'])
+              and 'STOP. 1 check failed: Multiplayer. Send staff a screenshot of this window in the Discord.' in r['lines'])
 
         # -- the agreements
         a = run('agree')
