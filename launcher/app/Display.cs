@@ -56,11 +56,19 @@ namespace Thornswood
             return fallback;
         }
 
-        public static bool Set(string key, string value)
+        /// <summary>
+        /// Writes key=value into Display Tweaks' ini. Null when the line is
+        /// written; otherwise why it was not, as a person reads it, for the
+        /// caller to show (#8268). A bool here read the same for "written"
+        /// and "the file was locked", and every caller but one dropped it,
+        /// so a setting that never reached the file looked saved. What threw
+        /// goes to launcher.log whole, with the file, through Failure.Say.
+        /// </summary>
+        public static string Set(string key, string value)
         {
+            if (!Available) return NotThere(IniPath);
             try
             {
-                if (!Available) return false;
                 IniFile file = IniFile.Read(IniPath);
                 List<IniLine> lines = file.Lines;
                 var live = new Regex("^(\\s*)" + Regex.Escape(key) + "\\s*=", RegexOptions.IgnoreCase);
@@ -68,26 +76,31 @@ namespace Thornswood
 
                 for (int i = 0; i < lines.Count; i++)
                 {
-                    if (live.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return true; }
+                    if (live.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return null; }
                 }
                 for (int i = 0; i < lines.Count; i++)
                 {
-                    if (dead.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return true; }
+                    if (dead.IsMatch(lines[i].Text)) { lines[i].Text = key + "=" + value; file.Write(IniPath); return null; }
                 }
 
                 // Not mentioned at all, so add it under [Render].
                 int render = lines.FindIndex(l => l.Text.Trim().Equals("[Render]", StringComparison.OrdinalIgnoreCase));
                 file.Insert(render >= 0 ? render + 1 : lines.Count, key + "=" + value);
                 file.Write(IniPath);
-                return true;
+                return null;
             }
             catch (Exception ex)
             {
-                // Locked, read-only, gone: the line is not written, and why
-                // goes in launcher.log rather than reading as "not set".
-                Swallow.Note("Display.Set " + key + ", writing " + IniPath, ex);
-                return false;
+                // Locked, read-only, gone: the line is not written. The
+                // exception goes in launcher.log with the file, and the
+                // caller shows the person why.
+                return Failure.Say("Display.Set " + key + ", writing " + IniPath, ex, IniPath);
             }
+        }
+
+        static string NotThere(string file)
+        {
+            return file + " is not there. Press Fix on Diagnostics to put back what the launcher needs, then try again.";
         }
 
         // ---- the three display modes, expressed as the two flags the mod uses
@@ -101,11 +114,11 @@ namespace Thornswood
             }
         }
 
-        public static bool SetMode(string mode)
+        /// <summary>Null when both lines are written; otherwise why not, as Set says it.</summary>
+        public static string SetMode(string mode)
         {
-            if (mode == "Fullscreen") return Set("Fullscreen", "true") & Set("Borderless", "false");
-            if (mode == "Windowed") return Set("Fullscreen", "false") & Set("Borderless", "false");
-            return Set("Fullscreen", "false") & Set("Borderless", "true");
+            bool full = mode == "Fullscreen", borderless = !full && mode != "Windowed";
+            return Set("Fullscreen", full ? "true" : "false") ?? Set("Borderless", borderless ? "true" : "false");
         }
 
         /// <summary>
@@ -135,9 +148,9 @@ namespace Thornswood
                 && Get("Borderless") != null && GetBool("Borderless", true) == borderless)
                 return null;
             string name = mode == "Fullscreen" ? "exclusive full screen" : mode.ToLowerInvariant();
-            if (!SetMode(mode))
-                return "Could not write the display mode (" + name + ") into " + IniPath
-                     + ", so the game takes it from SkyrimPrefs.ini, which may be exclusive full screen.";
+            string why = SetMode(mode);
+            if (why != null)
+                return "Could not write the display mode (" + name + "), so the game takes it from SkyrimPrefs.ini, which may be exclusive full screen: " + why;
             return "Wrote the display mode, " + name + ", into SSE Display Tweaks' settings, so the game runs in the mode the launcher shows and not whatever SkyrimPrefs.ini says.";
         }
 
@@ -149,19 +162,31 @@ namespace Thornswood
         /// showing underneath.
         ///
         /// Returns what it changed it to, or null when it was already right or
-        /// could not be read.
+        /// the screen could not be read. <paramref name="failed"/> is the line
+        /// for the person when a file could not be written, else null: a
+        /// write that failed is not "already right" (#8268).
         /// </summary>
-        public static string MatchScreen()
+        public static string MatchScreen(out string failed)
         {
+            failed = null;
             ScreenMode m = Detect();
             if (m == null) return null;
             string want = m.ToString();
 
             bool moved = false;
+            string why = null;
             if (Available && !string.Equals(Get("Resolution"), want, StringComparison.OrdinalIgnoreCase))
-                moved = Set("Resolution", want) || moved;
+            {
+                why = Set("Resolution", want);
+                if (why == null) moved = true;
+            }
 
-            if (SetPrefsSize(m.Width, m.Height)) moved = true;
+            bool sized;
+            string prefs = SetPrefsSize(m.Width, m.Height, out sized);
+            if (sized) moved = true;
+            if (prefs != null) why = why == null ? prefs : why + " " + prefs;
+
+            if (why != null) failed = "Could not set the game to " + want + " to match your screen: " + why;
             return moved ? want : null;
         }
 
@@ -170,16 +195,22 @@ namespace Thornswood
         /// <summary>
         /// iSize W and iSize H, written in place. The space in "iSize W" is
         /// Bethesda's, not a typo, and a key written without it is ignored.
+        ///
+        /// Null when the size is in the file; otherwise why it is not, as Set
+        /// says it. <paramref name="changed"/> is true when it was written.
+        /// No SkyrimPrefs.ini is not a failure: the game makes it on its first
+        /// start, at the size Display Tweaks gives it.
         /// </summary>
-        static bool SetPrefsSize(int w, int h)
+        static string SetPrefsSize(int w, int h, out bool changed)
         {
+            changed = false;
+            string file = PrefsPath;
             try
             {
-                string file = PrefsPath;
-                if (!File.Exists(file)) return false;
+                if (!File.Exists(file)) return null;
                 IniFile ini = IniFile.Read(file);
                 List<IniLine> lines = ini.Lines;
-                bool changed = false;
+                bool edited = false;
                 var want = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
                 want["iSize W"] = w.ToString();
                 want["iSize H"] = h.ToString();
@@ -196,15 +227,15 @@ namespace Thornswood
                     if (!want.TryGetValue(key, out val)) continue;
                     if (line.Substring(eq + 1).Trim() == val) continue;
                     lines[i].Text = key + "=" + val;
-                    changed = true;
+                    edited = true;
                 }
-                if (changed) ini.Write(file);
-                return changed;
+                if (edited) ini.Write(file);
+                changed = edited;
+                return null;
             }
             catch (Exception ex)
             {
-                Swallow.Note("Display.SetPrefsSize, writing " + PrefsPath, ex);
-                return false;
+                return Failure.Say("Display.SetPrefsSize, writing " + file, ex, file);
             }
         }
 
