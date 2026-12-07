@@ -94,7 +94,12 @@ The short form of the rules. The same decisions, with the dates they were made, 
   timed out; let go for a failed check or a conflict, it is its owner's, and
   the owner's push with the fix puts it back on. The
   queue (#5296, the redesign's part 5) checks it once more on the newest
-  main, with the whole gate, and squash-merges it. Opening it ready
+  main, with the whole gate, and squash-merges it. The Desk may cancel
+  queued pull request builds so a priority build gets the runners first
+  (Patrick, 27 Oct, kept on 7 Dec 2026), and the same workflow's parked job
+  (`scripts/ops/Rerun-Parked.js`, #7242) runs each of them again once the
+  builds it let go first have finished, so a cancelled build never strands a
+  pull request at an unchanged head. Opening it ready
   for review is the moment you say you are confident in the change. The last classic
   setting, "require branches to be up to date" with no check listed, was
   removed on 27 Sep at Patrick's word ("we use the VPS's build checker").
