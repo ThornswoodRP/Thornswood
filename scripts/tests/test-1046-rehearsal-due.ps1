@@ -16,7 +16,13 @@
        -Days moves that line; no line, two lines, a date that does not read,
        a date after today, a missing page and a bad -Today are each unread
        (exit 3), never ok.
-    2. scripts\README.md lists it.
+    2. With -Runs (#5953), on made-up answers of GitHub's runs list for the
+       ops repo's rehearsal.yml: the newest finished run that succeeded is
+       the last rehearsal, counted the same way; a newest finished run that
+       failed or was cancelled is exit 1 naming it, even with an older pass;
+       runs still going are not read; no finished run, a file that is not
+       the list and a missing file are unread (exit 3).
+    3. scripts\README.md lists it.
   The real page's checks are the ops repo's tests\test-ops-runbooks.ps1.
 
   Writes nothing but a scratch folder under the temp folder.
@@ -102,6 +108,39 @@ try {
 
     $r = Run @('-Doc', $one, '-Today', '2026-10-18', '-Days', '0')
     Yes ('-Days 0: unread (exit {0})' -f $r.Code) ($r.Code -eq 3)
+
+    # -Runs (#5953): GitHub's answer for rehearsal.yml's runs.
+    function RunsFile([string]$name, [object[]]$runs) {
+        return Page $name ((@{ total_count = $runs.Count; workflow_runs = $runs } | ConvertTo-Json -Depth 5))
+    }
+    function RunAt([string]$at, [string]$status, [string]$conclusion, [int]$id) {
+        return [ordered]@{ id = $id; status = $status; conclusion = $conclusion; run_started_at = $at; html_url = "https://github.com/x/y/actions/runs/$id" }
+    }
+    $passed = RunsFile 'passed.json' @((RunAt '2026-12-01T09:46:02Z' 'completed' 'success' 11), (RunAt '2026-11-01T09:46:00Z' 'completed' 'failure' 10))
+    $r = Run @('-Runs', $passed, '-Today', '2026-12-20')
+    Yes ('-Runs: the newest finished run passed 19 days ago: ok (exit {0})' -f $r.Code) ($r.Code -eq 0)
+    Yes '  dated by that run''s start, the next due 35 days on' ($r.Out -match 'last rehearsed 1 December 2026, 19 day\(s\) ago' -and $r.Out -match 'due by 5 January 2027')
+    $r = Run @('-Runs', $passed, '-Today', '2027-01-06')
+    Yes ('  36 days after it: overdue (exit {0}), saying to find why the schedule did not run it' -f $r.Code) ($r.Code -eq 1 -and $r.Out -match 'OVERDUE' -and $r.Out -match 'schedule did not run it')
+    $r = Run @('-Runs', $passed, '-Doc', (Join-Path $work 'gone.md'), '-Today', '2026-12-20')
+    Yes ('  and -Doc is not read beside it (exit {0})' -f $r.Code) ($r.Code -eq 0)
+
+    $failed = RunsFile 'failed.json' @((RunAt '2026-12-01T09:46:02Z' 'completed' 'failure' 21), (RunAt '2026-11-01T09:46:00Z' 'completed' 'success' 20))
+    $r = Run @('-Runs', $failed, '-Today', '2026-12-02')
+    Yes ('-Runs: the newest finished run failed, an older one passed: FAILED (exit {0}), naming the run' -f $r.Code) ($r.Code -eq 1 -and $r.Out -match 'FAILED' -and $r.Out -match 'ended failure' -and $r.Out -match 'runs/21')
+    $r = Run @('-Runs', (RunsFile 'cancelled.json' @((RunAt '2026-12-01T09:46:02Z' 'completed' 'cancelled' 31))), '-Today', '2026-12-02')
+    Yes ('  a cancelled one too (exit {0})' -f $r.Code) ($r.Code -eq 1 -and $r.Out -match 'ended cancelled')
+
+    $going = RunsFile 'going.json' @((RunAt '2026-12-01T09:46:02Z' 'in_progress' '' 41), (RunAt '2026-11-01T09:46:00Z' 'completed' 'success' 40))
+    $r = Run @('-Runs', $going, '-Today', '2026-12-01')
+    Yes ('-Runs: a run still going is not read; the finished one before it is (exit {0})' -f $r.Code) ($r.Code -eq 0 -and $r.Out -match 'last rehearsed 1 November 2026')
+
+    $r = Run @('-Runs', (RunsFile 'none.json' @()), '-Today', '2026-12-01')
+    Yes ('-Runs: no finished run: unread (exit {0})' -f $r.Code) ($r.Code -eq 3 -and $r.Out -match 'no finished run')
+    $r = Run @('-Runs', (Page 'notlist.json' '{"message":"Not Found"}'), '-Today', '2026-12-01')
+    Yes ('-Runs: an answer that is not the runs list: unread (exit {0})' -f $r.Code) ($r.Code -eq 3)
+    $r = Run @('-Runs', (Join-Path $work 'gone.json'), '-Today', '2026-12-01')
+    Yes ('-Runs: a file that is not there: unread (exit {0})' -f $r.Code) ($r.Code -eq 3)
 }
 finally {
     Remove-Item -LiteralPath $work -Recurse -Force -EA SilentlyContinue
