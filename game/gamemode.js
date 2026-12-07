@@ -19668,36 +19668,88 @@ log('gamemode loaded:',
     });
   } catch (e) { }
 
-  /* The sky by its desc, which the owner's script finds in its own load order (#6245). */
-  function pushSky(actorId, desc) {
+  /*
+    THE SKY STAYS FORCED THROUGH A DOOR (#6487).
+
+    The property carries the climate whose roll it is, as well as the sky.
+    Until #6487 a report from indoors wrote an empty sky, and the owner's
+    script let go of the forced weather (Weather.releaseOverride), so the
+    game went back to picking its own weather while somebody was inside, and
+    at a login the character came in under whatever sky was stored when they
+    left. Coming back out, or into the world, the shared sky was forced again
+    only once the next /place line reached the server, so the sky, and the
+    light it gives, jumped a moment after every door and every login.
+
+    Now indoors keeps the roll of the climate somebody walked in from, the
+    climate written beside the last sky they had outdoors, and follows that
+    climate's new rolls while they are inside. The door out is then the same
+    sky as the room was. A worldspace with a sky of its own (#4319) is the
+    one place the forced weather is let go, and the next place it is forced
+    again is a different climate, which is meant to look different.
+  */
+  function pushSky(actorId, desc, climate) {
     desc = String(desc || '');
-    if (pushed[actorId] === desc) { return; }
+    climate = String(climate || '');
+    var key = climate + '|' + desc;
+    if (pushed[actorId] === key) { return; }
     // Remember only a value the server accepted, so the next sky update can
     // publish the same roll or release if this write was refused.
-    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, at: Date.now() }); }
+    try { mp.set(actorId, SKY_PROPERTY, { desc: desc, climate: climate, at: Date.now() }); }
     catch (e) {
       slog('could not publish shared sky to actor 0x' + Number(actorId).toString(16) +
            ' for sky ' + (desc || 'none') + ':', (e && e.message) || e);
       return;
     }
-    pushed[actorId] = desc;
+    pushed[actorId] = key;
+  }
+
+  /*
+    The climate an indoor sky follows: the one written with the last sky
+    somebody had outdoors, or, for somebody who has not been outdoors on this
+    server, the hold the room is in. A room no hold claims, with no climate
+    before it, changes nothing: its coordinates are the room's own, not a
+    place on the map, so they name no climate.
+  */
+  function indoorClimate(actorId) {
+    var was = null;
+    try { was = mp.get(actorId, SKY_PROPERTY); } catch (e) { was = null; }
+    if (was && typeof was === 'object' && was.climate) { return String(was.climate); }
+    var cell = '';
+    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e2) { cell = ''; }
+    if (ownSky(cell)) { return OWN_SKY; }
+    var hold = null;
+    try { if (typeof holdOfCell === 'function') { hold = holdOfCell(cell); } } catch (e3) { hold = null; }
+    return hold || '';
+  }
+
+  function pushClimate(actorId, climate) {
+    if (climate === OWN_SKY) {
+      // No forced sky: the game's own weather for that worldspace, which
+      // the client reports and the meter reads like any other (#4319).
+      pushSky(actorId, '', climate);
+      return null;
+    }
+    var roll = ensureRoll(climate, Date.now());
+    pushSky(actorId, roll && roll.id ? roll.desc : '', climate);
+    return roll;
   }
 
   function skyAdjust(actorId, n) {
     n = n || {};
     var indoors = n.place === 'indoors' || !!n.roof;
     if (indoors) {
-      pushSky(actorId, 0);
+      // The meter reads no sky under a roof. The owner's game keeps the
+      // forced one, so the door out is the sky the room was (#6487).
+      var inside = indoorClimate(actorId);
+      if (inside) { pushClimate(actorId, inside); }
       return { sky: n.sky || '', place: n.place || '', id: 0, indoors: true };
     }
     var climate = climateOf(actorId, n);
     if (climate === OWN_SKY) {
-      // No forced sky: the game's own weather for that worldspace, which
-      // the client reports and the meter reads like any other (#4319).
-      pushSky(actorId, '');
+      pushClimate(actorId, climate);
       return { sky: n.sky || '', place: n.place || '', id: 0, kind: '', climate: climate, until: 0 };
     }
-    var roll = ensureRoll(climate, Date.now());
+    var roll = pushClimate(actorId, climate);
     var place = n.place || '';
     var sky = n.sky || '';
     if (roll && roll.hex) {
@@ -19714,12 +19766,28 @@ log('gamemode loaded:',
         }
       }
     }
-    pushSky(actorId, roll && roll.id ? roll.desc : '');
     return {
       sky: sky, place: place, id: roll ? roll.id : 0,
       kind: roll ? roll.kind : '', climate: climate,
       until: roll ? roll.until : 0
     };
+  }
+
+  /*
+    THE SKY A CHARACTER LOGS IN UNDER (#6487). The engine's last word before
+    it hands a character to its owner's game (spawn.ts in the fork, #1651)
+    asks this, through the durability block's hook, so the sky the owner's
+    game loads with is today's roll for where the character stands, not the
+    one stored when they logged out. Where they stand is the place their
+    meters last settled at.
+  */
+  function loading(actorId) {
+    var n = null;
+    try {
+      var needs = g.__thornswoodNeeds;
+      if (needs && typeof needs.read === 'function') { n = needs.read(actorId); }
+    } catch (e) { n = null; }
+    skyAdjust(actorId, n || {});
   }
 
   g.__thornswoodSeason = {
@@ -19745,6 +19813,7 @@ log('gamemode loaded:',
     snowy: function (climate) { return Object.prototype.hasOwnProperty.call(SNOWY, String(climate || '')); },
     high: HIGH,
     skyAdjust: skyAdjust,
+    loading: loading,
     setEpoch: function (ms) { state.epoch = Number(ms) || Date.now(); saveState(); },
     epoch: function () { return state.epoch; },
     resetRolls: function () { state.rolls = {}; saveState(); },
@@ -55378,6 +55447,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   g.__thornswoodSpawn.loading = function (actorId) {
     try { g.__thornswoodDurability.loading(actorId); } catch (e) {
       log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
+    }
+    // And the sky the owner's game loads with: today's roll for where the
+    // character stands, not the one stored when they logged out (#6487).
+    try {
+      var season = g.__thornswoodSeason;
+      if (season && typeof season.loading === 'function') { season.loading(actorId); }
+    } catch (e2) {
+      log('season: could not write the sky of', Number(actorId).toString(16), 'at login:', e2);
     }
   };
 })();

@@ -222,7 +222,7 @@ if (S) {
   global.__thornswoodSeasonUnit = function () { return 0.60; };
 }
 const rainOverBare = S && S.skyAdjust(4, { place: 'outdoors', high: 0 });
-yes('rain may mark bare ground, and indoors drops the forced sky',
+yes('rain may mark bare ground, and indoors the meter reads no forced sky',
   !!rainOverBare && rainOverBare.kind === 'rain' && rainOverBare.place === 'rain' &&
   S.skyAdjust(5, { place: 'indoors', high: 9000 }).place === 'indoors' &&
   S.skyAdjust(5, { place: 'indoors', high: 9000 }).id === 0);
