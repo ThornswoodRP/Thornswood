@@ -640,4 +640,4 @@ test('W2 E reaches the pets first, the panel is a button page with no typed line
 });
 
 console.log(passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+process.exitCode = failed ? 1 : 0;
