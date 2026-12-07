@@ -17,7 +17,9 @@
       join it into the script they run on the box. SiteRestart.ps1 reads it
       and sends the part that stops a process and waits for it to exit, in
       front of the site restart Set-Turnstile.ps1, Rotate-ServerPassword.ps1
-      and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart;
+      and Setup-Domain.ps1 send, and of Setup-Domain.ps1's Caddy restart.
+      Wipe-Saves.ps1 reads it and sends its Test-ThornswoodChild in front of
+      the stop it runs on the box (#8384);
     - dot-sourced by Reset-Character.ps1, on this machine with -UseLocal, and
       by Read-ServerHolders.ps1 and Reset-ClaimRegisters.ps1 on the box;
     - a copy: Install-ThornswoodServer.ps1 carries a copy of what is below
