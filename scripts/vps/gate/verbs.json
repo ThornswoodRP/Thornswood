@@ -1695,6 +1695,34 @@
         "Status": "switch",
         "Wait": "^[0-9]{1,3}$"
       }
+    },
+    "Set-Turnstile": {
+      "script": "scripts/deploy/Set-Turnstile.ps1",
+      "reads": [
+        "scripts/deploy/SiteConfigSet.ps1",
+        "scripts/deploy/SiteRestart.ps1",
+        "scripts/deploy/StopAndMove.ps1",
+        "scripts/ops/Sealed.ps1",
+        "scripts/ops/WorkflowRun.ps1",
+        "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/LogHandBack.ps1",
+        "scripts/vps/Box-Run.ps1",
+        "scripts/vps/Seal.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Send-Secret.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/gate/Gate.ps1",
+        "scripts/vps/gate/GateBroker.ps1",
+        "scripts/vps/gate/GateRules.ps1"
+      ],
+      "timeoutMinutes": 10,
+      "fixed": [],
+      "params": {
+        "SealKey": "switch",
+        "Sealed": "^[A-Za-z0-9+/]{400,560}={0,2}$",
+        "Off": "switch"
+      }
     }
   }
 }
