@@ -91,6 +91,9 @@ const WATERS = table('WATERS');
 // Where every lit fire of the load order stands, by the cell or worldspace
 // the server names (#4722, #4940); see the fire in the needs block.
 const FIRE_SPOTS = table('FIRE_SPOTS');
+// Where every tent of the load order stands, turned and scaled, with the box
+// its model fills (#6479); see tentHere in the needs block.
+const TENT_SPOTS = table('TENT_SPOTS');
 const WELLS = table('WELLS');
 const WEATHER = table('WEATHER');
 const WARMTH = table('WARMTH');
@@ -3745,7 +3748,7 @@ function mineOre(actorId, refrId, baseDesc) {
     // already says it in for the same fault.
     if (!addItem(actorId, seam.ore, yielded)) {
       const broken = 'The seam gives up ' + seam.name + ' and there is nothing in ' +
-                     'this load order to put in your hands. Say so in the dev channel.';
+                     'this load order to put in your hands. Tell staff with /helpme.';
       notify(actorId, broken);
       say(actorId, broken);
       return;
@@ -8062,7 +8065,7 @@ function collectFishTrap(actorId, refrId) {
     set.splice(i, 0, trap);
     try { mp.set(actorId, TRAP_PROPERTY, set); }
     catch (e4) { log('fish traps: a trap could not be put back for', actorId.toString(16) + ':', String(e4)); }
-    return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Say so in the dev channel.' };
+    return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Tell staff with /helpme.' };
   }
   if (got > 0) { economyGathered(actorId, caught.produce, got); }
   let raised = null;
@@ -8236,7 +8239,7 @@ function fish(actorId, refrId, baseDesc) {
   }
   if (!result.ok) {
     return 'There is ' + caught.name + ' here and nothing in this load order to ' +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   // A pearl bed's or a longfin water's catch is quest work, the quest's count.
   if (!selected) { economyGathered(actorId, caught.produce, got); }
@@ -8355,7 +8358,7 @@ function game(actorId, refrId, baseDesc) {
   const taken=stock.take(refrId,span,()=>!!produce && addItemsAtomic(actorId,[{item:produce,count:got}]));
   if (!taken.ok) {
     return 'There is ' + (hung.name || 'something') + ' here and nothing in this load order to ' +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   economyGathered(actorId, produce, got);
   const rank = creditWork(actorId, who.verb);
@@ -8457,7 +8460,7 @@ function churn(actorId, refrId, baseDesc) {
   // being in the load order, and it says so the way the seams and racks do.
   if (!addItem(actorId, ITEMS.butter, 1)) {
     return 'There is Butter here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.butter, 1);
@@ -8515,7 +8518,7 @@ function collectEgg(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.chickenEgg, 1)) {
     return "There is a Chicken's Egg here and nothing in this load order to " +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.chickenEgg, 1);
@@ -8554,7 +8557,7 @@ function hive(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.honeycomb, 1)) {
     return 'There is Honeycomb here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.honeycomb, 1);
@@ -8631,7 +8634,7 @@ function milk(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.milk, 1)) {
     return 'There is Milk here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.milk, 1);
@@ -8913,7 +8916,7 @@ function loot(actorId, refrId, baseDesc) {
   if (took.length === 0) {
     if (unloadable) {
       return 'This ' + body.name + ' should give something and there is nothing in ' +
-             'this load order to put in your hands. Say so in the dev channel.';
+             'this load order to put in your hands. Tell staff with /helpme.';
     }
     // A row whose gives list is empty. The pass leaves a body out of the table
     // altogether when its death item holds nothing certain, so this is a row
@@ -8922,13 +8925,13 @@ function loot(actorId, refrId, baseDesc) {
     return 'There is nothing on this ' + body.name + ' you know how to take yet.';
   }
 
-  if(unloadable) return 'This carcass has supplies missing from the load order. Say so in the dev channel.';
+  if(unloadable) return 'This carcass has supplies missing from the load order. Tell staff with /helpme.';
   const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
   if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
   for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
   const rank = creditWork(actorId, 'loot');
   const short = unloadable
-    ? ' The rest of it is not in this load order. Say so in the dev channel.' : '';
+    ? ' The rest of it is not in this load order. Tell staff with /helpme.' : '';
   return 'You take ' + saidInOrder(took) + ' off the ' + body.name + '.' + short +
          (rank ? ' ' + rank : '');
 }
@@ -9271,7 +9274,7 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
       storageNo = prop.storageOpened(casterRefrId, refrId);
     } catch (e) {
       log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
-      storageNo = 'The server could not tell whose this is, so it stays shut. Say so in the dev channel.';
+      storageNo = 'The server could not tell whose this is, so it stays shut. Tell staff with /helpme.';
     }
     if (storageNo) {
       notify(casterRefrId, storageNo);
@@ -21863,7 +21866,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     if (grant ? !awardQuestCrop(actorId,refrId,baseDesc,crop,1,original,null,grant) : !clearPlot(refrId,original)) {
       return 'The ' + crop.name + ' will not come out of the ground. Try it again in a moment.';
@@ -22092,7 +22095,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
     */
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     /*
       The sower's yield, then the season's share of it (#3144): a quarter more
@@ -25174,7 +25177,7 @@ module.exports = {
     toProfile(profileId, 'You claim ' + nameOf(building) + '. ' +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
-                      : 'The deed could not be handed over, so say so in the dev channel. ') +
+                      : 'The deed could not be handed over, so tell staff with /helpme. ') +
               (master ? masterHandedLine(building) + ' ' : '') +
               'Go in at least once every ' + lapseDays() + ' days or it goes back.');
     return true;
@@ -25270,12 +25273,12 @@ module.exports = {
          '(profile ' + pid + ')', handed ? 'with the deed' : 'and no deed could be handed over',
          master ? 'and master key no. ' + master : '');
     toProfile(profileId, 'You grant ' + nameOf(building) + ' to ' + whoName + '.' +
-              (handed ? ' The deed is in their pack.' : ' The deed could not be handed over, so say so in the dev channel.') +
+              (handed ? ' The deed is in their pack.' : ' The deed could not be handed over, so tell staff with /helpme.') +
               (how.as === 'staff' ? ' It is in the staff log.' : ''));
     toProfile(pid, by + ' grants you ' + nameOf(building) + '. ' +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
-                      : 'The deed could not be handed over, so say so in the dev channel. ') +
+                      : 'The deed could not be handed over, so tell staff with /helpme. ') +
               (master ? masterHandedLine(building) + ' ' : '') +
               'Go in at least once every ' + lapseDays() + ' days or it goes back.');
     redrawPanel(actorId);
@@ -26191,7 +26194,7 @@ module.exports = {
     } else if (giveNamed(owner.actorId, MOLD, moldLabel(building, moldCut + 1))) {
       pressedMold(building, moldCut + 1);
     } else {
-      toProfile(profileId, 'The mold could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The mold could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('a mold for', nameOf(building), 'was cut for', held.name);
@@ -26455,7 +26458,7 @@ module.exports = {
     }
     if (!giveNamed(actorId, KEY, keyLabel(building))) {
       addItem(actorId, KEY_INGOT, 1);
-      toProfile(profileId, 'The key could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The key could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('a key to', nameOf(building), 'was cut');
@@ -26661,7 +26664,7 @@ module.exports = {
     var no = issueMaster(owner.actorId, building, held);
     if (!no) {
       addItem(actorId, KEY_INGOT, MASTER_INGOTS);
-      toProfile(profileId, 'The master key could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The master key could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('master key no.', no, 'to', nameOf(building), 'was cut at a forge for', held.name);
@@ -31634,7 +31637,7 @@ module.exports = {
     var p = c.n.parcel;
     if (!p || typeof p !== 'object' || !p.entry || !(Number(p.count) > 0)) {
       plog('a parcel in', c.hold, (c.at + 1), 'holds nothing to hand over');
-      return 'That parcel holds nothing the server can hand over. Say so in the dev channel.';
+      return 'That parcel holds nothing the server can hand over. Tell staff with /helpme.';
     }
     var give = recoverPropertyItem(Object.assign({}, p.entry, { count: Number(p.count) }));
     if (!give) { return 'The parcel holds something unavailable. You still have it.'; }
@@ -31970,7 +31973,7 @@ module.exports = {
     // The haul fee and the cut are the company's terms (#512, #2695), apart from the board's job fee.
     var co = g.__thornswoodCompany;
     if (!co || typeof co.haulFee !== 'function' || typeof co.stampHaul !== 'function') {
-      toProfile(profileId, 'The company\'s terms are not loaded on this server, so no haul is posted. Say so in the dev channel.');
+      toProfile(profileId, 'The company\'s terms are not loaded on this server, so no haul is posted. Tell staff with /helpme.');
       return true;
     }
     var fee = co.haulFee();
@@ -32074,7 +32077,7 @@ module.exports = {
     var pay = Math.floor(Number(n.pay)) || 0;
     var tenth = haulTenth(pay, n);
     if (tenth === null) {
-      toProfile(profileId, 'The company\'s terms are not loaded on this server, so nothing was paid. Say so in the dev channel.');
+      toProfile(profileId, 'The company\'s terms are not loaded on this server, so nothing was paid. Tell staff with /helpme.');
       return true;
     }
     var got = pay - tenth;
@@ -33392,7 +33395,7 @@ module.exports = {
   function endFarm(profileId, byStaff) {
     var F = g.__thornswoodFarming;
     if (!F || typeof F.giveUp !== 'function') {
-      return { ended: false, line: 'Farming is not running on this server right now. Say so in the dev channel.' };
+      return { ended: false, line: 'Farming is not running on this server right now. Tell staff with /helpme.' };
     }
     var r = F.giveUp(profileId);
     if (!r.had) { return { ended: false, line: 'You hold no farm, so there is nothing to give up.' }; }
@@ -35020,7 +35023,7 @@ module.exports = {
     var prop = g.__thornswoodProperty;
     if (!prop || typeof prop.payFare !== 'function') {
       plog('a ride was asked for and the hold ledger is not loaded');
-      return answer('The hold\'s ledger is not running on this server, so nobody rides. Say so in the dev channel.', from);
+      return answer('The hold\'s ledger is not running on this server, so nobody rides. Tell staff with /helpme.', from);
     }
     var rider = riderCheck(actorId, profileId);
     if (rider.line) { return answer(rider.line, from); }
@@ -35044,7 +35047,7 @@ module.exports = {
       moveTo(actorId, to);
     } catch (e) {
       plog('profile', profileId, 'could not be moved from', from.key, 'to', to.key + ':', e);
-      return answer('The ride did not go, and nothing was taken. Say so in the dev channel.', from);
+      return answer('The ride did not go, and nothing was taken. Tell staff with /helpme.', from);
     }
     var what = RIDE_LINES[from.line].what;
     var paid = prop.payFare(actorId, from.hold, price, from.name + ' to ' + to.name + ' by ' + what +
@@ -36833,7 +36836,7 @@ module.exports = {
         { type: 'form', desc: ask.desc }, [{ type: 'form', desc: mp.getDescFromId(actorId) }, false]);
     } catch (e) {
       dlog('Enter at', ask.desc, 'for', Number(actorId).toString(16), 'did not go:', String(e));
-      return { line: 'The door did not open. Say so in the dev channel.', close: true };
+      return { line: 'The door did not open. Tell staff with /helpme.', close: true };
     } finally {
       entering = null;
     }
@@ -38802,7 +38805,7 @@ return module.exports;
         // the manifest. Said, with what staff need to settle it by hand.
         slog('handed', JSON.stringify(out.entry), 'from', w.hold, 'to', String(actorId.toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
-        throw new Error('It is in your pack, but the ship\'s book could not be written. Say so in the dev channel.');
+        throw new Error('It is in your pack, but the ship\'s book could not be written. Tell staff with /helpme.');
       }
       return how === 'delivered' ? 'Collected.' : (how === 'taken' ? 'Taken.' : 'Taken back.');
     }
@@ -40863,7 +40866,7 @@ return module.exports;
       try { act('finish')(cart, out.out, receipt('credit')); } catch (eFinish) {
         clog('handed', JSON.stringify(out.entry), 'from', cart, 'to', String((Number(actorId) >>> 0).toString(16)),
              'but could not mark it finished:', (eFinish && eFinish.message) || eFinish);
-        throw new Error('It is in your pack, but the carts\' book could not be written. Say so in the dev channel.');
+        throw new Error('It is in your pack, but the carts\' book could not be written. Tell staff with /helpme.');
       }
       return out.entry;
     }
@@ -42730,7 +42733,7 @@ return module.exports;
     }
     var soc = g.__thornswoodSocial;
     if (!soc || !soc.findPerson || !soc.offer) {
-      return 'Asking somebody is not running on this server right now. Say so in the dev channel.';
+      return 'Asking somebody is not running on this server right now. Tell staff with /helpme.';
     }
     var found = soc.findPerson(words.join(' '));
     if (!found.actorId) { return found.why; }
@@ -43051,19 +43054,19 @@ return module.exports;
           if (prop.command(word, parts, actorId, profileId, toProfile, cmd)) { return true; }
         } catch (eProp) {
           clog('the property word', word, 'threw:', eProp);
-          toProfile(profileId, 'That did not work. Say which door you were at in the dev channel.');
+          toProfile(profileId, 'That did not work. Tell staff with /helpme and say which door you were at.');
           return true;
         }
       }
       if (word !== '/plant' && word !== '/claim' && word !== '/plot') {
         // Every other word here is the property block's alone, so there is no
         // farming answer to fall through to.
-        toProfile(profileId, 'Property is not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Property is not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       var farm = g.__thornswoodFarming;
       if (!farm || !farm.command) {
-        toProfile(profileId, 'Farming is not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Farming is not running on this server right now. Tell staff with /helpme.');
         clog('a farming word arrived and the farming block is not loaded:', word);
         return true;
       }
@@ -43071,7 +43074,7 @@ return module.exports;
         farm.command(word, parts, actorId, profileId, toProfile);
       } catch (eFarm) {
         clog('the farming word', word, 'threw:', eFarm);
-        toProfile(profileId, 'That did not work. Say what you were standing next to in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme and say what you were standing next to.');
       }
       return true;
     }
@@ -45423,7 +45426,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
   function use(actorId, word) {
     var key = String(word || '').trim().toLowerCase();
     var ch = g.__thornswoodCharacter;
-    if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Say so in the dev channel.'; }
+    if (!ch || !ch.stateOf) { return 'Maneuvers are not running on this server right now. Tell staff with /helpme.'; }
     var s = ch.stateOf(actorId);
     var mine = held(s, takenOn(s, actorId));
     if (!key || key === 'list') { return listLine(actorId, mine); }
@@ -45446,7 +45449,7 @@ mp.onSpellCast = guard('onSpellCast', function (casterId, spell, asked) {
     }
     var paid = spend(actorId, m.stamina);
     if (paid === null) {
-      return 'Your stamina could not be read just now, so ' + m.name + ' did not start. Say so in the dev channel.';
+      return 'Your stamina could not be read just now, so ' + m.name + ' did not start. Tell staff with /helpme.';
     }
     if (!paid) {
       return m.name + ' takes ' + m.stamina + ' stamina, and you do not have it. Nothing happens.';
@@ -47004,6 +47007,10 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
   // without onEquipItemAttempt. See the cuffs block.
   var cuffsEq = globalThis.__thornswoodCuffs;
   if (cuffsEq && cuffsEq.equipped) { cuffsEq.equipped(actorId, equipment); }
+  // Clothes on or off move the warmth from now, the time before banked in
+  // what was worn then (#6479). See dressed() in the needs block.
+  var needsEq = globalThis.__thornswoodNeeds;
+  if (needsEq && needsEq.dressed) { needsEq.dressed(actorId); }
 });
 // ==== end thornswood college ====
 
@@ -50825,7 +50832,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -50840,7 +50847,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
         log('/dungeon threw:', eDungeon);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -50855,7 +50862,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       if (!accord) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { accord.command(word, parts, actorId, profileId, toProfile, cmd); } catch (eAccord) {
         log(word + ' threw:', eAccord);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -51332,7 +51339,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     if (word === '/maneuver') {
       var mvs = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodManeuvers;
       if (!mvs || !mvs.use) {
-        toProfile(profileId, 'Maneuvers are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Maneuvers are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       if (!needCharacter()) { return true; }
@@ -51374,7 +51381,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         it. See "beds" in the property block.
       */
       if (!beds || !beds.rest) {
-        toProfile(profileId, 'Beds are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Beds are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       var restSaid = beds.rest(actorId, Number(profileId) || 0);
@@ -51820,6 +51827,14 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       var rNear = [];
       try { rNear = mp.get(0, 'onlinePlayers') || []; } catch (e) { rNear = []; }
       var rHeard = 0;
+      /*
+        A TEXT MUTE HIDES THE ROLL TOO (#4239). Somebody who has turned the
+        roller's text off is not told the roll, as the voice service does not
+        show them the roller's /ooc. The social block keeps each listener's
+        mutes by the speaker's profile; read() is what is saved, and makes
+        nothing for a listener who has none.
+      */
+      var rSocial = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       for (var rj = 0; rj < rNear.length; rj++) {
         var rid = rNear[rj], rpid = 0;
         try { rpid = Number(mp.get(rid, 'profileId')) || 0; } catch (e) { continue; }
@@ -51833,6 +51848,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           if (rc !== rCell) { continue; }
           var rdx = rp[0] - rPos[0], rdy = rp[1] - rPos[1], rdz = rp[2] - rPos[2];
           if ((rdx * rdx + rdy * rdy + rdz * rdz) > (ROLL_RANGE * ROLL_RANGE)) { continue; }
+          var rSaved = rSocial && rSocial.read ? rSocial.read(rid) : null;
+          if (rSaved && rSaved.textOff && rSaved.textOff[profileId]) { continue; }
         }
         toProfile(rpid, rline);
         rHeard++;
@@ -57812,7 +57829,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       docs/systems/professions/woodworker.md, "the hottest the warmth rules
       allow: +48 at your feet, and still 0 at 300". See carverFire().
     */
-    fire: { at: 34, master: 48, reach: 300 },
+    /*
+      every and step: how often the server measures everybody's fire from
+      where it has them, and how far they move before that changes the
+      record (#6479, fireTick). 25 units is about 3 degrees of a fire.
+    */
+    fire: { at: 34, master: 48, reach: 300, every: 1000, step: 25 },
 
     /*
       AND IT SPREADS.
@@ -57875,10 +57897,35 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       on cloth, the middle, so an unclassified mod piece is neither a blessing
       nor a punishment.
 
+      EACH PIECE IS WORTH DEGREES (#6479). Patrick, 7 December: "Injdividual
+      clothes should affect it so like 2 clothes items should be warmer than
+      1" and "Different clothes/armor should be warmer or colder depending on
+      the armour/clothes". Until then clothes only pulled the target toward
+      comfortable by a share of how far the place was from 50, so on a mild
+      day nothing anybody wore moved the number. Now each part somebody has
+      covered is worth perPart x material x `degrees`, by the warmest piece
+      on that part, and the parts add up: a shirt and boots are worth 10, a
+      hood on top of them another 1 or 4, fur head to toe 33, a steel
+      cuirass and boots 17 with their weight (below). Everything together is never worth more than `most` x
+      `degrees`.
+
+      AND WEIGHT COUNTS WITH THE MATERIAL. Patrick, 7 December: "While steel
+      is technically cold we have to take in account the weight of the armor
+      and clothes as well since you would be warmer in heavier stuff right?"
+      Plate is worn over padding, and a heavy piece is a thick one. So each
+      piece is also worth up to `weight.adds` more by how heavy it is for
+      what it covers: its weight (the ARMO record's own, the table's w) over
+      the share of a person it covers (perPart added up), counted from
+      `weight.from`, where a shirt and shoes sit, and in full at
+      `weight.full`, where a steel cuirass and most plate sit. A shirt and
+      boots are no warmer for it, leather a little, steel near leather and
+      Daedric plate near fur, which stays the warmest thing in the game.
+
       AND IT CUTS BOTH WAYS, which is the part that makes it a choice rather
-      than a number to maximise. Warm clothes pull a cold place back toward
-      comfortable. In a HOT place they push it further the other way: full
-      plate at a forge is worse than a shirt, and `heat` is how much worse.
+      than a number to maximise. Less than everyday clothes is colder
+      anywhere. More than them counts in full up to comfortable and at
+      `heat` past it, so fur at a forge is hotter than a shirt, and fur in an
+      inn is warm rather than an oven.
     */
     wear: {
       perPart: { body: 0.26, pelvis: 0.09, legs: 0.04, head: 0.10, hair: 0.03,
@@ -57888,7 +57935,24 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       material: { fur: 1.0, leather: 0.75, light: 0.55, cloth: 0.5,
                   heavy: 0.45, none: 0 },
       most: 0.8,
-      heat: 0.5,
+      heat: 0.25,
+      degrees: 60,
+      weight: { from: 15, full: 150, adds: 0.45 },
+      /*
+        BARE SKIN IS COLDER, WHEREVER YOU ARE (#6479).
+
+        Patrick, 23 September: "no clothes should equal colder". Measured on
+        the box on 6 December: the server records the clothes going on and
+        off and the warmth table resolves every row, so the clothes were
+        counted, and counted as worth under a degree on a mild day.
+
+        So the place targets are for somebody in everyday clothes, cloth on
+        the body and on the feet, which are worth 10 (everyday()). Whatever
+        somebody has on is measured against that: bare skin is 10 colder
+        anywhere, a roof and a fire included, boots alone 8, and anything
+        warmer than a shirt and boots adds (see `degrees` above).
+      */
+      everyday: ['body', 'feet'],
       /*
         A Master Weaver's garment (#1398): "ignores 4 degrees of exposure on
         top of the table", docs/systems/temperature.md. mark is what the craft
@@ -57915,6 +57979,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     */
     weather: {
       wind: 14,        // the full gale, scaled down by how hard it is blowing
+      townWind: 0.5,   // the share of it that gets past a town's walls and houses (#6479)
       snow: 6,         // snow falling on you, on top of the place
       rain: 4,
       cloud: 1,
@@ -58319,6 +58384,52 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     wetMinutes: 3,
     wetPlaces: { rain: true, water: true, shallow: true },
     /*
+      WET CLOTHES KEEP LESS HEAT, AND A FIRE DRIES THEM (#6479). Patrick,
+      7 December, yes to "wet clothes keep less heat after rain or
+      swimming, and they dry out by a fire". While you are wet, in the rain
+      or the water and through the 3 minutes after, what you wear is worth
+      `clothes` less, in step with how wet you still are (wetness). The 3
+      minutes run `fireDries` times as fast at a fire's feet, falling to
+      once at its reach, so standing at a hearth dries you in under one.
+    */
+    wetWear: { clothes: 0.5, fireDries: 4 },
+    /*
+      A TENT IS SHELTER (#6479). Patrick, 7 December, yes to "wind makes it
+      colder, and a wall or a tent gives shelter from it". Standing inside a
+      placed tent (TENT_SPOTS, out of Build-TentTable.js) stops the wind and
+      what falls: no wind, no rain, snow or cloud on you, and rain is the
+      open air instead, so you dry off. Night, height and the season still
+      reach you, because a tent is not a fire or a house. `feet` is how far
+      below the floor of the tent's box someone's feet may stand and still
+      be in it, for ground that slopes under the canvas.
+    */
+    tent: { feet: 64 },
+    /*
+      MOVING WARMS YOU, STANDING STILL OUT OF DOORS COOLS YOU (#6479).
+      Patrick, 7 December, yes to "running or working warms you a little,
+      and standing still cools". The server reads it off what it already
+      holds, every second (fireTick): how far somebody went since the last
+      second, and when they last worked (worked(), NEEDS.workFor).
+
+        run        degrees added while moving at runSpeed units a second or
+                   faster (a walk is about 100, a run about 350)
+        work       degrees added while a swing, a craft or a gather is still
+                   counting (workFor)
+        still      degrees taken after stillAfter of moving under stillMove
+                   units, under the sky only: nobody gets cold sitting by an
+                   inn's hearth
+    */
+    activity: { run: 3, work: 3, still: -2, runSpeed: 250, stillMove: 30, stillAfter: 60000 },
+    /*
+      A HOT DRINK WARMS YOU, ALE AND MEAD ONLY FOR A WHILE (#6479). Patrick,
+      7 December, yes to "hot food and drinks warm you, and mead warms you
+      only for a short while". A hot meal already warms 4 for 20 minutes
+      (mealHelp). A tea is `tea` warmer for teaMinutes from the cup. An ale
+      or a mead is `ale` warmer the moment it goes down, falling to nothing
+      over aleMinutes, read off the ale clock the drink already keeps.
+    */
+    drinkWarm: { tea: 3, teaMinutes: 10, ale: 4, aleMinutes: 3 },
+    /*
       ALE, AND IT GETS WORSE WITH EVERY ONE.
 
       Patrick, 23 September: "alcohol should make you more hungry and give a
@@ -58492,7 +58603,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   function fresh() {
     return { food: 100, drink: 100, rest: 100, temp: NEEDS.comfort,
              at: Date.now(), resting: '', worked: 0, place: '',
-             sky: '', night: false, roof: false, high: 0 };
+             sky: '', night: false, roof: false, tent: false, high: 0 };
   }
 
   function read(actorId) {
@@ -58543,6 +58654,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       sky: String(v.sky || ''),
       night: !!v.night,
       roof: !!v.roof,
+      // Inside a placed tent, as tentHere last measured it (#6479).
+      tent: !!v.tent,
       high: Number(v.high) || 0,
       fire: (typeof v.fire === 'number') ? v.fire : -1,
       // The ales lately and when the last went down (#1677). consumed() reads
@@ -58582,8 +58695,81 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   function write(actorId, n) {
     if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
+    heading(actorId, n);
     try { mp.set(actorId, NEEDS_PROPERTY, n); return true; }
     catch (e) { return false; }
+  }
+
+  /*
+    WHERE THE READING IS HEADING, ON EVERY RECORD WRITTEN (#6479).
+
+    Patrick, 7 December: "the indicator is either completly wrong so fucking
+    behind and I keep saying make it all live". The HUD drew the reading the
+    server last wrote, and the server writes it when something changes or at
+    the 20 second tick. Between writes the meter was moving and the screen
+    was not: at a fire the number jumped every 20 seconds, and in between a
+    change the server had already taken (a step out of the rain, a coat put
+    on) showed nothing at all.
+
+    So every record carries the target the reading is moving toward from
+    this moment and the two half lives, warming and cooling, and the HUD
+    runs the same curve itself, frame by frame, from when the record
+    reached it (hudScript). Each write starts it again from the server's
+    own reading, so the screen never drifts from the server by more than
+    the time since the last one. Somebody whose meter does not move (in
+    creation, god mode) heads nowhere. read() drops these fields: they are
+    worked out afresh here.
+
+    AND THE FIRE IS MEASURED ON SCREEN, EVERY FRAME. Patrick, 7 December:
+    "Are we able to make it fully live instead of every second". The server
+    measures the fire every second (fireTick), and a second is a step you
+    can see while walking up to one. So a record near a fire also carries
+    the fires around the person (firesAround) and the target at every
+    NEEDS.fire.step of distance from one (fireCurve), worked out here by
+    warmthTarget itself, and the HUD reads how far the nearest of them is
+    from where the game draws you each frame and follows the curve between
+    those steps. The server still keeps the meter: the HUD only draws where
+    the server's own numbers say it is going.
+  */
+  function heading(actorId, n) {
+    var to = Number(n.temp), warm = 0, cool = 0, fires = [], near = [];
+    try {
+      if (!n.creating && isFinite(to) && !ignoresNeeds(actorId)) {
+        // Off saved records only: a write is no place to make a character
+        // record that is not there (#6734), and a staff change writes too.
+        var target = warmthTarget(actorId, n, true);
+        warm = halfLife(0, 1, 1) * 60000;
+        cool = halfLife(1, 0, outdoorCooling(actorId, n)) * 60000;
+        fires = firesAround(actorId);
+        if (fires.length) { near = fireCurve(actorId, n); }
+        to = target;
+      }
+    } catch (e) { to = Number(n.temp); warm = 0; cool = 0; fires = []; near = []; }
+    n.tempTo = to;
+    n.tempWarm = warm;
+    n.tempCool = cool;
+    n.tempFires = fires;
+    n.tempNear = near;
+    n.tempStep = near.length ? NEEDS.fire.step : 0;
+  }
+
+  /*
+    The target at every NEEDS.fire.step from a fire, nearest first, out to
+    reach, where a fire is worth nothing and the last entry is the target
+    with no fire at all. Whatever else the target holds (the place, the
+    weather, the clothes, a burn, a meal) is in every entry, because each
+    is warmthTarget with only the distance changed.
+  */
+  function fireCurve(actorId, n) {
+    var keep = n.fire, out = [];
+    var step = NEEDS.fire.step, reach = NEEDS.fire.reach || 1;
+    try {
+      for (var d = 0; d <= reach; d += step) {
+        n.fire = d;
+        out.push(Math.round(warmthTarget(actorId, n, true) * 100) / 100);
+      }
+    } finally { n.fire = keep; }
+    return out;
   }
 
   /*
@@ -58701,6 +58887,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       if (!n) { n = fresh(); }
       n.at = now;
       if (!write(actorId,n)) { throw new Error('The paused needs clock could not be saved.'); }
+      counted(actorId);
       return n;
     }
     var arriving = !here[actorId] && onlineNow(actorId);
@@ -58728,11 +58915,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       n.at = now;
       n.creating = true;
       write(actorId, n);
+      counted(actorId);
       return n;
     }
-    if (!n) { n = fresh(); write(actorId, n); return n; }
+    if (!n) { n = fresh(); write(actorId, n); counted(actorId); return n; }
 
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
+    // The time up to now is banked in what was worn; from now on, what is.
+    counted(actorId);
     /*
       WHAT THE TIME AWAY DID, SAID ONCE AN ARRIVAL (#6590). A tester came back
       on main with Rest still at 24 and nothing on the server could say why:
@@ -58909,6 +59099,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       if (fireFrom > cursor) { temperatureTo(Math.min(end, fireFrom), false); }
       if (cursor < end && fireFrom <= cursor && fireEnd > cursor) { temperatureTo(Math.min(end, fireEnd), true); }
       if (cursor < end) { temperatureTo(end, false); }
+      // The time at a fire dried them faster (#6479).
+      driedBy(n, end - n.at);
     }
 
     // A night in a bed, on top of the time away settled above (#1606).
@@ -58986,15 +59178,15 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     what clothes and if you are weaing them no clothes should equal colder some
     clothes/armor should be hotter than others etc".
 
-    The place gives a raw target and the clothes move it toward comfortable.
-    Bare skin in a blizzard gets the blizzard's own 16; the same person in fur
-    head to toe gets about 38, which is cold and survivable, which is what fur
-    is for.
+    The place gives a raw target for somebody in everyday clothes and what
+    they have on moves it by what it is worth against those (#6479, see
+    NEEDS.wear): the snow's 16 is 6 bare and 38 in fur head to toe, before
+    the weather, which is cold and survivable, which is what fur is for.
 
-    IT CUTS BOTH WAYS ON PURPOSE. At a forge the raw target is 92 and warm
-    clothes push it HIGHER rather than lower, so the best thing to wear in a
-    blizzard is the worst thing to wear at a smelter and there is no outfit
-    that wins everywhere. That is NEEDS.wear.heat.
+    IT CUTS BOTH WAYS ON PURPOSE. At a forge warm clothes push the target
+    HIGHER, so the best thing to wear in a blizzard is the worst thing to
+    wear at a smelter and there is no outfit that wins everywhere. That is
+    NEEDS.wear.heat.
   */
   /*
     Out under the province's sky. A worldspace with coordinates of its own
@@ -59039,7 +59231,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   */
   function wetPlaceWorth(n, worth) {
     if (!n || !n.wetFrom || typeof n.wetPlace !== 'number') { return worth; }
-    if (NEEDS.wetPlaces[n.place]) { return worth; }
+    if (wetNow(n)) { return worth; }
     var span = NEEDS.wetMinutes * 60000;
     var left = 1 - (Date.now() - n.wetFrom) / span;
     if (!(left > 0) || n.wetPlace >= worth) { return worth; }
@@ -59047,30 +59239,128 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return worth + (n.wetPlace - worth) * left;
   }
 
+  /* The half life toward target from temp, in minutes, winter cooling in. */
+  function halfLife(temp, target, coolingShare) {
+    return target > temp ? (NEEDS.settleWarmMinutes || NEEDS.settleMinutes)
+      : NEEDS.settleMinutes / (coolingShare || 1);
+  }
+
   function approachTemperature(n, target, ms, coolingShare) {
     // The same documented half-gap curve, including winter cooling.
-    var half = target > n.temp ? (NEEDS.settleWarmMinutes || NEEDS.settleMinutes)
-      : NEEDS.settleMinutes / coolingShare;
+    var half = halfLife(n.temp, target, coolingShare);
     var k = Math.min(1, 1 - Math.pow(0.5, ms / (half * 60000)));
     if (k > 0) { n.temp = clamp(n.temp + (target - n.temp) * k); }
   }
 
   function warmthTarget(actorId, n, savedOnly, bodyFireWorth) {
-    var raw = NEEDS.place[n.place];
-    if (typeof raw !== 'number') { raw = NEEDS.comfort; }
+    var raw = NEEDS.place[placeWord(n)];
+    var known = typeof raw === 'number';
+    if (!known) { raw = NEEDS.comfort; }
     raw = wetPlaceWorth(n, raw);
     raw = raw + outdoorSeason(actorId, n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
+    // What is worn, against everyday clothes, wherever this is (#6479). An
+    // unknown place is comfortable whatever is on.
+    if (known) { raw = dressedFor(raw, wornWorth(actorId, n) - everyday()); }
+    // Moving, working, standing still, and a drink's heat (#6479).
+    raw = raw + activityWorth(actorId, n) + drinkWarmth(n);
     if (raw < 0) { raw = 0; }
     if (raw > 100) { raw = 100; }
-    if (raw === NEEDS.comfort) { return mealWarmed(n, raw); }
-    var ins = insulation(actorId);
-    var away = raw - NEEDS.comfort;
-    var out = (away < 0)
-      ? NEEDS.comfort + away * (1 - ins)
-      : NEEDS.comfort + away * (1 + ins * NEEDS.wear.heat);
-    if (out < 0) { out = 0; }
-    if (out > 100) { out = 100; }
-    return mealWarmed(n, out);
+    return mealWarmed(n, raw);
+  }
+
+  /*
+    A target for somebody in everyday clothes, moved by `extra` degrees of
+    clothing more or less than those (#6479). Less is colder anywhere. More
+    counts in full up to comfortable and at NEEDS.wear.heat past it, so the
+    same furs that keep the snow off make a forge hotter and an inn warm,
+    not an oven.
+  */
+  function dressedFor(target, extra) {
+    if (!(extra > 0)) { return target + (extra || 0); }
+    var c = NEEDS.comfort, heat = NEEDS.wear.heat;
+    if (target >= c) { return target + extra * heat; }
+    if (target + extra <= c) { return target + extra; }
+    return c + (target + extra - c) * heat;
+  }
+
+  /*
+    The place as it counts, with a tent over you (NEEDS.tent): the client's
+    word is rain, and under the canvas that is the open air. And whether a
+    place, so counted, is a wet one.
+  */
+  function underTent(kind, tent) { return (tent && kind === 'rain') ? 'outdoors' : kind; }
+  function placeWord(n) { return n ? underTent(n.place, n.tent) : ''; }
+  function wetNow(n) { return !!(n && NEEDS.wetPlaces[placeWord(n)]); }
+
+  /*
+    How wet somebody still is, 1 in the rain or the water, falling to 0
+    across the wet minutes after (NEEDS.wetWear).
+  */
+  function wetness(n) {
+    if (!n) { return 0; }
+    if (wetNow(n)) { return 1; }
+    if (!n.wetFrom) { return 0; }
+    var left = 1 - (Date.now() - n.wetFrom) / (NEEDS.wetMinutes * 60000);
+    return left > 1 ? 1 : (left > 0 ? left : 0);
+  }
+
+  /* What is worn, in degrees, with the wet taken off it (NEEDS.wetWear). */
+  function wornWorth(actorId, n) {
+    return wearCounted(actorId).worth * (1 - NEEDS.wetWear.clothes * wetness(n));
+  }
+
+  /*
+    THE WET GOES FASTER AT A FIRE (NEEDS.wetWear.fireDries): `ms` spent
+    at distance n.fire takes the wet minutes on by that much more.
+  */
+  function driedBy(n, ms) {
+    if (!n || !n.wetFrom || wetNow(n) || !(ms > 0)) { return; }
+    var d = Number(n.fire), reach = NEEDS.fire.reach || 1;
+    if (!isFinite(d) || d < 0 || d >= reach) { return; }
+    n.wetFrom -= ms * (NEEDS.wetWear.fireDries - 1) * (1 - d / reach);
+  }
+
+  /*
+    What moving is worth right now (NEEDS.activity): the band fireTick last
+    measured, and work straight off the record so a swing counts the moment
+    it is written.
+  */
+  var movedOf = {};   // actorId -> { pos, cell, stillSince, band }
+
+  function activityBand(actorId, n) {
+    if (n && n.worked && (Date.now() - n.worked) < NEEDS.workFor) { return 'work'; }
+    var m = movedOf[actorId];
+    return m ? m.band : '';
+  }
+
+  function activityWorth(actorId, n) {
+    var band = activityBand(actorId, n), A = NEEDS.activity;
+    if (band === 'run') { return A.run; }
+    if (band === 'work') { return A.work; }
+    if (band === 'still' && n && !n.roof && !n.tent) { return A.still; }
+    return 0;
+  }
+
+  /* A tea's heat and an ale's (NEEDS.drinkWarm), off the clocks they keep. */
+  function drinkWarmth(n) {
+    if (!n) { return 0; }
+    var W = NEEDS.drinkWarm, now = Date.now(), out = 0;
+    if (n.teaUntil > 0) {
+      var since = now - (n.teaUntil - NEEDS.tea.holdMinutes * 60000);
+      if (since >= 0 && since < W.teaMinutes * 60000) { out += W.tea; }
+    }
+    if (typeof n.aleAt === 'number' && n.aleAt > 0) {
+      var left = 1 - (now - n.aleAt) / (W.aleMinutes * 60000);
+      if (left > 0 && left <= 1) { out += W.ale * left; }
+    }
+    return out;
+  }
+
+  /* What everyday clothes are worth: cloth on each NEEDS.wear.everyday part. */
+  function everyday() {
+    var w = 0;
+    NEEDS.wear.everyday.forEach(function (part) { w += NEEDS.wear.perPart[part] || 0; });
+    return w * NEEDS.wear.material.cloth * NEEDS.wear.degrees;
   }
 
   /*
@@ -59237,16 +59527,37 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return (typeof worth === 'number') ? worth : 0;
   }
 
-  function exposure(n) {
+  /*
+    WALLS BREAK THE WIND (#6479). Patrick, 7 December, yes to "wind makes it
+    colder, and a wall or a tent gives shelter from it". A roof stops all of
+    it already (exposure). Inside a town, the game's own answer the bedroll
+    uses (the furniture block's inTown, out of TOWN_CELLS), the walls and
+    the houses let NEEDS.weather.townWind of it through. 1 anywhere else.
+  */
+  function shelterOf(actorId) {
+    var F = g.__thornswoodFurniture;
+    if (!F || !F.inTown) { return 1; }
+    var world = '', pos = null;
+    try {
+      world = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return 1; }
+    if (!world || !Array.isArray(pos)) { return 1; }
+    return F.inTown(world, pos) ? NEEDS.weather.townWind : 1;
+  }
+
+  function exposure(n, windShare) {
     if (!n || n.roof) { return 0; }
-    var row = weatherRow(n.sky);
+    if (typeof windShare !== 'number') { windShare = 1; }
+    // Under a tent nothing blows or falls on you (NEEDS.tent).
+    var row = n.tent ? null : weatherRow(n.sky);
     var off = 0;
 
     // Wind, above the middle of the table and up to the windiest thing in it.
     if (row && WEATHER && WEATHER.most > WEATHER.mid) {
       var over = (row.w - WEATHER.mid) / (WEATHER.most - WEATHER.mid);
       if (over > 0) {
-        off -= Math.min(1, over) * NEEDS.weather.wind;
+        off -= Math.min(1, over) * NEEDS.weather.wind * windShare;
       }
     }
 
@@ -59303,18 +59614,16 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
-    How well dressed somebody is, 0 for bare skin up to NEEDS.wear.most.
+    What each wearable is made of and what it covers, for wearing().
 
     WARMTH is tools\warmth.json, built by tools\Build-WarmthTable.js out of the
     ARMO records of the whole load order: what each wearable is made of and
     what it covers. Descriptors, like every other table in this file, so it is
     resolved to the numbers the running game uses once and then kept.
 
-    TWO PIECES OVER THE SAME SKIN ADD UP, which is not quite right and is
-    capped rather than solved: a cuirass and a cloak both say they cover a
-    torso and this counts both. The cap is what stops that mattering, and
-    working out what is underneath what is a wardrobe simulator nobody asked
-    for.
+    TWO PIECES OVER THE SAME SKIN DO NOT ADD UP: each part counts once, by
+    the warmest piece on it (#6479), so a hood under a helmet is the helmet.
+    Different parts do, which is what makes two pieces warmer than one.
   */
   var wearIndex = null;
 
@@ -59881,16 +60190,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           out.push({ name: wornName(e.baseId, null), worth: 0, known: false });
           continue;
         }
-        var mat = NEEDS.wear.material[row.m];
-        if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
+        // Degrees on its own (#6479). A part another piece covers better
+        // counts once, by that piece, in wearing().
         var worth = 0;
-        var parts = String(row.c || '').split(',');
-        for (var p = 0; p < parts.length; p++) {
-          var w = NEEDS.wear.perPart[parts[p]];
-          if (w) { worth += w * mat; }
-        }
+        pieceParts(row).forEach(function (pp) { worth += pp.worth; });
         out.push({ name: wornName(e.baseId, row),
-                   worth: Math.round(worth * 100), known: true });
+                   worth: Math.round(worth * NEEDS.wear.degrees), known: true });
       }
     } catch (e) { return out; }
     return out;
@@ -59902,7 +60207,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     docs/systems/professions/tailor.md: clothing a master tailor makes keeps
     the weather off, and temperature.md says how much: 4 degrees of exposure
     ignored, on top of the clothing table. It does not become fur, so
-    insulation() is not touched; the 4 come off what the weather, the wind,
+    wearing() is not touched; the 4 come off what the weather, the wind,
     the night and the height are taking, and never turn them into warmth.
 
     A woven garment is one whose name starts with NEEDS.wear.woven.mark, which
@@ -59924,19 +60229,25 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   /* Out in a blizzard or a heavy storm, with no roof over you (#3176). */
   function stormy(n) {
-    if (!n || n.roof) { return false; }
+    if (!n || n.roof || n.tent) { return false; }
     var row = weatherRow(n.sky);
     return !!(row && row.s);
   }
 
   function weathered(actorId, n) {
-    var off = exposure(n);
+    var off = exposure(n, shelterOf(actorId));
     if (!(off < 0) || !wovenWorn(actorId)) { return off; }
     return Math.min(0, off + NEEDS.wear.woven.degrees);
   }
 
-  function insulation(actorId) {
-    var total = 0;
+  /*
+    WHAT IS WORN, AS DEGREES OF WARMTH (#6479): each covered part by the
+    warmest piece on it, perPart x material x NEEDS.wear.degrees, added up
+    and capped at NEEDS.wear.most of a whole person. A bad burn (#1383)
+    halves what is worn on the burnt parts.
+  */
+  function wearing(actorId) {
+    var covered = {};
     /*
       A BAD BURN HALVES WHAT IS WORN (#1383): injury.md, clothing on that part
       counts at half for warmth until it heals. The injury block says which
@@ -59952,20 +60263,82 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         if (!e || !e.worn) { continue; }
-        var row = wearRow(e.baseId);
-        if (!row) { continue; }
-        var mat = NEEDS.wear.material[row.m];
-        if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
-        var parts = String(row.c || '').split(',');
+        var parts = pieceParts(wearRow(e.baseId));
         for (var p = 0; p < parts.length; p++) {
-          var w = NEEDS.wear.perPart[parts[p]];
-          if (w && burnt && (burnt.all || burnt[parts[p]])) { w = w * burnt.counts; }
-          if (w) { total += w * mat; }
+          var w = parts[p].worth;
+          if (burnt && (burnt.all || burnt[parts[p].part])) { w = w * burnt.counts; }
+          if (w > 0 && !(covered[parts[p].part] >= w)) { covered[parts[p].part] = w; }
         }
       }
-    } catch (e) { return 0; }
+    } catch (e) { return { worth: 0 }; }
+    var total = 0;
+    for (var part in covered) {
+      if (Object.prototype.hasOwnProperty.call(covered, part)) { total += covered[part]; }
+    }
     if (total > NEEDS.wear.most) { total = NEEDS.wear.most; }
-    return total;
+    return { worth: total * NEEDS.wear.degrees };
+  }
+
+  /*
+    The parts a warmth row covers, each with what it keeps out there: its
+    material, and its weight for what it covers (NEEDS.wear.weight).
+  */
+  function pieceParts(row) {
+    if (!row) { return []; }
+    var mat = NEEDS.wear.material[row.m];
+    if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
+    var out = [], share = 0;
+    var parts = String(row.c || '').split(',');
+    for (var p = 0; p < parts.length; p++) {
+      var w = NEEDS.wear.perPart[parts[p]];
+      if (w) { out.push({ part: parts[p], worth: w }); share += w; }
+    }
+    var factor = mat + heavyFor(row.w, share);
+    out.forEach(function (pp) { pp.worth = pp.worth * factor; });
+    return out;
+  }
+
+  /* What a piece's weight adds to its material, for the share it covers. */
+  function heavyFor(weight, share) {
+    var W = NEEDS.wear.weight;
+    var thick = (Number(weight) || 0) / (share || 1);
+    var k = (thick - W.from) / (W.full - W.from);
+    if (!(k > 0)) { return 0; }
+    return W.adds * (k > 1 ? 1 : k);
+  }
+
+  /*
+    THE CLOTHES THE METER IS RUNNING ON, SETTLED FIRST (#6479), the same way
+    as the place (#3136): the time somebody spent in a coat is banked in the
+    coat. Every settle works out the time since the last one with what was
+    worn then, and only afterwards takes what is worn now for the time to
+    come (counted, in settle). The engine stores an equipment change before
+    the gamemode hears of it, so the clothes on the record are already the
+    new ones by then; this is what still knows the old ones. dressed() below
+    settles at the moment of the change, so a coat counts from when it went
+    on and not from the next tick. Kept in memory only: logging out drops it
+    and the first settle back reads the clothes afresh.
+  */
+  var wornWarmth = {};   // actorId -> wearing() as of the last settle
+
+  function wearCounted(actorId) {
+    if (!Object.prototype.hasOwnProperty.call(wornWarmth, actorId)) {
+      wornWarmth[actorId] = wearing(actorId);
+    }
+    return wornWarmth[actorId];
+  }
+
+  function counted(actorId) { wornWarmth[actorId] = wearing(actorId); }
+
+  /*
+    An equipment change the engine stored (mp.onUpdateEquipmentAttempt). Only
+    a person online has a meter running; the engine raises it only for the
+    sender's own character, and this holds that rather than trusting it.
+  */
+  function dressed(actorId) {
+    if (!onlineNow(actorId)) { return; }
+    wearCounted(actorId);
+    settle(actorId);
   }
 
   /** How much faster working drains rest, by the best rank this person holds. */
@@ -60189,7 +60562,16 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       exposure: Math.round(weathered(actorId, n)),
       // How much slower a storm makes you right now, 0 when not in one (#3176).
       storm: stormy(n) ? NEEDS.weather.storm : 0,
-      cover: Math.round(insulation(actorId) * 100),
+      // What is worn, in degrees, and what everyday clothes are (#6479).
+      clothes: Math.round(wornWorth(actorId, n)),
+      everyday: Math.round(everyday()),
+      // How wet, moving and a drink's heat, in degrees on the target (#6479).
+      wet: Math.round(wetness(n) * 100),
+      moving: Math.round(activityWorth(actorId, n)),
+      movingBand: activityBand(actorId, n),
+      drinkWarm: Math.round(drinkWarmth(n)),
+      sheltered: !n.roof && !n.tent && shelterOf(actorId) < 1,
+      tent: !!n.tent,
       worn: wornList(actorId)
     };
   }
@@ -60332,6 +60714,128 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
+    The fires the HUD measures from each frame (heading): every spot within
+    reach of the FIRE_SQUARE somebody stands in, as [x, y, z], and the
+    square they were taken for, so fireTick writes a new list the moment
+    somebody walks into another square or another cell. Wherever in the
+    square they walk, nothing outside the list is in reach. 16 at most in
+    this load order (Solitude's docks and Raven Rock).
+  */
+  var fireSquareOf = {};   // actorId -> the square its last list was taken for
+
+  /*
+    WHETHER SOMEBODY STANDS INSIDE A TENT (NEEDS.tent, #6479).
+
+    TENT_SPOTS is every placed tent of the load order (Build-TentTable.js),
+    by the cell or worldspace it stands in: its position, its turn, its
+    scale and the box its model fills. Each tent is put, once, in every
+    square of FIRE_SQUARE its box can reach, with the turn made into the
+    three rows that take a world offset into the model (the same turn as
+    modelPointAt in Build-FireTable.js, whose rows those are). A tent holds
+    somebody when where they stand, taken into the model and divided by the
+    scale, is inside the box, with NEEDS.tent.feet of slope below its floor.
+  */
+  var tentSquares = {};            // place -> { 'x|y': [tents] }
+  var tentSquaresOfItems = null;   // the TENT_SPOTS.items those squares were made from
+
+  function tentFrom(s) {
+    var sx = Math.sin(s[3]), cx = Math.cos(s[3]);
+    var sy = Math.sin(s[4]), cy = Math.cos(s[4]);
+    var sz = Math.sin(s[5]), cz = Math.cos(s[5]);
+    var k = s[6] > 0 ? s[6] : 1;
+    return {
+      at: [s[0], s[1], s[2]], scale: k,
+      u: [cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz],
+      v: [cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz],
+      w: [-sy, sx * cy, cx * cy],
+      box: [s[7], s[8], s[9], s[10], s[11], s[12]]
+    };
+  }
+
+  function tentSquaresOf(where) {
+    var items = (typeof TENT_SPOTS !== 'undefined' && TENT_SPOTS && TENT_SPOTS.items) || null;
+    if (items !== tentSquaresOfItems) { tentSquares = {}; tentSquaresOfItems = items; }
+    if (Object.prototype.hasOwnProperty.call(tentSquares, where)) { return tentSquares[where]; }
+    var out = {};
+    var list = (items && Object.prototype.hasOwnProperty.call(items, where)) ? items[where] : [];
+    for (var i = 0; i < list.length; i++) {
+      var t = tentFrom(list[i]);
+      var b = t.box, r = 0;
+      for (var c = 0; c < 4; c++) {
+        var cxr = c & 1 ? b[3] : b[0], cyr = c & 2 ? b[4] : b[1];
+        r = Math.max(r, Math.sqrt(cxr * cxr + cyr * cyr));
+      }
+      r = r * t.scale + NEEDS.tent.feet;
+      var x0 = Math.floor((t.at[0] - r) / FIRE_SQUARE), x1 = Math.floor((t.at[0] + r) / FIRE_SQUARE);
+      var y0 = Math.floor((t.at[1] - r) / FIRE_SQUARE), y1 = Math.floor((t.at[1] + r) / FIRE_SQUARE);
+      for (var gx = x0; gx <= x1; gx++) {
+        for (var gy = y0; gy <= y1; gy++) { (out[gx + '|' + gy] = out[gx + '|' + gy] || []).push(t); }
+      }
+    }
+    tentSquares[where] = out;
+    return out;
+  }
+
+  function insideTent(t, pos) {
+    var d = [pos[0] - t.at[0], pos[1] - t.at[1], pos[2] - t.at[2]];
+    var lx = (d[0] * t.u[0] + d[1] * t.u[1] + d[2] * t.u[2]) / t.scale;
+    var ly = (d[0] * t.v[0] + d[1] * t.v[1] + d[2] * t.v[2]) / t.scale;
+    var lz = (d[0] * t.w[0] + d[1] * t.w[1] + d[2] * t.w[2]) / t.scale;
+    var b = t.box;
+    return lx >= b[0] && lx <= b[3] && ly >= b[1] && ly <= b[4] &&
+           lz >= b[2] - NEEDS.tent.feet / t.scale && lz <= b[5];
+  }
+
+  function tentHere(actorId) {
+    var where = '', pos = null;
+    try {
+      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return false; }
+    if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return false; }
+    var list = tentSquaresOf(where)[Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE)] || [];
+    for (var i = 0; i < list.length; i++) {
+      if (insideTent(list[i], pos)) { return true; }
+    }
+    return false;
+  }
+
+  function fireSquareKey(actorId) {
+    var where = '', pos = null;
+    try {
+      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return ''; }
+    if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return ''; }
+    return where + '|' + Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE);
+  }
+
+  function firesAround(actorId) {
+    var key = fireSquareKey(actorId);
+    fireSquareOf[actorId] = key;
+    if (!key) { return []; }
+    var bits = key.split('|');
+    var gx = Number(bits[bits.length - 2]), gy = Number(bits[bits.length - 1]);
+    var where = bits.slice(0, bits.length - 2).join('|');
+    var reach = NEEDS.fire.reach || 1;
+    var x0 = gx * FIRE_SQUARE - reach, x1 = (gx + 1) * FIRE_SQUARE + reach;
+    var y0 = gy * FIRE_SQUARE - reach, y1 = (gy + 1) * FIRE_SQUARE + reach;
+    var squares = fireSquaresOf(where), out = [];
+    for (var x = gx - 1; x <= gx + 1; x++) {
+      for (var y = gy - 1; y <= gy + 1; y++) {
+        var here = squares[x + '|' + y];
+        if (!here) { continue; }
+        for (var i = 0; i < here.length; i++) {
+          var s = here[i];
+          if (s[0] < x0 || s[0] >= x1 || s[1] < y0 || s[1] >= y1) { continue; }
+          out.push([Math.round(s[0]), Math.round(s[1]), Math.round(s[2])]);
+        }
+      }
+    }
+    return out;
+  }
+
+  /*
     THE FIRE MOVES WITH THE PERSON, SETTLED FIRST like a place (#3136): the
     time spent at the old distance is banked before the new one is written.
     Asked on every /place line, which the client sends as anything about
@@ -60376,6 +60880,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var high = Number(height);
     if (!isFinite(high)) { high = 0; }
     var away = fireHere(actorId).away;
+    var tent = tentHere(actorId);
     try {
       var Ssn = g.__thornswoodSeason;
       if (Ssn && Ssn.skyAdjust) {
@@ -60389,11 +60894,11 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       }
     } catch (eSky) { }
     if (n.place === kind && n.sky === sky && !!n.night === isNight &&
-        !!n.roof === hasRoof && n.high === high && n.fire === away) {
+        !!n.roof === hasRoof && n.high === high && n.fire === away && !!n.tent === tent) {
       boilSay(actorId, n);
       return '';
     }
-    moveTo(actorId, n, kind, sky);
+    moveTo(actorId, n, kind, sky, tent);
     n.night = isNight;
     n.roof = hasRoof;
     n.high = high;
@@ -60420,17 +60925,19 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     stretch since the last settle was charged at the new place, and a roll
     that took the rain away dried somebody at once, with no 3 minutes.
   */
-  function moveTo(actorId, n, kind, sky) {
-    var wasWet = !!NEEDS.wetPlaces[n.place], nowWet = !!NEEDS.wetPlaces[kind];
+  function moveTo(actorId, n, kind, sky, tent) {
+    if (typeof tent !== 'boolean') { tent = !!n.tent; }
+    var wasWet = wetNow(n), nowWet = !!NEEDS.wetPlaces[underTent(kind, tent)];
     if (wasWet && !nowWet) {
       n.wetFrom = Date.now();
-      n.wetPlace = NEEDS.place[n.place] + waterKind(actorId, n);
+      n.wetPlace = NEEDS.place[placeWord(n)] + waterKind(actorId, n);
     } else if (nowWet) {
       n.wetFrom = 0;
       n.wetPlace = null;
     }
     n.place = kind;
     n.sky = sky;
+    n.tent = tent;
   }
 
   // ------------------------------------------------------------ the water --
@@ -61131,6 +61638,24 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         delete here[h];
       }
     }
+    // And the clothes their meter ran on (#6479).
+    for (var wk in wornWarmth) {
+      if (Object.prototype.hasOwnProperty.call(wornWarmth, wk) && online.indexOf(Number(wk)) === -1) {
+        delete wornWarmth[wk];
+      }
+    }
+    // And how they were moving (#6479).
+    for (var mk in movedOf) {
+      if (Object.prototype.hasOwnProperty.call(movedOf, mk) && online.indexOf(Number(mk)) === -1) {
+        delete movedOf[mk];
+      }
+    }
+    // And the square their fires were taken for.
+    for (var fk in fireSquareOf) {
+      if (Object.prototype.hasOwnProperty.call(fireSquareOf, fk) && online.indexOf(Number(fk)) === -1) {
+        delete fireSquareOf[fk];
+      }
+    }
     // And what the server saw of their fire goes with them (#4722).
     [coalsAt, caughtUntil, burnRefusedSaid].forEach(function (book) {
       for (var b in book) {
@@ -61202,6 +61727,88 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
           try { say(who, line); } catch (e) { }
         }
       } catch (e) { }
+    }
+  }
+
+  /*
+    THE FIRE, MEASURED EVERY SECOND FROM WHERE THE SERVER HAS YOU (#6479).
+
+    Patrick, 7 December: "Temperature is reactive to distance of things like
+    fire". The fire was measured at the 20 second tick and on a /place line,
+    and the client sends one only when its own fire probe's distance moves.
+    That probe knows 44 kinds of fire and the server's table every lit fire
+    placed in the load order, so walking up to a fire the probe does not
+    know sent nothing, and the warmth arrived at the next tick, up to 20
+    seconds later, in one step.
+
+    Now the server asks itself every NEEDS.fire.every, out of its own table
+    and the position it already holds, and once somebody has moved
+    NEEDS.fire.step nearer or further, or into or out of reach, settles
+    them at the old distance and writes the new one. Nobody's client is
+    asked anything.
+  */
+  function fireMoved(was, away) {
+    var had = typeof was === 'number' && was >= 0, has = away >= 0;
+    if (had !== has) { return true; }
+    return had && Math.abs(was - away) >= NEEDS.fire.step;
+  }
+
+  /*
+    The band somebody is moving in now, out of where the server has them a
+    second ago and now (NEEDS.activity). Keeps movedOf's place and still
+    clock; the band itself is moved by fireTick, after it settles.
+  */
+  function movedBand(actorId, n) {
+    var A = NEEDS.activity, now = Date.now();
+    var working = !!(n && n.worked && (now - n.worked) < NEEDS.workFor);
+    var pos = null, cell = '';
+    try {
+      pos = mp.get(actorId, 'pos');
+      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+    } catch (e) { return working ? 'work' : ''; }
+    var m = movedOf[actorId];
+    if (!Array.isArray(pos) || !isFinite(pos[0])) { return working ? 'work' : (m ? m.band : ''); }
+    if (!m || m.cell !== cell) {
+      // A door or a load: the old place says nothing about the new one.
+      movedOf[actorId] = { pos: pos.slice(0, 3), cell: cell, at: now, stillSince: now, band: m ? m.band : '' };
+      return working ? 'work' : movedOf[actorId].band;
+    }
+    var dt = (now - m.at) / 1000;
+    var dx = pos[0] - m.pos[0], dy = pos[1] - m.pos[1];
+    var went = Math.sqrt(dx * dx + dy * dy);
+    m.pos = pos.slice(0, 3); m.at = now;
+    // Work is not standing still, wherever the hands are.
+    if (went >= A.stillMove || working) { m.stillSince = now; }
+    if (working) { return 'work'; }
+    if (dt > 0 && went / dt >= A.runSpeed) { return 'run'; }
+    if (now - m.stillSince >= A.stillAfter) { return 'still'; }
+    return '';
+  }
+
+  function fireTick() {
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    for (var i = 0; i < online.length; i++) {
+      var who = online[i];
+      try {
+        var before = read(who);
+        if (!before) { continue; }
+        var moved = fireMoved(before.fire, fireHere(who).away);
+        // Into another square or cell: the HUD needs the fires around it.
+        var square = fireSquareKey(who) !== fireSquareOf[who];
+        // Moving, working or standing still: settled in the old band first.
+        var band = movedBand(who, before);
+        var banded = band !== activityBand(who, before);
+        // Into a tent or out of one (NEEDS.tent).
+        var tent = tentHere(who);
+        var tented = tent !== !!before.tent;
+        if (!moved && !square && !banded && !tented) { continue; }
+        var n = settle(who);
+        if (banded) { movedOf[who].band = band; }
+        if (tented) { moveTo(who, n, n.place, n.sky, tent); }
+        if (measureFire(who, n)) { boilSay(who, n); }
+        else if (square || banded || tented) { write(who, n); }
+      } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
     }
   }
 
@@ -61358,7 +61965,55 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       '    var food = Math.round(Number(v.food));',
       '    var drink = Math.round(Number(v.drink));',
       '    var rest = Math.round(Number(v.rest));',
-      '    var temp = Math.round(Number(v.temp));',
+      /*
+        THE READING NOW, NOT AT THE LAST WRITE (#6479). The server stamps
+        every record with the target the reading is moving toward and its
+        half lives (heading), and this runs the same curve on from the
+        server's reading, a frame at a time, so the number climbs at a fire
+        and falls in the snow while you stand there instead of jumping at
+        the next write.
+
+        AND THE FIRE IS MEASURED HERE, EVERY FRAME (Patrick, 7 December:
+        "fully live instead of every second"). A record near a fire carries
+        the fires around you and the target at every step of distance from
+        one (fireCurve); the target here is that curve at how far the
+        nearest fire is from where the game draws you this frame, in
+        between its steps, and the far end of it with none in reach.
+      */
+      '    var temp = Number(v.temp);',
+      '    var now = Date.now();',
+      '    if (st.thornswoodTempAt !== v.at || st.thornswoodTempFrom !== temp) {',
+      '      st.thornswoodTempAt = v.at; st.thornswoodTempFrom = temp;',
+      '      st.thornswoodTempLive = temp; st.thornswoodTempSince = now;',
+      '    }',
+      '    var to = Number(v.tempTo);',
+      '    var near = v.tempNear, fires = v.tempFires;',
+      '    if (Array.isArray(near) && near.length > 1 && Array.isArray(fires) && fires.length) {',
+      '      var away = -1;',
+      '      try {',
+      '        var px = ctx.refr.getPositionX(), py = ctx.refr.getPositionY(), pz = ctx.refr.getPositionZ();',
+      '        for (var fi = 0; fi < fires.length; fi++) {',
+      '          var f = fires[fi], dx = f[0] - px, dy = f[1] - py, dz = f[2] - pz;',
+      '          var dd = Math.sqrt(dx * dx + dy * dy + dz * dz);',
+      '          if (away < 0 || dd < away) { away = dd; }',
+      '        }',
+      '      } catch (e) { away = -2; }',
+      '      if (away > -2) {',
+      '        var at = (away < 0 || !(v.tempStep > 0)) ? near.length - 1 : away / v.tempStep;',
+      '        if (!(at < near.length - 1)) { to = Number(near[near.length - 1]); }',
+      '        else { var lo = Math.floor(at); to = Number(near[lo]) + (Number(near[lo + 1]) - Number(near[lo])) * (at - lo); }',
+      '      }',
+      '    }',
+      '    var live = Number(st.thornswoodTempLive);',
+      '    var since = Math.max(0, now - (st.thornswoodTempSince || now));',
+      '    st.thornswoodTempSince = now;',
+      '    if (isFinite(live) && isFinite(to)) {',
+      '      var half = Number(to > live ? v.tempWarm : v.tempCool);',
+      '      if (half > 0) { live = to + (live - to) * Math.pow(0.5, since / half); }',
+      '      st.thornswoodTempLive = live;',
+      '      temp = live;',
+      '    }',
+      '    temp = Math.round(temp);',
       '    if (!isFinite(food) || !isFinite(drink) || !isFinite(rest)) { return; }',
       '    if (!isFinite(temp)) { temp = 50; }',
       /*
@@ -61862,6 +62517,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   if (g.__thornswoodNeedsTimer) { try { clearInterval(g.__thornswoodNeedsTimer); } catch (e) { } }
   g.__thornswoodNeedsTimer = setInterval(guard('needsTick', tick), TICK_MS);
 
+  if (g.__thornswoodFireTimer) { clearInterval(g.__thornswoodFireTimer); }
+  g.__thornswoodFireTimer = setInterval(guard('fireTick', fireTick), NEEDS.fire.every);
+
   g.__thornswoodNeeds = {
     NEEDS: NEEDS, COST: COST, TEMP_COST: TEMP_COST, CRAFT_REST: CRAFT_REST,
     bandOf: bandOf, tempBand: tempBand, consumed: consumed, kindOf: foodKind, groupOf: foodGroup,
@@ -61885,6 +62543,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     textView: textView,
     ate: ate, resting: resting, worked: worked, bard: bard,
     place: place, tooTiredToCraft: tooTiredToCraft, craftRefusal: craftRefusal,
+    // An equipment change the engine stored, settled at once (#6479).
+    dressed: dressed,
     setBurning: setBurning, reportBurning: reportBurning, burnShown: burnShown,
     fireHere: fireHere, catchFire: catchFire, clearBurning: clearBurning,
     fresh: fresh, clamp: clamp,
@@ -61894,6 +62554,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     read: read, setForTesting: setForTesting,
     // One pass of the minute tick, for the harnesses (#1382).
     tick: tick,
+    fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged,
@@ -62446,7 +63107,7 @@ module.exports = {
     if (!next) { return 'You no longer carry everything ' + dye.name + ' takes, so nothing steeped.'; }
     try { setPack(actorId, next); } catch (e) {
       hlog('could not write the pack of', Number(actorId).toString(16), 'for', dye.name + ':', e);
-      return 'The dye would not steep. Say so in the dev channel.';
+      return 'The dye would not steep. Tell staff with /helpme.';
     }
     hlog(auditPerson(actorId), 'steeped', dye.name);
     redraw(actorId);
@@ -62476,7 +63137,7 @@ module.exports = {
     var rgb = HAIR_DYE.mixColour(old, dye, made, Math.random);
     var next = rgb === null ? null : HAIR_DYE.withHairColour(stored, rgb);
     var guarded = next ? bodyShapeGuard(next) : null;
-    if (!guarded) { return { ok: false, why: 'That hair cannot be dyed. Say so in the dev channel.' }; }
+    if (!guarded) { return { ok: false, why: 'That hair cannot be dyed. Tell staff with /helpme.' }; }
     var pack = packOf(by);
     var used = HAIR_DYE.afterUse(pack, dye, LIST, dyeItemId());
     if (!used) { return { ok: false, why: 'You are not carrying ' + dye.name + '.' }; }
@@ -62485,7 +63146,7 @@ module.exports = {
     if (first && made !== null) {
       try { mp.set(target, MADE_PROPERTY, { c: made, at: Date.now() }); } catch (e4) {
         hlog('could not keep the made hair colour of', Number(target).toString(16) + ':', e4);
-        return { ok: false, why: 'The dye would not take. Say so in the dev channel.' };
+        return { ok: false, why: 'The dye would not take. Tell staff with /helpme.' };
       }
     }
     try { setPack(by, used); } catch (e) { return { ok: false, why: 'The dye would not come out of the pack.' }; }
@@ -62496,7 +63157,7 @@ module.exports = {
       try { setPack(by, pack); } catch (e3) {
         hlog('and could not put the dye back in the pack of', Number(by).toString(16) + ':', e3);
       }
-      return { ok: false, why: 'The dye would not take. Say so in the dev channel.' };
+      return { ok: false, why: 'The dye would not take. Tell staff with /helpme.' };
     }
     log('hair dye:', auditPerson(by), by === target ? 'dyed their own hair' : 'dyed the hair of ' + auditPerson(target),
         'with', dye.name + ',', 'from', hex6(old), 'to', hex6(rgb) +
@@ -62523,7 +63184,7 @@ module.exports = {
                                  Dye hair beside them: an offer they answer.
   */
   function command(parts, actorId) {
-    if (!LIST) { return 'Hair dye is not running on this server. Say so in the dev channel.'; }
+    if (!LIST) { return 'Hair dye is not running on this server. Tell staff with /helpme.'; }
     var verb = String(parts[1] || '').toLowerCase();
     if (verb === 'self') {
       var mine = byId(String(parts[2] || ''));
@@ -63061,7 +63722,7 @@ module.exports = {
     for warmth until it heals. The server is not told where the fire touched
     and the client puts the flames on the whole body, so it is everything
     worn (Patrick's answer on #1383, 4 October). The needs block's
-    insulation() asks.
+    wearing() asks.
   */
   function burntWear(actorId) {
     var rec = read(actorId);
@@ -65031,8 +65692,9 @@ module.exports = {
     name, profile id and journals: at twenty people that was about 1,270
     engine reads a second, an appearance parsed 547 times a second, all to
     learn the same twenty names. While a tick runs, tickMemo holds what was
-    read, so each fact is read once; outside a tick it is null and nothing is
-    held, so a command always reads fresh. tests\test-server-tick-cost.js.
+    read, so each fact is read once; outside a tick it is null, so a command
+    always reads fresh. Only the social record is kept past a pass (held,
+    below). tests\test-server-tick-cost.js.
   */
   var tickMemo = null;
 
@@ -65042,8 +65704,31 @@ module.exports = {
     return (tickMemo[key] = get());
   }
 
+  /*
+    THE RECORD IS HELD WHILE ITS OWNER IS ON, issue #8152. The engine hands a
+    property back as a new copy on every read, journals and all, so reading
+    each person's record once a pass still cost 186 ms a pass with twenty
+    people and full journals, nearly all of it the copies. Nothing but write()
+    below sets this property on this server (no other file sets it, and the
+    harness holds that), so the record the last write() set, or the last read
+    found, is the record the engine holds. The tick reads it from here and
+    asks the engine only for somebody it has not read since they came on, or
+    whose write failed (a failed set may or may not have been applied). It is
+    let go when they are not online at a pass, and a command still reads
+    fresh, outside a tick, as #385 says.
+  */
+  var held = {};
+
   function read(actorId) {
-    return memo('s' + actorId, function () { return readNow(actorId); });
+    if (!tickMemo) { return readNow(actorId); }
+    return memo('s' + actorId, function () {
+      var pid = profileOf(actorId);
+      var h = held[actorId];
+      if (h && h.pid === pid) { return h.s; }
+      var s = readNow(actorId);
+      if (s) { held[actorId] = { pid: pid, s: s }; } else { delete held[actorId]; }
+      return s;
+    });
   }
 
   function readNow(actorId) {
@@ -65070,11 +65755,22 @@ module.exports = {
   // How many writes each actor's record has had on this load, so two writes
   // inside one millisecond still mark it as changed (journalMark).
   var wrote = {};
+  // What is handed to write() is this person's record from then on: the
+  // tick reads it until the next write (held, #8152), so a caller does not
+  // change it after.
   function write(actorId, s) {
     s.at = Date.now();
     wrote[actorId] = (wrote[actorId] || 0) + 1;
-    try { mp.set(actorId, SOCIAL_PROPERTY, s); if (tickMemo) { tickMemo['s' + actorId] = s; } return true; }
-    catch (e) { return false; }
+    try {
+      mp.set(actorId, SOCIAL_PROPERTY, s);
+      if (tickMemo) { tickMemo['s' + actorId] = s; }
+      held[actorId] = { pid: profileOf(actorId), s: s };
+      return true;
+    } catch (e) {
+      if (tickMemo) { delete tickMemo['s' + actorId]; }
+      delete held[actorId];
+      return false;
+    }
   }
 
   function stateOf(actorId) {
@@ -66093,7 +66789,6 @@ module.exports = {
       if (JSON.stringify(s) === previous && (!digest || resultState.confirmedDigest !== digest)) status = 'uncertain';
     }
     if (!ok) {
-      if (tickMemo) delete tickMemo['s' + actorId];
       // The native setter may apply before RequestSave/publication throws.
       // Readback only classifies live state, never proves queued persistence.
       try { if (JSON.stringify(mp.get(actorId, SOCIAL_PROPERTY)) !== previous) status = 'uncertain'; }
@@ -66128,6 +66823,7 @@ module.exports = {
     var current = readNow(actorId);
     if (!current) return;
     if (tickMemo) tickMemo['s' + actorId] = current;
+    held[actorId] = { pid: profileOf(actorId), s: current };
     push(actorId);
   }
 
@@ -66539,6 +67235,10 @@ module.exports = {
     var saveOnline = tickMemo && tickMemo.onlineRaw;
     if (Array.isArray(saveOnline)) for (var savedActor in journalSaves) {
       if (saveOnline.indexOf(Number(savedActor)) < 0) delete journalSaves[savedActor];
+    }
+    // Somebody not on at this pass is read fresh when they come back (#8152).
+    if (Array.isArray(saveOnline)) for (var heldActor in held) {
+      if (saveOnline.indexOf(Number(heldActor)) < 0) delete held[heldActor];
     }
     for (var i = 0; i < all.length; i++) {
       try { push(all[i]); } catch (e) { }

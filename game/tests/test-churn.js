@@ -307,7 +307,7 @@ function world(opts) {
     const r = on(0x9003, FARMER);
     const said = w.rec.told[w.rec.told.length - 1];
     yes('with HearthFires missing from the load order the farmer is told so, not given a wait',
-        r === false && /nothing in this load order/.test(said || '') && /dev channel/.test(said || ''));
+        r === false && /nothing in this load order/.test(said || '') && /\/helpme/.test(said || ''));
     yes('nothing is put back and nothing is counted',
         w.rec.putBack.length === 0 && w.rec.credited.length === 0);
     on(0x9003, FARMER);

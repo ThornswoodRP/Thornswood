@@ -1283,7 +1283,7 @@
       if (!rides) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { rides.command(parts, actorId, profileId, toProfile); } catch (eRide) {
         log('/ride threw:', eRide);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -1298,7 +1298,7 @@
       if (!dungeonDoor) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { dungeonDoor.command(parts, actorId, profileId, toProfile); } catch (eDungeon) {
         log('/dungeon threw:', eDungeon);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -1313,7 +1313,7 @@
       if (!accord) { toProfile(profileId, 'That is not running on this server.'); return true; }
       try { accord.command(word, parts, actorId, profileId, toProfile, cmd); } catch (eAccord) {
         log(word + ' threw:', eAccord);
-        toProfile(profileId, 'That did not work. Say so in the dev channel.');
+        toProfile(profileId, 'That did not work. Tell staff with /helpme.');
       }
       return true;
     }
@@ -1790,7 +1790,7 @@
     if (word === '/maneuver') {
       var mvs = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodManeuvers;
       if (!mvs || !mvs.use) {
-        toProfile(profileId, 'Maneuvers are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Maneuvers are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       if (!needCharacter()) { return true; }
@@ -1832,7 +1832,7 @@
         it. See "beds" in the property block.
       */
       if (!beds || !beds.rest) {
-        toProfile(profileId, 'Beds are not running on this server right now. Say so in the dev channel.');
+        toProfile(profileId, 'Beds are not running on this server right now. Tell staff with /helpme.');
         return true;
       }
       var restSaid = beds.rest(actorId, Number(profileId) || 0);
@@ -2278,6 +2278,14 @@
       var rNear = [];
       try { rNear = mp.get(0, 'onlinePlayers') || []; } catch (e) { rNear = []; }
       var rHeard = 0;
+      /*
+        A TEXT MUTE HIDES THE ROLL TOO (#4239). Somebody who has turned the
+        roller's text off is not told the roll, as the voice service does not
+        show them the roller's /ooc. The social block keeps each listener's
+        mutes by the speaker's profile; read() is what is saved, and makes
+        nothing for a listener who has none.
+      */
+      var rSocial = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodSocial;
       for (var rj = 0; rj < rNear.length; rj++) {
         var rid = rNear[rj], rpid = 0;
         try { rpid = Number(mp.get(rid, 'profileId')) || 0; } catch (e) { continue; }
@@ -2291,6 +2299,8 @@
           if (rc !== rCell) { continue; }
           var rdx = rp[0] - rPos[0], rdy = rp[1] - rPos[1], rdz = rp[2] - rPos[2];
           if ((rdx * rdx + rdy * rdy + rdz * rdz) > (ROLL_RANGE * ROLL_RANGE)) { continue; }
+          var rSaved = rSocial && rSocial.read ? rSocial.read(rid) : null;
+          if (rSaved && rSaved.textOff && rSaved.textOff[profileId]) { continue; }
         }
         toProfile(rpid, rline);
         rHeard++;

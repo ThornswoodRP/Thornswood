@@ -221,8 +221,8 @@ async def faction_change(interaction, faction, member, add, office='member'):
         log('faction change failed:\n' + traceback.format_exc())
         await _say(interaction, 'That did not go through. Try again, or ask staff.')
         return
-    log('faction: %s (%s), Leader of %s, %s %s (%s) the %s role'
-        % (by, who.id, faction, 'gave' if add else 'took from', shown, member.id,
+    log('faction: Discord id %s, Leader of %s, %s Discord id %s the %s role'
+        % (who.id, faction, 'gave' if add else 'took from', member.id,
            ', '.join([name] + [r.name for r in also])))
     if add:
         said = '%s holds the %s role now.' % (shown, name)

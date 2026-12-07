@@ -364,7 +364,8 @@
 
   // ------------------------------------------------------ client tables ----
   // The tables this plugin reads that the content build writes out of the
-  // load order (#5191): PLACED_WATERS, STALL_SPOTS and NO_BOUNTY_FACTIONS.
+  // load order (#5191): PLACED_WATERS, STALL_SPOTS, NO_BOUNTY_FACTIONS and
+  // WET_ROOMS (#8168).
   // Each is a plugin of its own, Data/Platform/Plugins/thornswood-table-*.js
   // (scripts/dev/ClientTables.js), which puts its rows on
   // globalThis.Thornswood.clientTables (T here) as Skyrim Platform loads it.
@@ -1322,8 +1323,32 @@
       log('menu: could not write the choice for the launcher:', e);
     }
     setMenuPhase(9);
+    /*
+      THE FOCUS GOES WHERE THE CLAIMS SAY, NOT DOWN (#6713).
+
+      This used to lower the focus itself, after the claim, every time it
+      ran. keepSayingChoice says the pick again every two seconds until the
+      client takes it, the page sends it, and each one comes back here. So
+      for up to ninety seconds after a pick, whatever panel held the
+      keyboard had the focus taken from it every two seconds: the creation
+      hall's K panel, F7's help, Settings. A tester's main game on 28 Nov
+      (de13a838, 5:40 PM MT) has it line for line: "menu: chosen profile"
+      and "browser: focus let go" in the same millisecond, the Cursor Menu
+      closing 15 ms later, the arbiter taking the focus back for the skills
+      claim 2 ms after that, every two seconds for the whole minute the K
+      panel was up in the creation hall.
+      With the focus down the platform hands the page no mouse up and no
+      move, so a click whose up fell in the gap did nothing, and a slider
+      drag, which spans seconds, nearly always lost its release, and the
+      Field of view changes only on the release.
+
+      applyFocus is the one place the focus is put, from the claims: with
+      nothing claiming it, it comes down here as before, including the focus
+      the platform gave the page at the start, before this plugin claimed
+      anything for the choice.
+    */
     T.claimFocus('select', false);
-    try { sp.browser.setFocused(false); } catch (e) { }
+    applyFocus();
     // The page repeats its pick every two seconds until this says it heard,
     // because the page can be up long before this plugin is. Acking stops
     // that repeat, so this plugin takes it over in the same breath rather
@@ -4948,6 +4973,17 @@
   */
   const PLACE_SLOW = 4000;
   const PLACE_FAST = 1000;
+  /*
+    EVERYTHING ELSE ABOUT THE PLACE IS ASKED TEN TIMES A SECOND (#6479).
+    Patrick, 7 December: "Are we able to make it fully live instead of every
+    second". The water, the roof, the snow underfoot, the weather and the
+    night are a dozen native calls, and the line goes to the server only when
+    one of them changes, so stepping into a river, through a door or under
+    the rain is on the server and on the HUD within a tenth of a second
+    instead of four. The fire walk above stays on its own clock: the server
+    measures the fire itself and the HUD measures it every frame.
+  */
+  const PLACE_LIVE = 100;
   // How often the tick writes a line even when its answer has not moved. See
   // the heartbeat below: without it, a dead tick and a steady one read the
   // same in the log.
@@ -5028,6 +5064,7 @@
   const BURN_PER_SECOND = 7;
 
   let placeAt = 0;
+  let placeFireAt = 0;
   let placeSaid = '';
   let placeFire = -1;
 
@@ -5138,6 +5175,45 @@
   */
   let fireIdAt = 0;
   let fireIdOut = [];
+
+  /*
+    ROOMS WITH WATER (#8168). WET_ROOMS is every interior whose winning
+    record has the Has Water flag, as [plugin, local id], which
+    scripts/dev/Build-WaterTable.js writes from the load order. A runtime id
+    names its plugin by its top byte (a light plugin's by 0xfe and the next
+    three digits), and getModName and getLightModName give the name back, so
+    a room is looked up once, when somebody first stands in it.
+  */
+  let wetRooms = null;    // 'plugin:local id' in lower case -> true
+  const roomWet = {};     // runtime cell id -> whether its record has water
+  let roomWhy = '';       // what the last lookup threw, said in the place line
+
+  function roomKey(id) {
+    const index = id >>> 24;
+    if (index === 0xff) { return ''; }
+    const name = index === 0xfe ? sp.Game.getLightModName((id >>> 12) & 0xfff) : sp.Game.getModName(index);
+    const local = index === 0xfe ? id & 0xfff : id & 0xffffff;
+    return typeof name === 'string' && name ? name.toLowerCase() + ':' + local : '';
+  }
+
+  function roomHasWater(id) {
+    if (Object.prototype.hasOwnProperty.call(roomWet, id)) { return roomWet[id]; }
+    if (!wetRooms) {
+      wetRooms = {};
+      const WET_ROOMS = clientTable('WET_ROOMS');
+      for (let i = 0; i < WET_ROOMS.length; i++) {
+        const row = WET_ROOMS[i];
+        if (Array.isArray(row) && typeof row[0] === 'string') { wetRooms[row[0].toLowerCase() + ':' + row[1]] = true; }
+      }
+    }
+    let key = '';
+    try { key = roomKey(id); roomWhy = ''; } catch (e) {
+      roomWhy = 'its plugin could not be named: ' + (e && e.message ? e.message : e);
+      return false;
+    }
+    roomWet[id] = !!key && wetRooms[key] === true;
+    return roomWet[id];
+  }
 
   /**
    * Resolves PLACED_WATERS into waterBox, all at once: the table is a handful
@@ -5506,8 +5582,9 @@
     // Fast only when a fire is close enough to be about to burn somebody.
     // Merely standing at one is 44 native calls a second for nothing.
     const close = placeFire >= 0 && placeFire <= FIRE_INSIDE * 2;
-    if (now - placeAt < (close ? PLACE_FAST : PLACE_SLOW)) { return; }
+    if (now - placeAt < PLACE_LIVE) { return; }
     placeAt = now;
+    const fireDue = now - placeFireAt >= (close ? PLACE_FAST : PLACE_SLOW);
 
     let pc = null;
     try { pc = sp.Game.getPlayer(); } catch (e) { return; }
@@ -5537,15 +5614,21 @@
           plane, and the placed waters the cell walk keeps (PLACED_WATERS).
           pz is the actor's position, which is its feet.
 
-          A cell with no water answers a level far below anywhere anybody
-          stands, so the subtraction comes out negative and the plane stays
-          dry without needing to ask whether there is water at all.
+          A ROOM'S PLANE COUNTS ONLY WHEN ITS RECORD HAS WATER (#8168).
+          getWaterLevel answers a room's water height whether or not the room
+          has any water: The Winking Skeever has height 0 and no Has Water
+          flag, its floor is at z 0, and a foot a hair under 0 read as
+          wading, so the tavern was "shallow" to the cold and wet rules.
+          Outdoors the plane is the world's water and counts as it did.
         */
         fireSpotsHere(pc);
         const placed = placedWaterAt(px, py, pz, waterHere || [], WADE_DEEP);
         const level = cell.getWaterLevel();
+        const wetRoom = !indoors || roomHasWater(cell.getFormID());
         let planeSaid = 'the cell has no readable water level';
-        if (isFinite(level)) {
+        if (!wetRoom) {
+          planeSaid = 'a room with no water in its record' + (roomWhy ? ' (' + roomWhy + ')' : '');
+        } else if (isFinite(level)) {
           const deep = level - pz;
           wading = deep > 0 && deep < WADE_DEEP;
           planeSaid = 'water level ' + Math.round(level) + ', feet at ' +
@@ -5557,7 +5640,7 @@
                       placed.id.toString(16) + ', surface at ' +
                       Math.round(placed.top) + ', ' + Math.round(placed.deep) + ' deep';
         } else {
-          waterSaid = planeSaid + (wading ? ', wading' : (isFinite(level) ? ', dry' : ''));
+          waterSaid = planeSaid + (wading ? ', wading' : (wetRoom && isFinite(level) ? ', dry' : ''));
         }
       }
     } catch (e) { }
@@ -5605,10 +5688,15 @@
       const hour = gh ? gh.getValue() : 12;
       night = (hour < 6 || hour >= 20) ? 1 : 0;
     } catch (e) { }
-    // Asking is 44 native calls, and nobody in the water is at a fire.
-    fireFlame = -1;
-    const fire = swimming ? -1 : fireDistance(px, py, pz, pc);
-    placeFire = fire;
+    // Asking is 44 native calls, and nobody in the water is at a fire. On
+    // its own clock (PLACE_LIVE): between asks the last answer stands.
+    if (swimming) { fireFlame = -1; placeFire = -1; }
+    else if (fireDue) {
+      placeFireAt = now;
+      fireFlame = -1;
+      placeFire = fireDistance(px, py, pz, pc);
+    }
+    const fire = placeFire;
 
     /*
       ONE WORD, IN ORDER OF WHAT WINS.
@@ -5703,7 +5791,7 @@
       DamageActorValue is the engine's own call and goes through everything
       health normally goes through.
     */
-    if (fireFlame >= 0 && fireFlame <= FIRE_INSIDE) {
+    if (fireDue && fireFlame >= 0 && fireFlame <= FIRE_INSIDE) {
       if (burnUntil < now) { note('you are standing in the fire'); }
       // Refreshed rather than set, so walking out of the coals lets it go
       // within about a second instead of burning for the full catch.
