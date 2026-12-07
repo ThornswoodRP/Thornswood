@@ -23,18 +23,21 @@ It holds:
 Offline: a stand-in gh answers from fixtures. The shell half needs bash and
 is skipped on Windows, where no cloud session runs.
 """
-import json
 import os
-import shutil
-import stat
-import subprocess
 import sys
-import tempfile
-
+# bot\, the folder above: the bot's tests sit in bot\tests (#5341).
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
+import json  # noqa: E402
+import shutil  # noqa: E402
+import stat  # noqa: E402
+import subprocess  # noqa: E402
+import tempfile  # noqa: E402
+
 import closing_words  # noqa: E402
+
+ROOT = os.path.dirname(HERE)
 
 FAIL = []
 
