@@ -50,6 +50,16 @@
   }
 
   var NEEDS_PROPERTY = 'thornswoodNeeds';
+  var SURVIVAL_PAUSED = false;
+  try {
+    var settings = mp.getServerSettings() || {};
+    SURVIVAL_PAUSED = typeof settings.thornswoodPauseSurvival === 'boolean'
+      ? settings.thornswoodPauseSurvival
+      : (settings.thornswoodServer === 'main' && settings.port === 7777) ||
+        (settings.thornswoodServer === 'dev' && settings.port === 7787);
+  } catch (e) {
+    nlog('could not read survival settings:', e);
+  }
 
   /*
     THE WHOLE OF THE BALANCE, IN ONE TABLE.
@@ -219,7 +229,12 @@
       docs/systems/professions/woodworker.md, "the hottest the warmth rules
       allow: +48 at your feet, and still 0 at 300". See carverFire().
     */
-    fire: { at: 34, master: 48, reach: 300 },
+    /*
+      every and step: how often the server measures everybody's fire from
+      where it has them, and how far they move before that changes the
+      record (#6479, fireTick). 25 units is about 3 degrees of a fire.
+    */
+    fire: { at: 34, master: 48, reach: 300, every: 1000, step: 25 },
 
     /*
       AND IT SPREADS.
@@ -282,10 +297,35 @@
       on cloth, the middle, so an unclassified mod piece is neither a blessing
       nor a punishment.
 
+      EACH PIECE IS WORTH DEGREES (#6479). Patrick, 7 December: "Injdividual
+      clothes should affect it so like 2 clothes items should be warmer than
+      1" and "Different clothes/armor should be warmer or colder depending on
+      the armour/clothes". Until then clothes only pulled the target toward
+      comfortable by a share of how far the place was from 50, so on a mild
+      day nothing anybody wore moved the number. Now each part somebody has
+      covered is worth perPart x material x `degrees`, by the warmest piece
+      on that part, and the parts add up: a shirt and boots are worth 10, a
+      hood on top of them another 1 or 4, fur head to toe 33, a steel
+      cuirass and boots 17 with their weight (below). Everything together is never worth more than `most` x
+      `degrees`.
+
+      AND WEIGHT COUNTS WITH THE MATERIAL. Patrick, 7 December: "While steel
+      is technically cold we have to take in account the weight of the armor
+      and clothes as well since you would be warmer in heavier stuff right?"
+      Plate is worn over padding, and a heavy piece is a thick one. So each
+      piece is also worth up to `weight.adds` more by how heavy it is for
+      what it covers: its weight (the ARMO record's own, the table's w) over
+      the share of a person it covers (perPart added up), counted from
+      `weight.from`, where a shirt and shoes sit, and in full at
+      `weight.full`, where a steel cuirass and most plate sit. A shirt and
+      boots are no warmer for it, leather a little, steel near leather and
+      Daedric plate near fur, which stays the warmest thing in the game.
+
       AND IT CUTS BOTH WAYS, which is the part that makes it a choice rather
-      than a number to maximise. Warm clothes pull a cold place back toward
-      comfortable. In a HOT place they push it further the other way: full
-      plate at a forge is worse than a shirt, and `heat` is how much worse.
+      than a number to maximise. Less than everyday clothes is colder
+      anywhere. More than them counts in full up to comfortable and at
+      `heat` past it, so fur at a forge is hotter than a shirt, and fur in an
+      inn is warm rather than an oven.
     */
     wear: {
       perPart: { body: 0.26, pelvis: 0.09, legs: 0.04, head: 0.10, hair: 0.03,
@@ -295,7 +335,24 @@
       material: { fur: 1.0, leather: 0.75, light: 0.55, cloth: 0.5,
                   heavy: 0.45, none: 0 },
       most: 0.8,
-      heat: 0.5,
+      heat: 0.25,
+      degrees: 60,
+      weight: { from: 15, full: 150, adds: 0.45 },
+      /*
+        BARE SKIN IS COLDER, WHEREVER YOU ARE (#6479).
+
+        Patrick, 23 September: "no clothes should equal colder". Measured on
+        the box on 6 December: the server records the clothes going on and
+        off and the warmth table resolves every row, so the clothes were
+        counted, and counted as worth under a degree on a mild day.
+
+        So the place targets are for somebody in everyday clothes, cloth on
+        the body and on the feet, which are worth 10 (everyday()). Whatever
+        somebody has on is measured against that: bare skin is 10 colder
+        anywhere, a roof and a fire included, boots alone 8, and anything
+        warmer than a shirt and boots adds (see `degrees` above).
+      */
+      everyday: ['body', 'feet'],
       /*
         A Master Weaver's garment (#1398): "ignores 4 degrees of exposure on
         top of the table", docs/systems/temperature.md. mark is what the craft
@@ -322,6 +379,7 @@
     */
     weather: {
       wind: 14,        // the full gale, scaled down by how hard it is blowing
+      townWind: 0.5,   // the share of it that gets past a town's walls and houses (#6479)
       snow: 6,         // snow falling on you, on top of the place
       rain: 4,
       cloud: 1,
@@ -397,9 +455,23 @@
       by a fire, the road's own number by a fire. Better than a bedroll on
       the road (25), still under a bed you are allowed in (50) and your own
       (80), so the #1603 ladder holds.
+
+      A BEDROLL RESTS LESS THAN A BED (#8129). Patrick, 6 Dec 2026, with his
+      answer that a bedroll may be laid anywhere outdoors outside towns:
+      "bedrolls shouldnt rest as much as a normal bed though aswell". Until
+      then a bedroll was a bed here, whose it was decided the rate and not
+      what it was made of. Now each place a bed rests you has a bedroll of
+      its own, under it: whose it is still decides which row, and the roll
+      rows are each below their bed. The two on the road keep #1603's ladder
+      too: a bedroll nobody lends you (rollrough, 22) is still a little better
+      than a seat (20) and under a bed there (25), and a bedroll by a fire
+      (rollcamp, 38) is still better than a campfire's seat (35) and under a
+      bed by a fire (45). Which row is the beds' answer in the property
+      block, by the bed's own record (bedKind).
     */
     recover: { sit: 20, rough: 25, campfire: 35, camp: 45, inn: 50, bed: 80,
-               common: 40, commonfire: 45 },
+               common: 40, commonfire: 45,
+               rollrough: 22, rollcamp: 38, rollcommon: 35, rollcommonfire: 40, rollinn: 45, rollbed: 70 },
     bard: 25,
 
     /*
@@ -446,6 +518,11 @@
           and nothing on hunger or thirst; a seat or your feet, nothing;
         - the clock itself (drain, above) stays as he set it on 23 Sep.
 
+      A BEDROLL (#8129) has its bed's row with less rest after a night: 80
+      where the bed gives 100, 40 where the bed on the road gives 50. Its
+      bed's drain, floor, hunger and thirst stay, since those are about
+      where you slept and not what on.
+
       sleptFor is how long away is a night: 8 hours on the game clock, which
       runs twenty times real time, so 24 real minutes. Away for less is no
       night, only the drain. Without it, lying down at home and logging
@@ -458,6 +535,13 @@
       commonfire: { drain: 0, floor: 0, rest: 100, food: 15, drink: 15 },
       camp:       { drain: 0.5, floor: 25, rest: 50, food: 0, drink: 0 },
       rough:      { drain: 0.5, floor: 25, rest: 50, food: 0, drink: 0 },
+      // A bedroll (#8129): its bed's row, with less rest after a night.
+      rollbed:        { drain: 0, floor: 0, rest: 80, food: 25, drink: 25 },
+      rollinn:        { drain: 0, floor: 0, rest: 80, food: 25, drink: 25 },
+      rollcommon:     { drain: 0, floor: 0, rest: 80, food: 15, drink: 15 },
+      rollcommonfire: { drain: 0, floor: 0, rest: 80, food: 15, drink: 15 },
+      rollcamp:       { drain: 0.5, floor: 25, rest: 40, food: 0, drink: 0 },
+      rollrough:      { drain: 0.5, floor: 25, rest: 40, food: 0, drink: 0 },
       campfire:   { drain: 0.5, floor: 25, rest: 0, food: 0, drink: 0 },
       sit:        { drain: 0.5, floor: 25, rest: 0, food: 0, drink: 0 },
       up:         { drain: 0.5, floor: 25, rest: 0, food: 0, drink: 0 }
@@ -700,6 +784,52 @@
     wetMinutes: 3,
     wetPlaces: { rain: true, water: true, shallow: true },
     /*
+      WET CLOTHES KEEP LESS HEAT, AND A FIRE DRIES THEM (#6479). Patrick,
+      7 December, yes to "wet clothes keep less heat after rain or
+      swimming, and they dry out by a fire". While you are wet, in the rain
+      or the water and through the 3 minutes after, what you wear is worth
+      `clothes` less, in step with how wet you still are (wetness). The 3
+      minutes run `fireDries` times as fast at a fire's feet, falling to
+      once at its reach, so standing at a hearth dries you in under one.
+    */
+    wetWear: { clothes: 0.5, fireDries: 4 },
+    /*
+      A TENT IS SHELTER (#6479). Patrick, 7 December, yes to "wind makes it
+      colder, and a wall or a tent gives shelter from it". Standing inside a
+      placed tent (TENT_SPOTS, out of Build-TentTable.js) stops the wind and
+      what falls: no wind, no rain, snow or cloud on you, and rain is the
+      open air instead, so you dry off. Night, height and the season still
+      reach you, because a tent is not a fire or a house. `feet` is how far
+      below the floor of the tent's box someone's feet may stand and still
+      be in it, for ground that slopes under the canvas.
+    */
+    tent: { feet: 64 },
+    /*
+      MOVING WARMS YOU, STANDING STILL OUT OF DOORS COOLS YOU (#6479).
+      Patrick, 7 December, yes to "running or working warms you a little,
+      and standing still cools". The server reads it off what it already
+      holds, every second (fireTick): how far somebody went since the last
+      second, and when they last worked (worked(), NEEDS.workFor).
+
+        run        degrees added while moving at runSpeed units a second or
+                   faster (a walk is about 100, a run about 350)
+        work       degrees added while a swing, a craft or a gather is still
+                   counting (workFor)
+        still      degrees taken after stillAfter of moving under stillMove
+                   units, under the sky only: nobody gets cold sitting by an
+                   inn's hearth
+    */
+    activity: { run: 3, work: 3, still: -2, runSpeed: 250, stillMove: 30, stillAfter: 60000 },
+    /*
+      A HOT DRINK WARMS YOU, ALE AND MEAD ONLY FOR A WHILE (#6479). Patrick,
+      7 December, yes to "hot food and drinks warm you, and mead warms you
+      only for a short while". A hot meal already warms 4 for 20 minutes
+      (mealHelp). A tea is `tea` warmer for teaMinutes from the cup. An ale
+      or a mead is `ale` warmer the moment it goes down, falling to nothing
+      over aleMinutes, read off the ale clock the drink already keeps.
+    */
+    drinkWarm: { tea: 3, teaMinutes: 10, ale: 4, aleMinutes: 3 },
+    /*
       ALE, AND IT GETS WORSE WITH EVERY ONE.
 
       Patrick, 23 September: "alcohol should make you more hungry and give a
@@ -873,7 +1003,7 @@
   function fresh() {
     return { food: 100, drink: 100, rest: 100, temp: NEEDS.comfort,
              at: Date.now(), resting: '', worked: 0, place: '',
-             sky: '', night: false, roof: false, high: 0 };
+             sky: '', night: false, roof: false, tent: false, high: 0 };
   }
 
   function read(actorId) {
@@ -891,6 +1021,7 @@
       // meter was added while they were away.
       temp: (typeof v.temp === 'number') ? clamp(v.temp) : NEEDS.comfort,
       at: Number(v.at) || Date.now(),
+      survivalPaused: v.survivalPaused === true,
       resting: String(v.resting || ''),
       worked: Number(v.worked) || 0,
       place: String(v.place || ''),
@@ -923,6 +1054,8 @@
       sky: String(v.sky || ''),
       night: !!v.night,
       roof: !!v.roof,
+      // Inside a placed tent, as tentHere last measured it (#6479).
+      tent: !!v.tent,
       high: Number(v.high) || 0,
       fire: (typeof v.fire === 'number') ? v.fire : -1,
       // The ales lately and when the last went down (#1677). consumed() reads
@@ -961,8 +1094,82 @@
   }
 
   function write(actorId, n) {
+    if (SURVIVAL_PAUSED) { n.survivalPaused = true; }
+    heading(actorId, n);
     try { mp.set(actorId, NEEDS_PROPERTY, n); return true; }
     catch (e) { return false; }
+  }
+
+  /*
+    WHERE THE READING IS HEADING, ON EVERY RECORD WRITTEN (#6479).
+
+    Patrick, 7 December: "the indicator is either completly wrong so fucking
+    behind and I keep saying make it all live". The HUD drew the reading the
+    server last wrote, and the server writes it when something changes or at
+    the 20 second tick. Between writes the meter was moving and the screen
+    was not: at a fire the number jumped every 20 seconds, and in between a
+    change the server had already taken (a step out of the rain, a coat put
+    on) showed nothing at all.
+
+    So every record carries the target the reading is moving toward from
+    this moment and the two half lives, warming and cooling, and the HUD
+    runs the same curve itself, frame by frame, from when the record
+    reached it (hudScript). Each write starts it again from the server's
+    own reading, so the screen never drifts from the server by more than
+    the time since the last one. Somebody whose meter does not move (in
+    creation, god mode) heads nowhere. read() drops these fields: they are
+    worked out afresh here.
+
+    AND THE FIRE IS MEASURED ON SCREEN, EVERY FRAME. Patrick, 7 December:
+    "Are we able to make it fully live instead of every second". The server
+    measures the fire every second (fireTick), and a second is a step you
+    can see while walking up to one. So a record near a fire also carries
+    the fires around the person (firesAround) and the target at every
+    NEEDS.fire.step of distance from one (fireCurve), worked out here by
+    warmthTarget itself, and the HUD reads how far the nearest of them is
+    from where the game draws you each frame and follows the curve between
+    those steps. The server still keeps the meter: the HUD only draws where
+    the server's own numbers say it is going.
+  */
+  function heading(actorId, n) {
+    var to = Number(n.temp), warm = 0, cool = 0, fires = [], near = [];
+    try {
+      if (!n.creating && isFinite(to) && !ignoresNeeds(actorId)) {
+        // Off saved records only: a write is no place to make a character
+        // record that is not there (#6734), and a staff change writes too.
+        var target = warmthTarget(actorId, n, true);
+        warm = halfLife(0, 1, 1) * 60000;
+        cool = halfLife(1, 0, outdoorCooling(actorId, n)) * 60000;
+        fires = firesAround(actorId);
+        if (fires.length) { near = fireCurve(actorId, n); }
+        to = target;
+      }
+    } catch (e) { to = Number(n.temp); warm = 0; cool = 0; fires = []; near = []; }
+    n.tempTo = to;
+    n.tempWarm = warm;
+    n.tempCool = cool;
+    n.tempFires = fires;
+    n.tempNear = near;
+    n.tempStep = near.length ? NEEDS.fire.step : 0;
+  }
+
+  /*
+    The target at every NEEDS.fire.step from a fire, nearest first, out to
+    reach, where a fire is worth nothing and the last entry is the target
+    with no fire at all. Whatever else the target holds (the place, the
+    weather, the clothes, a burn, a meal) is in every entry, because each
+    is warmthTarget with only the distance changed.
+  */
+  function fireCurve(actorId, n) {
+    var keep = n.fire, out = [];
+    var step = NEEDS.fire.step, reach = NEEDS.fire.reach || 1;
+    try {
+      for (var d = 0; d <= reach; d += step) {
+        n.fire = d;
+        out.push(Math.round(warmthTarget(actorId, n, true) * 100) / 100);
+      }
+    } finally { n.fire = keep; }
+    return out;
   }
 
   /*
@@ -1080,6 +1287,7 @@
       if (!n) { n = fresh(); }
       n.at = now;
       if (!write(actorId,n)) { throw new Error('The paused needs clock could not be saved.'); }
+      counted(actorId);
       return n;
     }
     var arriving = !here[actorId] && onlineNow(actorId);
@@ -1107,11 +1315,14 @@
       n.at = now;
       n.creating = true;
       write(actorId, n);
+      counted(actorId);
       return n;
     }
-    if (!n) { n = fresh(); write(actorId, n); return n; }
+    if (!n) { n = fresh(); write(actorId, n); counted(actorId); return n; }
 
     var projected = projectNeeds(n, now, arriving, projectionEnvironment(actorId));
+    // The time up to now is banked in what was worn; from now on, what is.
+    counted(actorId);
     /*
       WHAT THE TIME AWAY DID, SAID ONCE AN ARRIVAL (#6590). A tester came back
       on main with Rest still at 24 and nothing on the server could say why:
@@ -1146,6 +1357,9 @@
   */
   function projectNeeds(before, now, arriving, environment) {
     var n = Object.assign({}, before);
+    // The first settle after a pause starts the survival clocks at this reading.
+    var pausedInterval = SURVIVAL_PAUSED || n.survivalPaused;
+    n.survivalPaused = SURVIVAL_PAUSED;
     var away = now - n.at;
     var hours = (now - n.at) / 3600000;
     if (hours <= 0) { return { needs: n, changed: false }; }
@@ -1154,64 +1368,69 @@
     // sane for anything that reads the difference.
     if (hours > 48) { hours = 48; }
 
-    /*
-      HOW MUCH OF THE CLOCK THE TIME AWAY COSTS, by where they logged out
-      (#2246): NEEDS.away's drain and floor, on an arrival only. Nothing in a
-      bed indoors, half the clock and never under 25 anywhere else.
-    */
-    var gone = arriving ? awayRow(n.resting) : null;
-    var share = gone ? Number(gone.drain) : 1;
-    if (!(share >= 0)) { share = 1; }
-    var floor = gone ? clamp(Number(gone.floor) || 0) : 0;
+    if (!pausedInterval) {
+      /*
+        HOW MUCH OF THE CLOCK THE TIME AWAY COSTS, by where they logged out
+        (#2246): NEEDS.away's drain and floor, on an arrival only. Nothing in a
+        bed indoors, half the clock and never under 25 anywhere else.
+      */
+      var gone = arriving ? awayRow(n.resting) : null;
+      var share = gone ? Number(gone.drain) : 1;
+      if (!(share >= 0)) { share = 1; }
+      var floor = gone ? clamp(Number(gone.floor) || 0) : 0;
 
-    /*
-      THE COLD BAND SPEEDS BOTH CLOCKS (#1382), at the band the meter is in
-      as this stretch starts. Not on an arrival: the time away was not spent
-      standing in that cold.
-    */
-    var chillBand = tempBand(n.temp);
-    var chill = (!arriving && chillBand && chillBand.cold)
-      ? (Number(NEEDS.coldDrain[chillBand.name]) || 1) : 1;
-    n.food = awayDrain(n.food, NEEDS.drain.food * hours * share * chill, floor);
-    n.drink = awayDrain(n.drink, NEEDS.drain.drink * hours * share * chill, floor);
+      /*
+        THE COLD BAND SPEEDS BOTH CLOCKS (#1382), at the band the meter is in
+        as this stretch starts. Not on an arrival: the time away was not spent
+        standing in that cold.
+      */
+      var chillBand = tempBand(n.temp);
+      var chill = (!arriving && chillBand && chillBand.cold)
+        ? (Number(NEEDS.coldDrain[chillBand.name]) || 1) : 1;
+      n.food = awayDrain(n.food, NEEDS.drain.food * hours * share * chill, floor);
+      n.drink = awayDrain(n.drink, NEEDS.drain.drink * hours * share * chill, floor);
 
-    var restRate = NEEDS.drain.rest;
-    if (n.worked && (now - n.worked) < NEEDS.workFor) {
-      restRate = restRate * environment.workMultiplier();
+      var restRate = NEEDS.drain.rest;
+      if (n.worked && (now - n.worked) < NEEDS.workFor) {
+        restRate = restRate * environment.workMultiplier();
+      }
+      /*
+        THE TIME AWAY GAINS NO REST (#1764). On an arrival n.resting is still
+        the place they logged out on, and nobody comes back into the world
+        sitting or lying down (#1734), so that place was not true while they
+        were gone: exhaustion.md, "You are resting only while the place is
+        true". Until #1764 the whole time away gained that place's rate, so a
+        chair or a bedroll on the road filled rest the way only the logout fill
+        may. The time away drains; the fill for the beds that give it is
+        arrived(), below, and the beds' first sight of them gets them up.
+      */
+      var gain = arriving ? 0 : environment.restingGain(n);
+      /*
+        A DRUG HOLDS THE REST DRAIN AT ZERO while its window lasts (#1382), for
+        the part of this stretch before drugUntil. Resting still gains.
+      */
+      var held = 0;
+      if (n.drugUntil > n.at) { held = Math.min(hours, (Math.min(now, n.drugUntil) - n.at) / 3600000); }
+      /*
+        A TEA HOLDS IT AT HALF (#1382) for the part of the stretch before
+        teaUntil that the drug has not already held at zero. Both windows run
+        from n.at, so the drug's part is the first part of the tea's.
+      */
+      var steeped = 0;
+      if (n.teaUntil > n.at) { steeped = Math.min(hours, (Math.min(now, n.teaUntil) - n.at) / 3600000); }
+      held += Math.max(0, steeped - held) * NEEDS.tea.share;
+      var drained = Math.max(0, hours - held);
+      n.rest = gone ? awayDrain(n.rest, restRate * share * drained, floor)
+                    : clamp(n.rest + gain * hours - restRate * share * drained);
     }
-    /*
-      THE TIME AWAY GAINS NO REST (#1764). On an arrival n.resting is still
-      the place they logged out on, and nobody comes back into the world
-      sitting or lying down (#1734), so that place was not true while they
-      were gone: exhaustion.md, "You are resting only while the place is
-      true". Until #1764 the whole time away gained that place's rate, so a
-      chair or a bedroll on the road filled rest the way only the logout fill
-      may. The time away drains; the fill for the beds that give it is
-      arrived(), below, and the beds' first sight of them gets them up.
-    */
-    var gain = arriving ? 0 : environment.restingGain(n);
-    /*
-      A DRUG HOLDS THE REST DRAIN AT ZERO while its window lasts (#1382), for
-      the part of this stretch before drugUntil. Resting still gains.
-    */
-    var held = 0;
-    if (n.drugUntil > n.at) { held = Math.min(hours, (Math.min(now, n.drugUntil) - n.at) / 3600000); }
-    /*
-      A TEA HOLDS IT AT HALF (#1382) for the part of the stretch before
-      teaUntil that the drug has not already held at zero. Both windows run
-      from n.at, so the drug's part is the first part of the tea's.
-    */
-    var steeped = 0;
-    if (n.teaUntil > n.at) { steeped = Math.min(hours, (Math.min(now, n.teaUntil) - n.at) / 3600000); }
-    held += Math.max(0, steeped - held) * NEEDS.tea.share;
-    var drained = Math.max(0, hours - held);
-    n.rest = gone ? awayDrain(n.rest, restRate * share * drained, floor)
-                  : clamp(n.rest + gain * hours - restRate * share * drained);
+
     // The window over: the crash, once for every dose that added one.
     var pulled = false;
     if (n.drugCrash > 0 && now >= n.drugUntil) {
-      n.rest = clamp(n.rest - NEEDS.drug.crashRest * n.drugCrash);
-      n.food = clamp(n.food - NEEDS.drug.crashFood * n.drugCrash);
+      if (!pausedInterval) {
+        n.rest = clamp(n.rest - NEEDS.drug.crashRest * n.drugCrash);
+        n.food = clamp(n.food - NEEDS.drug.crashFood * n.drugCrash);
+      }
       /*
         AND WITHDRAWAL, when the last dose was the third or more in a day
         (#3153, NEEDS.drug.withdrawal). From the window's end, or from the way
@@ -1229,7 +1448,7 @@
       n.drugUntil = 0;
     }
     if (n.teaCrash > 0 && now >= n.teaUntil) {
-      n.rest = clamp(n.rest - NEEDS.tea.crashRest * n.teaCrash);
+      if (!pausedInterval) { n.rest = clamp(n.rest - NEEDS.tea.crashRest * n.teaCrash); }
       n.teaCrash = 0;
       n.teaUntil = 0;
     }
@@ -1280,10 +1499,12 @@
       if (fireFrom > cursor) { temperatureTo(Math.min(end, fireFrom), false); }
       if (cursor < end && fireFrom <= cursor && fireEnd > cursor) { temperatureTo(Math.min(end, fireEnd), true); }
       if (cursor < end) { temperatureTo(end, false); }
+      // The time at a fire dried them faster (#6479).
+      driedBy(n, end - n.at);
     }
 
     // A night in a bed, on top of the time away settled above (#1606).
-    var slept = arriving ? arrived(n, away) : '';
+    var slept = arriving && !pausedInterval ? arrived(n, away) : '';
     var hungBefore = n.hangoverUntil > now;
     /*
       DRUNK WEARS OFF INTO A HANGOVER (#3153). n.drunk is still what the last
@@ -1357,15 +1578,15 @@
     what clothes and if you are weaing them no clothes should equal colder some
     clothes/armor should be hotter than others etc".
 
-    The place gives a raw target and the clothes move it toward comfortable.
-    Bare skin in a blizzard gets the blizzard's own 16; the same person in fur
-    head to toe gets about 38, which is cold and survivable, which is what fur
-    is for.
+    The place gives a raw target for somebody in everyday clothes and what
+    they have on moves it by what it is worth against those (#6479, see
+    NEEDS.wear): the snow's 16 is 6 bare and 38 in fur head to toe, before
+    the weather, which is cold and survivable, which is what fur is for.
 
-    IT CUTS BOTH WAYS ON PURPOSE. At a forge the raw target is 92 and warm
-    clothes push it HIGHER rather than lower, so the best thing to wear in a
-    blizzard is the worst thing to wear at a smelter and there is no outfit
-    that wins everywhere. That is NEEDS.wear.heat.
+    IT CUTS BOTH WAYS ON PURPOSE. At a forge warm clothes push the target
+    HIGHER, so the best thing to wear in a blizzard is the worst thing to
+    wear at a smelter and there is no outfit that wins everywhere. That is
+    NEEDS.wear.heat.
   */
   /*
     Out under the province's sky. A worldspace with coordinates of its own
@@ -1410,7 +1631,7 @@
   */
   function wetPlaceWorth(n, worth) {
     if (!n || !n.wetFrom || typeof n.wetPlace !== 'number') { return worth; }
-    if (NEEDS.wetPlaces[n.place]) { return worth; }
+    if (wetNow(n)) { return worth; }
     var span = NEEDS.wetMinutes * 60000;
     var left = 1 - (Date.now() - n.wetFrom) / span;
     if (!(left > 0) || n.wetPlace >= worth) { return worth; }
@@ -1418,30 +1639,128 @@
     return worth + (n.wetPlace - worth) * left;
   }
 
+  /* The half life toward target from temp, in minutes, winter cooling in. */
+  function halfLife(temp, target, coolingShare) {
+    return target > temp ? (NEEDS.settleWarmMinutes || NEEDS.settleMinutes)
+      : NEEDS.settleMinutes / (coolingShare || 1);
+  }
+
   function approachTemperature(n, target, ms, coolingShare) {
     // The same documented half-gap curve, including winter cooling.
-    var half = target > n.temp ? (NEEDS.settleWarmMinutes || NEEDS.settleMinutes)
-      : NEEDS.settleMinutes / coolingShare;
+    var half = halfLife(n.temp, target, coolingShare);
     var k = Math.min(1, 1 - Math.pow(0.5, ms / (half * 60000)));
     if (k > 0) { n.temp = clamp(n.temp + (target - n.temp) * k); }
   }
 
   function warmthTarget(actorId, n, savedOnly, bodyFireWorth) {
-    var raw = NEEDS.place[n.place];
-    if (typeof raw !== 'number') { raw = NEEDS.comfort; }
+    var raw = NEEDS.place[placeWord(n)];
+    var known = typeof raw === 'number';
+    if (!known) { raw = NEEDS.comfort; }
     raw = wetPlaceWorth(n, raw);
     raw = raw + outdoorSeason(actorId, n) + weathered(actorId, n) + fireWarmth(n, actorId, savedOnly, bodyFireWorth) + waterKind(actorId, n);
+    // What is worn, against everyday clothes, wherever this is (#6479). An
+    // unknown place is comfortable whatever is on.
+    if (known) { raw = dressedFor(raw, wornWorth(actorId, n) - everyday()); }
+    // Moving, working, standing still, and a drink's heat (#6479).
+    raw = raw + activityWorth(actorId, n) + drinkWarmth(n);
     if (raw < 0) { raw = 0; }
     if (raw > 100) { raw = 100; }
-    if (raw === NEEDS.comfort) { return mealWarmed(n, raw); }
-    var ins = insulation(actorId);
-    var away = raw - NEEDS.comfort;
-    var out = (away < 0)
-      ? NEEDS.comfort + away * (1 - ins)
-      : NEEDS.comfort + away * (1 + ins * NEEDS.wear.heat);
-    if (out < 0) { out = 0; }
-    if (out > 100) { out = 100; }
-    return mealWarmed(n, out);
+    return mealWarmed(n, raw);
+  }
+
+  /*
+    A target for somebody in everyday clothes, moved by `extra` degrees of
+    clothing more or less than those (#6479). Less is colder anywhere. More
+    counts in full up to comfortable and at NEEDS.wear.heat past it, so the
+    same furs that keep the snow off make a forge hotter and an inn warm,
+    not an oven.
+  */
+  function dressedFor(target, extra) {
+    if (!(extra > 0)) { return target + (extra || 0); }
+    var c = NEEDS.comfort, heat = NEEDS.wear.heat;
+    if (target >= c) { return target + extra * heat; }
+    if (target + extra <= c) { return target + extra; }
+    return c + (target + extra - c) * heat;
+  }
+
+  /*
+    The place as it counts, with a tent over you (NEEDS.tent): the client's
+    word is rain, and under the canvas that is the open air. And whether a
+    place, so counted, is a wet one.
+  */
+  function underTent(kind, tent) { return (tent && kind === 'rain') ? 'outdoors' : kind; }
+  function placeWord(n) { return n ? underTent(n.place, n.tent) : ''; }
+  function wetNow(n) { return !!(n && NEEDS.wetPlaces[placeWord(n)]); }
+
+  /*
+    How wet somebody still is, 1 in the rain or the water, falling to 0
+    across the wet minutes after (NEEDS.wetWear).
+  */
+  function wetness(n) {
+    if (!n) { return 0; }
+    if (wetNow(n)) { return 1; }
+    if (!n.wetFrom) { return 0; }
+    var left = 1 - (Date.now() - n.wetFrom) / (NEEDS.wetMinutes * 60000);
+    return left > 1 ? 1 : (left > 0 ? left : 0);
+  }
+
+  /* What is worn, in degrees, with the wet taken off it (NEEDS.wetWear). */
+  function wornWorth(actorId, n) {
+    return wearCounted(actorId).worth * (1 - NEEDS.wetWear.clothes * wetness(n));
+  }
+
+  /*
+    THE WET GOES FASTER AT A FIRE (NEEDS.wetWear.fireDries): `ms` spent
+    at distance n.fire takes the wet minutes on by that much more.
+  */
+  function driedBy(n, ms) {
+    if (!n || !n.wetFrom || wetNow(n) || !(ms > 0)) { return; }
+    var d = Number(n.fire), reach = NEEDS.fire.reach || 1;
+    if (!isFinite(d) || d < 0 || d >= reach) { return; }
+    n.wetFrom -= ms * (NEEDS.wetWear.fireDries - 1) * (1 - d / reach);
+  }
+
+  /*
+    What moving is worth right now (NEEDS.activity): the band fireTick last
+    measured, and work straight off the record so a swing counts the moment
+    it is written.
+  */
+  var movedOf = {};   // actorId -> { pos, cell, stillSince, band }
+
+  function activityBand(actorId, n) {
+    if (n && n.worked && (Date.now() - n.worked) < NEEDS.workFor) { return 'work'; }
+    var m = movedOf[actorId];
+    return m ? m.band : '';
+  }
+
+  function activityWorth(actorId, n) {
+    var band = activityBand(actorId, n), A = NEEDS.activity;
+    if (band === 'run') { return A.run; }
+    if (band === 'work') { return A.work; }
+    if (band === 'still' && n && !n.roof && !n.tent) { return A.still; }
+    return 0;
+  }
+
+  /* A tea's heat and an ale's (NEEDS.drinkWarm), off the clocks they keep. */
+  function drinkWarmth(n) {
+    if (!n) { return 0; }
+    var W = NEEDS.drinkWarm, now = Date.now(), out = 0;
+    if (n.teaUntil > 0) {
+      var since = now - (n.teaUntil - NEEDS.tea.holdMinutes * 60000);
+      if (since >= 0 && since < W.teaMinutes * 60000) { out += W.tea; }
+    }
+    if (typeof n.aleAt === 'number' && n.aleAt > 0) {
+      var left = 1 - (now - n.aleAt) / (W.aleMinutes * 60000);
+      if (left > 0 && left <= 1) { out += W.ale * left; }
+    }
+    return out;
+  }
+
+  /* What everyday clothes are worth: cloth on each NEEDS.wear.everyday part. */
+  function everyday() {
+    var w = 0;
+    NEEDS.wear.everyday.forEach(function (part) { w += NEEDS.wear.perPart[part] || 0; });
+    return w * NEEDS.wear.material.cloth * NEEDS.wear.degrees;
   }
 
   /*
@@ -1608,16 +1927,37 @@
     return (typeof worth === 'number') ? worth : 0;
   }
 
-  function exposure(n) {
+  /*
+    WALLS BREAK THE WIND (#6479). Patrick, 7 December, yes to "wind makes it
+    colder, and a wall or a tent gives shelter from it". A roof stops all of
+    it already (exposure). Inside a town, the game's own answer the bedroll
+    uses (the furniture block's inTown, out of TOWN_CELLS), the walls and
+    the houses let NEEDS.weather.townWind of it through. 1 anywhere else.
+  */
+  function shelterOf(actorId) {
+    var F = g.__thornswoodFurniture;
+    if (!F || !F.inTown) { return 1; }
+    var world = '', pos = null;
+    try {
+      world = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return 1; }
+    if (!world || !Array.isArray(pos)) { return 1; }
+    return F.inTown(world, pos) ? NEEDS.weather.townWind : 1;
+  }
+
+  function exposure(n, windShare) {
     if (!n || n.roof) { return 0; }
-    var row = weatherRow(n.sky);
+    if (typeof windShare !== 'number') { windShare = 1; }
+    // Under a tent nothing blows or falls on you (NEEDS.tent).
+    var row = n.tent ? null : weatherRow(n.sky);
     var off = 0;
 
     // Wind, above the middle of the table and up to the windiest thing in it.
     if (row && WEATHER && WEATHER.most > WEATHER.mid) {
       var over = (row.w - WEATHER.mid) / (WEATHER.most - WEATHER.mid);
       if (over > 0) {
-        off -= Math.min(1, over) * NEEDS.weather.wind;
+        off -= Math.min(1, over) * NEEDS.weather.wind * windShare;
       }
     }
 
@@ -1674,18 +2014,16 @@
   }
 
   /*
-    How well dressed somebody is, 0 for bare skin up to NEEDS.wear.most.
+    What each wearable is made of and what it covers, for wearing().
 
     WARMTH is tools\warmth.json, built by tools\Build-WarmthTable.js out of the
     ARMO records of the whole load order: what each wearable is made of and
     what it covers. Descriptors, like every other table in this file, so it is
     resolved to the numbers the running game uses once and then kept.
 
-    TWO PIECES OVER THE SAME SKIN ADD UP, which is not quite right and is
-    capped rather than solved: a cuirass and a cloak both say they cover a
-    torso and this counts both. The cap is what stops that mattering, and
-    working out what is underneath what is a wardrobe simulator nobody asked
-    for.
+    TWO PIECES OVER THE SAME SKIN DO NOT ADD UP: each part counts once, by
+    the warmest piece on it (#6479), so a hood under a helmet is the helmet.
+    Different parts do, which is what makes two pieces warmer than one.
   */
   var wearIndex = null;
 
@@ -2086,9 +2424,11 @@
 
     var worse = 1 + (NEEDS.ale.worse * had);
     var quench = NEEDS.ale.drink * Math.max(0, 1 - (NEEDS.ale.less * had));
-    n.drink = clamp(n.drink + quench);
-    n.rest = clamp(n.rest + (NEEDS.ale.rest * worse));
-    n.food = clamp(n.food + (NEEDS.ale.food * worse));
+    if (!SURVIVAL_PAUSED) {
+      n.drink = clamp(n.drink + quench);
+      n.rest = clamp(n.rest + (NEEDS.ale.rest * worse));
+      n.food = clamp(n.food + (NEEDS.ale.food * worse));
+    }
     n.ale = had + 1;
     n.aleAt = now;
     n.drunk = drunkNow(n, now);
@@ -2250,16 +2590,12 @@
           out.push({ name: wornName(e.baseId, null), worth: 0, known: false });
           continue;
         }
-        var mat = NEEDS.wear.material[row.m];
-        if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
+        // Degrees on its own (#6479). A part another piece covers better
+        // counts once, by that piece, in wearing().
         var worth = 0;
-        var parts = String(row.c || '').split(',');
-        for (var p = 0; p < parts.length; p++) {
-          var w = NEEDS.wear.perPart[parts[p]];
-          if (w) { worth += w * mat; }
-        }
+        pieceParts(row).forEach(function (pp) { worth += pp.worth; });
         out.push({ name: wornName(e.baseId, row),
-                   worth: Math.round(worth * 100), known: true });
+                   worth: Math.round(worth * NEEDS.wear.degrees), known: true });
       }
     } catch (e) { return out; }
     return out;
@@ -2271,7 +2607,7 @@
     docs/systems/professions/tailor.md: clothing a master tailor makes keeps
     the weather off, and temperature.md says how much: 4 degrees of exposure
     ignored, on top of the clothing table. It does not become fur, so
-    insulation() is not touched; the 4 come off what the weather, the wind,
+    wearing() is not touched; the 4 come off what the weather, the wind,
     the night and the height are taking, and never turn them into warmth.
 
     A woven garment is one whose name starts with NEEDS.wear.woven.mark, which
@@ -2293,19 +2629,25 @@
 
   /* Out in a blizzard or a heavy storm, with no roof over you (#3176). */
   function stormy(n) {
-    if (!n || n.roof) { return false; }
+    if (!n || n.roof || n.tent) { return false; }
     var row = weatherRow(n.sky);
     return !!(row && row.s);
   }
 
   function weathered(actorId, n) {
-    var off = exposure(n);
+    var off = exposure(n, shelterOf(actorId));
     if (!(off < 0) || !wovenWorn(actorId)) { return off; }
     return Math.min(0, off + NEEDS.wear.woven.degrees);
   }
 
-  function insulation(actorId) {
-    var total = 0;
+  /*
+    WHAT IS WORN, AS DEGREES OF WARMTH (#6479): each covered part by the
+    warmest piece on it, perPart x material x NEEDS.wear.degrees, added up
+    and capped at NEEDS.wear.most of a whole person. A bad burn (#1383)
+    halves what is worn on the burnt parts.
+  */
+  function wearing(actorId) {
+    var covered = {};
     /*
       A BAD BURN HALVES WHAT IS WORN (#1383): injury.md, clothing on that part
       counts at half for warmth until it heals. The injury block says which
@@ -2321,20 +2663,82 @@
       for (var i = 0; i < entries.length; i++) {
         var e = entries[i];
         if (!e || !e.worn) { continue; }
-        var row = wearRow(e.baseId);
-        if (!row) { continue; }
-        var mat = NEEDS.wear.material[row.m];
-        if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
-        var parts = String(row.c || '').split(',');
+        var parts = pieceParts(wearRow(e.baseId));
         for (var p = 0; p < parts.length; p++) {
-          var w = NEEDS.wear.perPart[parts[p]];
-          if (w && burnt && (burnt.all || burnt[parts[p]])) { w = w * burnt.counts; }
-          if (w) { total += w * mat; }
+          var w = parts[p].worth;
+          if (burnt && (burnt.all || burnt[parts[p].part])) { w = w * burnt.counts; }
+          if (w > 0 && !(covered[parts[p].part] >= w)) { covered[parts[p].part] = w; }
         }
       }
-    } catch (e) { return 0; }
+    } catch (e) { return { worth: 0 }; }
+    var total = 0;
+    for (var part in covered) {
+      if (Object.prototype.hasOwnProperty.call(covered, part)) { total += covered[part]; }
+    }
     if (total > NEEDS.wear.most) { total = NEEDS.wear.most; }
-    return total;
+    return { worth: total * NEEDS.wear.degrees };
+  }
+
+  /*
+    The parts a warmth row covers, each with what it keeps out there: its
+    material, and its weight for what it covers (NEEDS.wear.weight).
+  */
+  function pieceParts(row) {
+    if (!row) { return []; }
+    var mat = NEEDS.wear.material[row.m];
+    if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
+    var out = [], share = 0;
+    var parts = String(row.c || '').split(',');
+    for (var p = 0; p < parts.length; p++) {
+      var w = NEEDS.wear.perPart[parts[p]];
+      if (w) { out.push({ part: parts[p], worth: w }); share += w; }
+    }
+    var factor = mat + heavyFor(row.w, share);
+    out.forEach(function (pp) { pp.worth = pp.worth * factor; });
+    return out;
+  }
+
+  /* What a piece's weight adds to its material, for the share it covers. */
+  function heavyFor(weight, share) {
+    var W = NEEDS.wear.weight;
+    var thick = (Number(weight) || 0) / (share || 1);
+    var k = (thick - W.from) / (W.full - W.from);
+    if (!(k > 0)) { return 0; }
+    return W.adds * (k > 1 ? 1 : k);
+  }
+
+  /*
+    THE CLOTHES THE METER IS RUNNING ON, SETTLED FIRST (#6479), the same way
+    as the place (#3136): the time somebody spent in a coat is banked in the
+    coat. Every settle works out the time since the last one with what was
+    worn then, and only afterwards takes what is worn now for the time to
+    come (counted, in settle). The engine stores an equipment change before
+    the gamemode hears of it, so the clothes on the record are already the
+    new ones by then; this is what still knows the old ones. dressed() below
+    settles at the moment of the change, so a coat counts from when it went
+    on and not from the next tick. Kept in memory only: logging out drops it
+    and the first settle back reads the clothes afresh.
+  */
+  var wornWarmth = {};   // actorId -> wearing() as of the last settle
+
+  function wearCounted(actorId) {
+    if (!Object.prototype.hasOwnProperty.call(wornWarmth, actorId)) {
+      wornWarmth[actorId] = wearing(actorId);
+    }
+    return wornWarmth[actorId];
+  }
+
+  function counted(actorId) { wornWarmth[actorId] = wearing(actorId); }
+
+  /*
+    An equipment change the engine stored (mp.onUpdateEquipmentAttempt). Only
+    a person online has a meter running; the engine raises it only for the
+    sender's own character, and this holds that rather than trusting it.
+  */
+  function dressed(actorId) {
+    if (!onlineNow(actorId)) { return; }
+    wearCounted(actorId);
+    settle(actorId);
   }
 
   /** How much faster working drains rest, by the best rank this person holds. */
@@ -2394,9 +2798,9 @@
      The instruments are the Woodwright's, the same three local ids the
      wheel asks for (thornswood-emotes.js, INSTRUMENTS). */
   var BARD_PLAYS = {
-    idlelutestart: '1d9b:PlayFluteLuteDrum.esp',
-    idleflutestart: 'd62:PlayFluteLuteDrum.esp',
-    idledrumstart: '287f:PlayFluteLuteDrum.esp',
+    idlelutestart: 'dabab:Skyrim.esm',
+    idleflutestart: 'daba7:Skyrim.esm',
+    idledrumstart: 'daba9:Skyrim.esm',
     idledialoguehappystart: ''
   };
 
@@ -2482,7 +2886,7 @@
     function atLeast(band, floor) {
       return (floor && order.indexOf(floor) > order.indexOf(band)) ? floor : band;
     }
-    var meters = ['food', 'drink', 'rest'];
+    var meters = SURVIVAL_PAUSED ? [] : ['food', 'drink', 'rest'];
     for (var i = 0; i < meters.length; i++) {
       var floor = floors[meters[i]];
       add(COST[meters[i]][atLeast(bandOf(n[meters[i]]), floor)] || {});
@@ -2522,6 +2926,7 @@
     var n = settle(actorId);
     var t = tempBand(n.temp);
     return {
+      survivalPaused: SURVIVAL_PAUSED,
       food: Math.round(n.food), drink: Math.round(n.drink), rest: Math.round(n.rest),
       temp: Math.round(n.temp),
       foodBand: bandOf(n.food), drinkBand: bandOf(n.drink), restBand: bandOf(n.rest),
@@ -2557,7 +2962,16 @@
       exposure: Math.round(weathered(actorId, n)),
       // How much slower a storm makes you right now, 0 when not in one (#3176).
       storm: stormy(n) ? NEEDS.weather.storm : 0,
-      cover: Math.round(insulation(actorId) * 100),
+      // What is worn, in degrees, and what everyday clothes are (#6479).
+      clothes: Math.round(wornWorth(actorId, n)),
+      everyday: Math.round(everyday()),
+      // How wet, moving and a drink's heat, in degrees on the target (#6479).
+      wet: Math.round(wetness(n) * 100),
+      moving: Math.round(activityWorth(actorId, n)),
+      movingBand: activityBand(actorId, n),
+      drinkWarm: Math.round(drinkWarmth(n)),
+      sheltered: !n.roof && !n.tent && shelterOf(actorId) < 1,
+      tent: !!n.tent,
       worn: wornList(actorId)
     };
   }
@@ -2582,9 +2996,12 @@
   var REST_SAID = {
     sit: 'sitting', campfire: 'sitting by a fire', rough: 'in a bed nobody can lend you',
     camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed',
-    bedroll: 'in a bedroll',
     // An inn or a temple nobody holds (#2246).
-    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire'
+    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire',
+    // A bedroll, under the bed of the same place (#8129).
+    rollrough: 'on a bedroll, sleeping rough', rollcamp: 'on a bedroll by a fire',
+    rollinn: 'on a bedroll you may use', rollbed: 'on your own bedroll',
+    rollcommon: 'on an inn or temple bedroll nobody holds', rollcommonfire: 'on an inn or temple bedroll by a fire'
   };
 
   /* The HUD's word for a temperature, the same steps as tempWord in hudScript. */
@@ -2605,6 +3022,9 @@
     var v = view(actorId);
     var heading = (v.tempTarget > v.temp) ? ', warming toward ' + v.tempTarget
                 : (v.tempTarget < v.temp) ? ', cooling toward ' + v.tempTarget : '';
+    if (v.survivalPaused) {
+      return 'Hunger, thirst and rest are paused. Temp ' + tempWord(v.temp) + ' ' + v.temp + heading + '.';
+    }
     var rest = v.resting ? ' You are resting, ' + (REST_SAID[v.resting] || v.resting) + '.' : '';
     return 'Hunger ' + v.food + '% (' + v.foodBand + '), Thirst ' + v.drink + '% (' + v.drinkBand +
            '), Rest ' + v.rest + '% (' + v.restBand + '), Temp ' + tempWord(v.temp) + ' ' + v.temp +
@@ -2694,6 +3114,128 @@
   }
 
   /*
+    The fires the HUD measures from each frame (heading): every spot within
+    reach of the FIRE_SQUARE somebody stands in, as [x, y, z], and the
+    square they were taken for, so fireTick writes a new list the moment
+    somebody walks into another square or another cell. Wherever in the
+    square they walk, nothing outside the list is in reach. 16 at most in
+    this load order (Solitude's docks and Raven Rock).
+  */
+  var fireSquareOf = {};   // actorId -> the square its last list was taken for
+
+  /*
+    WHETHER SOMEBODY STANDS INSIDE A TENT (NEEDS.tent, #6479).
+
+    TENT_SPOTS is every placed tent of the load order (Build-TentTable.js),
+    by the cell or worldspace it stands in: its position, its turn, its
+    scale and the box its model fills. Each tent is put, once, in every
+    square of FIRE_SQUARE its box can reach, with the turn made into the
+    three rows that take a world offset into the model (the same turn as
+    modelPointAt in Build-FireTable.js, whose rows those are). A tent holds
+    somebody when where they stand, taken into the model and divided by the
+    scale, is inside the box, with NEEDS.tent.feet of slope below its floor.
+  */
+  var tentSquares = {};            // place -> { 'x|y': [tents] }
+  var tentSquaresOfItems = null;   // the TENT_SPOTS.items those squares were made from
+
+  function tentFrom(s) {
+    var sx = Math.sin(s[3]), cx = Math.cos(s[3]);
+    var sy = Math.sin(s[4]), cy = Math.cos(s[4]);
+    var sz = Math.sin(s[5]), cz = Math.cos(s[5]);
+    var k = s[6] > 0 ? s[6] : 1;
+    return {
+      at: [s[0], s[1], s[2]], scale: k,
+      u: [cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz],
+      v: [cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz],
+      w: [-sy, sx * cy, cx * cy],
+      box: [s[7], s[8], s[9], s[10], s[11], s[12]]
+    };
+  }
+
+  function tentSquaresOf(where) {
+    var items = (typeof TENT_SPOTS !== 'undefined' && TENT_SPOTS && TENT_SPOTS.items) || null;
+    if (items !== tentSquaresOfItems) { tentSquares = {}; tentSquaresOfItems = items; }
+    if (Object.prototype.hasOwnProperty.call(tentSquares, where)) { return tentSquares[where]; }
+    var out = {};
+    var list = (items && Object.prototype.hasOwnProperty.call(items, where)) ? items[where] : [];
+    for (var i = 0; i < list.length; i++) {
+      var t = tentFrom(list[i]);
+      var b = t.box, r = 0;
+      for (var c = 0; c < 4; c++) {
+        var cxr = c & 1 ? b[3] : b[0], cyr = c & 2 ? b[4] : b[1];
+        r = Math.max(r, Math.sqrt(cxr * cxr + cyr * cyr));
+      }
+      r = r * t.scale + NEEDS.tent.feet;
+      var x0 = Math.floor((t.at[0] - r) / FIRE_SQUARE), x1 = Math.floor((t.at[0] + r) / FIRE_SQUARE);
+      var y0 = Math.floor((t.at[1] - r) / FIRE_SQUARE), y1 = Math.floor((t.at[1] + r) / FIRE_SQUARE);
+      for (var gx = x0; gx <= x1; gx++) {
+        for (var gy = y0; gy <= y1; gy++) { (out[gx + '|' + gy] = out[gx + '|' + gy] || []).push(t); }
+      }
+    }
+    tentSquares[where] = out;
+    return out;
+  }
+
+  function insideTent(t, pos) {
+    var d = [pos[0] - t.at[0], pos[1] - t.at[1], pos[2] - t.at[2]];
+    var lx = (d[0] * t.u[0] + d[1] * t.u[1] + d[2] * t.u[2]) / t.scale;
+    var ly = (d[0] * t.v[0] + d[1] * t.v[1] + d[2] * t.v[2]) / t.scale;
+    var lz = (d[0] * t.w[0] + d[1] * t.w[1] + d[2] * t.w[2]) / t.scale;
+    var b = t.box;
+    return lx >= b[0] && lx <= b[3] && ly >= b[1] && ly <= b[4] &&
+           lz >= b[2] - NEEDS.tent.feet / t.scale && lz <= b[5];
+  }
+
+  function tentHere(actorId) {
+    var where = '', pos = null;
+    try {
+      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return false; }
+    if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return false; }
+    var list = tentSquaresOf(where)[Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE)] || [];
+    for (var i = 0; i < list.length; i++) {
+      if (insideTent(list[i], pos)) { return true; }
+    }
+    return false;
+  }
+
+  function fireSquareKey(actorId) {
+    var where = '', pos = null;
+    try {
+      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return ''; }
+    if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return ''; }
+    return where + '|' + Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE);
+  }
+
+  function firesAround(actorId) {
+    var key = fireSquareKey(actorId);
+    fireSquareOf[actorId] = key;
+    if (!key) { return []; }
+    var bits = key.split('|');
+    var gx = Number(bits[bits.length - 2]), gy = Number(bits[bits.length - 1]);
+    var where = bits.slice(0, bits.length - 2).join('|');
+    var reach = NEEDS.fire.reach || 1;
+    var x0 = gx * FIRE_SQUARE - reach, x1 = (gx + 1) * FIRE_SQUARE + reach;
+    var y0 = gy * FIRE_SQUARE - reach, y1 = (gy + 1) * FIRE_SQUARE + reach;
+    var squares = fireSquaresOf(where), out = [];
+    for (var x = gx - 1; x <= gx + 1; x++) {
+      for (var y = gy - 1; y <= gy + 1; y++) {
+        var here = squares[x + '|' + y];
+        if (!here) { continue; }
+        for (var i = 0; i < here.length; i++) {
+          var s = here[i];
+          if (s[0] < x0 || s[0] >= x1 || s[1] < y0 || s[1] >= y1) { continue; }
+          out.push([Math.round(s[0]), Math.round(s[1]), Math.round(s[2])]);
+        }
+      }
+    }
+    return out;
+  }
+
+  /*
     THE FIRE MOVES WITH THE PERSON, SETTLED FIRST like a place (#3136): the
     time spent at the old distance is banked before the new one is written.
     Asked on every /place line, which the client sends as anything about
@@ -2738,6 +3280,7 @@
     var high = Number(height);
     if (!isFinite(high)) { high = 0; }
     var away = fireHere(actorId).away;
+    var tent = tentHere(actorId);
     try {
       var Ssn = g.__thornswoodSeason;
       if (Ssn && Ssn.skyAdjust) {
@@ -2751,11 +3294,11 @@
       }
     } catch (eSky) { }
     if (n.place === kind && n.sky === sky && !!n.night === isNight &&
-        !!n.roof === hasRoof && n.high === high && n.fire === away) {
+        !!n.roof === hasRoof && n.high === high && n.fire === away && !!n.tent === tent) {
       boilSay(actorId, n);
       return '';
     }
-    moveTo(actorId, n, kind, sky);
+    moveTo(actorId, n, kind, sky, tent);
     n.night = isNight;
     n.roof = hasRoof;
     n.high = high;
@@ -2782,17 +3325,19 @@
     stretch since the last settle was charged at the new place, and a roll
     that took the rain away dried somebody at once, with no 3 minutes.
   */
-  function moveTo(actorId, n, kind, sky) {
-    var wasWet = !!NEEDS.wetPlaces[n.place], nowWet = !!NEEDS.wetPlaces[kind];
+  function moveTo(actorId, n, kind, sky, tent) {
+    if (typeof tent !== 'boolean') { tent = !!n.tent; }
+    var wasWet = wetNow(n), nowWet = !!NEEDS.wetPlaces[underTent(kind, tent)];
     if (wasWet && !nowWet) {
       n.wetFrom = Date.now();
-      n.wetPlace = NEEDS.place[n.place] + waterKind(actorId, n);
+      n.wetPlace = NEEDS.place[placeWord(n)] + waterKind(actorId, n);
     } else if (nowWet) {
       n.wetFrom = 0;
       n.wetPlace = null;
     }
     n.place = kind;
     n.sky = sky;
+    n.tent = tent;
   }
 
   // ------------------------------------------------------------ the water --
@@ -3037,6 +3582,7 @@
 
   /** Something was eaten or drunk. Answers a line worth saying, or ''. */
   function ate(actorId, kind, amount) {
+    if (SURVIVAL_PAUSED) { return ''; }
     var n = settle(actorId);
     var was = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest) };
     if (kind === 'ale') {
@@ -3069,15 +3615,17 @@
     if (n.eatUntil && ateAt < n.eatUntil) { return { taken: false, line: '' }; }
     n.eatUntil = ateAt + NEEDS.meal.eatSeconds * 1000;
     var hurt = g.__thornswoodHurt;
-    if (n.food >= NEEDS.meal.fullAt) {
+    if (!SURVIVAL_PAUSED && n.food >= NEEDS.meal.fullAt) {
       // Full: the meter does not rise, and the meal starts food sickness.
       write(actorId, n);
       if (hurt && hurt.exposed) { hurt.exposed(actorId, 'food', 'full'); }
       return { taken: true, full: true, line: 'You are already full. It sits badly.' };
     }
     // A row's food of 0 is no hunger at all (spoiled food, #3163), not the default.
-    n.food = clamp(n.food + (row.food === 0 ? 0 : (Number(row.food) || NEEDS.food.def)));
-    if (row.drink) { n.drink = clamp(n.drink + Number(row.drink)); }
+    if (!SURVIVAL_PAUSED) {
+      n.food = clamp(n.food + (row.food === 0 ? 0 : (Number(row.food) || NEEDS.food.def)));
+      if (row.drink) { n.drink = clamp(n.drink + Number(row.drink)); }
+    }
     write(actorId, n);
     if (row.sick && hurt && hurt.exposed) { hurt.exposed(actorId, 'food', row.sick); }
     return { taken: true, line: crossed(actorId, was, n) };
@@ -3243,7 +3791,7 @@
     to matter is worth being told about and every swing before that is not.
   */
   function worked(actorId, key) {
-    if (ignoresNeeds(actorId)) { return ''; }
+    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return ''; }
     var n = settle(actorId);
     var was = { food: bandOf(n.food), drink: bandOf(n.drink), rest: bandOf(n.rest),
                 temp: tempBand(n.temp).name };
@@ -3314,8 +3862,8 @@
 
   /*
     NEEDS.away's row for a kind of rest, or up for somebody who was resting
-    nowhere. A kind the table does not name (#1392's bedroll) is up: it was
-    never given anything for the time away.
+    nowhere. A kind the table does not name is up: it was never given
+    anything for the time away.
   */
   function awayRow(kind) {
     kind = String(kind || '');
@@ -3358,7 +3906,7 @@
 
   /** Too tired to make anything. See CRAFT_REST. */
   function tooTiredToCraft(actorId) {
-    if (ignoresNeeds(actorId)) { return false; }
+    if (SURVIVAL_PAUSED || ignoresNeeds(actorId)) { return false; }
     var n = settle(actorId);
     return n.rest < CRAFT_REST;
   }
@@ -3490,6 +4038,24 @@
         delete here[h];
       }
     }
+    // And the clothes their meter ran on (#6479).
+    for (var wk in wornWarmth) {
+      if (Object.prototype.hasOwnProperty.call(wornWarmth, wk) && online.indexOf(Number(wk)) === -1) {
+        delete wornWarmth[wk];
+      }
+    }
+    // And how they were moving (#6479).
+    for (var mk in movedOf) {
+      if (Object.prototype.hasOwnProperty.call(movedOf, mk) && online.indexOf(Number(mk)) === -1) {
+        delete movedOf[mk];
+      }
+    }
+    // And the square their fires were taken for.
+    for (var fk in fireSquareOf) {
+      if (Object.prototype.hasOwnProperty.call(fireSquareOf, fk) && online.indexOf(Number(fk)) === -1) {
+        delete fireSquareOf[fk];
+      }
+    }
     // And what the server saw of their fire goes with them (#4722).
     [coalsAt, caughtUntil, burnRefusedSaid].forEach(function (book) {
       for (var b in book) {
@@ -3561,6 +4127,88 @@
           try { say(who, line); } catch (e) { }
         }
       } catch (e) { }
+    }
+  }
+
+  /*
+    THE FIRE, MEASURED EVERY SECOND FROM WHERE THE SERVER HAS YOU (#6479).
+
+    Patrick, 7 December: "Temperature is reactive to distance of things like
+    fire". The fire was measured at the 20 second tick and on a /place line,
+    and the client sends one only when its own fire probe's distance moves.
+    That probe knows 44 kinds of fire and the server's table every lit fire
+    placed in the load order, so walking up to a fire the probe does not
+    know sent nothing, and the warmth arrived at the next tick, up to 20
+    seconds later, in one step.
+
+    Now the server asks itself every NEEDS.fire.every, out of its own table
+    and the position it already holds, and once somebody has moved
+    NEEDS.fire.step nearer or further, or into or out of reach, settles
+    them at the old distance and writes the new one. Nobody's client is
+    asked anything.
+  */
+  function fireMoved(was, away) {
+    var had = typeof was === 'number' && was >= 0, has = away >= 0;
+    if (had !== has) { return true; }
+    return had && Math.abs(was - away) >= NEEDS.fire.step;
+  }
+
+  /*
+    The band somebody is moving in now, out of where the server has them a
+    second ago and now (NEEDS.activity). Keeps movedOf's place and still
+    clock; the band itself is moved by fireTick, after it settles.
+  */
+  function movedBand(actorId, n) {
+    var A = NEEDS.activity, now = Date.now();
+    var working = !!(n && n.worked && (now - n.worked) < NEEDS.workFor);
+    var pos = null, cell = '';
+    try {
+      pos = mp.get(actorId, 'pos');
+      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
+    } catch (e) { return working ? 'work' : ''; }
+    var m = movedOf[actorId];
+    if (!Array.isArray(pos) || !isFinite(pos[0])) { return working ? 'work' : (m ? m.band : ''); }
+    if (!m || m.cell !== cell) {
+      // A door or a load: the old place says nothing about the new one.
+      movedOf[actorId] = { pos: pos.slice(0, 3), cell: cell, at: now, stillSince: now, band: m ? m.band : '' };
+      return working ? 'work' : movedOf[actorId].band;
+    }
+    var dt = (now - m.at) / 1000;
+    var dx = pos[0] - m.pos[0], dy = pos[1] - m.pos[1];
+    var went = Math.sqrt(dx * dx + dy * dy);
+    m.pos = pos.slice(0, 3); m.at = now;
+    // Work is not standing still, wherever the hands are.
+    if (went >= A.stillMove || working) { m.stillSince = now; }
+    if (working) { return 'work'; }
+    if (dt > 0 && went / dt >= A.runSpeed) { return 'run'; }
+    if (now - m.stillSince >= A.stillAfter) { return 'still'; }
+    return '';
+  }
+
+  function fireTick() {
+    var online = [];
+    try { online = mp.get(0, 'onlinePlayers') || []; } catch (e) { return; }
+    for (var i = 0; i < online.length; i++) {
+      var who = online[i];
+      try {
+        var before = read(who);
+        if (!before) { continue; }
+        var moved = fireMoved(before.fire, fireHere(who).away);
+        // Into another square or cell: the HUD needs the fires around it.
+        var square = fireSquareKey(who) !== fireSquareOf[who];
+        // Moving, working or standing still: settled in the old band first.
+        var band = movedBand(who, before);
+        var banded = band !== activityBand(who, before);
+        // Into a tent or out of one (NEEDS.tent).
+        var tent = tentHere(who);
+        var tented = tent !== !!before.tent;
+        if (!moved && !square && !banded && !tented) { continue; }
+        var n = settle(who);
+        if (banded) { movedOf[who].band = band; }
+        if (tented) { moveTo(who, n, n.place, n.sky, tent); }
+        if (measureFire(who, n)) { boilSay(who, n); }
+        else if (square || banded || tented) { write(who, n); }
+      } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
     }
   }
 
@@ -3717,7 +4365,55 @@
       '    var food = Math.round(Number(v.food));',
       '    var drink = Math.round(Number(v.drink));',
       '    var rest = Math.round(Number(v.rest));',
-      '    var temp = Math.round(Number(v.temp));',
+      /*
+        THE READING NOW, NOT AT THE LAST WRITE (#6479). The server stamps
+        every record with the target the reading is moving toward and its
+        half lives (heading), and this runs the same curve on from the
+        server's reading, a frame at a time, so the number climbs at a fire
+        and falls in the snow while you stand there instead of jumping at
+        the next write.
+
+        AND THE FIRE IS MEASURED HERE, EVERY FRAME (Patrick, 7 December:
+        "fully live instead of every second"). A record near a fire carries
+        the fires around you and the target at every step of distance from
+        one (fireCurve); the target here is that curve at how far the
+        nearest fire is from where the game draws you this frame, in
+        between its steps, and the far end of it with none in reach.
+      */
+      '    var temp = Number(v.temp);',
+      '    var now = Date.now();',
+      '    if (st.thornswoodTempAt !== v.at || st.thornswoodTempFrom !== temp) {',
+      '      st.thornswoodTempAt = v.at; st.thornswoodTempFrom = temp;',
+      '      st.thornswoodTempLive = temp; st.thornswoodTempSince = now;',
+      '    }',
+      '    var to = Number(v.tempTo);',
+      '    var near = v.tempNear, fires = v.tempFires;',
+      '    if (Array.isArray(near) && near.length > 1 && Array.isArray(fires) && fires.length) {',
+      '      var away = -1;',
+      '      try {',
+      '        var px = ctx.refr.getPositionX(), py = ctx.refr.getPositionY(), pz = ctx.refr.getPositionZ();',
+      '        for (var fi = 0; fi < fires.length; fi++) {',
+      '          var f = fires[fi], dx = f[0] - px, dy = f[1] - py, dz = f[2] - pz;',
+      '          var dd = Math.sqrt(dx * dx + dy * dy + dz * dz);',
+      '          if (away < 0 || dd < away) { away = dd; }',
+      '        }',
+      '      } catch (e) { away = -2; }',
+      '      if (away > -2) {',
+      '        var at = (away < 0 || !(v.tempStep > 0)) ? near.length - 1 : away / v.tempStep;',
+      '        if (!(at < near.length - 1)) { to = Number(near[near.length - 1]); }',
+      '        else { var lo = Math.floor(at); to = Number(near[lo]) + (Number(near[lo + 1]) - Number(near[lo])) * (at - lo); }',
+      '      }',
+      '    }',
+      '    var live = Number(st.thornswoodTempLive);',
+      '    var since = Math.max(0, now - (st.thornswoodTempSince || now));',
+      '    st.thornswoodTempSince = now;',
+      '    if (isFinite(live) && isFinite(to)) {',
+      '      var half = Number(to > live ? v.tempWarm : v.tempCool);',
+      '      if (half > 0) { live = to + (live - to) * Math.pow(0.5, since / half); }',
+      '      st.thornswoodTempLive = live;',
+      '      temp = live;',
+      '    }',
+      '    temp = Math.round(temp);',
       '    if (!isFinite(food) || !isFinite(drink) || !isFinite(rest)) { return; }',
       '    if (!isFinite(temp)) { temp = 50; }',
       /*
@@ -3726,7 +4422,8 @@
       */
       '    var drunk = !!v.drunk;',
       '    var high = !!v.drugged;',
-      '    var sig = food + "|" + drink + "|" + rest + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "");',
+      '    var paused = !!v.survivalPaused;',
+      '    var sig = (paused ? "paused" : food + "|" + drink + "|" + rest) + "|" + temp + "|" + (drunk ? "d" : "") + (high ? "h" : "");',
       '    if (st.thornswoodHud === sig) { return; }',
       '    st.thornswoodHud = sig;',
       '',
@@ -3829,10 +4526,10 @@
       '      return "Burning";',
       '    }',
       '',
-      '    var html = row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
+      '    var html = paused ? "" : row("food", "Hunger", food, tone(food, "#d8b43a"), food + "%") +',
       '               row("drink", "Thirst", drink, tone(drink, "#4fa8e0"), drink + "%") +',
-      '               row("rest", "Rest", rest, tone(rest, "#8fb85e"), rest + "%") +',
-      '               row("temp", "Temp", temp, tempTone(temp),',
+      '               row("rest", "Rest", rest, tone(rest, "#8fb85e"), rest + "%");',
+      '    html += row("temp", "Temp", temp, tempTone(temp),',
       '                   tempWord(temp) + " " + temp);',
       '',
       /*
@@ -4220,6 +4917,9 @@
   if (g.__thornswoodNeedsTimer) { try { clearInterval(g.__thornswoodNeedsTimer); } catch (e) { } }
   g.__thornswoodNeedsTimer = setInterval(guard('needsTick', tick), TICK_MS);
 
+  if (g.__thornswoodFireTimer) { clearInterval(g.__thornswoodFireTimer); }
+  g.__thornswoodFireTimer = setInterval(guard('fireTick', fireTick), NEEDS.fire.every);
+
   g.__thornswoodNeeds = {
     NEEDS: NEEDS, COST: COST, TEMP_COST: TEMP_COST, CRAFT_REST: CRAFT_REST,
     bandOf: bandOf, tempBand: tempBand, consumed: consumed, kindOf: foodKind, groupOf: foodGroup,
@@ -4243,6 +4943,8 @@
     textView: textView,
     ate: ate, resting: resting, worked: worked, bard: bard,
     place: place, tooTiredToCraft: tooTiredToCraft, craftRefusal: craftRefusal,
+    // An equipment change the engine stored, settled at once (#6479).
+    dressed: dressed,
     setBurning: setBurning, reportBurning: reportBurning, burnShown: burnShown,
     fireHere: fireHere, catchFire: catchFire, clearBurning: clearBurning,
     fresh: fresh, clamp: clamp,
@@ -4252,6 +4954,7 @@
     read: read, setForTesting: setForTesting,
     // One pass of the minute tick, for the harnesses (#1382).
     tick: tick,
+    fireTick: fireTick,
     // The hangover, for the physicker's remedy in the wounds panel (#1382).
     hungOver: hungOver, soberUp: soberUp, clearIntoxication: clearIntoxication,
     ignoresNeeds: ignoresNeeds, godmodeChanged: godmodeChanged,
@@ -4259,9 +4962,13 @@
     awayWords: awayWords
   };
 
-  nlog('ready: food empties in', Math.round(100 / NEEDS.drain.food) + 'h,',
-       'drink in', Math.round(100 / NEEDS.drain.drink) + 'h,',
-       'rest in', Math.round(100 / NEEDS.drain.rest) + 'h');
+  if (SURVIVAL_PAUSED) {
+    nlog('ready: hunger, thirst and rest paused; temperature active');
+  } else {
+    nlog('ready: food empties in', Math.round(100 / NEEDS.drain.food) + 'h,',
+         'drink in', Math.round(100 / NEEDS.drain.drink) + 'h,',
+         'rest in', Math.round(100 / NEEDS.drain.rest) + 'h');
+  }
 })();
 // ==== end thornswood needs ====
 

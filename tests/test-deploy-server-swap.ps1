@@ -1,6 +1,9 @@
 <#
   test-deploy-server-swap.ps1
 
+  NIGHTLY CLOCK: 600 seconds. Two hosted Windows merge runs hit the 300
+  second limit while the serial server swap cases were still running.
+
   Deploy-Server.ps1 stages and checks before it stops anything, and puts the
   old files back when the new server does not answer.
 
@@ -216,6 +219,7 @@ Yes 'and what it makes parses with the swap behind it' ($errors.Count -eq 0)
 # ---- run, against a scratch folder ------------------------------------------
 $node = Get-Command node -EA SilentlyContinue
 . (Join-Path $PSScriptRoot 'Windows.ps1')
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 if (-not $OnWindows) {
     Write-Host 'SKIP  the runs: the swap finds the server by its port with Get-NetUDPEndpoint, which only Windows has, and this is not Windows'
     Done
@@ -294,8 +298,13 @@ function WaitUp([int]$port) {
 function StartStub([string]$dir) {
     $p = Start-Process -FilePath $node.Source -WindowStyle Hidden -PassThru `
                        -ArgumentList ('"' + $stub + '" "' + $dir + '" "' + $pidLog + '"')
+    # Held, its handle open, so its number is its own until this run ends
+    # (#7922).
+    $null = $p.Handle
+    $script:stubs[$p.Id] = $p
     return $p.Id
 }
+$script:stubs = @{}
 
 # What gets staged. Every argument is what a real deploy could get wrong.
 function MakeStage {
@@ -394,7 +403,7 @@ log('listening on ' + s.port + (gm.indexOf('udp-only') < 0 ? ' and ' + res : ' o
 // It ends by closing what it listens on, so node ends by itself (#6036).
 function end() { clearInterval(watch); clearTimeout(life); udp.close(); if (tcp) tcp.close(); }
 const watch = setInterval(function () { if (!fs.existsSync(root)) end(); }, 1000);
-const life = setTimeout(end, 600000);
+const life = setTimeout(end, 1800000);
 '@
 
 try {
@@ -424,7 +433,7 @@ try {
         $oldPid = StartStub $root
         $otherPid = StartStub $other
         $up = (WaitUp $P) -and (WaitUp $Q)
-        if (-not $up) { Stop-Process -Id $oldPid, $otherPid -Force -EA SilentlyContinue }
+        if (-not $up) { foreach ($s in $oldPid, $otherPid) { try { if (-not $script:stubs[$s].HasExited) { $script:stubs[$s].Kill() } } catch { } } }
     }
     Yes "the stand-in server is answering on UDP $P and TCP $($P + 1), and the other one on $Q and $($Q + 1)" $up
     if (-not $up) { throw 'no stand-in server came up, so there is nothing to deploy over' }
@@ -628,66 +637,6 @@ try {
     Yes '  and the old server is answering again' ((WaitUp $P) -and ((Owner $P) -ne $running))
     if ($script:fail -gt $failed) { Show }
 
-    # ---- Deploy-Server.ps1, whole: a build that is not live's goes nowhere (#1221)
-    # The shared clone's build held the dev server's settings on 29 Sep. Run
-    # with ssh and scp stand-ins that write down any call, and none may come.
-    $shell = (Get-Process -Id $PID).Path
-    $dsBin = Join-Path $work 'ds-bin'
-    $dsCalls = Join-Path $work 'ds-calls.log'
-    foreach ($n in 'ssh', 'scp') {
-        Put (Join-Path $dsBin ($n + '.ps1')) ("[IO.File]::AppendAllText(`$env:TS_DS_CALLS, ('$n ' + (`$args -join ' ') + [Environment]::NewLine))`r`nexit 1`r`n")
-    }
-    $dsDist = Join-Path $work 'ds-dist'
-    Put (Join-Path $dsDist 'scam_native.node') 'a binary'
-    Put (Join-Path $dsDist 'gamemode.js') '// the build copy'
-    $oldPath = $env:PATH
-    $env:PATH = $dsBin + ';' + $oldPath
-    $env:TS_DS_CALLS = $dsCalls
-    try {
-        foreach ($case in @(
-            @{ Label = 'the dev server''s settings'; Settings = [ordered]@{ port = 7787; name = 'Thornswood Dev'; thornswoodVoicePort = 7789; thornswoodServer = 'dev'; loadOrder = @('c:/x/Skyrim.esm') }
-               Why = @('port 7787, not 7777', 'the dev voice port 7789', 'the name Thornswood Dev', 'thornswoodServer dev') },
-            @{ Label = 'an npcSettings default key'; Settings = [ordered]@{ port = 7777; name = 'Thornswood'; thornswoodVoicePort = 7778; loadOrder = @('c:/x/Skyrim.esm')
-                                                                        npcSettings = @{ default = @{ spawnInInterior = $true } } }
-               Why = @('refuses every NPC') }
-        )) {
-            Put (Join-Path $dsDist 'server-settings.json') ($case.Settings | ConvertTo-Json -Depth 6)
-            if (Test-Path -LiteralPath $dsCalls) { Remove-Item -LiteralPath $dsCalls -Force }
-            $eap = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue'
-            try {
-                $o = (& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $Here 'scripts\deploy\Deploy-Server.ps1') `
-                        -Dist $dsDist -Vps 127.0.0.1 -User test -Root 'C:/Thornswood-Server' -Now 2>&1 | Out-String)
-                $code = $LASTEXITCODE
-            } finally { $ErrorActionPreference = $eap }
-            $failed = $script:fail
-            Yes ("Deploy-Server with a build holding $($case.Label) is refused (exit $code)") ($code -ne 0 -and $o -match "is not the live server's")
-            Yes ('  naming ' + ($case.Why -join ', ')) (@($case.Why | Where-Object { -not $o.Contains($_) }).Count -eq 0)
-            Yes '  before anything went to the box: no ssh, no scp' (-not (Test-Path -LiteralPath $dsCalls))
-            if ($script:fail -gt $failed) { Write-Host (($o -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join "`n") }
-        }
-        # The live server's settings and a JavaScript half that is not the
-        # one records\server-build.json names (#1214): refused, nothing sent.
-        Put (Join-Path $dsDist 'server-settings.json') (([ordered]@{ port = 7777; name = 'Thornswood'; thornswoodVoicePort = 7778; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json -Depth 6)
-        Put (Join-Path $dsDist 'dist_back\skymp5-server.js') '// a JavaScript half from 24 Sep'
-        if (Test-Path -LiteralPath $dsCalls) { Remove-Item -LiteralPath $dsCalls -Force }
-        $eap = $ErrorActionPreference
-        $ErrorActionPreference = 'Continue'
-        try {
-            $o = (& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $Here 'scripts\deploy\Deploy-Server.ps1') `
-                    -Dist $dsDist -Vps 127.0.0.1 -User test -Root 'C:/Thornswood-Server' -Now 2>&1 | Out-String)
-            $code = $LASTEXITCODE
-        } finally { $ErrorActionPreference = $eap }
-        $failed = $script:fail
-        Yes ("Deploy-Server with a JavaScript half that is not the recorded build is refused (exit $code, #1214)") (
-            $code -ne 0 -and $o -match 'not the build this release recorded' -and $o -match 'dist_back/skymp5-server\.js in .* is not the build')
-        Yes '  before anything went to the box: no ssh, no scp' (-not (Test-Path -LiteralPath $dsCalls))
-        if ($script:fail -gt $failed) { Write-Host (($o -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join "`n") }
-    } finally {
-        $env:PATH = $oldPath
-        Remove-Item Env:\TS_DS_CALLS -ErrorAction SilentlyContinue
-    }
-
     # ---- -GamemodeOnly on the box: the blocks (#1089) ------------------------
     # The box's own settings, copied into the stage unchanged by the keep
     # block, check out; and a key that moves on the running server between the
@@ -760,12 +709,23 @@ try {
     Copy-Item -LiteralPath (Join-Path $Here 'scripts') -Destination (Join-Path $gmRepo 'scripts') -Recurse
     Copy-Item -LiteralPath (Join-Path $Here 'layout.json') -Destination (Join-Path $gmRepo 'layout.json')
     Put (Join-Path $gmRepo 'scripts\vps\vps.json') '{ "address": "127.0.0.1" }'
-    Put (Join-Path $gmRepo '.gitignore') "out/`n"
+    Put (Join-Path $gmRepo '.gitignore') "out/`ntemp/`ngame/gamemode-tables/`ngame/content/Thornswood-Content.esp`ngame/data/last-plugin.json`ngame/data/last-plugin.recipe`n"
     Put (Join-Path $gmRepo 'game\gamemode.js') '// gamemode only, one'
     # And its tables (#5191), which the gamemode artifact carries with it.
     Put (Join-Path $gmRepo 'game\gamemode-tables\WAY_OUT.json') '{}'
     Put (Join-Path $gmRepo 'game\content\Thornswood-Content.esp') 'our plugin, two, longer'
     Put (Join-Path $gmRepo 'records\server-build.json') $gmRecordLf
+    $lastPlugin = 'Thornswood-Last.esp'
+    $lastContent = 'the fixture already installed this build of the last plugin'
+    Put (Join-Path $root "plugins\$lastPlugin") $lastContent
+    $lastFile = Get-Item -LiteralPath (Join-Path $root "plugins\$lastPlugin")
+    $lastManifest = @{ plugin = @{ name = $lastPlugin; size = $lastFile.Length; sha256 = (Get-FileHash -LiteralPath $lastFile.FullName).Hash.ToLowerInvariant() } }
+    Put (Join-Path $gmRepo 'game\data\last-plugin.json') ($lastManifest | ConvertTo-Json)
+    Put (Join-Path $gmRepo 'game\data\last-plugin.recipe') 'the installed fixture matches the manifest'
+    $keep = ([IO.File]::ReadAllText((Join-Path $root 'server-settings.json'))) | ConvertFrom-Json
+    $keep.loadOrder = @($keep.loadOrder) + ($far + $lastPlugin)
+    Put (Join-Path $root 'server-settings.json') ($keep | ConvertTo-Json -Depth 8)
+    $ownSettings = [IO.File]::ReadAllBytes((Join-Path $root 'server-settings.json'))
     $gmPrelude = @"
 function Get-ScheduledTask { [CmdletBinding()] param([string]`$TaskName) }
 function Set-ScheduledTask { [CmdletBinding()] param([Parameter(ValueFromPipeline = `$true)]`$InputObject) }
@@ -826,6 +786,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         Copy-Item -LiteralPath $all[-2] -Destination $to -Force
         $global:LASTEXITCODE = 0
     }
+    . (Join-Path $gmRepo 'scripts/mods/ContentPaths.ps1')
     function GmCommit {
         $eap = $ErrorActionPreference
         $ErrorActionPreference = 'Continue'
@@ -834,7 +795,17 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
             & git -C $gmRepo add -A 2>&1 | Out-Null
             & git -C $gmRepo -c user.name=harness -c user.email=harness@invalid -c commit.gpgsign=false commit -q -m step 2>&1 | Out-Null
         } finally { $ErrorActionPreference = $eap }
+        if ($LASTEXITCODE) { throw 'Could not commit the scratch gamemode checkout.' }
+        $head = (& git -C $gmRepo rev-parse HEAD) -join ''
+        $paths = (Get-ThornswoodContentPaths -Repo $gmRepo -Tool 'scripts/mods/Add-ContentRecords.py').Paths
+        $key = (Get-ThornswoodContentKey -Repo $gmRepo -Commit $head -Server dev -Paths $paths).Key
+        $files = [ordered]@{}
+        foreach ($rel in 'game/gamemode-tables/WAY_OUT.json', 'game/content/Thornswood-Content.esp', 'game/data/last-plugin.json', 'game/data/last-plugin.recipe') {
+            $files[$rel] = (Get-FileHash -LiteralPath (Join-Path $gmRepo $rel) -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        Save-ThornswoodLaidBuild -Repo $gmRepo -Server dev -Commit $head -Key $key -From 'the harness' -Files $files
     }
+
     function GmDeploy([hashtable]$more = @{}) {
         $a = @{ Vps = '127.0.0.1'; User = 'test'; Root = $root; Task = 'Thornswood Test Swap'; Wait = 30; Now = $true; GamemodeOnly = $true }
         foreach ($k in $more.Keys) { $a[$k] = $more[$k] }
@@ -864,7 +835,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
     function Untouched([string]$dir) {
         $rows = @()
         foreach ($l in ((Tree $dir) -split "`n")) {
-            if ($l -match '^\\(gamemode\.js|thornswood-build\.json|server-settings\.json|plugins\\Thornswood-Content\.esp|data\\thornswood-deploy\.json)\|' -or
+            if ($l -match '^\\(gamemode\.js|gamemode-tables\\[^|]+|thornswood-build\.json|server-settings\.json|plugins\\Thornswood-Content\.esp|data\\thornswood-deploy\.json)\|' -or
                 $l -match '^\\\.(prev|stage|undone)-') { continue }
             $rows += $l
         }
@@ -875,11 +846,83 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         Yes '-GamemodeOnly, whole: ssh and scp are the stand-ins here, so nothing can reach a server' (
             (Get-Command ssh).CommandType -eq 'Function' -and (Get-Command scp).CommandType -eq 'Function')
         GmCommit
+
+        # ---- Deploy-Server.ps1, whole: a build that is not live's goes nowhere (#1221)
+        # The shared clone's build held the dev server's settings on 29 Sep. Run
+        # with ssh and scp stand-ins that write down any call, and none may come.
+        $shell = (Get-Process -Id $PID).Path
+        $dsBin = Join-Path $work 'ds-bin'
+        $dsCalls = Join-Path $work 'ds-calls.log'
+        foreach ($n in 'ssh', 'scp') {
+            Put (Join-Path $dsBin ($n + '.ps1')) ("[IO.File]::AppendAllText(`$env:TS_DS_CALLS, ('$n ' + (`$args -join ' ') + [Environment]::NewLine))`r`nexit 1`r`n")
+        }
+        $dsDist = Join-Path $work 'ds-dist'
+        Put (Join-Path $dsDist 'scam_native.node') 'a binary'
+        Put (Join-Path $dsDist 'gamemode.js') '// the build copy'
+        $oldPath = $env:PATH
+        $env:PATH = $dsBin + ';' + $oldPath
+        $env:TS_DS_CALLS = $dsCalls
+        try {
+            foreach ($case in @(
+                @{ Label = 'the dev server''s settings'; Settings = [ordered]@{ port = 7787; name = 'Thornswood Dev'; thornswoodVoicePort = 7789; thornswoodServer = 'dev'; loadOrder = @('c:/x/Skyrim.esm') }
+                   Why = @('port 7787, not 7777', 'the dev voice port 7789', 'the name Thornswood Dev', 'thornswoodServer dev') },
+                @{ Label = 'an npcSettings default key'; Settings = [ordered]@{ port = 7777; name = 'Thornswood'; thornswoodVoicePort = 7778; loadOrder = @('c:/x/Skyrim.esm')
+                                                                            npcSettings = @{ default = @{ spawnInInterior = $true } } }
+                   Why = @('refuses every NPC') }
+            )) {
+                Put (Join-Path $dsDist 'server-settings.json') ($case.Settings | ConvertTo-Json -Depth 6)
+                if (Test-Path -LiteralPath $dsCalls) { Remove-Item -LiteralPath $dsCalls -Force }
+                $eap = $ErrorActionPreference
+                $ErrorActionPreference = 'Continue'
+                try {
+                    $o = (& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $gmRepo 'scripts\deploy\Deploy-Server.ps1') `
+                            -Dist $dsDist -Vps 127.0.0.1 -User test -Root 'C:/Thornswood-Server' -Now 2>&1 | Out-String)
+                    $code = $LASTEXITCODE
+                } finally { $ErrorActionPreference = $eap }
+                $failed = $script:fail
+                Yes ("Deploy-Server with a build holding $($case.Label) is refused (exit $code)") ($code -ne 0 -and $o -match "is not the live server's")
+                Yes ('  naming ' + ($case.Why -join ', ')) (@($case.Why | Where-Object { -not $o.Contains($_) }).Count -eq 0)
+                Yes '  before anything went to the box: no ssh, no scp' (-not (Test-Path -LiteralPath $dsCalls))
+                if ($script:fail -gt $failed) { Write-Host (($o -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join "`n") }
+            }
+            # The live server's settings and a JavaScript half that is not the
+            # one records\server-build.json names (#1214): refused, nothing sent.
+            Put (Join-Path $dsDist 'server-settings.json') (([ordered]@{ port = 7777; name = 'Thornswood'; thornswoodVoicePort = 7778; loadOrder = @('c:/x/Skyrim.esm') }) | ConvertTo-Json -Depth 6)
+            $commit = '1234567890abcdef1234567890abcdef12345678'
+            $binary = Get-Item -LiteralPath (Join-Path $dsDist 'scam_native.node')
+            $native = @{ sha256 = (Get-FileHash -LiteralPath $binary.FullName).Hash.ToLowerInvariant(); bytes = $binary.Length; commit = $commit }
+            $js = '// the recorded JavaScript half'
+            $preflightRecord = @{ binary = $binary.Name; sha256 = $native.sha256; bytes = $native.bytes; source = @{commit = $commit}
+                files = @{ 'scam_native.node' = $native; 'dist_back/skymp5-server.js' = @{sha256 = (Sha $js); bytes = $js.Length; commit = $commit} } }
+            Put (Join-Path $gmRepo 'records\server-build.json') ($preflightRecord | ConvertTo-Json -Depth 6)
+            GmCommit
+            Put (Join-Path $dsDist 'dist_back\skymp5-server.js') '// a JavaScript half from 24 Sep'
+            if (Test-Path -LiteralPath $dsCalls) { Remove-Item -LiteralPath $dsCalls -Force }
+            $eap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            try {
+                $o = (& $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File (Join-Path $gmRepo 'scripts\deploy\Deploy-Server.ps1') `
+                        -Dist $dsDist -Vps 127.0.0.1 -User test -Root 'C:/Thornswood-Server' -Now 2>&1 | Out-String)
+                $code = $LASTEXITCODE
+            } finally { $ErrorActionPreference = $eap }
+            $failed = $script:fail
+            Yes ("Deploy-Server with a JavaScript half that is not the recorded build is refused (exit $code, #1214)") (
+                $code -ne 0 -and $o -match 'not the build this release recorded' -and $o -match 'dist_back/skymp5-server\.js in .* is not the build')
+            Yes '  before anything went to the box: no ssh, no scp' (-not (Test-Path -LiteralPath $dsCalls))
+            if ($script:fail -gt $failed) { Write-Host (($o -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -Last 12) -join "`n") }
+        } finally {
+            $env:PATH = $oldPath
+            Remove-Item Env:\TS_DS_CALLS -ErrorAction SilentlyContinue
+        }
+
+        Put (Join-Path $gmRepo 'records\server-build.json') $gmRecordLf
+        GmCommit
         Put (Join-Path $root 'plugins\Thornswood-Content.esp') 'our plugin, one'
         # The kept .prev an earlier case left, dated 2099 so it is the newest,
         # goes, so the put-backs below take the folders these runs made.
         Get-ChildItem -LiteralPath $root -Directory -Force | Where-Object { $_.Name -like '.prev-2099*' } |
             ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force }
+        Put (Join-Path $root 'gamemode-tables\WAY_OUT.json') '{"before":true}'
         $origGamemode = Text (Join-Path $root 'gamemode.js')
         $origStamp = Text (Join-Path $root 'thornswood-build.json')
 
@@ -935,9 +978,11 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         $new = @(Prevs | Where-Object { $prevsBefore -notcontains $_ })
         $kept = @()
         if ($new.Count -eq 1) { $kept = @(Get-ChildItem -LiteralPath $new[0] -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($new[0].Length + 1) } | Sort-Object) }
-        Yes '  and swapped only gamemode.js, the stamp, the box''s own settings and our plugin, which had another size' (
-            ($kept -join ',') -eq 'gamemode.js,plugins\Thornswood-Content.esp,server-settings.json,thornswood-build.json' -and
-            $said -match 'swapped in 4 file\(s\)')
+        Yes '  and swapped the gamemode, its table, the stamp, the box settings and the changed plugin' (
+            ($kept -join ',') -eq ((@('gamemode.js','gamemode-tables\WAY_OUT.json','plugins\Thornswood-Content.esp','server-settings.json','thornswood-build.json') | Sort-Object) -join ',') -and
+            $said -match 'swapped in 5 file\(s\)' -and
+            (Text (Join-Path $root 'gamemode-tables\WAY_OUT.json')) -eq '{}' -and
+            (Text (Join-Path $new[0] 'gamemode-tables\WAY_OUT.json')) -eq '{"before":true}')
         Yes '  and the settings live are the server''s own, byte for byte, read back with no key allowed to move' (
             [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root 'server-settings.json'))) -eq [Convert]::ToBase64String($ownSettings) -and
             $said -match 'read back: every setting outside this release is the one the server had')
@@ -967,9 +1012,9 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         $new = @(Prevs | Where-Object { $prevsBefore -notcontains $_ })
         $kept = @()
         if ($new.Count -eq 1) { $kept = @(Get-ChildItem -LiteralPath $new[0] -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($new[0].Length + 1) } | Sort-Object) }
-        Yes '-GamemodeOnly with our plugin the same bytes as the box''s sends it not, and swaps only the three' (
-            $r.Ok -and $said -match 'our plugins \(Thornswood-Content\.esp[^)]*\) are on the VPS at the same bytes' -and $said -match 'swapped in 3 file\(s\)' -and
-            ($kept -join ',') -eq 'data\thornswood-deploy.json,gamemode.js,server-settings.json,thornswood-build.json' -and
+        Yes '-GamemodeOnly keeps the matching plugins and swaps the gamemode, the table, the stamp and settings' (
+            $r.Ok -and $said -match 'our plugins \(Thornswood-Content\.esp[^)]*\) are on the VPS at the same bytes' -and $said -match 'swapped in 4 file\(s\)' -and
+            ($kept -join ',') -eq ((@('data\thornswood-deploy.json','gamemode.js','gamemode-tables\WAY_OUT.json','server-settings.json','thornswood-build.json') | Sort-Object) -join ',') -and
             (Text (Join-Path $root 'gamemode.js')) -eq '// gamemode only, two')
         if ($script:fail -gt $failed) { Show }
 
@@ -986,6 +1031,7 @@ function Start-ScheduledTask { [CmdletBinding()] param([string]`$TaskName)
         Yes '  and once more brings back the gamemode and plugin from before the first, the settings unchanged throughout' (
             $r.Ok -and (Text (Join-Path $root 'gamemode.js')) -eq $origGamemode -and (Text (Join-Path $root 'thornswood-build.json')) -eq $origStamp -and
             (Text (Join-Path $root 'plugins\Thornswood-Content.esp')) -eq 'our plugin, one' -and
+            (Text (Join-Path $root 'gamemode-tables\WAY_OUT.json')) -eq '{"before":true}' -and
             [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $root 'server-settings.json'))) -eq [Convert]::ToBase64String($ownSettings) -and
             (WaitUp $P) -and ((Owner $Q) -eq $otherPid))
         if ($script:fail -gt $failed) { Show }
@@ -1064,9 +1110,9 @@ finally {
     if (Test-Path -LiteralPath $pidLog) {
         foreach ($id in @(Get-Content -LiteralPath $pidLog)) {
             $proc = Get-CimInstance Win32_Process -Filter ("ProcessId = " + [int]$id) -EA SilentlyContinue
-            if ($proc -and $proc.CommandLine -and $proc.CommandLine.Contains($work)) {
-                Stop-Process -Id ([int]$id) -Force -EA SilentlyContinue
-            }
+            # By the mark of what CIM found, not the number: it may end after
+            # the look, and its number go to another harness's process (#7922).
+            if ($proc -and $proc.CommandLine -and $proc.CommandLine.Contains($work)) { Stop-MarkedProcess (Get-ProcessMark $proc) }
         }
     }
     Start-Sleep -Milliseconds 300

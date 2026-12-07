@@ -34,7 +34,7 @@ namespace Thornswood
             string text = sb.ToString().Trim();
             if (text.Length == 0)
             {
-                why = "Say in a few words what the picture shows. It is what someone using a screen reader hears in its place.";
+                why = "Say in a few words what the picture or video shows. A screen reader uses this description.";
                 return null;
             }
             if (text.Length > Most)

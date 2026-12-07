@@ -194,7 +194,6 @@ Set-Service sshd -StartupType Automatic
 Restart-Service sshd
 'installed ' + `$have.Count + ' key(s)'
 "@
-    $b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($remote))
     # PowerShell 7 first, then the key in it (#5356). A new Windows Server
     # has only Windows PowerShell, and everything on the box runs in pwsh, so
     # this first login puts the one pinned release there before anything
@@ -209,7 +208,7 @@ Restart-Service sshd
     $line = 'if not exist ' + $pwshExe + ' (curl.exe -fsSL -o ' + $msi + ' ' + $PwshUrl +
             ' && certutil -hashfile ' + $msi + ' SHA256 | findstr /i /x ' + $PwshSha256 +
             ' >nul && start "" /wait msiexec /i ' + $msi + ' /quiet /norestart & del ' + $msi + ') & ' +
-            $pwshExe + ' -NoProfile -EncodedCommand ' + $b64
+            (Get-ThornswoodFarCommand -Script $remote -Exe $pwshExe)
     Invoke-ThornswoodNative { & ssh -o StrictHostKeyChecking=yes $target $line }
     if ($LASTEXITCODE -ne 0) { Die "that did not go through (ssh exited with $LASTEXITCODE). Nothing was changed here. Permission denied means this box takes no password: the VNC console is the way in. Not recognized means PowerShell $PwshVersion did not install: the box could not fetch it, or it did not match its SHA-256, and nothing else was done." }
     try { $null = Set-ThornswoodBridgeSsh -Address $VpsHost -User $VpsUser -KeyPath $KeyPath -Direct } catch { Die $_.Exception.Message }

@@ -20,6 +20,12 @@
   the bot can read the server, and whether every role the config names
   exists. Same check as before.
 
+  It ends 1 when it found anything wrong, outside or on the box, and 0 only
+  when it found nothing. On the box that counts a setting that is missing or
+  not what it should be, a bot that cannot read the server or its roles, a
+  role the config names that the server does not have, a box with no node,
+  and a check that could not be sent or could not reach the box (#4859).
+
   Nothing here names a machine. The site address comes from the launcher's
   own config (launcher\app\Config.cs). The ssh half reaches the box the way
   every box script does, at scripts\vps\vps.json's address and user
@@ -238,13 +244,7 @@ else {
   $rootWin = $Root.Replace('/','\')
 
   . (Join-Path $PSScriptRoot 'Send-Script.ps1')
-  function Remote($script) {
-    # Send-Script.ps1 (issue #1070): a long script goes by scp and its run takes
-    # it off the box before it runs, and the far side's exit code comes back. A copy
-    # that did not arrive is said here rather than stopping the whole check.
-    try { return (Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script $script) }
-    catch { $script:problems++; return "  could not send the check to $Vps" }
-  }
+  function Remote($script) { return (Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script $script) }
 
   # All of this runs up there in node, because node is what the site uses and a
   # thing that works in PowerShell but not in node is not an answer.
@@ -252,6 +252,12 @@ else {
 const https=require('https'),fs=require('fs');
 const cfg=JSON.parse(fs.readFileSync('ROOTWIN\\config.json','utf8').replace(/^\uFEFF/,''));
 const who=process.argv[2]||'';
+// A line that says something is wrong with the site's Discord set up ends the
+// check 1, so the PowerShell that runs it counts it (#4859). A person's own
+// standing under -Who (not in the server, banned, no play role) is an answer,
+// not a problem with the site.
+const bad=(m)=>{process.exitCode=1;console.log(m)};
+const say=(label,v,ok)=>(ok?console.log:bad)(label+v);
 const get=(p)=>new Promise(r=>{
   const q=https.get({hostname:'discord.com',path:'/api/v10'+p,
     headers:{Authorization:'Bot '+cfg.discord.botToken}},(s)=>{
@@ -289,20 +295,22 @@ const tokenLooks=(v,cid)=>{
   return 'set, and it belongs to this application';
 };
 (async()=>{
-  console.log('client id     ' + (cfg.discord.clientId||'MISSING'));
-  console.log('client secret ' + secretLooks(cfg.discord.clientSecret));
-  console.log('bot token     ' + tokenLooks(cfg.discord.botToken, cfg.discord.clientId));
-  console.log('guild id      ' + (cfg.discord.guildId||'MISSING'));
+  say('client id     ',cfg.discord.clientId||'MISSING',!!cfg.discord.clientId);
+  const sec=secretLooks(cfg.discord.clientSecret);
+  say('client secret ',sec,sec==='set');
+  const tok=tokenLooks(cfg.discord.botToken, cfg.discord.clientId);
+  say('bot token     ',tok,tok==='set, and it belongs to this application');
+  say('guild id      ',cfg.discord.guildId||'MISSING',!!cfg.discord.guildId);
   console.log('invite        ' + (cfg.discord.invite||'not set'));
   console.log('patreon       ' + (cfg.patreon||'not set'));
   console.log('admin ids     ' + (cfg.admins||[]).join(', '));
   console.log('lets into the game: ' + ((cfg.access&&cfg.access.play)||[]).join(', '));
   console.log('');
   if(!cfg.discord.botToken||!cfg.discord.guildId){
-    console.log('NO BOT. Only the admin ids above can get in.');return;}
+    bad('NO BOT. Only the admin ids above can get in.');return;}
   const g=await get('/guilds/'+cfg.discord.guildId);
   if(g.c!==200){
-    console.log('THE BOT CANNOT READ THE SERVER. Discord answered '+g.c+
+    bad('THE BOT CANNOT READ THE SERVER. Discord answered '+g.c+
       (g.c===401?(appIdIn(cfg.discord.botToken)
         ?'  (this IS a real bot token for the right application, so it has been '+
          'reset since. Get a fresh one: developer portal, Bot, Reset Token.)'
@@ -313,18 +321,18 @@ const tokenLooks=(v,cid)=>{
     return;}
   console.log('bot reads "'+g.b.name+'"');
   const r=await get('/guilds/'+cfg.discord.guildId+'/roles');
-  if(r.c!==200){console.log('but it cannot read the roles: '+r.c);return;}
+  if(r.c!==200){bad('but it cannot read the roles: '+r.c);return;}
   console.log(r.b.length+' roles visible');
   const want=((cfg.access&&cfg.access.play)||[]).concat((cfg.access&&cfg.access.admin)||[]);
   const have=r.b.map(x=>x.name);
   const missing=want.filter(n=>have.indexOf(n)<0);
-  if(missing.length)console.log('NAMED IN config BUT NOT IN THE SERVER: '+missing.join(', '));
+  if(missing.length)bad('NAMED IN config BUT NOT IN THE SERVER: '+missing.join(', '));
   else console.log('every role the config names exists in the server');
   if(who){
     console.log('');
     const m=await get('/guilds/'+cfg.discord.guildId+'/members/'+who);
     if(m.c===404){console.log(who+' is NOT in the server.');return;}
-    if(m.c!==200){console.log('could not look '+who+' up: '+m.c);return;}
+    if(m.c!==200){bad('could not look '+who+' up: '+m.c);return;}
     const byId={};r.b.forEach(x=>byId[x.id]=x.name);
     const mine=(m.b.roles||[]).map(i=>byId[i]).filter(Boolean);
     const name=m.b.nick||(m.b.user&&(m.b.user.global_name||m.b.user.username))||who;
@@ -342,19 +350,44 @@ const tokenLooks=(v,cid)=>{
   $js = $js.Replace('ROOTWIN', $rootWin.Replace('\','\\'))
   $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($js))
 
-  Write-Host ''
-  Remote @"
+  # node's own exit code is the far side's, so a problem it found comes back.
+  $farText = @"
 `$ErrorActionPreference = 'Continue'
 `$f = Join-Path `$env:TEMP 'tw-check.js'
+if (-not (Get-Command node -ErrorAction SilentlyContinue)) { 'NO NODE ON THE BOX, so the check could not run there'; exit 3 }
 [IO.File]::WriteAllText(`$f, [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$b64')))
 & node `$f '$Who'
+`$rc = `$LASTEXITCODE
 Remove-Item `$f -Force -EA SilentlyContinue
-"@ | ForEach-Object { "  $_" }
+exit `$rc
+"@
+  Write-Host ''
+  # Send-Script.ps1 (issue #1070): a long script goes by scp and its run takes
+  # it off the box before it runs, and the far side's exit code comes back. A
+  # send that did not get there is said and counted rather than stopping the
+  # whole check, and so is a check that ran and found something wrong (#4859).
+  $boxBefore = $problems
+  $global:LASTEXITCODE = 0
+  $sent = $true
+  try { $answer = @(Remote $farText) }
+  catch { $sent = $false; $answer = @("could not send the check to ${Vps}: " + $_.Exception.Message) }
+  $boxCode = $LASTEXITCODE
+  # A long script goes by scp first, and a copy that did not arrive comes back
+  # as this error with scp's exit code: nothing ran there.
+  if (@($answer | Where-Object { $_ -is [Management.Automation.ErrorRecord] -and $_.FullyQualifiedErrorId -eq 'ThornswoodScriptNotCopied' }).Count) { $sent = $false }
+  $answer | ForEach-Object { "  $_" }
+  Write-Host ''
+  if (-not $sent) { Bad "the check was not sent to $Vps, so the box was not asked." }
+  elseif ($boxCode -eq 255) { Bad "ssh could not reach $Vps (exit 255), so the box was not asked." }
+  elseif ($boxCode -ne 0) { Bad "the box found something wrong with the site's Discord set up (exit $boxCode): the lines above say what." }
+  if ($problems -gt $boxBefore) { Write-Host "  $($problems - $boxBefore) problem$(if ($problems - $boxBefore -ne 1) { 's' }) on the box." -ForegroundColor Yellow }
+  else { Write-Host '  Nothing wrong on the box.' -ForegroundColor Green }
 }
 
 Write-Host ''
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }
-# A problem found, outside or on the way to the box, ends it 1, so the gate's
-# Check-Site verb and anything else that runs it can tell (#2862).
+# A problem found, outside, on the way to the box or on it, ends it 1, so the
+# gate's Check-Site verb and anything else that runs it can tell (#2862,
+# #4859).
 if ($problems) { exit 1 }
 exit 0
