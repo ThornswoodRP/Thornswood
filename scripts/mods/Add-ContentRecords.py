@@ -492,9 +492,9 @@ CONTENTS = (
      'own', 'fishing'),
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
     (r'COBJ ThornswoodRecipeLinenWrap$', 'own', 'linen'),
-    # Bone meal and dwarven oil (#4675) are stock other recipes ask for. One
-    # short word, because the description has 512 bytes in all.
-    (r'COBJ ThornswoodRecipe(BoneMeal|DwarvenOil)$', 'own', 'stock'),
+    # Bone meal and dwarven oil (#4675) are materials other recipes ask for,
+    # under the materials group (#8465).
+    (r'COBJ ThornswoodRecipe(BoneMeal|DwarvenOil)$', 'own', 'materials'),
     # The treatments and the Physicker's potion recipes (#3470) are one word,
     # because the description has 512 bytes and a row of its own ran over.
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Bandage|Splint|Poultice|Remedy)$|COBJ ThornswoodRecipePotion\w+$',
