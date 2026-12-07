@@ -1237,7 +1237,6 @@ async function handle(req, res) {
     };
     // Byte range when asked: a recording will not play in Safari/iOS without it,
     // the same reason public/ and /file already call rangeReply.
-    if (rangeReply(req, res, file, st.size, shotKind, head)) return;
     const shotWhole = Object.assign({}, shotKind, {
       'content-length': st.size,
       'accept-ranges': 'bytes'
