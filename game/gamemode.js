@@ -41082,8 +41082,8 @@ return module.exports;
     owns is a fact about the build and the server is the side that holds it.
   */
   var HALF_MAKES_NOTHING = {
-    bulwark: 'Warriors do not craft. Bulwark is a half of how you fight, and classes.md gives it manoeuvres rather than recipes. There is nothing in the game records for it to make.',
-    berserker: 'Warriors do not craft. Berserker is a half of how you fight, and classes.md gives it manoeuvres rather than recipes. There is nothing in the game records for it to make.',
+    bulwark: 'Warriors do not craft. Bulwark is a half of how you fight, and what it learns is maneuvers rather than recipes. There is nothing in the game records for it to make.',
+    berserker: 'Warriors do not craft. Berserker is a half of how you fight, and what it learns is maneuvers rather than recipes. There is nothing in the game records for it to make.',
     blightbrewer: 'Skyrim has no alchemy recipes. A potion is worked out from the effects its ingredients share, in the alchemy menu, with no recipe involved at all, so your poisons are mixed there and not from a book.',
     physicker: 'Skyrim has no alchemy recipes. A potion is worked out from the effects its ingredients share, in the alchemy menu, with no recipe involved at all, so your medicines are mixed there and not from a book.',
     wardweaver: 'Enchanting a cuirass or a robe is the enchanting table and not a recipe. The only enchanting recipes in this build are staves, and a staff is a weapon, so they belong to the Bladebinder.'
@@ -51380,8 +51380,8 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         if (src === 'none' && !written) {
           toProfile(profileId,
             'This server has no playtester list to check, so /tp refuses everybody. ' +
-            'That is a server fault rather than anything about you: private\door.json ' +
-            'is missing, so the roles never arrive. Profile ' + profileId + '.');
+            'That is a server fault rather than anything about you: the list of who may ' +
+            'use it never reached the server. Profile ' + profileId + '.');
           log('/tp refused profile ' + profileId + ' and there is NO ROLE SOURCE AT ALL: ' +
               'no door.json roster and no written lists in server-settings.json');
           return;

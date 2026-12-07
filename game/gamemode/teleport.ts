@@ -1977,8 +1977,8 @@
         if (src === 'none' && !written) {
           toProfile(profileId,
             'This server has no playtester list to check, so /tp refuses everybody. ' +
-            'That is a server fault rather than anything about you: private\door.json ' +
-            'is missing, so the roles never arrive. Profile ' + profileId + '.');
+            'That is a server fault rather than anything about you: the list of who may ' +
+            'use it never reached the server. Profile ' + profileId + '.');
           log('/tp refused profile ' + profileId + ' and there is NO ROLE SOURCE AT ALL: ' +
               'no door.json roster and no written lists in server-settings.json');
           return;

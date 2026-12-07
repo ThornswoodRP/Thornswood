@@ -113,12 +113,11 @@ Everything it needs is in env:
                    every half hour (#5184), default
                    C:\Thornswood-Admin\for-bot\github-token.json. Read at
                    each call; while it holds a token that has not ended, that
-                   is the token
-  GITHUB_TOKEN     the token used when that file has none: for the
-                   repository's issues, read and write: the rule comments and
-                   Report a problem (#3155) write. A secret, set only in
-                   bot.env.json. With neither, no #known-issues posts and no
-                   problems filed
+                   is the token, for the repository's issues, read and
+                   write: the rule comments and Report a problem (#3155)
+                   write. With none, no #known-issues posts and no problems
+                   filed. GITHUB_TOKEN in bot.env.json is no longer read
+                   (#6073)
   PROBLEM_LABELS   labels a filed problem gets, default Tester report,area: triage
   PROBLEM_CHANNEL  channel the Report a problem panel lives in, default
                    TEST_FINDINGS_CHANNEL
