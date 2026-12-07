@@ -104,7 +104,7 @@ namespace Thornswood
             }
             catch (Exception ex) when (ex is JsonException || ex is KeyNotFoundException || ex is InvalidOperationException)
             {
-                why = "words-build.json is not the shape words.yml writes: " + ex.Message;
+                why = "words-build.json is not the shape words.yml writes: " + Failure.Why("VoiceWordsEngine, words-build.json", ex);
                 return null;
             }
         }
