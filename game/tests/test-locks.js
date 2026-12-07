@@ -594,7 +594,9 @@ function liftFn(name) {
     // No jail in this town: the cells (#502) are tests/test-502-jail-cells.js.
     return new Function('BUILDING_BY_DOOR', 'WAY_OUT', 'claims', 'holderOf', 'holdsKey',
       'holdsDeed', 'idOf', 'jailHoldOf', 'cellLists', 'holdsMasterKey',
-      'var doorIndex = null;\n' + parts.filter(Boolean).join('\n') +
+      // No jail and no road to one in this town, so no guard passes (#5969):
+      // game/tests/test-5969-jail-road.js holds that.
+      'var doorIndex = null;\nfunction guardsPass() { return false; }\n' + parts.filter(Boolean).join('\n') +
       '\nreturn { shutFor: shutFor, mayPass: mayPass,' +
       ' wayOut: typeof wayOut === "function" ? wayOut : null };')(
       BY, OUT, claims,

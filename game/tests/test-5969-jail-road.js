@@ -1,0 +1,259 @@
+'use strict';
+/*
+  test-5969-jail-road.js
+
+  #5969. Falkreath Barracks is the only way into Falkreath Jail, and anybody
+  could claim it and lock it, so the hold's guards had no way to their own
+  cells. A claim's lock shuts every way into a building; since #5969 the
+  hold's guards pass their jail building and the road in to it (JAIL_ROAD,
+  out of scripts/dev/Build-JailTable.py) whatever lock a claim put there.
+
+  The real property block runs over a pretend engine with the real door,
+  building and jail tables and game/data/doors.json, all out of the content
+  build. Every jail building and every building on any jail's road is held
+  by somebody else and locked, and there is one guard of each of the ten
+  holds and one person who is no guard. For each of the ten jails it walks
+  the door table from open ground, door by door, through only the doors the
+  server tells that person's game are open, and checks:
+    - the hold's own guard reaches the jail;
+    - nobody else does, a guard of another hold and the person who is no
+      guard: the locks still bite;
+    - the road is what the door table says: every building on it has a door
+      straight into the jail or into another road building, and a jail with
+      no door of its own to open ground has a road;
+  and that the claims, deeds and the lock key's words are untouched: the
+  holder still holds each, the guard is offered no Lock or Unlock at a road
+  building's door, and the server's mayPass says the same as the pushed
+  lists.
+*/
+const REPO_DIR = require('path').join(__dirname, '..', '..');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const vm = require('vm');
+const CR = String.fromCharCode(13);
+const read = function (p) { return fs.readFileSync(p, 'utf8').split(CR).join(''); };
+const T = require('../../tests/gamemode-tables.js');
+const gm = T.joined(read(process.env.GM || path.join(REPO_DIR, 'game', 'gamemode.js')));
+let pass = 0, fail = 0;
+function yes(what, cond) {
+  if (cond) { pass++; console.log('PASS  ' + what); }
+  else { fail++; console.log('FAIL  ' + what); }
+}
+function done() {
+  console.log('');
+  console.log(pass + ' passed, ' + fail + ' failed');
+  process.exitCode = fail ? 1 : 0;
+}
+function slice(src, start, end) {
+  const a = src.indexOf(start);
+  if (a < 0) { return null; }
+  const b = src.indexOf(end, a + start.length);
+  return b < 0 ? null : src.slice(a, b + end.length);
+}
+
+const HOLDS10 = ['whiterun', 'solitude', 'riften', 'markarth', 'windhelm',
+                 'falkreath', 'morthal', 'dawnstar', 'winterhold', 'ravenrock'];
+const BUILDING_BY_DOOR = T.table('BUILDING_BY_DOOR');
+const BUILDING_NAME = T.table('BUILDING_NAME');
+const WAY_OUT = T.table('WAY_OUT');
+const JAIL_BUILDING = T.table('JAIL_BUILDING');
+const JAIL_ROAD = T.table('JAIL_ROAD');
+const DOORS = JSON.parse(read(path.join(REPO_DIR, 'game', 'data', 'doors.json')));
+const propBlock = slice(gm, '// ==== thornswood property ====', '// ==== end thornswood property ====');
+yes('the property block and the door, jail and road tables are there', !!propBlock && !!JAIL_ROAD &&
+    Object.keys(JAIL_BUILDING).length === 10 && !!DOORS.doors && !!DOORS.cells);
+if (!propBlock) { done(); } else {
+
+const JAIL_OF = {};
+Object.keys(JAIL_BUILDING).forEach(function (b) { JAIL_OF[JAIL_BUILDING[b]] = b; });
+yes('T1 each of the ten holds has one jail building', HOLDS10.every(function (h) { return !!JAIL_OF[h]; }));
+
+// The door table as steps: a door stands in one cell and leads into the
+// building it belongs to. Open ground is any cell that is not an interior.
+function interior(c) { return !!(DOORS.cells[c] && DOORS.cells[c].interior); }
+const INTO = {};   // building -> [{door, from}]
+Object.keys(BUILDING_BY_DOOR).forEach(function (d) {
+  const b = BUILDING_BY_DOOR[d];
+  const at = DOORS.doors[d] && DOORS.doors[d].cell;
+  if (!at || !interior(b) || at === b) { return; }
+  (INTO[b] = INTO[b] || []).push({ door: d, from: at });
+});
+function ownGround(b) { return (INTO[b] || []).some(function (s) { return !interior(s.from); }); }
+
+// The road the table holds, checked against the door table.
+const roadOf = {};
+Object.keys(JAIL_ROAD).forEach(function (b) {
+  (JAIL_ROAD[b] || []).forEach(function (h) { (roadOf[h] = roadOf[h] || []).push(b); });
+});
+yes('T2 every road building is a building of the door table, on the road to a jail of one of the ten holds',
+    Object.keys(JAIL_ROAD).every(function (b) {
+      return !!BUILDING_NAME[b] && Array.isArray(JAIL_ROAD[b]) && JAIL_ROAD[b].length > 0 &&
+        JAIL_ROAD[b].every(function (h) { return HOLDS10.indexOf(h) !== -1; });
+    }));
+HOLDS10.forEach(function (h) {
+  const jail = JAIL_OF[h];
+  const road = roadOf[h] || [];
+  const leads = road.every(function (b) {
+    return (INTO[jail] || []).some(function (s) { return s.from === b; }) ||
+      road.some(function (o) { return (INTO[o] || []).some(function (s) { return s.from === b; }); });
+  });
+  yes('T3 ' + h + ': ' + BUILDING_NAME[jail] + (ownGround(jail) ? ' has a door of its own to open ground' :
+      ' is reached through ' + road.map(function (b) { return BUILDING_NAME[b]; }).join(' and ')) +
+      ', and every road building leads into it',
+      leads && (ownGround(jail) ? road.length === 0 : road.length > 0));
+});
+yes('T4 Falkreath Jail is reached through Falkreath Barracks, the case the issue measured',
+    (roadOf.falkreath || []).map(function (b) { return BUILDING_NAME[b]; }).join() === 'Falkreath Barracks');
+
+// ============================================================== the server
+const clock = { t: Date.UTC(2026, 11, 7, 7, 0, 0) };
+class FakeDate extends Date { static now() { return clock.t; } }
+// Every plugin its own load order slot, so a door of SkyrimSewers.esp is a
+// door the pretend engine knows as well as one of Skyrim.esm.
+const SLOTS = [];
+function idOf(desc) {
+  const m = /^([0-9a-f]+):(.+)$/i.exec(String(desc || ''));
+  if (!m) { return 0; }
+  let i = SLOTS.indexOf(m[2].toLowerCase());
+  if (i === -1) { SLOTS.push(m[2].toLowerCase()); i = SLOTS.length - 1; }
+  return (i * 0x01000000 + parseInt(m[1], 16)) >>> 0;
+}
+function descOf(id) {
+  const i = Math.floor(id / 0x01000000);
+  return (id % 0x01000000).toString(16) + ':' + (SLOTS[i] || 'skyrim.esm');
+}
+const HOLDER = 909;
+const GUARDS = HOLDS10.map(function (h, i) { return { a: 0xff000100 + i, pid: 100 + i, name: 'Guard of ' + h, hold: h }; });
+const NOBODY = { a: 0xff000300, pid: 300, name: 'Lucan', hold: null };
+const PEOPLE = GUARDS.concat([NOBODY]);
+
+// Held and locked by somebody else: every jail and every road building.
+const held = {};
+Object.keys(JAIL_BUILDING).concat(Object.keys(JAIL_ROAD)).forEach(function (b) {
+  held[b] = { by: HOLDER, name: 'Somebody', at: clock.t, touched: clock.t, locked: true };
+});
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-5969-road-'));
+fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify({ dataDir: 'data', privDir: 'private' }));
+fs.mkdirSync(path.join(dir, 'private'));
+fs.writeFileSync(path.join(dir, 'private', 'property.json'), JSON.stringify({ claims: held }));
+const heldRows = {};
+GUARDS.forEach(function (g) {
+  heldRows['guard:' + g.hold] = { ['p:' + g.pid]: { pid: g.pid, name: g.name } };
+});
+fs.writeFileSync(path.join(dir, 'private', 'law.json'), JSON.stringify({ cells: {}, held: heldRows }));
+function inDir(f) {
+  const was = process.cwd();
+  process.chdir(dir);
+  try { return f(); } finally { process.chdir(was); }
+}
+
+const refs = {};
+PEOPLE.forEach(function (p) {
+  refs[p.a] = { profileId: p.pid, appearance: { name: p.name }, worldOrCellDesc: '1a270:Skyrim.esm',
+                pos: [0, 0, 0], inventory: { entries: [] } };
+});
+const online = PEOPLE.map(function (p) { return p.a; });
+const logged = [];
+const mp = {
+  makeProperty: function () { },
+  get: function (id, key) {
+    if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
+    if (!refs[id]) { throw new Error('no reference ' + id); }
+    const v = refs[id][key];
+    return (v && typeof v === 'object') ? JSON.parse(JSON.stringify(v)) : v;
+  },
+  set: function (id, key, v) {
+    if (!refs[id]) { refs[id] = {}; }
+    refs[id][key] = JSON.parse(JSON.stringify(v));
+  },
+  getDescFromId: function (id) { return descOf(id); },
+  lookupEspmRecordById: function () { return null; },
+  getNeighborsByPosition: function () { return []; }
+};
+const box = {
+  console: { log: function () { logged.push(Array.prototype.join.call(arguments, ' ')); } },
+  require: require, mp: mp, Date: FakeDate,
+  BUILDING_BY_DOOR: BUILDING_BY_DOOR, BUILDING_NAME: BUILDING_NAME, WAY_OUT: WAY_OUT,
+  BENCH_BY_BASE: {}, idOf: idOf,
+  notify: function () { }, say: function () { },
+  guard: function (n, f) { return f; },
+  setInterval: function () { return 1; }, clearInterval: function () { },
+  log: function () { },
+  __thornswoodCharacter: { stateOf: function () { return { prof: 'cook' }; }, writeState: function () { } },
+  // Each guard holds their hold's "Guard of <Hold>" role (#2551).
+  __thornswoodOffices: function (pid) {
+    const g = GUARDS.filter(function (x) { return x.pid === pid; })[0];
+    return { jarl: [], court: [], steward: [], guard: g ? [g.hold] : [] };
+  }
+};
+box.globalThis = box;
+inDir(function () { vm.runInNewContext(require('../../tests/fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' }); });
+const W = box.__thornswoodProperty;
+yes('the property block runs', !!W && typeof W.shutFor === 'function' && typeof W.pushAll === 'function');
+if (!W) { done(); } else {
+
+yes('S1 every jail and road building is held by somebody else and locked', Object.keys(held).every(function (b) {
+  const c = W.holderOf(b);
+  return !!c && c.by === HOLDER && c.locked === true;
+}));
+inDir(function () { W.pushAll(); });
+
+// What each person's game is told is shut, as the client reads it.
+function shutTo(p) { const v = refs[p.a].thornswoodLocks || { shut: [] }; return new Set(v.shut || []); }
+// Walk in from open ground through the doors left open to this person.
+function reaches(p, jail) {
+  const shut = shutTo(p);
+  const got = new Set();
+  let grew = true;
+  while (grew) {
+    grew = false;
+    Object.keys(INTO).forEach(function (b) {
+      if (got.has(b)) { return; }
+      const ok = INTO[b].some(function (s) {
+        return !shut.has(s.door) && (!interior(s.from) || got.has(s.from));
+      });
+      if (ok) { got.add(b); grew = true; }
+    });
+  }
+  return got.has(jail);
+}
+
+HOLDS10.forEach(function (h, i) {
+  const jail = JAIL_OF[h];
+  const own = GUARDS[i];
+  const other = GUARDS[(i + 1) % GUARDS.length];
+  yes('W ' + h + ': with ' + BUILDING_NAME[jail] + ' and its road locked, a guard of ' + h + ' walks in from open ground',
+      reaches(own, jail));
+  yes('W ' + h + ': a guard of ' + other.hold + ' does not, nor does somebody who is no guard',
+      !reaches(other, jail) && !reaches(NOBODY, jail));
+});
+
+// The server's own answer is the pushed one.
+const falk = roadOf.falkreath && roadOf.falkreath[0];
+const gF = GUARDS[HOLDS10.indexOf('falkreath')];
+const gW = GUARDS[HOLDS10.indexOf('whiterun')];
+yes('M1 mayPass: a guard of Falkreath passes Falkreath Barracks and Falkreath Jail, a guard of Whiterun neither, the person who is no guard neither',
+    !!falk && W.mayPass(gF.a, gF.pid, falk) && W.mayPass(gF.a, gF.pid, JAIL_OF.falkreath) &&
+    !W.mayPass(gW.a, gW.pid, falk) && !W.mayPass(gW.a, gW.pid, JAIL_OF.falkreath) &&
+    !W.mayPass(NOBODY.a, NOBODY.pid, falk));
+yes('M2 jailRoadHolds names Falkreath for the barracks and the jail, and nothing for a house',
+    !!falk && W.jailRoadHolds(falk).join() === 'falkreath' && W.jailRoadHolds(JAIL_OF.falkreath).join() === 'falkreath' &&
+    W.jailRoadHolds('165b5:Skyrim.esm').length === 0);
+
+// The claim is untouched: the guard passes, and the lock stays the holder's.
+const intoFalk = (INTO[falk] || []).filter(function (s) { return !interior(s.from); })[0];
+inDir(function () { W.touched(gF.a, intoFalk && intoFalk.door); });
+const line = refs[gF.a].thornswoodDoorLine || {};
+yes('C1 at the barracks door the guard is offered no Lock, Unlock or Claim: the lock is the holder\'s ("' + line.x + '")',
+    !!intoFalk && !line.x);
+yes('C2 and the barracks is still held by its holder, locked', W.holderOf(falk).by === HOLDER && W.holderOf(falk).locked === true);
+yes('C3 property.json still holds every claim as it was written', (function () {
+  const saved = JSON.parse(fs.readFileSync(path.join(dir, 'private', 'property.json'), 'utf8')).claims;
+  return Object.keys(held).every(function (b) { return saved[b] && saved[b].by === HOLDER && saved[b].locked === true; });
+})());
+
+fs.rmSync(dir, { recursive: true, force: true });
+done();
+}
+}

@@ -297,7 +297,12 @@ if (block && RECIPES && ADMIN_ITEMS) {
     // A claim first asks whether the character holds a place of their own already (#6894).
     const ownSrc = slice(gm, '  function ownClaimOf(profileId) {', '\n  }\n');
     const citySrc = (gm.match(/  var CITY_ENTRANCES = \{[^}]*\};/) || [''])[0] +
-                    slice(gm, '  function isCityEntrance(building) {', '\n  }\n');
+                    slice(gm, '  function isCityEntrance(building) {', '\n  }\n') +
+                    // A palace is claimed as a city entrance is (#5969); the embassy is none.
+                    '\nvar PALACE_BUILDING = {};\n' +
+                    slice(gm, '  function isPalace(building) {', '\n  }\n') +
+                    slice(gm, '  function isStewardsClaim(building) {', '\n  }\n') +
+                    slice(gm, '  function stewardsClaimIs(building) {', '\n  }\n');
     yes('B2 claim, evict, the door press and the line at the door are in the property block',
         !!claimSrc && !!evictSrc && !!touchedSrc && !!lineSrc && !!ownSrc);
     function claimAt(building, held) {
