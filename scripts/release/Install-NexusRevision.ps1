@@ -252,6 +252,12 @@ function Invoke-Tool([string]$exe, [string[]]$arguments) {
   foreach ($a in $arguments) { [void]$psi.ArgumentList.Add($a) }
   $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
   $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+  # Every tool here writes UTF-8: node always, and 7-Zip because each call
+  # gives it -sccUTF-8. Read that way, whatever the console's code page is.
+  # Left to .NET, the output was read in the console's code page while
+  # 7-Zip wrote the OEM one, so a folder named with a letter outside ASCII came
+  # back as another letter wherever the two differ (#8235).
+  $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false); $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
   $p = [Diagnostics.Process]::Start($psi)
   $err = $p.StandardError.ReadToEndAsync()
   $out = $p.StandardOutput.ReadToEnd()
@@ -283,7 +289,7 @@ function Expand-Archive7([string]$archive, [string]$to, [string]$what) {
   Use-SevenZip
   Remove-Tree $to
   New-Item -ItemType Directory -Force -Path $to | Out-Null
-  $r = Invoke-Tool $script:SevenZip @('x', '-y', '-ssc-', ('-o' + $to), $archive)
+  $r = Invoke-Tool $script:SevenZip @('x', '-sccUTF-8', '-y', '-ssc-', ('-o' + $to), $archive)
   if ($r.Code -ne 0) { throw ('7-Zip (' + $script:SevenZip + ') could not unpack ' + $what + ' (' + $archive + '), exit ' + $r.Code + ': ' + ($r.Err.Trim() -replace '\s+', ' ')) }
 }
 # Every path in an archive, in the order 7-Zip lists and unpacks them. Off
@@ -292,7 +298,7 @@ function Expand-Archive7([string]$archive, [string]$to, [string]$what) {
 function Get-ArchiveOrder([string]$archive) {
   if ($IsWindows) { return $null }
   Use-SevenZip
-  $r = Invoke-Tool $script:SevenZip @('l', '-slt', $archive)
+  $r = Invoke-Tool $script:SevenZip @('l', '-sccUTF-8', '-slt', $archive)
   if ($r.Code -ne 0) { throw ('7-Zip (' + $script:SevenZip + ') could not list ' + $archive + ', exit ' + $r.Code + ': ' + ($r.Err.Trim() -replace '\s+', ' ')) }
   $after = $false
   $paths = New-Object System.Collections.Generic.List[string]
@@ -540,7 +546,7 @@ $rars = @($col.Entries | Where-Object {
   })
 if ($rars.Count) {
   Step { Use-SevenZip }
-  $t = Invoke-Tool $script:SevenZip @('t', $archives[$rars[0].Index])
+  $t = Invoke-Tool $script:SevenZip @('t', '-sccUTF-8', $archives[$rars[0].Index])
   if ($t.Code -ne 0) { Die ([string]$rars.Count + ' of the archives are RAR (' + (($rars | Select-Object -First 3 | ForEach-Object { $_.Name }) -join ', ') + $(if ($rars.Count -gt 3) { ', ...' } else { '' }) + '), and ' + $script:SevenZip + ' could not test the first of them (exit ' + $t.Code + '), so it cannot unpack them.' + $(if (-not $IsWindows) { ' 7-Zip''s own Linux build unpacks RAR: pwsh scripts/release/Get-SevenZip.ps1 puts it where this script looks first.' } else { '' })) }
 }
 
@@ -609,7 +615,7 @@ foreach ($e in $col.Entries) {
       $block = New-Object byte[] $len
       [Array]::Copy($bytes, $at, $block, 0, $len)
       [IO.File]::WriteAllBytes($bz, $block)
-      $r = Invoke-Tool $script:SevenZip @('e', '-y', ('-o' + $pd), $bz)
+      $r = Invoke-Tool $script:SevenZip @('e', '-sccUTF-8', '-y', ('-o' + $pd), $bz)
       if ($r.Code -ne 0) { Die ('7-Zip could not unpack block ' + $blocks.Count + ' of ' + $diff + ': ' + $r.Err.Trim()) }
       $blocks += , [IO.File]::ReadAllBytes((Join-Path $pd ('block' + $blocks.Count)))
       $at += $len
