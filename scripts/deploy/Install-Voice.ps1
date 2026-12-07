@@ -503,8 +503,9 @@ function StopIt {
         if (-not `$p.CommandLine) { continue }
         if (`$p.CommandLine -notlike '*voice-server.js*') { continue }
         if (`$p.CommandLine -like ('*' + `$log + '*')) { `$mine += `$p.ProcessId; continue }
+        # Its parent only if that started first: a parent id outlives its process (#8384).
         `$parent = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$p.ParentProcessId) -EA SilentlyContinue
-        if (`$parent -and `$parent.CommandLine -like ('*' + `$log + '*')) { `$mine += `$p.ProcessId; continue }
+        if (`$parent -and `$parent.CreationDate -le `$p.CreationDate -and `$parent.CommandLine -like ('*' + `$log + '*')) { `$mine += `$p.ProcessId; continue }
         `$onPort = Get-NetTCPConnection -State Listen -LocalPort $Port -EA SilentlyContinue |
                   Where-Object { `$_.OwningProcess -eq `$p.ProcessId }
         if (`$onPort) { `$mine += `$p.ProcessId }
@@ -512,10 +513,11 @@ function StopIt {
     # The parent shell of each too, so it cannot outlive the node it started.
     `$shells = @()
     foreach (`$id in (`$mine | Select-Object -Unique)) {
-        `$par = (Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$id) -EA SilentlyContinue).ParentProcessId
-        if (`$par) {
+        `$me = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$id) -EA SilentlyContinue
+        if (`$me -and `$me.ParentProcessId) {
+            `$par = `$me.ParentProcessId
             `$pp = Get-CimInstance Win32_Process -Filter ("ProcessId=" + `$par) -EA SilentlyContinue
-            if (`$pp -and `$pp.Name -eq 'cmd.exe') { `$shells += [int]`$par }
+            if (`$pp -and `$pp.Name -eq 'cmd.exe' -and `$pp.CreationDate -le `$me.CreationDate) { `$shells += [int]`$par }
         }
     }
     `$held = @(Get-ThornswoodProcessHeld (@(`$mine) + @(`$shells)))
@@ -711,7 +713,7 @@ if ($ready) {
   'PASS: ' + (Answer)
   foreach ($p in @(Get-CimInstance Win32_Process -Filter "Name='node.exe'" -EA SilentlyContinue)) {
     $up = Get-CimInstance Win32_Process -Filter ("ProcessId=" + $p.ParentProcessId) -EA SilentlyContinue
-    if (-not $up -or $up.CommandLine -notlike ('*' + $log + '*')) { continue }
+    if (-not $up -or $up.CreationDate -gt $p.CreationDate -or $up.CommandLine -notlike ('*' + $log + '*')) { continue }
     $class = 'unreadable'
     $proc = Get-Process -Id $p.ProcessId -EA SilentlyContinue
     if (-not $proc) { 'node, pid ' + $p.ProcessId + ', has already gone'; continue }

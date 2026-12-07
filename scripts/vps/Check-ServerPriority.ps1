@@ -88,7 +88,8 @@ foreach ($s in @(
   $nodes = @($all | Where-Object {
     $_.Name -eq 'node.exe' -and (
       ([string]$_.CommandLine).IndexOf($mark, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
-      ($byId.ContainsKey([int]$_.ParentProcessId) -and ([string]$byId[[int]$_.ParentProcessId].CommandLine).IndexOf($mark, [StringComparison]::OrdinalIgnoreCase) -ge 0)) })
+      ($byId.ContainsKey([int]$_.ParentProcessId) -and $byId[[int]$_.ParentProcessId].CreationDate -le $_.CreationDate -and
+       ([string]$byId[[int]$_.ParentProcessId].CommandLine).IndexOf($mark, [StringComparison]::OrdinalIgnoreCase) -ge 0)) })
   if (-not $nodes.Count) { 'NODE|' + $name + '|none running from ' + $s[1]; $why += 'no node running' }
   foreach ($n in $nodes) {
     $class = 'unreadable'
