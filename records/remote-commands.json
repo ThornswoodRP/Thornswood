@@ -350,6 +350,15 @@
                       "script":  "scripts/deploy/Deploy-Docs.ps1",
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
+                      "anchor":  "if (-not @($backup | Where-Object { $_ -match '^backed up \\d+ document\\(s\\) to \\.bak before overwriting$' }).Count) {",
+                      "does":  "clears the stage when the document backup failed",
+                      "class":  "stage",
+                      "reason":  "writes or checks a stage folder or file"
+                  },
+                  {
+                      "script":  "scripts/deploy/Deploy-Docs.ps1",
+                      "scope":  "\u003ctop\u003e",
+                      "via":  "Remote",
                       "anchor":  "$there = @((Remote \"Get-ChildItem \u0027$rootWin\\data\u0027 -File -EA SilentlyContinue | ForEach-Object Name\") |",
                       "does":  "reads files, settings, logs or status",
                       "class":  "read-status",
