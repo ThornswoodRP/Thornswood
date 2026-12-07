@@ -17,7 +17,7 @@ from bot_github import (GITHUB_API, KNOWN_EVERY, KNOWN_REPO, _github_get,
     _labels, github_comments, github_token, pass_failure)
 from bot_task_text import _marked, strip_footer
 from bot_post_rules import post_problems, refuse
-from bot_forums import dev_tasks_once, known_issues_once, test_tasks_once
+from bot_forums import dev_tasks_once, known_issues_once, test_tasks_once, thread_deleted
 from bot_reports import report_say
 
 
@@ -184,6 +184,13 @@ def _known_read():
     except (OSError, ValueError):
         return None
     return state if isinstance(state, dict) else None
+
+
+@client.event
+async def on_raw_thread_delete(payload):
+    # A deleted post, the bot's own or anybody's: the next pass over its
+    # forum asks whether a record still points at it (gone_posts, #8128).
+    thread_deleted(payload.parent_id, payload.thread_id)
 
 
 async def watch_known_issues():
