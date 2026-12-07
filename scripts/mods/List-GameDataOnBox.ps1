@@ -12,6 +12,7 @@
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellRefs -Near 1a26f:Skyrim.esm,29255,-1992,2500'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister ModelNodes -Models Architecture/WhiteRun/WRTerrain/WRSkyForge01.nif'
       pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister CellFlags'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'List-GameData -Lister HuntDrops'
 
   WHY. The listers in scripts\dev (List-KillMoveIdles.py for #4507,
   List-ToolRecords.py, List-ArmourMaterials.py for #4650) measure the game's records, which are in the game
@@ -39,6 +40,13 @@
   record carries the Can't Wait flag, the one that makes Skyrim answer a bed
   with "You cannot sleep in this location", and the plugin that put it on.
 
+  HuntDrops (#4649) is List-HuntDrops.py: every record that hands out Spider
+  Egg, Small Antlers or Boar Meat, up through the levelled lists to what
+  hands them out and how many references place it, and every animal's
+  death item list whole, with each sublist's chance of giving nothing and
+  which kinds of root (an animal's or a person's death item, a chest) reach
+  it.
+
   WHAT RUNS. Only a lister named here, by its short name, never a path: the
   gate's rule for -Lister is the same list. Each is run by Run-OnBox.ps1
   with --data '{data}', so it reads a copy of the chosen server's plugins in
@@ -56,7 +64,7 @@
 param(
     # Which lister, by the end of its name: scripts/dev/List-<Lister>.py.
     [Parameter(Mandatory = $true)]
-    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'KillMoveIdles', 'ModelNodes', 'ToolRecords')]
+    [ValidateSet('ArmourMaterials', 'CellFlags', 'CellRefs', 'HuntDrops', 'KillMoveIdles', 'ModelNodes', 'ToolRecords')]
     [string]$Lister,
 
     # CellRefs only: <world hex id>:<plugin>,<x>,<y>,<reach>.
@@ -87,6 +95,7 @@ $Listers = @{
     'ArmourMaterials' = @('scripts/dev/List-ArmourMaterials.py', '--data', '{data}', '--plugins', '{plugins}')
     'CellFlags'     = @('scripts/dev/List-CellFlags.py', '--data', '{data}')
     'CellRefs'      = @('scripts/dev/List-CellRefs.py', '--data', '{data}', '--near', $Near)
+    'HuntDrops'     = @('scripts/dev/List-HuntDrops.py', '--data', '{data}')
     'KillMoveIdles' = @('scripts/dev/List-KillMoveIdles.py', '--data', '{data}')
     'ModelNodes'    = @('scripts/dev/List-ModelNodes.py', '--data', '{data}', '--models', $Models)
     'ToolRecords'   = @('scripts/dev/List-ToolRecords.py', '--data', '{data}')
