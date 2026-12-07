@@ -243,6 +243,7 @@ function world(opts) {
     one beside the gamemode it runs.
   */
   fs.cpSync(path.join(path.dirname(SRC), 'gamemode-tables'), path.join(dir, 'gamemode-tables'), { recursive: true });
+  { const __tent = path.join(dir, 'gamemode-tables', 'TENT_SPOTS.json'); if (!fs.existsSync(__tent)) { fs.writeFileSync(__tent, JSON.stringify({ items: [] })); } }  // #7738 measure only: the kept content build predates TENT_SPOTS (#7244)
   for (const t in (opts.tables || {})) {
     require('../scripts/dev/GamemodeTables.js').write(t, opts.tables[t], path.join(dir, 'gamemode-tables'));
   }
