@@ -194,20 +194,22 @@ namespace Thornswood
         public const long NeededOnSteam = 3L * 1024 * 1024 * 1024;
 
         /// <summary>
-        /// The bytes an earlier install of <paramref name="root"/> left in its
-        /// Profile\Payload, which InstallSteps removes before it copies
-        /// (DropOldPayload), so they count as room (Rooms, #4757). 0 when there
-        /// is none. A link inside it is not followed: RemoveTree takes a link
-        /// away as a link, which frees nothing it points at. A folder that
-        /// cannot be read is passed over, so only bytes sure to be freed are
-        /// counted. Text that cannot name a whole folder, which the window's
-        /// folder box can hold while a person types, has no earlier install in
-        /// it and counts 0, as StartRoot and Earlier read it.
+        /// The bytes a setup of <paramref name="root"/> that stopped part way
+        /// left in Profile\Payload-next, its copies not yet moved into place,
+        /// which InstallSteps removes before it copies (CopyPayload), so they
+        /// count as room (Rooms, #4757). An earlier install's Profile\Payload
+        /// is not counted: it stays until every new file is copied (#5598). 0
+        /// when there is none. A link inside it is not followed: RemoveTree
+        /// takes a link away as a link, which frees nothing it points at. A
+        /// folder that cannot be read is passed over, so only bytes sure to be
+        /// freed are counted. Text that cannot name a whole folder, which the
+        /// window's folder box can hold while a person types, has no earlier
+        /// install in it and counts 0, as StartRoot and Earlier read it.
         /// </summary>
         public static long Leftover(string root)
         {
             if (string.IsNullOrEmpty(root) || root.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathFullyQualified(root)) return 0;
-            var dir = new DirectoryInfo(Path.Combine(root, "Profile", "Payload"));
+            var dir = new DirectoryInfo(Path.Combine(root, "Profile", "Payload-next"));
             if (!dir.Exists || (dir.Attributes & FileAttributes.ReparsePoint) != 0) return 0;
             var opts = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
             long n = 0;
@@ -234,12 +236,13 @@ namespace Thornswood
         /// Steam keeps Skyrim on another drive, that drive needs
         /// NeededOnSteam too.
         ///
-        /// <paramref name="leftover"/> is what an earlier install of this
-        /// folder left in Profile\Payload (Leftover), which InstallSteps takes
-        /// away before it copies anything (DropOldPayload, #4180). Those bytes
-        /// are free by the time the copy starts, so the install folder's drive
-        /// needs that much less. Until #4757 they were counted as used, and an
-        /// install stopped part way could be refused the room to run again.
+        /// <paramref name="leftover"/> is what a setup of this folder that
+        /// stopped part way left in Profile\Payload-next (Leftover), which
+        /// InstallSteps takes away before it copies anything (CopyPayload).
+        /// Those bytes are free by the time the copy starts, so the install
+        /// folder's drive needs that much less. Until #4757 they were counted
+        /// as used, and an install stopped part way could be refused the room
+        /// to run again.
         /// </summary>
         public static List<Room> Rooms(string rootDrive, string steamDrive, bool intoSteam, long leftover)
         {
@@ -407,6 +410,18 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// Install is on only with every box ticked and Steam's copy of
+        /// Skyrim found (#4704). The boxes alone used to turn it on, so with
+        /// no Steam copy the window wrote its record of the answers and
+        /// started, and the install stopped at its first real step, "not found
+        /// in any Steam library", with nothing said about other stores.
+        /// </summary>
+        public static bool CanInstall(string skyrimPath, bool allTicked)
+        {
+            return allTicked && !string.IsNullOrEmpty(skyrimPath);
+        }
+
+        /// <summary>
         /// The line under the drive buttons: where Skyrim is against where
         /// this is about to install, and whether that is the warning colour.
         /// A different drive is said in full, because it is the one choice
@@ -416,11 +431,14 @@ namespace Thornswood
         {
             if (sky.Length == 0)
             {
+                // Install stays off while this is said (CanInstall, #4704).
+                // Only Steam's copy can be built into Thornswood's folder and
+                // downgraded to the server's build, so a copy from another
+                // store is said not to work, here, before anything is written.
                 colour = "Warn";
-                return "Steam's copy of Skyrim Special Edition was not found on this PC, so this cannot " +
-                       "say which drive it is on. Thornswood has to go on the same drive as Skyrim, " +
-                       "because it builds its game folder out of your Steam copy with hard links and a " +
-                       "link cannot cross a drive.";
+                return "Thornswood needs Skyrim Special Edition from Steam on this PC, and Steam's copy was not found. " +
+                       "Copies from GOG, the Microsoft Store, Game Pass or Epic do not work. " +
+                       "Install Skyrim Special Edition in Steam, then open Thornswood again.";
             }
             // A path with no drive root to read is not a drive to warn about,
             // but Skyrim's is still worth naming.

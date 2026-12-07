@@ -6212,7 +6212,12 @@ Write-Host ("the block, ready to install: {0} recipes, {1} lines" -f $blockRows.
 $head = [Math]::Min($lines.Count, 24)
 for ($z = 0; $z -lt $head; $z++) { Write-Host $lines[$z] }
 if ($lines.Count -gt $head) { Note ("... and {0} more lines. -JsOut writes the whole block to a file." -f ($lines.Count - $head)) }
-if ($JsOut) {
+# The JavaScript file is a table like the json, so a failed check keeps it
+# from being written the same way (#4802).
+if ($JsOut -and $fail -gt 0) {
+    Write-Host ''
+    Note ("{0} was not written, because {1} check(s) failed." -f $JsOut, $fail)
+} elseif ($JsOut) {
     [System.IO.File]::WriteAllText($JsOut, $literal + [Environment]::NewLine + ($staffLines -join [Environment]::NewLine), (New-Object System.Text.UTF8Encoding($false)))
     Write-Host ''
     Ok "wrote $JsOut"

@@ -2538,13 +2538,20 @@ function loadGalleryStaff(after) {
           var at = href + '?w=' + n;
           return '<a class="thumb sm" href="' + at + '" target="_blank" title="The ' + n + ' pixel copy"><img src="' + at + '" alt="The ' + n + ' pixel copy" loading="lazy"></a>';
         }).join('');
+        /* Its description (#4575), what the gallery gives a screen reader
+           once it is up. Staff check it here and may correct it; Accept
+           sends what the box holds. */
+        var altId = 'galalt-' + g.name.replace(/[^A-Za-z0-9_-]/g, '_');
         out += '<div class="file">' +
-          '<a class="thumb" href="' + href + '" target="_blank"><img src="' + href + '" alt="' + esc(g.by || 'Pending gallery image') + '" loading="lazy"></a>' + shown +
+          '<a class="thumb" href="' + href + '" target="_blank"><img src="' + href + '" alt="' + esc(g.alt || g.by || 'Pending gallery image') + '" loading="lazy"></a>' + shown +
           '<div class="who"><div class="nm">' + esc(g.name) + ' <span class="pill">waiting</span></div>' +
           '<div class="meta">' + (g.by ? esc(g.by) + '  &middot;  ' : '') +
             'from ' + esc(g.from || '?') + '  &middot;  ' + new Date(g.at).toLocaleString() +
             (g.note ? '<br>' + esc(g.note) : '') +
-            (copies.length ? '<br>Beside it, its smaller copies: what most screens are shown once it is accepted.' : '') + '</div></div>' +
+            (copies.length ? '<br>Beside it, its smaller copies: what most screens are shown once it is accepted.' : '') + '</div>' +
+          '<label class="meta" id="' + altId + '-label" for="' + altId + '">Description, read out in place of the picture' +
+            (g.alt ? '' : ' (none was sent: write one before Accept)') + '</label>' +
+          '<input type="text" id="' + altId + '" aria-labelledby="' + altId + '-label" maxlength="200" data-galalt="' + esc(g.name) + '" value="' + esc(g.alt || '') + '"></div>' +
           (!copies.length && GAL_STILL.test(g.name) ? '<button class="btn" data-galcopy="' + esc(g.name) + '" data-galfrom="' + href + '">Make smaller copies</button>' : '') +
           '<button class="btn key" data-galok="' + esc(g.name) + '" data-galshown="' + copies.join(',') + '">Accept</button>' +
           '<button class="btn" data-galdel="' + esc(g.name) + '" data-galpend="1">Delete</button>' +
@@ -2553,7 +2560,7 @@ function loadGalleryStaff(after) {
       live.forEach(function (g) {
         var href = g.url || ('/shot/' + encodeURIComponent(g.name));
         out += '<div class="file compact">' +
-          '<a class="thumb sm" href="' + esc(href) + '" target="_blank"><img src="' + esc(href) + '" alt="' + esc(g.by || 'Live gallery image') + '" loading="lazy"></a>' +
+          '<a class="thumb sm" href="' + esc(href) + '" target="_blank"><img src="' + esc(href) + '" alt="' + esc(g.alt || g.by || 'Live gallery image') + '" loading="lazy"></a>' +
           '<div class="who"><div class="nm">' + esc(g.name) + '</div>' +
           '<div class="meta">' + (g.by ? esc(g.by) : 'no by') + '</div></div>' +
           (!g.srcset && GAL_STILL.test(g.name) ? '<button class="btn" data-galcopy="' + esc(g.name) + '" data-galfrom="' + esc(href) + '">Make smaller copies</button>' : '') +
@@ -2567,8 +2574,12 @@ function loadGalleryStaff(after) {
         var name = b.dataset.galok, words = 'Not accepted: ' + name + '.';
         var after = galAfter(name, function () { return words; });
         b.disabled = true; b.textContent = 'accepting';
+        var altBox = null;
+        Array.prototype.forEach.call(box.querySelectorAll('[data-galalt]'), function (x) {
+          if (x.getAttribute('data-galalt') === name) altBox = x;
+        });
         api('/api/gallery/approve', { method:'POST', headers:{ 'content-type':'application/json' },
-            body: JSON.stringify({ name: b.dataset.galok,
+            body: JSON.stringify({ name: b.dataset.galok, alt: altBox ? altBox.value : undefined,
               copies: b.dataset.galshown ? b.dataset.galshown.split(',').map(Number) : [] }) })
           .then(function (r) { return r.json().catch(function () { return { ok: r.ok }; }); })
           .then(function (a) {
@@ -2777,6 +2788,9 @@ function drawInbox() {
         (n.detail ? '<div class="d">' + esc(n.detail) + '</div>' : '') +
         '<div class="m">' + (n.by ? esc(n.by) + '  &middot;  ' : '') +
           new Date(n.at).toLocaleString() +
+          // A problem's issue on the public board names this row by its id
+          // rather than who sent it or where (#5505), so the row shows it.
+          (n.kind === 'problem' ? '  &middot;  report ' + esc(n.id) : '') +
           (n.state !== 'new' ? '  &middot;  ' + esc(n.state) : '') + '</div>' +
         (n.state === 'new' ? '<div class="acts">' +
           '<button class="btn small" data-dismiss="' + n.id + '" aria-label="Not doing this: ' + esc(inboxName(n)) + '">Not doing this</button>' +

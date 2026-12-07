@@ -32,7 +32,9 @@
       Loremaster: the uploads door, the test marks and the sign-in log;
     - every staff gallery door takes the Loremaster cookie, takes a Loremaster
       ticket with no cookie at all, and refuses a Playtester ticket and a
-      ticket for somebody who is not in the Discord.
+      ticket for somebody who is not in the Discord;
+    - the submit door refuses a ticket for somebody not in the Discord as
+      'guild' and one for somebody in it with no role as 'role' (#4878).
 
   And, by reading the files, that the hub page draws the three tiers and that
   the launcher's Manage on the site button still points at /uploads.
@@ -111,6 +113,7 @@ const OWNER_ID = '111111111111111111';
 const LORE_ID = '222222222222222222';
 const TESTER_ID = '333333333333333333';
 const STRANGER_ID = '444444444444444444';
+const GUEST_ID = '555555555555555555';
 const OUTBOUND = path.join(dir, 'outbound.txt');
 
 siteFiles.copy(dir, SITE_SRC);
@@ -141,7 +144,7 @@ fs.writeFileSync(path.join(dir, 'uploads', 'uploads.json'), JSON.stringify({
   'a-log.txt': { orig: 'launcher.log', by: 'Djinn', note: '', at: Date.now() }
 }));
 fs.writeFileSync(path.join(dir, 'data', 'gallery-pending.json'), JSON.stringify([
-  { name: 'a-shot.png', by: 'Djinn', note: '', at: Date.now(), from: 'web' }
+  { name: 'a-shot.png', by: 'Djinn', note: '', alt: 'A test picture', at: Date.now(), from: 'web' }
 ]));
 
 /* Loaded into the site with -r, ahead of server.js, the way
@@ -161,7 +164,9 @@ function stub() {
   const MEMBERS = [
     member(process.env.TS_STUB_OWNER, 'Owner', ['r1']),
     member(process.env.TS_STUB_LORE, 'Lore', ['r2']),
-    member(process.env.TS_STUB_TESTER, 'Tester', ['r3'])
+    member(process.env.TS_STUB_TESTER, 'Tester', ['r3']),
+    // In the Discord with no role yet (#4878).
+    member(process.env.TS_STUB_GUEST, 'Guest', [])
   ];
   function answer(where) {
     // The startup check, the roles and the whole member list: the three the
@@ -265,7 +270,8 @@ const asJson = { 'content-type': 'application/json' };
       TS_STUB_GUILD: GUILD,
       TS_STUB_OWNER: OWNER_ID,
       TS_STUB_LORE: LORE_ID,
-      TS_STUB_TESTER: TESTER_ID
+      TS_STUB_TESTER: TESTER_ID,
+      TS_STUB_GUEST: GUEST_ID
     })
   });
   let out = '';
@@ -363,6 +369,20 @@ const asJson = { 'content-type': 'application/json' };
     r = await ask('GET', '/api/gallery/pending' + q(STRANGER_ID, 'Stranger'));
     yes('a ticket for somebody the Discord has never heard of is refused (' + r.status + ')',
         r.status === 403 && r.json && r.json.why === 'guild');
+
+    // ---- who may send a picture (#4878) --------------------------------------
+    // A launcher ticket at the submit door is held to the join door's answers.
+    // Somebody not in the Discord holds no role either, so with the guild
+    // refusal gone the role refusal still says no, with the wrong reason: each
+    // answer is checked for its own why.
+    const send = (id, name) => ask('POST', '/api/gallery/submit' + q(id, name) +
+      '&alt=' + encodeURIComponent('A test picture'), {}, '');
+    r = await send(STRANGER_ID, 'Stranger');
+    yes('a picture sent with the ticket of somebody not in the Discord is refused as not in it (' + r.status + ')',
+        r.status === 403 && r.json && r.json.why === 'guild');
+    r = await send(GUEST_ID, 'Guest');
+    yes('a picture sent with the ticket of somebody in the Discord with no role is refused as the role (' + r.status + ')',
+        r.status === 403 && r.json && r.json.why === 'role');
 
     // ---- the picture itself, /up (#755) --------------------------------------
     // The queue page draws every waiting shot as /up/<name>, and the launcher

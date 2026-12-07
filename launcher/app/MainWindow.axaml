@@ -863,7 +863,7 @@
               <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel Grid.Column="0">
-                  <TextBlock x:Name="TxtUpdateTitle" Theme="{StaticResource H2}" Text="Update available"/>
+                  <TextBlock x:Name="TxtUpdateTitle" Theme="{StaticResource H2}" Text="Update available" AutomationProperties.LiveSetting="Polite"/>
                   <TextBlock x:Name="TxtUpdateNote" Theme="{StaticResource Small}" Margin="0,2,0,0"/>
                 </StackPanel>
                 <Button x:Name="BtnUpdate" Grid.Column="1" Theme="{StaticResource Solid}" Content="Install now" VerticalAlignment="Center" Margin="18,0,0,0"/>

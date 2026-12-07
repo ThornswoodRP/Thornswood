@@ -115,8 +115,14 @@ function ssh {
     # Off Windows a backslash is no folder separator to .NET, so the scratch
     # folder's path is turned round here; on Windows the script runs as sent.
     if (-not $OnWindows) { $t = $t.Replace('\config.json', '/config.json') }
-    $run = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($stubs + $t))
-    @($input) | & $shell -NoProfile -NonInteractive -EncodedCommand $run
+    # In a file of its own, run with -File, as the box's runner reads a long
+    # script from the file scp put there (Send-Script.ps1). As -EncodedCommand
+    # it was 29,308 characters on pwsh's command line, close to the 32,767
+    # Windows starts a process with, which test-3216-turnstile-seal.ps1's
+    # passed (#7771).
+    $file = Join-Path $work ('box-' + [Guid]::NewGuid().ToString('N') + '.ps1')
+    [IO.File]::WriteAllText($file, $stubs + $t, (New-Object Text.UTF8Encoding($true)))
+    @($input) | & $shell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $file
 }
 # Over the command line's length the far side goes by scp (Send-Script.ps1).
 # Here the copy is kept in memory for the runner that follows, not sent.

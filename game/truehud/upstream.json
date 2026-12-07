@@ -1,0 +1,15 @@
+{
+  "note": "The TrueHUD source Thornswood builds: Ersh's repository at one commit, with the patches in this folder applied in name order. CommonLibSSE-NG is its release of 30 August 2026, the newest before that commit, and vcpkg is that release's own builtin-baseline, so every library is the version of that day. .github/workflows/truehud.yml reads this file. GPL-3.0-or-later with the exceptions in the upstream EXCEPTIONS file (#4555).",
+  "repository": "https://github.com/ersh1/TrueHUD",
+  "commit": "727e051f5b1935c2981e858d8145752a3e688675",
+  "version": "1.1.10",
+  "commonlib": {
+    "repository": "https://github.com/alandtse/CommonLibSSE-NG",
+    "commit": "8b032fa992750d654d6d38a33731714d8b86be1f",
+    "release": "7.0.0"
+  },
+  "vcpkg": {
+    "repository": "https://github.com/microsoft/vcpkg",
+    "commit": "ee12231b20c95013c6638d845d04c91559a1d1ff"
+  }
+}

@@ -507,8 +507,9 @@ function r1(v) { return Math.round(v * 10) / 10; }
   try { said = new Function('return ' + restSaid[1])(); } catch (e) { said = null; }
   yes('W1 and /needs says them the same way', !!said && said.common === words.common && said.commonfire === words.commonfire);
   const ex = read('docs', 'systems', 'exhaustion.md');
-  yes('W2 exhaustion.md says an inn or temple bed nobody holds is its own place, at 40, and why (#2246)',
-      /inn or a temple nobody holds/.test(ex) && /#2246/.test(ex) && /\| An inn or temple bed nobody holds \| 40 \|/.test(ex));
+  yes('W2 exhaustion.md says an inn or temple bed nobody holds is its own place, at 40 (35 on a bedroll, #8129), and why (#2246)',
+      /inn or a temple nobody holds/.test(ex) && /#2246/.test(ex) && /\| An inn or temple nobody holds \| 40 \| 35 \|/.test(ex) &&
+      /\| Place \| In a bed, per real hour \| On a bedroll, per real hour \|/.test(ex));
   yes('W2 and has the logout table, by place',
       /\| Where you logged out \|/.test(ex) && /half/.test(ex) && /never under 25|below 25/.test(ex));
   const prop = read('docs', 'systems', 'property.md');

@@ -140,8 +140,12 @@ folder here is named below, under the heading it belongs to.
   and the script names that free an object. The server half is the event
   names the server's own Papyrus machine is sent, that it attaches scripts
   only to placed references, the scripts its storage can load (built in,
-  data\scripts, and the archives the "archives" setting names, which no
-  deploy script writes), and what InitScripts drops. `readAt` is the fork
+  data\scripts, the folders of loose game scripts the "scriptFolders"
+  setting names once the fork reads it, `loads.foldersSetting`, #5035, and
+  the archives the "archives" setting names), and what InitScripts drops.
+  `loads.archives` and `loads.scriptFolders` are the two settings
+  Thornswood's deploys write, and the harness holds each to the scripts
+  that write it. `readAt` is the fork
   commit it was read at. `node scripts\dev\PapyrusEventList.js --write`
   writes it from the fork at the pin; `scripts\dev\Audit-PapyrusEvents.py`
   judges the load order against it. `tests\test-papyrus-event-list.js`
@@ -188,6 +192,11 @@ folder here is named below, under the heading it belongs to.
   checks it, and `tests\test-3287-frida-sources.ps1` holds it to the notice
   and `THIRD-PARTY.md`. No script writes this one: it is changed by hand in
   a pull request.
+- `access-expiry.json`: when each token the automation holds stops working,
+  by name and place, never by value, and how it is replaced (#4175). The outside
+  watcher reads it once a day and tells #staff-updates two weeks before a
+  written date, or when a token has none; `tests\test-4175-access-expiry.ps1`
+  holds every secret a workflow here names to an entry.
 - `asset-provenance.json`: the asset provenance register (issue #2177). Every
   picture, video, sound, font, mesh, texture, interface file and plugin
   Thornswood hands to people or shows them: where it came from, who made it,

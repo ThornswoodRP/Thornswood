@@ -1,7 +1,9 @@
 ﻿<#
   Check-Balance.ps1
 
-  Reads the five generated tables and says whether the ladders line up.
+  Reads the four built ladder tables (game\data\ores.json, harvests.json,
+  hunts.json and recipes.json) with food-groups.json beside them, and says
+  whether the ladders line up. A table that is not there fails the check.
 
   WHY
 
@@ -60,14 +62,15 @@
   The four pairings Patrick named are checked against it by name, one line each,
   and a pairing that does not hold is reported as not holding.
 
-  Read only. It opens five json files in this repository and writes nothing
+  Read only. It opens those five json files in this repository and writes nothing
   anywhere, and it does not touch the game folder or the VPS at all.
 
   Usage:
     .\scripts\dev\Check-Balance.ps1
     .\scripts\dev\Check-Balance.ps1 -Quiet     the verdict lines only
 
-  Exit code 1 if any ladder has an empty rung below its top, or a rung nobody
+  Exit code 1 if a table is not there or does not parse, if any ladder has an
+  empty rung below its top, or a rung nobody
   standing on it could gather for that the table has not already written down
   with a reason. Those are the two shapes that are always wrong. And, since
   issue #398, if a recipe sits more than one rung from what its inputs cost
@@ -97,8 +100,11 @@ $RANKS = @('novice', 'advanced', 'expert', 'master')
 function Load($name) {
     # The tables are in game\data since phase 6 of issue #440.
     $p = Join-Path $Here ('..\..\game\data\' + $name)
+    # A table that is not there is a ladder nobody checked, so it fails the
+    # check (#4801). It used to be a note, and with no ore, harvest, hunt or
+    # recipe table at all this printed its green line and exited 0.
     if (-not (Test-Path -LiteralPath $p)) {
-        Note "$name is not built yet, so the ladder it holds is not checked. Build it and run this again."
+        Bad "$name is not in game\data, so the ladder it holds cannot be checked. Build it and run this again."
         return $null
     }
     try { return (Get-Content -LiteralPath $p -Raw | ConvertFrom-Json) }

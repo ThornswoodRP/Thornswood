@@ -96,6 +96,12 @@ yes('  and so do the same words from anyone but Bramble',
   hold.cardHeld(pr6243, wf, boxScripts, [{ user: { login: 'EvilPatrick06' }, body: authorized(h6243).body }]) !== '');
 yes('a verb\'s script counts as the box\'s (' + boxScripts[0] + ')', hold.cardHeld(pr6243, [boxScripts[0]], boxScripts, []) !== '');
 yes('a claude/ branch that changes nothing of the box\'s needs no card', hold.cardHeld(pr6243, ['docs/README.md'], boxScripts, []) === '');
+// 7 Dec 2026 (Patrick's A on q-8078-codex-box-prs): Codex's #8078 changed
+// Build-LastPlugin.py, a verb's file, from codex/7468-windhelm-throne-camera.
+const h8078 = '723d34b' + '0'.repeat(33);
+yes("a Codex session's branch without its card is held, and says it is Codex's",
+  /^#8078 is a Codex session's branch that changes what runs on the live box \(scripts\/mods\/Build-LastPlugin\.py\), and Patrick has not authorized its head, 723d34b, on its Main card$/.test(
+    hold.cardHeld({ number: 8078, head: { ref: 'codex/7468-windhelm-throne-camera', sha: h8078 } }, ['scripts/mods/Build-LastPlugin.py'], ['scripts/mods/Build-LastPlugin.py'], [])));
 yes("Patrick's own branch needs none here", hold.cardHeld({ number: 1, head: { ref: 'patrick/wf', sha: h6243 } }, wf, boxScripts, []) === '');
 
 const card = {
