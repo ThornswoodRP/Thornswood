@@ -1,0 +1,190 @@
+# Builds the engine that turns a person's own voice into words on their own PC
+# (#7844, for the captions of #4605; launcher/words/README.md).
+#
+# WHAT IT DOES. Takes whisper.cpp at the commit launcher/words/upstream.json
+# names, builds it with launcher/words (thornswood-words.dll, the three calls
+# the launcher makes, and whisper's and ggml's DLLs, with a CPU part for each
+# instruction set), takes the English base model at the revision the same file
+# names and holds it to its sha256, then runs check-words.exe on what it built:
+# a sample of speech must come back as its words, fast enough, and silence as
+# nothing. Only then does it list every file by sha256 in words-build.json,
+# with the licence notices that go with them (words-licences.zip). A build of
+# main also signs a build attestation of that list with the run's OIDC
+# identity, and puts the engine (thornswood-words.zip), the model, the list and
+# the notices on the Release words-<commit 12>, which the launcher downloads
+# from when somebody turns "Show my voice as words" on, holding every file to
+# the hashes it was built with.
+#
+# WHERE IT RUNS. GitHub's hosted Windows runner (the launcher is Windows, and
+# the check has to be the build as it runs), and the Release on Ubuntu. It
+# reads only public repositories and uses the run's own token; no secret.
+#
+# Every action is named by a full length commit SHA with its tag in the
+# comment, for the reason build.yml gives.
+name: Words engine
+run-name: Words engine by ${{ github.actor }}
+on:
+  pull_request:
+    paths:
+      - launcher/words/**
+      - .github/workflows/words.yml
+  push:
+    branches: [main]
+    paths:
+      - launcher/words/**
+      - .github/workflows/words.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: words-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build and check the words engine
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - name: Check out launcher/words
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: launcher/words
+
+      - name: Take whisper.cpp, the model and the notices
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $up = Get-Content launcher/words/upstream.json -Raw | ConvertFrom-Json
+          $src = Join-Path $env:RUNNER_TEMP 'whisper.cpp'
+          git init -q $src
+          git -C $src fetch -q --depth 1 $up.whisper.repository $up.whisper.commit
+          if ($LASTEXITCODE) { throw "Could not fetch $($up.whisper.commit) from $($up.whisper.repository)." }
+          git -C $src checkout -q --detach FETCH_HEAD
+          $got = git -C $src rev-parse HEAD
+          if ($got -ne $up.whisper.commit) { throw "whisper.cpp gave $got, not $($up.whisper.commit)." }
+          # A file is used only once it is the bytes upstream.json names.
+          function Hold($path, $sha, $what) {
+            $is = (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($is -ne $sha) { throw "$what is $is, not the $sha upstream.json names." }
+          }
+          New-Item -ItemType Directory -Force dist, dist/licences | Out-Null
+          $model = Join-Path 'dist' $up.model.name
+          Invoke-WebRequest -Uri $up.model.url -OutFile $model
+          Hold $model $up.model.sha256 $up.model.name
+          foreach ($l in $up.licences) {
+            $to = Join-Path 'dist/licences' $l.name
+            if ($l.from -eq 'whisper') { Copy-Item (Join-Path $src $l.path) $to }
+            else { Invoke-WebRequest -Uri $l.url -OutFile $to }
+            Hold $to $l.sha256 $l.name
+          }
+          "WHISPER_SOURCE=$src" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build thornswood-words.dll
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # The C runtime goes inside each DLL (/MT), so a PC without the
+          # Visual C++ runtime installed still loads them.
+          cmake -S launcher/words -B build -G "Visual Studio 17 2022" -A x64 `
+            "-DWHISPER_SOURCE=$env:WHISPER_SOURCE" `
+            "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded"
+          if ($LASTEXITCODE) { throw 'cmake could not configure launcher/words.' }
+          cmake --build build --config Release --parallel
+          if ($LASTEXITCODE) { throw 'launcher/words did not build.' }
+
+      - name: Check the build turns speech into words
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $up = Get-Content launcher/words/upstream.json -Raw | ConvertFrom-Json
+          $bin = Join-Path (Resolve-Path build) 'bin/Release'
+          if (-not (Test-Path (Join-Path $bin 'thornswood-words.dll'))) { $bin = Join-Path (Resolve-Path build) 'bin' }
+          # Every DLL the build made, in the one folder the launcher lays out.
+          Get-ChildItem build -Recurse -Filter *.dll | Where-Object { $_.FullName -match '\\Release\\' } |
+            ForEach-Object { if ($_.DirectoryName -ne $bin) { Copy-Item $_.FullName $bin -Force } }
+          Get-ChildItem $bin -Filter *.dll | Sort-Object Name | ForEach-Object { "$($_.Name)  $($_.Length)" }
+          $speech = Join-Path $env:WHISPER_SOURCE $up.check.speech
+          & (Join-Path $bin 'check-words.exe') $bin (Resolve-Path (Join-Path 'dist' $up.model.name)) $speech $up.check.words
+          if ($LASTEXITCODE) { throw 'check-words failed on this build.' }
+          "WORDS_BIN=$bin" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: List the build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $up = Get-Content launcher/words/upstream.json -Raw | ConvertFrom-Json
+          $engine = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'engine')
+          Get-ChildItem $env:WORDS_BIN -Filter *.dll | ForEach-Object { Copy-Item $_.FullName $engine }
+          $files = @(Get-ChildItem $engine -File | Sort-Object Name | ForEach-Object {
+            [ordered]@{ name = $_.Name; bytes = $_.Length
+                        sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } })
+          if (-not ($files | Where-Object { $_.name -eq 'thornswood-words.dll' })) { throw 'No thornswood-words.dll to list.' }
+          Compress-Archive -Path (Join-Path $engine '*') -DestinationPath dist/thornswood-words.zip
+          Compress-Archive -Path dist/licences/* -DestinationPath dist/words-licences.zip
+          Remove-Item -Recurse dist/licences
+          $hash = { param($p) (Get-FileHash $p -Algorithm SHA256).Hash.ToLowerInvariant() }
+          $record = [ordered]@{
+            commit = $env:GITHUB_SHA
+            run = $env:GITHUB_RUN_ID
+            whisper = [ordered]@{ repository = $up.whisper.repository; commit = $up.whisper.commit; version = $up.whisper.version }
+            engine = [ordered]@{ name = 'thornswood-words.zip'; bytes = (Get-Item dist/thornswood-words.zip).Length
+                                 sha256 = & $hash dist/thornswood-words.zip; files = $files }
+            model = [ordered]@{ name = $up.model.name; bytes = (Get-Item (Join-Path dist $up.model.name)).Length
+                                sha256 = $up.model.sha256; url = $up.model.url }
+            licences = [ordered]@{ name = 'words-licences.zip'; sha256 = & $hash dist/words-licences.zip }
+          }
+          $record | ConvertTo-Json -Depth 6 | Set-Content dist/words-build.json -Encoding utf8
+          Get-Content dist/words-build.json
+
+      - name: Attest the build
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/words-build.json
+
+      - name: Keep the build as the run's artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: words-${{ github.sha }}
+          path: dist
+          retention-days: 90
+
+  # The build of main goes on a Release of its own, so the launcher downloads
+  # the very bytes this run built, checked and attested, long after the
+  # artifact has expired. Only main's push gets here, and only this job writes.
+  publish:
+    name: Put the words engine on its Release
+    needs: build
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Take the build's artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: words-${{ github.sha }}
+          path: dist
+      - name: Publish the Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $tag = 'words-' + $env:GITHUB_SHA.Substring(0, 12)
+          $model = (Get-Content dist/words-build.json -Raw | ConvertFrom-Json).model.name
+          $notes = "The engine the launcher uses to turn a person's own voice into words on their own PC, for the captions above their head: whisper.cpp (MIT) at the commit launcher/words/upstream.json names, built with launcher/words from $($env:GITHUB_SHA) by run $($env:GITHUB_RUN_ID), and OpenAI's English base Whisper model (MIT) in ggml form. words-build.json lists every file by sha256 and carries this run's build attestation; words-licences.zip holds the notices. Source: https://github.com/$($env:GITHUB_REPOSITORY)/tree/$($env:GITHUB_SHA)/launcher/words"
+          # A draft first, the files into it, then published: releases here are
+          # immutable once published (records/github-repo-settings.json, #3287).
+          gh release create $tag --draft --target $env:GITHUB_SHA --title "Words engine $($env:GITHUB_SHA.Substring(0, 12))" --notes $notes --latest=false
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $tag could not be made"; exit 1 }
+          gh release upload $tag dist/thornswood-words.zip "dist/$model" dist/words-build.json dist/words-licences.zip
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the files could not go on the draft $tag"; exit 1 }
+          gh release edit $tag --draft=false --latest=false
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $tag could not be published"; exit 1 }

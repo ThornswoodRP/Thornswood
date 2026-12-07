@@ -1,0 +1,36 @@
+{
+  "note": "What thornswood-words.dll is built from (#7844): whisper.cpp at one release commit, and the English base model at one revision of its Hugging Face repository, checked by sha256 before anything is built. .github/workflows/words.yml reads this file. whisper.cpp, ggml and the model are under the MIT licence.",
+  "whisper": {
+    "repository": "https://github.com/ggml-org/whisper.cpp",
+    "commit": "96ec4d9823e9d0211944172da35f9f29134af990",
+    "version": "1.9.6"
+  },
+  "model": {
+    "name": "ggml-base.en-q5_1.bin",
+    "url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en-q5_1.bin",
+    "bytes": 59721011,
+    "sha256": "4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f"
+  },
+  "check": {
+    "speech": "samples/jfk.wav",
+    "words": "ask not what your country can do for you ask what you can do for your country"
+  },
+  "licences": [
+    {
+      "name": "whisper.cpp-MIT.txt",
+      "from": "whisper",
+      "path": "LICENSE",
+      "sha256": "94f29bbed6a22c35b992c5c6ebf0e7c92f13b836b90f36f461c9cf2f0f1d010d"
+    },
+    {
+      "name": "whisper-model-OpenAI-MIT.txt",
+      "url": "https://raw.githubusercontent.com/openai/whisper/86098128c0b4f24f0e2aa2994de830614b474227/LICENSE",
+      "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d"
+    },
+    {
+      "name": "whisper-model-card.md",
+      "url": "https://huggingface.co/ggerganov/whisper.cpp/raw/5359861c739e955e79d9a303bcbc70fb988958b1/README.md",
+      "sha256": "21fd967098804f33fc84e803fb0e5ab7666d71801f4027cf28a65e7af09c1758"
+    }
+  ]
+}
