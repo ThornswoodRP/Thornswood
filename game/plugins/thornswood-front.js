@@ -438,6 +438,60 @@
     try { return require('fs').readFileSync(p, 'utf8'); } catch (e) { return ''; }
   }
 
+  /*
+    READ OFF THE GAME'S THREAD (#4765).
+
+    Every sp.on('update') handler runs on the game's thread between frames.
+    readText waits there for the disk, and a busy disk (antivirus, a download,
+    the launcher writing beside it) holds the frame with it. That is fine for
+    a read made once at load, and wrong for one made every few seconds for
+    the whole session, which is what the join pass sender and the join token
+    watch did.
+
+    So a handler that reads again and again asks one of these instead.
+    read() starts fs.readFile on each path in turn. Node does the reading on
+    its own thread pool and answers through the libuv loop, which the fork's
+    SkyrimPlatform runs once per update before any handler (JsTick calls
+    JsEngine::Tick, which calls uv_run with UV_RUN_NOWAIT in
+    NodeInstance::Tick), so the texts land a few frames later and take()
+    hands them over once, trimmed, '' for a file that is not there. One read
+    is out at a time: read() while one is out does nothing, and the handler
+    asks again on its next turn, as it always did.
+
+    The voice plugin reads the launcher's status and port files the same way
+    (readChannelAsync in thornswood-voice.js).
+
+    Only update runs the loop. At the main menu SkyrimPlatform fires tick and
+    not update, and nothing there runs uv_run, so a read started from a tick
+    handler would not land until the world was up. The menu's reads stay
+    readText for that reason.
+  */
+  function backgroundReader(paths) {
+    let out = false;
+    let landed = null;
+    function readFrom(i, texts) {
+      if (i >= paths.length) { out = false; landed = texts; return; }
+      require('fs').readFile(paths[i], 'utf8', function (err, raw) {
+        texts.push(err ? '' : String(raw).trim());
+        readFrom(i + 1, texts);
+      });
+    }
+    return {
+      read: function () {
+        if (out) { return; }
+        out = true;
+        // A throw here is the call itself refused (no fs, a bad path), which
+        // the handler's guard logs; it leaves nothing out.
+        try { readFrom(0, []); } catch (e) { out = false; throw e; }
+      },
+      take: function () {
+        const texts = landed;
+        landed = null;
+        return texts;
+      }
+    };
+  }
+
   function iniNumber(text, key, fallback) {
     const m = text.match(new RegExp('^\\s*' + key + '\\s*=\\s*(\\d+)', 'm'));
     return m ? (Number(m[1]) || fallback) : fallback;
@@ -785,9 +839,17 @@
     Empty is not an error to report here. The service refuses a handshake
     without one, and says so in its own log.
   */
+  const TOKEN_FILES = ['Data/Platform/voice-token.txt', '../Profile/voice-token.txt'];
+  // The first of the files' texts that is not empty: what the launcher left.
+  function firstToken(texts) {
+    for (const t of texts) { if (t) { return t; } }
+    return '';
+  }
+  // On the game's thread, so only where it is once (an ask, a page load) or
+  // at the menu, where a background read would not land (backgroundReader).
   function joinToken() {
-    for (const d of ['Data/Platform/', '../Profile/']) {
-      const raw = readText(d + 'voice-token.txt').trim();
+    for (const p of TOKEN_FILES) {
+      const raw = readText(p).trim();
       if (raw) { return raw; }
     }
     return '';
@@ -10103,6 +10165,7 @@
   // injected, and when the file was last read for an ask (see tokenWant).
   let lastToken = '';
   let tokenAt = 0;
+  const tokenRead = backgroundReader(TOKEN_FILES);
 
   /*
     BACK IN THE WORLD AFTER LEAVING IT (#4615, #7473).
@@ -10508,7 +10571,8 @@
       when it is about to connect and has none, askToken writes the ask, the
       launcher writes its answer to voice-token.txt, and this hands it over:
       the file is read once a second while an ask is out, and not at all
-      otherwise. setToken sends a try that is waiting on it at once.
+      otherwise, in the background (#4765), and what it says is looked at the
+      update it lands. setToken sends a try that is waiting on it at once.
 
       It used to read the file every five minutes and pass on whatever the
       launcher had renewed there, the same hour long token the launcher's own
@@ -10517,7 +10581,11 @@
     */
     if (tokenWant && now - tokenAt > 1000) {
       tokenAt = now;
-      const tok = joinToken();
+      tokenRead.read();
+    }
+    const tokenTexts = tokenRead.take();
+    if (tokenWant && tokenTexts) {
+      const tok = firstToken(tokenTexts);
       if (tok && tok !== lastToken && tok !== tokenBeforeAsk && tokenProfile(tok) === tokenWant) {
         lastToken = tok;
         tokenWant = 0;
@@ -12848,15 +12916,25 @@
   let passSent = '';
   let passSentAt = 0;
   let passReadAt = 0;
+  /*
+    Both files every five seconds for the whole session, so read in the
+    background (#4765, backgroundReader): the read starts on one update and
+    what it found is sent on the update it lands, a few frames later.
+  */
+  const passRead = backgroundReader([PASS_FILE, PASS_KEY_FILE]);
   sp.on('update', guard('joinpass', () => {
     const now = Date.now();
-    if (now - passReadAt < PASS_READ_MS) { return; }
-    passReadAt = now;
-    const raw = readText(PASS_FILE).trim();
+    if (now - passReadAt >= PASS_READ_MS) {
+      passReadAt = now;
+      passRead.read();
+    }
+    const texts = passRead.take();
+    if (!texts) { return; }
+    const raw = texts[0];
     if (!/^jp1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(raw)) { return; }
     // The one before's, until the launcher has this character's (#3128).
     if (passProfile(raw) !== PROFILE) { return; }
-    const keyLine = readText(PASS_KEY_FILE).trim().split(' ');
+    const keyLine = texts[1].split(' ');
     if (keyLine.length === 2 && keyLine[0] === raw.split('.')[2] && /^[A-Za-z0-9_-]{16,128}$/.test(keyLine[1])) {
       sp.storage.thornswoodJoinPass = { pass: raw, key: keyLine[1] };
     }
