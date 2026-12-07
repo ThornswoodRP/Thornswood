@@ -140,8 +140,12 @@ folder here is named below, under the heading it belongs to.
   and the script names that free an object. The server half is the event
   names the server's own Papyrus machine is sent, that it attaches scripts
   only to placed references, the scripts its storage can load (built in,
-  data\scripts, and the archives the "archives" setting names, which no
-  deploy script writes), and what InitScripts drops. `readAt` is the fork
+  data\scripts, the folders of loose game scripts the "scriptFolders"
+  setting names once the fork reads it, `loads.foldersSetting`, #5035, and
+  the archives the "archives" setting names), and what InitScripts drops.
+  `loads.archives` and `loads.scriptFolders` are the two settings
+  Thornswood's deploys write, and the harness holds each to the scripts
+  that write it. `readAt` is the fork
   commit it was read at. `node scripts\dev\PapyrusEventList.js --write`
   writes it from the fork at the pin; `scripts\dev\Audit-PapyrusEvents.py`
   judges the load order against it. `tests\test-papyrus-event-list.js`
