@@ -96,30 +96,46 @@ namespace Thornswood
             // mklink attempt below, which refuses a path that is already there.
             if (made) { try { Directory.Delete(link); } catch (Exception ex) { Swallow.Note("Junction.Create, removing leftover " + link, ex); } }
 
-            string shell = null;
-            try
-            {
-                var psi = new ProcessStartInfo("cmd.exe", "/c mklink /J \"" + link + "\" \"" + target + "\"");
-                psi.UseShellExecute = false;
-                psi.CreateNoWindow = true;
-                psi.RedirectStandardOutput = true;
-                psi.RedirectStandardError = true;
-                using (var pr = Process.Start(psi))
-                {
-                    string o = pr.StandardOutput.ReadToEnd();
-                    string e = pr.StandardError.ReadToEnd();
-                    pr.WaitForExit();
-                    shell = (e + " " + o).Trim();
-                    if (shell.Length == 0) shell = "mklink exit code " + pr.ExitCode;
-                }
-            }
-            catch (Exception ex) { shell = Failure.Why("Junction, linking through mklink", ex); }
+            string shell = MkLink(link, target);
             if (IsLink(link)) return true;
 
             why = (direct ?? "no reason given");
             if (!string.IsNullOrEmpty(shell) && shell.IndexOf("Junction created", StringComparison.OrdinalIgnoreCase) < 0)
                 why += "; mklink said: " + shell;
             return false;
+        }
+
+        /// <summary>
+        /// Runs cmd's mklink /J and hands back what it said, word for word.
+        ///
+        /// cmd writes in the console's old code page (437 on an English
+        /// Windows) unless /u is given, and the launcher has no console, so
+        /// .NET read those bytes as UTF-8: a Polish, Czech or Russian Windows'
+        /// own message, or a folder under a name with such letters, came out
+        /// as question marks (#4736). With /u cmd writes UTF-16, which is
+        /// read as that.
+        /// </summary>
+        internal static string MkLink(string link, string target)
+        {
+            try
+            {
+                var psi = new ProcessStartInfo("cmd.exe", "/u /c mklink /J \"" + link + "\" \"" + target + "\"");
+                psi.UseShellExecute = false;
+                psi.CreateNoWindow = true;
+                psi.RedirectStandardOutput = true;
+                psi.RedirectStandardError = true;
+                psi.StandardOutputEncoding = Encoding.Unicode;
+                psi.StandardErrorEncoding = Encoding.Unicode;
+                using (var pr = Process.Start(psi))
+                {
+                    var e = pr.StandardError.ReadToEndAsync();
+                    string o = pr.StandardOutput.ReadToEnd();
+                    pr.WaitForExit();
+                    string said = (e.GetAwaiter().GetResult() + " " + o).Trim();
+                    return said.Length == 0 ? "mklink exit code " + pr.ExitCode : said;
+                }
+            }
+            catch (Exception ex) { return Failure.Why("Junction, linking through mklink", ex); }
         }
 
         static bool Set(string link, string target, out string why)

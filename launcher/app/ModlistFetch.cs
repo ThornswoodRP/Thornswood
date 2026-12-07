@@ -50,6 +50,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
 
@@ -82,6 +83,13 @@ namespace Thornswood
         /// <summary>
         /// Runs a program with its arguments and waits: its exit code, and
         /// what it wrote to stderr. A harness puts a runner of its own here.
+        ///
+        /// What 7-Zip says is read as UTF-8, and every call gives it
+        /// -sccUTF-8 right after its command so it writes that. Left to
+        /// itself it writes in the old DOS code page, and the launcher, which
+        /// has no console, read that as UTF-8: an archive or folder whose name
+        /// has letters outside English came back as question marks in the
+        /// reason a stop gives (#4736, as #8235 for the release scripts).
         /// </summary>
         internal static Func<string, IList<string>, Tuple<int, string>> Run = RunProcess;
 
@@ -93,6 +101,8 @@ namespace Thornswood
                 CreateNoWindow = true,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
+                StandardOutputEncoding = new UTF8Encoding(false),
+                StandardErrorEncoding = new UTF8Encoding(false),
             };
             foreach (string a in args) psi.ArgumentList.Add(a);
             using (Process p = Process.Start(psi))
@@ -142,7 +152,7 @@ namespace Thornswood
                     if (!Holds(to, pin)) throw new ModlistStop(pin.Name + " from 7-Zip's GitHub release is not the file the launcher pins, so it was not used.");
                 }
                 string into = Path.Combine(work, "out");
-                var args = new List<string> { "x", "-y", "-bso0", "-bsp0", "-o" + into, Path.Combine(work, Installer.Name) };
+                var args = new List<string> { "x", "-sccUTF-8", "-y", "-bso0", "-bsp0", "-o" + into, Path.Combine(work, Installer.Name) };
                 foreach (Pin k in Kept) args.Add(k.Name);
                 Tuple<int, string> ran = Run(Path.Combine(work, Unpacker.Name), args);
                 if (ran.Item1 != 0) throw new ModlistStop("7zr could not take 7-Zip out of its installer (exit " + ran.Item1 + "): " + ran.Item2.Trim());
@@ -160,7 +170,7 @@ namespace Thornswood
         {
             return delegate (string archive, string into)
             {
-                Tuple<int, string> ran = Run(exe, new List<string> { "x", "-y", "-bso0", "-bsp0", "-o" + into, "--", archive });
+                Tuple<int, string> ran = Run(exe, new List<string> { "x", "-sccUTF-8", "-y", "-bso0", "-bsp0", "-o" + into, "--", archive });
                 if (ran.Item1 != 0) throw new ModlistStop("7-Zip could not unpack " + Path.GetFileName(archive) + " (exit " + ran.Item1 + "): " + ran.Item2.Trim());
             };
         }
