@@ -62,6 +62,11 @@ jobs:
           $up = Get-Content launcher/words/upstream.json -Raw | ConvertFrom-Json
           $src = Join-Path $env:RUNNER_TEMP 'whisper.cpp'
           git init -q $src
+          # The runner's git turns LF into CRLF on checkout (core.autocrlf
+          # true on Windows), which changed the licence's bytes from the ones
+          # upstream.json pins. whisper.cpp is built and noticed as its own
+          # repository has it.
+          git -C $src config core.autocrlf false
           git -C $src fetch -q --depth 1 $up.whisper.repository $up.whisper.commit
           if ($LASTEXITCODE) { throw "Could not fetch $($up.whisper.commit) from $($up.whisper.repository)." }
           git -C $src checkout -q --detach FETCH_HEAD
