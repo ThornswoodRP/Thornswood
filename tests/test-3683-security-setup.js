@@ -21,8 +21,8 @@
        new alert of high or above (#5638; Patrick, 6 Dec 2026, A on
        q-5638-codeql-every-language). A pull request whose last push came
        before a language was added is scanned without a push: a run by hand
-       with pr set reads its head, and the sweep starts that run for every
-       open pull request that misses one, by itself when the workflow
+       with pr set reads its head, and the sweep walks every open pull
+       request that misses one, one at a time, by itself when the workflow
        changes on main (#8279).
     B. The issue chooser's "A security hole" link opens SECURITY.md, never
        GitHub's advisory form, which a private repository cannot use (#3650).
@@ -90,9 +90,10 @@ function codeqlFaults(text) {
 }
 // A pull request scanned before a language was added (#8279): a run by hand
 // with pr set reads that pull request's head and uploads to its ref at that
-// commit, saving no overlay database; the sweep starts that run for every
-// open pull request missing a category main has, by itself on the push to
-// main that changes the workflow.
+// commit, saving no overlay database; the sweep walks the open pull requests
+// one at a time, handing the rest of its queue on, by itself on the push to
+// main that changes the workflow. tests\test-8279-codeql-sweep.ps1 runs the
+// sweep's script.
 function backfillFaults(text) {
   const t = code(text);
   const bad = [];
@@ -102,14 +103,15 @@ function backfillFaults(text) {
   if (t.split('ref: ' + head).length - 1 !== 2) { bad.push('does not check out and upload to the pull request\'s head ref'); }
   if (!/^\s*sha: \$\{\{ steps\.head\.outputs\.sha \}\}\s*$/m.test(t)) { bad.push('does not upload at the head it read'); }
   if (t.split("CODEQL_OVERLAY_DATABASE_MODE: ${{ inputs.pr && 'none' || '' }}").length - 1 !== 2) { bad.push('saves an overlay database from a pull request run'); }
-  if (!/group: codeql-\$\{\{ inputs\.sweep && 'sweep' \|\| inputs\.pr && format\('refs\/pull\/\{0\}\/head', inputs\.pr\) \|\| github\.ref \}\}/.test(t)) { bad.push('puts a scan by hand in main\'s concurrency group'); }
+  if (!/group: codeql-\$\{\{ \(inputs\.sweep \|\| inputs\.pr\) && 'sweep' \|\| github\.ref \}\}/.test(t)) { bad.push('does not keep the sweep and its scans in one concurrency group of their own'); }
   const sweep = (/\n  sweep:\n([\s\S]*?)(?=\n  [a-z-]+:\n|$)/.exec(t) || [])[1] || '';
   if (!sweep) { bad.push('has no sweep job'); }
   else {
     if (!/needs: analyze/.test(sweep) || !/needs\.analyze\.result == 'success'/.test(sweep)) { bad.push('sweeps before main\'s own scan'); }
     if (!/contains\(toJSON\(github\.event\.commits\.\*\.modified\), '\.github\/workflows\/codeql\.yml'\)/.test(sweep)) { bad.push('does not sweep on the push that changes the workflow'); }
     if (!/actions\/workflows\/codeql\.yml\/dispatches/.test(sweep) || !/inputs\[pr\]=/.test(sweep)) { bad.push('does not start a scan for the pull request'); }
-    if (!/ref=refs\/heads\/main/.test(sweep) || !/refs\/pull\/\$\(\$pr\.number\)\/merge/.test(sweep) || !/refs\/pull\/\$\(\$pr\.number\)\/head/.test(sweep)) { bad.push('does not hold each pull request\'s results to main\'s'); }
+    if (!/ref=refs\/heads\/main/.test(sweep) || !/"refs\/pull\/\$n\/merge"/.test(sweep) || !/"refs\/pull\/\$n\/head"/.test(sweep)) { bad.push('does not hold each pull request\'s results to main\'s'); }
+    if (!/inputs\[queue\]=\$rest/.test(sweep) || !/inputs\.pr && inputs\.queue/.test(sweep)) { bad.push('does not hand the rest of the queue on, one pull request at a time'); }
     if (/actions\/checkout@/.test(sweep)) { bad.push('checks code out in the sweep'); }
   }
   return bad;

@@ -5,20 +5,23 @@
 
   Issue #8279. Main's ruleset holds a pull request until it has a CodeQL
   result for every category main has, and CodeQL reads a pull request only
-  when it is pushed. codeql.yml's sweep job starts a scan by hand for every
-  open pull request that misses one. Its first run on 7 Dec read the whole
-  list of open pull requests as one item (Read-All returned the list wrapped
-  in an array, and the caller wrapped it again), so it started one scan for
-  "#System.Object[]" and none for the 60 that needed one.
+  when it is pushed. codeql.yml's sweep job walks a queue of pull request
+  numbers and starts the scan of the first that misses one, handing it the
+  rest of the queue, so a sweep holds one pull request's four jobs at a time.
+  Its first version read the whole list as one item ("#System.Object[]"),
+  and its second started all 55 scans at once, which held the org's hosted
+  runners and the merge queue behind them for over half an hour.
 
   This runs the sweep step's own script, taken from codeql.yml, against a
   stand-in gh that answers from a planted GitHub, and holds:
-    1. it starts a scan for each open pull request that misses a category
-       main has, by its number alone, at the run's ref, and for no other;
+    1. with no queue it walks every open pull request (more than 100, so a
+       second page), passes over those with every category, and starts
+       exactly one scan, for the first that misses one, at the run's ref,
+       handing it the rest of the queue;
     2. results on either refs/pull/N/merge or refs/pull/N/head count;
-    3. it reads every page of open pull requests (more than 100);
-    4. a pull request with every category gets no scan, and the summary line
-       counts both kinds;
+    3. with a queue it walks that queue, passes over a closed pull request,
+       and with nothing left to scan it starts nothing and says so;
+    4. a queue holding what is not a pull request number stops it, red;
     5. GitHub refusing a call stops it, red, naming what was refused.
 
   Reads codeql.yml only. Nothing reaches GitHub or the network.
@@ -48,7 +51,7 @@ $script = (($m.Groups['body'].Value -split "`n") | ForEach-Object { if ($_.Lengt
 
 # Runs the script with a stand-in gh in a child pwsh. $World says what the
 # planted GitHub holds; every call is written to a calls file.
-function Invoke-Sweep($World, [string]$Refuse = '') {
+function Invoke-Sweep($World, [string]$Refuse = '', [string]$Queue = '') {
     $dir = Join-Path ([IO.Path]::GetTempPath()) ("t8279-" + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dir | Out-Null
     try {
@@ -65,10 +68,15 @@ function gh {
     $f = @{}
     for ($i = 0; $i -lt $a.Count; $i++) { if ($a[$i] -eq '-f') { $k, $v = $a[$i + 1] -split '=', 2; $f[$k] = $v } }
     if ($a[2] -eq 'POST') { return '' }
-    if ($path -like '*/pulls?state=open') {
+    if ($path -like '*/pulls' -and $f['state'] -eq 'open') {
         $page = [int]$f['page']; $per = [int]$f['per_page']
-        $all = @($global:World.prs)
+        $all = @($global:World.prs | Where-Object { $_.state -eq 'open' })
         return (ConvertTo-Json -Compress -Depth 4 -InputObject @($all | Select-Object -Skip (($page - 1) * $per) -First $per | ForEach-Object { @{ number = $_.number } }))
+    }
+    if ($path -match '/pulls/(\d+)$') {
+        $one = @($global:World.prs | Where-Object { $_.number -eq [int]$Matches[1] })
+        if (-not $one.Count) { $global:LASTEXITCODE = 1; return }
+        return (ConvertTo-Json -Compress -InputObject @{ number = $one[0].number; state = $one[0].state })
     }
     if ($path -like '*/code-scanning/analyses') {
         $ref = $f['ref']
@@ -86,6 +94,7 @@ function gh {
         $env:T8279_REFUSE = $Refuse
         $env:REPO = 'ThornswoodRP/Thornswood'
         $env:REF = 'refs/heads/main'
+        $env:QUEUE = $Queue
         $out = & pwsh -NoProfile -File (Join-Path $dir 'run.ps1') 2>&1 | Out-String
         $code = $LASTEXITCODE
         $made = @()
@@ -93,41 +102,51 @@ function gh {
         return [pscustomobject]@{ Out = $out; Code = $code; Calls = $made }
     } finally {
         Remove-Item -Recurse -Force -LiteralPath $dir -ErrorAction SilentlyContinue
-        Remove-Item Env:T8279_WORLD, Env:T8279_CALLS, Env:T8279_REFUSE -ErrorAction SilentlyContinue
+        Remove-Item Env:T8279_WORLD, Env:T8279_CALLS, Env:T8279_REFUSE, Env:QUEUE -ErrorAction SilentlyContinue
     }
 }
 
 $four = @('/language:actions', '/language:csharp', '/language:javascript-typescript', '/language:python')
-# 130 open pull requests, so the list runs to a second page. Number 1001 has
-# all four on its merge ref, 1002 on its head ref, 1003 two on each, 1004 one,
-# and the rest none.
-$prs = @(1..130 | ForEach-Object { @{ number = 1000 + $_ } })
-$analyses = @(
-    @{ ref = 'refs/heads/main'; categories = $four },
-    @{ ref = 'refs/pull/1001/merge'; categories = $four },
-    @{ ref = 'refs/pull/1002/head'; categories = $four },
-    @{ ref = 'refs/pull/1003/merge'; categories = @($four[0], $four[1]) },
-    @{ ref = 'refs/pull/1003/head'; categories = @($four[2], $four[3]) },
-    @{ ref = 'refs/pull/1004/merge'; categories = @($four[2]) }
+# 130 open pull requests, so the list runs to a second page, and one closed.
+# 1001 to 1120 have all four on their merge ref, 1121 on its head ref, 1122
+# two on each, 1123 one (the first that misses one), the rest none.
+$prs = @(1..130 | ForEach-Object { @{ number = 1000 + $_; state = 'open' } }) + @(@{ number = 999; state = 'closed' })
+$analyses = @(@{ ref = 'refs/heads/main'; categories = $four }) +
+    @(1001..1120 | ForEach-Object { @{ ref = "refs/pull/$_/merge"; categories = $four } }) + @(
+    @{ ref = 'refs/pull/1121/head'; categories = $four },
+    @{ ref = 'refs/pull/1122/merge'; categories = @($four[0], $four[1]) },
+    @{ ref = 'refs/pull/1122/head'; categories = @($four[2], $four[3]) },
+    @{ ref = 'refs/pull/1123/merge'; categories = @($four[2]) }
 )
-$r = Invoke-Sweep @{ prs = $prs; analyses = $analyses }
-$posts = @($r.Calls | Where-Object { $_ -like 'api -X POST *' })
-$scanned = @($posts | ForEach-Object { if ($_ -match 'inputs\[pr\]=(\S+)') { $Matches[1] } })
-$owed = @(1004..1130 | ForEach-Object { "$_" })
-Yes '1. it exits 0' ($r.Code -eq 0)
-Yes '1. it starts one scan for each pull request that misses a category, by its number alone' (
-    $scanned.Count -eq $owed.Count -and -not (Compare-Object $scanned $owed))
-Yes '1. each scan is started on codeql.yml at the run''s ref' (
-    $posts.Count -gt 0 -and @($posts | Where-Object { $_ -notlike '*repos/ThornswoodRP/Thornswood/actions/workflows/codeql.yml/dispatches -f ref=refs/heads/main -f inputs`[pr`]=*' }).Count -eq 0)
-Yes '2. results on the merge ref or the head ref count, and halves on each make a whole' (
-    $scanned -notcontains '1001' -and $scanned -notcontains '1002' -and $scanned -notcontains '1003')
-Yes '3. it reads the second page of open pull requests' ($scanned -contains '1130')
-Yes '4. the summary counts both kinds' ($r.Out -match '3 pull requests have every result, 127 scans started')
+$world = @{ prs = $prs; analyses = $analyses }
+function Posts($r) { @($r.Calls | Where-Object { $_ -like 'api -X POST *' }) }
 
-$r = Invoke-Sweep @{ prs = $prs; analyses = $analyses } -Refuse 'refs/pull/1005/head'
-Yes '5. GitHub refusing a read stops it, red, naming the ref' ($r.Code -ne 0 -and $r.Out -match 'refused the analyses of refs/pull/1005/head')
-$r = Invoke-Sweep @{ prs = $prs; analyses = $analyses } -Refuse 'inputs[pr]=1004'
-Yes '5. GitHub refusing a scan stops it, red, naming the pull request' ($r.Code -ne 0 -and $r.Out -match 'refused to start the scan of #1004')
+$r = Invoke-Sweep $world
+$p = @(Posts $r)
+$rest = (1124..1130) -join ' '
+Yes '1. it exits 0' ($r.Code -eq 0)
+Yes '1. it starts exactly one scan' ($p.Count -eq 1)
+Yes '1. for the first open pull request that misses a category, on codeql.yml at the run''s ref, with the rest of the queue' (
+    $p.Count -eq 1 -and $p[0] -eq "api -X POST repos/ThornswoodRP/Thornswood/actions/workflows/codeql.yml/dispatches -f ref=refs/heads/main -f inputs[pr]=1123 -f inputs[queue]=$rest")
+Yes '1. it read the second page of open pull requests' (@($r.Calls -match 'page=2').Count -ge 1)
+Yes '2. results on the merge ref or the head ref count, and halves on each make a whole' ($r.Out -match '#1121 has every result' -and $r.Out -match '#1122 has every result')
+
+$r = Invoke-Sweep $world -Queue '999 1001 1124 1125'
+$p = @(Posts $r)
+Yes '3. with a queue it walks that queue, passing over a closed pull request' (
+    $r.Code -eq 0 -and $r.Out -match '#999 is closed' -and $p.Count -eq 1 -and $p[0] -like '*inputs`[pr`]=1124 -f inputs`[queue`]=1125')
+$r = Invoke-Sweep $world -Queue '1124'
+$p = @(Posts $r)
+Yes '3. the last in the queue is handed an empty rest, which ends the chain' ($p.Count -eq 1 -and $p[0] -like '*inputs`[pr`]=1124 -f inputs`[queue`]=')
+$r = Invoke-Sweep $world -Queue '999 1001 1002'
+Yes '3. with nothing left to scan it starts nothing and says so' ($r.Code -eq 0 -and @(Posts $r).Count -eq 0 -and $r.Out -match 'every pull request in the queue has every result')
+$r = Invoke-Sweep $world -Queue '1001 1124; rm'
+Yes '4. a queue holding what is not a number stops it, red, before any scan' ($r.Code -ne 0 -and @(Posts $r).Count -eq 0 -and $r.Out -match 'not a pull request number')
+
+$r = Invoke-Sweep $world -Refuse 'ref=refs/pull/1005/head'
+Yes '5. GitHub refusing a read stops it, red, naming the ref' ($r.Code -ne 0 -and $r.Out -match 'refused .*ref=refs/pull/1005/head')
+$r = Invoke-Sweep $world -Refuse 'inputs[pr]=1123'
+Yes '5. GitHub refusing a scan stops it, red, naming the pull request' ($r.Code -ne 0 -and $r.Out -match 'refused to start the scan of #1123')
 $r = Invoke-Sweep @{ prs = $prs; analyses = @() }
 Yes '5. main with no result stops it, red' ($r.Code -ne 0 -and $r.Out -match 'main has no CodeQL result')
 
