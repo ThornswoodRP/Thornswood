@@ -182,7 +182,6 @@ Icons.cs 3
 InstallPlace.cs 2
 InstallSteps.cs 1
 InstallWindow.cs 3
-Junction.cs 1
 Keep.cs 5
 LastPlugin.cs 7
 OwnGame.cs 22

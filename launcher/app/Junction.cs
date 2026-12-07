@@ -1,6 +1,5 @@
 using System;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
@@ -66,76 +65,45 @@ namespace Thornswood
                 if (!Directory.Exists(p)) return false;
                 return (new DirectoryInfo(p).Attributes & FileAttributes.ReparsePoint) != 0;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                // A folder that cannot be read is not taken for a link, and
+                // launcher.log says which and why (#8238).
+                Swallow.Note("Junction.IsLink, reading " + p, ex);
+                return false;
+            }
         }
 
         /// <summary>
         /// Makes <paramref name="link"/> point at <paramref name="target"/>. The
         /// link must not exist or must be an empty folder. On failure the reason
-        /// is Windows' own message for it, with the error number, and a second
-        /// attempt goes through cmd's mklink in case the first way was the
-        /// problem rather than the folder.
+        /// is Windows' own message for it, with the error number.
+        ///
+        /// It used to try cmd's mklink /J after that, "in case the first way
+        /// was the problem rather than the folder". mklink asks Windows for the
+        /// same reparse point, so it failed for the same reason, and the
+        /// reason came back joined to a second one, in cmd's old code page that
+        /// garbled any letter outside English (#8238, #4736).
         /// </summary>
         public static bool Create(string link, string target, out string why)
         {
             why = null;
-            string direct = null;
             bool made = false;
             try
             {
                 if (!Directory.Exists(link)) { Directory.CreateDirectory(link); made = true; }
-                Set(link, target, out direct);
+                Set(link, target, out why);
             }
-            catch (Exception ex) { direct = Failure.Why("Junction, linking directly", ex); }
-            if (IsLink(link)) return true;
+            catch (Exception ex) { why = Failure.Why("Junction, linking", ex); }
+            if (IsLink(link)) { why = null; return true; }
 
             // Set failed and left behind the empty folder made for it a moment
             // ago. That folder has to go. It sits exactly where the person's
             // own folder has to be put back, and Restore will not move a
-            // backup onto a name that already exists. It also unblocks the
-            // mklink attempt below, which refuses a path that is already there.
+            // backup onto a name that already exists.
             if (made) { try { Directory.Delete(link); } catch (Exception ex) { Swallow.Note("Junction.Create, removing leftover " + link, ex); } }
-
-            string shell = MkLink(link, target);
-            if (IsLink(link)) return true;
-
-            why = (direct ?? "no reason given");
-            if (!string.IsNullOrEmpty(shell) && shell.IndexOf("Junction created", StringComparison.OrdinalIgnoreCase) < 0)
-                why += "; mklink said: " + shell;
+            if (why == null) why = "Windows took the link and the folder is still not one";
             return false;
-        }
-
-        /// <summary>
-        /// Runs cmd's mklink /J and hands back what it said, word for word.
-        ///
-        /// cmd writes in the console's old code page (437 on an English
-        /// Windows) unless /u is given, and the launcher has no console, so
-        /// .NET read those bytes as UTF-8: a Polish, Czech or Russian Windows'
-        /// own message, or a folder under a name with such letters, came out
-        /// as question marks (#4736). With /u cmd writes UTF-16, which is
-        /// read as that.
-        /// </summary>
-        internal static string MkLink(string link, string target)
-        {
-            try
-            {
-                var psi = new ProcessStartInfo("cmd.exe", "/u /c mklink /J \"" + link + "\" \"" + target + "\"");
-                psi.UseShellExecute = false;
-                psi.CreateNoWindow = true;
-                psi.RedirectStandardOutput = true;
-                psi.RedirectStandardError = true;
-                psi.StandardOutputEncoding = Encoding.Unicode;
-                psi.StandardErrorEncoding = Encoding.Unicode;
-                using (var pr = Process.Start(psi))
-                {
-                    var e = pr.StandardError.ReadToEndAsync();
-                    string o = pr.StandardOutput.ReadToEnd();
-                    pr.WaitForExit();
-                    string said = (e.GetAwaiter().GetResult() + " " + o).Trim();
-                    return said.Length == 0 ? "mklink exit code " + pr.ExitCode : said;
-                }
-            }
-            catch (Exception ex) { return Failure.Why("Junction, linking through mklink", ex); }
         }
 
         static bool Set(string link, string target, out string why)
