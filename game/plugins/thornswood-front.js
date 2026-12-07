@@ -173,15 +173,15 @@
     the entry on the list says plainly that nothing should be optimised before
     that answer is known.
 
-    What both servers share is this plugin. Nineteen handlers run on
-    sp.on('update'), which in skymp5-client is EVERY FRAME, and three of them
+    What both servers share is this plugin. Every handler it puts on
+    sp.on('update') runs EVERY FRAME in skymp5-client, and three of them
     used to do real work every frame before they were given a heartbeat: the
     swing, the skills panel and the door locks, the last of those only on
     23 September.
 
     So the frame is measured rather than guessed at. Every handler already
     goes through guard(), so this is the one place that can time all of them
-    without touching nineteen bodies. Two Date.now() calls per handler per
+    without touching each handler's body. Two Date.now() calls per handler per
     frame is a rounding error against what the handlers themselves do, and the
     report is one line every thirty seconds naming the five that cost the most.
 
@@ -8549,6 +8549,10 @@
     out of sp.storage once a frame in update. Each name refused is said once
     a down, and so is each other event the graph took while down, so the
     session logs say what a downed body did.
+
+    The block between the markers is lifted out by
+    game/tests/test-7705-down-way-out.js, which drives it against a fake
+    skyrimPlatform. Moving the markers moves the test.
   */
   const DOWN_REFUSED = /^(stagger|recoil|JumpStandingStart|JumpDirectionalStart|SprintStart|SneakStart|SneakStop|IdleForceDefaultState|IdleStop|IdleStopInstant)/i;
   let heldDown = false;
@@ -11562,7 +11566,7 @@
     back.
 
     The block between the markers is lifted out by
-    <scratchpad>\treeapplytest.js, which drives it against a fake
+    game/tests/test-1642-effects-restart.js, which drives it against a fake
     skyrimPlatform. Moving the markers moves the test.
   */
   // >>> tree apply: begin >>>
