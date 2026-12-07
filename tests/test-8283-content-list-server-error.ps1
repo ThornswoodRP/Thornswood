@@ -29,6 +29,7 @@ param()
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent $PSScriptRoot
+. (Join-Path $PSScriptRoot 'Windows.ps1')
 $script:pass = 0
 $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
@@ -66,7 +67,7 @@ exit 0
     [IO.File]::WriteAllText((Join-Path $bin 'fake-gh.ps1'), $fake)
     [IO.File]::WriteAllText((Join-Path $bin 'gh'), "#!/bin/sh`nexec pwsh -NoProfile -File `"`$(dirname `"`$0`")/fake-gh.ps1`" `"`$@`"`n")
     [IO.File]::WriteAllText((Join-Path $bin 'gh.cmd'), "@pwsh -NoProfile -File `"%~dp0fake-gh.ps1`" %*`r`n")
-    if (-not $IsWindows) { & chmod +x (Join-Path $bin 'gh') }
+    if (-not $OnWindows) { & chmod +x (Join-Path $bin 'gh') }
 
     function Run([string]$mode) {
         [IO.File]::WriteAllText((Join-Path $tmp 'mode.txt'), $mode)
