@@ -20579,6 +20579,9 @@ log('gamemode loaded:',
               trade carts block, #3158)
     books     members, their book chat, books they own, when they last left
               (the books)
+    social    their profile on every other character's friends, muted,
+              textOff and namesOff, and every journal share with them (the
+              social block, #7835)
     restraints target profile's active freeze/silence; actor-only resets keep
               them. Explicit wipe IDs clear only freeze/pending anchors, once,
               leaving timed silences. The same private book keeps receipts.
@@ -20697,7 +20700,7 @@ function thornswoodTakeReleaseList(fs, path, priv, valid) {
 (function () {
   'use strict';
   var g = (typeof globalThis !== 'undefined' ? globalThis : this);
-  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'restraints', 'merchants'];
+  var PARTS = ['saves', 'farms', 'property', 'embassy', 'dungeon', 'cargo', 'stalls', 'carts', 'books', 'social', 'restraints', 'merchants'];
   var has = function (o, k) { return Object.prototype.hasOwnProperty.call(o, k); };
   // Into thornswood.log with the rest of the gamemode's own lines (log, at the top of the file).
   function rlog(line) {
@@ -66380,16 +66383,28 @@ module.exports = {
     var s = stateOf(actorId);
     if (!s.friends[pid]) { return false; }
     delete s.friends[pid];
-    for (var i = 0; i < s.journals.length; i++) {
-      var book = s.journals[i];
-      if (book.shared) { delete book.shared[pid]; }
-      for (var p = 0; p < book.pages.length; p++) {
-        if (book.pages[p].shared) { delete book.pages[p].shared[pid]; }
-      }
-    }
+    endShares(s, function (k) { return String(k) === String(pid); });
     write(actorId, s);
     knownPass();
     return true;
+  }
+
+  // Ends each share of this record's journals, of a whole journal or of one
+  // page, with a profile that gone(pid) answers true for; answers how many.
+  function endShares(s, gone) {
+    var n = 0;
+    for (var i = 0; i < s.journals.length; i++) {
+      var book = s.journals[i];
+      var flags = [book.shared];
+      for (var p = 0; p < (book.pages || []).length; p++) { flags.push(book.pages[p].shared); }
+      for (var f = 0; f < flags.length; f++) {
+        if (!flags[f] || typeof flags[f] !== 'object') { continue; }
+        for (var k in flags[f]) {
+          if (Object.prototype.hasOwnProperty.call(flags[f], k) && gone(k)) { delete flags[f][k]; n++; }
+        }
+      }
+    }
+    return n;
   }
 
   function isFriend(actorId, pid) {
@@ -67421,6 +67436,54 @@ module.exports = {
       updateOwner: journalScript(), updateNeighbor: ''
     });
   } catch (e) { /* already made by a previous load */ }
+
+  /*
+    A DELETED PERSON COMES OFF EVERYBODY'S LISTS (#7835). Friends, mutes,
+    hidden chat and hidden names are kept on each character's own record, by
+    the other person's profile id, and the friends list and the mutes keep
+    their name too (addFriend, toggleMute). A deletion takes the deleted
+    person's own characters away (the saves part, before the engine starts),
+    and that is all it took: every other character's record still held their
+    profile id and name, and a friend's P panel still showed it. So this block
+    asks for its part of the release (release-of-deleted-characters.ts) as it
+    loads, before the first tick reads a record: every character the world
+    holds is read, and each deleted profile comes off its friends, muted,
+    textOff and namesOff, and off every journal share with them, the same as
+    dropFriend does for one friend. The world's own forms are the characters
+    (0xff, the forms the server made), and all of them are loaded by the time
+    the gamemode is (the release block's #5036 note). A record whose write
+    does not take leaves the part waiting for the next start, where it runs
+    again and finds only what is left.
+  */
+  var SOCIAL_LISTS = ['friends', 'muted', 'textOff', 'namesOff'];
+  function releaseDeleted(who) {
+    var counts = { characters: 0, friends: 0, muted: 0, textOff: 0, namesOff: 0, shares: 0 };
+    var forms = mp.getAllForms(0xff);
+    for (var i = 0; i < forms.length; i++) {
+      var id = forms[i];
+      if (!(profileOf(id) > 0)) { continue; }
+      var s = readNow(id);
+      if (!s) { continue; }
+      var took = 0;
+      for (var l = 0; l < SOCIAL_LISTS.length; l++) {
+        var list = s[SOCIAL_LISTS[l]];
+        for (var pid in list) {
+          if (Object.prototype.hasOwnProperty.call(list, pid) && who.profile(pid)) {
+            delete list[pid];
+            counts[SOCIAL_LISTS[l]]++;
+            took++;
+          }
+        }
+      }
+      var ended = endShares(s, who.profile);
+      counts.shares += ended;
+      if (!took && !ended) { continue; }
+      if (!write(id, s)) { return { saved: false }; }
+      counts.characters++;
+    }
+    return { saved: true, counts: counts };
+  }
+  if (typeof g.__thornswoodRelease === 'function') { g.__thornswoodRelease('social', releaseDeleted); }
 
   /*
     Every name a stranger's game is told is Stranger, from before anybody
