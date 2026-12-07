@@ -1,0 +1,134 @@
+# Sends main's NuGet packages to the repository's dependency graph, which
+# Dependabot's alerts read (#6380).
+#
+# WHY. Until this, GitHub's own "Automatic Dependency Submission (NuGet)"
+# sent them. That is GitHub's dynamic workflow, which runs on every push to
+# every branch: merge queue branches that live for seconds and pull request
+# branches, where a snapshot does nothing for the alerts, since they read
+# main's graph alone. Measured on 30 Nov 2026 over about 3,400 of its runs
+# from 16 to 30 Nov: 40 failed, every one on such a branch (38 found the
+# branch already gone, 2 got a server error back from GitHub), and each
+# marked that pull request's or queue run's checks red. No file here could
+# change where it ran. Patrick ruled on 6 Dec 2026 that automatic dependency
+# submission is turned off in the repository's code security settings once
+# this runs from main.
+#
+# WHAT IT DOES. The "Build the snapshot" job restores every .csproj git
+# tracks, as dotnet restore resolves it on Linux (the Windows projects set
+# EnableWindowsTargeting), asks MSBuild where each project's
+# project.assets.json is, and has scripts/dev/NuGet-Snapshot.js turn them
+# into one snapshot: a manifest per project, every package each restore
+# target resolved, at the version resolved. The "Send it" job then sends it
+# to the dependency submission API, from main alone.
+#
+# WHEN. On a push to main that changes a project, an MSBuild props or targets
+# file, a NuGet lock file, this file or the script, and by hand from the
+# Actions tab. A push that changes none of those changes no package. On a
+# pull request that changes this file or the script, the first job builds the
+# snapshot and nothing is sent, so a change to either is tried on the real
+# projects before it reaches main.
+#
+# WHAT IT HOLDS. The run's own token: read only in the job that restores,
+# since a restore evaluates MSBuild files packages carry, and contents: write
+# (what the dependency submission API asks for) only in the job that sends,
+# which checks out nothing and runs no package's code. No secret. GitHub's
+# runner only, and only in this repository by its id.
+#
+# Every action is named by a full length commit SHA with its tag in the
+# comment, for the reason build.yml gives.
+name: Dependency snapshot (NuGet)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/*.csproj'
+      - '**/*.props'
+      - '**/*.targets'
+      - '**/packages.lock.json'
+      - '.github/workflows/dependency-snapshot.yml'
+      - 'scripts/dev/NuGet-Snapshot.js'
+  pull_request:
+    paths:
+      - '.github/workflows/dependency-snapshot.yml'
+      - 'scripts/dev/NuGet-Snapshot.js'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: dependency-snapshot-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build the snapshot
+    if: github.repository_id == '1365246621'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore every project
+        shell: bash
+        run: |
+          set -euo pipefail
+          list="$RUNNER_TEMP/projects.tsv"
+          : > "$list"
+          git ls-files -z -- '*.csproj' | while IFS= read -r -d '' project; do
+            echo "::group::$project"
+            dotnet restore "$project"
+            assets="$(dotnet msbuild "$project" -getProperty:ProjectAssetsFile)"
+            printf '%s\t%s\n' "$project" "$assets" >> "$list"
+            echo "::endgroup::"
+          done
+          cat "$list"
+
+      - name: Build the snapshot
+        shell: bash
+        env:
+          SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          REF: ${{ github.event_name == 'pull_request' && format('refs/heads/{0}', github.head_ref) || github.ref }}
+          RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          node scripts/dev/NuGet-Snapshot.js --projects "$RUNNER_TEMP/projects.tsv" --sha "$SHA" --ref "$REF" --run "$RUN" > "$RUNNER_TEMP/snapshot.json"
+          node -e 'const s = require(process.argv[1]); for (const [n, m] of Object.entries(s.manifests)) console.log(n + ": " + Object.keys(m.resolved).length + " packages");' "$RUNNER_TEMP/snapshot.json"
+
+      - name: Keep it for the send
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget-snapshot
+          path: ${{ runner.temp }}/snapshot.json
+          retention-days: 1
+
+  send:
+    name: Send it to the dependency graph
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Take the snapshot
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget-snapshot
+          path: ${{ runner.temp }}/snapshot
+
+      - name: Send it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api -X POST "repos/$REPO/dependency-graph/snapshots" --input "$RUNNER_TEMP/snapshot/snapshot.json" --jq '"Snapshot " + (.id | tostring) + ": " + .result + " (" + .message + ")"'
