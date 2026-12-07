@@ -409,6 +409,15 @@ for (const r of rows) if (/\bNot (?:the launcher's Uninstall|Velopack's own unin
 if (/uninstall\s+leaves\s+(?:Velopack's files|the files that the launcher manages)/i.test(after)) leaves.push('(the text after the table)');
 yes('8. no row, and nothing after the table, says one uninstall leaves what the other put there', head >= 0 && leaves.length === 0,
   leaves.join('; '));
+// The only choice the uninstall offers is whether the game copy stays
+// (Uninstall.Targets): saves and settings were kept on the site instead from
+// #5938, so config.json always goes and so does Profile but for the copy's
+// own record. A row that says it can be told to keep them promises a choice
+// there is not.
+const targets = body(uninstall, 'Uninstall', 'Targets');
+const keepRows = rows.filter((r) => /keep saves and settings/i.test(r[3] || '')).map((r) => r[0]);
+yes('   no row says the uninstall can be told to keep saves and settings, and Targets always takes config.json',
+  head >= 0 && keepRows.length === 0 && /^\s*leave\.Add\(\s*Paths\.CfgFile\s*\);/m.test(targets), keepRows.join('; '));
 yes('   and the section says each uninstall runs the other, by Uninstall.AppUninstaller and Uninstall.FromVelopack',
   /Each uninstall runs the other/.test(section) && section.includes('`Uninstall.AppUninstaller`') && section.includes('`Uninstall.FromVelopack`'));
 
