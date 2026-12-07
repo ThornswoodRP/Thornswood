@@ -4,7 +4,9 @@
       pwsh -NoProfile -File scripts/dev/Install-HarnessTools.ps1
 
   What a few harnesses need on a CI runner that the runner does not have, put
-  where they look for it, for the gate's shares and the nightly's (#7114):
+  where they look for it, for every job that runs harnesses (#7114). Those
+  jobs run it through .github\actions\harness-tools, which sets up Node,
+  Python and .NET first (#8259):
 
     - eslint 9.39.5 in herald-lint under RUNNER_TEMP, named in
       THORNSWOOD_ESLINT_CACHE for the steps after this one, the folder
@@ -23,7 +25,8 @@
   runner: nothing installed eslint for the gate, only harnesses.yml and the
   nightly did, and only the "Bot harnesses" job had the bot's libraries.
 
-  Run before the harnesses, with pwsh and a Python 3.12 on PATH (setup-python).
+  Run before the harnesses, with pwsh and a Python 3.12 on PATH (setup-python),
+  by .github\actions\harness-tools and nothing else.
   Fails, saying which, when either install does not work.
 #>
 [CmdletBinding()]
