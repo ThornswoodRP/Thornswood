@@ -34645,31 +34645,40 @@ module.exports = {
     // The carriage, one in every hold.
     { key: 'carriage:whiterun', line: 'carriage', name: 'Whiterun', hold: 'whiterun', driver: 'Bjorlam',
       ref: 'bbf6d:CFTO.esp', base: '6ae98:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [17527.8, -12395.6, -4753.2], rot: 108.9 },
+      pos: [17527.8, -12395.6, -4753.2], rot: 108.9,
+      seat: { ref: 'bbf6a:CFTO.esp', pos: [17740, -12438.1, -4740.5], rot: [0, 0, 188.1] } },
     { key: 'carriage:solitude', line: 'carriage', name: 'Solitude', hold: 'solitude', driver: 'Thaer',
       ref: 'bbf76:CFTO.esp', base: '6ae97:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-73260.4, 99388.7, -10910], rot: 60 },
+      pos: [-73260.4, 99388.7, -10910], rot: 60,
+      seat: { ref: 'bbf79:CFTO.esp', pos: [-73113, 99517.6, -10895.2], rot: [359, 359, 142.6] } },
     { key: 'carriage:windhelm', line: 'carriage', name: 'Windhelm', hold: 'windhelm', driver: 'Alfarinn',
       ref: 'bbf6e:CFTO.esp', base: '6ae99:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [136396.2, 25084.2, -12805.3], rot: 199.6 },
+      pos: [136396.2, 25084.2, -12805.3], rot: 199.6,
+      seat: { ref: 'bbf70:CFTO.esp', pos: [136433.5, 24821.5, -12811.1], rot: [0, -2.9, 263.6] } },
     { key: 'carriage:riften', line: 'carriage', name: 'Riften', hold: 'riften', driver: 'Sigaar',
       ref: 'bbf7f:CFTO.esp', base: '6ae96:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [173633.8, -91556.8, 11131.7], rot: 319.9 },
+      pos: [173633.8, -91556.8, 11131.7], rot: 319.9,
+      seat: { ref: 'bbf7a:CFTO.esp', pos: [173572.1, -91340.1, 11119.7], rot: [0, 0, 85.9] } },
     { key: 'carriage:markarth', line: 'carriage', name: 'Markarth', hold: 'markarth', driver: 'Kibell',
       ref: '9d8bf:CFTO.esp', base: '6ae95:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-169393.6, 4767.4, -4098.1], rot: 0 },
+      pos: [-169393.6, 4767.4, -4098.1], rot: 0,
+      seat: { ref: '9d8bc:CFTO.esp', pos: [-169460, 4979.4, -4100.7], rot: [0, 0, 79.9] } },
     { key: 'carriage:falkreath', line: 'carriage', name: 'Falkreath', hold: 'falkreath', driver: 'Tulinn',
       ref: 'bbf90:CFTO.esp', base: 'bbf8f:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-34633, -90053, -2987.1], rot: 177.6 },
+      pos: [-34633, -90053, -2987.1], rot: 177.6,
+      seat: { ref: 'bbf81:CFTO.esp', pos: [-34690.6, -90293.9, -2963.7], rot: [1, 352, 256.9] } },
     { key: 'carriage:morthal', line: 'carriage', name: 'Morthal', hold: 'morthal', driver: 'Wilhod',
       ref: 'bbf8e:CFTO.esp', base: 'bbf8c:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [-39903.4, 71131.3, -13872], rot: 0 },
+      pos: [-39903.4, 71131.3, -13872], rot: 0,
+      seat: { ref: 'bbf89:CFTO.esp', pos: [-39850.9, 71335.3, -13869.3], rot: [358, 0.5, 97.4] } },
     { key: 'carriage:dawnstar', line: 'carriage', name: 'Dawnstar', hold: 'dawnstar', driver: 'Berud',
       ref: 'bbf91:CFTO.esp', base: 'bbf8d:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [26606.7, 100962.1, -13255.7], rot: 97.4 },
+      pos: [26606.7, 100962.1, -13255.7], rot: 97.4,
+      seat: { ref: 'bbf83:CFTO.esp', pos: [26847.4, 100992.5, -13252.2], rot: [0, 0, 178.4] } },
     { key: 'carriage:winterhold', line: 'carriage', name: 'Winterhold', hold: 'winterhold', driver: 'Thors',
       ref: '1c355d:CFTO.esp', base: '1be45a:CFTO.esp', world: '3c:Skyrim.esm',
-      pos: [110568, 99564.5, -9024], rot: 54.4 },
+      pos: [110568, 99564.5, -9024], rot: 54.4,
+      seat: { ref: '1aa04f:CFTO.esp', pos: [110468, 99542.5, -9024], rot: [0, 0, 142] } },
     // The North Coast ferry. Dragon Bridge is the fix's ferryman on the Karth.
     { key: 'coast:solitudelighthouse', line: 'coast', name: 'Solitude Lighthouse', hold: 'solitude', driver: 'Perius',
       ref: '14c5b:CFTO.esp', base: '14c5a:CFTO.esp', world: '3c:Skyrim.esm',
@@ -34810,6 +34819,54 @@ module.exports = {
       marker: '3840c:CFTO.esp', world: '800:Dragonborn.esm',
       pos: [21277.0, 91639.9, 305.2], rot: 114.6 }
   ];
+
+  /*
+    THE DRIVER SITS ON HIS CARRIAGE, WHERE EACH GAME SITS HIM (#6620). Read
+    out of the plugins and the game's archive on 7 Dec 2026 (Thornswood-Ops
+    issues/6620.md, issues/6620-read-driver-seats.js): every coach driver CFTO
+    places has one AI package, Skyrim's CartDriverOnCart, whose target is the
+    driver's own linked reference (PTDA type 3), and that reference is the
+    CartFurnitureDriver seat of his carriage, 100 to 265 units from where he
+    is placed. So each game sits him on that seat. Until this the server took
+    him as a walker at his placed spot and moved him there with translateTo,
+    which carries a sitting actor along in his seat's pose: he sat on the air
+    beside the carriage, and walked about it sitting. Now the server holds him
+    where the seat puts him, and never walks him, so the game and the server
+    say the same place.
+
+    seat is the seat's placement as its winning plugin has it (rot in
+    degrees, as the editor shows it). Where it puts a sitting actor is the
+    seat model's one furniture marker, CartFurnDriver01.nif's
+    BSFurnitureMarkerNode: 132.35 straight up, heading 0, a sitting entry.
+    The marker turns with the seat, the same turn modelPointAt in
+    scripts/dev/Build-FireTable.js takes a model point out into the world by
+    (the pinned CommonLib's NiMatrix3::SetEulerAnglesXYZ).
+  */
+  var CART_DRIVER_SITS = [0, 0, 132.35];
+
+  function modelPointAt(pos, rotDegrees, at) {
+    var r = rotDegrees.map(function (d) { return d * Math.PI / 180; });
+    var sx = Math.sin(r[0]), cx = Math.cos(r[0]);
+    var sy = Math.sin(r[1]), cy = Math.cos(r[1]);
+    var sz = Math.sin(r[2]), cz = Math.cos(r[2]);
+    var u = [cy * cz, sx * sy * cz - cx * sz, cx * sy * cz + sx * sz];
+    var v = [cy * sz, sx * sy * sz + cx * cz, cx * sy * sz - sx * cz];
+    var n = [-sy, sx * cy, cx * cy];
+    return [0, 1, 2].map(function (k) {
+      return pos[k] + at[0] * u[k] + at[1] * v[k] + at[2] * n[k];
+    });
+  }
+
+  /* Each seated driver's reference, and where and which way he sits. */
+  var DRIVER_SEATS = {};
+  RIDE_STOPS.forEach(function (stop) {
+    if (!stop.seat) { return; }
+    DRIVER_SEATS[stop.ref] = {
+      seat: stop.seat.ref, world: stop.world,
+      pos: modelPointAt(stop.seat.pos, stop.seat.rot, CART_DRIVER_SITS),
+      rot: [0, 0, stop.seat.rot[2]]
+    };
+  });
 
   var HOLD_NAMES = {
     whiterun: 'Whiterun', solitude: 'Solitude', riften: 'Riften', markarth: 'Markarth',
@@ -35178,7 +35235,7 @@ module.exports = {
   g.__thornswoodCarriages = {
     STOPS: RIDE_STOPS, LINES: RIDE_LINES, REACH: RIDE_REACH, SOLSTHEIM: SOLSTHEIM,
     FARE_FERRY: FARE_FERRY, FARE_CARRIAGE_IN_HOLD: FARE_CARRIAGE_IN_HOLD, FARE_CARRIAGE: FARE_CARRIAGE,
-    FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY,
+    FARE_CROSSING: FARE_CROSSING, PANEL_PROPERTY: PANEL_PROPERTY, DRIVER_SEATS: DRIVER_SEATS,
     stopByKey: stopByKey, stopByBase: stopByBase, fare: fare, destinations: destinations,
     stopHere: stopHere, pressDriver: pressDriver, panelView: panelView, ride: ride, command: command
   };
@@ -73989,6 +74046,17 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    // A coach driver sits on his carriage's seat, where each game's AI
+    // package sits him, and is never walked (#6620; carriages.ts says how the
+    // seat was read). One with no seat stops here, in the runtime's report.
+    if(rule.row[6]==='transport' && rule.row[13]==='Coach Driver') {
+      const seats=options && typeof options.seats==='function' ? options.seats() : null;
+      const seat=seats && seats[rule.row[0]];
+      if(!seat || seat.world!==rule.row[2] || !Array.isArray(seat.pos) || seat.pos.length!==3 ||
+          !seat.pos.every(Number.isFinite) || !Array.isArray(seat.rot) || !seat.rot.every(Number.isFinite))
+        throw new Error('Coach driver '+rule.row[0]+' has no seat in carriages.ts');
+      policy.seat={pos:seat.pos.slice(),rot:seat.rot.slice()};
+    }
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
     if(rule.patrol) patrolSlots.set(rule.patrol,id);
@@ -74653,14 +74721,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   const carry = options && options.carry || null;
   const kept = carry || {actors:new Map(), preparing:[], owned:new Set(), unavailable:new Set(),
     reactions:new Map(), knownFactions:new Set(), npcTiles:new Map(), enrolled:new Set(), excluded:new Set(),
-    policies:new Map(), held:new Map(), due:[], searching:[], cursor:0, total:0, loaded:0};
+    policies:new Map(), held:new Map(), due:[], searching:[], cursor:0, total:0, loaded:0, seated:new Set()};
   const handles = new Set(), {actors, preparing, owned, unavailable, reactions, knownFactions} = kept;
   const navigation = createNpcNavigation({
     getNavmeshRecords:(...args)=>nativeCall('getNavmeshRecords',...args),
     lookupEspmRecordById:(...args)=>nativeCall('lookupEspmRecordById',...args)
   }, now, report, bank => {preparing.push(...bank.waiting);bank.waiting=[];}, carry && carry.navigation);
   const {banks, ensureBank, locate, search} = navigation;
-  const {npcTiles, enrolled, excluded, policies} = kept;
+  // seated: held on a seat and never walked (#6620).
+  const {npcTiles, enrolled, excluded, policies, seated} = kept;
   // Placed off walkable ground, waiting to be set down on it (#2067): out of
   // everybody's sight, or for an ambush once somebody comes near.
   const {held} = kept, AMBUSH_RANGE = 1024, AMBUSH_STEP = 256;
@@ -74941,6 +75010,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           nativeCall('setNpcServerControlled',id,true);
           if(population && population.afterOwnership) population.afterOwnership(id,()=>!stopped);
           owned.add(id);
+        }
+        // A seated NPC (#6620, a coach driver on his carriage) is held
+        // where his seat puts him and never walks: each game's AI package
+        // sits him there, and a walker's place would carry him off it in
+        // his seat's pose.
+        const seat=policies.get(id) && policies.get(id).seat;
+        if(seat) {
+          nativeCall('updateNpcMovement',id,seat.pos.slice(),seat.rot.slice(),0);
+          seated.add(id);
+          continue;
         }
         const saved=nativeCall('get',id,property);
         swimming(state,policies.get(id));
@@ -75321,7 +75400,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(actors.get(id)===a) queue(a,now()+(a.mode==='ambient' ? UNSEEN_EVERY : BUSY_EVERY));
     }
     if(now()-lastReport>=60000) {
-      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+(held.size+searching.length)+' waiting off walkable ground; '+
+      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground; '+
         moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+navigation.pending()+' mesh jobs pending; '+
         'background work continues without connections');
       const merchantStatus=population && population.merchantStats && population.merchantStats();
@@ -75389,7 +75468,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   */
   function forget(id) {
     idle(id);
-    policies.delete(id);owned.delete(id);unavailable.delete(id);enrolled.delete(id);excluded.delete(id);
+    policies.delete(id);owned.delete(id);unavailable.delete(id);enrolled.delete(id);excluded.delete(id);seated.delete(id);
     failed=unavailable.size;
   }
   // Takes an actor out of everything that would step it, set it down or
@@ -75419,7 +75498,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(stopped) return null;
     stop();
     return {key:options && options.key,actors,preparing,owned,unavailable,reactions,knownFactions,npcTiles,
-      enrolled,excluded,policies,held,due,cursor,total,loaded,
+      enrolled,excluded,policies,held,due,cursor,total,loaded,seated,
       searching:searching.map(({id,kind,bank,from,state,saved})=>({id,kind,bank,from,state,saved})),
       navigation:navigation.carry()};
   }
@@ -79424,6 +79503,8 @@ try {
       run:serverRunId(),discard:id=>setTimeout(()=>removeSpawned(id),0),
       // #1390: the staff's patrol roads, as the patrol keeper below read them.
       patrols:()=>globalThis.__thornswoodThalmorPatrols,
+      // #6620: each coach driver's seat on his carriage, from the carriages block.
+      seats:()=>globalThis.__thornswoodCarriages && globalThis.__thornswoodCarriages.DRIVER_SEATS,
       // #3296: what the previous load decided, and the key the next one checks.
       key,carry:carried ? populationCarry : null});
     current();

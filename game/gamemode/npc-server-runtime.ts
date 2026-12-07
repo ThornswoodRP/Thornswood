@@ -588,14 +588,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   const carry = options && options.carry || null;
   const kept = carry || {actors:new Map(), preparing:[], owned:new Set(), unavailable:new Set(),
     reactions:new Map(), knownFactions:new Set(), npcTiles:new Map(), enrolled:new Set(), excluded:new Set(),
-    policies:new Map(), held:new Map(), due:[], searching:[], cursor:0, total:0, loaded:0};
+    policies:new Map(), held:new Map(), due:[], searching:[], cursor:0, total:0, loaded:0, seated:new Set()};
   const handles = new Set(), {actors, preparing, owned, unavailable, reactions, knownFactions} = kept;
   const navigation = createNpcNavigation({
     getNavmeshRecords:(...args)=>nativeCall('getNavmeshRecords',...args),
     lookupEspmRecordById:(...args)=>nativeCall('lookupEspmRecordById',...args)
   }, now, report, bank => {preparing.push(...bank.waiting);bank.waiting=[];}, carry && carry.navigation);
   const {banks, ensureBank, locate, search} = navigation;
-  const {npcTiles, enrolled, excluded, policies} = kept;
+  // seated: held on a seat and never walked (#6620).
+  const {npcTiles, enrolled, excluded, policies, seated} = kept;
   // Placed off walkable ground, waiting to be set down on it (#2067): out of
   // everybody's sight, or for an ambush once somebody comes near.
   const {held} = kept, AMBUSH_RANGE = 1024, AMBUSH_STEP = 256;
@@ -876,6 +877,16 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           nativeCall('setNpcServerControlled',id,true);
           if(population && population.afterOwnership) population.afterOwnership(id,()=>!stopped);
           owned.add(id);
+        }
+        // A seated NPC (#6620, a coach driver on his carriage) is held
+        // where his seat puts him and never walks: each game's AI package
+        // sits him there, and a walker's place would carry him off it in
+        // his seat's pose.
+        const seat=policies.get(id) && policies.get(id).seat;
+        if(seat) {
+          nativeCall('updateNpcMovement',id,seat.pos.slice(),seat.rot.slice(),0);
+          seated.add(id);
+          continue;
         }
         const saved=nativeCall('get',id,property);
         swimming(state,policies.get(id));
@@ -1256,7 +1267,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       if(actors.get(id)===a) queue(a,now()+(a.mode==='ambient' ? UNSEEN_EVERY : BUSY_EVERY));
     }
     if(now()-lastReport>=60000) {
-      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+(held.size+searching.length)+' waiting off walkable ground; '+
+      report('Shared NPC activity: '+owned.size+' server owned, '+actors.size+' active, '+loaded+' loaded, '+failed+' stationary, '+seated.size+' seated, '+(held.size+searching.length)+' waiting off walkable ground; '+
         moved+' movement steps, '+background+' background steps, '+attacks+' accepted attacks, '+navigation.pending()+' mesh jobs pending; '+
         'background work continues without connections');
       const merchantStatus=population && population.merchantStats && population.merchantStats();
@@ -1324,7 +1335,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   */
   function forget(id) {
     idle(id);
-    policies.delete(id);owned.delete(id);unavailable.delete(id);enrolled.delete(id);excluded.delete(id);
+    policies.delete(id);owned.delete(id);unavailable.delete(id);enrolled.delete(id);excluded.delete(id);seated.delete(id);
     failed=unavailable.size;
   }
   // Takes an actor out of everything that would step it, set it down or
@@ -1354,7 +1365,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     if(stopped) return null;
     stop();
     return {key:options && options.key,actors,preparing,owned,unavailable,reactions,knownFactions,npcTiles,
-      enrolled,excluded,policies,held,due,cursor,total,loaded,
+      enrolled,excluded,policies,held,due,cursor,total,loaded,seated,
       searching:searching.map(({id,kind,bank,from,state,saved})=>({id,kind,bank,from,state,saved})),
       navigation:navigation.carry()};
   }
