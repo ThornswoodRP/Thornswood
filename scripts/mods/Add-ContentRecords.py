@@ -486,7 +486,7 @@ CONTENTS = (
      r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
      'own', 'tools and handles'),
     (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments'),
-    (r'COBJ ThornswoodRecipe(Bow(Hunting|Long)|Staff(Conjuration|Destruction|Restoration))$', 'own', 'bows and staff blanks'),
+    (r'COBJ ThornswoodRecipe(Bow(Hunting|Long)|Staff(Conjuration|Destruction|Restoration))$', 'own', 'arms'),
     (r'BOOK ThornswoodBookDeed$', 'own', 'deeds'),
     (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
     (r'(MISC ThornswoodMisc(Pole\w+|FishTrap)|FLOR ThornswoodFish\w+|COBJ ThornswoodRecipe(Pole\w+|FishTrap))$',
