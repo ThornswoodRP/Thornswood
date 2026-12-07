@@ -6142,11 +6142,16 @@
     bits.push('in the air ' + air);
     let cam = -1;
     try { cam = Number(sp.Game.getCameraState()); } catch (e) { cam = -1; }
-    bits.push('camera ' + (cam === 0 ? 'first person' : (cam === 8 || cam === 9) ? 'third person' : String(cam)));
+    bits.push('camera ' + landingCamera(cam));
     let menu = 'unknown';
     try { menu = sp.Utility.isInMenuMode() ? 'yes' : 'no'; } catch (e) { menu = 'unknown'; }
     bits.push('menu ' + menu);
     return bits.join(', ');
+  }
+
+  // SKSE's numbers: 0 first person, 8 and 9 the two third person states.
+  function landingCamera(cam) {
+    return cam === 0 ? 'first person' : (cam === 8 || cam === 9) ? 'third person' : String(cam);
   }
 
   // Where the character is, as a key that changes only on an arrival: the
@@ -6187,11 +6192,74 @@
       arrived = dx * dx + dy * dy + dz * dz > LAND_JUMP * LAND_JUMP;
     }
     landWas = { key: key, x: x, y: y, z: z };
-    if (arrived) { landAt = now; landNext = 0; return; }
+    if (arrived) { landAt = now; landNext = 0; wheelSaid = 0; cameraSaid = 0; return; }
     if (landNext < LAND_AFTER.length && now - landAt >= LAND_AFTER[landNext]) {
       log('landing: ' + LAND_AFTER[landNext] + 'ms after arriving in ' + key + ', ' + landingSaid(pc));
       landNext++;
     }
+  }));
+
+  /*
+    WHAT THE MOUSE WHEEL DID AFTER AN ARRIVAL (#6594).
+
+    The landing lines from 27 and 28 Nov answered the first half: every load
+    the client starts (the hall, a returning character, a pick after a
+    refused seat) arrived in first person, 9 loads out of 9, while a teleport
+    kept whatever camera the person had. They cannot say the second half, the
+    tester's wheel doing nothing at first. The input log has the wheel only
+    for the first 40 reads after the game's data loads, at the main menu.
+
+    So for a minute after each arrival this writes every turn of the wheel
+    the game itself turned into an input event (buttonEvent comes from the
+    game's own input events, so a turn the game never got has no line), with
+    the user event the control map gave it, and every camera change. A turn
+    with no camera change after it, in first person with the camera switch
+    on and no menu up, is the game taking the wheel and not acting on it; no
+    line at all while the person says they turned it is the wheel never
+    reaching the game. Twelve lines of each at most per arrival. Reads only.
+  */
+  const WHEEL_FOR = 60000;
+  const WHEEL_MOST = 12;
+  let wheelSaid = 0;
+  let cameraSaid = 0;
+  function wheelNow() {
+    const bits = [];
+    let cam = -1;
+    try { cam = Number(sp.Game.getCameraState()); } catch (e) { cam = -1; }
+    bits.push('camera ' + landingCamera(cam));
+    let sw = 'unknown';
+    try { sw = sp.Game.isCamSwitchControlsEnabled() ? 'on' : 'off'; } catch (e) { sw = 'unknown'; }
+    bits.push('camera switch ' + sw);
+    let menu = 'unknown';
+    try { menu = sp.Utility.isInMenuMode() ? 'yes' : 'no'; } catch (e) { menu = 'unknown'; }
+    bits.push('menu ' + menu);
+    let page = 'unknown';
+    try { page = sp.browser.isFocused() ? 'yes' : 'no'; } catch (e) { page = 'unknown'; }
+    bits.push('page focus ' + page);
+    return bits.join(', ');
+  }
+  function sinceArrival(now) {
+    return (now - landAt) + 'ms after arriving in ' + (landWas ? landWas.key : '?');
+  }
+  function wheelWindow(now) {
+    return landAt > 0 && now - landAt <= WHEEL_FOR;
+  }
+  // device 1 is the mouse; codes 8 and 9 are its wheel up and down.
+  sp.on('buttonEvent', guard('landing wheel', (e) => {
+    if (!e || e.device !== 1 || (e.code !== 8 && e.code !== 9)) { return; }
+    const now = Date.now();
+    if (!wheelWindow(now) || wheelSaid >= WHEEL_MOST) { return; }
+    wheelSaid++;
+    log('landing wheel: ' + (e.code === 8 ? 'up' : 'down') + ', the game\'s user event "' +
+        String(e.userEventName || '') + '", value ' + e.value + ', ' + sinceArrival(now) + ', ' + wheelNow());
+  }));
+  sp.on('cameraStateChanged', guard('landing camera', (e) => {
+    const now = Date.now();
+    if (!wheelWindow(now) || cameraSaid >= WHEEL_MOST) { return; }
+    cameraSaid++;
+    const from = e && typeof e.oldStateId === 'number' ? landingCamera(e.oldStateId) : 'none';
+    const to = e && typeof e.newStateId === 'number' ? landingCamera(e.newStateId) : 'none';
+    log('landing camera: ' + from + ' to ' + to + ', ' + sinceArrival(now));
   }));
 
   // A claim is a variable read, so it is asked every frame and a panel takes
