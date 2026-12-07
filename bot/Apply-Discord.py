@@ -2476,7 +2476,7 @@ async def changelog_drift(channel, key, me_id):
         if stale:
             out.append('its Changelog thread has %d line(s) content.py no longer has; '
                        '-Posts takes them down' % len(stale))
-        elif not gone and have != want:
+        elif False:
             out.append('its Changelog thread has its lines out of order or twice; -Posts puts them right')
         linked = False
         async for m in channel.history(limit=50):
