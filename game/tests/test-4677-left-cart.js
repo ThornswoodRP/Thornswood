@@ -237,7 +237,7 @@ try {
       /data\.leftCarts/.test(party) && /data-do="raid" data-who="' \+ esc\(lc\.id\) \+ '">Raid cart<\/button>/.test(party));
 } catch (e) {
   fail++;
-  console.log('FAIL  the harness itself threw: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      '));
 } finally {
   done();
 }
