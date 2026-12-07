@@ -11,7 +11,7 @@ let pass = 0, fail = 0;
 function yes(name, ok) { console.log((ok ? 'PASS  ' : 'FAIL  ') + name); if (ok) pass++; else fail++; }
 
 async function run(options = {}) {
-  const trace = { reads: 0, exists: 0, fetch: [], sockets: [], close: 0, kill: 0, removed: [], waits: [], partialFetch: false };
+  const trace = { reads: 0, exists: 0, fetch: [], sockets: [], close: 0, kill: 0, removed: [], waits: [], partialFetch: false, written: [], calls: [] };
   let now = 0;
   const child = new EventEmitter();
   child.stdout = new PassThrough(); child.stderr = new PassThrough(); child.exitCode = null;
@@ -22,6 +22,7 @@ async function run(options = {}) {
     existsSync(file) { if (file.endsWith('DevToolsActivePort')) trace.exists++; return !!options.busy; },
     readFileSync() { trace.reads++; const e = Error('profile is busy'); e.code = 'EBUSY'; throw e; },
     rmSync(dir, flags) { trace.removed.push({ dir, flags }); },
+    writeFileSync(file, text) { trace.written.push({ file, text }); },
   };
   const fakeCp = {
     spawn(exe, args, config) {
@@ -41,14 +42,23 @@ async function run(options = {}) {
     constructor(url) { this.url = url; trace.sockets.push(url); queueMicrotask(() => { if (this.onopen) this.onopen(); }); }
     send(text) {
       const request = JSON.parse(text);
-      if (request.method === 'Browser.close') { trace.close++; child.finish(0); }
-      else queueMicrotask(() => this.onmessage({ data: JSON.stringify({ id: request.id, result: { result: { value: 'rendered' } } }) }));
+      if (request.method === 'Browser.close') { trace.close++; child.finish(0); return; }
+      trace.calls.push(request);
+      const answer = (m) => queueMicrotask(() => this.onmessage({ data: JSON.stringify(m) }));
+      // The page's load comes before or after the navigation's own answer.
+      if (request.method === 'Page.navigate') {
+        const load = { method: 'Page.lifecycleEvent', params: { frameId: 'F', loaderId: 'L1', name: 'load' } };
+        if (options.loadFirst) { answer(load); answer({ id: request.id, result: { frameId: 'F', loaderId: 'L1' } }); }
+        else { answer({ id: request.id, result: { frameId: 'F', loaderId: 'L1' } }); answer({ method: 'Page.lifecycleEvent', params: { frameId: 'F', loaderId: 'L0', name: 'load' } }); answer(load); }
+      }
+      else if (request.method === 'Runtime.evaluate') answer({ id: request.id, result: { result: { value: 'rendered' } } });
+      else answer({ id: request.id, result: {} });
     }
     close() {}
   }
   const sandbox = {
     module: { exports: {} }, URL, Buffer,
-    require(name) { return { fs: fakeFs, os: { tmpdir: () => '/owned-temp', platform: () => options.windows ? 'win32' : 'linux' }, path, child_process: fakeCp }[name]; },
+    require(name) { return { fs: fakeFs, os: { tmpdir: () => '/owned-temp', platform: () => options.windows ? 'win32' : 'linux' }, path, child_process: fakeCp, url: require('url') }[name]; },
     process: { env: {} }, Date: { now: () => now }, WebSocket: Socket,
     setTimeout(fn, ms) { return setTimeout(() => { now += options.advance || ms; fn(); }, 0); }, clearTimeout,
     async fetch(url) { trace.fetch.push(String(url)); return { json: async () => [{ type: 'page', webSocketDebuggerUrl: 'ws://127.0.0.1:9222/devtools/page/owned' }] }; },
@@ -69,7 +79,21 @@ const endpoint = 'ws://127.0.0.1:9222/devtools/browser/owned-123';
   }
   const busy = await run({ busy: true, windows: true, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
   yes('a busy profile readiness file is never consulted', busy.value === 'rendered' && busy.trace.reads === 0 && busy.trace.exists === 0);
-  yes('existing Chrome flags and owned-profile wait remain in use', busy.trace.args.join('|') === ['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--remote-debugging-port=0','--user-data-dir=' + busy.trace.dir,'about:blank'].join('|') && busy.trace.waits.length === 1 && busy.trace.waits[0].env.TS_CHROME_DIR === path.basename(busy.trace.dir));
+  yes('existing Chrome flags and owned-profile wait remain in use', busy.trace.args.join('|') === ['--headless=new','--no-sandbox','--disable-gpu','--no-first-run','--no-default-browser-check','--allow-file-access-from-files','--remote-debugging-port=0','--user-data-dir=' + busy.trace.dir,'about:blank'].join('|') && busy.trace.waits.length === 1 && busy.trace.waits[0].env.TS_CHROME_DIR === path.basename(busy.trace.dir));
+  // Alert 334: the page is a file in the owned folder, opened before the
+  // expression runs, so a harness's page reads its own files and nothing
+  // read from disk is sent over the socket.
+  const page = require('url').pathToFileURL(path.resolve(busy.trace.dir, 'page.html')).href;
+  yes('the page is written in the owned folder', busy.trace.written.length === 1 && busy.trace.written[0].file === path.join(busy.trace.dir, 'page.html') && /<body><\/body>/.test(busy.trace.written[0].text));
+  const order = busy.trace.calls.map((c) => c.method).join('|');
+  yes('the page is opened from its file address and has loaded before the expression runs (' + order + ')',
+    order === 'Page.enable|Page.setLifecycleEventsEnabled|Page.navigate|Runtime.evaluate' &&
+    busy.trace.calls[2].params.url === page && busy.trace.calls[3].params.expression === 'audio-expression');
+  const early = await run({ loadFirst: true, chunks: [['stderr', 'DevTools listening on ' + endpoint + '\n']] });
+  yes('a load that comes before the navigation\'s answer is not waited for again', early.value === 'rendered' && !early.error);
+  const C = require('./chrome-audio.js');
+  yes('fileUrl names a file by its file: address', C.fileUrl(__filename) === require('url').pathToFileURL(__filename).href);
+  yes('readText is a page function that reads by address and takes CR out', /^function readText\(address\)/.test(C.readText) && /XMLHttpRequest/.test(C.readText) && /fromCharCode\(13\)/.test(C.readText));
   for (const [host, port] of [['127.0.0.1', 1], ['localhost', 80], ['[::1]', 65535]]) {
     const url = 'ws://' + host + ':' + port + '/devtools/browser/owned';
     const r = await run({ chunks: [['stdout', 'DevTools listening on ' + url + '\n']] });

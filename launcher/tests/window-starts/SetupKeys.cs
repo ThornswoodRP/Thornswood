@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.ExceptionServices;
@@ -114,6 +115,8 @@ namespace Thornswood.Tests
                 // Skyrim's drive is cleared, so no question about another
                 // drive is asked, and the folder is the planted one.
                 Set(w, "skyrimDrive", "");
+                // Supply the discovery result without pointing at a real Steam install.
+                Set(w, "skyrimPath", Path.Combine(Path.GetTempPath(), "skyrim-fixture"));
                 Set(w, "installRoot", "C:\\Thornswood\0planted");
                 var age = (CheckBox)Field(w, "chkAge");
                 age.IsChecked = true;

@@ -109,6 +109,19 @@ def task_server_line(issue, comments, url):
     return None
 
 
+# Two rules rest on something outside the issue's own comments: whether the
+# newest main Release carries the fix, and whether another issue's post holds
+# the title. The issue does not change when either does, so the forum pass
+# reads the refusal said for it (state['refused']) to know to look again
+# (#8128).
+NOT_IN_MAIN = ('Main test tasks: the fix commit is not in the latest main '
+               'release yet.')
+DUPLICATE_TITLE = ('Duplicates: another issue already has a post titled "%s" '
+                   'in this channel; one post per issue.')
+DUPLICATE_RULE = re.compile(r'^Duplicates: another issue already has a post '
+                            r'titled "(.*)" in this channel; one post per issue\.$')
+
+
 def post_problems(channel, title, body, *, server=None, issue=None,
                   merged_pr=False, has_task=False, fix_in_main=None,
                   taken_titles=(), written=True):
@@ -145,8 +158,7 @@ def post_problems(channel, title, body, *, server=None, issue=None,
         out.append('Format: the title is %d characters; it may be %d at most.'
                    % (len(str(title)), POST_TITLE_ROOM))
     if str(title or '') in set(taken_titles):
-        out.append('Duplicates: another issue already has a post titled "%s" '
-                   'in this channel; one post per issue.' % title)
+        out.append(DUPLICATE_TITLE % title)
     if ISSUE_NUMBER.search(text) or LINK.search(text) or CODE.search(text):
         out.append('Format: the text has an issue number, a link or code; '
                    'posts carry none.')
@@ -202,8 +214,7 @@ def post_problems(channel, title, body, *, server=None, issue=None,
                        'task, written once a main release carries the fix.')
     else:
         if fix_in_main is False:
-            out.append('Main test tasks: the fix commit is not in the latest '
-                       'main release yet.')
+            out.append(NOT_IN_MAIN)
         outcome = OUTCOME_LINE.search(text)
         if not outcome or not text[outcome.end():].strip():
             out.append('Main test tasks: there is no "What should happen:" line '
@@ -366,14 +377,15 @@ def latest_main_release(get):
     return None
 
 
-def fix_in_main(prs, commits, get=None):
+def fix_in_main(prs, commits, get=None, tag=None):
     """True when a fix commit of the issue (a merged pull request's merge
        commit, or a commit naming it) is in the newest main Release
        (latest_main_release), False when none is, None when that cannot be
-       read."""
+       read. tag is that Release when the caller has read it already, so
+       what it remembers a refusal against is the Release this checked."""
     get = get or _github_get
     try:
-        tag = latest_main_release(get)
+        tag = tag or latest_main_release(get)
         if not tag:
             return None
         shas = list(commits or [])

@@ -142,11 +142,22 @@ const HALVES = { warrior: ['bulwark', 'berserker'], alchemist: ['blightbrewer', 
 
 function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
 
-/* The load order the server runs (last-plugin.json names it), as FormDesc reads it. */
+/*
+  The load order the server runs, as FormDesc reads it and as the server's
+  settings name it: the order Thornswood-Last.esp was built against
+  (last-plugin.json's loadOrder), then the last plugin itself, which is how
+  every server loads it (ServerOrder.ps1). The settings used to name no
+  plugins at all, so the NPC start's check of its catalogue against them
+  (the catalogue names the last plugin too) failed in every main and dev
+  world, and since #8094 a failed start closes the server (#8124).
+*/
 function readLoadOrder() {
   const lp = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'last-plugin.json'), 'utf8')
     .replace(/^﻿/, ''));
-  return lp.loadOrder.slice();
+  const order = lp.loadOrder.slice();
+  const last = String((lp.plugin && lp.plugin.name) || '');
+  if (last && !order.some(function (p) { return p.toLowerCase() === last.toLowerCase(); })) { order.push(last); }
+  return order;
 }
 function slots(order) {
   let full = 0, light = 0;
@@ -174,10 +185,22 @@ function world(opts) {
   const START = process.cwd();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'scenario-' + (opts.name || 'world') + '-'));
   ['data', 'private', 'world'].forEach(function (d) { fs.mkdirSync(path.join(dir, d)); });
-  fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify(Object.assign({
+  const LOAD_ORDER = opts.loadOrder || readLoadOrder();
+  const SETTINGS = Object.assign({
     dataDir: 'data', privDir: 'private', port: 7777, name: 'scenario ' + (opts.name || ''),
-    loadOrder: [], thornswoodRequirePass: false
-  }, opts.settings || {})));
+    loadOrder: LOAD_ORDER, thornswoodRequirePass: false
+  }, opts.settings || {});
+  fs.writeFileSync(path.join(dir, 'server-settings.json'), JSON.stringify(SETTINGS));
+  /*
+    A MAIN OR DEV WORLD STARTS ITS NPCS, the way the server does (#8124).
+    The gamemode starts its NPC population on main and dev, and since #8094
+    a load whose start failed is closed to everybody. So such a world has
+    what the start reads, unless the scenario gives its own: the alpha
+    merchant ledger the box is given (New-AlphaMerchantLedger.js) here, and
+    the placed cast, declared as the world boots when the scenario declared
+    none (w.cast).
+  */
+  const STARTS_NPCS = /^(main|dev)$/i.test(String(SETTINGS.thornswoodServer || 'main'));
   /*
     The join pass (the join pass block in gamemode.js, #937): every session
     with no valid pass is ended three minutes in, so this server shares a
@@ -186,7 +209,8 @@ function world(opts) {
     makePass in site/server.js does.
   */
   const PASS_KEY = crypto.randomBytes(32).toString('base64');
-  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } }, opts.files || {});
+  const files = Object.assign({ 'private/door.json': { passKey: PASS_KEY } },
+    STARTS_NPCS ? alphaLedgerFiles() : {}, opts.files || {});
   for (const f in files) {
     const p = path.join(dir, f);
     fs.mkdirSync(path.dirname(p), { recursive: true });
@@ -204,7 +228,7 @@ function world(opts) {
   }
   process.chdir(dir);
 
-  const SLOTS = slots(opts.loadOrder || readLoadOrder());
+  const SLOTS = slots(LOAD_ORDER);
   let clock = opts.start || Date.UTC(2026, 9, 26, 12, 0, 0);
   class FakeDate extends Date {
     constructor(...a) { if (a.length) { super(...a); } else { super(clock); } }
@@ -492,13 +516,18 @@ function world(opts) {
   let eatScaleFor = null;        // the actor inside its own onEatItem
 
   w.record = function (desc, type, extra) { records.set(w.idOf(desc) >>> 0, Object.assign({ type: type }, extra || {})); };
-  w.cast = function (catalogue, races) {
+  let castDeclared = false;
+  function declareCast(catalogue, races, record) {
     races = races || {};
     catalogue.population.keep.forEach(function (r) {
-      w.record(r[1], 'NPC_', races[r[12]] ? { race: races[r[12]] } : {});
-      w.record(r[0], 'ACHR', { cell: r[2], fields: [{ type: 'NAME', data: { ref: r[1] } }, { type: 'DATA', data: { floats: r[3].concat([0, 0, 0]) } }] });
+      record(r[1], 'NPC_', races[r[12]] ? { race: races[r[12]] } : {});
+      record(r[0], 'ACHR', { cell: r[2], fields: [{ type: 'NAME', data: { ref: r[1] } }, { type: 'DATA', data: { floats: r[3].concat([0, 0, 0]) } }] });
     });
-    Object.keys(catalogue.types).forEach(function (d) { w.record(d, catalogue.types[d]); });
+    Object.keys(catalogue.types).forEach(function (d) { record(d, catalogue.types[d]); });
+  }
+  w.cast = function (catalogue, races) {
+    castDeclared = true;
+    declareCast(catalogue, races, w.record);
   };
   w.typeOf = function (id) {
     const row = store.get(id >>> 0);
@@ -1120,6 +1149,15 @@ function world(opts) {
   let proc = null;
   let reloads = 0;
   function boot() {
+    if (STARTS_NPCS && !castDeclared) {
+      castDeclared = true;
+      const own = opts.tables && opts.tables.NPC_POPULATION_DATA;
+      const catalogue = npcCatalogue();
+      // A record the scenario declared itself (an item's weight, say) is kept.
+      declareCast(own ? { population: own, types: catalogue.types } : catalogue, null, function (desc, type, extra) {
+        if (!records.has(w.idOf(desc) >>> 0)) { w.record(desc, type, extra); }
+      });
+    }
     // Keep only live timers. Long scenarios run days of game time and a
     // completed HTTP deadline should cost nothing in each later clock step.
     const timers = new Set();
@@ -1682,6 +1720,18 @@ function world(opts) {
   NPC_ (with races[species] as its race when given) and its placement as an
   ACHR at its cell, place and turn, and each item record by its type.
 */
+/*
+  The alpha merchant ledger the box is given, as the files a world writes
+  (#8124). Made once a run: every main and dev world starts with it.
+*/
+let ledgerCache = null;
+function alphaLedgerFiles() {
+  if (!ledgerCache) {
+    ledgerCache = require('../scripts/ops/New-AlphaMerchantLedger.js').createAlphaMerchantLedger(
+      require('../game/data/merchant-roster.json'), require('../game/data/npc-population.json'));
+  }
+  return { 'private/merchant-ledger.json': ledgerCache, 'private/merchant-ledger.initialized': '1' };
+}
 let catalogueCache = null;
 function npcCatalogue() {
   if (catalogueCache) { return catalogueCache; }
@@ -1734,6 +1784,10 @@ function checks() {
       if (w) {
         // A scenario whose gamemode did not load has checked nothing (#5427).
         c.yes('Y the gamemode loaded and stayed loaded' + (w.loaded() ? '' : ': ' + String(w.loadError()).split('\n')[0]), w.loaded());
+        // A server whose NPCs did not start is closed to everybody (#4777), so a
+        // world whose start failed has checked a closed server. Says why (#8124).
+        const npcs = w.logged(/NPC server runtime failed to start/);
+        c.yes('Y the NPCs started' + (npcs.length ? ': ' + npcs[0] : ''), npcs.length === 0);
         // Every scenario's last check (#4522): nothing asked the server for a method it does not have.
         const names = Object.keys(w.missing);
         c.yes('Z the gamemode asked the server for no method the engine does not have (' +

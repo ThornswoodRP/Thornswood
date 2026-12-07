@@ -217,7 +217,7 @@ namespace Thornswood
             {
                 if (CurrentTicket() == null && RanOut.HasValue)
                     return "The Discord sign-in on this PC ran out on " + RanOut.Value.ToLocalTime().ToString("d MMMM", CultureInfo.InvariantCulture) +
-                           " (a sign-in lasts 30 days). Press Connect Discord to sign in again.";
+                           " (a sign-in runs out 30 days after the last Play). Press Connect Discord to sign in again.";
                 return "This copy is not linked to a Discord account yet.";
             }
         }
@@ -674,11 +674,36 @@ namespace Thornswood
             // have marked looked at, whose snapshots Tidy may now delete.
             if (st.Ok && reply.Contains("\"lookedAt\"")) CrashDump.NoteLookedAt(Field(reply, "lookedAt"));
 
-            if (st.Ok && st.Name.Length > 0 && st.Name != Name) Save(askedTicket, st.Name, Avatar);
+            // A yes carries a fresh ticket that runs thirty days from now
+            // (#7957). Without it the ticket made at Connect Discord ran out
+            // thirty days later however often it was used, and a launcher
+            // left open across that day went from linked to Connect Discord
+            // part way through a session. Kept only when it is the same
+            // account's and runs longer than the one asked with.
+            string keep = st.Ok ? Renewed(askedTicket, Field(reply, "ticket")) : askedTicket;
+            bool newName = st.Ok && st.Name.Length > 0 && st.Name != Name;
+            if (keep != askedTicket || newName) Save(keep, newName ? st.Name : Name, Avatar);
             string av = Field(reply, "avatar");
             if (st.Ok && av.Length > 0 && av != Avatar) NoteAvatar(av);
             if (!st.Ok && st.Message.Length == 0) st.Message = "Not allowed in.";
             return st;
+        }
+
+        /// <summary>
+        /// The ticket to keep after a yes: fresh when the site handed back
+        /// one for the same Discord account that runs out later than asked,
+        /// asked otherwise. A reply that names another account, no end, or
+        /// an earlier one changes nothing; the site checks the signature on
+        /// every call, so nothing here decides who is let in.
+        /// </summary>
+        internal static string Renewed(string asked, string fresh)
+        {
+            if (string.IsNullOrEmpty(fresh) || fresh == asked) return asked;
+            string id = AccountIdOf(asked);
+            if (id.Length == 0 || AccountIdOf(fresh) != id) return asked;
+            DateTime? was = RunsOut(asked), now = RunsOut(fresh);
+            if (!now.HasValue || (was.HasValue && now.Value <= was.Value)) return asked;
+            return fresh;
         }
 
         /// <summary>

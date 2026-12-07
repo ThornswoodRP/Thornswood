@@ -1820,7 +1820,7 @@
     toProfile(profileId, 'You claim ' + nameOf(building) + '. ' +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
-                      : 'The deed could not be handed over, so say so in the dev channel. ') +
+                      : 'The deed could not be handed over, so tell staff with /helpme. ') +
               (master ? masterHandedLine(building) + ' ' : '') +
               'Go in at least once every ' + lapseDays() + ' days or it goes back.');
     return true;
@@ -1916,12 +1916,12 @@
          '(profile ' + pid + ')', handed ? 'with the deed' : 'and no deed could be handed over',
          master ? 'and master key no. ' + master : '');
     toProfile(profileId, 'You grant ' + nameOf(building) + ' to ' + whoName + '.' +
-              (handed ? ' The deed is in their pack.' : ' The deed could not be handed over, so say so in the dev channel.') +
+              (handed ? ' The deed is in their pack.' : ' The deed could not be handed over, so tell staff with /helpme.') +
               (how.as === 'staff' ? ' It is in the staff log.' : ''));
     toProfile(pid, by + ' grants you ' + nameOf(building) + '. ' +
               (handed ? 'The deed is in your pack. Whoever carries it holds the place, ' +
                         'so keep it somewhere a thief will not look. '
-                      : 'The deed could not be handed over, so say so in the dev channel. ') +
+                      : 'The deed could not be handed over, so tell staff with /helpme. ') +
               (master ? masterHandedLine(building) + ' ' : '') +
               'Go in at least once every ' + lapseDays() + ' days or it goes back.');
     redrawPanel(actorId);
@@ -2837,7 +2837,7 @@
     } else if (giveNamed(owner.actorId, MOLD, moldLabel(building, moldCut + 1))) {
       pressedMold(building, moldCut + 1);
     } else {
-      toProfile(profileId, 'The mold could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The mold could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('a mold for', nameOf(building), 'was cut for', held.name);
@@ -3101,7 +3101,7 @@
     }
     if (!giveNamed(actorId, KEY, keyLabel(building))) {
       addItem(actorId, KEY_INGOT, 1);
-      toProfile(profileId, 'The key could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The key could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('a key to', nameOf(building), 'was cut');
@@ -3307,7 +3307,7 @@
     var no = issueMaster(owner.actorId, building, held);
     if (!no) {
       addItem(actorId, KEY_INGOT, MASTER_INGOTS);
-      toProfile(profileId, 'The master key could not be handed over. Say so in the dev channel.');
+      toProfile(profileId, 'The master key could not be handed over. Tell staff with /helpme.');
       return true;
     }
     plog('master key no.', no, 'to', nameOf(building), 'was cut at a forge for', held.name);
@@ -4968,6 +4968,14 @@
     The numbers live in NEEDS.recover in the needs block, and this hands it
     the kind. docs/systems/exhaustion.md has the same table.
 
+    A BEDROLL RESTS LESS THAN A BED (#8129, Patrick, 6 Dec 2026: "bedrolls
+    shouldnt rest as much as a normal bed though aswell"). Whose it is picks
+    the row the same way, and a bedroll takes that row's bedroll twin
+    (ROLL_KIND), each under its bed in NEEDS.recover: on the road 22, by a
+    fire 38, in an inn or temple nobody holds 35 and 40 by a fire, one you
+    are allowed 45, your own 70. Which it is, is the bed's own record
+    (bedKind), never the client's word.
+
     WHO IS ALLOWED. The holder sleeps in their own bed. A guest is somebody
     the holder looked at inside the building and let sleep there with the
     look prompt's key (sleepHere, below), for one night. Anybody carrying the
@@ -4975,8 +4983,9 @@
     open its locked door (mayPass). A bed in a building somebody else holds,
     who has let you do none of those, is refused. A bed in a building nobody
     holds, or out of doors, is nobody's to lend, and that is the 25, or the
-    45 by a fire. A bedroll is a bed here: whose it is decides the rate, not
-    what it is made of.
+    45 by a fire. A bedroll laid on the road (the furniture block, #8129) is
+    its owner's to pick up and nobody's to lend, the same as any other
+    bedroll out of doors.
 
     A GUEST IS ONE NIGHT, NIGHT_MS from when the holder pressed the key, in
     every bed of that building. One night rather than until taken back,
@@ -5066,10 +5075,14 @@
   /* The emote wheel's Sit, by its event (thornswood-emotes.js), lowercased
      the way the engine's is compared. See the block. */
   var GROUND_SIT = 'idlesitcrossleggedenter';
-  /* Every kind of rest this hands the needs block, and 'bedroll', the kind
-     #1392 handed out, so somebody still resting at it is got up the same way. */
+  /* Every kind of rest this hands the needs block. */
   var REST_KINDS = { sit: true, rough: true, campfire: true, camp: true, inn: true, bed: true,
-                     common: true, commonfire: true, bedroll: true };
+                     common: true, commonfire: true,
+                     rollrough: true, rollcamp: true, rollcommon: true, rollcommonfire: true,
+                     rollinn: true, rollbed: true };
+  /* A bed's kind of rest to the same place's bedroll (#8129). See the block. */
+  var ROLL_KIND = { rough: 'rollrough', camp: 'rollcamp', common: 'rollcommon', commonfire: 'rollcommonfire',
+                    inn: 'rollinn', bed: 'rollbed' };
 
   /*
     AN INN OR A TEMPLE NOBODY HOLDS (#2246).
@@ -5342,8 +5355,15 @@
   /*
     What this bed is to this person: a kind of rest, or a refusal. Asked
     when they lie down and again on every tick. See the table in the block.
+    roll is whether it is a bedroll, by its base's record (bedKind).
   */
-  function bedVerdict(actorId, profileId, ref) {
+  function bedVerdict(actorId, profileId, ref, roll) {
+    var out = bedVerdictOfBed(actorId, profileId, ref);
+    if (roll && out.kind) { out.kind = ROLL_KIND[out.kind] || out.kind; }
+    return out;
+  }
+
+  function bedVerdictOfBed(actorId, profileId, ref) {
     var building = bedBuilding(ref);
     var held = building ? holderOf(building) : null;
     var out = { building: building, held: held, kind: '', line: '', guest: null, place: '' };
@@ -5424,7 +5444,7 @@
     if (e.seat) {
       e.kind = fireNear(actorId) ? 'campfire' : 'sit';
     } else {
-      v = bedVerdict(actorId, profileId, p.ref);
+      v = bedVerdict(actorId, profileId, p.ref, !!p.roll);
       if (v.line) { return v.line; }
       e.kind = v.kind;
       e.guestAt = v.guest ? v.guest.at : 0;
@@ -5441,7 +5461,7 @@
     if (e.seat) { return ''; }
     // Your own bed in a place in disrepair rests you as a guest's would (#4564).
     if (v && v.disrepair && v.held && v.held.by === profileId) {
-      return (line ? line + ' ' : '') + nameOf(v.building) + ' has fallen into disrepair, so its beds rest you at 50 ' +
+      return (line ? line + ' ' : '') + nameOf(v.building) + ' has fallen into disrepair, so its beds rest you as a guest\'s would ' +
              'until its upkeep is met.';
     }
     return line || 'You are resting.';
@@ -5479,7 +5499,7 @@
     if (e.seat) {
       kind = fireNear(actorId) ? 'campfire' : 'sit';
     } else {
-      v = bedVerdict(actorId, profileOf(actorId), e.ref);
+      v = bedVerdict(actorId, profileOf(actorId), e.ref, !!e.roll);
       kind = v.kind;
     }
     if (kind) {
@@ -8260,7 +8280,7 @@
     var p = c.n.parcel;
     if (!p || typeof p !== 'object' || !p.entry || !(Number(p.count) > 0)) {
       plog('a parcel in', c.hold, (c.at + 1), 'holds nothing to hand over');
-      return 'That parcel holds nothing the server can hand over. Say so in the dev channel.';
+      return 'That parcel holds nothing the server can hand over. Tell staff with /helpme.';
     }
     var give = recoverPropertyItem(Object.assign({}, p.entry, { count: Number(p.count) }));
     if (!give) { return 'The parcel holds something unavailable. You still have it.'; }
@@ -8596,7 +8616,7 @@
     // The haul fee and the cut are the company's terms (#512, #2695), apart from the board's job fee.
     var co = g.__thornswoodCompany;
     if (!co || typeof co.haulFee !== 'function' || typeof co.stampHaul !== 'function') {
-      toProfile(profileId, 'The company\'s terms are not loaded on this server, so no haul is posted. Say so in the dev channel.');
+      toProfile(profileId, 'The company\'s terms are not loaded on this server, so no haul is posted. Tell staff with /helpme.');
       return true;
     }
     var fee = co.haulFee();
@@ -8700,7 +8720,7 @@
     var pay = Math.floor(Number(n.pay)) || 0;
     var tenth = haulTenth(pay, n);
     if (tenth === null) {
-      toProfile(profileId, 'The company\'s terms are not loaded on this server, so nothing was paid. Say so in the dev channel.');
+      toProfile(profileId, 'The company\'s terms are not loaded on this server, so nothing was paid. Tell staff with /helpme.');
       return true;
     }
     var got = pay - tenth;
@@ -10018,7 +10038,7 @@
   function endFarm(profileId, byStaff) {
     var F = g.__thornswoodFarming;
     if (!F || typeof F.giveUp !== 'function') {
-      return { ended: false, line: 'Farming is not running on this server right now. Say so in the dev channel.' };
+      return { ended: false, line: 'Farming is not running on this server right now. Tell staff with /helpme.' };
     }
     var r = F.giveUp(profileId);
     if (!r.had) { return { ended: false, line: 'You hold no farm, so there is nothing to give up.' }; }

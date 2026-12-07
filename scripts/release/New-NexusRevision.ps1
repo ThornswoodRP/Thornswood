@@ -466,6 +466,12 @@ function Invoke-Tool([string]$exe, [string[]]$arguments, [string]$cwd = '') {
   $psi.FileName = $exe; $psi.Arguments = ($q -join ' ')
   $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
   $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true
+  # Every tool here writes UTF-8: node always, and 7-Zip because each call
+  # gives it -sccUTF-8. Read that way, whatever the console's code page is.
+  # Left to .NET, the output was read in the console's code page while
+  # 7-Zip wrote the OEM one, so a folder named with a letter outside ASCII came
+  # back as another letter wherever the two differ (#8235).
+  $psi.StandardOutputEncoding = New-Object Text.UTF8Encoding($false); $psi.StandardErrorEncoding = New-Object Text.UTF8Encoding($false)
   if ($cwd) { $psi.WorkingDirectory = $cwd }
   $p = [Diagnostics.Process]::Start($psi)
   $err = $p.StandardError.ReadToEndAsync()
@@ -493,7 +499,7 @@ function Test-ModPermissions([string]$nodeExe, [string]$collectionJson, [string]
 
 # Every path in a 7z archive, as 7-Zip lists it, with \ between folders.
 function Get-ArchivePaths([string]$sz, [string]$archive) {
-  $r = Invoke-Tool $sz @('l', '-slt', $archive)
+  $r = Invoke-Tool $sz @('l', '-sccUTF-8', '-slt', $archive)
   if ($r.Code -ne 0) { throw ('7-Zip could not list ' + $archive + ': ' + $r.Err.Trim()) }
   $after = $false
   $paths = New-Object System.Collections.Generic.List[string]
@@ -523,13 +529,13 @@ function ConvertFrom-OffT([byte[]]$b, [int]$at) {
 }
 function Compress-Bzip2([string]$sz, [byte[]]$bytes, [string]$path) {
   [IO.File]::WriteAllBytes($path, $bytes)
-  $r = Invoke-Tool $sz @('a', '-tbzip2', '-mx=9', '-y', ($path + '.bz2'), $path)
+  $r = Invoke-Tool $sz @('a', '-sccUTF-8', '-tbzip2', '-mx=9', '-y', ($path + '.bz2'), $path)
   if ($r.Code -ne 0) { throw ('7-Zip could not pack ' + $path + ' as bzip2: ' + $r.Err.Trim()) }
   return , [IO.File]::ReadAllBytes($path + '.bz2')
 }
 function Expand-Bzip2([string]$sz, [byte[]]$bytes, [string]$path) {
   [IO.File]::WriteAllBytes($path + '.bz2', $bytes)
-  $r = Invoke-Tool $sz @('e', '-y', ('-o' + (Split-Path -Parent $path)), ($path + '.bz2'))
+  $r = Invoke-Tool $sz @('e', '-sccUTF-8', '-y', ('-o' + (Split-Path -Parent $path)), ($path + '.bz2'))
   if ($r.Code -ne 0) { throw ('7-Zip could not unpack ' + $path + '.bz2: ' + $r.Err.Trim()) }
   return , [IO.File]::ReadAllBytes($path)
 }
@@ -584,7 +590,7 @@ function Get-Sha256Hex([byte[]]$b) {
 }
 # The CRC-32 Vortex records for a patched file, as 7-Zip's hash command gives it.
 function Get-Crc32Hex([string]$sz, [string]$path) {
-  $r = Invoke-Tool $sz @('h', '-scrcCRC32', $path)
+  $r = Invoke-Tool $sz @('h', '-sccUTF-8', '-scrcCRC32', $path)
   $m = [regex]::Match($r.Out, 'CRC32\s+for data:\s+([0-9A-Fa-f]{8})')
   if ($r.Code -ne 0 -or -not $m.Success) { throw ('7-Zip gave no CRC-32 for ' + $path + ': ' + $r.Err.Trim()) }
   return $m.Groups[1].Value.ToUpperInvariant()
@@ -661,7 +667,7 @@ if ($Publish) {
   $pscratch = Join-Path (& (Join-Path $Here 'Get-ScratchDir.ps1') ('nexus-revision-' + $Slug)) 'publish'
   if (Test-Path -LiteralPath $pscratch) { Remove-Item -LiteralPath $pscratch -Recurse -Force }
   $pgot = Step { Receive-NexusPresigned $puri (Join-Path $pscratch 'archive') ('Downloading revision ' + $Publish) ('collection_' + $Slug + '_' + $Publish + '_.7z') }
-  $pr = Invoke-Tool $psz @('x', '-y', ('-o' + (Join-Path $pscratch 'x')), $pgot.Path, 'collection.json')
+  $pr = Invoke-Tool $psz @('x', '-sccUTF-8', '-y', ('-o' + (Join-Path $pscratch 'x')), $pgot.Path, 'collection.json')
   $pjson = Join-Path (Join-Path $pscratch 'x') 'collection.json'
   if ($pr.Code -ne 0 -or -not (Test-Path -LiteralPath $pjson)) { Die ('Revision ' + $Publish + '''s archive holds no collection.json 7-Zip could take out: ' + $pr.Err.Trim()) }
   Test-ModPermissions $pnode.Source $pjson ('revision ' + $Publish)
@@ -900,7 +906,7 @@ foreach ($d in $base, $build, $outDir) {
 }
 $isArchive = Test-Path -LiteralPath $From -PathType Leaf
 if ($isArchive) {
-  $r = Invoke-Tool $sz @('x', '-y', ('-o' + $base), $From)
+  $r = Invoke-Tool $sz @('x', '-sccUTF-8', '-y', ('-o' + $base), $From)
   if ($r.Code -ne 0) { Die ('7-Zip could not unpack ' + $From + ': ' + $r.Err.Trim()) }
   $basePaths = @(Step { Get-ArchivePaths $sz $From })
 }
@@ -976,7 +982,7 @@ for ($i = 0; $i -lt $Mod.Count; $i++) {
   if ($patched.Count) {
     $look = Join-Path $scratch ('patched-' + $m)
     if (Test-Path -LiteralPath $look) { Remove-Item -LiteralPath $look -Recurse -Force }
-    $r = Invoke-Tool $sz @('x', '-y', ('-o' + $look), $Archive[$i])
+    $r = Invoke-Tool $sz @('x', '-sccUTF-8', '-y', ('-o' + $look), $Archive[$i])
     if ($r.Code -ne 0) { Die ('7-Zip could not unpack ' + $Archive[$i] + ': ' + $r.Err.Trim()) }
     $crcs = [ordered]@{}
     foreach ($pp in $patched) {
@@ -1252,7 +1258,7 @@ if ($lights.Count) {
       $dir = Join-Path $staged $fid
       $got = Get-EntryArchive $e $staged
       $x = Join-Path $dir 'unpacked'
-      $r = Invoke-Tool $sz @('x', '-y', ('-o' + $x), $got.Path, '-ir!*.esp', '-ir!*.esm')
+      $r = Invoke-Tool $sz @('x', '-sccUTF-8', '-y', ('-o' + $x), $got.Path, '-ir!*.esp', '-ir!*.esm')
       if ($r.Code -ne 0) { Die ('7-Zip could not unpack ' + $got.Path + ': ' + $r.Err.Trim()) }
       if (-not $got.Cached) { [IO.File]::Delete($got.Path) }
       $unpacked[$fid] = $x
@@ -1373,7 +1379,7 @@ $newRev = $start + 1
 Test-ModPermissions $node.Source (Join-Path $build 'collection.json') ('revision ' + $newRev)
 $out = Join-Path $outDir ('collection_' + $newRev + '.7z')
 $tops = @(Get-ChildItem -LiteralPath $build -Force | ForEach-Object { $_.Name })
-$r = Invoke-Tool $sz (@('a', '-t7z', '-y', $out) + $tops) $build
+$r = Invoke-Tool $sz (@('a', '-sccUTF-8', '-t7z', '-y', $out) + $tops) $build
 if ($r.Code -ne 0) { Die ('7-Zip could not pack the new revision: ' + $r.Err.Trim()) }
 $newPaths = @(Step { Get-ArchivePaths $sz $out })
 $gone = @($basePaths | Where-Object { $newPaths -notcontains $_ -and $dropped -notcontains $_ })

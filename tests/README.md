@@ -342,6 +342,24 @@ and polled the port. `test-1703-test-ports.js` fails on any `.js` harness here
 or in a product's tests folder that names a fixed port, or on any `.js` or `.ps1` harness that
 starts the site without waiting for that line.
 
+## A harness that stops a process
+
+Six harnesses run at once on a gate machine, and Windows gives a process
+number that has come free to the next process that starts, within seconds.
+So a harness never stops a process by a number alone: not one it wrote down
+when the process started, not one a pid file or a log line gave it, and not
+CIM's `ProcessId`, since by the time it stops that number the process may
+have ended and the number may be another harness's. It stops what it started
+through the Process object it holds (an open handle keeps the number its
+own), or with `tests\OwnProcesses.ps1`: `Stop-MarkedProcess` for a process
+known by its mark, its number and the moment it began, and `Enter-RunJob`
+with `Stop-RunJob` for everything it and its children started. Stop-Process
+and `taskkill /PID` are given only the `Id` of a Process object the harness
+holds. Before #8130, #8140 and #7922 three harnesses ended other harnesses'
+processes this way, and those failed on changes that never reached them.
+`test-7922-stop-own-processes.ps1` fails on any PowerShell harness here or
+in a product's tests folder that stops a process by a number alone.
+
 ## A harness that runs the launcher's voice
 
 Since #4823 the launcher's voice is C# (`launcher\app\VoiceSession.cs` and

@@ -42,6 +42,16 @@ merge writes the block on the issue. The engine pin's own pull request
 (engine-pin/...) is not asked, using the requested pull request's verified
 same-repository head metadata, never a caller's HEAD_REF prefix.
 
+REFS SAYS WHICH (#8144), with an issue reader: Refs is how a fix people
+would notice names its issue, and also how a pull request names work it only
+touches, so Refs alone moved nothing. Each open issue the body names with
+Refs, and does not close, says which it is: a "Test task for #N" block; "No
+test task for #N: nobody would notice this fix.", for which the merge writes
+the Fixed by line the main release closes the issue with; or "More to come
+on #N: <what is left>", and it stays open. Seven pull requests merged 27 to
+30 Nov 2026 said Refs with the test task written by hand somewhere else, and
+no main release closed their issues. refs_problems says the rest.
+
 A TEST TASK IN ANOTHER SHAPE is refused too, when the body has no block:
 a heading or a line that starts "Test task", "Test tasks", "Main test
 task" or "Dev test task" ("## Test task (Dev)", "Main test task, for two
@@ -127,6 +137,15 @@ FINDINGS = ('Dev Findings', 'Main Findings')
 # The engine pin's branch: its body carries the fork's pull requests, whose
 # changes are the fork's, and engine-pin.yml writes it.
 PIN_HEAD = 'engine-pin/'
+# Every issue a "Refs" line names (#8144): Refs alone does not say whether the
+# pull request finishes the issue, so each open one it names says which of
+# three it is, a test task block or one of the two lines below
+# (refs_problems).
+REFS = re.compile(r'\brefs?\s*:?\s+((?:#\d+\b[\s,]*(?:and\s+)?)+)', re.IGNORECASE)
+# done-on-merge.yml reads this one too, and writes the line the main release
+# closes the issue with (scripts/release/Close-ShippedIssues.ps1, #3411).
+NO_TASK = re.compile(r'(?i)^\s*No test task for #(\d+)\s*:')
+MORE = re.compile(r'(?i)^\s*More to come on #(\d+)\s*:\s*(\S.*?)\s*$')
 
 
 def blocks(body):
@@ -190,6 +209,122 @@ def named(body):
     for m in NAMES.finditer(text):
         out.update(int(n) for n in re.findall(r'#(\d+)', m.group(1)))
     return out
+
+
+def _plain(body):
+    """The body's lines outside HTML comments and fenced blocks (the
+       template's own notes, left in), line breaks kept."""
+    text = re.sub(r'<!--.*?(-->|$)', lambda m: '\n' * m.group(0).count('\n'),
+                  str(body or '').replace('\r\n', '\n'), flags=re.DOTALL)
+    out, fenced = [], False
+    for line in text.split('\n'):
+        if FENCE.match(line):
+            fenced = not fenced
+            out.append('')
+            continue
+        out.append('' if fenced else line)
+    return out
+
+
+def referenced(body):
+    """The issue numbers the body names with Refs, outside HTML comments and
+       fenced blocks, as a set."""
+    out = set()
+    for m in REFS.finditer('\n'.join(_plain(body))):
+        out.update(int(n) for n in re.findall(r'#(\d+)', m.group(1)))
+    return out
+
+
+def no_task_lines(body):
+    """{issue: line number} for each "No test task for #N:" line."""
+    out = {}
+    for i, line in enumerate(_plain(body)):
+        m = NO_TASK.match(line)
+        if m:
+            out.setdefault(int(m.group(1)), i + 1)
+    return out
+
+
+def more_lines(body):
+    """{issue: what is left} for each "More to come on #N: <what>" line."""
+    out = {}
+    for line in _plain(body):
+        m = MORE.match(line)
+        if m:
+            out.setdefault(int(m.group(1)), m.group(2))
+    return out
+
+
+def refs_problems(body, read_issue=None, head_ref=''):
+    """[(what, [rule broken, ...]), ...] for the issues a pull request names
+       with Refs (#8144), and a list of what was not checked.
+
+       Refs is how a fix people would notice names its issue, which stays
+       open until a main release carries the fix, and it is also how a pull
+       request names work it only touches. done-on-merge.yml moves the issue
+       on only for a "Test task for #N" block, so a Refs with none left the
+       issue open for good: seven pull requests merged 27 to 30 Nov 2026 with
+       the test task written by hand elsewhere, and no main release closed
+       their issues. So each open issue named with Refs, and not closed by
+       the same body, says which it is:
+
+         - a "Test task for #N: <title>" block: the fix, people would notice;
+         - "No test task for #N: nobody would notice this fix.": the fix, and
+           the merge writes the Fixed by line the main release closes the
+           issue with (done-on-merge.yml, Close-ShippedIssues.ps1);
+         - "More to come on #N: <what is left>": the issue stays open for it.
+
+       A line for an issue the body does not name with Refs, two of them for
+       one issue, or one beside its test task, is refused too. The engine
+       pin's own pull request is not asked, as in known_problems."""
+    out, skipped = [], []
+    tasks = {b['issue'] for b in blocks(body)}
+    closes = {int(n) for n in CLOSES.findall(str(body or ''))}
+    refs = referenced(body)
+    none = no_task_lines(body)
+    more = more_lines(body)
+    for n in sorted(set(none) | set(more)):
+        what = 'what the body says of issue %d' % n
+        rules = []
+        said = [w for w, d in (('a "No test task for #%d" line' % n, none),
+                               ('a "More to come on #%d" line' % n, more)) if n in d]
+        if n in tasks:
+            said.insert(0, 'a test task')
+        if len(said) > 1:
+            rules.append('Refs: the body says %s for issue %d; say one.' % (' and '.join(said), n))
+        if n in closes:
+            rules.append('Refs: the body also closes issue %d, so the merge closes it; '
+                         'leave out the line, or write Refs.' % n)
+        elif n not in refs:
+            rules.append('Refs: the body says this of issue %d but names it with no Refs line; '
+                         'write "Refs #%d".' % (n, n))
+        if n in none and read_issue is not None and n in refs and n not in closes:
+            issue = read_issue(n)
+            if issue is None or issue.get('pull_request'):
+                rules.append('Issue: %d is not an issue of this repository.' % n)
+            elif str(issue.get('state')) != 'open':
+                rules.append('Issue: issue %d is closed, and the merge writes nothing on a closed '
+                             'issue.' % n)
+        out.append((what, rules))
+    if str(head_ref or '').startswith(PIN_HEAD):
+        return out, skipped
+    if read_issue is None:
+        if refs - closes - tasks - set(none) - set(more):
+            skipped.append('refs')
+        return out, skipped
+    for n in sorted(refs - closes - tasks - set(none) - set(more)):
+        issue = read_issue(n)
+        if issue is None or issue.get('pull_request') or str(issue.get('state')) != 'open':
+            continue
+        out.append(('issue %d, which the body names with Refs' % n, [
+            'Refs: issue %d is open, and this pull request names it with Refs and says nothing '
+            'more, so the merge moves it nowhere and no main release closes it. Say which it '
+            'is: a "Test task for #%d: <title>" block when people would notice the fix; '
+            '"No test task for #%d: nobody would notice this fix." when they would not; or '
+            '"More to come on #%d: <what is left>" when the issue needs more work after this. '
+            'A pull request that finishes it and needs no test task can say Closes #%d instead.'
+            % (n, n, n, n, n)]))
+    return out, skipped
 
 
 def known_comment_of(block):
@@ -513,6 +648,7 @@ def main(argv):
     try:
         results, skipped = problems(body, reader)
         known, kskipped = known_problems(body, reader, head_ref=verified_head)
+        named_refs, rskipped = refs_problems(body, reader, head_ref=verified_head)
     except (urllib.error.URLError, OSError, ValueError) as e:
         print('FAIL  an issue the body names could not be read from GitHub, so the check did not finish: %s' % e)
         return 1
@@ -531,6 +667,24 @@ def main(argv):
         print('\n%d known issue(s) break a rule. Edit the pull request body; this check runs '
               'again on the edit. docs/guide/the-board.md, "Test tasks and known issues", has '
               'the shapes.' % kbad)
+    rbad = 0
+    for what, rules in named_refs:
+        if rules:
+            rbad += 1
+            print('FAIL  ' + what)
+            for r in rules:
+                print('        ' + r)
+                if os.environ.get('GITHUB_ACTIONS') == 'true':
+                    print('::error title=Refs::' + r)
+        else:
+            print('PASS  ' + what)
+    if 'refs' in rskipped:
+        print('SKIP  whether each issue named with Refs is open: no GITHUB_TOKEN and GITHUB_REPOSITORY to read it with')
+    if rbad:
+        print('\n%d issue(s) named with Refs break a rule. Edit the pull request body; this check '
+              'runs again on the edit. docs/guide/the-board.md, "Test tasks and known issues", has '
+              'the shapes.' % rbad)
+    kbad += rbad
     if kbad and not results:
         return 1
     if not results:

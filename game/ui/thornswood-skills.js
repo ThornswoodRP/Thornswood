@@ -185,7 +185,8 @@
 
     body: { food, drink, rest, temp, foodBand, drinkBand, restBand, tempBand,
             resting, place, roof, night, fireAway, fireWorth, tempTarget,
-            exposure, cover, worn: [ { name, worth, known } ] }
+            exposure, clothes, everyday, wet, moving, movingBand, drinkWarm,
+            sheltered, tent, worn: [ { name, worth, known } ] }
       The Body page (#1631), the needs block's view, sent with every panel
       in the world and never while creating. What /needs used to say: the
       four meters and their bands, where you are resting, the warmth with
@@ -277,7 +278,7 @@
         { key: 'warrior', name: 'Warrior', desc: 'Arms, and the people who carry them.',
           subs: [{ key: 'bulwark', name: 'Bulwark', desc: 'Shields, heavy armour, holding the line' },
                  { key: 'berserker', name: 'Berserker', desc: 'Two handed, dual wield, ending the fight' }],
-          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier manoeuvres.' },
+          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier maneuvers.' },
         { key: 'mage', name: 'Mage', desc: 'Two schools of magic, and spells learned by the point.', pick: 2,
           subs: [{ key: 'destruction', name: 'Destruction' }, { key: 'restoration', name: 'Restoration' },
                  { key: 'alteration', name: 'Alteration' }, { key: 'conjuration', name: 'Conjuration' },
@@ -731,6 +732,13 @@
     // nav: the first row's text sits 22px under the head line, level with the body's lead,
     // and 32px in from the panel's edge, level with the head and the body
     '#ts-skills .nav{grid-column:1;min-width:0;border-right:1px solid rgba(198,170,109,.22);padding:8px 0;overflow:auto}',
+    // Every action is a real button (#4419). This takes off only what a
+    // browser puts on a button, below every class rule here, so each action
+    // keeps the look it had as a span or a div; and the ring shows which
+    // one the keyboard is on.
+    '#ts-skills button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;text-align:inherit;cursor:pointer}',
+    '#ts-skills button.half{display:block;width:100%}',
+    '#ts-skills button:focus-visible{outline:2px solid #e9d19b;outline-offset:2px}',
     '#ts-skills .navrow{display:block;width:100%;font:inherit;text-align:inherit;color:inherit;background:none;border:0;border-radius:0;padding:14px 20px 13px 29px;border-left:3px solid transparent;cursor:pointer}',
     '#ts-skills .navrow.on{border-left-color:#e9d19b;background:rgba(120,94,44,.24)}',
     '#ts-skills .navrow .k{font-size:16px;color:#d9cfb4;letter-spacing:.02em}',
@@ -935,13 +943,13 @@
       '<div class="nav"></div>' +
       '<div class="body"></div>' +
       '<div class="foot"><div class="status"></div><div class="btns">' +
-        '<div class="tsbtn ghost" data-act="switch">Change character</div>' +
-        '<div class="tsbtn ghost" data-act="help">Help</div>' +
-        '<div class="tsbtn ghost" data-act="settings">Settings</div>' +
+        '<button type="button" class="tsbtn ghost" data-act="switch">Change character</button>' +
+        '<button type="button" class="tsbtn ghost" data-act="help">Help</button>' +
+        '<button type="button" class="tsbtn ghost" data-act="settings">Settings</button>' +
         '<button type="button" class="tsbtn ghost" data-act="back">Back</button>' +
         '<button type="button" class="tsbtn ghost" data-act="next">Next</button>' +
-        '<div class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></div>' +
-        '<div class="tsbtn primary" data-act="confirm">Confirm</div>' +
+        '<button type="button" class="tsbtn ghost" data-act="close"><span>Close</span><span class="key">K</span></button>' +
+        '<button type="button" class="tsbtn primary" data-act="confirm">Confirm</button>' +
       '</div></div>' +
     '</div>';
   document.body.appendChild(root);
@@ -1003,6 +1011,9 @@
 
   function el(tag, cls, text) {
     var d = document.createElement(tag);
+    // Every action on the panel is a real button (#4419), so Tab reaches it
+    // and Enter or Space presses it; type=button so it never submits.
+    if (tag === 'button') d.type = 'button';
     if (cls) d.className = cls;
     if (text !== undefined && text !== null) d.textContent = text;
     return d;
@@ -2336,9 +2347,13 @@
   var BAND_WORDS = { fine: 'fine', weary: 'weary', bad: 'bad', spent: 'spent' };
   var REST_WORDS = {
     sit: 'sitting', campfire: 'sitting by a fire', rough: 'in a bed nobody can lend you',
-    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed', bedroll: 'in a bedroll',
+    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed',
     // An inn or a temple nobody holds (#2246).
-    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire'
+    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire',
+    // A bedroll, under the bed of the same place (#8129).
+    rollrough: 'on a bedroll, sleeping rough', rollcamp: 'on a bedroll by a fire',
+    rollinn: 'on a bedroll you may use', rollbed: 'on your own bedroll',
+    rollcommon: 'on an inn or temple bedroll nobody holds', rollcommonfire: 'on an inn or temple bedroll by a fire'
   };
   var PLACE_WORDS = {
     indoors: 'indoors', outdoors: 'out of doors', rain: 'out in the rain', snow: 'out in the snow',
@@ -2368,6 +2383,7 @@
     }
 
     var t = Number(v.temp) || 0, to = Number(v.tempTarget) || 0;
+    var MOVING_WORDS = { run: 'Running', work: 'Working', still: 'Standing still out of doors' };
     var card = el('div', 'card' + (v.tempBand && v.tempBand !== 'fine' ? '' : ' mine'));
     var nm = el('div', 'name', 'Warmth');
     nm.appendChild(el('span', 'tag' + (v.tempBand && v.tempBand !== 'fine' ? ' gold' : ''), tempWord(t) + ' ' + t));
@@ -2380,22 +2396,31 @@
       : (v.burning ? 'no nearby fire in reach' : 'no fire in reach');
     card.appendChild(el('div', 'inn',
       'You are ' + (PLACE_WORDS[v.place] || 'somewhere the server does not know yet') +
-      (v.roof ? ', under a roof' : ', with no roof') + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
-      'Weather and height are worth ' + (Number(v.exposure) || 0) + '. ' +
+      (v.roof ? ', under a roof' : (v.tent ? ', in a tent' : ', with no roof')) + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
+      'Weather and height are worth ' + (Number(v.exposure) || 0) +
+      // Walls breaking the wind, moving, and a drink's heat (#6479).
+      (v.sheltered ? ', with the town\'s walls breaking the wind' : '') +
+      (v.tent ? ', with the tent keeping off the wind, rain and snow' : '') + '. ' +
+      (MOVING_WORDS[v.movingBand] && Number(v.moving) ? MOVING_WORDS[v.movingBand] + ' is worth ' + Number(v.moving) + '. ' : '') +
+      (Number(v.drinkWarm) > 0 ? 'A warm drink is worth ' + Number(v.drinkWarm) + '. ' : '') +
       (v.burning ? 'You are on fire. It counts as a fire at your feet. ' : '') +
       // A blizzard or a heavy storm (#3176), the server's own number.
       (Number(v.storm) > 0 ? 'The storm slows you by ' + Number(v.storm) + ' per cent while you are out in it. ' : '') +
-      'What you are wearing covers ' + (Number(v.cover) || 0) + ' per cent of you.'));
+      // What is worn, in degrees, against everyday clothes (#6479), the
+      // server's own numbers.
+      'What you are wearing is worth ' + (Number(v.clothes) || 0) +
+      (Number(v.wet) > 0 ? ' while you are wet (' + Number(v.wet) + ' per cent)' : '') + '; a shirt and boots are worth ' +
+      (Number(v.everyday) || 0) + ', and the place is reckoned for those.'));
     var worn = Array.isArray(v.worn) ? v.worn : [];
     if (!worn.length) {
       card.appendChild(el('div', 'inn',
         'The server has no record of anything on you. Whatever you are wearing was handed to your own ' +
-        'game and never reached it, so it cannot count toward warmth. Say so in the dev channel.'));
+        'game and never reached it, so it cannot count toward warmth. Tell staff with /helpme.'));
     }
     worn.forEach(function (w) {
       var row = el('div', 'guest');
       row.appendChild(el('span', 'who', String((w && w.name) || 'something')));
-      row.appendChild(el('span', 'dim', (w && w.known) ? (Number(w.worth) || 0) + '%' : 'not in the warmth table'));
+      row.appendChild(el('span', 'dim', (w && w.known) ? 'worth ' + (Number(w.worth) || 0) : 'not in the warmth table'));
       card.appendChild(row);
     });
     wrap.appendChild(card);
@@ -2403,7 +2428,7 @@
     var again = el('div', 'card');
     var line = el('div', 'guest');
     line.appendChild(el('span', 'who', 'These are the server\'s numbers from when K opened.'));
-    var go = el('span', 'act', 'Read again');
+    var go = el('button', 'act', 'Read again');
     go.onclick = function (ev) { ev.stopPropagation(); tell('refresh'); };
     line.appendChild(go);
     again.appendChild(line);
@@ -2596,7 +2621,7 @@
   function drawGiveUp(card, line, what) {
     var row = el('div', 'guest');
     var armed = !!(giveUpArmed && giveUpArmed.line === line && Date.now() < giveUpArmed.until);
-    var b = el('span', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to give up ' + what : 'Give it up');
+    var b = el('button', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to give up ' + what : 'Give it up');
     b.title = 'Give up ' + what + ': it is anybody\'s to claim after';
     b.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -2662,7 +2687,7 @@
     if (!(u.asks || u.missed) || u.mending) return;
     var row = el('div', 'guest');
     function button(label, title, how) {
-      var b = el('span', 'act', label);
+      var b = el('button', 'act', label);
       b.title = title;
       b.onclick = function (ev) {
         ev.stopPropagation();
@@ -2688,7 +2713,7 @@
     guests.forEach(function (gst) {
       var row = el('div', 'guest');
       row.appendChild(el('span', '', String(gst.name || 'somebody')));
-      var stop = el('span', 'stop', 'Stop');
+      var stop = el('button', 'stop', 'Stop');
       stop.title = 'Stop letting ' + String(gst.name || 'them') + ' sleep at ' + String(r.name || 'this place');
       stop.onclick = function (ev) {
         ev.stopPropagation();
@@ -2824,7 +2849,7 @@
 
   /* Only one Office action may await its second press, for five seconds. */
   function officeButton(text, line, twice) {
-    var b = el('span', 'stop', text);
+    var b = el('button', 'stop', text);
     b.onclick = function (ev) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
       var again = officeArmed && officeArmed.button === b && Date.now() < officeArmed.until;
@@ -3321,7 +3346,7 @@
         line.appendChild(el('span', '', h.k === 'sister'
           ? nameOf('profession', h.h) + ', their sister half. It climbs past novice on their own work while you stand as their Master, and costs them nothing.'
           : 'Novice ' + nameOf('profession', h.h) + ', an outside trade. It never climbs past novice, and it is one of only two they can ever take.'));
-        var go = el('span', 'act', 'Take on');
+        var go = el('button', 'act', 'Take on');
         go.onclick = function (ev) { ev.stopPropagation(); takeOnPress(h.h); };
         line.appendChild(go);
         card.appendChild(line);
@@ -3375,7 +3400,7 @@
     var row = el('div', 'guest');
     row.appendChild(el('span', '', desc));
     var armed = !!(endArmed && endArmed.key === key && Date.now() - endArmed.at < END_ARM_MS);
-    var end = el('span', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to end' : 'End');
+    var end = el('button', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to end' : 'End');
     end.onclick = function (ev) { ev.stopPropagation(); endPress(key, line, String(name || 'them')); };
     row.appendChild(end);
     card.appendChild(row);
@@ -3522,7 +3547,7 @@
     var at = guideProf();
     var tabs = el('div', 'halves eight');
     guideRows().forEach(function (r) {
-      var tab = el('div', 'half' + (r.key === at ? ' on' : '') + (mine && mine.profession === r.key ? ' mine' : ''));
+      var tab = el('button', 'half' + (r.key === at ? ' on' : '') + (mine && mine.profession === r.key ? ' mine' : ''));
       tab.appendChild(el('div', 'hn', r.name));
       if (mine && mine.profession === r.key) tab.appendChild(el('div', 'hr', 'yours'));
       tab.onclick = function () { guideAt = r.key; draw(); };
@@ -3664,7 +3689,7 @@
         (r.subs || []).forEach(function (s) {
           var on = !isMine && p.row === r.key && (p.subs || []).indexOf(s.key) >= 0;
           var mineHalf = isMine && ownHalves().indexOf(s.key) >= 0;
-          var h = el('div', 'half' + (on ? ' on' : '') + (mineHalf ? ' mine' : ''));
+          var h = el('button', 'half' + (on ? ' on' : '') + (mineHalf ? ' mine' : ''));
           h.appendChild(el('div', 'hn', s.name));
           if (s.desc) h.appendChild(el('div', 'hd', s.desc));
           var rk = rankOf(s.key);
@@ -3729,7 +3754,7 @@
     var row = el('div', 'halves');
     WEAVES.forEach(function (w) {
       var on = mine.weave === w.key;
-      var h = el('div', 'half' + (on ? ' mine' : ''));
+      var h = el('button', 'half' + (on ? ' mine' : ''));
       h.appendChild(el('div', 'hn', w.name));
       h.appendChild(el('div', 'hd', w.desc));
       if (on) h.appendChild(el('div', 'hr', 'What you weave now'));
@@ -3881,19 +3906,19 @@
           refuses only at the cap, and this page decides none of it.
         */
         var allPlaced = given > 0 && given >= have;
-        var plus = el('div', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
+        var plus = el('button', 'plus' + ((pts > 0 && !full && !pickInFlight('tree')) ? '' : ' off'), '+');
         plus.title = (full && allPlaced) ? s.name + ' came with what you chose.'
                    : 'Put a point in ' + s.name +
                      (given ? '. ' + given + ' of these came with what you chose and do not move.' : '');
-        if (/ off$/.test(plus.className)) plus.setAttribute('aria-disabled', 'true');
+        if (/ off$/.test(plus.className)) { plus.setAttribute('aria-disabled', 'true'); plus.disabled = true; }
         plus.onclick = function (ev) { ev.stopPropagation(); spend(s.key); };
         row.appendChild(plus);
         var clock = full ? perkClock(PERK_OF[s.key]) : '';
         row.appendChild(el('div', 'sd' + (full ? ' lit' : ''), full ? s.perk + (clock ? ' ' + clock : '') : s.desc + '. ' + s.perk));
         if (full && PERK_OF[s.key] === 'fontofmagic') {
-          var use = el('div', 'use' + (perkReady('fontofmagic') && !perkWaiting() ? '' : ' off'), 'Use');
+          var use = el('button', 'use' + (perkReady('fontofmagic') && !perkWaiting() ? '' : ' off'), 'Use');
           use.title = 'Start Font of Magic';
-          if (/ off$/.test(use.className)) use.setAttribute('aria-disabled', 'true');
+          if (/ off$/.test(use.className)) { use.setAttribute('aria-disabled', 'true'); use.disabled = true; }
           use.onclick = function (ev) { ev.stopPropagation(); usePerk('fontofmagic'); };
           row.appendChild(use);
         }
@@ -4142,7 +4167,7 @@
     var last = el('div', 'card');
     var away = el('div', 'guest');
     away.appendChild(el('span', '', 'Know your way already?'));
-    var go = el('span', 'act', 'Put this away');
+    var go = el('button', 'act', 'Put this away');
     go.onclick = function (ev) {
       ev.stopPropagation();
       tell('pick', 'firststeps hide');
@@ -4172,7 +4197,7 @@
       card.appendChild(nm);
       var mineLine = el('div', 'guest');
       mineLine.appendChild(el('span', '', 'Your own hair.'));
-      var go = el('span', 'act', 'Dye my hair');
+      var go = el('button', 'act', 'Dye my hair');
       go.onclick = function (ev) { ev.stopPropagation(); dyePress('/hairdye self ' + d.id, 'Sent. The server answers in the chat.'); };
       mineLine.appendChild(go);
       card.appendChild(mineLine);
@@ -4180,7 +4205,7 @@
         var who = dyeTarget;
         var theirs = el('div', 'guest');
         theirs.appendChild(el('span', '', who.name + ', in front of you. Nothing is used until they say yes.'));
-        var ask = el('span', 'act', 'Offer to dye');
+        var ask = el('button', 'act', 'Offer to dye');
         ask.onclick = function (ev) {
           ev.stopPropagation();
           dyeTarget = null;
@@ -4219,7 +4244,7 @@
   function contractButtons(list) {
     var line = el('div', 'guest');
     list.forEach(function (b) {
-      var go = el('span', 'act', b.label);
+      var go = el('button', 'act', b.label);
       go.onclick = function (ev) { ev.stopPropagation(); dyePress(b.line, b.done); };
       line.appendChild(go);
     });
@@ -4241,7 +4266,7 @@
       box.style.boxSizing = 'border-box';
       write.appendChild(box);
       var send = el('div', 'guest');
-      var go = el('span', 'act', 'Sign and give to ' + who.name);
+      var go = el('button', 'act', 'Sign and give to ' + who.name);
       go.onclick = function (ev) {
         ev.stopPropagation();
         var raw = String(box.value || '');
@@ -4688,16 +4713,21 @@
   */
   function onKey(e) {
     if (root.className === 'gone') return;
-    // Native footer buttons own Enter and Space; the row shortcuts below
-    // must not turn keyboard navigation into a choice or confirmation.
+    // A focused button owns Enter and Space, as a button does: the row
+    // shortcuts below must not turn its press into a choice or confirmation.
+    // Every action on the panel is a button (#4419), so Tab reaches each one
+    // and this is how it is pressed. A held key presses it once. The arrows
+    // still move the panel's list, since a button has no use for them.
     if (e.target && e.target.tagName === 'BUTTON' && (e.key === 'Enter' || e.key === ' ')) {
       if (e.repeat) e.preventDefault();
       return;
     }
     // A number being typed into the Office page's rent (#1638) is the box's,
     // Enter and the arrows included. Escape still closes. And the terms of a
-    // contract (#4561), K among them: a contract may say "keep".
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') && e.key !== 'Escape') return;
+    // contract (#4561), K among them: a contract may say "keep". A drop-down
+    // (the company's terms) is the same: its arrows pick an option (#4419).
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' ||
+        e.target.tagName === 'SELECT') && e.key !== 'Escape') return;
     if (e.key === 'Escape') { closeByHand(); e.preventDefault(); return; }
     /*
       K closes it too, as the K on the Close button says (#1919). The
