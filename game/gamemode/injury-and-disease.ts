@@ -1638,6 +1638,15 @@
   }
   function careOf(actorId) { return needsCare(read(actorId)) || hungOver(actorId); }
   /*
+    What the look prompt shows of somebody (social block, every pass): the
+    scar they agreed to and whether they have something to tend, off one
+    read of the record, where scarOf and careOf read it once each (#5283).
+  */
+  function lookOf(actorId) {
+    var rec = read(actorId);
+    return { scar: rec.agreed.scar ? rec.agreed.scar.text : '', care: needsCare(rec) || hungOver(actorId) };
+  }
+  /*
     A hangover is something to tend (#1382): a physicker's remedy ends it
     (docs/systems/drink.md), and the remedy is given from this panel, so the
     inventory's line and the look prompt's row are offered for it too. The
@@ -2314,7 +2323,7 @@
     healsHealth: healsHealth, downScript: downScript, cameIn: cameIn,
     BITERS: BITERS, TREAT: TREAT, TREAT_REACH: TREAT_REACH,
     weaponKind: weaponKind, woundFrom: woundFrom, bitingRaces: bitingRaces, blow: blow, landed: landed,
-    needsCare: needsCare, careOf: careOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
+    needsCare: needsCare, careOf: careOf, lookOf: lookOf, careChanged: careChanged, plan: plan, treat: treat, viewFor: viewFor, panel: panel
   };
 
   hlog('ready: wounds and the five diseases, every', TICK_MS / 1000, 'seconds, and the bleed every second');

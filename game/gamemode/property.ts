@@ -6029,10 +6029,15 @@
   }
 
   /** The nearest board within reach of a click, or null. */
-  function nearestBoard(actorId, within) {
+  // at is where the caller already has them ({ cell, pos }), so the P panel's
+  // pass does not read it from the engine a second time (#5283).
+  function nearestBoard(actorId, within, at) {
     var cell = null, pos = null;
-    try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
-    try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    if (at) { cell = at.cell; pos = at.pos; }
+    else {
+      try { cell = mp.get(actorId, 'worldOrCellDesc'); } catch (e) { return null; }
+      try { pos = mp.get(actorId, 'pos'); } catch (e) { return null; }
+    }
     if (!cell || !pos) { return null; }
     var best = null;
     var bestD = within;
@@ -6147,8 +6152,8 @@
   }
 
   /** What the board panel draws. Null until they are near one. */
-  function boardPanel(actorId, profileId) {
-    var near = nearestBoard(actorId, 1500);
+  function boardPanel(actorId, profileId, at) {
+    var near = nearestBoard(actorId, 1500, at);
     if (!near) { return null; }
     var hold = near.hold;
     var b = near.board;

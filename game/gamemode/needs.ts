@@ -3062,6 +3062,20 @@
   var fireSquaresOfItems = null;   // the FIRE_SPOTS.items those squares were made from
   var coalsAt = {};       // actorId -> when the server last measured them in the coals
 
+  /*
+    Where the server has somebody: the cell or worldspace worldOrCellDesc
+    names and the position, or null when the engine could not say. Each of
+    fireTick's measures (the fire, the HUD's square, the band they move in,
+    the tent) asks where somebody stands; the tick reads it once a person
+    and hands the same answer to all four, so a pass makes two engine reads
+    a person, not eight (#5283). Asked with no answer, each reads its own.
+  */
+  function standingAt(actorId) {
+    try {
+      return { where: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
+    } catch (e) { return null; }
+  }
+
   function fireSquaresOf(where) {
     var items = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.items) || null;
     if (items !== fireSquaresOfItems) { fireSquares = {}; fireSquaresOfItems = items; }
@@ -3081,13 +3095,11 @@
     How far the nearest lit fire is from where the server has this person,
     or -1 with none in reach; and whether they stand in a flame's coals.
   */
-  function fireHere(actorId) {
+  function fireHere(actorId, at) {
     var none = { away: -1, coals: false };
-    var where = '', pos = null;
-    try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return none; }
+    var spot = at === undefined ? standingAt(actorId) : at;
+    if (!spot) { return none; }
+    var where = spot.where, pos = spot.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return none; }
     var reach = NEEDS.fire.reach || 1;
     var inside = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.inside) || 0;
@@ -3186,12 +3198,10 @@
            lz >= b[2] - NEEDS.tent.feet / t.scale && lz <= b[5];
   }
 
-  function tentHere(actorId) {
-    var where = '', pos = null;
-    try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return false; }
+  function tentHere(actorId, at) {
+    var spot = at === undefined ? standingAt(actorId) : at;
+    if (!spot) { return false; }
+    var where = spot.where, pos = spot.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return false; }
     var list = tentSquaresOf(where)[Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE)] || [];
     for (var i = 0; i < list.length; i++) {
@@ -3200,12 +3210,10 @@
     return false;
   }
 
-  function fireSquareKey(actorId) {
-    var where = '', pos = null;
-    try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return ''; }
+  function fireSquareKey(actorId, at) {
+    var spot = at === undefined ? standingAt(actorId) : at;
+    if (!spot) { return ''; }
+    var where = spot.where, pos = spot.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return ''; }
     return where + '|' + Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE);
   }
@@ -3243,8 +3251,8 @@
     fire takes its warmth away whatever the client says. Answers the record,
     written when the distance changed.
   */
-  function measureFire(actorId, n) {
-    var away = fireHere(actorId).away;
+  function measureFire(actorId, n, at) {
+    var away = fireHere(actorId, at).away;
     if (n.fire === away) { return false; }
     n.fire = away;
     write(actorId, n);
@@ -4158,14 +4166,12 @@
     second ago and now (NEEDS.activity). Keeps movedOf's place and still
     clock; the band itself is moved by fireTick, after it settles.
   */
-  function movedBand(actorId, n) {
+  function movedBand(actorId, n, at) {
     var A = NEEDS.activity, now = Date.now();
     var working = !!(n && n.worked && (now - n.worked) < NEEDS.workFor);
-    var pos = null, cell = '';
-    try {
-      pos = mp.get(actorId, 'pos');
-      cell = String(mp.get(actorId, 'worldOrCellDesc') || '');
-    } catch (e) { return working ? 'work' : ''; }
+    var spot = at === undefined ? standingAt(actorId) : at;
+    if (!spot) { return working ? 'work' : ''; }
+    var pos = spot.pos, cell = spot.where;
     var m = movedOf[actorId];
     if (!Array.isArray(pos) || !isFinite(pos[0])) { return working ? 'work' : (m ? m.band : ''); }
     if (!m || m.cell !== cell) {
@@ -4193,20 +4199,22 @@
       try {
         var before = read(who);
         if (!before) { continue; }
-        var moved = fireMoved(before.fire, fireHere(who).away);
+        // Where they stand, read once for every measure below (#5283).
+        var at = standingAt(who);
+        var moved = fireMoved(before.fire, fireHere(who, at).away);
         // Into another square or cell: the HUD needs the fires around it.
-        var square = fireSquareKey(who) !== fireSquareOf[who];
+        var square = fireSquareKey(who, at) !== fireSquareOf[who];
         // Moving, working or standing still: settled in the old band first.
-        var band = movedBand(who, before);
+        var band = movedBand(who, before, at);
         var banded = band !== activityBand(who, before);
         // Into a tent or out of one (NEEDS.tent).
-        var tent = tentHere(who);
+        var tent = tentHere(who, at);
         var tented = tent !== !!before.tent;
         if (!moved && !square && !banded && !tented) { continue; }
         var n = settle(who);
         if (banded) { movedOf[who].band = band; }
         if (tented) { moveTo(who, n, n.place, n.sky, tent); }
-        if (measureFire(who, n)) { boilSay(who, n); }
+        if (measureFire(who, n, at)) { boilSay(who, n); }
         else if (square || banded || tented) { write(who, n); }
       } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
     }
