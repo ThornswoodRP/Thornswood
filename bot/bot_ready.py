@@ -29,6 +29,7 @@ from bot_news import watch_release_news
 from bot_restarts import watch_restarts
 from bot_watchdog import watch_services
 from bot_problems import ensure_problem_panel, watch_problems
+from bot_marks import sweep_all_marks
 from bot_posts import watch_posts
 from bot_moderation import watch_moderation
 
@@ -207,6 +208,9 @@ async def on_ready():
         await ensure_faction_panel(g)
         await ensure_problem_panel(g)
     log('watching %d server(s)' % len(client.guilds))
+    # Every connection, not once: a tester's mark made while the bot was not
+    # connected reached no event, and this writes it (#8126).
+    asyncio.create_task(sweep_all_marks())
     # Guilds are known here. Empty was already said in setup_hook. IDs
     # that match no role can only be seen once the guild's roles are in.
     # Log only: do not post this to a channel.

@@ -2353,7 +2353,8 @@
       if (!needCharacter()) { return; }
       var arrange = g.__thornswoodFurniture;
       if (!arrange) { toProfile(profileId, 'Furniture is not running on this server.'); return; }
-      var arranged = arrange.command(actorId, parts.slice(1));
+      // The line itself, so a staff press is proved the way every staff press is (#8129).
+      var arranged = arrange.command(actorId, parts.slice(1), cmd);
       if (arranged) { toProfile(profileId, arranged); }
       return;
     }

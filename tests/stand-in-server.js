@@ -1784,6 +1784,10 @@ function checks() {
       if (w) {
         // A scenario whose gamemode did not load has checked nothing (#5427).
         c.yes('Y the gamemode loaded and stayed loaded' + (w.loaded() ? '' : ': ' + String(w.loadError()).split('\n')[0]), w.loaded());
+        // A server whose NPCs did not start is closed to everybody (#4777), so a
+        // world whose start failed has checked a closed server. Says why (#8124).
+        const npcs = w.logged(/NPC server runtime failed to start/);
+        c.yes('Y the NPCs started' + (npcs.length ? ': ' + npcs[0] : ''), npcs.length === 0);
         // Every scenario's last check (#4522): nothing asked the server for a method it does not have.
         const names = Object.keys(w.missing);
         c.yes('Z the gamemode asked the server for no method the engine does not have (' +

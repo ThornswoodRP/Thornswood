@@ -28,7 +28,9 @@ What it does:
            python bot.py --post-task). #dev-test-tasks, a staff only forum
            in Staff, holds the test tasks whose comment says "Server: Dev":
            a measurement someone on dev has to take, open issue or closed,
-           and any posted by hand tagged Dev. The same read writes the
+           and any posted by hand tagged Dev. A playtester's or staff
+           member's check mark or cross on a post is written on its issue
+           as Checked: passed or Checked: failed (#8126). The same read writes the
            site's Known Issues page (the #known-issues list) and its
            roadmap (the "roadmap:" labels) for the site to show (#3140).
            The channels get there once, by hand, with
@@ -205,6 +207,7 @@ import bot_restarts  # noqa: E402,F401
 import bot_public_notices  # noqa: E402,F401
 import bot_watchdog  # noqa: E402,F401
 import bot_problems  # noqa: E402,F401
+import bot_marks  # noqa: E402,F401
 import bot_posts  # noqa: E402,F401
 import bot_moderation  # noqa: E402,F401
 import bot_heartbeat  # noqa: E402,F401

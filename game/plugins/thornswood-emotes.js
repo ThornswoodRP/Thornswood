@@ -320,8 +320,50 @@ const LETTERS = {
 function guard(name, fn) {
   return function () {
     try { return fn.apply(null, arguments); }
-    catch (e) { log(name, 'threw:', e && e.stack ? e.stack : e); return undefined; }
+    catch (e) { failed(name, e); return undefined; }
+    finally { if (failingRows) { failedSay(Date.now()); } }
   };
+}
+
+/*
+ * A handler that keeps failing says so once, with its stack (#4476).
+ *
+ * Every failure used to be written with its whole stack, and log() writes to
+ * disk on the game's thread, so the hold handler failing every frame would
+ * write sixty stack traces a second. The first failure is written with its
+ * stack, the same one again is counted, and the count is one line when its
+ * thirty seconds are up. A different failure is written at once, and after a
+ * quiet thirty seconds the next one is new again. The same as the front's.
+ */
+const FAILED_EVERY_MS = 30000;
+const failing = {};
+let failingRows = 0;
+function failedSay(now) {
+  for (const k in failing) {
+    if (!Object.prototype.hasOwnProperty.call(failing, k)) { continue; }
+    const row = failing[k];
+    if (now - row.at < FAILED_EVERY_MS) { continue; }
+    if (row.again) {
+      log(k, 'threw the same ' + row.again + ' more time(s) in ' +
+          Math.round((now - row.at) / 1000) + 's:', row.said);
+    }
+    delete failing[k];
+    failingRows--;
+  }
+}
+function failed(name, e) {
+  const now = Date.now();
+  if (failingRows) { failedSay(now); }
+  const said = String(e && e.message !== undefined ? e.message : e);
+  const row = failing[name];
+  if (row && row.said === said) { row.again++; return; }
+  if (row) {
+    if (row.again) { log(name, 'threw the same ' + row.again + ' more time(s):', row.said); }
+  } else {
+    failingRows++;
+  }
+  failing[name] = { said: said, again: 0, at: now };
+  log(name, 'threw:', e && e.stack ? e.stack : e);
 }
 
 /** Game.getPlayer throws at the main menu rather than returning null. */
