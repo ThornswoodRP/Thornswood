@@ -244,7 +244,7 @@
     try {
       var st = mp.getServerSettings();
       if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
-    } catch (e) { }
+    } catch (e) { /* no settings to read: the server's own default folder, 'private', as the staff block uses */ }
     return priv.replace(/[\\/]+$/, '') + '/' + DOWN_FILE;
   }
   function fsOf() {

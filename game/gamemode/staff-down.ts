@@ -62,7 +62,7 @@
     try {
       var ap = mp.get(actorId, 'appearance');
       if (ap && ap.name) { return String(ap.name); }
-    } catch (e) { }
+    } catch (e) { /* somebody who left as they were read: named 'somebody' on the card and in the line */ }
     return 'somebody';
   }
   function actorOf(pid) {

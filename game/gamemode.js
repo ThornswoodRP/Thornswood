@@ -63442,7 +63442,7 @@ module.exports = {
     try {
       var st = mp.getServerSettings();
       if (st && typeof st.privDir === 'string' && st.privDir) { priv = st.privDir; }
-    } catch (e) { }
+    } catch (e) { /* no settings to read: the server's own default folder, 'private', as the staff block uses */ }
     return priv.replace(/[\\/]+$/, '') + '/' + DOWN_FILE;
   }
   function fsOf() {
@@ -73054,7 +73054,7 @@ module.exports = {
     try {
       var ap = mp.get(actorId, 'appearance');
       if (ap && ap.name) { return String(ap.name); }
-    } catch (e) { }
+    } catch (e) { /* somebody who left as they were read: named 'somebody' on the card and in the line */ }
     return 'somebody';
   }
   function actorOf(pid) {
