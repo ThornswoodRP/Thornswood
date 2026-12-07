@@ -229,7 +229,7 @@ once in the log.
   not take a post down (#3140): when any merged pull request that named the
   issue did, a measuring step on the scripts finding, partial fixes and a
   `Refs` written by mistake kept bugs people still meet off the list. Each
-  post archived says why in the log, `known issues: archived the post for #N:`. Its title and body are the issue's
+  post taken down says why in the log. Its title and body are the issue's
   last comment that starts `Known issue:`: a summary of a few words, whole
   and at most 45 characters, then in plain words what happens, where, how
   to avoid it, and what is being done about it. With no such comment there
@@ -237,11 +237,13 @@ once in the log.
   gets one comment saying what to write (Patrick, 12 Nov, after posts went
   up as the issue title cut mid-sentence over "Known on Main. The team is
   working on it"). No issue number and no link, because testers have no
-  GitHub. The post is archived, never deleted, with its replies, on the
-  next pass after the issue is no longer an open finding: closed any way
-  (fixed with or without a Dev receipt, not planned, a duplicate), its
-  label taken off, moved to another repository or deleted (#8242). The
-  issue reopened or labelled again brings the same post back.
+  GitHub. On the next pass after the issue is no longer an open finding,
+  a close as completed (shipped, with or without a Dev receipt) deletes
+  the post, an archived one too; any other close (not planned, a
+  duplicate), its label taken off, a move to another repository or a
+  deletion archives it with its replies (#8242), and the issue reopened or
+  labelled again brings the same post back. The log says which, `known
+  issues: deleted the post for #N:` or `archived the post for #N:`.
   Its tag says where it was found and stays Dev or Main as before.
 - `#test-tasks`: one post for each issue closed as fixed from the day this
   began, always tagged Main. Its title and body are the issue's last
