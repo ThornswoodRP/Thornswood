@@ -80,7 +80,9 @@
     <PackageReference Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <!-- Installs and updates the launcher, and carries the game files on the
          same channel (#4825). The same version as the vpk that packs it in
-         .github/workflows/merge-release.yml (VPK_VERSION). -->
+         .github/workflows/merge-release.yml (VPK_VERSION), so a bump moves
+         both in one pull request: tests\test-5702-vpk-version.ps1 fails the
+         gate until they agree (#5702). -->
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
