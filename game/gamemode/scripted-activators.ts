@@ -2341,6 +2341,25 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   const chargen = globalThis.__thornswoodChargen;
   if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
 
+  /*
+    A RING OR A KEYHOLE OF A CLAW DOOR, A PUZZLE PILLAR OR ITS LEVER (#8106).
+    See the dungeon puzzles block: the server turns the piece for everybody
+    and opens what the puzzle guards, so the press is its alone. Anything
+    else answers false there and goes on down the chain.
+  */
+  const puzzles = globalThis.__thornswoodPuzzles;
+  if (puzzles && puzzles.pressed) {
+    let piece = false;
+    try {
+      piece = puzzles.pressed(casterRefrId, refrId);
+    } catch (e) {
+      log('the puzzle piece at', Number(refrId).toString(16), 'threw, so it did not move:', e);
+      piece = true;
+      say(casterRefrId, 'It does not move. Tell staff with /helpme.');
+    }
+    if (piece) return false;
+  }
+
 
   /*
     A STUDY DESK IN THE COLLEGE HALLS (#1387): a semester at the College,
@@ -2949,6 +2968,29 @@ function showsPick(refrId) {
 })();
 
 /*
+  THE BASES THE DUNGEON PUZZLES BLOCK TURNS (#8106): every base a ring, a
+  pillar or a keyhole of a claw door stands on in the five masters, measured
+  7 Dec 2026 (the reader is in issues/8106.md in Ops), the ones whose own
+  record carries the game's script and the ones only the placed things on
+  them carry it on. Here and not in that block because the list below is
+  published when this block loads, before that one has.
+*/
+const PUZZLE_BASES = [
+  // keyholes
+  '4e2b2:Skyrim.esm', '4dac6:Skyrim.esm', '4dac7:Skyrim.esm', '4dac8:Skyrim.esm', '4dac9:Skyrim.esm',
+  '4daca:Skyrim.esm', '4dacb:Skyrim.esm', '4dacc:Skyrim.esm', '8cdcc:Skyrim.esm', '95576:Skyrim.esm',
+  '38d44:Dragonborn.esm',
+  // rings
+  '4e2ae:Skyrim.esm', '4e2b0:Skyrim.esm', '4e2b1:Skyrim.esm',
+  '50553:Skyrim.esm', '50554:Skyrim.esm', '50555:Skyrim.esm',
+  '5b35b:Skyrim.esm', '5b35c:Skyrim.esm', '5b35d:Skyrim.esm',
+  '66b21:Skyrim.esm', '66b22:Skyrim.esm', '66b23:Skyrim.esm',
+  '7122f:Skyrim.esm', '71231:Skyrim.esm', '71233:Skyrim.esm', '977e6:Skyrim.esm',
+  // pillars
+  'aa8ce:Skyrim.esm'
+];
+
+/*
   The bases this server answers for, published where the client can read them.
 
   thornswood-front.js re-activates every ACTI it sees, because a handful of
@@ -2998,6 +3040,9 @@ function showsPick(refrId) {
     // what keeps them on the list once it has: the server answers for them
     // either way, so the client must not activate them a second time.
     for (var fishBase in FISH_BY_BASE) { add(fishBase); }
+    // The rings, pillars and keyholes the dungeon puzzles block turns (#8106).
+    // Its block comes after this one, so the list is read where it is kept.
+    for (var pb = 0; pb < PUZZLE_BASES.length; pb++) { add(PUZZLE_BASES[pb]); }
     /*
       A BODY IS NOT ON THIS LIST, AND THAT IS THE ANSWER RATHER THAN AN
       OVERSIGHT.
