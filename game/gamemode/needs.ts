@@ -658,16 +658,30 @@
       ordinary until the drug effect lands. FOOD_GROUPS (game/data/
       food-groups.json) says which record is in which group, by record, never
       by name. Burnt is a quality level a cook can come out at, not a group.
+
+      ONLY A PROPERLY COOKED MEAL RESTORES HEALTH AND STAMINA (#8082).
+      Patrick, 5 December 2026: basic food and a burnt meal still count as
+      food, but they restore neither; a dish a Cook makes at the pot or the
+      oven, plain or fine, does (bought or found, it is the same record, so
+      it does too). restore is the share of each bar a meal puts
+      back the moment it goes down (0.1 is a tenth of the bar), given by the
+      server, so a fine dish (a record of its own, which carries none of the
+      plain dish's magic) restores what its plain dish does. A feast restores
+      twice as much, as its help is twice as strong. Raw food, ingredients,
+      prepared food (bread, cheese, sweets) and the drugs have no restore,
+      and the Burnt Meal is not a group, so it never reaches this row. The
+      dish's own vanilla magic stays taken away (FOOD_GROUPS.strip), so the
+      restore here is the only one, and a potion still does the real healing.
     */
     foodGroup: {
       raw: { food: 8, sick: 'raw' },
-      cooked: { food: 25 },
-      soup: { food: 25, drink: 10 },
+      cooked: { food: 25, restore: { health: 0.1, stamina: 0.1 } },
+      soup: { food: 25, drink: 10, restore: { health: 0.1, stamina: 0.1 } },
       ingredient: { food: 15 },
       prepared: { food: 15 },
       drugs: { food: 15, drug: true },
       // A festival dish (#3152) is food.md's feast: 40.
-      feast: { food: 40 }
+      feast: { food: 40, restore: { health: 0.2, stamina: 0.2 } }
     },
     /*
       A COOKED MEAL'S HELP (#2682). Patrick, 18 October 2026: a cooked meal
@@ -2337,6 +2351,40 @@
     return potionScale(actorId, baseId);
   }
 
+  /*
+    A PROPERLY COOKED MEAL PUTS BACK SOME HEALTH AND STAMINA (#8082): the
+    row's restore, a share of each bar, added to what the bars read now and
+    never past full. Magicka is left as it is. Nobody who is dead or down is
+    touched: a meal does not stand anybody up, a healing potion does (the
+    injury block's swallowed). Answers whether a bar moved.
+  */
+  function mealRestored(actorId, restore) {
+    var hurt = g.__thornswoodHurt;
+    try {
+      if (hurt && hurt.read) {
+        var wounds = hurt.read(actorId);
+        if (wounds && wounds.down) { return false; }
+      }
+      if (mp.get(actorId, 'isDead') === true) { return false; }
+    } catch (e) { nlog('a meal\'s restore could not read the body:', e); return false; }
+    var now = null;
+    try { now = mp.get(actorId, 'percentages'); } catch (e) { now = null; }
+    var bars = ['health', 'magicka', 'stamina'];
+    if (!now || bars.some(function (k) { return typeof now[k] !== 'number' || !isFinite(now[k]); })) {
+      nlog('a meal\'s restore found no bars to read for ' + actorId.toString(16));
+      return false;
+    }
+    var next = {
+      health: Math.min(1, now.health + Math.max(0, Number(restore.health) || 0)),
+      magicka: now.magicka,
+      stamina: Math.min(1, now.stamina + Math.max(0, Number(restore.stamina) || 0))
+    };
+    if (next.health === now.health && next.stamina === now.stamina) { return false; }
+    try { mp.set(actorId, 'percentages', next); }
+    catch (e) { nlog('a meal\'s restore could not be written for ' + actorId.toString(16) + ':', e); return false; }
+    return true;
+  }
+
   function consumed(actorId, baseId) {
     if (!baseId) { return ''; }
     if (isWaterItem(baseId)) { return drankWater(actorId, baseId); }
@@ -2394,6 +2442,8 @@
       // A cooked meal's help (#2682), only for a meal that went down: not
       // inside the 8 seconds, and not on a full stomach, where it sits badly.
       if (ate1.taken && !ate1.full) {
+        // And a properly cooked meal's restore (#8082), on the same terms.
+        if (row.restore) { mealRestored(actorId, row.restore); }
         if (group === 'cooked' || group === 'soup' || group === 'feast') {
           var college = g.__thornswoodCollege;
           if (college && college.cookedMeal) { college.cookedMeal(actorId); }
