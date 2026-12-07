@@ -200,6 +200,11 @@ class _BotTitles(object):
 # deletion as it happens (on_raw_thread_delete, bot_roadmap.py), and the
 # next pass over that forum asks whether a record still points at one.
 _DELETED = {}
+
+# The known issues whose post could not be archived this process, said once
+# each so the log is not the same line every pass.
+_UNSURE_SAID = set()
+
 # The forums whose records this process has checked against Discord's own
 # list of the bot's posts. Once per forum per start, since a deletion made
 # while the bot was down was never heard.
@@ -475,12 +480,14 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
     known-issues.json, changed in place; the caller writes it. Returns the
     issue numbers posted, edited and removed.
 
-    The post stays until Dev runs the issue's fix and the Main task is
-    ready. The release workflow writes this receipt on the issue. Archived
-    threads keep their replies and can return when the finding recurs.
-    An issue the label lists leave out is read itself first, and its post
-    stays unless that read says it is closed, unlabelled, moved or deleted
-    (finding_gone, #3438).
+    The post of an open issue stays until Dev runs the issue's fix and the
+    Main task is ready. The release workflow writes this receipt on the
+    issue. A post whose issue closes as completed is deleted on the next
+    pass, archived or not; one closed any other way, unlabelled, moved or
+    deleted is archived (#8242). Archived threads keep their replies and can
+    return when the finding recurs. An issue the label lists leave out is read itself first, and its
+    post stays unless that read says it is closed, unlabelled, moved or
+    deleted (finding_gone, #3438).
 
     Comments are read only for an issue GitHub says changed since the last
     pass (its updated_at), or whose record was made with an older form of
@@ -508,12 +515,17 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
             read[key] = mark
             state['_dirty'] = True
 
-    async def archive(key, have, fix):
+    async def archive(key, have, fix, closed=False, thread=None):
+        # closed: the issue is off the list (closed, unlabelled, moved or
+        # deleted), so its coming back is a reopen and revives this post.
         if have:
-            thread = await _recorded_forum_thread(forum, rec, key, me_id, allow_missing=True)
+            if thread is None:
+                thread = await _recorded_forum_thread(forum, rec, key, me_id, allow_missing=True)
             if thread is None or (thread and not thread.archived and not await _main_task_archive_state(forum, thread, True)):
                 return False
             retired[key] = dict(have, fix=fix)
+            if closed:
+                retired[key]['closed'] = True
             rec.pop(key)
             removed.append(int(key))
             state['_dirty'] = True
@@ -525,6 +537,32 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
                     retired.pop(key, None)
                     raise
         return True
+    async def _delete_known(key, records, why, thread=None):
+        # A shipped finding's post is deleted, open or archived (#8242). Only
+        # a post plainly the bot's own: one that is not stays, said once.
+        if thread is None:
+            thread = await _recorded_forum_thread(forum, records, key, me_id, allow_missing=True)
+        if thread is None:
+            if key not in _UNSURE_SAID:
+                _UNSURE_SAID.add(key)
+                log('known issues: the post for #%s is not plainly the bot\'s own '
+                    'post, or Discord did not answer, so it is not deleted yet '
+                    '(%s); it is tried again every pass' % (key, why))
+            return False
+        if thread:
+            try:
+                await _forum_drop(forum, thread.id, titles)
+            except discord.HTTPException:
+                return False
+        records.pop(key, None)
+        _UNSURE_SAID.discard(key)
+        removed.append(int(key))
+        state['_dirty'] = True
+        if save:
+            save(state)
+        log('known issues: deleted the post for #%s: %s' % (key, why))
+        return True
+
     # Records from before #known-issues was a forum point at messages in a
     # channel that is gone: they are forgotten, not deleted again.
     for key, have in list(rec.items()):
@@ -543,16 +581,31 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
     if state.pop('known_changed', None) is not None:
         state['_dirty'] = True      # the merged pull requests the old rule kept
 
-    # Remember a completed closure. If testers later reopen the finding or a
-    # new Known issue comment supersedes the fix, restore its own thread.
-    for key, have in list(retired.items()):
-        if int(key) not in issues and not have.get('closed'):
-            gone = await loop.run_in_executor(None, finding_gone, int(key), get)
-            if gone == 'it is closed':
-                have['closed'] = True
-                read.pop(key, None)
-                state['_dirty'] = True
     posted, edited, removed, listed = [], [], [], set()
+    # An archived post whose issue then closes as completed (shipped) is
+    # deleted: a shipped finding is no known issue, and an archived post
+    # still shows in the forum's list (Patrick, 7 Dec, #8242). Any other
+    # close is remembered, so a reopen restores the same post. A record from
+    # before 7 Dec whose close was remembered without how it closed is read
+    # once for that.
+    for key, have in list(retired.items()):
+        if int(key) in issues or have.get('how'):
+            continue
+        if not have.get('closed'):
+            gone = await loop.run_in_executor(None, finding_gone, int(key), get)
+            if gone != 'it is closed':
+                continue
+        issue = await loop.run_in_executor(None, github_issue, int(key), get)
+        how = issue.get('state_reason') or 'completed'
+        if issue.get('state') == 'closed' and how == 'completed':
+            if await _delete_known(key, retired, 'its issue closed as completed'):
+                read.pop(key, None)
+            continue
+        have['closed'] = True
+        if issue.get('state') == 'closed':
+            have['how'] = how
+        read.pop(key, None)
+        state['_dirty'] = True
     # Why each issue that is not listed is not, said when its post comes
     # down. Ten posts came down and went back up as a set several times
     # before 26 Oct with no line saying why (#3140).
@@ -663,30 +716,44 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
             listed.add(int(key))
         else:
             why[key] = gone
+    # A post whose issue closed as completed (shipped) is deleted at once,
+    # receipt or none: Close-ShippedIssues.ps1 writes the Dev receipt only on
+    # an open issue, so a closed one never gets one, and until 7 Dec such a
+    # post waited for it for good (#8242). Every other way off the list (a
+    # close that is not completed, a label taken off, a move, a deletion)
+    # archives the post, so its replies stay and the issue coming back
+    # brings the same post back; until 7 Dec those deleted it too (the
+    # Whiterun market post, 6 Dec).
     for key, have in list(rec.items()):
         if int(key) in listed:
             continue
-        if why.get(key) == 'it is closed':
-            issue = await loop.run_in_executor(None, github_issue, int(key), get)
-            if issue.get('state_reason') in ('completed', None):
-                mark = '%s|%s|closed' % (issue.get('updated_at'), KNOWN_FORM)
-                if read.get(key) != mark:
-                    comments = await loop.run_in_executor(None, github_comments, int(key), get)
-                    fix = prepared_main_task(issue, comments)
-                    if not fix or await archive(key, have, fix):
-                        unposted(key, mark)
-                    if fix and key in retired:
-                        retired[key]['closed'] = True
-                continue
-        try:
-            await _forum_drop(forum, have['thread_id'], titles)
-        except discord.HTTPException:
+        reason = why.get(key, 'no reason was recorded')
+        thread = await _recorded_forum_thread(forum, rec, key, me_id, allow_missing=True)
+        if thread is None:
+            if key not in _UNSURE_SAID:
+                _UNSURE_SAID.add(key)
+                log('known issues: the post for #%s is not plainly the bot\'s own '
+                    'post, or Discord did not answer, so it is not archived yet '
+                    '(%s); it is tried again every pass' % (key, reason))
             continue
-        rec.pop(key, None)
-        state['_dirty'] = True
-        removed.append(int(key))
-        log('known issues: took #%s down: %s'
-            % (key, why.get(key, 'no reason was recorded')))
+        fix = how = None
+        if reason == 'it is closed':
+            issue = await loop.run_in_executor(None, github_issue, int(key), get)
+            how = issue.get('state_reason') or 'completed'
+            if how == 'completed':
+                if await _delete_known(key, rec, 'its issue closed as completed', thread):
+                    read.pop(key, None)
+                continue
+            reason = 'it was closed as %s' % how.replace('_', ' ')
+            comments = await loop.run_in_executor(None, github_comments, int(key), get)
+            fix = prepared_main_task(issue, comments)
+        if not await archive(key, have, fix, closed=True, thread=thread):
+            continue
+        if how:
+            retired[key]['how'] = how
+        _UNSURE_SAID.discard(key)
+        read.pop(key, None)
+        log('known issues: archived the post for #%s: %s' % (key, reason))
     return posted, edited, removed
 
 

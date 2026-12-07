@@ -20,7 +20,10 @@ This holds:
      privately and only to people who can read the forum.
   4. Known issues: one post per open labelled issue, never a second, not
      after a restart and not after a crash between a post and its save;
-     closed or unlabelled, its post is deleted; reopened, it is back. A
+     closed as completed (Dev receipt or none), its post is deleted, an
+     archived one too; closed any other way, unlabelled, moved or deleted, it
+     is archived with its replies; reopened or labelled again, the archived
+     post is back (#8242). A
      finding with a merged pull request naming it, or a "Test task:"
      comment, is not a known issue any more (Patrick, 22 Oct). A finding
      with no "Known issue:" comment has no post at all (Patrick, 12 Nov);
@@ -893,13 +896,55 @@ yes('a post that never reached the file is found again by its title, not doubled
 issue(10, 'Ferry sinks', ['Dev Findings'], state='closed', reason='completed',
       closed_at='2026-10-12T05:00:00Z')
 issue(11, 'Gold resets', ['bug'])
+
+def open_names(forum):
+    return sorted(th.name for th in forum.threads if not th.archived)
+
+
+# #8242: a completed closure (shipped) deletes its post at once: no Dev
+# receipt is ever written on a closed issue, so waiting for one kept the post
+# up for good, and an archived post still shows in the forum's list (Patrick,
+# 7 Dec). Every other way off the list archives the post, never deletes it.
+thread_of = dict((th.name, th) for th in kf.threads)
+deletes = len([c for c in g.calls if c[0] == 'delete_thread'])
+said = []
+bot_log = bot.log
+bot.log = lambda *a: said.append(' '.join(str(x) for x in a))
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('an unlabelled issue is removed and a completed closure alone keeps the known post',
-    removed == [11] and sorted(th.name for th in kf.threads) == ['Ferry sinks', 'Has a task']
-    and [c for c in g.calls if c[0] == 'delete_thread'])
+bot.log = bot_log
+yes('a completed closure with no Dev receipt deletes its post on the next pass, '
+    'and an unlabelled issue archives its post',
+    sorted(removed) == [10, 11] and open_names(kf) == ['Has a task']
+    and 'Ferry sinks' not in [th.name for th in kf.threads] and thread_of['Gold resets'].archived
+    and len(kf.threads) == 2 and '10' not in st.get('known_retired', {})
+    and len([c for c in g.calls if c[0] == 'delete_thread']) == deletes + 1)
+yes('  the bot logs each with its reason',
+    any('deleted the post for #10: its issue closed as completed' in x for x in said)
+    and any('archived the post for #11: it no longer carries' in x for x in said))
+yes('  an honest repeated pass changes nothing',
+    run(bot.known_issues_once(kf, st, gh, me_id=me.id)) == ([], [], [])
+    and open_names(kf) == ['Has a task'])
+issue(14, 'Has a task', ['Dev Findings'], state='closed', reason='not_planned',
+      closed_at='2026-10-12T05:30:00Z')
+said = []
+bot.log = lambda *a: said.append(' '.join(str(x) for x in a))
+removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))[2]
+bot.log = bot_log
+yes('a closure that is not completed archives its post rather than deleting it',
+    removed == [14] and open_names(kf) == [] and thread_of['Has a task'].archived
+    and len(kf.threads) == 2
+    and len([c for c in g.calls if c[0] == 'delete_thread']) == deletes + 1)
+yes('  and the log says how it was closed',
+    any('archived the post for #14: it was closed as not planned' in x for x in said))
+run(thread_of['Gold resets'].send('A tester says it still resets.'))
 issue(10, 'Ferry sinks', ['Dev Findings'])
+issue(11, 'Gold resets', ['Main Findings', 'Dev Findings'])
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('a reopened finding retains its original active post', posted == [] and len(kf.threads) == 2)
+yes('a labelled-again finding brings back its own post, replies and all, and a '
+    'reopened shipped one gets a new post',
+    posted == [10] and open_names(kf) == ['Ferry sinks', 'Gold resets']
+    and len(kf.threads) == 3 and len(thread_of['Gold resets'].more) == 1
+    and st['issues']['11']['thread_id'] == thread_of['Gold resets'].id)
 
 
 # --------------------------------------------- 5. automatic test tasks --
@@ -1901,8 +1946,10 @@ yes('  nothing comes back on the next pass', out == ([], [], [])
     and sorted(names(kf)) == ['Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
 bump(121, state='closed', state_reason='completed', closed_at=tick())
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  it stays when closed without the deployment receipt', removed == []
-    and sorted(names(kf)) == ['Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
+yes('  closed as completed with no deployment receipt, it is deleted at once (#8242): '
+    'no receipt is written on a closed issue',
+    removed == [121] and open_names(kf) == ['Chairs stand you up', 'Ferry lag', 'Scripts never fire']
+    and 'Killmoves unseen' not in names(kf))
 # 26 Oct: board-status.yml took board: Done off within a minute, so #613 and
 # #1626 were in Done and still posted. done-on-merge.yml's comment is the
 # mark, its test task inside a code block where "Test task:" is not the first
@@ -1951,6 +1998,8 @@ yes('  a later report can return the same archived post and its replies',
     and not th124.archived and th124.name == 'Forge list still messy' and len(th124.more) == 1)
 bump(125, state='closed', state_reason='completed', closed_at=tick())
 run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
+yes('  a completed closure with no receipt deletes its post (#8242)',
+    'Ladders creak' not in names(kf))
 ks['known_changed'] = {'123': 2, '120': True}
 del ks['issues']['123']
 out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
@@ -1967,10 +2016,26 @@ yes('  a stale record left by a stopped old deletion restores the unresolved pos
     and g.get_thread(old_thread.id) is None)
 bump(120, state='closed', state_reason='completed', closed_at=tick())
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  other completed findings stay until they have a verified handoff', removed == []
-    and sorted(th.name for th in kf.threads if not th.archived) == [
-        'Chairs stand you up', 'Ferry lag', 'Forge list still messy', 'Killmoves unseen',
-        'Ladders creak', 'Scripts never fire'])
+yes('  other completed closures are deleted too, with no handoff to wait for',
+    removed == [120] and open_names(kf) == [
+        'Ferry lag', 'Forge list still messy', 'Scripts never fire'])
+issue(126, 'Bridge sways', ['Main Findings'])
+run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
+COMMENTS[126] = [{'id': 446, 'body': DOM, 'user': {'login': 'github-actions[bot]'},
+                  'created_at': tick()},
+                 {'body': receipt.replace('444', '446'), 'user': {'login': 'github-actions[bot]'},
+                  'created_at': tick()}]
+bump(126)
+removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
+th126 = g.get_thread(ks['known_retired']['126']['thread_id'])
+yes('  a Dev receipt archives the post while the issue is open',
+    removed == [126] and th126.archived)
+bump(126, state='closed', state_reason='completed', closed_at=tick())
+removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
+yes('  and its issue then closing as completed deletes the archived post',
+    removed == [126] and 'Bridge sways' not in names(kf) and '126' not in ks['known_retired'])
+yes('  a pass after that changes nothing',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id)) == ([], [], []))
 
 
 # --- 12b. a label list that leaves an issue out does not take its post down --
@@ -2016,12 +2081,17 @@ try:
     bump(2710, labels=[{'name': 'bug'}])
     DELETED.add(385)
     del said[:]
+    deletes = len([c for c in g.calls if c[0] == 'delete_thread'])
     removed = sorted(run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2])
-    yes('unlabelled and deleted posts come down while a completed closure without a receipt stays',
-        removed == [385, 2710] and names(kf) == ['Pauses on load'] and sorted(ks['issues']) == ['2299'])
-    yes('  the bot logs removals for the distinct reasons',
-        any('took #2710 down: it no longer carries' in x for x in said)
-        and any('took #385 down: GitHub has no issue #385' in x for x in said))
+    yes('a completed closure deletes its post; an unlabelled issue and a deleted one '
+        'archive theirs (#8242)',
+        removed == [385, 2299, 2710] and open_names(kf) == [] and len(kf.threads) == 2
+        and sorted(ks['issues']) == []
+        and len([c for c in g.calls if c[0] == 'delete_thread']) == deletes + 1)
+    yes('  the bot logs each with its own reason',
+        any('archived the post for #2710: it no longer carries' in x for x in said)
+        and any('archived the post for #385: GitHub has no issue #385' in x for x in said)
+        and any('deleted the post for #2299: its issue closed as completed' in x for x in said))
     EMPTY_LISTS.clear()
     DELETED.clear()
     issue(2299, 'Pauses on load', ['Dev Findings'])
@@ -2032,8 +2102,9 @@ try:
     del said[:]
     removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
     yes('  and so does one moved to another repository',
-        removed == [2215] and any('took #2215 down: it moved to thornswoodrp/skymp'
-                                  in x for x in said))
+        removed == [2215] and any('archived the post for #2215: it moved to thornswoodrp/skymp'
+                                  in x for x in said)
+        and [th for th in kf.threads if th.name == 'Moved away' and th.archived])
     # The repository itself moved to another owner (#5184): GitHub answers
     # its issues under the new name, and they are still the bot's. Here the
     # bot still has the name from before the move, as a bot.env.json that
@@ -2051,7 +2122,7 @@ try:
     del said[:]
     removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
     yes('  but one whose repository moved to another owner stays up (#5184)',
-        2216 not in removed and not any('took #2216 down' in x for x in said))
+        2216 not in removed and not any('#2216' in x and 'archived' in x for x in said))
     # and its writes go to the new name, since GitHub answers a POST to the
     # old one with a 307 that urllib does not follow (#5184).
     wrote = []

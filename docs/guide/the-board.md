@@ -407,7 +407,11 @@ fix gets a fresh test task.
   issue-specific fix and the issue has a valid Main test task. The deployment
   workflow records that handoff. The bot archives the known-issue thread
   with its discussion and waits for Main to ship before posting the test
-  task. Diagnostic and partial fixes leave the known issue visible. Every known issue is
+  task. An issue closed as completed has its thread deleted on the bot's
+  next pass, receipt or none, an archived one too. One closed any other
+  way, its label taken off, moved or deleted has its thread archived;
+  reopened, the same thread comes back. Diagnostic and partial
+  fixes leave the known issue visible. Every known issue is
   in the threads' work queue, so one is fixed in its turn and none waits
   for somebody to remember it (Patrick, 26 Oct). The site's Known Issues
   page is the same list. Its words come from the last `Known
