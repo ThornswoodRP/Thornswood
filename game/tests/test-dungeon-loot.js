@@ -35,7 +35,7 @@ function edidRecord(text) {
   return { record: { fields: [{ type: 'EDID', data: data }] } };
 }
 
-function rig(random, seed, extraKeep, themes) {
+function rig(random, seed, extraKeep, themes, rumours) {
   const store = {};
   const records = {};
   const given = [];
@@ -92,7 +92,8 @@ function rig(random, seed, extraKeep, themes) {
         ['22:Skyrim.esm', 'wolf:Skyrim.esm', 'c:Skyrim.esm', [0, 0, 0], 400, 30, 'animal', 'wilderness', null, 4, '22:Skyrim.esm']
       ].concat(extraKeep || []),
       themes: themes || {}
-    }
+    },
+    __thornswoodDungeonRumours: rumours
   };
   const math = {
     floor: Math.floor,
@@ -627,6 +628,30 @@ if (block) {
   yes('#8104 forty chests in a barrow pay nothing from outside the barrow\'s pile', paid === 40 && outside.length === 0);
   yes('#8104 and the barrow\'s own goods turn up', themed > 0);
 }
+// #8113: the chest that counts a tier 1 run holds a clue to a deeper place,
+// said with the chest's line; the next chest of the same run holds none.
+if (block) {
+  const asked = [];
+  const rumours = { clue: function (cell, run) { asked.push([cell, run]); return 'Tucked in it is a torn page (run ' + run + ').'; } };
+  const r = rig(function () { return 0; }, null, null, null, rumours);
+  r.putActor(1, '371de:Skyrim.esm');
+  r.putChest(0x5200, 'TreasureChestLarge');
+  r.putChest(0x5201, 'TreasureChestLarge');
+  r.beginRun(1, '371de:Skyrim.esm');
+  r.onChest(1, 0x5200);
+  yes('#8113 the chest that counts a tier 1 run says a clue, before the run note',
+    r.said.some(function (l) { return /torn page \(run 1\)\. This is your tier 1 run 1 of 3\.$/.test(l); }) &&
+    asked.length === 1 && asked[0][0] === '371de:Skyrim.esm');
+  r.onChest(1, 0x5201);
+  yes('#8113 the next chest of the same run holds no clue', asked.length === 1);
+  const t2 = rig(function () { return 0; }, null, null, null, rumours);
+  const bf = TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; });
+  t2.putActor(1, bf.copies['2'].cells['371de:Skyrim.esm']);
+  t2.putChest(0x5202, 'TreasureChestLarge');
+  t2.onChest(1, 0x5202);
+  yes('#8113 a tier 2 chest holds no clue', asked.length === 1);
+}
+
 // #8114: a one-of-a-kind item is made once, by its place's end chest at its
 // tier, and the ledger says who took it. Every check here fails on the
 // gamemode before the change, which had no such item and no such record.

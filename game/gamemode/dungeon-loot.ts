@@ -1094,7 +1094,13 @@
     ledger=next;
     if (!give(actorId, rolled)) return null;
     var line = heldLine(rolled);
-    if (counted && counted.fresh) line = (line ? line + ' ' : '') + 'This is your tier 1 run ' + counted.run.count + ' of ' + RUN_LIMIT + '.';
+    if (counted && counted.fresh) {
+      // The chest that counts a tier 1 run holds a clue to a deeper place (#8113).
+      var page = '';
+      try { page = g.__thornswoodDungeonRumours ? g.__thornswoodDungeonRumours.clue(cell, counted.run.count) : ''; } catch (e8) { page = ''; }
+      if (page) line = (line ? line + ' ' : '') + page;
+      line = (line ? line + ' ' : '') + 'This is your tier 1 run ' + counted.run.count + ' of ' + RUN_LIMIT + '.';
+    }
     if (unique) line = (line ? line + ' ' : '') + 'There is only one ' + unique.name + ' in the world, and nobody will find another.';
     if (line) {
       try { say(actorId, line); } catch (e6) { /* the pile is already in the pack */ }

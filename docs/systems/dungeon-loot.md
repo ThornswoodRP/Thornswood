@@ -71,6 +71,26 @@ This holds at every door into a tier 4 place. Decided by Patrick on 6
 December 2026; which tier 3 places have a hard minimum of 2 is his call
 (#8107).
 
+## How a place is found
+
+A place with a pick of tiers is heard of before it is found (#8113).
+Every Merchant's Guild trader's panel says what talk in the shop is of
+that day: one such place in the trader's own hold, or, in a hold with
+none, one of the two nearest its guild town (Raven Rock's traders, over
+the sea, tell of two on the mainland). Which one turns over each day, and
+the traders of one hold do not all tell the same thing. The chest that
+counts a tier 1 run holds a torn page of an expedition report naming a
+place that goes down to tier 3 or deeper, the nearest first, a different
+one each run.
+
+Each says where the place is: which way from its hold's guild town and
+roughly how far ("a short way west of Solitude", "north-east of
+Falkreath", "far to the west of Whiterun"), worked out from the place's
+door outside. Each also says which tiers its door offers, or how deep its
+halls go. Every tier stays offered at the door to everybody. Decided by
+Patrick on 6 December 2026: places are found through the world, and the
+rumours are the guild traders'.
+
 ## What opens
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
