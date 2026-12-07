@@ -50253,17 +50253,56 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         block running no door is locked, so nothing is walked past.
     Nothing else: no street door and a lock they do not hold answers why.
   */
+  /*
+    WHERE A PERSON STANDS AT A DOOR (#8306): the game's own spot, never the
+    door's position. A door reference's position is the middle of its mesh,
+    so landing there put people in the wall of the doorway (Arnleif and Sons
+    in Markarth, Dev, 29 Nov). Every load door carries a teleport (its XTEL):
+    the door it leads to, and the spot and facing the game puts somebody on
+    who walks through it, which is in front of THAT door. So the spot in
+    front of a door is the one in the teleport of the door it is paired
+    with, and its facing is away from the door. Read out of the records the
+    server loaded, like the door itself, so it follows the load order.
+
+    A door is a place to stand only when its pair leads back to it. A door
+    with no teleport (a gate standing on open ground, a door between two
+    rooms) has no such spot in the records, so it is not one; in this load
+    order every door into a building that stands on the street has one
+    (807 buildings, measured over the content build's doors.json, 7 Dec).
+  */
+  function teleportOf(id) {
+    var found = null;
+    try { found = mp.lookupEspmRecordById(id >>> 0); } catch (e) { return null; }
+    var rec = found && found.record;
+    if (!rec || String(rec.type) !== 'REFR' || !rec.fields) { return null; }
+    for (var i = 0; i < rec.fields.length; i++) {
+      var f = rec.fields[i];
+      if (!f || f.type !== 'XTEL' || !f.data || f.data.length < 28) { continue; }
+      var v = new DataView(f.data.buffer, f.data.byteOffset, f.data.length);
+      var to = 0;
+      try { to = Number(found.toGlobalRecordId(v.getUint32(0, true))) >>> 0; } catch (e) { return null; }
+      if (!to) { return null; }
+      var deg = 180 / Math.PI;
+      return {
+        to: to,
+        pos: [v.getFloat32(4, true), v.getFloat32(8, true), v.getFloat32(12, true)],
+        rot: [v.getFloat32(16, true) * deg, v.getFloat32(20, true) * deg, v.getFloat32(24, true) * deg]
+      };
+    }
+    return null;
+  }
+
   function doorAt(doorDesc) {
     var id = 0;
     try { id = idOf(doorDesc); } catch (e) { id = 0; }
     if (!id) { return null; }
-    var pos = null, cell = '';
-    try {
-      pos = mp.get(id, 'pos');
-      cell = String(mp.get(id, 'worldOrCellDesc') || '');
-    } catch (e) { return null; }
-    if (!pos || !cell) { return null; }
-    return { desc: cell, pos: [pos[0], pos[1], pos[2]], rot: [0, 0, 0] };
+    var cell = '';
+    try { cell = String(mp.get(id, 'worldOrCellDesc') || ''); } catch (e) { return null; }
+    if (!cell) { return null; }
+    var through = teleportOf(id);
+    var back = through ? teleportOf(through.to) : null;
+    if (!back || back.to !== (id >>> 0)) { return { desc: cell, none: true }; }
+    return { desc: cell, pos: back.pos, rot: back.rot };
   }
 
   function isBuilding(cell) { return Object.prototype.hasOwnProperty.call(BUILDING_NAME, cell); }
@@ -50276,7 +50315,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
     var around = [];
     for (var i = 0; i < doors.length; i++) {
       var at = doorAt(doors[i]);
-      if (!at) { continue; }
+      if (!at || at.none) { continue; }
       if (!isBuilding(at.desc)) { return { at: at, via: building }; }
       if (at.desc !== building && around.indexOf(at.desc) === -1) { around.push(at.desc); }
     }
@@ -50303,15 +50342,21 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         : entry.name + ', at the door of ' + String(BUILDING_NAME[street.via]);
       return found;
     }
-    var locked = false;
+    var locked = false, noSpot = false;
     for (var i = 0; i < entry.doors.length; i++) {
       var at = doorAt(entry.doors[i]);
       if (!at) { continue; }
+      if (at.none) { noSpot = true; continue; }
       if (!mayPassInto(actorId, profileId, at.desc)) { locked = true; continue; }
       at.town = entry.name;
       return at;
     }
-    return locked ? { why: entry.name + ' has no door to the street the server can find, and it is locked to you.' } : null;
+    if (locked) { return { why: entry.name + ' has no door to the street the server can find, and it is locked to you.' }; }
+    if (noSpot) {
+      return { why: entry.name + ' has no door the game walks anybody through, so the records hold no spot ' +
+                    'in front of one to stand on.' };
+    }
+    return null;
   }
 
   /*

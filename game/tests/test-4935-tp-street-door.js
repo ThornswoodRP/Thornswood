@@ -50,6 +50,20 @@ Object.keys(DOORS).forEach(function (d, i) { BYDOOR[d] = DOORS[d][0]; IDS[d] = 0
 const BY_ID = {};
 Object.keys(IDS).forEach(function (d) { BY_ID[IDS[d]] = d; });
 function posOf(d) { return [Number(parseInt(d, 16)), 1, 2]; }
+// Each door's pair, which carries the spot in front of it in its teleport (#8306).
+function spotOf(d) { return [Number(parseInt(d, 16)), 101, 2]; }
+const RECORDS = {};
+function xtel(to, pos) {
+  const v = new DataView(new ArrayBuffer(32));
+  v.setUint32(0, to, true);
+  for (let i = 0; i < 3; i++) { v.setFloat32(4 + 4 * i, pos[i], true); }
+  return { type: 'REFR', fields: [{ type: 'XTEL', data: new Uint8Array(v.buffer) }] };
+}
+Object.keys(IDS).forEach(function (d, i) {
+  const pair = 0xfe100000 + i;
+  RECORDS[IDS[d]] = xtel(pair, [0, 0, 0]);
+  RECORDS[pair] = xtel(IDS[d], spotOf(d));
+});
 
 function rig(globals) {
   const a = src.indexOf('  function places() {');
@@ -60,7 +74,10 @@ function rig(globals) {
     src.slice(a, b) + '\nreturn { findPlace: findPlace };');
   return fn({}, { desc: 'hall:Y.esp', pos: [0, 0, 0], rot: [0, 0, 0] }, BYDOOR, NAME, { cellToHold: {}, capitals: {} },
     globals || {}, function (d) { return IDS[d] || 0; },
-    { get: function (id, key) {
+    { lookupEspmRecordById: function (id) {
+        return RECORDS[id] ? { record: RECORDS[id], toGlobalRecordId: function (x) { return x; } } : {};
+      },
+      get: function (id, key) {
         const d = BY_ID[id];
         if (!d) { throw new Error('no reference'); }
         if (key === 'pos') { return posOf(d); }
@@ -78,12 +95,12 @@ try {
   // ================================================================== D
   const h = api.findPlace('hjerim', ALICE, ALICE_PID);
   yes('D1 Hjerim, whose first seven doors stand inside, lands at its street door (' + JSON.stringify(h.where || h.why) + ')',
-      !!h.where && h.where.desc === STREET && JSON.stringify(h.where.pos) === JSON.stringify(posOf(HJERIM_STREET)) && h.where.town === 'Hjerim');
+      !!h.where && h.where.desc === STREET && JSON.stringify(h.where.pos) === JSON.stringify(spotOf(HJERIM_STREET)) && h.where.town === 'Hjerim');
 
   // ================================================================== R
   const c = api.findPlace('bannered mare cellar', ALICE, ALICE_PID);
   yes('R1 the cellar, reached only from inside the Mare, lands at the Mare\'s street door (' + JSON.stringify(c.where || c.why) + ')',
-      !!c.where && c.where.desc === STREET && JSON.stringify(c.where.pos) === JSON.stringify(posOf(MARE_STREET)));
+      !!c.where && c.where.desc === STREET && JSON.stringify(c.where.pos) === JSON.stringify(spotOf(MARE_STREET)));
   yes('R2 and says it is the door of the building around it',
       !!c.where && c.where.town === 'Bannered Mare Cellar, at the door of The Bannered Mare');
 
