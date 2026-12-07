@@ -53,6 +53,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Only launcher/words: no engine\skymp, so the clone of whisper.cpp
+          # moved below leaves no submodule of ours behind.
+          submodules: false
           sparse-checkout: launcher/words
 
       - name: Take whisper.cpp, the model and the notices
