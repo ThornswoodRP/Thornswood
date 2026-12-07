@@ -44,12 +44,21 @@ const byKey = {};
 for (const d in CHARGEN.towns) { const t = CHARGEN.towns[d]; if (t && t.key) byKey[t.key] = t; }
 
 // Djinn's marks, D:\Thornswood-DevBuild\Game\Data\Platform\thornswood-spots.txt, 17 Oct.
+// Riften's is not his mark since #6886 (6 Dec 2026). His mark, 166478.2,
+// -95072.9, 10735.1 facing 89.2 in cell bcd2, stood on the shore of Lake
+// Honrich at the Plankside fishery, facing the water: of the two Riften
+// starts in the session logs since 25 Nov, one was swimming 30 seconds after
+// arriving and the other 6 seconds after, and swimming is the only state in
+// which Skyrim moves a character along the camera's pitch. Riften's start is
+// now where the game itself puts anybody who walks out of Riften's main gate:
+// the teleport of the gate's inside half (Skyrim.esm 42285, RTMainGate01MinUse,
+// landing by the outside half 42286), on the road in front of the gate.
 const TAMRIEL = '3c:Skyrim.esm';
 const MARKS = {
   whiterun:   { cell: '961b',  desc: TAMRIEL, pos: [19189.1, -12006.5, -4558.4], z: 309.9 },
   solitude:   { cell: '92be',  desc: TAMRIEL, pos: [-73387.2, 94964.1, -11739], z: 12.1 },
   windhelm:   { cell: 'b51d',  desc: TAMRIEL, pos: [135744.9, 24540.5, -12865.3], z: 355.3 },
-  riften:     { cell: 'bcd2',  desc: TAMRIEL, pos: [166478.2, -95072.9, 10735.1], z: 89.2 },
+  riften:     { cell: 'bcf1',  desc: TAMRIEL, pos: [172220, -100514, 11136], z: 180 },
   markarth:   { cell: '16df2', desc: '16df2:Skyrim.esm', pos: [-5558.7, -1247.7, 6688], z: 37.3 },
   falkreath:  { cell: '9c81',  desc: TAMRIEL, pos: [-35529, -89918.3, -2946.1], z: 107.3 },
   morthal:    { cell: '93bf',  desc: TAMRIEL, pos: [-41159.1, 63851.4, -13778.6], z: 45.5 },
