@@ -118,6 +118,21 @@ function Stop-ThornswoodProcessHeld($Held) {
   }
 }
 
+# Whether $Child is $Parent's child: its parent id is $Parent's id and it
+# started no earlier than $Parent did. Both are Win32_Process instances, as
+# Get-CimInstance gives them. Windows keeps a process's parent id after that
+# parent exits and gives the id to new processes, so a parent id alone names
+# whatever has that id now: on 7 Dec 2026 a Windows gate run took csrss and
+# wininit, whose first parent exited at boot, as the bot service's children,
+# could not end them, and rolled the swap back (#8384). A child always
+# starts after its parent, so its start time tells the two apart. One with
+# no start time is nobody's child.
+function Test-ThornswoodChild($Child, $Parent) {
+  if (-not $Child -or -not $Parent -or -not $Child.CreationDate -or -not $Parent.CreationDate) { return $false }
+  if ([int]$Child.ProcessId -eq [int]$Parent.ProcessId) { return $false }
+  return ([int]$Child.ParentProcessId -eq [int]$Parent.ProcessId -and [datetime]$Child.CreationDate -ge [datetime]$Parent.CreationDate)
+}
+
 # The C# the looks and the folder rename below use, compiled once, when this
 # text is loaded, in one go. Add-Type runs the compiler, which takes seconds,
 # so it is done before anything is stopped: on 22 Oct 2026 at 5:38 AM a

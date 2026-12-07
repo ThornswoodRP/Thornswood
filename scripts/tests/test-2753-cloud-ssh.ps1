@@ -154,7 +154,7 @@ Yes 'the stage is checked by hash and node --check before the bridge is stopped'
     $installCode.IndexOf('did not arrive as it was sent') -lt $installCode.IndexOf('if (-not $stopOk)') -and
     $installCode.IndexOf('--check') -lt $installCode.IndexOf('if (-not $stopOk)'))
 Yes 'a bridge that does not answer gets the old files and the old task back' ($installCode -match 'Register-ScheduledTask -TaskName .Thornswood Bridge. -Xml \$oldXml' -and $installCode -match "BRIDGE ROLLED BACK")
-Yes 'StopIt stops only what names bridge.log, and the child it started' ($stopIt -match [regex]::Escape("like ('*' + 'C:\Thornswood-Bridge\bridge.log' + '*')") -and $stopIt -match 'ParentProcessId -eq')
+Yes 'StopIt stops only what names bridge.log, and the child it started, by parent id and start time (#8384)' ($stopIt -match [regex]::Escape("like ('*' + 'C:\Thornswood-Bridge\bridge.log' + '*')") -and $stopIt -match 'Test-ThornswoodChild \$_ \$p')
 # #2928: each opened before the task stops, waited for until it has exited,
 # with StopAndMove.ps1 sent in front of it, and a stop that left one running
 # is refused rather than read as true because the function said a line.
