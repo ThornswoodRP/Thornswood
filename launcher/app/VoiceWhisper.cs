@@ -21,12 +21,11 @@ namespace Thornswood
     /// download of a public file: nothing about the person or what they say
     /// goes with it.
     ///
-    /// Base rather than tiny, because tiny gets too many words wrong to be
-    /// worth showing over somebody's head; base rather than small, because
-    /// small takes several seconds a phrase on a PC that is also running
-    /// Skyrim, and the words for a phrase only go out within two seconds of
-    /// the talk key coming up. Half the PC's threads, at most four, for the
-    /// same reason: the game keeps the rest.
+    /// Base English, between tiny and small: whisper.cpp's own figures put
+    /// tiny behind it on wrong words and small at several times its work a
+    /// phrase, and the words for a phrase only go out within two seconds of
+    /// the talk key coming up. Neither was measured here on a real voice.
+    /// Half the PC's threads, at most four, so the game keeps the rest.
     /// </summary>
     sealed class WhisperEar : IHearWords
     {
