@@ -35,7 +35,7 @@
   function qlog() {
     var a = ['[thornswood dungeon quests]'];
     for (var i = 0; i < arguments.length; i++) { a.push(arguments[i]); }
-    try { console.log(a.join(' ')); } catch (e) { }
+    console.log(a.join(' '));
   }
   function lower(s) { return String(s || '').toLowerCase(); }
 
