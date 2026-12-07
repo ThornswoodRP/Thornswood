@@ -8,7 +8,9 @@ out of the open book are in [Cut items](../../cut-items.md).
 A staff asks for its spell's rank in the book. You unlock a spell only
 at a Bladebinder rank at least the spell's. Heart stone is Master
 mining, so below that rank you buy it from a Master Miner. See
-[Miner](../../classes/miner.md).
+[Miner](../../classes/miner.md). The unenchanted staff of its school is a
+Woodwright's, made at the woodworking bench. See
+[Woodwright](../woodworker/woodwright.md).
 
 ## The spell the menu asks for
 

@@ -486,6 +486,7 @@ CONTENTS = (
      r'COBJ ThornswoodRecipe(Tool(Handle|Shovel|Hammer|Shears|Alembic|RuneKnife|Ladle)|WeaponPickaxe|WeaponAxe|Lockpick))$',
      'own', 'tools and handles'),
     (r'COBJ ThornswoodRecipeInstrument(Flute|Lute|Drum|Horn)$', 'own', 'instruments'),
+    (r'COBJ ThornswoodRecipe(Bow(Hunting|Long)|Staff(Conjuration|Destruction|Restoration))$', 'own', 'bows and staff blanks'),
     (r'BOOK ThornswoodBookDeed$', 'own', 'deeds'),
     (r'(KEYM ThornswoodMisc(Master)?Key|MISC ThornswoodMiscKeyMold|COBJ ThornswoodRecipeKey(Mold)?)$', 'own', 'keys and molds'),
     (r'(MISC ThornswoodMisc(Pole\w+|FishTrap)|FLOR ThornswoodFish\w+|COBJ ThornswoodRecipe(Pole\w+|FishTrap))$',
@@ -1478,6 +1479,31 @@ HORN = 0x000200B6         # Skyrim's Nord War Horn (MISC)
 HORKER_TUSK = 0x0003AD68  # Skyrim's Horker Tusk (MISC), a hunter's
 RECIPE_HORN = 0x501B00C
 
+# THE BOWS AND THE STAFF BLANKS (#4644). The hunting bow and the long bow
+# drop from the dungeon tables and the long bow is a Hunter's first bow, and
+# the thirteen staves the Bladebinder keeps each ask for an unenchanted staff
+# of their school, but no recipe in the load order made any of the five:
+# Skyrim never let anybody make them, and the only rows that name the bows
+# are its tempers, which are cut. The Woodwright makes them at the
+# woodworking bench, with the other bows and the instruments: a bow is a
+# stave of firewood strung with leather strips, and a staff blank is a
+# firewood shaft with an iron cap and a leather grip, which the Bladebinder
+# then binds with a heart stone at the staff enchanter. Each is Skyrim's own
+# record, as the instruments are, so a made bow is the bow the loot hands out.
+# The bench settles who makes them (BENCH_OWNER in Build-RecipeTable.ps1),
+# and what their inputs cost settles the rank, novice for all five. Form ids
+# after the horn's.
+HUNTING_BOW = 0x00013985          # Skyrim's Hunting Bow (WEAP)
+LONG_BOW = 0x0003B562             # Skyrim's Long Bow (WEAP)
+STAFF_CONJURATION = 0x0007E647    # Skyrim's Unenchanted Conjuration Staff (WEAP)
+STAFF_DESTRUCTION = 0x000BE11F    # Skyrim's Unenchanted Destruction Staff (WEAP)
+STAFF_RESTORATION = 0x00051B0C    # Skyrim's Unenchanted Restoration Staff (WEAP)
+RECIPE_HUNTING_BOW = 0x501B00D
+RECIPE_LONG_BOW = 0x501B00E
+RECIPE_STAFF_CONJURATION = 0x501B00F
+RECIPE_STAFF_DESTRUCTION = 0x501B010
+RECIPE_STAFF_RESTORATION = 0x501B011
+
 # THE STATIONS.
 #
 # The charcoal kiln (charburner.md) is Skyrim's smelter marker furniture
@@ -2127,6 +2153,17 @@ def thornswood_records(clam, scrap):
         # Skyrim's own war horn (#7167), THE HORN above.
         cobj(RECIPE_HORN, 'ThornswoodRecipeInstrumentHorn', [(HORKER_TUSK, 1), (LEATHER_STRIPS, 1)],
              HORN, WOODWORKING_KEYWORD),
+        # Skyrim's own bows and staff blanks (#4644), THE BOWS AND THE STAFF BLANKS above.
+        cobj(RECIPE_HUNTING_BOW, 'ThornswoodRecipeBowHunting', [(FIREWOOD, 2), (LEATHER_STRIPS, 2)],
+             HUNTING_BOW, WOODWORKING_KEYWORD),
+        cobj(RECIPE_LONG_BOW, 'ThornswoodRecipeBowLong', [(FIREWOOD, 2), (LEATHER_STRIPS, 1)],
+             LONG_BOW, WOODWORKING_KEYWORD),
+        cobj(RECIPE_STAFF_CONJURATION, 'ThornswoodRecipeStaffConjuration',
+             [(FIREWOOD, 2), (IRON_INGOT, 1), (LEATHER_STRIPS, 1)], STAFF_CONJURATION, WOODWORKING_KEYWORD),
+        cobj(RECIPE_STAFF_DESTRUCTION, 'ThornswoodRecipeStaffDestruction',
+             [(FIREWOOD, 2), (IRON_INGOT, 1), (LEATHER_STRIPS, 1)], STAFF_DESTRUCTION, WOODWORKING_KEYWORD),
+        cobj(RECIPE_STAFF_RESTORATION, 'ThornswoodRecipeStaffRestoration',
+             [(FIREWOOD, 2), (IRON_INGOT, 1), (LEATHER_STRIPS, 1)], STAFF_RESTORATION, WOODWORKING_KEYWORD),
         # Skyrim's own lockpick (#4646), THE LOCKPICK above.
         cobj(RECIPE_LOCKPICK, 'ThornswoodRecipeLockpick', [(IRON_INGOT, 1)], LOCKPICK, FORGE_KEYWORD,
              makes=LOCKPICKS_MADE),
