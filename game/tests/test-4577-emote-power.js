@@ -131,6 +131,67 @@ yes('R1 the content builder names the Wave power (WAVE_POWER) in this plugin\'s 
   yes('C5 a cast with no caster or no spell plays nothing and throws nothing', w.played.length === 0);
 }
 
+// =========================================================== the grant
+// The real rules and character blocks out of game/gamemode.js, with spellOn
+// (the Actor.AddSpell helper the shrines use) recording what it is asked.
+{
+  // Only the two blocks are given their tables, so a table neither reads
+  // (one a newer content build adds) is not needed to run them.
+  const GM = read(path.join('game', 'gamemode.js'));
+  const joined = require('../../tests/gamemode-tables.js').joined;
+  function between(a, b) { const i = GM.indexOf(a); const j = i < 0 ? -1 : GM.indexOf(b, i); return (i >= 0 && j >= 0) ? joined(GM.slice(i, j)) : null; }
+  const RULES = between('// ==== thornswood progression ====', '// ==== end thornswood progression ====');
+  const CHARACTER = between('// ==== thornswood character ====', '// ==== end thornswood character ====');
+  const store = {}, put = [];
+  const ctx = {
+    mp: {
+      makeProperty() { }, getDescFromId: () => 'x:Nowhere.esp', lookupEspmRecordById: () => ({}),
+      get(id, key) { if (key === 'profileId') { return 1000 + (id & 0xff); } const p = store[id] || {}; return Object.prototype.hasOwnProperty.call(p, key) ? JSON.parse(p[key]) : undefined; },
+      set(id, key, value) { (store[id] = store[id] || {})[key] = JSON.stringify(value); }
+    },
+    JSON: JSON, Object: Object, Array: Array, String: String, Number: Number, Math: Math,
+    console: { log() { }, error() { } }, guard: (n, fn) => fn, notify() { }, say() { }, log() { },
+    spellOn(actorId, desc, on) { put.push([actorId, desc, on]); return true; }
+  };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  let C = null;
+  try {
+    vm.runInContext(RULES, ctx);
+    vm.runInContext(CHARACTER, ctx);
+    C = ctx.__thornswoodCharacter;
+  } catch (e) { console.log('the blocks threw: ' + e); }
+  const WAVE_DESC = WAVE_LOCAL.toString(16) + ':Thornswood-Content.esp';
+  const PERSON = 0xff000aa1;
+  if (C) { C.grantKnown(PERSON); }
+  yes('S1 on arrival every character is given the Wave power (' + WAVE_DESC + ')',
+      put.some((c) => c[0] === PERSON && c[1] === WAVE_DESC && c[2] === true));
+  yes('S2 and only given it, never taken off', !put.some((c) => c[1] === WAVE_DESC && c[2] !== true));
+}
+
+// A character with a spell history (every character since #6738) is not
+// granted by grantKnown's loop: its spells go in one atomic write
+// (character-knowledge.ts commit), which has to hold the power as well,
+// beside the book, and keep it through every later write.
+{
+  const standIn = require('../../tests/stand-in-server.js');
+  const w = standIn.world({ name: '4577-emote-power-history' });
+  yes('S3 the whole gamemode loads in the stand-in', w.boot());
+  if (w.loaded()) {
+    const box = w.box(), P = box.__thornswoodProgression, C = box.__thornswoodCharacter;
+    const wave = w.idOf(WAVE_LOCAL.toString(16) + ':Thornswood-Content.esp');
+    const actor = w.person(0xff004577, { profileId: 4577, name: 'Waver' });
+    let s = P.pickClass(P.fresh(), 'miner').state;
+    s = P.pickProfession(s, 'mage', ['destruction', 'restoration']).state;
+    C.writeState(actor, P.captureKnowledge(s), true);
+    yes('S3 the atomic spell write puts the Wave power on a character with a spell history',
+      !!C.stateOf(actor).spellHistory && w.spellsOf(actor).includes(wave));
+    C.grantKnown(actor);
+    C.writeState(actor, C.stateOf(actor));
+    yes('S4 and later writes keep it, once', w.spellsOf(actor).filter((id) => id === wave).length === 1);
+  }
+}
+
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
