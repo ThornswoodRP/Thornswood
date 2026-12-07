@@ -66,7 +66,7 @@ namespace Thornswood
             string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
             string launcherDir = Path.GetDirectoryName(exe);
             string root = Path.GetDirectoryName(launcherDir);
-            Swallow.LogFile = Path.Combine(root, "Profile", "launcher.log");
+            Swallow.LogFile = Path.Combine(Path.Combine(root, "Profile"), "launcher.log");
 
             // 1. The swap script's sign that this started.
             ClearOld(exe + ".old");
