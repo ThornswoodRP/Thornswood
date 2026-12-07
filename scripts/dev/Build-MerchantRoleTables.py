@@ -13,8 +13,9 @@ import struct
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'game/data/merchant-role-tables.json'
+ORES = 'game/data/ores.json'
 INPUTS = ('game/data/recipes.json', 'game/data/harvests.json', 'game/data/hunts.json',
-          'game/data/items.json', 'game/data/cut-items.json')
+          'game/data/items.json', 'game/data/cut-items.json', ORES)
 ROLES = ('Smith', 'Woodworker', 'Tailor', 'Enchanter', 'Cook', 'Alchemist')
 ITEM_TYPES = ('ALCH', 'AMMO', 'ARMO', 'BOOK', 'INGR', 'KEYM', 'MISC', 'SCRL', 'SLGM', 'WEAP')
 SOUL_GEMS = {('SoulGem' + size + suffix).lower() for size in
@@ -34,6 +35,19 @@ def input_bundle():
     contents = {name: (ROOT / name).read_bytes() for name in INPUTS}
     return ([json.loads(contents[name].decode('utf-8')) for name in INPUTS],
             {name: hashlib.sha256(data).hexdigest() for name, data in contents.items()})
+
+
+def pinned(stored, inputs, hashes):
+    """The inputs and hashes a catalogue is checked by: the ones it was built from.
+
+    A catalogue built before the ore table was an input (#4862) names no hash
+    for it, and was derived as if nothing were mined. It is checked that way,
+    every other input held to its hash as before. The next content build pins
+    the ore table like the rest.
+    """
+    if ORES in stored:
+        return inputs, hashes
+    return [*inputs[:-1], None], {name: digest for name, digest in hashes.items() if name != ORES}
 
 
 def source_hashes_match(stored, current):
@@ -66,6 +80,19 @@ def resources(harvests, hunts, items):
             yield items[key], 'station:' + key
 
 
+def mined(ores):
+    """Every ore a seam on the ore table gives at some rank.
+
+    Mining is a public source (#4862): Gold Ore stays in the world when the
+    Immersive Weapons breakdowns that also give it are cut, because a gold
+    seam gives it. None is a catalogue built before the ore table was read.
+    """
+    if ores is None:
+        return set()
+    return {row['ore'] for row in ores.get('ores', {}).values()
+            if any(pair[1] > 0 for pair in row.get('yield', []))}
+
+
 def record_of(records, desc, expected=None):
     match = re.fullmatch(r'([0-9a-f]{1,6}):([^:/\\]+\.(?:esm|esp|esl))', desc, re.I) if isinstance(desc, str) else None
     if (not match or not int(match[1], 16) or match[1] != format(int(match[1], 16), 'x') or
@@ -84,7 +111,7 @@ def record_of(records, desc, expected=None):
     return row
 
 
-def derive(recipes, harvests, hunts, items, cuts, records):
+def derive(recipes, harvests, hunts, items, cuts, ores, records):
     owned = recipes['recipes']
     rows = {key: row for key, row in owned.items() if public(row)}
     cut_references = {row['id'] for row in cuts['items']}
@@ -97,6 +124,8 @@ def derive(recipes, harvests, hunts, items, cuts, records):
                           if key not in cut_references and row.get('benchName') in
                           ('CraftingSmelter', 'CraftingTanningRack') and
                           row.get('book') != 'cut' and not row.get('roll'))
+    # A cut breakdown does not take away an ore a seam still gives (#4862).
+    public_outputs.update(mined(ores))
     recipe_index = {**recipes.get('refused', {}), **recipes.get('unowned', {}), **owned}
     excluded = set()
     for cut in cuts['items']:
@@ -255,7 +284,7 @@ def generate(inputs, data, input_hashes):
                                         None if own.is_file() else source['sha256'])
         proof.append({'name': name, 'sha256': actual, 'repository': own.is_file()})
         records.update(parsed)
-    recipes, harvests, hunts, items, cuts = inputs
+    recipes, harvests, hunts, items, cuts, _ = inputs
     needed = {item for item, _ in resources(harvests, hunts, items)}
     recipe_index = {**recipes.get('refused', {}), **recipes.get('unowned', {}), **recipes['recipes']}
     needed.update(row['id'] for row in cuts['items'] if row['id'] not in recipe_index)
@@ -312,10 +341,11 @@ def main():
     inputs, input_hashes = input_bundle()
     if args.check:
         payload = load(OUT)
-        if payload['version'] != 1 or payload['active'] is not False or not source_hashes_match(payload['sources'], input_hashes):
+        data, hashes = pinned(payload.get('sources', {}), inputs, input_hashes)
+        if payload['version'] != 1 or payload['active'] is not False or not source_hashes_match(payload['sources'], hashes):
             raise ValueError('Role-table source evidence is stale')
         validate_provenance(payload)
-        tables, evidence = derive(*inputs, payload['records'])
+        tables, evidence = derive(*data, payload['records'])
         if tables != payload['tables'] or evidence != payload['evidence']:
             raise ValueError('Role tables differ from their measured sources')
         if payload['counts'] != {role: {direction: len(ids) for direction, ids in table.items()} for role, table in tables.items()}:

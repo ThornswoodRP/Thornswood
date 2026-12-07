@@ -100,6 +100,8 @@ item records to verify their winning identity, type, flags and food status.
 An unrelated own-plugin art or quest edit does not change item permission;
 a contributing record change requires regenerated evidence. CI runs the
 derivation and source-evidence regressions before its broader harnesses.
+An item every recipe for which is cut stays public when a seam on the ore
+table (`game/data/ores.json`) gives it, as Gold Ore does (#4862).
 
 ## Quests
 

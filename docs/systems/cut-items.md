@@ -14,7 +14,7 @@ An item in this file is not found in the world and not made at a public bench. T
 | embassy | Not found in Skyrim. The embassy roll may craft it. |
 | thalmor | Not found. Someone on the Thalmor remnant roll may craft it. |
 
-Counts in this file: cut 3428, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 591.
+Counts in this file: cut 3430, embassy 19, thalmor 10. Rows this pass left in the open book, or on a lock that is not a cut: 591.
 
 The rules below sorted the recipe table once, before anything was cut. The recipe build (`scripts/dev/Build-RecipeTable.ps1`) reads [cut-items.json](../../game/data/cut-items.json), so the table it writes is already cut, and `scripts/dev/Write-CutItems.js` run on that table writes this page from the list it has instead of sorting the table again.
 
@@ -121,12 +121,14 @@ Not found. A person on the remnant roll may make them. Wearing them is still the
 
 Not found and not made. Held here so the reference can come back.
 
-3428 references.
+3430 references.
 
 | Item | Id | Half | Why |
 | --- | --- | --- | --- |
 | Wamsu Bone Armor | `8a:cheddars_mashups.esl` | Platewright | Asks for Dragon Bone, which this file cuts, so nobody could make it. Not found and not made. The reference stays here so it can come back for an event. |
 | Emerald | `46dfb:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
+| Gold Ore | `2731b:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
+| Gold Ore | `42d58:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
 | Ruby | `46dfc:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
 | Sapphire | `46dfa:Immersive Weapons.esp` |  | Breaks down a weapon this file cuts, so its input is never found or made, and it would hand any Platewright Gold Ore or a gem at novice. Not found and not made. |
 | Dragon Bone | `2731d:Immersive Weapons.esp` |  | Dragon or Daedric material. Not smelted. Not found and not made. |

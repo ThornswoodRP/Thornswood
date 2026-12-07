@@ -574,6 +574,23 @@ if (ALREADY_CUT) {
     const row = openRows[id];
     if (!inFile[id] && keptIds.has(id) && (row.benchName === 'CraftingSmelter' || row.benchName === 'CraftingTanningRack')) { madeOpenly[row.out] = true; }
   });
+  // A seam is a public source too (#4862): an ore a vein gives at some rank is
+  // not gone when every recipe that also makes it is cut, as Gold Ore is by
+  // the Immersive Weapons breakdowns. Read only to sort new rows, which is
+  // all the gone list is for; Build-OreTable.ps1 writes it earlier in the chain.
+  if (fresh.length) {
+    const ORES_JSON = path.join(ROOT, 'game', 'data', 'ores.json');
+    if (!fs.existsSync(ORES_JSON)) {
+      console.log('STOP. There is no game/data/ores.json, so the ' + fresh.length + ' new row(s) cannot be sorted: an ore a seam gives');
+      console.log('would read as cut, and a recipe that asks for it would be cut with it. Nothing was written.');
+      process.exitCode = 1;
+      return;
+    }
+    const ores = JSON.parse(fs.readFileSync(ORES_JSON, 'utf8')).ores || {};
+    Object.keys(ores).forEach(function (vein) {
+      if ((ores[vein].yield || []).some(function (pair) { return pair[1] > 0; })) { madeOpenly[ores[vein].ore] = true; }
+    });
+  }
   const gone = {};
   outCuts.forEach(function (item) {
     const row = everyRow[item.id];

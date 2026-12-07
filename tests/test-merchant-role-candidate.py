@@ -169,6 +169,46 @@ class CandidateTrustTests(unittest.TestCase):
                     candidate.pr_sources(roles, manifest, 'a' * 40)
             roles.derive.assert_not_called()
 
+    def test_pr_sources_count_a_seam_the_laid_build_measured(self):
+        # #4862: with the ore table an input, the cut list that cuts the Gold
+        # Ore breakdowns derives, and only while the laid build's seams give it.
+        def load(name, rel):
+            spec = importlib.util.spec_from_file_location(name, ROOT / rel)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+        roles = load('candidate_roles_4862', candidate.BUILDER)
+        data = load('candidate_data_4862', 'tests/test-merchant-role-data.py')
+        for seam in (True, False):
+            with self.subTest(seam=seam), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                recipes, harvests, hunts, items, cuts, ores, records = data.fixture()
+                recipes['refused']['60:Skyrim.esm'] = {'out': '1a:Skyrim.esm'}
+                if seam:
+                    ores['ores'] = {'2b:Skyrim.esm': {'ore': '1a:Skyrim.esm', 'yield': [[0, 0], [1, 2]]}}
+                laid = {rel: json.dumps(value).encode() for rel, value in
+                        zip(roles.INPUTS, (recipes, harvests, hunts, items, cuts, ores))}
+                laid[candidate.CATALOGUE] = json.dumps({'records': records}).encode()
+                for rel, raw in laid.items():
+                    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                    (root / rel).write_bytes(raw)
+                manifest = {'files': {rel: hashlib.sha256(raw).hexdigest() for rel, raw in laid.items()}}
+                head = json.dumps(dict(cuts, items=[{'id': '60:Skyrim.esm', 'disposition': 'cut'}])).encode()
+
+                def git(*args):
+                    if args[0] == 'diff':
+                        return b'game/data/cut-items.json\n'
+                    if args == ('show', 'HEAD:game/data/cut-items.json'):
+                        return head
+                    raise AssertionError('unexpected git call ' + repr(args))
+                with mock.patch.object(candidate, 'ROOT', root), mock.patch.object(candidate, 'git', side_effect=git):
+                    if seam:
+                        self.assertEqual(candidate.pr_sources(roles, manifest, 'a' * 40), ['game/data/cut-items.json'])
+                    else:
+                        with self.assertRaisesRegex(ValueError, 'breaks the merchant role tables.*'
+                                                    'An excluded item enters a public source: 1a:Skyrim.esm'):
+                            candidate.pr_sources(roles, manifest, 'a' * 40)
+
 
 if __name__ == '__main__':
     unittest.main()

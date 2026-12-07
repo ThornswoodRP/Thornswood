@@ -38,7 +38,8 @@ def fixture():
     hunts = {'hunts': {'animal': {'gives': [{'item': desc(41)}, {'item': desc(49)}]}}}
     items = {'saltPile': desc(42), 'chickenEgg': desc(43), 'honeycomb': desc(44)}
     cuts = {'items': [], 'rieklingKept': ['Riekling Fur Armour']}
-    return recipes, harvests, hunts, items, cuts, records
+    ores = {'ores': {}}
+    return recipes, harvests, hunts, items, cuts, ores, records
 
 
 class RoleDataTests(unittest.TestCase):
@@ -55,7 +56,7 @@ class RoleDataTests(unittest.TestCase):
 
     def test_woodworker_collections_require_woodworking_stock(self):
         f = fixture()
-        rows, records = f[0]['recipes'], f[5]
+        rows, records = f[0]['recipes'], f[6]
         # A public Smith output used by a Woodworker is still Smith stock.
         rows['60:Skyrim.esm'] = dict(rows['50:Skyrim.esm'], out='46:Skyrim.esm', type='MISC', name='Iron Ingot')
         rows['50:Skyrim.esm']['inputItems'].append({'item': '46:Skyrim.esm', 'type': 'MISC'})
@@ -98,7 +99,7 @@ class RoleDataTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Riekling'):
             roles.derive(*f)
         row['race'] = ''
-        f[5][row['out']]['flags'] = 4
+        f[6][row['out']]['flags'] = 4
         with self.assertRaisesRegex(ValueError, 'nonplayable'):
             roles.derive(*f)
 
@@ -107,11 +108,11 @@ class RoleDataTests(unittest.TestCase):
             f = fixture()
             row = f[0]['recipes']['50:Skyrim.esm']
             if change == 'deleted':
-                f[5][row['out']]['flags'] = 32
+                f[6][row['out']]['flags'] = 32
             elif change == 'missing':
-                del f[5][row['out']]
+                del f[6][row['out']]
             elif change == 'type':
-                f[5][row['out']]['type'] = 'WEAP'
+                f[6][row['out']]['type'] = 'WEAP'
             else:
                 row['out'] = 'f:Skyrim.esm'
             with self.subTest(change=change), self.assertRaises(ValueError):
@@ -126,6 +127,39 @@ class RoleDataTests(unittest.TestCase):
         f[0]['refused']['60:Skyrim.esm']['out'] = '1a:Skyrim.esm'
         with self.assertRaisesRegex(ValueError, 'excluded'):
             roles.derive(*f)
+
+    def test_a_mined_ore_stays_public_when_its_only_recipe_is_cut(self):
+        # #4862: the cut Immersive Weapons breakdowns made Gold Ore excluded
+        # while the public Gold Ingot smelt asks for it; a gold seam gives it.
+        f = fixture()
+        f[0]['refused']['60:Skyrim.esm'] = {'out': '1a:Skyrim.esm'}
+        f[4]['items'] = [{'id': '60:Skyrim.esm', 'disposition': 'cut'}]
+        f[5]['ores'] = {'2b:Skyrim.esm': {'ore': '1a:Skyrim.esm', 'name': 'Gold Ore', 'rank': 'expert',
+                                          'yield': [[0, 0], [0, 0], [1, 2], [1, 2]]}}
+        self.assertIn('1a:Skyrim.esm', roles.derive(*f)[0]['Smith']['buy'])
+
+    def test_an_item_neither_made_nor_mined_stays_excluded(self):
+        f = fixture()
+        f[0]['refused']['60:Skyrim.esm'] = {'out': '1a:Skyrim.esm'}
+        f[4]['items'] = [{'id': '60:Skyrim.esm', 'disposition': 'cut'}]
+        for ores in ({'ores': {}},
+                     {'ores': {'2b:Skyrim.esm': {'ore': '1b:Skyrim.esm', 'yield': [[1, 2]]}}},
+                     {'ores': {'2b:Skyrim.esm': {'ore': '1a:Skyrim.esm', 'yield': [[0, 0], [0, 0]]}}},
+                     None):
+            with self.subTest(ores=ores):
+                f = list(f)
+                f[5] = ores
+                with self.assertRaisesRegex(ValueError, 'An excluded item enters a public source: 1a:Skyrim.esm'):
+                    roles.derive(*f)
+
+    def test_a_catalogue_is_checked_by_the_inputs_it_was_built_from(self):
+        inputs = ['recipes', 'harvests', 'hunts', 'items', 'cuts', {'ores': {}}]
+        hashes = {name: str(index) * 64 for index, name in enumerate(roles.INPUTS)}
+        old = {name: digest for name, digest in hashes.items() if name != roles.ORES}
+        data, held = roles.pinned(old, inputs, hashes)
+        self.assertEqual((data[:5], data[5], held), (inputs[:5], None, old))
+        self.assertEqual(roles.pinned(hashes, inputs, hashes), (inputs, hashes))
+        self.assertFalse(roles.source_hashes_match({**old, roles.INPUTS[0]: 'stale'}, roles.pinned(old, inputs, hashes)[1]))
 
     def test_faction_roll_is_not_public_and_input_is_unchanged(self):
         f = fixture()
@@ -245,8 +279,8 @@ class RoleDataTests(unittest.TestCase):
         order = [{'name': 'Skyrim.esm', 'sha256': 'source'}]
         with mock.patch.object(roles, 'reader', return_value=None), \
                 mock.patch.object(roles, 'source_order', return_value=order), \
-                mock.patch.object(roles, 'plugin_records', return_value=(f[5], 'source')):
-            payload = roles.generate(f[:5], ROOT, {})
+                mock.patch.object(roles, 'plugin_records', return_value=(f[6], 'source')):
+            payload = roles.generate(f[:6], ROOT, {})
         self.assertIn('3f:Skyrim.esm', payload['records'])
         self.assertTrue(all('3f:Skyrim.esm' not in ids for table in payload['tables'].values() for ids in table.values()))
 
