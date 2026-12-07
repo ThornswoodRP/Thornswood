@@ -20,17 +20,20 @@
 // ---------------------------------------------------------------------------
 // Thornswood proximity voice, game side.
 //
-// The page cannot work any of this out for itself. Loaded from file:// it has
-// no host to read a server address out of, no way to know which character you
-// are, and no keyboard, because the game's browser does not hold focus while
-// you are playing. So everything it needs is pushed in from here:
+// The launcher holds the voice: the microphone, the connections and the
+// sound. The game's page (game/ui/thornswood-voice.js) draws what you see of
+// it, and this plugin carries what only the game has across to the launcher:
 //
-//   who you are      from Data/Platform/Plugins/skymp5-client-settings.txt
-//   where to call    the same file's server-ip, voice runs beside the server
-//   push to talk     a real game key, read from Thornswood.ini, forwarded
+//   who you are      the front's pick, or Data/Platform/Plugins/skymp5-client-settings.txt
+//   push to talk     a real game key, read from Thornswood.ini, written to a file
+//   the voice mode   the same file, on the mode key
+//   the mute list    from the page, written to its own file
+//
+// and brings the launcher's state back to the page, from the file it writes.
 //
 // Push to talk being a game key rather than a browser key is the whole point.
-// It is why there is no second window to alt-tab to and nothing to click.
+// The game's browser does not hold the keyboard while you play, and the
+// launcher is not the window anybody is looking at.
 // ---------------------------------------------------------------------------
 
 const sp = skyrimPlatform;
@@ -38,31 +41,17 @@ const sp = skyrimPlatform;
 const SETTINGS  = 'Data/Platform/Plugins/skymp5-client-settings.txt';
 const INI       = 'Data/SKSE/Plugins/Thornswood.ini';
 const LOG_FILE  = 'Data/Platform/thornswood-voice.log';
-// The voice server's port. 7778 is the main build's; the dev build's
-// launcher writes its own into Thornswood.ini at every Play, so the game
-// talks to the same voice server the launcher does.
-let VOICE_PORT = 7778;
 
 /*
-  Where the launcher writes the loopback port it is listening on for push to
-  talk. Relative to the game folder, which is where this process runs, and the
-  Profile folder is that folder's sibling.
-*/
-const PORT_FILE = 'voice-port.txt';
+  The conversation with the launcher, through the file system.
 
-/*
-  The other half of the conversation with the launcher.
-
-  Push to talk reaches it over loopback today and that still works, so it is
-  left alone. Nothing coming back the other way ever did. The page asking the
-  launcher for its state is a fetch from a file:// origin into 127.0.0.1, which
-  the browser is free to refuse, and when it refuses it does so silently: the
-  promise rejects into an empty catch and the microphone indicator sits on
-  LISTENING ONLY all session while voice itself is working.
-
-  So the state comes through the file system instead, which is this plugin's
-  strong suit rather than the page's. Reading voice-port.txt out of this exact
-  folder is the one part of this that has never failed.
+  The page asking the launcher over loopback was a fetch from a file:// origin
+  into 127.0.0.1, which the browser is free to refuse, and when it refused it
+  did so silently: the microphone indicator sat on LISTENING ONLY all session
+  while voice itself was working. A file has no origin to argue about, and
+  reading and writing files is this plugin's strong suit rather than the
+  page's. The loopback route is not used at all since #7002: everything goes
+  through these three files.
 
   voice-status.txt   written by the launcher   "<mic> <peers> <talking> <mode> <silent>"
   voice-ptt.txt      written by us             "<on> <mode>"
@@ -199,14 +188,12 @@ function guard(name, fn) {
 
 // ------------------------------------------------------------- who and where --
 let profileId = 0;
-let host = '';
 
 try {
   const raw = fsm ? fsm.readFileSync(SETTINGS, 'utf8') : '';
   const text = raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw;
   const doc = JSON.parse(text);
   profileId = Number(doc && doc.gameData && doc.gameData.profileId) || 0;
-  host = String((doc && doc['server-ip']) || '');
 } catch (e) {
   log('could not read the client settings:', e);
 }
@@ -232,42 +219,6 @@ let MODE_KEY = 48;
  * their keyboard". */
 let LOCK_KEY = 24;
 
-/*
- * Which microphone, by name.
- *
- * getUserMedia with no device asked for takes whatever the browser calls the
- * default, and the browser's default is not Windows' default. It picked the
- * Anker, which is a pair of speakers with an input on it, over the Fifine that
- * Windows is set to record from. There is no way to ask for "whatever Windows
- * would use", so the only honest fix is to name the one you want.
- *
- * Matched loosely and case insensitively against the device label, so "fifine"
- * finds "Microphone (FIFINE K669B)". Left empty means take the default and
- * hope, which is what it did before.
- */
-let MIC_NAME = '';
-
-/**
- * Whether to open the microphone at all.
- *
- * Granting the permission and opening the device are two different acts.
- * SkyrimPlatform now appends --enable-media-stream, so CEF will say yes, but
- * nothing happens until a page actually calls getUserMedia. This decides
- * whether it does.
- *
- * It was added as a control: with everything else identical, one run with a
- * live capture and one without, to find out whether the capture was what killed
- * the keyboard in character creation. It was. This has been sitting at 0 ever
- * since, which is why the overlay has said listening only for days.
- *
- * Back on now, with the capture held until the creation hall is behind you.
- * See HALL below. That is not a workaround dressed up as a feature: there is
- * nobody to talk to in the hall, it is a room you stand in alone for half a
- * minute, so the only thing the capture could do there is the one thing it was
- * proved to do.
- */
-let MIC_ON = true;
-
 try {
   const ini = fsm ? fsm.readFileSync(INI, 'utf8') : '';
   const grab = function (key, fallback) {
@@ -275,16 +226,8 @@ try {
     return m ? Number(m[1]) : fallback;
   };
   PTT_KEY = grab('PushToTalk', PTT_KEY);
-  VOICE_PORT = grab('VoicePort', VOICE_PORT);
   MODE_KEY = grab('VoiceModeKey', MODE_KEY);
   LOCK_KEY = grab('VoiceLockKey', LOCK_KEY);
-  MIC_ON = grab('Microphone', 1) !== 0;
-  // Spaces and tabs only around the value, never \s: with the value left
-  // empty, \s* ran over the line break and (.+?) took the next line of the
-  // file, a comment, as the microphone's name. The shipped ini leaves the
-  // value empty on purpose, so every launcher fills in its own machine's.
-  const named = ini.match(/^[ \t]*MicrophoneName[ \t]*=[ \t]*(\S.*?)[ \t]*$/m);
-  if (named) { MIC_NAME = named[1]; }
 } catch (e) {
   log('could not read Thornswood.ini, using the default keys');
 }
@@ -309,9 +252,7 @@ try {
   });
 })();
 
-log('profile', profileId, 'server', host || '(none)', 'voice port', VOICE_PORT, 'ptt', PTT_KEY,
-    'mode key', MODE_KEY, 'microphone', MIC_ON ? 'on' : 'off',
-    'wanted device', MIC_NAME || '(default)');
+log('profile', profileId, 'ptt', PTT_KEY, 'mode key', MODE_KEY, 'lock key', LOCK_KEY);
 
 // ------------------------------------------------------------ the page -------
 function js(src) {
@@ -319,76 +260,6 @@ function js(src) {
   if (T && T.js) return T.js(src);
   try { sp.browser.executeJavaScript(src); return true; }
   catch (e) { log('executeJavaScript failed:', e); return false; }
-}
-
-/** Game.getPlayer throws at the main menu rather than returning null. */
-function myName() {
-  try {
-    const pc = sp.Game.getPlayer();
-    const n = pc ? pc.getName() : '';
-    return (typeof n === 'string' && n.trim()) ? n.trim() : '';
-  } catch (e) {
-    return '';
-  }
-}
-
-/* The creation hall, the one place the microphone stays shut. Resolved through
- * getFormFromFile so it does not depend on a load order position. */
-const HALL_LOCAL_ID = 0x19BAD4;
-const HALL_PLUGIN = 'Skyrim Unbound.esp';
-let hallId = null;
-
-/**
- * True only when we are certain it is safe to open a capture device.
- *
- * The first version of this asked one question, are you standing in the hall,
- * and trusted the answer. That was wrong in the one direction that matters.
- * While the game is still loading there is a player, and its cell is not the
- * hall yet, so "not in the hall" came back for a character who was about to
- * spend the next minute in the race menu:
- *
- *     [voice] mic | not asking yet
- *     [voice] mic | asking          <- 1.2 seconds later, still in creation
- *     [front] chat key seen, but RaceSex Menu is open
- *
- * A live capture during creation is what takes the keyboard away, which is how
- * somebody loads in and cannot move or swing. So this asks for proof of the
- * opposite: a resolved hall, a player, a cell that is not the hall, no menu of
- * any kind, and the race menu specifically shut. Anything it cannot answer is
- * a no.
- *
- * Absence of evidence is the failure mode here, so it is treated as evidence
- * of absence on purpose. The cost of waiting is a few seconds of listening
- * only. The cost of guessing wrong is somebody stuck in their own character.
- */
-function safeToOpenMic() {
-  try {
-    if (sp.Utility.isInMenuMode()) { return false; }
-  } catch (e) { return false; }
-
-  try {
-    if (sp.Ui.isMenuOpen('RaceSex Menu')) { return false; }
-    if (sp.Ui.isMenuOpen('Loading Menu')) { return false; }
-    if (sp.Ui.isMenuOpen('Main Menu')) { return false; }
-  } catch (e) { return false; }
-
-  try {
-    if (hallId === null) {
-      const form = sp.Game.getFormFromFile(HALL_LOCAL_ID, HALL_PLUGIN);
-      hallId = form ? form.getFormID() : 0;
-    }
-    const pc = sp.Game.getPlayer();
-    if (!pc) { return false; }
-    const cell = pc.getParentCell();
-    // No cell is a character who is not really anywhere yet.
-    if (!cell) { return false; }
-    // hallId of 0 means Unbound is not loaded, so there is no creation room to
-    // be stuck in and the other checks above are enough.
-    if (hallId && cell.getFormID() === hallId) { return false; }
-    return true;
-  } catch (e) {
-    return false;
-  }
 }
 
 /*
@@ -405,171 +276,49 @@ function currentProfile() {
   return id || profileId;
 }
 let configuredAs = 0;    // the profile the page was last told
+let ready = false;       // whether the front has loaded the page
 
-function configure(micWanted) {
+/*
+  The page is told who this is, and handed the launcher's latest state again.
+
+  Told when the front says the page is loaded, and again when the page says
+  it is here (thornswood-voice-ready), whichever comes second: the page
+  fetches its own script, so it can arrive after the front is ready, and the
+  front can be ready after the page has run. A call into a page that is not
+  there yet does nothing, so the later of the two is the one that lands.
+  This used to be said twelve times, 1200 ms apart, in the hope that one of
+  them landed after the page did.
+
+  The status line is pushed only when it changes, so one pushed before the
+  page was there would otherwise stay unseen until the launcher's state
+  next changed, which can be never in a quiet session.
+*/
+function configure() {
   configuredAs = currentProfile();
-  const o = {
-    host: host,
-    port: VOICE_PORT,
-    profileId: configuredAs,
-    name: myName(),
-    pushToTalk: true,
-    microphone: !!micWanted,
-    micName: MIC_NAME
-  };
+  lastStatusSeen = '';
   return js('try{window.thornswoodVoice&&window.thornswoodVoice.configure(' +
-            JSON.stringify(o) + ');}catch(e){}');
+            JSON.stringify({ profileId: configuredAs }) + ');}catch(e){}');
 }
 
-let phase = 0;         // 0 waiting for the front, 1 configuring, 2 running
-let at = 0;
-let tries = 0;
-let micOpened = false; // whether the page has been told it may open a capture
-// How many times the front is told its settings before this gives up saying
-// it, and how many clear looks at the world are wanted before a capture
-// device is opened. Both are explained where they are used, below. Both were
-// cut once and put back, so neither moves again without somebody measuring
-// what takes the foreground during a launch.
-const CONFIGURE_TRIES = 12;
-const CLEAR_LOOKS = 8;
-let clear = 0;         // consecutive checks that said it is safe to
-
 sp.on('update', guard('tick', () => {
-  const now = Date.now();
-
-  // thornswood-front.js loads the page and pulls thornswood-voice.js into it.
-  // All this waits for is that being done.
-  if (phase === 0) {
-    var T = globalThis.Thornswood;
+  if (!ready) {
+    // thornswood-front.js loads the page and pulls thornswood-voice.js into
+    // it. All this waits for is that being done.
+    const T = globalThis.Thornswood;
     if (!T || !T.ready) return;
-    if (!host) {
-      log('no server address in the client settings, voice cannot connect');
-      phase = 9;
-      return;
-    }
-    phase = 1; at = now;
-    return;
-  }
-
-  /*
-   * Said more than once on purpose: CONFIGURE_TRIES times, 1200 ms apart.
-   *
-   * The page fetches its own script, so there is a window where the front is up
-   * and window.thornswoodVoice is not there yet, and a configure call landing
-   * in that window is silently lost. Repeating covers that. Always with the
-   * microphone off, whatever the ini says.
-   *
-   * THIS WAS CUT TO THREE AND PUT BACK. The reasoning for cutting it was that
-   * twelve of them is fourteen and a half seconds before the watcher below is
-   * allowed to start looking, which is most of the wait between loading in and
-   * being able to talk. The block under this one records what happened when
-   * that whole family of numbers came down: the keyboard lock came back, twice,
-   * and every number in this file went back to what it was. The comment stayed
-   * describing the cut for a day after the cut was undone, which is how this
-   * one got found.
-   *
-   * So the number is twelve, and it is written once, above, as a constant
-   * rather than as a literal down here, so the next person to move it moves
-   * this with it.
-   */
-  if (phase === 1 && now - at > 1200) {
-    tries++;
-    at = now;
-    configure(false);
-    if (tries >= CONFIGURE_TRIES) { phase = 2; log('configured'); }
+    ready = true;
+    configure();
+    log('configured');
     return;
   }
 
   // Another character picked at the choice in the game (#3128): the page is
-  // told who it is now, with the microphone as it stands. The page's
-  // configure takes a second call (see below), and the chat's socket, which
-  // voice rides on, joins again as that character by itself.
-  if (phase === 2 && currentProfile() !== configuredAs) {
+  // told who it is now. The chat's socket, which the marks ride on, joins
+  // again as that character by itself.
+  if (currentProfile() !== configuredAs) {
     const was = configuredAs;
-    configure(micOpened);
+    configure();
     log('now profile', configuredAs, '(was', was + ')');
-  }
-
-  /*
-   * The only place a capture is ever opened.
-   *
-   * Every number in this file is back to what it was, and none of them should
-   * be touched again without a reason better than wanting voice sooner.
-   *
-   * Opening a capture device takes the foreground for a moment. Windows hands
-   * back a foreground acquired DirectInput device when that happens, and the
-   * hook now asks for it back on every read, so the lock is no longer
-   * permanent. What decides whether it costs nothing or costs a minute is how
-   * settled the foreground is when that moment lands, and early in a launch it
-   * is not settled at all.
-   *
-   * These numbers were tuned down from here twice, to nine seconds and then to
-   * eleven, and both brought the lock back: fifteen seconds the first time and
-   * over a minute the second. They are the configuration that was reported
-   * working and they stay that way until something measures what takes the
-   * foreground.
-   *
-   * Eight looks two seconds apart.
-   *
-   * This was cut to one second on the reasoning that the old wait existed only
-   * to mask a keyboard loss, and that the loss was really DirectInput never
-   * being re-acquired. Half of that was right. The hook does re-acquire now and
-   * the permanent version of the lock is gone. The other half was wrong: at one
-   * second the keyboard went away for fifteen seconds again.
-   *
-   * So there are two separate things here and the fix for one is not the fix
-   * for the other. Opening a capture device takes the foreground for a moment,
-   * which is what loses the device, and the re-acquire gets it back as soon as
-   * the foreground comes back. During the game's own startup the foreground
-   * does not come back promptly, so the same moment costs fifteen seconds
-   * instead of none.
-   *
-   * Waiting until the world has been quietly up for eight seconds puts that
-   * moment somewhere the foreground is settled. It is not certainty, it is
-   * distance from the noisiest part of a launch.
-   *
-   * The page's configure handles arriving twice. Its start() has long since run
-   * by now, so the second call is only the microphone, and everything already
-   * standing (the audio context, the shared socket, the peer list) is left
-   * alone.
-   */
-  if (phase === 2 && MIC_ON && !micOpened && now - at > 2000) {
-    at = now;
-    if (!safeToOpenMic()) {
-      // Back to nothing rather than counting down from where it got to. A run
-      // of clear checks interrupted by a menu is not most of a run of clear
-      // checks, it is the start of a new one.
-      if (clear) { log('back in a menu, waiting again before opening the microphone'); }
-      clear = 0;
-      return;
-    }
-    clear++;
-
-    /*
-     * CLEAR_LOOKS clear checks, two seconds apart: sixteen seconds of the
-     * world being quietly up before a capture device is opened.
-     *
-     * THIS WAS CUT TO TWO AND PUT BACK, the same night and for the same reason
-     * as the repeats above. The reasoning for cutting it was that the wait was
-     * only ever masking a keyboard loss, that the loss was really DirectInput
-     * never being re-acquired, and that with the hook re-acquiring the wait
-     * could go back to just "not in a menu". Half of that was right and the
-     * block above this one holds the measurement: at the short numbers the
-     * keyboard went away for fifteen seconds again, so every number in this
-     * file went back to what it was.
-     *
-     * Opening the microphone takes the foreground for an instant. What decides
-     * whether that costs nothing or costs a minute is how settled the
-     * foreground is when it lands, and early in a launch it is not settled at
-     * all. Sixteen seconds is distance from the noisiest part of a launch, not
-     * certainty, and it stays until something measures what takes the
-     * foreground.
-     */
-    if (clear >= CLEAR_LOOKS) {
-      micOpened = true;
-      configure(true);
-      log('in the world and settled, opening the microphone');
-    }
   }
 }));
 
@@ -592,24 +341,12 @@ sp.on('update', guard('tick', () => {
 /*
   Handing push to talk to the launcher.
 
-  The audio moved out of the game: the in-game browser has no permission
-  prompt, an autoplay policy nobody in a game can satisfy, and a focus flag
-  that takes the keyboard away when raised. The launcher has a real browser and
-  none of those problems. What it does not have is a keyboard, because it is
-  not the window anybody is looking at.
-
-  So the one thing the game keeps is the key, and this carries it across. The
-  port is read from disk rather than agreed in advance, because the launcher
-  takes whichever loopback port was free.
-
-  Sent repeatedly rather than once: the page may still be parsing when the
-  launcher is already up, and the launcher may be started after the game. The
-  page ignores a port it already has, so repeating costs nothing, and the first
-  one that lands is what switches the page out of running its own voice.
+  The audio is the launcher's: the game's browser has no permission prompt,
+  an autoplay policy nobody in a game can satisfy, and a focus flag that takes
+  the keyboard away when raised. What the launcher does not have is a
+  keyboard, because it is not the window anybody is looking at. So the game
+  keeps the key, and this carries it across in voice-ptt.txt.
 */
-let launcherPort = 0;
-let portCheckedAt = 0;
-
 /*
   Our half: written the instant a key moves rather than on the next poll, so
   the only delay push to talk picks up is the launcher noticing, which it does
@@ -676,33 +413,6 @@ sp.on('update', guard('status', () => {
        'is drawing from that now');
 }));
 
-function readLauncherPort() {
-  const n = Number(channelText(PORT_FILE).replace(/[^0-9]/g, ''));
-  return (n > 0 && n < 65536) ? n : 0;
-}
-
-sp.on('update', guard('launcher', () => {
-  const now = Date.now();
-  const due = now - portCheckedAt >= 3000;
-  if (due) {
-    portCheckedAt = now;
-    refreshChannel(PORT_FILE, now);
-  }
-
-  const p = readLauncherPort();
-  if (!p) { return; }
-  // Said again every three seconds, as before, and at once when a read brings
-  // back a port the page has not been given yet.
-  if (!due && p === launcherPort) { return; }
-
-  js('try{window.thornswoodVoice&&window.thornswoodVoice.setLauncherPort(' + p + ');}catch(e){}');
-
-  if (p !== launcherPort) {
-    launcherPort = p;
-    log('the launcher has the microphone, push to talk goes to 127.0.0.1:' + p);
-  }
-}));
-
 const said = {};
 function once(what, line) {
   if (said[what]) { return; }
@@ -717,7 +427,7 @@ sp.on('buttonEvent', guard('keys', (e) => {
          (e.code === PTT_KEY ? ' (push to talk)' : ' (voice mode)'));
   }
 
-  if (phase < 1) {
+  if (!ready) {
     if (e.code === PTT_KEY || e.code === MODE_KEY) {
       once('early-' + e.code, 'key ' + e.code + ' arrived before voice was ready');
     }
@@ -848,6 +558,9 @@ function writeMuted(raw) {
 sp.on('browserMessage', guard('browserMessage', (event) => {
   const a = event.arguments;
   if (a && a[0] === 'thornswood-voice-muted') { writeMuted(a[1]); return; }
+  // The page is here (see configure). Before the front is ready, the
+  // configure that readiness makes is the one that reaches it.
+  if (a && a[0] === 'thornswood-voice-ready') { if (ready) { configure(); } return; }
   if (!a || a[0] !== 'thornswood-voice') return;
   log(String(a[1]));
 }));

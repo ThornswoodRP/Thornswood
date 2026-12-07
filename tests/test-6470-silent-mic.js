@@ -19,8 +19,7 @@
 //      four word line from an older launcher reads as not silent
 //   D  the REAL page, in a sandbox, draws MIC SILENT in its own colour when
 //      the launcher says so, held or not, and draws the range word again
-//      when the microphone carries sound; the relay's own answer carries it
-//      the same way
+//      when the microphone carries sound
 //   N  no microphone at all is still LISTENING ONLY, never MIC SILENT
 //
 // Read only. Never connects to anything.
@@ -78,7 +77,7 @@ function runStatus(line) {
 }
 
 // ------------------------------------------------------------------ D --
-function page(fetchAnswer) {
+function page() {
   const made = [];
   const el = function (tag) {
     const e = { tag: tag, style: {}, className: '', innerHTML: '', appendChild: function () { }, setAttribute: function () { } };
@@ -101,10 +100,6 @@ function page(fetchAnswer) {
     setInterval: function (f) { timers.push(f); return timers.length; }, clearInterval: function () { },
     setTimeout: function () { return 0; }, clearTimeout: function () { },
     console: { log: function () { } },
-    fetch: function () {
-      if (!fetchAnswer) return Promise.reject(new Error('no network here'));
-      return Promise.resolve({ json: function () { return Promise.resolve(fetchAnswer()); } });
-    },
     Promise: Promise, Map: Map, Math: Math, Number: Number, String: String, JSON: JSON,
     Date: Date, Object: Object, Array: Array, isFinite: isFinite
   };
@@ -139,25 +134,13 @@ function word(box) {
   yes('D sound again draws the range word again', back.text === ready.text);
 }
 
+// ------------------------------------------------------------------ N --
 {
-  // The loopback relay's answer is the other route the state arrives by.
-  let answer = { mic: true, silent: true, peers: 1, talking: true };
-  const p = page(function () { return answer; });
-  p.V.setLauncherPort(47780);
-  const ticks = p.timers.slice();
-  ticks.forEach(function (f) { try { f(); } catch (e) { } });
-  setImmediate(function () {
-    setImmediate(function () {
-      yes('D the relay\'s own answer carries silent the same way', word(p.mic()).text === 'MIC SILENT');
-
-      // ------------------------------------------------------------ N --
-      const q = page();
-      q.V.setLauncherStatus(false, 0, false, 'local', true);
-      yes('N no microphone at all is LISTENING ONLY, never MIC SILENT', word(q.mic()).text === 'LISTENING ONLY');
-
-      console.log('');
-      console.log(pass + ' passed, ' + fail + ' failed');
-      process.exitCode = fail ? 1 : 0;
-    });
-  });
+  const q = page();
+  q.V.setLauncherStatus(false, 0, false, 'local', true);
+  yes('N no microphone at all is LISTENING ONLY, never MIC SILENT', word(q.mic()).text === 'LISTENING ONLY');
 }
+
+console.log('');
+console.log(pass + ' passed, ' + fail + ' failed');
+process.exitCode = fail ? 1 : 0;

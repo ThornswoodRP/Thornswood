@@ -96,11 +96,11 @@
 
   // One socket, not two.
   //
-  // Voice needs the same connection: the service hands out a peer id per
-  // socket, and a second one from the same game would show up as a second
-  // person in the room, get its own half of every WebRTC negotiation, and
-  // double every line in the chat. So this file owns the connection and
-  // anything else that wants it subscribes here.
+  // The voice overlay reads the same connection for its speaking marks: the
+  // service hands out a peer id per socket, and a second one from the same
+  // game would show up as a second person in the room and double every line
+  // in the chat. So this file owns the connection and anything else that
+  // wants it subscribes here.
   var listeners = [];
   var peerId = 0;
 
@@ -113,79 +113,40 @@
   }
 
   /*
-    WHAT VOICE MISSED BEFORE IT GOT ON (#1869).
+    WHAT VOICE MISSED BEFORE IT GOT ON (#1924).
 
     Nothing orders this socket joining the room against the game's voice
     overlay getting on it. The socket joins as soon as it has a token: at
     the character choice, for somebody waiting in line (#481, #1142), and
     otherwise whenever the launcher hands one over. The overlay gets on when
-    the voice plugin first configures it, about two seconds after the
-    overlays go in. The service sends the roster when somebody joins or
-    leaves and at no other time, and everybody already in the room builds a
-    connection to this one off that roster and sends its offer at once.
-    Whatever came before voice was listening went to fanout and so nowhere:
-    the overlay had nobody to open until the next join or leave, and then
-    its own offer met a peer still waiting on the answer to the one it had
-    sent, which the impolite side of a pair ignores. Neither ever answered
-    the other. tests/test-1869-voice-negotiation.js runs both pages through
-    the real service in that order.
+    the voice plugin first configures it.
 
-    So until voice gets on (board, below), the newest roster and the offers
-    and candidates sent to this connection are kept, and board hands them
-    over in that order before anything new. The service always writes the
-    roster that names somebody before anything they send here, so the
-    overlay opens a peer before it hears from them, as it does live. A newer
-    roster replaces the old one, and what is kept from somebody it no longer
-    names goes, because they left and their peer id is never handed out
-    again. A new connection starts with nothing kept: the room offers to its
-    new peer id. Once voice is on, nothing is kept: it hears everything from
-    then on, across reconnects, relay mode included, where it reads the
-    positions and drops the signalling (#1959).
-
-    A connection gathers a handful of candidates and sends one offer before
-    it hears an answer, so a hundred from one peer is not a connection
-    being made. Nothing more from that peer is kept, and the log says so
-    once.
-
-    THE POSITION VIEW, THE MODES AND THE SILENCES TOO (#1924). The service
-    sends a connection its whole view once, { t: 'pos' } on the first tick
-    after it joins, and from then on only the rows that changed
+    The service sends a connection its whole view once, { t: 'pos' } on the
+    first tick after it joins, and from then on only the rows that changed
     ({ t: 'moved' }, the note over the tick in voice/voice-server.js). So
     an overlay that got on after that first tick never held anybody
-    standing still, itself included: no speaking marks until it moved, the
-    party strip reading the same empty table, and nobody placed in its own
-    mesh. So the view is kept as
+    standing still, itself included: no speaking marks until it moved, and
+    the party strip reading the same empty table. So the view is kept as
     the overlay would have kept it, the last whole one with every change
-    since applied, and board hands it over as one whole view. A mode said
-    since the newest roster is written onto that roster, for everybody on
-    the speaker's profile, as the service does for the next roster it
-    sends. A staff silence is kept until it is lifted, since it is told to
-    every connection once and the rows carry it only when they change. Each
-    of these replaces what it says rather than adding to it, so none of
-    them grows.
+    since applied, and board hands it over as one whole view. A staff
+    silence is kept until it is lifted, since it is told to every
+    connection once and the rows carry it only when they change. Each of
+    these replaces what it says rather than adding to it, so none of them
+    grows. A new connection starts with nothing kept. Once voice is on,
+    nothing is kept: it hears everything from then on, across reconnects.
+
+    The rosters, offers and candidates the room sent this connection were
+    kept too, for the WebRTC client the overlay used to be (#1869). That
+    went in #7002, and this socket joins as carrying no voice, so nothing
+    builds a connection to it and none of those are anybody's here.
   */
-  var HELD_FROM_ONE = 100;
-  /* False once the voice overlay has handed the audio to a launcher, for
-     the rest of this page (noVoice, below). */
-  var carriesVoice = true;
-  var heldRoom = null;
-  var heldSignals = [];
   var heldView = null;
   var heldViewAt = 0;
   var heldHush = {};
   var boarded = false;
-  var saidTooMany = false;
 
   function keep(msg) {
     if (boarded) return;
-    if (msg.t === 'peers') {
-      heldRoom = msg;
-      var named = {};
-      var list = msg.peers || [];
-      for (var i = 0; i < list.length; i++) { named[list[i].peer] = true; }
-      heldSignals = heldSignals.filter(function (s) { return named[s.from]; });
-      return;
-    }
     if (msg.t === 'pos') {
       heldView = {};
       var whole = msg.who || {};
@@ -214,39 +175,15 @@
       heldViewAt = msg.at;
       return;
     }
-    if (msg.t === 'vmode') {
-      // Said by somebody the newest roster names, since the service writes
-      // that roster here before anything they send.
-      var on = heldRoom ? (heldRoom.peers || []) : [];
-      for (var v = 0; v < on.length; v++) {
-        if (Number(on[v].profileId) === Number(msg.profileId)) { on[v].mode = msg.mode; }
-      }
-      return;
-    }
     if (msg.t === 'hush') {
       var pid = Number(msg.profileId) || 0;
       if (!pid) return;
       if (msg.on) { heldHush[pid] = true; } else { delete heldHush[pid]; }
       return;
     }
-    if (msg.t !== 'sdp' && msg.t !== 'ice') return;
-    var fromThem = 0;
-    for (var j = 0; j < heldSignals.length; j++) {
-      if (heldSignals[j].from === msg.from) fromThem++;
-    }
-    if (fromThem >= HELD_FROM_ONE) {
-      if (!saidTooMany) {
-        saidTooMany = true;
-        try { console.log('[chat] peer ' + msg.from + ' sent ' + HELD_FROM_ONE + ' offers and candidates before voice was on; no more are kept'); } catch (e) { }
-      }
-      return;
-    }
-    heldSignals.push(msg);
   }
 
   function forget() {
-    heldRoom = null;
-    heldSignals = [];
     heldView = null;
     heldViewAt = 0;
     heldHush = {};
@@ -383,11 +320,10 @@
       // welcome is what says we are in.
       joined = false;
       heard = Date.now();
-      // Said in the join once voice has gone to a launcher (noVoice), so a
-      // new connection is on the room's roster as carrying none from the
-      // first roster on, and no launcher builds a connection to it (#1925).
-      var join = { t: 'join', profileId: ME, name: NAME };
-      if (!carriesVoice) { join.voice = false; }
+      // Carrying no voice, from the first roster on: the launcher holds
+      // the voice (#7002), so no launcher builds a connection to this
+      // socket that nothing here would ever answer (#1925).
+      var join = { t: 'join', profileId: ME, name: NAME, voice: false };
       try {
         sendFrame(ws, join);
       } catch (e) { }
@@ -486,7 +422,7 @@
         return;
       }
 
-      // 'peers' and 'pos' belong to voice. Ignored here on purpose rather than
+      // 'pos' and 'moved' belong to voice. Ignored here on purpose rather than
       // logged: they arrive several times a second.
     };
 
@@ -765,49 +701,27 @@
     },
 
     /*
-      How voice gets on (#1869): on, and first everything kept for it since
-      this connection joined, the newest roster, then the whole position
-      view and the silences still on (#1924), and then the offers and
-      candidates in the order they came. See keep.
+      How voice gets on (#1924): on, and first everything kept for it since
+      this connection joined, the whole position view and the silences
+      still on. See keep.
     */
     board: function (fn) {
       if (typeof fn !== 'function') return;
       listeners.push(fn);
       if (boarded) return;
       boarded = true;
-      var missed = heldRoom ? [heldRoom] : [];
+      var missed = [];
       if (heldView) { missed.push({ t: 'pos', at: heldViewAt, who: heldView }); }
       for (var h in heldHush) {
         if (Object.prototype.hasOwnProperty.call(heldHush, h)) {
           missed.push({ t: 'hush', profileId: Number(h), on: true });
         }
       }
-      missed = missed.concat(heldSignals);
       forget();
       for (var i = 0; i < missed.length; i++) {
         try { fn(missed[i]); } catch (e) {
           try { console.log('[chat] listener threw: ' + e); } catch (e2) { }
         }
-      }
-    },
-
-    /*
-      Voice has gone to the launcher, for good (#1925). The overlay calls
-      this when it goes into relay mode, which it never leaves. Every page in
-      the room builds a WebRTC connection to everybody on the roster, and in
-      relay mode the overlay takes no signalling, so each of those to this
-      socket sent its offer and waited for ever. So the service is told this
-      connection carries no voice, its row on the roster says so, and the
-      pages close the connection they had to it and build none. An open
-      socket has sent its join already (onopen sends it in the same task the
-      socket opens in), so this goes after it on the same socket; one still
-      opening says it in the join, as every later connection does.
-    */
-    noVoice: function () {
-      if (!carriesVoice) return;
-      carriesVoice = false;
-      if (ws && ws.readyState === 1) {
-        try { sendFrame(ws, { t: 'voice', on: false }); } catch (e) { }
       }
     },
 

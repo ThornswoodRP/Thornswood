@@ -10,8 +10,9 @@ here is built or bundled: the file in the repo is the file that runs.
 `thornswood-front.js` is the one plugin that owns the game's browser: it loads
 the page from `game\ui` once, mounts the overlays into it and does most of
 the client's own work. `thornswood-emotes.js` is the game side of the emote
-wheel, `thornswood-voice.js` the game side of proximity voice (who you are,
-where to call, push to talk), and `thornswood-mark.js` writes down the spot
+wheel, `thornswood-voice.js` the game side of proximity voice (who you are, push
+to talk, the mute list and the launcher's voice status through files the
+launcher reads and writes), and `thornswood-mark.js` writes down the spot
 you stand on for `Mark-Spot.ps1`, and `thornswood-test.js` walks the game
 through a list of steps for `Run-RealClient.ps1` on a dev's PC and does
 nothing anywhere else (`tests\real-client\README.md`). Every one of them

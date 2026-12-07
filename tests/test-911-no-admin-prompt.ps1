@@ -25,8 +25,8 @@
   responder off, the listener on UDP 5353 that made the prompt. Voice has
   no browser since #4823, and BrowserArgs.cs went with it.
 
-  The in-game side (the voice page making no WebRTC connection once the
-  launcher has the audio) is tests\test-voice-relay-no-peers.js.
+  The in-game side (the game making no WebRTC connection at all, since
+  #7002) is tests\test-7002-no-game-voice-client.js.
 
   HOW. Reads the files as text. Read only; runs on any machine.
 #>

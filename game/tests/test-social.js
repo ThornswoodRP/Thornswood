@@ -272,35 +272,31 @@ if (social && trade) {
     yes('and it is only yours', !w.soc.stateOf(B).muted[101]);
     yes('pressing again turns it off', w.soc.toggleMute(A, 102, 'Sera') === false);
 
-    // The page is where the silence actually happens.
+    // The launcher's mixer is where the silence happens (tests/test-voice-mute.js
+    // runs it). The game's page takes the list, hands it on, and hides the mark.
     const voice = fs.readFileSync(path.join(REPO_DIR, 'game', 'ui', 'thornswood-voice.js'), 'utf8');
     yes('the voice page takes a mute list', /setMuted: function/.test(voice));
-    const placeSource = voice.match(/  function place\(\) \{[\s\S]*?\n  \}/);
-    if (!placeSource) { throw new Error('voice placement function missing'); }
-    const rec = { profileId: 102, gain: {}, panner: {}, mode: 'local' };
+    const marksSource = voice.match(/  function publishMarks\(\) \{[\s\S]*?\n  \}/);
+    if (!marksSource) { throw new Error('voice marks function missing'); }
+    const modes = new Function('return ' + /var MODES = (\{[\s\S]*?\});/.exec(voice)[1])();
+    const sent = [];
     const muted = { 102: true }, hushed = {};
     const who = {
-      101: { pos: [0, 0, 0], cell: 'Whiterun', angleZ: 0 },
-      102: { pos: [100, 0, 0], cell: 'Whiterun' }
+      101: { pos: [0, 0, 0], cell: 'Whiterun' },
+      102: { pos: [100, 0, 0], cell: 'Whiterun', talk: 1, actor: 0xff000002, mode: 'local' }
     };
-    const place = new Function('lastWho', 'cfg', 'ctx', 'conns', 'muted', 'hushed',
-      'setGain', 'hear', 'setPos', 'levelFor', 'draw', 'UNITS_PER_METRE',
-      placeSource[0] + '\nreturn place;')(
-        who, { profileId: 101 }, {}, new Map([[102, rec]]), muted, hushed,
-        (node, value) => { node.value = value; },
-        (connection, value) => { connection.hearing = value; },
-        () => {}, () => 0.75, () => {}, 70);
-    place();
-    yes('and applies it to the gain node it already had',
-        rec.gain.value === 0 && rec.hearing === false);
+    const marks = new Function('lastWho', 'cfg', 'muted', 'hushed', 'MODES', 'UNITS_PER_METRE', 'window',
+      'var markSig = "";\n' + marksSource[0] + '\nreturn publishMarks;')(
+        who, { profileId: 101 }, muted, hushed, modes, 70,
+        { skyrimPlatform: { sendMessage: (to, m) => { sent.push(m); } } });
+    marks();
+    yes('and a muted person speaking has no mark', sent.at(-1) === 'marks:[]');
     delete muted[102];
-    place();
-    yes('unmuting restores the existing connection volume',
-        rec.gain.value === 0.75 && rec.hearing === true);
+    marks();
+    yes('unmuting brings their mark back', /4278190082/.test(sent.at(-1)));
     hushed[102] = true;
-    place();
-    yes('staff silence also closes that connection',
-        rec.gain.value === 0 && rec.hearing === false);
+    marks();
+    yes('staff silence also takes the mark away', sent.at(-1) === 'marks:[]');
   }
 
   // --------------------------------------------------------------- parties
