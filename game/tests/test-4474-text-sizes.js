@@ -116,11 +116,15 @@ const OPEN = {
   'thornswood-dungeon.js': "thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' })",
   'thornswood-afk.js': 'thornswoodAfk.ask(60)'
 };
-const sources = { bridge: read(path.join(UI, 'thornswood-bridge.js')), panels: {} };
-for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = read(path.join(UI, f)); }
+// Where each script is, for the page to read itself (tests/chrome-audio.js:
+// nothing read from disk goes over the DevTools socket, CodeQL alert 334).
+const sources = { bridge: C.fileUrl(path.join(UI, 'thornswood-bridge.js')), panels: {} };
+for (const k of Object.keys(OPEN)) { const f = k.split(' ')[0]; sources.panels[f] = C.fileUrl(path.join(UI, f)); }
 
 function expression() {
-  return '(' + (async function (S, OPEN) {
+  return C.readText + ';\n(' + (async function (AT, OPEN) {
+    var S = { bridge: readText(AT.bridge), panels: {} };
+    Object.keys(AT.panels).forEach(function (f) { S.panels[f] = readText(AT.panels[f]); });
     function frame() {
       return new Promise(function (ok) {
         var f = document.createElement('iframe');

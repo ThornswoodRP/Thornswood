@@ -4142,6 +4142,21 @@ async def audit(guild):
     except discord.HTTPException as e:
         line("Discord's audit log could not be read (%s)" % refused(e))
 
+    # Who deleted a forum post, for as long as Discord keeps it (#8128). The
+    # bot keeps a record of each post it makes in #test-tasks,
+    # #dev-test-tasks and #known-issues; a post somebody else deletes leaves
+    # that record standing, so this says who took each one down and when.
+    print("\n  Forum posts and threads deleted, the last %d days (all Discord "
+          "keeps), oldest first" % THREAD_LOG_DAYS, flush=True)
+    try:
+        gone = await thread_delete_lines(guild)
+        for w in gone:
+            line(w)
+        if not gone:
+            line('nothing')
+    except discord.HTTPException as e:
+        line("Discord's audit log could not be read (%s)" % refused(e))
+
     # What bot.env.json is written with (#3317): Install-Bot takes these as
     # they are, and nothing else on the server says a role's id.
     print('\n  Role ids, for bot.env.json', flush=True)
@@ -5115,6 +5130,34 @@ async def audit_log_lines(guild, days=AUDIT_LOG_DAYS):
         out.append('%s  %s  %s  %s%s%s' % (
             e.created_at.strftime('%Y-%m-%d %H:%M UTC'), who, e.action.name.replace('_', ' '),
             target, (': ' + words) if words else '',
+            ('  (' + e.reason + ')') if getattr(e, 'reason', None) else ''))
+    return out
+
+
+# Discord keeps its audit log for 45 days.
+THREAD_LOG_DAYS = 45
+
+
+async def thread_delete_lines(guild, days=THREAD_LOG_DAYS):
+    """One line per thread (a forum post included) deleted in the last days,
+       oldest first: when, who, the thread's name and the channel it was in,
+       as the audit log's before values say them."""
+    import datetime
+    after = discord.utils.utcnow() - datetime.timedelta(days=days)
+    chans = dict((c.id, c.name) for c in guild.channels)
+    out = []
+    async for e in guild.audit_logs(limit=None, after=after, oldest_first=True,
+                                    action=discord.AuditLogAction.thread_delete):
+        who = getattr(e.user, 'name', None) or str(getattr(e, 'user_id', '?'))
+        if getattr(e.user, 'bot', False):
+            who += ' (bot)'
+        before = e.changes.before
+        name = getattr(before, 'name', None) or getattr(e.target, 'name', None) \
+            or str(getattr(e.target, 'id', '?'))
+        parent = getattr(before, 'parent_id', None) or getattr(e.target, 'parent_id', None)
+        where = ('in #' + chans.get(int(parent), str(parent))) if parent else ''
+        out.append('%s  %s  deleted "%s" %s%s' % (
+            e.created_at.strftime('%Y-%m-%d %H:%M UTC'), who, name, where,
             ('  (' + e.reason + ')') if getattr(e, 'reason', None) else ''))
     return out
 

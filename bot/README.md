@@ -399,6 +399,43 @@ issue inside a `<pre>` block, so nothing in it can mention anybody or turn
 into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
 `tests\test-3155-report-problem.js` the game's and the site's.
 
+**Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
+nothing read these two forums: every suggestion and finding posted there
+reached the board only when somebody copied it by hand, and no post was told
+what became of it. `watch_posts` (`bot_posts.py`) reads both every
+`KNOWN_ISSUES_EVERY` seconds and files each new post once, oldest first, as
+an issue labelled `Suggestion` (#suggestions, `SUGGESTIONS_CHANNEL`) or
+`Tester report` (#test-findings), with `triage` and the `area:` label each of
+the post's forum tags names by its name (a tag called Launcher gives
+`area: Launcher`). A post whose tags name no area gets one from its title,
+by `area-label.yml`. The issue holds the post's words in a `<pre>` block, with
+Discord ids and email addresses left out, the forum and the post's title as
+the way back, and never who wrote it: a link to the post would be a run of
+Discord ids on a public board. The bot's own posts are not filed, and one
+person's posts are filed five an hour; more wait on the forum for the next
+hour.
+
+The post is answered with its issue at once, and again whenever the issue's
+outcome changes: put on the roadmap (with its column), closed as done,
+closed without the change, closed as a duplicate, or opened again. Once every
+issue a post is on is closed and the post has been told, the post is
+archived, so the forum's open list is what is still being worked on (Patrick,
+6 Dec 2026); an answer after that, for an issue opened again, brings it back
+up. `KEPT_UP` names the posts that stay up even when done: Kaltec's findings
+in #test-findings, at Patrick's word. The board
+is read as one list of the issues changed since the last pass.
+`data\forum-posts.json` is the record, written after every step. A post is
+marked as being filed before GitHub is asked, and the mark goes into the
+issue as an HTML comment, so a stop between GitHub making the issue and the
+record holding its number finds that issue by its mark rather than filing a
+second. A refusal from GitHub or Discord is said once in the staff channel
+and the post waits, filed or answered as soon as it is taken. Discord giving
+a post's words as empty means the bot's Message Content Intent is off, and is
+said once the same way. The posts the team had filed by hand before this are
+in `ON_THE_BOARD`, by forum and title, with their issues, and are answered
+like the rest. `bot\tests\test-8125-forum-posts.py` holds all of it,
+restarts included.
+
 **The one-time setup.** Moving a server from the old shape is the only channel
 change the bot makes, Patrick's explicit exception for these three changes. It
 runs only when asked, never on a start:
@@ -745,7 +782,8 @@ the roots it trusts, loaded first), `bot_core.py` (its settings, its client,
 the log and what every part uses), then joins, holds, the staff channel,
 reports, tickets, the Member reaction in `#rules`, hold offices, factions, the testing channels, the GitHub
 reads, the forums' post text, rules and passes, the site's lists, staff
-notices, release news, the watchdog, Report a problem, staff in the world,
+notices, release news, the watchdog, Report a problem, the posts in
+#suggestions and #test-findings, staff in the world,
 the heartbeat, the uptime ping, `on_ready`, the by-hand jobs and deletion
 requests. Each module imports what it uses from the ones before it, by name,
 so the build check's name check (ruff, `F821`) still reads every name the bot

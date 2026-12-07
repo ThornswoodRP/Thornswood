@@ -11,7 +11,10 @@
   908245719", a profile no account held, and nothing offered Connect Discord.
 
   Proves Discord.RunsOut reads the end out of a ticket, a ticket past it is
-  not linked and says when it ran out, and one still good is linked.
+  not linked and says when it ran out, and one still good is linked. And
+  (#7957) that the fresh ticket a yes hands back is kept, so a launcher left
+  open past the day its first ticket ran out is still linked, while one for
+  another account, one that runs out sooner, or one on a no is not.
   Voice.Refusal is held to the site's whys by reading Voice.cs. Compiles the real Discord.cs with the stand-ins
   test-discord-forget.ps1 uses, with the .NET SDK the launcher builds with.
   A local response stand-in holds a successful check-in reply until the
@@ -83,12 +86,13 @@ $cs = @(
 '    {',
 '        public static int DefaultReadMs = 1000;',
 '        public static Action CheckIn;',
+'        public static string Reply = "{\"ok\":true,\"name\":\"Updated name\",\"dev\":true,\"avatar\":\"abcd\"}";',
 '        public static HttpResponseMessage Send(HttpRequestMessage request, int waitMs)',
 '        {',
 '            if (request.RequestUri.AbsolutePath != "/api/play/join") throw new InvalidOperationException("Unexpected request.");',
 '            CheckIn();',
 '            return new HttpResponseMessage(HttpStatusCode.OK)',
-'            { Content = new StringContent("{\"ok\":true,\"name\":\"Updated name\",\"dev\":true,\"avatar\":\"abcd\"}") };',
+'            { Content = new StringContent(Reply) };',
 '        }',
 '        public static byte[] Body(HttpResponseMessage response, int readMs) { return response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult(); }',
 '    }',
@@ -124,9 +128,11 @@ $cs = @(
 '            else { Console.WriteLine("FAIL  " + what); fail++; }',
 '        }',
 '',
-'        static string Ticket(long endMs)',
+'        static string Ticket(long endMs) { return Ticket(endMs, "123456789012345678"); }',
+'',
+'        static string Ticket(long endMs, string id)',
 '        {',
-'            string json = "{\"d\":\"123456789012345678\",\"n\":\"x\",\"x\":" + endMs + "}";',
+'            string json = "{\"d\":\"" + id + "\",\"n\":\"x\",\"x\":" + endMs + "}";',
 '            string b = Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(json)).TrimEnd((char)61).Replace((char)43, (char)45).Replace((char)47, (char)95);',
 '            return "tk1." + b + ".sig";',
 '        }',
@@ -169,6 +175,43 @@ $cs = @(
 '                Yes("expiry is still explained after the delayed reply", !Discord.Linked && Discord.NotLinked().Contains("ran out"));',
 '                return fail == 0 ? 0 : 1;',
 '            }',
+'            if (args.Length > 1 && args[1] == "renewed")',
+'            {',
+'                // #7957: a yes hands back a ticket that runs thirty days from',
+'                // now. Kept in place of the one asked with, so a launcher left',
+'                // open past the day the first ran out is still linked.',
+'                string file = Path.Combine(dir, "discord.txt");',
+'                string first = Ticket(now + 2000L);',
+'                File.WriteAllText(file, first);',
+'                File.WriteAllText(Path.Combine(dir, "discord-name.txt"), "Updated name");',
+'                Http.CheckIn = () => { };',
+'                string fresh = Ticket(now + 30L * 86400000L);',
+'                Http.Reply = "{\"ok\":true,\"ticket\":\"" + fresh + "\",\"name\":\"Updated name\",\"dev\":true,\"avatar\":\"abcd\"}";',
+'                Standing st = Discord.Join(0);',
+'                Yes("a yes that carries a fresh ticket is let in", st.Ok);',
+'                Yes("and the fresh ticket is the one now held", Discord.Ticket == fresh);',
+'                // Saved under Windows DPAPI, which only Windows has.',
+'                if (OperatingSystem.IsWindows()) Yes("and it is the one on disk", Secrets.Unprotect(File.ReadAllText(file).Trim()) == fresh);',
+'                else Console.WriteLine("SKIP  and it is the one on disk (the ticket is saved with Windows DPAPI)");',
+'                Yes("and the name kept beside it is unchanged", Discord.Name == "Updated name");',
+'                System.Threading.Thread.Sleep(2100);',
+'                Yes("past the day the first ticket ran out, the launcher is still linked", Discord.Linked && !Discord.RanOut.HasValue);',
+'',
+'                // Only the same account, and only a later end.',
+'                string other = Ticket(now + 40L * 86400000L, "999999999999999999");',
+'                Http.Reply = "{\"ok\":true,\"ticket\":\"" + other + "\",\"name\":\"Updated name\"}";',
+'                Discord.Join(0);',
+'                Yes("a fresh ticket for another account is not kept", Discord.Ticket == fresh);',
+'                string shorter = Ticket(now + 86400000L);',
+'                Http.Reply = "{\"ok\":true,\"ticket\":\"" + shorter + "\",\"name\":\"Updated name\"}";',
+'                Discord.Join(0);',
+'                Yes("a ticket that runs out sooner is not kept", Discord.Ticket == fresh);',
+'                string later = Ticket(now + 31L * 86400000L);',
+'                Http.Reply = "{\"ok\":false,\"why\":\"role\",\"ticket\":\"" + later + "\"}";',
+'                Discord.Join(0);',
+'                Yes("a no never moves the ticket, whatever it carries", Discord.Ticket == fresh);',
+'                return fail == 0 ? 0 : 1;',
+'            }',
 '            if (args.Length > 1 && args[1] == "good")',
 '            {',
 '                // A run of its own: Discord keeps the ticket it read for the life of the process.',
@@ -202,6 +245,10 @@ New-Item -ItemType Directory -Force -Path $profile | Out-Null
 
 Invoke-LauncherExe $exe $profile | ForEach-Object { Write-Host $_ }
 Yes 'the driver agrees about a ticket past its end' ($LASTEXITCODE -eq 0)
+$renewed = Join-Path $tmp 'Renewed'
+New-Item -ItemType Directory -Force -Path $renewed | Out-Null
+Invoke-LauncherExe $exe $renewed 'renewed' | ForEach-Object { Write-Host $_ }
+Yes 'a yes with a fresh ticket keeps a launcher linked past the first ticket''s end (#7957)' ($LASTEXITCODE -eq 0)
 $good = Join-Path $tmp 'Good'
 New-Item -ItemType Directory -Force -Path $good | Out-Null
 Invoke-LauncherExe $exe $good 'good' | ForEach-Object { Write-Host $_ }
