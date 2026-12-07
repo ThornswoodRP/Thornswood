@@ -24,8 +24,16 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   }
   checkPrivate();
   const file=path.join(dir,name+'-ledger.json'),marker=path.join(dir,name+'-ledger.initialized');
-  const checksum=doc=>require('crypto').createHash('sha256').update(JSON.stringify([doc.version,doc.entries])).digest('hex');
-  const kept=doc=>engine ? {version:doc.version,entries:packIds(engine,doc.entries,'out','the '+name+' ledger')} : doc;
+  // What a ledger keeps beside its entries (#8103, #8114): the dungeon's per
+  // character tier 1 runs and who holds each one-of-a-kind item. They are
+  // written and checked with the entries; a section a document does not
+  // carry adds nothing to its checksum.
+  const sections=name==='dungeon-rewards' ? ['runs','uniques'] : [];
+  const more=doc=>sections.filter(k=>doc[k]!==undefined);
+  const checksum=doc=>require('crypto').createHash('sha256')
+    .update(JSON.stringify(more(doc).reduce((parts,k)=>parts.concat([k,doc[k]]),[doc.version,doc.entries]))).digest('hex');
+  const kept=doc=>more(doc).reduce((out,k)=>{out[k]=doc[k];return out;},
+    {version:doc.version,entries:engine ? packIds(engine,doc.entries,'out','the '+name+' ledger') : doc.entries});
   const given=doc=>engine ? Object.assign({},doc,{entries:packIds(engine,doc.entries,'in','the '+name+' ledger')}) : doc;
   function requireMerchantEvidence() {
     if(name==='merchant' && (!fs.existsSync(file) || !fs.existsSync(marker)))
@@ -34,7 +42,7 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
   function save(state) {
     checkPrivate();
     const doc=kept(state);
-    const bytes=JSON.stringify({version:doc.version,entries:doc.entries,sha256:checksum(doc)});
+    const bytes=JSON.stringify(Object.assign({},doc,{sha256:checksum(doc)}));
     requireMerchantEvidence();
     if(typeof durableWriter==='function') {
       if(durableWriter(name,bytes)!==true) throw new Error('Durable merchant save acknowledgement is missing');
