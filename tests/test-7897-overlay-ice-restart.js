@@ -277,10 +277,15 @@ async function main() {
     await l.send({ do: 'configure', profileId: 200, name: 'Launcher', token: 'room-' + LAUNCHER, base: 'https://room.invalid/voice' });
     await l.until(() => n > 0 && l.sent(n).some((x) => x.t === 'join'), 15000, 'join');
     await sleep(200);
-    // Both overlays' connections open before the roster names them, as the
-    // overlay opens its own on the roster it is sent.
-    for (const p of PARTS) await page.evaluate('ts.open(' + p.peer + ', ' + (p.peer < LAUNCHER) + ', ' + p.tone + ')');
+    // In the order the service keeps: the overlay the launcher will offer to
+    // has its connection before the launcher's roster names it, and the
+    // overlay that offers sends its offer only after the launcher has its
+    // roster, as the service hands the launcher its roster before anything
+    // an overlay sends it. (An offer sent first was turned away as from a
+    // peer the launcher does not hold, on the slower Windows runner.)
+    for (const p of PARTS.filter((q) => q.peer > LAUNCHER)) await page.evaluate('ts.open(' + p.peer + ', false, ' + p.tone + ')');
     await l.send({ do: 'say', n: n, msg: { t: 'peers', peers: PARTS.map((p) => ({ peer: p.peer, profileId: p.peer * 100, name: 'Overlay ' + p.peer, mode: 'local' })) } });
+    for (const p of PARTS.filter((q) => q.peer < LAUNCHER)) await page.evaluate('ts.open(' + p.peer + ', true, ' + p.tone + ')');
     // Everybody beside everybody, in one room, and the launcher talking.
     const who = {};
     for (const pid of [200].concat(PARTS.map((p) => p.peer * 100))) who[pid] = { pos: [0, 0, 0], angleZ: 0, cell: 'a room' };
