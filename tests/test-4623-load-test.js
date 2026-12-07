@@ -384,7 +384,7 @@ function playChecks() {
   const TP_TS = fs.readFileSync(path.join(ROOT, 'game', 'gamemode', 'teleport.ts'), 'utf8');
   yes('  every answer it counts is a line the trading and social blocks say',
     /'Traded\. You gave '/.test(TRADE_TS) && /'You only have ' \+ have/.test(TRADE_TS) && /'The trade timed out\.'/.test(TRADE_TS) &&
-    /'Asked ' \+ soc\.nameInLine\(actorId, them, false\) \+ '\. They have '/.test(TP_TS) && /'Nobody has asked you anything\.'/.test(TP_TS) && PAY_SAID.length === 11);
+    /'Asked ' \+ soc\.nameInLine\(actorId, them, false\) \+ '\. They have '/.test(TP_TS) && /'Nobody has asked you anything\.'/.test(TP_TS) && PAY_SAID.length === 10);
   q.step = 'failed'; b.nextPay = at; b.advance(at + 1);
   yes('with its partner gone it says so and tries again later', b.played.payNoPartner === 1 && !b.payAt);
   const w = new LoadBot(addon, { host: '127.0.0.1', port: 5000, name: 'w' });

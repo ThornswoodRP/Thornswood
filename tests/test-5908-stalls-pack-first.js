@@ -90,6 +90,8 @@ function engine() {
 function mpOf(e) {
   const where = { worldOrCellDesc: '3c:Skyrim.esm', pos: [50, 0, 0] };
   return {
+    // The engine's pack entry converter (#6245): this fake keeps no load order.
+    ...require('./fixtures/pack-ids-engine'),
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return PEOPLE.map(function (p) { return p.a; }); }

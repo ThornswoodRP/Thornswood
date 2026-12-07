@@ -13,7 +13,7 @@
       in), as its offset from UTC in minutes and its short name.
 
   The date itself is the game's calendar, which the engine's TimeService
-  writes from today's date in UTC, the year 4E 252 in 2026. The front reads
+  writes from today's date in UTC, the year 4E 205 in 2026. The front reads
   it from the same globals the game's own map line reads, so the two never
   disagree, and nothing here sends it.
 

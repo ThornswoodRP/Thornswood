@@ -44,9 +44,9 @@ Thornswood on another drive when the launcher is there; `-Game` names
 another game folder, such as the dev build's), puts the page
 and the overlays from `game\ui` beside them, and removes anything in that
 folder that is not ours. It also puts the menu art and the recorded client in
-place. `-SkipServer` matters: without it Go.ps1 also copies
-`voice\voice-server.js` over the live voice service on the VPS and
-restarts it. The game has to be closed because the launcher holds these files
+place. Without `-SkipServer` Go.ps1 also asks the live server and voice
+whether they answer; it changes nothing there. The game has to be closed
+because the launcher holds these files
 read only while it runs (Hold). Keep puts its own copy back at every Play, so
 Go.ps1 makes what it installs the kept copy, the way a pack does; an edit
 copied in by hand, not through Go.ps1, lasts until the next Play. A new plugin has to be called `thornswood-*.js`: Keep parks any

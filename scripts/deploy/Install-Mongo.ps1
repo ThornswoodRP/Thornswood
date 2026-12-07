@@ -13,8 +13,8 @@
 
       .\scripts\deploy\Install-Mongo.ps1 [-Status]
 
-  It changes nothing about the game servers: they keep the file driver until
-  the move (Move-World), which uses what this makes.
+  It changes nothing about the game servers, which keep their worlds in the
+  databases this makes (#6237).
 
   WHAT IT DOES, on the box, stopping at the first thing that is not right:
     1. Makes C:\Thornswood-Mongo and locks it: nothing from C:\, only

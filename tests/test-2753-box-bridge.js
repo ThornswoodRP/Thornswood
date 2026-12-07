@@ -345,7 +345,9 @@ function runClient(env, input, waitMs) {
     // ---- 4. which hop (#3297) -----------------------------------------------
     // A front that takes the connection and the upgrade and never answers,
     // and one that answers with Cloudflare's own 502 and its ray id.
-    const silent = net.createServer((s) => { s.on('error', () => {}); s.resume(); });
+    // What reached it, so a step can wait until a client has sent its upgrade.
+    let silentGot = '';
+    const silent = net.createServer((s) => { s.on('error', () => {}); s.on('data', (d) => { silentGot += d; }); });
     await new Promise((r) => silent.listen(0, '127.0.0.1', r));
     const cf502 = net.createServer((s) => {
       s.on('error', () => {});
@@ -378,9 +380,14 @@ function runClient(env, input, waitMs) {
         let herr = '';
         h.stderr.on('data', (d) => { herr += d; });
         h.stdin.on('error', () => {});
-        await new Promise((r) => setTimeout(r, 400));
+        // SIGHUP goes once the upgrade has reached the bridge, so connect.js
+        // is at that stage with its handler on. A fixed 400 ms here sent it
+        // before node had started on a busy runner, and the default action
+        // killed it, with no exit code (#8269).
+        silentGot = '';
+        const upgradeSent = await waitFor(() => /Upgrade: websocket/.test(silentGot), 10000);
         h.kill('SIGHUP');
-        yes('ended by SIGHUP before it opened, it exits 1', await waitFor(() => h.exitCode !== null, 3000) && h.exitCode === 1);
+        yes('ended by SIGHUP before it opened, it exits 1', upgradeSent && await waitFor(() => h.exitCode !== null, 3000) && h.exitCode === 1);
         yes('  saying ssh ended it and at which stage', /box bridge: ssh ended this \(SIGHUP\) before the WebSocket to ws:\/\/localhost:\d+\/box\/ opened, waiting \d+\.\d s for the answer to the upgrade/.test(herr));
       }
 
