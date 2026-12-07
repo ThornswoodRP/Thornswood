@@ -590,7 +590,7 @@ namespace Thornswood
             catch { return new string[0]; }
             if (root.Length < 4) return new string[0];
             string from = "";
-            try { from = Path.GetFullPath(runningFrom ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar; } catch (Exception ex) { Swallow.Note("Uninstall.RemoveNow, running from", ex); }
+            try { from = Path.GetFullPath(runningFrom ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar; } catch (Exception ex) when (ex is ArgumentException || ex is NotSupportedException || ex is PathTooLongException || ex is System.Security.SecurityException) { Swallow.Note("Uninstall.RemoveNow, running from", ex); }
 
             var later = new System.Collections.Generic.List<string>();
             foreach (string t in targets)
