@@ -37943,8 +37943,7 @@ module.exports = {
     title and no renown. One line, so the look prompt and Near you draw the
     same words.
   */
-  function fameOf(actorId) {
-    var rec = readLegend(actorId);
+  function lineOf(rec) {
     if (!rec.titles.length && !rec.renown) { return ''; }
     var names = rec.titles.map(function (t) { return titleOf(t.place); });
     var line = names.join(', ');
@@ -37952,36 +37951,62 @@ module.exports = {
     return line;
   }
 
-  // ------------------------------------------------------------ the clear --
-  var fighters = null;
-  /* room -> the catalogue refs that fight there, read once. */
-  function fightersIn(room) {
-    if (!fighters) {
-      fighters = {};
-      var data = null;
-      try { data = (typeof NPC_POPULATION_DATA !== 'undefined') ? NPC_POPULATION_DATA : null; } catch (e) { data = null; }
-      if (!data && g.NPC_POPULATION_DATA) { data = g.NPC_POPULATION_DATA; }
-      var keep = (data && Array.isArray(data.keep)) ? data.keep : [];
-      for (var i = 0; i < keep.length; i++) {
-        var row = keep[i];
-        if (!row || !row[0] || !FIGHTS[row[6]]) { continue; }
-        var key = String(row[2] || '').toLowerCase();
-        if (!ROOM_PLACE[key]) { continue; }
-        (fighters[key] = fighters[key] || []).push(String(row[0]));
-      }
-    }
-    return fighters[room] || [];
+  /*
+    What others see, held per character after its first read. The near list
+    asks it of every person each pass, and this block is the only one that
+    sets LEGEND_PROPERTY (the harness holds that), so the record changes only
+    where the clear below changes what is held too. An id is never handed to
+    a second character while the server runs, so a held line is never
+    somebody else's.
+  */
+  var held = {};
+  function fameOf(actorId) {
+    if (Object.prototype.hasOwnProperty.call(held, actorId)) { return held[actorId]; }
+    var line = lineOf(readLegend(actorId));
+    held[actorId] = line;
+    return line;
   }
+
+  // ------------------------------------------------------------ the clear --
+  /*
+    The catalogue's fighters in the legend places, by their ids, worked out
+    once at load: room -> [id], and id -> place. A death that is not one of
+    them is answered from this alone, so the dozens of deaths a minute
+    anywhere else cost the engine nothing (the tick cost holds a death to its
+    reads and sets). A fighter whose reference the server cannot place is
+    left out, and the log says how many.
+  */
+  var FIGHTERS = {};
+  var FIGHTER_PLACE = {};
+  (function () {
+    var data = null;
+    try { data = (typeof NPC_POPULATION_DATA !== 'undefined') ? NPC_POPULATION_DATA : null; } catch (e) { data = null; }
+    if (!data && g.NPC_POPULATION_DATA) { data = g.NPC_POPULATION_DATA; }
+    var keep = (data && Array.isArray(data.keep)) ? data.keep : [];
+    var unplaced = 0, firstWhy = '';
+    for (var i = 0; i < keep.length; i++) {
+      var row = keep[i];
+      if (!row || !row[0] || !FIGHTS[row[6]]) { continue; }
+      var room = String(row[2] || '').toLowerCase();
+      if (!ROOM_PLACE[room]) { continue; }
+      var id = 0;
+      try { id = Number(mp.getIdFromDesc(String(row[0]))) || 0; }
+      catch (e2) { id = 0; firstWhy = firstWhy || String((e2 && e2.message) || e2); }
+      if (!id) { unplaced++; continue; }
+      (FIGHTERS[room] = FIGHTERS[room] || []).push(id);
+      FIGHTER_PLACE[id] = ROOM_PLACE[room];
+    }
+    if (unplaced) { llog(unplaced, 'fighters in the legend places could not be placed and do not count', firstWhy ? '(' + firstWhy + ')' : ''); }
+  })();
 
   /* True while anything that fights is on its feet in the place's rooms. */
   function anyStanding(place, downNow) {
     for (var room in PLACES[place].rooms) {
       if (!Object.prototype.hasOwnProperty.call(PLACES[place].rooms, room)) { continue; }
-      var refs = fightersIn(room);
-      for (var i = 0; i < refs.length; i++) {
-        var id = 0, state = null;
-        try { id = Number(mp.getIdFromDesc(refs[i])) || 0; } catch (e) { id = 0; }
-        if (!id || id === downNow) { continue; }
+      var ids = FIGHTERS[room] || [];
+      for (var i = 0; i < ids.length; i++) {
+        var id = ids[i], state = null;
+        if (id === downNow) { continue; }
         try { state = mp.getNpcAIState(id); } catch (e2) { state = null; }
         // A state the server cannot read is not known to be down.
         if (!state) { return true; }
@@ -38088,10 +38113,10 @@ module.exports = {
   */
   function onDeath(actorId) {
     if (!actorId || !readable) { return ''; }
-    var place = ROOM_PLACE[roomOf(actorId)];
+    // Only a catalogue fighter of a legend place clears it; a person never is one.
+    var place = FIGHTER_PLACE[actorId];
     // A place that waits in the line, or one already cleared, is cleared by nobody (#8112).
     if (!place || !isOpen(place)) { return ''; }
-    try { if (Number(mp.get(actorId, 'profileId')) > 0) { return ''; } } catch (e) { return ''; }
     if (anyStanding(place, actorId)) { return ''; }
     var champions = peopleIn(place);
     if (!champions.length) { return ''; }
@@ -38115,7 +38140,13 @@ module.exports = {
       rec.titles.push({ place: place, at: now });
       rec.renown += RENOWN_PER_LEGEND;
       try { mp.set(who, LEGEND_PROPERTY, rec); }
-      catch (e3) { llog('could not give', who.toString(16), 'the title of', place + ':', e3); continue; }
+      catch (e3) {
+        // Read fresh next time, whatever the engine kept.
+        delete held[who];
+        llog('could not give', who.toString(16), 'the title of', place + ':', e3);
+        continue;
+      }
+      held[who] = lineOf(rec);
       say(who, place + ' is cleared. You are ' + titleOf(place) + ', and your renown is ' + rec.renown + '.');
     }
     llog(place, 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
