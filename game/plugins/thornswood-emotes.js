@@ -16,8 +16,23 @@
 //           default anims disabled.               (sync/animation.ts:122-199)
 //
 // So: press the key, play the idle locally, and the client's own hook carries it
-// to the server and out to the other four. Nothing here talks to the server
-// directly and nothing here needs the gamemode to know it exists.
+// to the server and out to everybody else.
+//
+// What this file sends, and who reads it (#4547):
+//   animation  The event, through that hook. The engine keeps it as the
+//              character's lastAnimEvent, and the gamemode reads some of the
+//              wheel's by name: the bard emotes Lute, Flute, Drum and Sing
+//              (needs.ts, BARD_PLAYS) and Sit (property.ts, GROUND_SIT).
+//              Renaming one of those events is a server change too; the note
+//              above EMOTES says what each is for.
+//   name       The emote's name from EMOTES, as {t:"emote", name} through the
+//              chat page's socket (window.thornswoodNet, game/ui/
+//              thornswood-chat.js) to the chat service (voice/voice-server.js),
+//              which puts it over the head and in the chat log. See sayEmote.
+//              The service takes only the names in voice/headlines.js,
+//              EMOTE_NAMES, so a name added or renamed here is changed there
+//              in the same change; voice/tests/test-4466-emote-limit.js holds
+//              the two lists to each other.
 //
 // Three names to avoid, from that same send path: anything containing 'equip'
 // is rewritten to SkympFakeEquip, and SneakStart/SneakStop are swallowed
