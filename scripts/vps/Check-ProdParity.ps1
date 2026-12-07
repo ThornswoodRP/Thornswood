@@ -144,10 +144,15 @@ foreach ($e in $r.services) {
 
 # ---- live files against the repository -------------------------------------
 function Get-TextHashes([byte[]]$bytes) {
+    # The bytes as they are first: a file with mixed line endings, committed
+    # so and deployed so, is neither all LF nor all CR LF, and is still the
+    # same file (#6581). Then the same text with LF, and with CR LF, for a
+    # checkout whose core.autocrlf turned one into the other.
+    $sha = [Security.Cryptography.SHA256]::Create()
     $text = [Text.Encoding]::UTF8.GetString($bytes)
     $lf = $text -replace "`r`n", "`n"; $crlf = $lf -replace "`n", "`r`n"
-    $sha = [Security.Cryptography.SHA256]::Create()
-    @($lf, $crlf) | ForEach-Object { -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($_)) | ForEach-Object { $_.ToString('x2') }) }
+    @(-join ($sha.ComputeHash($bytes) | ForEach-Object { $_.ToString('x2') })) +
+    @(@($lf, $crlf) | ForEach-Object { -join ($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($_)) | ForEach-Object { $_.ToString('x2') }) })
 }
 function Get-RepoHashes([string]$rel) { Get-TextHashes ([IO.File]::ReadAllBytes((Join-Path $Repo $rel))) }
 # The file as it was at a commit (#6581): its bytes, or the reason there are

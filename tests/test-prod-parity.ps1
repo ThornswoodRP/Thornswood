@@ -272,7 +272,11 @@ try {
     $vPath = Join-Path $dr 'voice/voice-server.js'
     $deployedBytes = [IO.File]::ReadAllBytes($vPath)
     $deployedSha = -join ($sha.ComputeHash($deployedBytes) | ForEach-Object { $_.ToString('x2') })
-    [IO.File]::AppendAllText($vPath, "// changed on main after the deploy`n")
+    # The change on main ends one line in CR LF and the next in LF alone, so
+    # the file at main's commit has mixed endings on every machine, as it had
+    # on the Windows runners, whose checkout is CR LF (core.autocrlf): a
+    # folder running exactly those bytes is still the same file.
+    [IO.File]::AppendAllText($vPath, "// changed on main after the deploy`r`n// and a line that ends in LF alone`n")
     $null = G commit -q -am 'voice changed on main'
     $mainAt = (G rev-parse HEAD).Trim()
     T ($deployedAt -match '^[0-9a-f]{40}$' -and $mainAt -match '^[0-9a-f]{40}$' -and $deployedAt -ne $mainAt) 'the stand-in repository has the deployed commit and a later one'
@@ -288,7 +292,7 @@ try {
     $x = Run (DFacts $deployedAt) '' $dcheck
     T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js' -and
        $x.Report -match ('\| file \| C:\\Thornswood-Voice\\voice-server\.js \| same as voice/voice-server\.js at ' + $deployedAt.Substring(0, 12) + ', the commit it was deployed from \| same \| ok \|')) 'live voice that runs what was deployed is ok while main has moved on (#6581)'
-    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice-Dev\\voice-server\.js') 'and dev voice deployed from main''s commit is ok too'
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice-Dev\\voice-server\.js') 'and dev voice deployed from main''s commit, its line endings mixed, is ok too'
     $x = Run (DFacts $mainAt) '' $dcheck
     T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected same as voice/voice-server\.js at [0-9a-f]{12}, the commit it was deployed from, found differs from what was deployed') 'a voice file that is not what its deploy record says is still caught'
     $nr = DFacts $deployedAt; $nr.deployed.Remove('C:\Thornswood-Voice')
