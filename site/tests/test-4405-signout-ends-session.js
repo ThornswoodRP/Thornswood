@@ -136,6 +136,20 @@ function stop(s) {
     yes('2 signing out answers ok and clears the cookie in that browser (' + out.status + ')',
         out.status === 200 && !!out.json && out.json.ok === true && cleared);
 
+    // MEASURE #8061 (not to merge): the sign out time the site keeps against this process's clock right after its answer.
+    {
+      const ds = [];
+      for (let k = 0; k < 200; k++) {
+        const c = signIn(AELA, 'Aela', Date.now() + 1000 + k);
+        const r = await ask('POST', '/api/logout', c);
+        const after = Date.now();
+        const kept = Object.values(JSON.parse(fs.readFileSync(path.join(dir, 'data', 'signouts.json'), 'utf8')))[0];
+        ds.push(Number(kept) - after);
+        if (r.status !== 200) console.log('MEASURE logout ' + r.status);
+      }
+      const ahead = ds.filter((d) => d >= 0).length;
+      console.log('MEASURE ' + process.platform + ' site kept minus harness now after answer: max ' + Math.max(...ds) + ' ms, min ' + Math.min(...ds) + ' ms, ' + ahead + ' of ' + ds.length + ' at or after (a fresh cookie at now+1 would be refused when >= 1: ' + ds.filter((d) => d >= 1).length + ')');
+    }
     // 3, 4 and 5
     yes('3 a copy of the cookie made before the sign out is refused after it', !(await reachesHub(copy)));
     // Made one millisecond after the sign out had answered, so it is later
