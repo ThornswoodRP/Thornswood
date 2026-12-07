@@ -28,6 +28,7 @@ param()
 
 $ErrorActionPreference = 'Stop'
 $Repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path (Join-Path $Repo 'tests') 'Windows.ps1')   # $OnWindows (#2957)
 $script = [IO.Path]::Combine($Repo, 'scripts', 'deploy', 'New-RunnerDrive.ps1')
 
 $script:pass = 0
@@ -84,7 +85,7 @@ Yes 'the root is said locked only after the removal and the read-back' ($rl -gt 
 Yes 'no icacls answer is thrown away' ($src -notmatch '\$null = & icacls')
 
 # ---- 3. on Windows, the locks themselves ---------------------------------
-if ($IsWindows -or $env:OS -eq 'Windows_NT') {
+if ($OnWindows) {
     $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
     if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { Write-Host 'skipped: the locks need an administrator' }
     else {
