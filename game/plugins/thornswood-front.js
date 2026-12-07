@@ -134,6 +134,24 @@
     if (fsm) { try { fsm.appendFileSync(LOG_FILE, line + '\n'); } catch (e) { fsm = null; } }
   }
 
+  /*
+    WHAT THE ENGINE'S WORLD CLEANER REMOVED (#8169, #7947). The cleaner takes
+    every actor the server does not own out of this game, one a frame, and
+    until now said nothing, so somebody flashing into a room could not be
+    matched to anybody: a kept trader's placed copy walking in on its own
+    schedule, or the shape seen in The Winking Skeever. The engine leaves one
+    note per removal in storage, and its n counts them from the start of the
+    game, so a note this missed shows as a gap in n.
+  */
+  let lastCleanerNote = '';
+  // No catch: it runs inside the pulse's guard(), which logs what throws.
+  function logCleanerRemoval() {
+    const note = sp.storage && sp.storage.worldCleanerRemoved;
+    if (typeof note !== 'string' || note === lastCleanerNote) { return; }
+    lastCleanerNote = note;
+    log('world cleaner removed:', note);
+  }
+
   let lastOwnerOutfitNote = '';
   function logOwnerOutfitTransition() {
     try {
@@ -4973,6 +4991,17 @@
   */
   const PLACE_SLOW = 4000;
   const PLACE_FAST = 1000;
+  /*
+    EVERYTHING ELSE ABOUT THE PLACE IS ASKED TEN TIMES A SECOND (#6479).
+    Patrick, 7 December: "Are we able to make it fully live instead of every
+    second". The water, the roof, the snow underfoot, the weather and the
+    night are a dozen native calls, and the line goes to the server only when
+    one of them changes, so stepping into a river, through a door or under
+    the rain is on the server and on the HUD within a tenth of a second
+    instead of four. The fire walk above stays on its own clock: the server
+    measures the fire itself and the HUD measures it every frame.
+  */
+  const PLACE_LIVE = 100;
   // How often the tick writes a line even when its answer has not moved. See
   // the heartbeat below: without it, a dead tick and a steady one read the
   // same in the log.
@@ -5053,6 +5082,7 @@
   const BURN_PER_SECOND = 7;
 
   let placeAt = 0;
+  let placeFireAt = 0;
   let placeSaid = '';
   let placeFire = -1;
 
@@ -5570,8 +5600,9 @@
     // Fast only when a fire is close enough to be about to burn somebody.
     // Merely standing at one is 44 native calls a second for nothing.
     const close = placeFire >= 0 && placeFire <= FIRE_INSIDE * 2;
-    if (now - placeAt < (close ? PLACE_FAST : PLACE_SLOW)) { return; }
+    if (now - placeAt < PLACE_LIVE) { return; }
     placeAt = now;
+    const fireDue = now - placeFireAt >= (close ? PLACE_FAST : PLACE_SLOW);
 
     let pc = null;
     try { pc = sp.Game.getPlayer(); } catch (e) { return; }
@@ -5675,10 +5706,15 @@
       const hour = gh ? gh.getValue() : 12;
       night = (hour < 6 || hour >= 20) ? 1 : 0;
     } catch (e) { }
-    // Asking is 44 native calls, and nobody in the water is at a fire.
-    fireFlame = -1;
-    const fire = swimming ? -1 : fireDistance(px, py, pz, pc);
-    placeFire = fire;
+    // Asking is 44 native calls, and nobody in the water is at a fire. On
+    // its own clock (PLACE_LIVE): between asks the last answer stands.
+    if (swimming) { fireFlame = -1; placeFire = -1; }
+    else if (fireDue) {
+      placeFireAt = now;
+      fireFlame = -1;
+      placeFire = fireDistance(px, py, pz, pc);
+    }
+    const fire = placeFire;
 
     /*
       ONE WORD, IN ORDER OF WHAT WINS.
@@ -5773,7 +5809,7 @@
       DamageActorValue is the engine's own call and goes through everything
       health normally goes through.
     */
-    if (fireFlame >= 0 && fireFlame <= FIRE_INSIDE) {
+    if (fireDue && fireFlame >= 0 && fireFlame <= FIRE_INSIDE) {
       if (burnUntil < now) { note('you are standing in the fire'); }
       // Refreshed rather than set, so walking out of the coals lets it go
       // within about a second instead of burning for the full catch.
@@ -8822,6 +8858,7 @@
 
   sp.on('update', guard('pulse', () => {
     logOwnerOutfitTransition();
+    logCleanerRemoval();
     // One pass through the handlers is one frame. See frameWent above.
     frameWent();
 

@@ -91,6 +91,9 @@ const WATERS = table('WATERS');
 // Where every lit fire of the load order stands, by the cell or worldspace
 // the server names (#4722, #4940); see the fire in the needs block.
 const FIRE_SPOTS = table('FIRE_SPOTS');
+// Where every tent of the load order stands, turned and scaled, with the box
+// its model fills (#6479); see tentHere in the needs block.
+const TENT_SPOTS = table('TENT_SPOTS');
 const WELLS = table('WELLS');
 const WEATHER = table('WEATHER');
 const WARMTH = table('WARMTH');

@@ -120,12 +120,49 @@ def merged_fix(comments):
     return False
 
 
+# The two ways an issue names the merge that fixed it, as
+# scripts\release\Close-ShippedIssues.ps1 reads them to close it when a main
+# release carries that merge: done-on-merge.yml's comment, "Pull request #N
+# merged (<merge>)" with its footer, and a staff member's hand line, "Fixed by
+# <merge> (pull request #N).", for a fix that spans pull requests, a pin or a
+# box change (#3411). The bot read neither when it asked whether main has the
+# fix, only pull requests and commits that mention the issue, so a fix named
+# only these ways was refused as "not in the latest main release" for good
+# (#8223): #4890's and #7689's, whose engine fix reached main through a pin
+# pull request named on its Fixed by line.
+MERGE_FOOTER = '_Done on merge, .github/workflows/done-on-merge.yml_'
+HAND_FIX = re.compile(r'^Fixed by ([0-9a-fA-F]{7,40}) \(pull request #[1-9][0-9]*\)\.')
+MERGED_AS = re.compile(r'^Pull request #\d+ merged \(([0-9a-fA-F]{7,40})\)')
+FIX_AUTHORS = ('OWNER', 'MEMBER', 'COLLABORATOR')
+
+
+def fix_commits_said(comments):
+    """The merge commits the issue's comments name as its fix, in order, once
+       each: done-on-merge.yml's, by DONE_ON_MERGE_BY with its footer, and a
+       Fixed by line that opens a comment by the team (FIX_AUTHORS). Anybody
+       else's Fixed by line names nothing, as for prepared_main_task."""
+    shas = []
+    for c in comments or []:
+        body = str(c.get('body') or '').replace('\r\n', '\n').strip()
+        who = str(((c.get('user') or {}).get('login')) or '')
+        m = None
+        if who == DONE_ON_MERGE_BY and MERGE_FOOTER in body:
+            m = MERGED_AS.match(body)
+        elif str(c.get('author_association') or '') in FIX_AUTHORS:
+            m = HAND_FIX.match(body)
+        if m and m.group(1).lower() not in shas:
+            shas.append(m.group(1).lower())
+    return shas
+
+
 # The token the box admin service's App makes for the bot (#5184, Patrick's A
 # of 1 Nov 2026): issues write on KNOWN_REPO alone, for the hour GitHub gives
 # it, written by scripts\vps\admin\admin.js every half hour into a folder
 # only SYSTEM, Administrators, that service and this bot's own account may
-# read. It replaces GITHUB_TOKEN, a fine-grained token of Patrick's bound to
-# EvilPatrick06, which writes nothing once the repository is ThornswoodRP's.
+# read. It replaced GITHUB_TOKEN, a fine-grained token of Patrick's bound to
+# EvilPatrick06, which wrote nothing once the repository was ThornswoodRP's
+# and has since expired (#6073, read 6 Dec 2026), so it is no longer read:
+# with no App token there is no token, and the log says why.
 GITHUB_TOKEN_FILE = os.environ.get(
     'GITHUB_TOKEN_FILE', r'C:\Thornswood-Admin\for-bot\github-token.json').strip()
 _TOKEN_SAID = {'line': ''}
@@ -162,20 +199,13 @@ def _token_from_file(path=None, now=None):
 
 def github_token(path=None, now=None):
     """The token for KNOWN_REPO's issues: the App's from GITHUB_TOKEN_FILE
-       while it has one, else ''. Says in the log each time that changes,
-       and why, never the token.
-
-       It is the bot's only token (#8226). Until 7 Dec it fell back to
-       GITHUB_TOKEN in bot.env.json, Patrick's "Thornswood bot known issues"
-       token, which had expired and which he deleted on 6 Dec (#6073), so
-       the fallback could only fail, and its log line read as though a
-       second token were held. With no App token the bot does nothing on
-       GitHub until the box admin service writes one again."""
+       while it has one, else none. Says in the log each time that changes,
+       and why, never the token."""
     token, why = _token_from_file(path, now)
     if token:
         line = 'github: the App\'s token from %s' % (GITHUB_TOKEN_FILE if path is None else path)
     else:
-        line = 'github: %s, so no token: nothing is read or written on GitHub until the box admin service writes one' % why
+        line = 'github: %s, so no token' % why
     if line != _TOKEN_SAID['line']:
         _TOKEN_SAID['line'] = line
         log(line)

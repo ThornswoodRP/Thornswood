@@ -131,6 +131,7 @@ Yes 'there is no -TaskName any more, since there is no task' ($text -notmatch '\
 Write-Host ''
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $PSScriptRoot 'ScratchTask.ps1')
+. (Join-Path $PSScriptRoot 'OwnProcesses.ps1')
 if (-not $OnWindows) { Write-Host 'SKIP  the task parts need Windows and its Task Scheduler'; Done }
 Import-Module ScheduledTasks -ErrorAction SilentlyContinue
 if (-not (Get-Module ScheduledTasks)) { Write-Host 'SKIP  the ScheduledTasks module did not load'; Done }
@@ -258,7 +259,9 @@ try {
 }
 finally {
     Remove-ScratchTask $name
-    if ($child) { Stop-Process -Id ([int]$child.ProcessId) -Force -ErrorAction SilentlyContinue }
+    # By its mark, as CIM read it: the task's end may have ended it already,
+    # and Windows gives a freed number to the next process that starts (#7922).
+    if ($child) { Stop-MarkedProcess (Get-ProcessMark $child) }
 }
 if ($skip) { Write-Host ('SKIP  ' + $skip) }
 Yes 'the scratch task is gone again' (-not (Test-ScratchTask $name))

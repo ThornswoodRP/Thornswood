@@ -1111,12 +1111,15 @@ async function handle(req, res) {
 
   if (route === '/api/ticket' && req.method === 'POST') {
     if (!cfg.botKey) return sendJson(res, 404, { error: 'not set up' });
+    // The key is in the header and checked before the body is read, as the
+    // report door has it: in the body, up to 40 KB from anybody was read and
+    // parsed before it could be (#7921).
+    if (!sameSecret(String(req.headers['x-thornswood-key'] || ''), String(cfg.botKey))) {
+      return sendJson(res, 401, { error: 'no' });
+    }
     let o;
     try { o = await bodyObject(req, 40000); }
     catch (e) { passBodyFailure(e); return sendJson(res, 400, { error: 'bad json' }); }
-    if (!sameSecret(o.key, String(cfg.botKey))) {
-      return sendJson(res, 401, { error: 'no' });
-    }
     const title = String(o.title || '').trim().slice(0, 200);
     if (!title) return sendJson(res, 400, { error: 'no title' });
     const list = jsonFile(INBOX, []);

@@ -33,6 +33,8 @@ sys.path.insert(0, HERE)
 import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
 import asyncio
 import io
+import json
+import tempfile
 import time
 import urllib.error
 
@@ -226,6 +228,11 @@ run(state, w, {}, {33: issue(33)})
 yes('a message already gone is said so', state['unsaid']['33'] == 'gone' and 'already gone' in w.comments[-1][1])
 
 # ---- the ETag --------------------------------------------------------------
+_tf = os.path.join(tempfile.mkdtemp(prefix='thornswood-notices-'), 'github-token.json')
+with open(_tf, 'w', encoding='utf-8') as _f:
+    json.dump({'token': 'not-a-real-token', 'expires_at': '2099-01-01T00:00:00Z'}, _f)
+import bot_github  # noqa: E402
+bot_github.GITHUB_TOKEN_FILE = _tf
 
 
 class Answer(io.BytesIO):
