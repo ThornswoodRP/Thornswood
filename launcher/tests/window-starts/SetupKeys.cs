@@ -210,15 +210,20 @@ namespace Thornswood.Tests
             Check("while the launcher fetches the settings from a slow stand-in site, the window says it is fetching them", () =>
             {
                 if (w == null || !w.IsVisible) throw new InvalidOperationException("the window is not up");
-                MethodInfo take = typeof(App).Assembly.GetType("Thornswood.Shell", true)
-                    .GetMethod("TakeSettings", BindingFlags.Static | BindingFlags.NonPublic);
+                Type shell = typeof(App).Assembly.GetType("Thornswood.Shell", true);
+                MethodInfo take = shell.GetMethod("TakeSettings", BindingFlags.Static | BindingFlags.NonPublic);
                 if (take == null) throw new InvalidOperationException("Shell has no TakeSettings");
+                // Shell.Run pumps what TakeSettings hands back; so does this.
+                MethodInfo pump = shell.GetMethod("Pump", BindingFlags.Static | BindingFlags.NonPublic);
+                if (pump == null) throw new InvalidOperationException("Shell has no Pump");
+                pump = pump.MakeGenericMethod(typeof(string));
                 var body = (TextBlock)Field(w, "txtBody");
                 var bar = (ProgressBar)Field(w, "bar");
                 // Not linked: the site is not asked, so nothing changes.
                 bool askedHere = false;
                 Func<string> notAsked = () => { askedHere = Dispatcher.UIThread.CheckAccess(); return null; };
-                take.Invoke(null, new object[] { w, notAsked, false });
+                var straight = (Task<string>)take.Invoke(null, new object[] { w, notAsked, false });
+                if (!straight.IsCompleted) throw new InvalidOperationException("an unlinked copy's fetch was not done when TakeSettings returned");
                 if (body.Text != "Opening Thornswood.") throw new InvalidOperationException("an unlinked copy said \"" + body.Text + "\"");
                 if (!askedHere) throw new InvalidOperationException("an unlinked copy's fetch did not run straight away");
                 // Linked: the stand-in site answers only after the window has
@@ -231,7 +236,7 @@ namespace Thornswood.Tests
                     Dispatcher.UIThread.Invoke(() => { said = body.Text; spinning = bar.IsEffectivelyVisible && bar.IsIndeterminate; });
                     return "Took your launcher settings from your Discord account.";
                 };
-                string got = (string)take.Invoke(null, new object[] { w, slowSite, true });
+                string got = (string)pump.Invoke(null, new object[] { take.Invoke(null, new object[] { w, slowSite, true }) });
                 if (got != "Took your launcher settings from your Discord account.") throw new InvalidOperationException("the fetch's line came back as " + (got ?? "null"));
                 if (!offThread) throw new InvalidOperationException("the fetch ran on the window's thread, so the window could not draw while it waited");
                 if (said == null || !said.Contains("Fetching your launcher settings from thornswood.net"))

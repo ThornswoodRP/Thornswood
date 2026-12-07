@@ -413,7 +413,7 @@ namespace Thornswood
             // Four seconds at most: the window waits on it.
             string tookSettings = null;
             Config.Saved = YourSettings.Noted;
-            try { tookSettings = TakeSettings(setup, () => YourSettings.TakeLauncher(cfg, 4000), Discord.Linked); }
+            try { tookSettings = Pump(TakeSettings(setup, () => YourSettings.TakeLauncher(cfg, 4000), Discord.Linked)); }
             catch (Exception ex) { Swallow.Note("Shell.Run, the launcher's choices from the site", ex); }
 
             win = new MainWindow();
