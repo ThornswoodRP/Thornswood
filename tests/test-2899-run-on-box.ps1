@@ -99,6 +99,7 @@ function Refused([string[]]$words) {
 }
 
 # ---- 1. refused before anything is built or sent -------------------------
+Write-Host ('DIAG section 1. at ' + (Get-Date).ToString('HH:mm:ss.fff'))
 $r = Refused @('scripts/vps/Remote.ps1')
 Yes 'a tool outside scripts/mods and scripts/dev is refused' ($r.Code -ne 0 -and $r.Text -match 'is not a Python, node or PowerShell tool' -and $r.Text -match 'Nothing was sent' -and $r.Text -notmatch 'artifact ')
 $r = Refused @('scripts/mods/content-tables.json')
@@ -113,6 +114,7 @@ $r = Refused @('scripts/mods/Add-ContentRecords.py', '--note', 'say "hi"')
 Yes 'an argument with a double quote in it is refused' ($r.Code -ne 0 -and $r.Text -match 'double quote' -and $r.Text -notmatch 'artifact ')
 
 # ---- 1b. the artifact carries what the chain's builders touch -----------
+Write-Host ('DIAG section 1b. at ' + (Get-Date).ToString('HH:mm:ss.fff'))
 # Until #2962 it held scripts, game\content, game\data, records and
 # layout.json only, so a builder that writes into game\gamemode.js stopped on
 # the box. Until #3100 it carried only what the Python builders touch.
@@ -157,6 +159,7 @@ $missed = @($loads | Sort-Object -Unique | ForEach-Object { $_.Substring($Repo.L
 Yes ('every script a chain builder dot-sources goes up' + $(if ($missed.Count) { ': not ' + ($missed -join ', ') } else { '' })) ($loads.Count -gt 0 -and $missed.Count -eq 0)
 
 # ---- 4. Send-GameArchives refuses what is not the pinned build -----------
+Write-Host ('DIAG section 4. at ' + (Get-Date).ToString('HH:mm:ss.fff'))
 $send = Join-Path $Repo 'scripts\mods\Send-GameArchives.ps1'
 $empty = Join-Path ([IO.Path]::GetTempPath()) ('ts-2899-empty-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 New-Item -ItemType Directory -Force -Path $empty | Out-Null
@@ -178,6 +181,7 @@ Yes 'records\game-strings.json names loose string tables under Strings, each wit
         $_.Name -notmatch '^Strings\\[^\\]+\.(STRINGS|DLSTRINGS|ILSTRINGS)$' -or [long]$_.Value.bytes -le 0 -or [string]$_.Value.sha256 -notmatch '^[0-9a-f]{64}$' }).Count)
 
 # ---- 2. the far side text ------------------------------------------------
+Write-Host ('DIAG section 2. at ' + (Get-Date).ToString('HH:mm:ss.fff'))
 . $lib
 $far = Get-ThornswoodOnBoxScript -Run 'C:\Windows\Temp\thornswood-onbox-test' -ServerRoot 'C:\Thornswood-Server-Dev' -Tool 'scripts/mods/Add-ContentRecords.py' -Arguments @('--check', '--masters', '{data}', "it's")
 function New-End { 'Global\Thornswood-OnBoxEnd-' + [Guid]::NewGuid().ToString('N') }
@@ -269,6 +273,7 @@ Yes 'Run-OnBox.ps1 -AsTheServerRuns names no plugin of ours, and takes neither -
 Yes 'and Run-OnBox.ps1 hands that STOP line on when the run ends with no EXIT' ($runSrc.Contains("the run on the box stopped before the tool ended, so nothing was brought back: ") -and $runSrc.Contains("-Own `$own"))
 
 # ---- 2b. the limited run's text (#6879) -----------------------------------
+Write-Host ('DIAG section 2b. at ' + (Get-Date).ToString('HH:mm:ss.fff'))
 # A merge the queue holds runs its tools as the box's limited account
 # (OnBox.ps1, THE LIMITED RUN). Its texts are ASCII and parse, the fail-safe
 # runs before anything is laid out, and the tool runs only in the wrapper.
@@ -360,6 +365,7 @@ Yes 'Run-OnBox.ps1 opens its folder there, sends the run into it and no longer r
 Yes 'and its own scratch folder here is not named like a run folder on the box' ($runText -match "'thornswood-runonbox-'" -and $runText -notmatch "GetTempPath\(\)\) \('thornswood-onbox-'")
 
 # ---- 5. Start-ThornswoodRemote -------------------------------------------
+Write-Host ('DIAG section 5. at ' + (Get-Date).ToString('HH:mm:ss.fff'))
 . (Join-Path $Repo 'scripts\vps\Send-Script.ps1')
 function Refusal([scriptblock]$b) { try { & $b | Out-Null; return '' } catch { return $_.Exception.Message } }
 $m = Refusal { Start-ThornswoodRemote -Target 'nobody@box.invalid' -SshArgs @('-o', 'StrictHostKeyChecking=no') -Script "'hi'" }
@@ -398,6 +404,7 @@ if ($OnWindows) {
 }
 
 # ---- 3. run as on the box, under PowerShell 7 ------------------------------
+Write-Host ('DIAG section 3. at ' + (Get-Date).ToString('HH:mm:ss.fff'))
 . (Join-Path $PSScriptRoot 'Windows.ps1')
 . (Join-Path $PSScriptRoot 'ScratchTask.ps1')
 
@@ -646,6 +653,7 @@ exit 0
 }
 
 # ---- 3c. the limited run, as on the box (#6879) ---------------------------
+Write-Host ('DIAG section 3c. at ' + (Get-Date).ToString('HH:mm:ss.fff'))
 # On an elevated Windows runner, as the box's administrator is: the tool runs
 # as NT AUTHORITY\LOCAL SERVICE in the task, reads the archives the store
 # holds, cannot write outside the run's folder nor into an archive, what it
@@ -713,16 +721,37 @@ sys.exit(4)
         try { $null = $limitedLock.WaitOne(0) } catch [Threading.AbandonedMutexException] { }
         $farOut = Join-Path $work 'far.out'
         $farErr = Join-Path $work 'far.err'
+        Write-Host ('DIAG 3c far started at ' + (Get-Date).ToString('HH:mm:ss.fff'))
         $farP = Start-Process -FilePath $boxPs -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ('"' + $file + '"')) -RedirectStandardOutput $farOut -RedirectStandardError $farErr -PassThru -NoNewWindow
         # It says it waits once it reaches the lock, after laying its folder out.
         $until = (Get-Date).AddSeconds(90)
         while (-not $farP.HasExited -and (Get-Date) -lt $until -and -not @(Get-Content -LiteralPath $farOut -ErrorAction SilentlyContinue | Where-Object { $_ -match 'another limited run is going on the box' }).Count) { Start-Sleep -Milliseconds 500 }
+        Write-Host ('DIAG 3c poll ended at ' + (Get-Date).ToString('HH:mm:ss.fff'))
         Start-Sleep -Seconds 3
         $waited = (-not $farP.HasExited) -and -not (Test-ScratchTask $ThornswoodLimitedTask)
         $limitedLock.ReleaseMutex()
         $limitedLock.Dispose()
         $limitedLock = $null
-        $farP.WaitForExit()
+        Write-Host ('DIAG 3c released at ' + (Get-Date).ToString('HH:mm:ss.fff') + ', waited=' + $waited)
+        $diagFrom = Get-Date
+        while (-not $farP.WaitForExit(10000)) {
+            $el = [int]((Get-Date) - $diagFrom).TotalSeconds
+            $svc = New-Object -ComObject Schedule.Service; $svc.Connect()
+            $ti = try { $tk = $svc.GetFolder('\').GetTask($ThornswoodLimitedTask); 'state=' + $tk.State + ' last=' + $tk.LastRunTime.ToString('HH:mm:ss') + ' result=0x' + ('{0:x}' -f [int64]$tk.LastTaskResult) + ' missed=' + $tk.NumberOfMissedRuns } catch { 'none: ' + $_.Exception.Message.Trim() }
+            $tail = @(Get-Content -LiteralPath $farOut -ErrorAction SilentlyContinue | Select-Object -Last 2) -join ' | '
+            $saidF = Join-Path $run 'said.txt'
+            $said = if (Test-Path -LiteralPath $saidF) { @(Get-Content -LiteralPath $saidF | Select-Object -Last 2) -join ' | ' } else { 'no said.txt' }
+            $ls = @(Get-CimInstance Win32_Process -Filter "Name='pwsh.exe' or Name='python.exe' or Name='py.exe'" | Where-Object { try { (Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User -eq 'LOCAL SERVICE' } catch { $false } } | ForEach-Object { $_.Name + ':' + $_.ProcessId })
+            Write-Host ('DIAG +' + $el + 's task ' + $ti + '; far.out: ' + $tail + '; said: ' + $said + '; LOCAL SERVICE: ' + ($ls -join ','))
+            if ($el -ge 110) {
+                Write-Host 'DIAG giving up; task scheduler events:'
+                Get-WinEvent -LogName 'Microsoft-Windows-TaskScheduler/Operational' -MaxEvents 60 -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'Limited Build' } | ForEach-Object { Write-Host ('DIAG ev ' + $_.TimeCreated.ToString('HH:mm:ss') + ' ' + $_.Id + ' ' + ($_.Message -replace '\s+', ' ')) }
+                Write-Host 'DIAG far.err:'; Get-Content -LiteralPath $farErr -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ('DIAG err ' + $_) }
+                Write-Host 'DIAG far.out:'; Get-Content -LiteralPath $farOut -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ('DIAG out ' + $_) }
+                $farP.Kill(); break
+            }
+        }
+        Write-Host ('DIAG 3c far ended at ' + (Get-Date).ToString('HH:mm:ss.fff'))
         $lines = @(@(Get-Content -LiteralPath $farOut, $farErr -ErrorAction SilentlyContinue) | ForEach-Object { "$_".Trim() })
         Yes '3c while another limited run holds the task, the run waits, makes no task and says so, and goes on once it is let go' (
             $waited -and @($lines | Where-Object { $_ -match '^limited\s+another limited run is going on the box' }).Count -eq 1)
@@ -752,6 +781,7 @@ sys.exit(4)
 }
 
 # ---- 5b. the keeper, as on the box, under PowerShell 7 -------------------
+Write-Host ('DIAG section 5b. at ' + (Get-Date).ToString('HH:mm:ss.fff'))
 if (-not $OnWindows) {
     Write-Host 'SKIP  the keeper as on the box: it waits on a Global\ named event and writes through kernel32, which only Windows has (the Windows runner runs it)'
 } else {

@@ -82,6 +82,13 @@ jobs:
           }
           Write-Host ('eslint 9.39.5 is in ' + $cache)
 
+      - name: Start the trace (measurement for #8058)
+        shell: pwsh
+        run: |
+          wevtutil sl Microsoft-Windows-TaskScheduler/Operational /e:true
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode selftest
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode start
+
       - name: Run the named harnesses
         shell: pwsh
         env:
@@ -100,3 +107,10 @@ jobs:
           $throttle = 0
           if (-not [int]::TryParse($env:THROTTLE, [ref]$throttle)) { Write-Host ('::error::throttle is not a number: ' + $env:THROTTLE); exit 2 }
           .\scripts\dev\Nightly-Harnesses.ps1 -Only $env:HARNESSES -Throttle $throttle -BudgetSeconds 2400 -Summary $env:GITHUB_STEP_SUMMARY
+
+      - name: Stop the trace
+        if: always()
+        shell: pwsh
+        run: |
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode stop
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode clean
