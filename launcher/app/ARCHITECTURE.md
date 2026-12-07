@@ -202,7 +202,9 @@ picker among them (#4582). `Waiting.cs:144 OnceOnScreen()`
 runs work once the window is first on screen and laid out. Voice runs on
 threads of its own (VoiceSession.cs, VoiceAudio.cs) and never on the window's.
 The HTTP requests of the launcher's own go through one shared client
-(Http.cs), each with the two waits the old requests had.
+(Http.cs), each with the two waits the old requests had. It keeps no number
+of connections per host, so a check-in never waits behind other requests to
+the site (#4518, test-4518-checkin-not-queued.ps1).
 
 ### The two second timer
 
