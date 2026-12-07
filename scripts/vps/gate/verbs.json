@@ -593,6 +593,15 @@
         "Days": "^[0-9]{1,3}$"
       }
     },
+    "Archive-RetiredBoards": {
+      "script": "scripts/vps/Archive-RetiredBoards.ps1",
+      "reads": [
+        "scripts/vps/Lock-Folder.ps1"
+      ],
+      "timeoutMinutes": 5,
+      "fixed": [],
+      "params": {}
+    },
     "Check-Site": {
       "script": "scripts/vps/Check-Site.ps1",
       "reads": [
