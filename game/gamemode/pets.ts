@@ -74,7 +74,7 @@
 
   function staffFile(name) {
     if (typeof STAFF_DATA !== 'undefined' && own(STAFF_DATA, name)) { return JSON.parse(JSON.stringify(STAFF_DATA[name])); }
-    return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', name), 'utf8').replace(/^﻿/, ''));
+    return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', name), 'utf8').replace(/^\uFEFF/, ''));
   }
 
   var DESC = /^[0-9a-f]{1,8}:[^:]+\.(esm|esp|esl)$/i;
@@ -414,7 +414,8 @@
   }
 
   function mineView(actorId, rec, ref, note) {
-    var following = !(state.staying && state.staying[ref]);
+    var m = markOf(ref);
+    var following = !(m && m.stay === true);
     var name = petName(rec);
     var lines = [
       'Your ' + name + (rec.from ? ', from ' + rec.from : '') + '.',
@@ -508,8 +509,12 @@
     if (!rt || !rt.follow || !rt.follow(m.ref, on ? actorId >>> 0 : 0)) {
       return { line: 'That did not work. Tell staff with /helpme.', close: true };
     }
-    state.staying = state.staying || {};
-    if (on) { delete state.staying[m.ref]; } else { state.staying[m.ref] = true; }
+    // On its marker too, so a gamemode reload keeps it staying (the population reads stay).
+    var mark = { run: serverRunId(), owner: actorId >>> 0 };
+    if (!on) { mark.stay = true; }
+    try { mp.set(m.ref, 'thornswoodNpcPet', mark); } catch (e) {
+      plog('could not mark', hex(m.ref), 'as staying or following:', String(e && e.message || e));
+    }
     return { line: on ? 'Your ' + petName(m.rec) + ' follows you.' : 'Your ' + petName(m.rec) + ' stays here.', close: true };
   }
 
@@ -518,7 +523,6 @@
     if (!m) { return { line: 'Press E on your pet again.', close: true }; }
     delete state.asked[actorId];
     delete state.pets[actorId];
-    if (state.staying) { delete state.staying[m.ref]; }
     writeRecord(actorId, null);
     removeSpawned(m.ref);
     plog(hex(actorId), 'let their', table.kinds[m.rec.kind].name, 'go');
