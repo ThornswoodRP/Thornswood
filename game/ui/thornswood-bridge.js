@@ -225,8 +225,9 @@
     // every call, so the front can be looked at in an ordinary browser.
     sp.sendMessage = function () {
       try {
-        console.log('[bridge] sendMessage outside the game:',
-                    Array.prototype.slice.call(arguments));
+        // As JSON, so what the page was handed stays on this one line (#6006).
+        console.log('[bridge] sendMessage outside the game: ' +
+                    JSON.stringify(Array.prototype.slice.call(arguments)));
       } catch (e) { }
     };
   }

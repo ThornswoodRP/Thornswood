@@ -182,15 +182,26 @@
       heldRoom = msg;
       var named = {};
       var list = msg.peers || [];
-      for (var i = 0; i < list.length; i++) { named[list[i].peer] = true; }
-      heldSignals = heldSignals.filter(function (s) { return named[s.from]; });
+      // Peers are numbers the service gives out, so each is kept as its
+      // number and never as a name the message chose (#6006).
+      for (var i = 0; i < list.length; i++) { named[Number(list[i].peer)] = true; }
+      heldSignals = heldSignals.filter(function (s) { return named[Number(s.from)]; });
       return;
     }
     if (msg.t === 'pos') {
+      /*
+        The view is keyed by profile id (viewsOf in voice/voice-server.js),
+        so each key is read as that number, and a key that is not one names
+        nobody and is left out. A name from the message is never written
+        onto the table, so one like __proto__ cannot change what the table
+        is (#6006).
+      */
       heldView = {};
       var whole = msg.who || {};
       for (var w in whole) {
-        if (Object.prototype.hasOwnProperty.call(whole, w)) { heldView[w] = whole[w]; }
+        if (!Object.prototype.hasOwnProperty.call(whole, w)) { continue; }
+        var wid = Number(w);
+        if (wid) { heldView[wid] = whole[w]; }
       }
       heldViewAt = msg.at;
       return;
@@ -200,17 +211,18 @@
       // it, so there is always one here to apply this to.
       if (!heldView) return;
       // A row already held comes with only the fields that changed, so it
-      // is merged into a copy of the one held (#5358).
+      // is merged into a copy of the one held (#5358). Keyed by profile id
+      // as above; the copy has no prototype, so a field the message names
+      // __proto__ is only a field on it (#6006).
       var rows = msg.who || {};
       for (var r in rows) {
         if (!Object.prototype.hasOwnProperty.call(rows, r)) { continue; }
-        var was = heldView[r], row = {}, f;
-        if (was) { for (f in was) { if (Object.prototype.hasOwnProperty.call(was, f)) { row[f] = was[f]; } } }
-        for (f in rows[r]) { if (Object.prototype.hasOwnProperty.call(rows[r], f)) { row[f] = rows[r][f]; } }
-        heldView[r] = row;
+        var rid = Number(r);
+        if (!rid) { continue; }
+        heldView[rid] = Object.assign(Object.create(null), heldView[rid], rows[r]);
       }
       var gone = msg.gone || [];
-      for (var g = 0; g < gone.length; g++) { delete heldView[gone[g]]; }
+      for (var g = 0; g < gone.length; g++) { delete heldView[Number(gone[g])]; }
       heldViewAt = msg.at;
       return;
     }
@@ -237,7 +249,7 @@
     if (fromThem >= HELD_FROM_ONE) {
       if (!saidTooMany) {
         saidTooMany = true;
-        try { console.log('[chat] peer ' + msg.from + ' sent ' + HELD_FROM_ONE + ' offers and candidates before voice was on; no more are kept'); } catch (e) { }
+        try { console.log('[chat] peer ' + Number(msg.from) + ' sent ' + HELD_FROM_ONE + ' offers and candidates before voice was on; no more are kept'); } catch (e) { }
       }
       return;
     }
