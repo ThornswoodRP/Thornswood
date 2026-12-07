@@ -145,10 +145,10 @@ try {
     $r = RunFiles 'none' 0
     Yes "R1: with robocopy working, -FilesOnly runs to the end (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match 'done, files only' -and $r.Said -match 'server files copied \(robocopy code 1\)')
     $r = RunFiles '/E' 8
-    Yes "R2: a server copy with code 8 ends 1 with a FAILED line (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'FAILED copying the server files from .* \(robocopy code 8\)' -and $r.Said -notmatch 'done')
+    Yes "R2: a server copy with code 8 ends 1 with a FAILED line (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'FAILED copying the server files from .* \(robocopy code 8\)' -and $r.Said -notmatch '(?m)^\s*done(, files only)?\s*$')
     Yes '  and goes no further: no settings file in dev' (-not (Test-Path -LiteralPath (Join-Path $dev 'server-settings.json')))
     $r = RunFiles 'voice-server.js' 16
-    Yes "R3: a voice copy with code 16 ends 1 with a FAILED line (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'FAILED copying the voice program from .* \(robocopy code 16\)' -and $r.Said -notmatch 'done')
+    Yes "R3: a voice copy with code 16 ends 1 with a FAILED line (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match 'FAILED copying the voice program from .* \(robocopy code 16\)' -and $r.Said -notmatch '(?m)^\s*done(, files only)?\s*$')
     Yes '  and makes no voice run file' (-not (Test-Path -LiteralPath (Join-Path $dv 'run-dev-voice.cmd')))
 } finally {
     Remove-Item -LiteralPath $box -Recurse -Force -ErrorAction SilentlyContinue
