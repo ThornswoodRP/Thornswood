@@ -71,6 +71,13 @@
        beside the record, a row for every placed compiled script, a dinput
        mod's Data\Scripts too, with its file id and sha256, and nothing of
        the script itself.
+   11. (#8542) node ending non-zero for Read-PexCalls.js --read or --record,
+       or Check-SkyUIMenus.js --holding, stops the run with no record; with
+       a node on PATH ahead of the real one that ends 3 for the switch asked.
+       -KeepPlugins end to end: every placed plugin, and what SkyUI's menu
+       check reads, kept as files.txt names it. Mod Organizer 2 from GitHub,
+       which the stand-in answers for: an error, or bytes that are not the
+       pin, stops the run with nothing left in the cache.
 
   OFF WINDOWS (#2969) every run writes only the record (-Record), because a
   game folder is laid out on Windows, and the same layout is held through
@@ -778,7 +785,7 @@ YesR 'a record written before layout.json carried the rules is refused, and says
 # ---- 9: the modlist (#6244) ---------------------------------------------------------
 # -Modlist writes the record's revision as a Wabbajack modlist. Mod Organizer 2
 # is a made-up 7z here, put in the cache with a record of its own that pins it,
-# so nothing is fetched from GitHub.
+# so nothing is fetched (part 11 has the stand-in answer for GitHub).
 # The writer with the launcher's XxHash64, by the compiler the build runs.
 [void](Add-LauncherType -File @((P $repo 'scripts\release\WabbajackModlist.cs'), (P $repo 'launcher\app\XxHash64.cs')))
 Yes 'xxHash64 names "abc" as Wabbajack does (mQl3rfUsvEQ=)' ([Thornswood.XxHash64]::Base64([Thornswood.XxHash64]::OfBytes([Text.Encoding]::ASCII.GetBytes('abc'))) -eq 'mQl3rfUsvEQ=')
@@ -875,6 +882,73 @@ $sc = if (Test-Path -LiteralPath (P $scRec 'scripts.json')) { [IO.File]::ReadAll
 $dp = if ($sc) { @($sc.scripts | Where-Object { $_.path -eq 'Data\Scripts\delta.pex' }) } else { @() }
 Yes 'Delta''s Data\Scripts\delta.pex, from a dinput mod, is a row with its file id, sha256 and why it would not read' ($dp.Count -eq 1 -and $dp[0].fileId -eq 900004 -and $dp[0].mod -eq 'Delta' -and $dp[0].sha256 -eq (Sha (P $T 'src\Delta\delta_1\Data\Scripts\delta.pex')) -and $dp[0].error -match 'not a compiled Papyrus script')
 Yes '  and nothing of the script is in the record' ($null -ne $sc -and -not ([IO.File]::ReadAllText((P $scRec 'scripts.json'))).Contains('"script"'))
+
+# ---- 11: node or GitHub ending badly (#8542) -------------------------------------
+# A node on PATH ahead of the real one, which ends 3 when the switch the script
+# names is the one asked to fail, and otherwise runs the real node. Each stop
+# that reads what node said must stop the run, with nothing left in the record.
+$shimDir = P $T 'node-shim'
+New-Item -ItemType Directory -Force -Path $shimDir | Out-Null
+Put (P $shimDir 'node.ps1') ("if (`$args.Count -ge 2 -and [string]`$args[1] -eq `$env:TS_8542_NODE_FAIL) { 'stopped on purpose'; exit 3 }`n& '" + $node.Source.Replace("'", "''") + "' @args`nexit `$LASTEXITCODE`n")
+function NodeFails([string]$switch, [string[]]$arguments) {
+    $path = $env:PATH
+    try {
+        $env:PATH = $shimDir + [IO.Path]::PathSeparator + $path
+        $env:TS_8542_NODE_FAIL = $switch
+        return (Run $arguments)
+    }
+    finally { $env:PATH = $path; $env:TS_8542_NODE_FAIL = $null }
+}
+$nf = P $T 'nf-read'
+$r = NodeFails '--read' @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', $nf, '-Scripts')
+YesR 'Read-PexCalls.js --read ending 3 stops the run, naming the mod, and writes no record' ($r.Code -eq 1 -and $r.Out -match 'Delta \(mod 104, file 900004\): Read-PexCalls\.js --read ended 3 \(stopped on purpose\), so what its scripts call is not known' -and -not (Test-Path -LiteralPath (P $nf 'files.txt'))) $r
+$nf = P $T 'nf-record'
+$r = NodeFails '--record' @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', $nf, '-Scripts')
+YesR 'Read-PexCalls.js --record ending 3 stops the run, and no scripts.json is written' ($r.Code -eq 1 -and $r.Out -match 'Read-PexCalls\.js --record ended 3: stopped on purpose' -and -not (Test-Path -LiteralPath (P $nf 'scripts.json'))) $r
+
+# -KeepPlugins end to end: Pi brings an archive and a menu SkyUI's check reads.
+# Pi.bsa is not a real archive, so the check cannot say what it holds and it is
+# kept. Every plugin and menu file kept is the copy files.txt names.
+$arc['pi'] = Zip 'Pi' @{ 'Pi.bsa' = 'not a real archive'; 'Interface\pi.swf' = 'pi menu' }
+$ids['pi'] = 900012
+$serve['900012'] = @{ path = $arc['pi']; name = 'Pi.zip' }
+Control @{ serve = $serve }
+$colKeep = P $T 'col-keep'
+Write-Col $colKeep (Collection @($alphaE, $betaE, $gammaE, $deltaE, $epsE, (Entry 'pi' 'Pi' @{})) @($rule))
+New-Item -ItemType Directory -Force -Path (P $colKeep 'patches\Epsilon') | Out-Null
+[IO.File]::WriteAllBytes((P $colKeep 'patches\Epsilon\Eps.esp.diff'), $patch)
+$kp = P $T 'keep-record'
+$r = Run @('-CollectionArchive', $colKeep, '-Revision', '5', '-Cache', $cache, '-Record', $kp, '-KeepPlugins')
+YesR 'the record with -KeepPlugins runs to the end and says what it kept' ($r.Code -eq 0 -and $r.Out -match 'and 5 plugins, the copies the layout places' -and $r.Out -match 'and 2 files SkyUI''s menu check reads') $r
+$listed = @{}
+if (Test-Path -LiteralPath (P $kp 'files.txt')) { foreach ($l in [IO.File]::ReadAllLines((P $kp 'files.txt'))) { $c = $l.Split("`t"); if ($c.Count -eq 4) { $listed[$c[3]] = $c[0] } } }
+function Kept([string]$dir, [string]$rel) { $f = P $dir $rel; return ((Test-Path -LiteralPath $f -PathType Leaf) -and $listed.ContainsKey('Data\' + $rel) -and (Sha $f) -eq $listed['Data\' + $rel]) }
+$plKept = @(if (Test-Path -LiteralPath (P $kp 'plugins')) { Get-ChildItem -LiteralPath (P $kp 'plugins') -File | ForEach-Object { $_.Name } | Sort-Object })
+Yes ('the plugins folder holds each placed plugin: ' + ($plKept -join ' ')) (($plKept -join ' ') -eq 'Alpha.esp Beta.esp Eps.esp Gamma.esp Zeta.esp')
+Yes '  each the copy files.txt names, Eps.esp patched and Gamma.esp the FOMOD''s choice' (@($plKept | Where-Object { -not (Kept (P $kp 'plugins') $_) }).Count -eq 0 -and $plKept.Count -eq 5)
+Yes 'the menus folder holds Pi.bsa and Interface\pi.swf at their paths, each the copy files.txt names' ((Kept (P $kp 'menus\Data') 'Pi.bsa') -and (Kept (P $kp 'menus\Data') 'Interface\pi.swf'))
+$nf = P $T 'nf-holding'
+$r = NodeFails '--holding' @('-CollectionArchive', $colKeep, '-Revision', '5', '-Cache', $cache, '-Record', $nf, '-KeepPlugins')
+YesR 'Check-SkyUIMenus.js --holding ending 3 stops the run, naming the mod, and writes no record' ($r.Code -eq 1 -and $r.Out -match 'Pi \(mod 112, file 900012\): Check-SkyUIMenus\.js --holding ended 3, so which of its archives SkyUI''s menu check reads is not known' -and -not (Test-Path -LiteralPath (P $nf 'files.txt'))) $r
+
+# Mod Organizer 2 from GitHub, which the stand-in answers for: an error, and
+# bytes that are not the pin, each stop the run and leave nothing in the cache;
+# the pinned bytes are kept and used.
+$moName2 = 'Mod.Organizer-9.9.8.7z'
+$moPath2 = '/ModOrganizer2/modorganizer/releases/download/v9.9.8/' + $moName2
+$moUrl2 = 'https://github.com' + $moPath2
+$moFile2 = P $cache ('mo2\' + $moName2)
+Put $moRec ([ordered]@{ version = '9.9.8'; url = $moUrl2; name = $moName2; size = (Get-Item -LiteralPath $moFile).Length; sha256 = (Sha $moFile) } | ConvertTo-Json)
+Control @{ github = @{ $moPath2 = @{ status = 404 } } }
+$r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'wj-404'), '-Modlist', '-Mo2Record', $moRec)
+YesR 'GitHub answering 404 for Mod Organizer 2 stops the run, naming the address' ($r.Code -eq 1 -and $r.Out.Contains('GitHub answered 404 for ' + $moUrl2 + '.') -and -not (Test-Path -LiteralPath $moFile2) -and -not (Test-Path -LiteralPath (P $T 'wj-404\thornswood.wabbajack'))) $r
+Control @{ github = @{ $moPath2 = @{ path = $arc['alpha'] } } }
+$r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'wj-other'), '-Modlist', '-Mo2Record', $moRec)
+YesR 'a download that is not the pinned Mod Organizer 2 stops the run and is deleted' ($r.Code -eq 1 -and $r.Out.Contains('The download of ' + $moUrl2 + ' is not the Mod Organizer 2 ') -and $r.Out -match 'It was deleted\.' -and -not (Test-Path -LiteralPath $moFile2) -and -not (Test-Path -LiteralPath (P $T 'wj-other\thornswood.wabbajack'))) $r
+Control @{ github = @{ $moPath2 = @{ path = $moFile } } }
+$r = Run @('-CollectionArchive', $colFull, '-Revision', '5', '-Cache', $cache, '-Record', (P $T 'wj-got'), '-Modlist', '-Mo2Record', $moRec)
+YesR 'the pinned Mod Organizer 2, downloaded, is kept in the cache and the modlist is written' ($r.Code -eq 0 -and (Test-Path -LiteralPath $moFile2) -and (Sha $moFile2) -eq (Sha $moFile) -and (Test-Path -LiteralPath (P $T 'wj-got\thornswood.wabbajack'))) $r
+Control @{ github = @{} }
 
 # ---- the key, across every run ---------------------------------------------------
 Yes ('no run printed the key, in ' + $script:outs.Count + ' runs') (@($script:outs | Where-Object { $_.Contains($KEY) }).Count -eq 0)
