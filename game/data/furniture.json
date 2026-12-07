@@ -8,7 +8,8 @@
     "limits.types says which kinds of base may be placed. STAT is off until a dev check shows the server keeps a placed static.",
     "pieces: item and recipe are the MISC and COBJ form ids in Thornswood-Content.esp (scripts/mods/Add-ContentRecords.py writes a row only while its type is on).",
     "base is the vanilla record the piece stands as. A container base must not respawn and must carry no contents of its own.",
-    "inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench."
+    "inputs are what the woodworking bench takes; Build-RecipeTable.ps1 ranks the recipe by its dearest input, Woodwright's by the bench.",
+    "road: true lets a piece also be laid out of doors outside the towns, its owner's until they pick it up and gone at the next server restart (#8129, Patrick, 6 Dec 2026: the bedroll)."
   ],
   "limits": {
     "perBuilding": 40,
@@ -36,7 +37,7 @@
       "base": "6b57b:Skyrim.esm", "type": "FURN", "value": 70, "weight": 15,
       "inputs": [["6f993:Skyrim.esm", 5], ["800e4:Skyrim.esm", 2], ["5ace4:Skyrim.esm", 1]] },
     { "key": "bedroll", "item": "16005", "recipe": "16085", "edid": "ThornswoodFurnitureBedroll", "name": "Bedroll",
-      "base": "36ed3:Skyrim.esm", "type": "FURN", "value": 20, "weight": 6,
+      "base": "36ed3:Skyrim.esm", "type": "FURN", "value": 20, "weight": 6, "road": true,
       "inputs": [["800e4:Skyrim.esm", 2], ["3f7f8:Skyrim.esm", 3]] },
     { "key": "bed", "item": "16006", "recipe": "16086", "edid": "ThornswoodFurnitureBed", "name": "Bed",
       "base": "30091:Skyrim.esm", "type": "FURN", "value": 50, "weight": 30,

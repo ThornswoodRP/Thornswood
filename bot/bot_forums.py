@@ -17,12 +17,13 @@ from bot_testing import KNOWN_STATE, _utc_stamp, task_tag_of
 from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
     TASK_TAG, finding_gone, github_changed_since, github_closed_since,
     github_comments, github_issue, github_open_findings, github_timeline,
-    issue_deleted, DONE_ON_MERGE_BY, DONE_ON_MERGE)
+    issue_deleted, DONE_ON_MERGE_BY, DONE_ON_MERGE, FIX_AUTHORS, HAND_FIX,
+    MERGE_FOOTER, fix_commits_said, _github_get)
 from bot_task_text import (_all_marked, _marked, checked_since, dev_chunks, dev_render,
     dev_task_of, fix_refs, issue_tags, main_task_of, strip_footer,
     test_task_of)
-from bot_post_rules import (fix_in_main, post_problems, refuse_off_loop,
-    task_server_line)
+from bot_post_rules import (DUPLICATE_RULE, NOT_IN_MAIN, fix_in_main,
+    latest_main_release, post_problems, refuse_off_loop, task_server_line)
 
 
 # How often #dev-test-tasks asks whether each post's issue is still there.
@@ -65,8 +66,6 @@ def _known_marked(issue, comments):
 HANDOFF = re.compile(r'Dev deployment [1-9][0-9]* runs build-[0-9][0-9A-Za-z._-]* \([0-9a-f]{40}\)\. '
                      r'Main task prepared for fix comment ([1-9][0-9]*)\.\n\n'
                      r'_Known issue handoff, \.github/workflows/close-shipped\.yml_')
-HAND_FIX = re.compile(r'^Fixed by [0-9a-fA-F]{7,40} \(pull request #[1-9][0-9]*\)\.')
-MERGE_FOOTER = '_Done on merge, .github/workflows/done-on-merge.yml_'
 
 
 def prepared_main_task(issue, comments):
@@ -81,7 +80,7 @@ def prepared_main_task(issue, comments):
         if receipt:
             receipts.add(int(receipt[1]))
         elif ((trusted and DONE_ON_MERGE.match(body) and body.endswith(MERGE_FOOTER)) or
-              (comment.get('author_association') in ('OWNER', 'MEMBER', 'COLLABORATOR') and HAND_FIX.match(body))):
+              (comment.get('author_association') in FIX_AUTHORS and HAND_FIX.match(body))):
             fix = i, comment, body
     if fix is None or fix[1].get('id') not in receipts:
         return None
@@ -167,22 +166,73 @@ class _BotTitles(object):
         self.forum = forum
         self.me_id = me_id
         self.by = None
+        self.listed = set()
 
-    async def find(self, title):
+    async def _list(self):
         if self.by is None:
             self.by = {}
             for th in await _bot_threads(self.forum, self.me_id):
                 self.by.setdefault(str(getattr(th, 'name', '')), th)   # the oldest
+                self.listed.add(th.id)
+
+    async def find(self, title):
+        await self._list()
         return self.by.get(title)
+
+    async def ids(self):
+        """The id of every post of the bot's in the forum, open and closed."""
+        await self._list()
+        return set(self.listed)
 
     def add(self, title, th):
         if self.by is not None:
             self.by.setdefault(title, th)
+            self.listed.add(th.id)
 
     def forget(self, tid):
         if self.by is not None:
             for title in [t for t, th in self.by.items() if getattr(th, 'id', None) == tid]:
                 del self.by[title]
+            self.listed.discard(tid)
+
+
+# Posts Discord said were deleted, by forum id (#8128): the bot hears each
+# deletion as it happens (on_raw_thread_delete, bot_roadmap.py), and the
+# next pass over that forum asks whether a record still points at one.
+_DELETED = {}
+# The forums whose records this process has checked against Discord's own
+# list of the bot's posts. Once per forum per start, since a deletion made
+# while the bot was down was never heard.
+_LISTED = set()
+
+
+def thread_deleted(forum_id, thread_id):
+    """Discord deleted thread_id from the channel forum_id."""
+    _DELETED.setdefault(forum_id, set()).add(thread_id)
+
+
+async def gone_posts(forum, rec, titles):
+    """
+    The keys of rec whose post is no longer in the forum: deleted since the
+    last pass, or, on this process's first pass over the forum, missing from
+    the bot's list of its posts there. Until 6 Dec a record was kept after
+    its post was gone, so the pass took the issue as posted for good: 54
+    Main test tasks deleted on 21 Nov at 8:00 PM, under the bot's token but
+    not by its pass, never went up again (#8128). A pass forgets each of
+    these, so the issue is read again and its post made again when its
+    comment still stands; a post comes down through its issue, never by hand.
+    """
+    fid = getattr(forum, 'id', None)
+    listed = None
+    if fid not in _LISTED and rec:
+        listed = await titles.ids()     # with no record, the forum is not read
+    _LISTED.add(fid)
+    # Taken after the list: a post deleted while it was being read is in one
+    # of the two.
+    deleted = _DELETED.pop(fid, set())
+    return sorted((k for k, v in rec.items()
+                   if v.get('thread_id') in deleted
+                   or (listed is not None and v.get('thread_id') not in listed)), key=int)
 
 
 async def _forum_post(forum, title, body, tags, me_id=None, titles=None):
@@ -481,6 +531,11 @@ async def known_issues_once(forum, state, get=None, save=None, me_id=None, say=N
         if have.get('channel_id') != getattr(forum, 'id', None) or 'thread_id' not in have:
             rec.pop(key, None)
             state['_dirty'] = True
+    for key in await gone_posts(forum, rec, titles):
+        log('known issues: the post for #%s is gone from Discord; its issue is read again' % key)
+        rec.pop(key, None)
+        read.pop(key, None)
+        state['_dirty'] = True
     for key, have in list(retired.items()):
         if have.get('channel_id') != getattr(forum, 'id', None) or type(have.get('thread_id')) is not int:
             retired.pop(key, None)
@@ -649,10 +704,56 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
     An issue whose last test task
     says Server: Dev, from the day
     #dev-test-tasks began (state['dev_since']), gets no post here: it is
-    in #dev-test-tasks. Returns the issue numbers posted, edited and removed.
+    in #dev-test-tasks. A post refused for a rule that rests on something
+    outside the issue (no main Release carries the fix yet; another issue's
+    post holds the title) is read again when that changes, though the issue
+    itself has not (#8128). Returns the issue numbers posted, edited and
+    removed.
     """
     loop = asyncio.get_running_loop()
     titles = _BotTitles(forum, me_id)     # this pass's one list of its posts (#4332)
+    # The newest main Release, read once a pass and only when asked: what a
+    # refusal for "not in the latest main release" was checked against is
+    # kept in state['refused_main'] (issue number: that Release's tag).
+    release = {}
+    checked = state.setdefault('refused_main', {})
+    for key in [k for k in checked if 'main:' + k not in (state.get('refused') or {})]:
+        checked.pop(key, None)      # its refusal was lifted or forgotten
+        state['_dirty'] = True
+
+    async def main_tag():
+        if 'tag' not in release:
+            try:
+                release['tag'] = await loop.run_in_executor(
+                    None, latest_main_release, get or _github_get)
+            except Exception:
+                release['tag'] = None    # not known: nothing is read again for it
+        return release['tag']
+
+    def taken_titles(key):
+        return [v.get('sig', '').split('\n')[0] for k, v in rec.items() if k != key]
+
+    async def outside_changed(key):
+        # Whether a refusal said for this issue rests on a fact that has
+        # changed since: a newer main Release than the one it was checked
+        # against, or a title no other issue's post holds any more. The read
+        # mark is the issue's update time, which neither of these moves, so
+        # until 6 Dec such a post was never read again: 44 Main test tasks
+        # stayed refused as "not in the latest main release" after a main
+        # Release carried their fixes (#6711's among them).
+        said = (state.get('refused') or {}).get('main:' + key)
+        if not said:
+            return False
+        rules = said.split('\n')
+        if NOT_IN_MAIN in rules:
+            now = await main_tag()
+            if now is not None and checked.get(key) != now:
+                return True
+        for rule in rules:
+            m = DUPLICATE_RULE.match(rule)
+            if m and m.group(1) not in taken_titles(key):
+                return True
+        return False
     dev_since = state.get('dev_since')
     since = state.get('since')
     if not since:
@@ -667,14 +768,22 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         if task is None:
             return False, True  # no post is made of it (task_post_of)
         timeline = await loop.run_in_executor(None, github_timeline, num, get)
-        refs = await loop.run_in_executor(None, fix_refs, timeline, get)
-        inmain = await loop.run_in_executor(None, fix_in_main, *refs, get)
-        taken = [v.get('sig', '').split('\n')[0] for k, v in rec.items()
-                 if k != str(num)]
+        prs, commits = await loop.run_in_executor(None, fix_refs, timeline, get)
+        # And the merges its comments name, as Close-ShippedIssues reads
+        # them (#8223).
+        commits = list(commits) + [c for c in fix_commits_said(comments) if c not in commits]
+        tag = await main_tag()
+        inmain = await loop.run_in_executor(None, fix_in_main, prs, commits, get, tag)
+        if inmain is False and tag:
+            if checked.get(str(num)) != tag:
+                checked[str(num)] = tag
+                state['_dirty'] = True
+        elif checked.pop(str(num), None) is not None:
+            state['_dirty'] = True
         return await refuse_off_loop(state, 'main', num, post_problems(
             'main', post[0], post[1],
             server=task_server_line(issue, comments, task[4]),
-            fix_in_main=inmain, taken_titles=taken), say)
+            fix_in_main=inmain, taken_titles=taken_titles(str(num))), say)
 
     closed = await loop.run_in_executor(None, github_closed_since, since, get)
     # Each closed issue read at its update time and left with no post (or
@@ -685,6 +794,11 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
     # passes (#4331, #5184).
     read = state.setdefault('tasks_read', {})
     for key in [k for k in read if int(k) not in closed]:
+        read.pop(key, None)
+        state['_dirty'] = True
+    for key in await gone_posts(forum, rec, titles):
+        log('test tasks: the post for #%s is gone from Discord; its issue is read again' % key)
+        rec.pop(key, None)
         read.pop(key, None)
         state['_dirty'] = True
 
@@ -829,7 +943,8 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
                 and have.get('form') == TASK_FORM):
             continue
         mark = '%s|%s' % (issue.get('updated_at'), TASK_FORM)
-        if read.get(key) == (mark + '|kept' if have else mark):
+        if (read.get(key) == (mark + '|kept' if have else mark)
+                and not await outside_changed(key)):
             continue                # read at this update time: nothing to do
         comments = await loop.run_in_executor(None, github_comments, num, get)
         task = test_task_of(issue, comments, dev_since)
@@ -976,6 +1091,21 @@ async def dev_tasks_once(forum, state, get=None, save=None, me_id=None, now=None
     rec = state.setdefault('dev', {})
     read = state.setdefault('dev_read', {})
     changed = await loop.run_in_executor(None, github_changed_since, mark, get)
+    for key in await gone_posts(forum, rec, titles):
+        # Only a changed issue is read, so a gone post's issue is read here.
+        if int(key) not in changed:
+            try:
+                changed[int(key)] = await loop.run_in_executor(
+                    None, github_issue, int(key), get)
+            except Exception:
+                # Not read this pass: asked again on the next one.
+                thread_deleted(getattr(forum, 'id', None), rec[key].get('thread_id'))
+                continue
+        log('dev test tasks: the post for #%s is gone from Discord; its issue is '
+            'read again' % key)
+        rec.pop(key, None)
+        read.pop(key, None)
+        state['_dirty'] = True
     posted, edited, removed, refused = [], [], [], []
     newest = mark
     for num in sorted(changed):

@@ -787,7 +787,7 @@ yes('the miner page says the same', /kept on the character/.test(mWhere) &&
 {
   ranks['88:miner']='master';w=restart();w.svc.offer(88,'ebony');
   w.ctx.__identityToken='old';w.ctx.classGate=()=>{w.ctx.__identityToken='new';return null;};
-  w.ctx.isVein=()=>true;w.ctx.ORES_BY_BASE={test:EBONY};w.ctx.ORE_ONE_PLACE=['Ebony Ore'];
+  w.ctx.isVein=()=>true;w.ctx.withinResourceReach=()=>true;w.ctx.ORES_BY_BASE={test:EBONY};w.ctx.ORE_ONE_PLACE=['Ebony Ore'];
   const start=gm.indexOf('function mineOre(actorId, refrId, baseDesc) {'),end=gm.indexOf('\n}\n',start)+2;
   vm.runInContext(gm.slice(start,end),w.ctx);w.ctx.mineOre(88,here[0],'test');
   yes('the outer mining caller cannot replace the session before rare-work capture',have(88,EBONY.ore)===0);

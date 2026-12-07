@@ -41,7 +41,7 @@
 //   {"do":"face","what":"crop","forms":["bcf48:Skyrim.esm"]}  the nearest crop plot of those bases
 //   {"do":"watch","what":"activate","form":"64b3f:Skyrim.esm"}  was a press on it sent, is it picked
 //   {"do":"face","what":"ref","ref":"a9d96:Skyrim.esm","out":250,"side":1}  stand before that reference
-//   {"do":"refs","refs":["a9d96:Skyrim.esm"]}  what the game holds for each: drawn, open, loaded
+//   {"do":"refs","refs":["a9d96:Skyrim.esm"],"nodes":["DoorLeft"]}  what the game holds for each: drawn, open, loaded, its nodes
 //   {"do":"wait","for":"time","ms":1500}   a pause, so a shot catches a message
 //   {"do":"wait","for":"running","ms":10000}  the world kept running that long
 // Any step may carry "task": <issue>; a failing one ends that test task and
@@ -470,6 +470,26 @@ function readRefs(pc, s) {
       cell: read(function () { const c = ref.getParentCell(); return c ? (c.getFormID() >>> 0).toString(16) : ''; }),
       dist: typeof x === 'number' && typeof y === 'number' && typeof z === 'number' ? Math.round(Math.hypot(x - px, y - py, z - pz)) : null
     });
+    // Named nodes of its 3D (#7480: a gate's two leaves, DoorLeft and
+    // DoorRight, against the frame they hang in): whether the node is there,
+    // its scale, and its spot in the world and in its parent, as the game's
+    // own NetImmerse reads them. Only once the 3D is loaded, when there is a
+    // node to read.
+    if (Array.isArray(s.nodes) && rows[rows.length - 1].loaded === true) {
+      const N = sp.NetImmerse;
+      rows[rows.length - 1].nodes = s.nodes.map(function (nm) {
+        const n = String(nm);
+        if (!N) { return { node: n, has: 'no NetImmerse in this platform' }; }
+        const has = read(function () { return N.hasNode(ref, n, false); });
+        if (has !== true) { return { node: n, has: has }; }
+        return {
+          node: n, has: true,
+          scale: read(function () { return Math.round(N.getNodeScale(ref, n, false) * 1000) / 1000; }),
+          world: [round(read(function () { return N.getNodeWorldPositionX(ref, n, false); })), round(read(function () { return N.getNodeWorldPositionY(ref, n, false); })), round(read(function () { return N.getNodeWorldPositionZ(ref, n, false); }))],
+          local: [round(read(function () { return N.getNodeLocalPositionX(ref, n, false); })), round(read(function () { return N.getNodeLocalPositionY(ref, n, false); })), round(read(function () { return N.getNodeLocalPositionZ(ref, n, false); }))]
+        };
+      });
+    }
   }
   let on = '';
   try { const r = sp.Game.getCurrentCrosshairRef(); on = r ? refName(r) : ''; } catch (e) { on = 'threw: ' + e; }

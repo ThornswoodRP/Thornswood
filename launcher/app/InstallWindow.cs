@@ -664,7 +664,10 @@ namespace Thornswood
             }
 
             string colour;
-            txtSkyrim.Text = InstallPlace.SaySkyrim(skyrimDrive, root, out colour);
+            // The same fact Install's gate reads (CanInstall): with no Steam
+            // copy, a Vortex folder somewhere else still gives a drive, and
+            // the line would talk about drives while Install stays off (#4704).
+            txtSkyrim.Text = InstallPlace.SaySkyrim(skyrimPath.Length == 0 ? "" : skyrimDrive, root, out colour);
             txtSkyrim.Foreground = B(colour);
             txtEarlier.Text = InstallPlace.SayEarlier(earlier, installRoot, out colour);
             txtEarlier.Foreground = B(colour);
@@ -825,14 +828,14 @@ namespace Thornswood
 
         // ---------------------------------------------------------------- the four boxes
 
-        /// <summary>Install is on only while every box is ticked, looked at again on each tick and untick.</summary>
+        /// <summary>Install is on only while every box is ticked and Steam's copy of Skyrim was found (InstallPlace.CanInstall), looked at again on each tick and untick.</summary>
         void Gate()
         {
             if (btnGo == null || installing || finished) return;
             var all = new bool?[agree.Length + 1];
             all[0] = chkAge.IsChecked;
             for (int i = 0; i < agree.Length; i++) all[i + 1] = agree[i].IsChecked;
-            btnGo.IsEnabled = InstallAgreements.AllTicked(all);
+            btnGo.IsEnabled = InstallPlace.CanInstall(skyrimPath, InstallAgreements.AllTicked(all));
         }
 
         /// <summary>The browser, on one of the site's own pages and nothing else.</summary>

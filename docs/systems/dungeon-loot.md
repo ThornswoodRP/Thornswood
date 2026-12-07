@@ -13,6 +13,32 @@ of a dungeon or anywhere else. What this pays is created by the
 server, the same way a scene quest creates its reward, and goes into
 the pack of the person who opened the chest. See [Gold](gold.md).
 
+## The door asks first
+
+E on a door into a dungeon, a cave, or a sewer that has a tier does not
+open it. A panel comes up instead (Patrick, 6 December 2026, #8088). It
+names the place and says it is active. It shows the tier, out of four,
+and what that tier means: how much tougher its enemies are, and how much
+gold its chests hold and how soon they fill again. It says how many other
+people are inside now, and how many of them are in your party. Nobody is
+named. Enter goes in through that door. Turn back, or Escape, leaves the
+door shut.
+
+The tier is the one on the table below, so the panel and the chests say
+the same thing. The enemies there have that tier too:
+
+| Tier | Enemy health | Enemy damage |
+| --- | --- | --- |
+| 1 | as Skyrim made them | as Skyrim made them |
+| 2 | a quarter more | a tenth more |
+| 3 | half again | a fifth more |
+| 4 | twice | about a third more |
+
+A place is every room with a tier joined to it by doors. A door between
+two rooms of one place never asks, and neither does the way out. A
+locked door says it is locked and asks nothing. When you are no longer
+at the door by the time you press Enter, you are told to press it again.
+
 ## What opens
 
 A chest, an urn, a coffin, a sarcophagus, a strongbox, a coffer, a
@@ -32,11 +58,14 @@ tier.
 | 2 | 12 to 35 | 45 minutes | 32 in 100 | 9 in 100 | novice |
 | 3 | 25 to 70 | 60 minutes | 42 in 100 | 14 in 100 | novice, rarely master |
 | 4 | 50 to 120 | 90 minutes | 55 in 100 | 22 in 100 | novice, or master |
+| 5 | 100 to 250 | 120 minutes | 65 in 100 | 30 in 100 | novice or master, half each |
 
 The boss chest at the end of a place pays one tier above the place:
 its gold, goods, tome and exclusive rolls are the next row's. A boss
-chest in a tier 4 place has no row above it and pays tier 4, with the
-exclusive roll made a second time. Every boss chest holds a spell tome
+chest in a tier 5 place has no row above it and pays tier 5, with the
+exclusive roll made a second time. Tier 5 is the Legend tier of the
+dungeon tier design Patrick settled on 6 December 2026 (#8102); until
+then tier 4 was the top, and its boss chests paid tier 4. Every boss chest holds a spell tome
 or a dungeon exclusive for certain: when neither roll comes up, one of
 the two is put in, the tome or the exclusive in proportion to their
 chances on that row. It rests for the place's own time, like every
@@ -65,7 +94,7 @@ glowing mushroom for shock. Decided by Patrick on 26 October 2026
 ## Spell tomes
 
 This is how a tome gets into a pack when nobody handed one over. The
-chest rolls novice tomes, and at tier 3 and tier 4 it can also roll a
+chest rolls novice tomes, and from tier 3 up it can also roll a
 master tome. Apprentice, adept, and expert tomes are not in this roll.
 
 A person who is not a mage can learn from a tome only after a master

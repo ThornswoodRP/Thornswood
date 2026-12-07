@@ -304,6 +304,9 @@ Yes '2b one limited run at a time holds the task: the lock is taken before a lef
     $farLim.Contains('catch [Threading.AbandonedMutexException] { $limitedHeld = $true }') -and
     $farLim.IndexOf('$limitedLock.ReleaseMutex()') -gt $farLim.IndexOf('try { Unregister-ScheduledTask -TaskName $limitedTask') -and
     $farLim.IndexOf('$limitedLock.ReleaseMutex()') -lt $farLim.IndexOf("if (`$limitedWhy)"))
+Yes '2b the run reads its task through Schedule.Service, whose last run time is the run''s on Server 2022 too (#8058)' (
+    $farLim.Contains('$svc = New-Object -ComObject Schedule.Service') -and $farLim.Contains('$t = $svc.GetFolder(''\'').GetTask($limitedTask)') -and
+    $farLim.Contains('$ran = $t.LastRunTime -ge $started.AddSeconds(-5)') -and -not $farLim.Contains('Get-ScheduledTaskInfo -'))
 Yes '2b what the wrapper said and its zip are read only as files of their own, and a run with no EXIT stops' (
     $farLim.Contains("foreach (`$n in 'said.txt', 'back.zip')") -and $farLim.Contains('$it.LinkType') -and $farLim.Contains('without saying how the tool ended'))
 Yes '2b the archives get a read rule for the task''s SID on the store''s own files' ($farLim.Contains('Get-ChildItem -LiteralPath $store -File -Recurse') -and $farLim.Contains('($fsr::ReadAndExecute -bor $fsr::Synchronize)'))

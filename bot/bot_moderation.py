@@ -83,6 +83,9 @@ _MOD_DID = {
     'unclaim': 'ended a claim held by %s',
     'rent': 'set the rent on the claim of %s',
     'norent': 'took the rent off the claim of %s',
+    # Staff picking up somebody's bedroll laid on the road (#8129): the who is
+    # its owner, and the why says where it lay.
+    'roadbedroll': 'picked up a bedroll %s laid on the road',
     # A free building granted to somebody (#6894): the who is who got it.
     'grant': 'granted a building to %s',
     # Rent handed over in person, marked paid on the Office page (#3895).
