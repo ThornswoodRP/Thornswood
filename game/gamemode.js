@@ -81159,11 +81159,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     try { mp.set(actorId, DELVE_PROPERTY, { done: had }); }
     catch (e) { qlog('could not keep', marked.join(' '), 'for', Number(actorId).toString(16) + ':', e); return []; }
     for (var k = 0; k < marked.length; k++) {
-      try {
-        if (typeof say === 'function') {
-          say(actorId, 'You have done what ' + nameOf(marked[k]) + ' asks. Return to the trader who gave you the work.');
-        }
-      } catch (e2) { /* the work is already done */ }
+      say(actorId, 'You have done what ' + nameOf(marked[k]) + ' asks. Return to the trader who gave you the work.');
     }
     qlog(Number(actorId).toString(16), 'did', marked.join(' '), 'in', cell);
     return marked;
