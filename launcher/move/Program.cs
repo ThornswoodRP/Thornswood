@@ -47,6 +47,11 @@ namespace Thornswood
     /// When the new launcher is already installed for this account, nothing
     /// is installed over it: it is started, and the old launcher's folder
     /// still goes.
+    ///
+    /// When a step fails, the message box says why in the launcher's own
+    /// plain words (launcher\app\Failure.cs, compiled in, #4633), never
+    /// Windows' own sentence, and the whole exception goes to the install's
+    /// Profile\launcher.log (Swallow.cs) (#8399).
     /// </summary>
     static partial class Move
     {
@@ -61,11 +66,15 @@ namespace Thornswood
             string exe = System.Reflection.Assembly.GetExecutingAssembly().Location;
             string launcherDir = Path.GetDirectoryName(exe);
             string root = Path.GetDirectoryName(launcherDir);
+            Swallow.LogFile = Path.Combine(root, "Profile", "launcher.log");
 
             // 1. The swap script's sign that this started.
             ClearOld(exe + ".old");
             TryDelete(exe + ".bad");
 
+            // What the step that fails was working on, when Windows' exception
+            // does not name it (starting a program names no file).
+            string what = null;
             try
             {
                 string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
@@ -73,6 +82,7 @@ namespace Thornswood
                 if (File.Exists(Path.Combine(Path.Combine(local, "Thornswood"), "install-root.txt")) && File.Exists(newExe))
                 {
                     RemoveShortcuts(exe);
+                    what = "the new launcher (" + newExe + ")";
                     var start = new ProcessStartInfo(newExe);
                     start.WorkingDirectory = Path.GetDirectoryName(newExe);
                     start.UseShellExecute = true;
@@ -103,6 +113,7 @@ namespace Thornswood
                 RemoveShortcuts(exe);
 
                 // 6.
+                what = "the new launcher's setup";
                 // Started in the temp folder, so the new launcher it starts
                 // does not hold Root\Launcher as its current folder.
                 var run = new ProcessStartInfo(setup);
@@ -117,17 +128,31 @@ namespace Thornswood
                 TryDelete(setup);
 
                 // 7.
+                what = null;
                 RemoveAfterExit(launcherDir);
                 return 0;
             }
             catch (Exception ex)
             {
-                MessageBox.Show(
-                    "Thornswood is moving to its new launcher, and this step did not finish:\n\n" + ex.Message +
-                    "\n\nNothing of your install was removed. Start Thornswood again to try once more, or install the new launcher from thornswood.net/downloads.",
-                    "Thornswood", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(Said(ex, what), "Thornswood", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return 1;
             }
+        }
+
+        /// <summary>
+        /// What the message box says when a step fails: the reason in
+        /// Failure's plain words (its own sentence when this program threw
+        /// it), never the exception's Message, and the next step. The whole
+        /// exception goes to Swallow.LogFile, and the box names that log only
+        /// when it was written.
+        /// </summary>
+        public static string Said(Exception ex, string what)
+        {
+            string why = Failure.Why("the move to the new launcher", ex, what);
+            if (why.Length > 0) why = char.ToUpperInvariant(why[0]) + why.Substring(1);
+            return "Thornswood is moving to its new launcher, and this step did not finish:\n\n" + why + "." +
+                "\n\nNothing of your install was removed. Start Thornswood again to try once more, or install the new launcher from thornswood.net/downloads." +
+                (Swallow.Written ? "\n\nThe details are in " + Swallow.LogFile + ". Send that file if you ask for help on the Discord." : "");
         }
 
         /// <summary>"dev" when config.json's Channel or UpdateBranch says dev, otherwise "main", as the old launcher read it.</summary>
