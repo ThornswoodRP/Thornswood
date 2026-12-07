@@ -1636,6 +1636,21 @@ foreach ($k in @($shippedNotOurs.Keys)) {
     $gone[$k] = $shippedNotOurs[$k]
 }
 # ==== end thornswood shipped not ours ====
+# ==== thornswood nothing made here is gone ====
+# tests\test-4798-made-here-not-gone.ps1 runs this block on its own.
+#
+# What the launcher makes or builds on each computer is never gone, however it
+# came onto the list (#4798): carried from the record before, put there by the
+# #1261 loop, or named by records\shipped-not-ours.json (RaceMenu's menu, which
+# the launcher now makes from RaceMenu's own archive). An update would delete
+# it, by name or by its sha256, and the next Play would make it again.
+# Test-ShipMadeHere says which; Ship-Rules' delete list never names one.
+foreach ($k in @($gone.Keys)) {
+    if (-not (Test-ShipMadeHere $k)) { continue }
+    $gone.Remove($k)
+    Say "  $k is made on each computer, so it is not listed as gone" 'DarkGray'
+}
+# ==== end thornswood nothing made here is gone ====
 foreach ($k in @($gone.Keys)) {
     if ($now.ContainsKey($k)) { $gone.Remove($k); continue }
     if ($gone[$k] -eq 'always') { continue }
