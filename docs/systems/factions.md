@@ -97,7 +97,9 @@ can leave.
 
 Staff have every permission on every book, including a book they were
 not invited to. Staff can rename, remove someone, disband, and hand a
-business to a character who is already a member. A faction's book is
+business to a character who is already a member. The cap of one
+business on an account holds here too: a business is not handed to a
+character whose account already owns another one. A faction's book is
 not handed on: it moves with its Leader role. Removing someone from
 the book does not take a Discord role off the account.
 

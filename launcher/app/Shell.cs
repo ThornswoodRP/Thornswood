@@ -4789,6 +4789,10 @@ namespace Thornswood
             if (revision < 0) revision = Checks.CollectionRevision(cfg);
             string problem = CollectionProblem(revision);
             bool stale = problem == "stale";
+            // Shown before its title changes: the title is a polite live
+            // region (MainWindow.axaml), and a screen reader is told of a
+            // change only on a title it can see (#5663).
+            updateBar.IsVisible = true;
 
             if (stale)
             {
@@ -4834,7 +4838,6 @@ namespace Thornswood
                     "profile of its own, so the Skyrim you already play is left alone. Nothing else " +
                     "here comes right until that is done, updates included.";
             }
-            updateBar.IsVisible = true;
             // Ahead has no button (#4115): there is nothing to install, and
             // every collection page leads to the same revision or a newer one.
             InstallShown(problem != "ahead");

@@ -213,8 +213,8 @@ kept from `ThornswoodRP/Thornswood`, every five minutes (`KNOWN_ISSUES_EVERY`,
 never under a minute), with a token for that repository's issues: the one
 the box admin service's App makes every half hour into
 `C:\Thornswood-Admin\for-bot\github-token.json` (`GITHUB_TOKEN_FILE`), issues
-write on Thornswood alone (#5184), or while that has none, `GITHUB_TOKEN` from
-`bot.env.json`. Reading them is all these forums need; the token
+write on Thornswood alone (#5184). The old `GITHUB_TOKEN` in `bot.env.json`
+is no longer read (#6073): it expired. Reading them is all these forums need; the token
 also needs issues write, for the comments the bot leaves on an issue and for
 Report a problem below, which files new ones. No token, none is kept, said
 once in the log.
@@ -397,14 +397,21 @@ board themselves, from two places, and each one becomes an issue in
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
 hub's Sessions page at that session (`/sessions?find=<session>`). The
-repository is public, so no Discord id goes in the issue, not even in a link
-(#7820): the issue names the character and profile, and the bot's post for
-the report in the staff channel links the account's sessions by Discord id,
-which is where a report from Discord, or one with no open session, sends
-staff. What the tester typed goes into the
+repository is public, so nothing that says who sent a report or where they
+stood goes in the issue: no Discord id, not even in a link (#7820), and no
+name, profile, cell or position (#5505). A problem from the game names its
+row in the site's inbox by id (`report i...`), which the Inbox on the hub
+shows beside the character and place, and which goes at 365 days with the
+other reports. A problem from Discord has no row there; the bot's post for
+it in the staff channel names the sender beside the issue's number. Either
+way that post links the account's sessions by Discord id, which is where a
+report from Discord, or one with no open session, sends staff. What the
+tester typed goes into the
 issue inside a `<pre>` block, so nothing in it can mention anybody or turn
 into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
-`tests\test-3155-report-problem.js` the game's and the site's.
+`tests\test-3155-report-problem.js` the game's and the site's, and
+`bot\tests\test-5505-report-issue-private.py` that nothing of who or where
+reaches the issue.
 
 **Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
 nothing read these two forums: every suggestion and finding posted there

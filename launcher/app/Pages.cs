@@ -172,7 +172,10 @@ namespace Thornswood
 
             var sp = new StackPanel();
             var t = new TextBlock();
-            t.Text = r.Title; t.FontSize = 13.5; t.FontWeight = FontWeight.SemiBold;
+            // The result in words as well as the dot's colour, so it reads
+            // without colour and a screen reader says it (#5663).
+            string result = r.Level == 0 ? "Passed" : r.Level == 1 ? "Warning" : "Problem";
+            t.Text = result + ": " + r.Title; t.FontSize = 13.5; t.FontWeight = FontWeight.SemiBold;
             t.Foreground = Res("Ink"); t.TextWrapping = TextWrapping.Wrap;
             sp.Children.Add(t);
 

@@ -160,9 +160,16 @@ function blockDelete(name) {
     /* Up once the site says ready or NOT READY: it says that right after its
        first retention sweep, in the same callback, so the sweep's files are
        all written by then however busy the machine is (#4082). No clock of
-       its own: the harness clock stops a site that never comes up (#5882). */
+       its own: the harness clock stops a site that never comes up (#5882).
+       The sweep's lines go to stderr and the ready line to stdout, two pipes
+       that reach here in either order, so on 6 Dec 2026 a merge queue run read
+       the log at ready before the held-stuck.png line had come in (#8096's
+       queue run). So this waits for that line too: the site wrote it before
+       ready, and a site that never says it is stopped by the harness clock,
+       with what it printed. */
     try {
-      await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o), 'ready');
+      await siteFiles.saying(srv, (o) => /\[thornswood-docs\] (ready|NOT READY): /.test(o) &&
+        /gallery-retention[^\n]*held-stuck\.png/.test(o), 'ready, with its first sweep said');
       PORT = siteFiles.saidPort(out); up = true;
     } catch (e) { /* it stopped first, and out says why */ }
     if (!up) throw new Error('the scratch site never came up:\n' + out);

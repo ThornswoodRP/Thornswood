@@ -155,7 +155,11 @@ if (block) {
       v.chests === 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.');
   yes('A8 it counts everybody inside the whole place, the room past the first too, and who of them is in the party',
       v.people === 2 && v.party === 1 && v.inside === '2 other people are inside now, 1 of them from your party.');
-  yes('A9 and nobody is named', JSON.stringify(v).indexOf('101') < 0 && JSON.stringify(v).indexOf('102') < 0);
+  // v.at is the time it was shown (Date.now()), whose digits hold 101 or 102
+  // in a few runs in a hundred, so it is left out, and an id is looked for as
+  // a whole number, never inside a longer one.
+  const shown = Object.keys(v).filter(function (k) { return k !== 'at'; }).map(function (k) { return JSON.stringify(v[k]); }).join(' ');
+  yes('A9 and nobody is named', !/(^|[^0-9])10[12]([^0-9]|$)/.test(shown));
 
   // The doors that never ask.
   W.actors[ME].cell = TEMPLE;

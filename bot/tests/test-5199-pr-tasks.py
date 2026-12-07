@@ -27,6 +27,11 @@ It holds:
     held to the bot's rules for known issue posts and to an open finding,
     and every open finding the body names with no test task needs one, or
     "unchanged" (#7080); the engine pin's pull request is not asked.
+  - each open issue named with Refs and not closed says which it is (#8144):
+    a test task, "No test task for #N:" or "More to come on #N:", read with
+    done-on-merge.yml's pattern; a bare Refs, two of them, one beside Closes
+    and one with no Refs are refused, comments and fences say nothing, and
+    the engine pin's pull request is not asked.
 
 The real bot module is imported. Never connects to anything.
 """
@@ -447,6 +452,86 @@ try:
 finally:
     pr_tasks._get = real_get
     for key, value in saved_context_env.items():
+        if value is None:
+            os.environ.pop(key, None)
+        else:
+            os.environ[key] = value
+
+# ---- Refs says which (#8144): each open issue the body names with Refs, and
+# does not close, has a test task, a "No test task for #N:" line or a "More
+# to come on #N:" line.
+yes('done-on-merge.yml reads "No test task for #N:" lines with the pattern pr_tasks.py holds',
+    r"'(?i)^\s*No test task for #(\d+)\s*:'" in wf
+    and pr_tasks.NO_TASK.pattern == r'(?i)^\s*No test task for #(\d+)\s*:')
+yes('  and writes the Fixed by and no-task lines Close-ShippedIssues.ps1 closes an issue with',
+    "'Fixed by {0} (pull request #{1}).'" in wf and "'No test task: nobody would notice this fix.'" in wf)
+REFS_ISSUES = {301: {'number': 301, 'state': 'open'}, 302: {'number': 302, 'state': 'closed'},
+               303: {'number': 303, 'state': 'open', 'pull_request': {'url': 'x'}}}
+
+
+def rp(body, head=''):
+    got, _s = pr_tasks.refs_problems(body, lambda n: REFS_ISSUES.get(n), head_ref=head)
+    return [r for _w, rs in got for r in rs]
+
+
+yes('Refs read as named, in lists and with a colon, but not inside a comment or a fence',
+    pr_tasks.referenced('Refs: #1, #2 and #3\nrefs #4\n<!-- Refs #9 -->\n```\nRefs #8\n```\n') == {1, 2, 3, 4})
+yes('a bare Refs for an open issue is refused, and the rule names the three ways to say it',
+    any(r.startswith('Refs: issue 301 is open') and 'No test task for #301' in r
+        and 'More to come on #301' in r and 'Test task for #301' in r for r in rp('Refs #301\n')))
+yes('  a test task answers it', rp('Refs #301\n' + MAIN.replace('#101', '#301')) == [])
+yes('  and so does "No test task for #N:"',
+    rp('Refs #301\n\nNo test task for #301: nobody would notice this fix.\n') == [])
+yes('  and so does "More to come on #N:"', rp('Refs #301\n\nMore to come on #301: the box step.\n') == [])
+yes('  and Closes needs none', rp('Closes #301\n') == [])
+yes('  nor does a closed issue or a pull request named with Refs', rp('Refs #302, #303\n') == [])
+yes('  a line in an HTML comment or a fenced block answers nothing',
+    rp('Refs #301\n<!-- No test task for #301: x -->\n```\nMore to come on #301: y\n```\n') != [])
+yes('two of the three for one issue are refused',
+    any('say one' in r for r in rp('Refs #301\nNo test task for #301: x.\nMore to come on #301: y\n'))
+    and any('say one' in r for r in rp('Refs #301\n' + MAIN.replace('#101', '#301') + '\nNo test task for #301: x.\n')))
+yes('a line for an issue the body also closes is refused',
+    any('also closes issue 301' in r for r in rp('Closes #301\nNo test task for #301: x.\n')))
+yes('a line for an issue with no Refs line is refused',
+    any('no Refs line' in r for r in rp('No test task for #301: x.\n')))
+yes('"No test task" for a closed issue or a pull request is refused, since the merge writes nothing there',
+    any(r.startswith('Issue') for r in rp('Refs #302\nNo test task for #302: x.\n'))
+    and any(r.startswith('Issue') for r in rp('Refs #303\nNo test task for #303: x.\n')))
+yes('the engine pin\'s pull request is not asked about a bare Refs', rp('Refs #301\n', head='engine-pin/next') == [])
+yes('with no issue reader a bare Refs is said to be skipped',
+    pr_tasks.refs_problems('Refs #301\n', None)[1] == ['refs'])
+
+refs_env = ('GITHUB_TOKEN', 'GITHUB_REPOSITORY', 'PR_NUMBER', 'HEAD_REF', 'PR_BODY',
+            'GITHUB_EVENT_NAME', 'GITHUB_RUN_ATTEMPT', 'PR_EVENT_BODY', 'GITHUB_EVENT_PATH')
+saved_refs_env = {k: os.environ.get(k) for k in refs_env}
+refs_pr = {'number': 11, 'body': 'Refs #301\n',
+           'base': {'repo': {'full_name': 'o/r'}},
+           'head': {'ref': 'some/change', 'repo': {'full_name': 'o/r'}}}
+
+
+def refs_get(token, path):
+    if path == 'repos/o/r/pulls/11':
+        return refs_pr
+    if path.startswith('repos/o/r/issues/'):
+        return REFS_ISSUES.get(int(path.rsplit('/', 1)[1]))
+    raise AssertionError('unexpected read: ' + path)
+
+
+pr_tasks._get = refs_get
+try:
+    for k in refs_env:
+        os.environ.pop(k, None)
+    os.environ.update({'GITHUB_TOKEN': 'fixture-token', 'GITHUB_REPOSITORY': 'o/r', 'PR_NUMBER': '11'})
+    code, out = run_env()
+    yes('main() fails a bare Refs for an open issue with exit 1 and names the issue',
+        code == 1 and 'FAIL  issue 301, which the body names with Refs' in out)
+    refs_pr['body'] = 'Refs #301\n\nNo test task for #301: nobody would notice this fix.\n'
+    code, out = run_env()
+    yes('main() passes it with a "No test task" line, with exit 0',
+        code == 0 and 'PASS  what the body says of issue 301' in out)
+finally:
+    pr_tasks._get = real_get
+    for key, value in saved_refs_env.items():
         if value is None:
             os.environ.pop(key, None)
         else:
