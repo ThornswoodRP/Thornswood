@@ -78,6 +78,7 @@
     "take-back.ts",
     "staff-heal.ts",
     "staff-crafting.ts",
+    "staff-down.ts",
     "staff-needs.ts",
     "shared-resource-stock.ts",
     "staff-inspect.ts",
