@@ -38,7 +38,7 @@ try{
   const actor=w.person(0xff004557,{profileId:1001,name:'Port Keeper',cell:'3c:Skyrim.esm',pos:[10,0,0]});
   const other=w.person(0xff004558,{profileId:1002,name:'Visitor',cell:'3c:Skyrim.esm',pos:[10,0,0]});
   const crate=w.idOf('1a003:Skyrim.esm');
-  w.record('17696:Skyrim.esm','CONT');w.ref(crate,{base:'17696:Skyrim.esm',cell:'3c:Skyrim.esm',pos:[12,0,0]});
+  w.record('c2cdb:Skyrim.esm','CONT');w.ref(crate,{base:'c2cdb:Skyrim.esm',cell:'3c:Skyrim.esm',pos:[12,0,0]});
   yes('the full gamemode boots with normal staff ship/cart routes',w.boot());
   if(w.loaded()){
     w.arrive(actor);w.arrive(other);w.run(15000);w.activate(crate,actor);

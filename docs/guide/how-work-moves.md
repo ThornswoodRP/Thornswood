@@ -154,10 +154,12 @@ The short form of the rules. The same decisions, with the dates they were made, 
   a setting name (WEBVIEW2_LIKE_THIS), a name out of the code (PutInServerOrder,
   camelCase), our own words for how we work (demoting, worktree, squash, CI),
   and the same line twice. On 26 and 27 Sep all of those went out to the
-  launcher, the site and Discord. And "The load order moved, so start a new
-  character" is added by Publish-Update only when the plugins that are on, or
-  their order, really changed; it used to follow any byte of plugins.txt and
-  told testers to start over three times in two days. The shape:
+  launcher, the site and Discord. Changes to the enabled plugin order are
+  recorded in the publishing log. Existing characters carry forward, and
+  changes that move full plugin indices require a verified migration before
+  the collection can be published. See
+  [Changing the collection](../COLLECTION-CHANGES.md#changing-the-order-or-a-rule).
+  The shape:
 
   ```
   .\scripts\release\Ship.ps1 -Channel dev "The Downgrade button shows its progress and says why it stopped

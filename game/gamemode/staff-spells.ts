@@ -812,11 +812,18 @@ function thornswoodBooks(env) {
     return { book: null, rest: '', why: 'Which book? Name it.' };
   }
 
-  function memberByName(book, who) {
+  function memberByName(book, who, staff) {
     var low = String(who || '').trim().toLowerCase();
     if (!low) { return { member: null, why: 'Who?' }; }
     var exact = [], part = [];
     var rows = book.members || [];
+    var number = staff ? characterNumberFromToken(low) : null;
+    if (number !== null) {
+      if (!number) { return { member: null, why: 'Use a character number like #123456789.' }; }
+      var members = rows.filter(function (row) { return Number(row.pid) === number; });
+      return members.length === 1 ? { member: members[0], why: '' }
+        : { member: null, why: 'No single member of the book is character #' + number + '.' };
+    }
     for (var i = 0; i < rows.length; i++) {
       var n = String(rows[i].name || '').toLowerCase();
       if (n === low) { exact.push(rows[i]); }
@@ -1049,11 +1056,12 @@ function thornswoodBooks(env) {
   function editMember(book, pid, rest) {
     var bits = pipes(rest);
     var verb = String(bits[0] || '').toLowerCase();
+    var staff = rolesOf(pid).staff;
     if (verb === 'remove') {
-      if (!hasPerm(book, pid, 'Invite') && !rolesOf(pid).staff) {
+      if (!hasPerm(book, pid, 'Invite') && !staff) {
         return 'You cannot remove someone from that book.';
       }
-      var who = memberByName(book, bits.slice(1).join(' '));
+      var who = memberByName(book, bits.slice(1).join(' '), staff);
       if (!who.member) { return who.why; }
       if (Number(who.member.pid) === Number(book.owner)) {
         return 'The owner stays until the book is disbanded or handed on.';
@@ -1069,7 +1077,7 @@ function thornswoodBooks(env) {
     }
     if (verb === 'role') {
       if (!hasPerm(book, pid, 'Roles')) { return 'You cannot set roles in that book.'; }
-      var person = memberByName(book, bits[1] || '');
+      var person = memberByName(book, bits[1] || '', staff);
       if (!person.member) { return person.why; }
       if (Number(person.member.pid) === Number(book.owner)) {
         return 'The owner is not put on a role.';
@@ -1094,11 +1102,20 @@ function thornswoodBooks(env) {
     if (book.leader) {
       return 'This book moves with the ' + book.leader + ' role in Discord, not by hand.';
     }
-    var who = memberByName(book, pipes(rest).join(' '));
+    var who = memberByName(book, pipes(rest).join(' '), true);
     if (!who.member) { return who.why; }
     if (Number(who.member.pid) === Number(book.owner)) { return 'They already own it.'; }
+    // One business to a Discord account, as founding holds it (#4889): a
+    // hand-on to an account that already owns another business is refused.
+    // Another character on the owner's own account still owns just this one.
+    var toAccount = rolesOf(who.member.pid).account;
+    var already = book.kind === 'business' ? ownsKind(toAccount, 'business') : null;
+    if (already && already !== book) {
+      return who.member.name + '\'s Discord account already has a business, ' + already.name +
+             ', and an account has one. It stays with its owner.';
+    }
     book.owner = Number(who.member.pid);
-    book.account = rolesOf(book.owner).account;
+    book.account = toAccount;
     save();
     refresh();
     return who.member.name + ' owns ' + book.name + ' now.';

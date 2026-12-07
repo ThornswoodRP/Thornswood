@@ -939,6 +939,23 @@
     draw();
   }
 
+  /*
+    A PAIR THAT CANNOT CONNECT SAYS SO (#4639). When ICE has failed again
+    after its restart, no route between the two computers works, and voice
+    between them never will this session. That used to go only to the
+    plugin's log, so in the game both people simply never heard each other
+    and neither knew why. Each side's own ICE fails, so each side tells its
+    own person, once for that connection, in the chat they read.
+  */
+  function tellCannotHear(rec) {
+    if (rec.toldCannotHear) return;
+    rec.toldCannotHear = true;
+    var c = window.thornswoodChat;
+    if (!c || typeof c.add !== 'function') return;
+    c.add([{ text: 'You and ' + (rec.name || 'somebody near you') + ' can\'t hear each other. Voice found no way ' +
+                   'between your two computers. Text chat still reaches them.', color: '#c98b6b' }], 'plain');
+  }
+
   function open(id, info, initiator) {
     // No connection is built unless this page is the one playing the audio.
     // In relay mode the launcher is, and with no audio context there is
@@ -1005,6 +1022,7 @@
         report('peer', (rec.name || id) +
                ' ice failed twice. STUN is not enough for this pair, ' +
                'which needs a TURN relay.');
+        tellCannotHear(rec);
         return;
       }
       rec.restarts++;
@@ -1013,8 +1031,13 @@
     };
 
     pc.ontrack = function (e) {
+      // A second track for the same person (a renegotiation) replaces the
+      // first, and the first comes out of the graph rather than staying
+      // wired to the panner with nothing holding it (#4782).
+      unplug(rec);
       var src = ctx.createMediaStreamSource(e.streams[0]);
       src.connect(panner);
+      rec.src = src;
       // Chromium will not pump a WebRTC stream through WebAudio unless the
       // stream is also attached to a media element. It is muted: the audible
       // path is the panner.
@@ -1070,20 +1093,44 @@
     */
     if (!rec) return;
 
-    // Glare. Two offers crossed in flight, so somebody has to give way.
-    var collision = m.sdp.type === 'offer' &&
-                    (rec.makingOffer || rec.pc.signalingState !== 'stable');
+    /*
+      Glare. Two offers crossed in flight, so somebody has to give way.
+
+      An offer is only a collision when this side has an offer of its own
+      out. While the answer to that offer is still being applied, the state
+      reads have-local-offer, but this side's offer is already settled: the
+      next offer from the other side came after their answer, and it is the
+      next negotiation, not a crossed one (#4639). It used to be taken for
+      glare there, and the impolite side ignored it, so the polite side sat
+      on its offer for good: its microphone never reached this side, and it
+      could not negotiate again. In a room of twelve whose microphones all
+      open after the room is up, every polite side answers and offers again
+      in the same moment: tests/test-4639-voice-pairs.js left a pair that
+      way in 7 rooms of 40 on this code before. The standard rule (perfect
+      negotiation) counts the answer being applied as stable, and the
+      browser applies the two in the order they came.
+    */
+    var ready = !rec.makingOffer && (rec.pc.signalingState === 'stable' || rec.applyingAnswer);
+    var collision = m.sdp.type === 'offer' && !ready;
     if (collision && !rec.polite) {
       return;
     }
 
+    // Settled whichever way the browser takes the answer.
+    var answer = m.sdp.type === 'answer';
+    if (answer) rec.applyingAnswer = true;
+    var applied = function () { if (answer) rec.applyingAnswer = false; };
     rec.pc.setRemoteDescription(m.sdp).then(function () {
+      applied();
       rec.haveRemote = true;
       flushIce(rec);
       if (m.sdp.type !== 'offer') return null;
       return rec.pc.setLocalDescription().then(function () {
         post({ t: 'sdp', to: m.from, sdp: rec.pc.localDescription });
       });
+    }, function (e) {
+      applied();
+      throw e;
     }).catch(function (e) {
       report('peer', (rec.name || m.from) + ' sdp failed: ' + e);
     });
@@ -1118,11 +1165,31 @@
     rec.pc.addIceCandidate(m.candidate).catch(function () { });
   }
 
+  /* A person's incoming stream, out of the audio graph: the source node and
+     the muted element that keeps Chromium pumping it. disconnect() with no
+     argument, pause() and close() do not throw, so nothing here is caught. */
+  function unplug(rec) {
+    if (rec.src) rec.src.disconnect();
+    rec.src = null;
+    if (rec.el) { rec.el.pause(); rec.el.srcObject = null; }
+    rec.el = null;
+  }
+
+  /*
+    Everything open() built for a person comes down here, the audio nodes
+    too. Closing the connection ends the stream but leaves the source, the
+    panner and the gain wired to the speakers, and the audio thread went on
+    running every one of them for the rest of the session: one set for each
+    person who left, each roster blip, and each time the chat socket dropped
+    and the whole mesh was rebuilt (#4782).
+  */
   function drop(id) {
     var rec = conns.get(id);
     if (!rec) return;
-    try { rec.pc.close(); } catch (e) { }
-    try { if (rec.el) { rec.el.pause(); rec.el.srcObject = null; } } catch (e) { }
+    rec.pc.close();
+    unplug(rec);
+    rec.panner.disconnect();
+    rec.gain.disconnect();
     conns.delete(id);
     draw();
   }

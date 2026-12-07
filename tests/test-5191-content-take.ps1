@@ -34,8 +34,10 @@
     6. the merge release runs the content checks over the build it took, in
        shares, and releases (and keeps it as content-dev) only when they
        pass; the gate's pick lays the newest build and hands it to its
-       shares, which hold no token, and the nightly, the named harnesses and
-       the gate map's runs lay it after their checkout.
+       shares, which hold no token, and the nightly and the named harnesses
+       lay it after their checkout; the gate map lays it once, in its job
+       "prepare", and its trace's shares and its Linux run lay that one
+       (#8060), with no token.
 
   Writes only under its own folder in TEMP, which it removes. Exit 1 when
   any check fails.
@@ -284,6 +286,9 @@ try {
         $content -match 'Resolve-ContentBuiltCommit -Event \$event -Head \$env:GITHUB_SHA' -and
         $content -match "(?s)- name: Check out the merge the box built\s+if: \`$\{\{ steps\.built\.outputs\.commit != github\.sha \}\}\s+uses: actions/checkout@[0-9a-f]{40}.*?ref: \`$\{\{ steps\.built\.outputs\.commit \}\}" -and
         $content -match 'commit: \$\{\{ steps\.built\.outputs\.commit \}\}')
+    Check '5 a Content callback compares the current source key before selecting the release checkout' (
+        $content -match 'Get-ThornswoodContentKey -Repo \$PWD\.Path -Commit \$env:GITHUB_SHA -Server dev -Paths \$paths' -and
+        $content -match 'Resolve-ContentBuiltCommit -Event \$event -Head \$env:GITHUB_SHA .* -HeadContentKey \$headKey')
     $after = $wf.Substring($wf.IndexOf("`n  checks-pick:"))
     Check '5 every job after it checks out that merge, and the release names it, never the run''s own commit' (
         ([regex]::Matches($after, 'ref: \$\{\{ needs\.content\.outputs\.commit \}\}')).Count -eq 4 -and
@@ -324,7 +329,7 @@ try {
     # Checkout options may follow persist-credentials. They are still part of
     # checkout, not an intervening step that could read stale content tables.
     $laysNewest = '(?s)actions: read.*?persist-credentials: false\n(?:[ \t]*\n|        [^\n]*\n|      #[^\n]*\n)*      - name: Lay the newest content build\n        uses: \./\.github/actions/lay-content\s*\n'
-    foreach ($w in @(@('nightly.yml', 'harnesses'), @('harnesses.yml', 'harnesses'), @('gate-map.yml', 'trace'), @('gate-map.yml', 'linux'), @('load-test.yml', 'load'))) {
+    foreach ($w in @(@('nightly.yml', 'harnesses'), @('harnesses.yml', 'harnesses'), @('gate-map.yml', 'prepare'), @('load-test.yml', 'load'))) {
         $b = ([IO.File]::ReadAllText((Join-Path $root ".github\workflows\$($w[0])")) -replace "`r`n", "`n")
         $at = $b.IndexOf("`n  $($w[1]):"); $body = $b.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
         Check "6 $($w[0]) $($w[1]) lays the newest build right after its checkout" ($at -ge 0 -and $body -match $laysNewest)
@@ -334,6 +339,15 @@ try {
             Check '6 keeping checkout credentials is still refused' ($body.Replace('persist-credentials: false', 'persist-credentials: true') -notmatch $laysNewest)
             Check '6 another action cannot stand in for laying content' ($body.Replace('uses: ./.github/actions/lay-content', 'uses: ./another-action') -notmatch $laysNewest)
         }
+    }
+    # The gate map lays one build for all its runs (#8060): its shares and
+    # its Linux run each lay the one the job "prepare" laid and handed on.
+    $gm = ([IO.File]::ReadAllText((Join-Path $root '.github\workflows\gate-map.yml')) -replace "`r`n", "`n")
+    Check '6 gate-map.yml: prepare hands the build it laid to the gate''s runs, for this run only' ($gm -match '(?s)  prepare:.*?uses: \./\.github/actions/lay-content\s+with:\s+keep: \$\{\{ runner\.temp \}\}/content-laid\s.*?- name: Hand the build to the gate''s runs.*?name: content-laid\s.*?retention-days: 1')
+    foreach ($j in 'trace', 'linux') {
+        $at = $gm.IndexOf("`n  ${j}:"); $body = $gm.Substring($at + 1); $end = [regex]::Match($body.Substring(3), '\n  [a-z-]+:\n'); if ($end.Success) { $body = $body.Substring(0, $end.Index + 3) }
+        Check "6 gate-map.yml: $j lays prepare's build before it runs the gate, with no token" ($at -ge 0 -and $body -match '(?m)^    needs: prepare$' -and
+            $body -match '(?s)persist-credentials: false\n.*?name: content-laid.*?Get-ContentBuild\.ps1 -Newest -ArtifactDir .*?Run-Gate\.ps1 ' -and $body -notmatch 'github\.token|GH_TOKEN|actions: read|lay-content')
     }
     # 7. No job downloads the build itself (#6359): every lay in a workflow
     # is the action's, which names the build, has GitHub's download step take

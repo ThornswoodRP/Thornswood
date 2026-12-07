@@ -41,6 +41,7 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 $Repo = Split-Path -Parent (Split-Path -Parent $Here)
 . (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'Windows.ps1')
+. (Join-Path (Join-Path (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)) 'tests') 'OwnProcesses.ps1')
 
 $script:pass = 0
 $script:fail = 0
@@ -147,7 +148,9 @@ catch {
 finally {
     # Anything the runs left: node or cmd.exe with this folder on its line.
     foreach ($p in @(Get-CimInstance Win32_Process -EA SilentlyContinue | Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($work, [StringComparison]::OrdinalIgnoreCase) -ge 0 -and $_.ProcessId -ne $PID })) {
-        Stop-Process -Id $p.ProcessId -Force -EA SilentlyContinue
+        # By its mark: one may end between the list and the stop, and its
+        # number go to another harness's process (#7922).
+        Stop-MarkedProcess (Get-ProcessMark $p)
     }
     Remove-Item -LiteralPath $work -Recurse -Force -EA SilentlyContinue
 }

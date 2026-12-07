@@ -38,6 +38,15 @@
 
   var ID = 'ts-journal';
   var data = null;
+  /*
+    The journals: what this person owns, what is shared with them and the
+    answer to their last save. The server sends them on a property of their
+    own (thornswoodSocialJournals) when they change or the panel opens, not
+    in the P and J panel it sends every time anything on it moves (#4485);
+    setJournals takes them. Until it has, they are read off the panel.
+  */
+  var journalData = null;
+  function jd() { return journalData || data; }
   var shown = false;
   var root = null;
   // JournalKey's name as bound, from the front (setKey); J on a fresh
@@ -331,7 +340,7 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  function books() { return (data && data.journals) || []; }
+  function books() { var d = jd(); return (d && d.journals) || []; }
   function bookOf(id) {
     var b = books();
     for (var i = 0; i < b.length; i++) { if (b[i].id === id) { return b[i]; } }
@@ -467,7 +476,7 @@
     }
     html += '<button class="item go" data-new="1" style="margin-top:8px">New journal</button>';
 
-    var shared = (data && data.shared) || [];
+    var shared = (jd() && jd().shared) || [];
     html += '<h3>Shared with you</h3>';
     if (!shared.length) {
       html += '<div class="none">Nothing. A page only shows here while the person who wrote it is online.</div>';
@@ -518,10 +527,10 @@
         }
         if (this.getAttribute('data-shared') !== null) {
           var index = Number(this.getAttribute('data-shared'));
-          var sharedSnapshot = JSON.stringify(((data && data.shared) || [])[index]);
+          var sharedSnapshot = JSON.stringify(((jd() && jd().shared) || [])[index]);
           leavePage(function () {
             readingShared = index; openBook = ''; openPage = ''; editing = false; openGroup = ''; draw();
-          }, function () { return sharedSnapshot !== undefined && JSON.stringify(((data && data.shared) || [])[index]) === sharedSnapshot; });
+          }, function () { return sharedSnapshot !== undefined && JSON.stringify(((jd() && jd().shared) || [])[index]) === sharedSnapshot; });
           return;
         }
         var bookId = this.getAttribute('data-book');
@@ -968,7 +977,7 @@
     if (openGroup) { drawGroup(main); return; }
 
     if (readingShared >= 0) {
-      var sh = ((data && data.shared) || [])[readingShared];
+      var sh = ((jd() && jd().shared) || [])[readingShared];
       if (!sh) { put(main, '<div class="none">Gone.</div>'); return; }
       var out = '<div class="from">' + esc(sh.title) + ', from ' + esc(sh.from) +
                 (sh.whole ? ' (the whole journal)' : ' (shared pages)') + '</div>';
@@ -1069,8 +1078,8 @@
   }
 
   function reconcileDraft() {
-    if (!pageDraft || !data) return;
-    var answer = data.journalSave;
+    if (!pageDraft || !jd()) return;
+    var answer = jd().journalSave;
     var book = bookOf(pageDraft.journalId), page = book && pageOf(book, pageDraft.pageId);
     if (answer && answer.status === 'saved' && answer.journalId === pageDraft.journalId &&
         answer.pageId === pageDraft.pageId && answer.title === pageDraft.title && answer.text === pageDraft.text &&
@@ -1235,31 +1244,39 @@
       if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
       draw();
     },
-    setData: function (d) {
-      resetDestructive();
-      var sourceWasMissing = draftSourceMissing();
-      data = d || null;
-      reconcileDraft();
-      // The new journal has arrived, so New answers the next press again.
-      if ((newAt || newQueued) && books().length !== newFrom) { newAt = 0; newFrom = -1; newQueued = false; }
-      /*
-        Redrawn on every push, and that is a real cost: typing into a page and
-        having a friend log in would otherwise rebuild the textarea under the
-        cursor. So a draw that would replace the text box leaves it alone
-        while it has focus.
-      */
-      if (!shown) { return; }
-      if (sourceWasMissing || draftSourceMissing()) { draw(); return; }
-      var el = document.activeElement;
-      if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
-      draw();
-    }
+    setData: function (d) { took(function () { data = d || null; }); },
+    // The journals, from their own property (#4485): see journalData.
+    setJournals: function (j) { took(function () { journalData = j || null; }); }
   };
+
+  // What setData and setJournals do once their part is in.
+  function took(put) {
+    resetDestructive();
+    var sourceWasMissing = draftSourceMissing();
+    put();
+    reconcileDraft();
+    // The new journal has arrived, so New answers the next press again.
+    if ((newAt || newQueued) && books().length !== newFrom) { newAt = 0; newFrom = -1; newQueued = false; }
+    /*
+      Redrawn on every push, and that is a real cost: typing into a page and
+      having a friend log in would otherwise rebuild the textarea under the
+      cursor. So a draw that would replace the text box leaves it alone
+      while it has focus.
+    */
+    if (!shown) { return; }
+    if (sourceWasMissing || draftSourceMissing()) { draw(); return; }
+    var el = document.activeElement;
+    if (el && root && root.contains && root.contains(el) && typing(el)) { return; }
+    draw();
+  }
 
   build();
   // Owner updates can precede this asynchronously loaded script (#1275).
   if (window.thornswoodSocialView) {
     window.thornswoodJournal.setData(window.thornswoodSocialView);
+  }
+  if (window.thornswoodJournalView) {
+    window.thornswoodJournal.setJournals(window.thornswoodJournalView);
   }
   tell('ready');
 })();

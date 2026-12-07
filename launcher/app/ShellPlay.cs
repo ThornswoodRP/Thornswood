@@ -565,8 +565,9 @@ namespace Thornswood
                 // simply nothing said.
                 try { Presence.Start(cfg, PresenceLog); } catch (Exception ex) { Swallow.Note("Shell.Play, Presence.Start", ex); }
 
-                try { File.WriteAllText(Paths.PlayedFile, DateTime.Now.ToString("o")); } catch (Exception ex) { Swallow.Note("Shell.Play, writing Paths.PlayedFile", ex); }
-                playStartedAt = DateTime.Now;
+                try { File.WriteAllText(Paths.PlayedFile, DateTime.UtcNow.ToString("o")); } catch (Exception ex) { Swallow.Note("Shell.Play, writing Paths.PlayedFile", ex); }
+                playStartedAt = Stopwatch.GetTimestamp();
+                playStartedUtc = DateTime.UtcNow;
                 Stats.StartedPlaying();
                 BuildStatRow();
                 Thread.Sleep(1200);

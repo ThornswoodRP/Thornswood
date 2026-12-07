@@ -37,7 +37,6 @@ const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const net = require('net');
 const http = require('http');
 
 const SERVER = process.env.VOICE_SERVER || path.join(__dirname, '..', 'voice-server.js');
@@ -51,41 +50,48 @@ function yes(what, cond) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* A port nobody is on right now, from the machine. Builds run side by side on
-   the VPS, so a fixed number can be another run's (#1703). Nothing is asked
-   of it until this run's service has said it is listening there. */
-function freePort() {
-  return new Promise((done) => {
-    const s = net.createServer();
-    s.listen(0, '127.0.0.1', () => {
-      const p = s.address().port;
-      s.close(() => done(p));
-    });
-  });
+/*
+  Every HTTP request to the service goes through ask(), which tells it to
+  close the connection once it has answered, as test-auth.js does (#1962).
+  fetch() keeps a connection open for the next request, and the service
+  closes an idle one on node's five second keep-alive timer; the wait for a
+  line in say() leaves the one place() used idle for up to that long, and on
+  a Windows gate share the next place() went down it as the service closed it
+  and stopped the run on "fetch failed" (#8194). A connection whose answer
+  carried Connection: close is never kept, so each request opens its own. A
+  request that still fails says which one, and why.
+*/
+async function ask(url, init) {
+  const opts = Object.assign({}, init, { headers: Object.assign({}, (init && init.headers) || {}, { connection: 'close' }) });
+  try { return await fetch(url, opts); }
+  catch (e) {
+    throw new Error(((init && init.method) || 'GET') + ' ' + new URL(url).pathname + ' failed: ' +
+                    String(e && e.cause ? (e.cause.code || '') + ' ' + e.cause.message : e));
+  }
 }
 
-/* Waits for srv's own "listening on ...:port" line. If it stops first,
-   something took the port in between or it could not start, and the error
-   says which, with what it printed. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -94,7 +100,6 @@ function listening(srv, port) {
 }
 
 async function service(range) {
-  const port = await freePort();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'localchat-'));
   fs.copyFileSync(SERVER, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(__dirname, '..', 'headlines.js'), path.join(dir, 'headlines.js'));
@@ -102,7 +107,7 @@ async function service(range) {
   // mints (joinToken); one token opens one connection, offered with the
   // handshake (#1337, #1322).
   const env = Object.assign({}, process.env, {
-    THORNSWOOD_VOICE_PORT: String(port),
+    THORNSWOOD_VOICE_PORT: '0',
     THORNSWOOD_VOICE_BIND: '127.0.0.1',
     THORNSWOOD_SITE: SITE,
     THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
@@ -115,9 +120,9 @@ async function service(range) {
   srv.stdout.on('data', (d) => { log += d; });
   srv.stderr.on('data', (d) => { log += d; });
 
+  const port = await listening(srv, 0);
   const base = 'http://127.0.0.1:' + port;
-  await listening(srv, port);
-  const r = await fetch(base + '/health');
+  const r = await ask(base + '/health');
   if (!r.ok) {
     srv.kill();
     throw new Error('the service answered /health with ' + r.status + '. log:\n' + log);
@@ -207,7 +212,7 @@ async function join(svc, profileId, name) {
 
 /* Where everybody stands, as the gamemode would post it. */
 async function place(svc, rows) {
-  const r = await fetch(svc.base + '/positions', {
+  const r = await ask(svc.base + '/positions', {
     method: 'POST', headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ who: rows })
   });
@@ -215,7 +220,7 @@ async function place(svc, rows) {
 }
 
 async function queued(svc) {
-  const r = await fetch(svc.base + '/commands');
+  const r = await ask(svc.base + '/commands');
   const doc = await r.json();
   return doc.commands || [];
 }
@@ -450,7 +455,7 @@ async function on() {
     yes('ON and they are told nobody heard it',
         !!noteOf(c) && noteOf(c).text === 'Nobody near enough to hear that.');
 
-    const hushed = await fetch(svc.base + '/silenced', {
+    const hushed = await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ profiles: { 101: Date.now() + 5 * 60000 } })
     });
@@ -460,7 +465,7 @@ async function on() {
     yes('ON and she is told how long is left',
         !!noteOf(a) && /^Staff have silenced you for another [45] minutes, so that did not reach anybody\.$/.test(noteOf(a).text));
     yes('ON and it is not queued for the game server either', (await queued(svc)).length === 0);
-    await fetch(svc.base + '/silenced', {
+    await ask(svc.base + '/silenced', {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ profiles: {} })
     });
     heard = await say(svc, a, '/ooc back', ['Aela', 'Brand', 'Dagny']);
