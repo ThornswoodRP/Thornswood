@@ -53863,7 +53863,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts). On a
   refusal the engine sends the taker their pack as the server has it
-  (TakeItemEvent::OnFireBlocked, skymp #273, Thornswood #8300), the same
+  (ActionListener's AnswerMove, skymp #273 then #290, Thornswood #8300), the same
   message every successful take sends, and the thing leaves their pack again.
   It is still in the body or container, and opening it again shows it. The
   gamemode only says why; it sends no pack of its own.

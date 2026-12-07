@@ -6,9 +6,9 @@
 
   #8300, #4916. The client moves an item on its own screen first and asks the
   server after. A put, take or drop the gamemode refuses is undone on the
-  client by the engine: PutItemEvent, TakeItemEvent and DropItemEvent send the
-  actor their inventory on OnFireBlocked (skymp #273, unit/RefusedMoveTest.cpp
-  in the fork). So the locked cuffs and a quest item stay in the pack on the
+  client by the engine: every client put, take and drop is answered in
+  ActionListener's AnswerMove, which sends the mover their inventory on any
+  refusal (skymp #273, then #290; unit/RefusedMoveTest.cpp in the fork). So the locked cuffs and a quest item stay in the pack on the
   mover's screen, and the take limit's refused item leaves it, with no resend
   in the gamemode.
 
@@ -45,8 +45,8 @@ try {
   yes('E2 nor does the take limit: its refusal says why and answers, with no resend of its own',
       !packWrite.test(limit) && limit.indexOf('packAsServerHasIt') === -1 &&
       /function refuse\(actorId, text, why\) \{\s*say\(actorId, text\);\s*return why;\s*\}/.test(limit));
-  yes('E3 and the take limit says where the pack is sent back from (TakeItemEvent::OnFireBlocked)',
-      limit.indexOf('TakeItemEvent::OnFireBlocked') !== -1);
+  yes('E3 and the take limit says where the pack is sent back from (ActionListener\'s AnswerMove)',
+      limit.indexOf("ActionListener's AnswerMove") !== -1);
 
   // ================================================================== C
   yes('C1 a drop of the locked pair is refused',
