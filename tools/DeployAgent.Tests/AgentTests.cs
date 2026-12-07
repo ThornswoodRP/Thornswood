@@ -2128,7 +2128,8 @@ public sealed partial class AgentTests : IDisposable
             }
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
-        var src = new AppTokens(FakeGitHub.Api, "O/R", state, new HttpClient(handler), permissions: approvals ? AppTokens.WithApprovals : null);
+        using var http = new HttpClient(handler);
+        var src = new AppTokens(FakeGitHub.Api, "O/R", state, http, permissions: approvals ? AppTokens.WithApprovals : null);
         Assert.Equal("tok", await src.TokenAsync(default));
         Assert.Equal("tok", await src.TokenAsync(default));
         Assert.Empty(problems);
