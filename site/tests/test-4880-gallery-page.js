@@ -88,7 +88,7 @@ async function main() {
       credits.body.indexOf('<script>window.planted4880=1</script>') < 0);
 }
 
-main().catch((e) => { fail++; console.log('FAIL  the harness itself threw: ' + (e && e.stack ? e.stack : e)); }).finally(async () => {
+main().catch((e) => { fail++; console.log('FAIL  the harness itself threw: ' + String(e && e.stack ? e.stack : e).replace(/\n/g, '\n      ')); }).finally(async () => {
   if (server && server.exitCode === null) { const exited = new Promise((r) => server.once('exit', r)); server.kill(); await exited; }
   fs.rmSync(work, { recursive: true, force: true });
   console.log('');
