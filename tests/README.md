@@ -203,6 +203,79 @@ built plugins because releases distribute Last only as its recipe and
 manifest. The hosted source-stage and generated-table checks remain on
 the gate.
 
+## Parts that need the game's own files
+
+These harnesses run on the gate and the nightly like any other, but one part
+of each reads the game's own files: Skyrim.esm and the collection's plugins
+in the Data folder, the load order, Thornswood-Last.esp made from its recipe
+(`tests/last-plugin-made.js`), or the launcher's installed game and its
+records. No gate or nightly machine has the game, so there that part prints
+a SKIP line, and the nightly's summary lists the harness under those that
+passed with parts skipped (#4197). To run that part too, run them on a
+computer where the launcher has installed the game, from pwsh at the
+repository root. Each reads the game where the launcher puts it
+(`C:\Thornswood`, or where `scripts\release\Where.ps1 Install` says); the
+lines that set a variable point the ones that read one there.
+
+```
+$env:THORNSWOOD_DATA = 'C:\Thornswood\Game\Data'
+$env:THORNSWOOD_PLUGINS = 'C:\Thornswood\Profile\Default\plugins.txt'
+$env:TS_DATA = $env:THORNSWOOD_DATA
+$env:TS_PLUGINS = $env:THORNSWOOD_PLUGINS
+$env:GAME_DATA = $env:THORNSWOOD_DATA
+$env:THORNSWOOD_GAME_DATA = $env:THORNSWOOD_DATA
+$env:SKYRIM_ESM = 'C:\Thornswood\Game\Data\Skyrim.esm'
+$env:THORNSWOOD_GAME = 'C:\Thornswood\Game'
+$env:THORNSWOOD_SERVER_DIST = '<built server folder with scam_native.node>'
+node game/tests/test-1896-worldspaces.js
+node game/tests/test-1909-own-worlds.js
+node game/tests/test-2258-house-parts-hidden.js
+node game/tests/test-2484-gates-unlocked.js
+node game/tests/test-2551-place-holds.js
+node game/tests/test-2553-station-sites.js
+node game/tests/test-2622-start-spots.js
+node game/tests/test-2675-hair-dye.js
+node game/tests/test-3101-unbound-start-gear.js
+node game/tests/test-3150-hold-only.js
+node game/tests/test-502-no-bounty.js
+node game/tests/test-516-woodworking-benches.js
+node game/tests/test-other-server-name-gone.js
+node game/tests/test-papyrus-events.js
+node tests/test-2468-last-plugin.js
+node tests/test-2551-building-holds.js
+node tests/test-2679-furniture.js
+node tests/test-3077-floor-items.js
+node tests/test-5191-content-from-sources.js
+node tests/test-arrivals.js
+node tests/test-bard-instruments.js
+node tests/test-third-party.js
+pwsh -NoProfile -File launcher/tests/test-client-by-hash.ps1
+pwsh -NoProfile -File launcher/tests/test-covered-bodies.ps1
+pwsh -NoProfile -File launcher/tests/test-steam-updates.ps1
+pwsh -NoProfile -File scripts/tests/test-bodies-retired.ps1
+pwsh -NoProfile -File scripts/tests/test-master-flag.ps1
+pwsh -NoProfile -File scripts/tests/test-npc-settings.ps1
+pwsh -NoProfile -File tests/test-2177-platform-unused.ps1
+pwsh -NoProfile -File tests/test-address-library.ps1
+pwsh -NoProfile -File tests/test-chargen-gone.ps1
+pwsh -NoProfile -File tests/test-mustcopy-distribution.ps1
+pwsh -NoProfile -File tests/test-no-bethesda-files.ps1
+pwsh -NoProfile -File tests/test-not-ours.ps1
+pwsh -NoProfile -File tests/test-ship-lists.ps1
+pwsh -NoProfile -File tests/test-ship-rules.ps1
+```
+
+- `test-2258-house-parts-hidden.js` also needs HearthFires.esm,
+  `test-5191-content-from-sources.js` Gourmet.esp and
+  `test-bard-instruments.js` PlayFluteLuteDrum.esp in that Data folder.
+- `test-steam-updates.ps1` and `test-chargen-gone.ps1` also read Skyrim's own
+  Steam copy, and `test-npc-settings.ps1` the built server's
+  `scam_native.node`; without them those parts still say SKIP.
+- `test-4197-game-halves.js` holds this list: every harness that reads one
+  of these variables, or makes Thornswood-Last.esp, is in it; every one in
+  it can say SKIP, so a run without the game is never counted as checked;
+  and every variable a harness here reads is set above.
+
 ## A harness that runs box code, or needs Windows
 
 The box runs its scripts in PowerShell 7 (#5356), the same pwsh that runs the
