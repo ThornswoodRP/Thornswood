@@ -557,6 +557,7 @@ public sealed partial class AgentTests : IDisposable
         env.LogBase = "http://box.test:7788/";
         env.LoadSeconds = 10;
         env.TurnSeconds = 10;
+        GiveScripts(s, env);
         var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, Environments = { ["dev"] = env } };
         env.Watch = Temp();
         env.StartSeconds = 2;
@@ -587,6 +588,7 @@ public sealed partial class AgentTests : IDisposable
         env.TurnSeconds = 10;
         env.Watch = Temp();
         env.StartSeconds = 2;
+        GiveScripts(s, env);
         var cfg = new Config { Repo = "O/R", Api = FakeGitHub.Api, Home = home, Environments = { ["main"] = env } };
         Directory.CreateDirectory(Path.Combine(env.Store, News.Folder));
         var server = new Server(env, http) { Tick = TimeSpan.FromMilliseconds(5), Control = new FakeControl(s), Wait = (t, _) => { lock (waits) waits.Add(t); return Task.CompletedTask; } };
@@ -2115,6 +2117,7 @@ public sealed partial class AgentTests : IDisposable
         File.WriteAllText(Path.Combine(s.Root, "data", "scripts", "ActiveMagicEffect.pex"), "pex");
         File.WriteAllText(Path.Combine(s.Root, "data", "manifest.json"), "{}");
         File.WriteAllText(Path.Combine(s.Root, "data", "thornswood-deploy.json"), "{}");
+        GiveScripts(s, env);
         Directory.CreateDirectory(Path.Combine(s.Root, "private"));
         File.WriteAllText(Path.Combine(s.Root, "private", "door.json"), "{\"passKey\":\"SECRET-DOOR\"}");
         File.WriteAllText(Path.Combine(s.Root, "private", "property.json"), "{\"claims\":{}}");
@@ -2158,11 +2161,13 @@ public sealed partial class AgentTests : IDisposable
         Assert.Contains("bot pass: 7 of 7 passed", s.Read(Path.Combine("data", $"deploy-{id}.log")));
 
         // The copy: the new gamemode and the engine, the bot, dev's data
-        // without its game files, of dev's private folder only the merchant
-        // ledger and its mark, no world.
+        // without its game files (its game scripts kept, #8189), of dev's
+        // private folder only the merchant ledger and its mark, no world.
         Assert.NotNull(copyTree);
         Assert.Equal(string.Join("\n", new[] {
             "bot/Bot-Pass.js", "bot/bot.js", "bot/character.js", "pass.txt",
+            "server/data/game-scripts/nirnrootactivatorscript.pex", "server/data/game-scripts/thornswood-scripts.json",
+            "server/data/game-scripts/traplever.pex",
             "server/data/scripts/ActiveMagicEffect.pex", "server/dist_back/skymp5-server.js",
             "server/gamemode.js", "server/private/merchant-ledger.initialized", "server/private/merchant-ledger.json",
             "server/scam_native.node", "server/server-settings.json", "server/thornswood-build.json",

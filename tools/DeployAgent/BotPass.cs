@@ -116,7 +116,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     /// throwaway copy has no use for.</summary>
     public static readonly string[] Dropped = ["discordAuth", "metricsAuth", "masterKey", "additionalServerSettings", "gamemodePath"];
 
-    static readonly string[] FiveMasters = ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"];
+    public static readonly string[] FiveMasters = ["Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm"];
     static readonly string[] GameFileKinds = [".esm", ".esp", ".esl", ".bsa"];
     /// <summary>What the agent and the server write in a data folder, which
     /// the copy makes for itself or has no use for.</summary>
@@ -231,7 +231,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     /// onto (#5219), held to the signed manifest too: the copy runs that
     /// engine and not dev's, so the pass checks what dev will run.</summary>
     public async Task<Outcome> Run(IReadOnlyDictionary<string, string> files, IReadOnlyCollection<string> bot, Action<string> log, Quote quote, CancellationToken ct, string? serverZip = null, string name = "",
-        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null)
+        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null, string? scripts = null)
     {
         if (!bot.Contains(Runs)) return new Outcome("failure", $"not applied: the Release's bot part has no {Runs}, and dev's deploys wait on the bot pass");
         foreach (var n in bot.Concat(Server.ReloadFiles))
@@ -240,7 +240,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         using (var turn = TakeTurn(log, out why))
         {
             if (turn == null) return new Outcome("failure", "not applied: " + why);
-            try { why = Prepare(files, bot, log, serverZip, name, staged, order); }
+            try { why = Prepare(files, bot, log, serverZip, name, staged, order, scripts); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException) { why = e.Message; }
         }
         if (why != "") return new Outcome("failure", "not applied: the bot pass copy could not be made: " + why);
@@ -331,7 +331,7 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
     /// order, when given, is the load order the Deployment writes (#6209),
     /// read in place of dev's.</summary>
     public string Prepare(IReadOnlyDictionary<string, string> files, IReadOnlyCollection<string> bot, Action<string> log, string? serverZip = null, string passName = "",
-        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null)
+        IReadOnlyDictionary<string, string>? staged = null, IReadOnlyList<string>? order = null, string? scripts = null)
     {
         if (!Directory.Exists(RunDir)) return $"{RunDir} is not there; Install-DeployAgent.ps1 makes it with the task";
         // The folder stays, with the rights the installer gave the task on it;
@@ -378,6 +378,15 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         CopyTree(devData, Path.Combine(ServerDir, "data"), f =>
             !GameFileKinds.Contains(Path.GetExtension(f).ToLowerInvariant()) && !AgentOrServerMade(Path.GetFileName(f)) &&
             !(serverZip != null && f.StartsWith(devScripts, StringComparison.OrdinalIgnoreCase)));
+        // The game's scripts (#8189): the folder the Deployment lays out, in
+        // place of dev's, which the data folder above brought.
+        if (scripts != null)
+        {
+            var copyScripts = Path.Combine(ServerDir, "data", ServerScripts.Dir);
+            if (Directory.Exists(copyScripts)) Directory.Delete(copyScripts, true);
+            ServerScripts.CopyDir(scripts, copyScripts);
+            log($"the copy runs the game's scripts the Deployment lays out, not dev's");
+        }
         if (serverZip != null)
         {
             var sums = ServerBuild.Expand(serverZip, ServerDir, out _);
@@ -419,9 +428,15 @@ public sealed class BotPass(EnvConfig env, ITasks tasks)
         // its order, so the copy loads dev's saves the way the server will.
         if (staged != null && staged.TryGetValue(ServerOrder.Settings, out var stagedSettings))
         {
-            var forget = JsonNode.Parse(File.ReadAllText(stagedSettings).TrimStart('\uFEFF'))?["forgetPlugins"];
+            var put = JsonNode.Parse(File.ReadAllText(stagedSettings).TrimStart('\uFEFF'));
+            var forget = put?["forgetPlugins"];
             if (forget is JsonArray) settings["forgetPlugins"] = forget.DeepClone();
             else settings.Remove("forgetPlugins");
+            // The folders the engine reads the game's scripts from (#8189),
+            // as the Deployment writes them.
+            var folders = put?[ServerScripts.Setting];
+            if (folders is JsonArray) settings[ServerScripts.Setting] = folders.DeepClone();
+            else settings.Remove(ServerScripts.Setting);
         }
         if (settings["archives"] is JsonArray ar)
         {

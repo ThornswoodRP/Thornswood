@@ -314,9 +314,11 @@ public sealed class Server(EnvConfig env, HttpClient http)
     /// record: the stop, swap and start then carry the gamemode and plugins
     /// alone. plugins are the server's own plugins from the Release (#6175,
     /// ServerPlugins), by their path under the root to the staged file; they
-    /// are swapped and put back with the rest.</summary>
+    /// are swapped and put back with the rest. scripts, when given, is the
+    /// game's scripts folder laid out for the server (ServerScripts, #8189),
+    /// swapped whole for &lt;data&gt;\game-scripts the way the tables folder is.</summary>
     public async Task<Outcome> ApplyServerBuild(string? zip, byte[] record, IReadOnlyDictionary<string, string> files, string who, Action<string> log, Quote quote, CancellationToken ct, string about = "an update",
-        IReadOnlyDictionary<string, string>? plugins = null)
+        IReadOnlyDictionary<string, string>? plugins = null, string? scripts = null)
     {
         plugins ??= new Dictionary<string, string>();
         foreach (var n in ReloadFiles)
@@ -359,6 +361,8 @@ public sealed class Server(EnvConfig env, HttpClient http)
                 Files.Copy(from, Path.Combine(stage, rel));
             }
             if (files.ContainsKey(Tables.Zip)) Tables.Expand(files[Tables.Zip], Path.Combine(stage, Tables.Dir));
+            // Into the stage inside the root, so the swap is a rename.
+            if (scripts != null) ServerScripts.CopyDir(scripts, Path.Combine(stage, ServerScripts.Dir));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidDataException)
         {
@@ -391,7 +395,9 @@ public sealed class Server(EnvConfig env, HttpClient http)
         var newHeld = Tables.Reads(Path.Combine(stage, "gamemode.js")) ? newTree : "";
         log((zip != null ? $"the stage checks out: server build {rec.Short}, {sums.Count} file(s) held to its record, and gamemode git blob {newBlob}"
                          : $"the stage checks out: the server build it runs, {rec.Short}, kept, and gamemode git blob {newBlob}") +
-            (newTree != "" ? $" with tables tree {newTree}" : "") + (plugins.Count > 0 ? $", and {string.Join(", ", plugins.Keys)}" : ""));
+            (newTree != "" ? $" with tables tree {newTree}" : "") + (plugins.Count > 0 ? $", and {string.Join(", ", plugins.Keys)}" : "") +
+            (scripts != null ? $", and the game's scripts in {ServerScripts.Dir}" : ""));
+        var scriptsAt = Path.Combine(DataDir(), ServerScripts.Dir);
 
         Turn turn;
         try { turn = Turn.Take(env.Turn, who, TimeSpan.FromSeconds(env.TurnSeconds), log); }
@@ -451,6 +457,20 @@ public sealed class Server(EnvConfig env, HttpClient http)
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { why = $"could not swap {Tables.Dir}: {e.Message}"; }
             }
+            // The game's scripts the same way: two renames, the old folder into .prev.
+            var scriptsAside = false;
+            var scriptsPlaced = false;
+            if (why == "" && scripts != null)
+            {
+                try
+                {
+                    if (Directory.Exists(scriptsAt)) { Directory.CreateDirectory(prev); Directory.Move(scriptsAt, Path.Combine(prev, ServerScripts.Dir)); scriptsAside = true; }
+                    Directory.CreateDirectory(Path.GetDirectoryName(scriptsAt)!);
+                    Directory.Move(Path.Combine(stage, ServerScripts.Dir), scriptsAt);
+                    scriptsPlaced = true;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { why = $"could not swap {ServerScripts.Dir}: {e.Message}"; }
+            }
             foreach (var rel in why == "" ? want.Concat(stale) : [])
             {
                 var at = Path.Combine(Root, rel);
@@ -479,7 +499,8 @@ public sealed class Server(EnvConfig env, HttpClient http)
                 TryDelete(stage);
                 PruneOld(log);
                 return new Outcome("success", $"{Which} runs server build {rec.Short} and gamemode blob {newBlob[..12]}" + (newTree != "" ? $" with tables tree {newTree[..12]}" : "") +
-                    (pluginFiles.Count > 0 ? " and the Release's " + string.Join(" and ", pluginFiles.Select(Path.GetFileName)) : "") + ", restarted", newBlob, prevName);
+                    (pluginFiles.Count > 0 ? " and the Release's " + string.Join(" and ", pluginFiles.Select(Path.GetFileName)) : "") +
+                    (scripts != null ? $" and {Directory.EnumerateFiles(scriptsAt, "*.pex").Count()} game scripts" : "") + ", restarted", newBlob, prevName);
             }
 
             // The way back: stop what was started, the new files out, the old ones in, and the old server started.
@@ -511,6 +532,12 @@ public sealed class Server(EnvConfig env, HttpClient http)
                 if (tablesAside) Directory.Move(Path.Combine(prev, Tables.Dir), tablesAt);
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"COULD NOT PUT THE OLD {Tables.Dir} BACK: {e.Message}"); clean = false; }
+            try
+            {
+                if (scriptsPlaced && Directory.Exists(scriptsAt)) Directory.Move(scriptsAt, Path.Combine(stage, ServerScripts.Dir + ".undone"));
+                if (scriptsAside) Directory.Move(Path.Combine(prev, ServerScripts.Dir), scriptsAt);
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log($"COULD NOT PUT THE OLD {ServerScripts.Dir} BACK: {e.Message}"); clean = false; }
             if (clean)
             {
                 var backGm = Path.Combine(Root, "gamemode.js");

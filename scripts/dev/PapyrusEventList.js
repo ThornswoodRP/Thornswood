@@ -21,9 +21,11 @@
 //   ScriptStorageFactory.cpp builds that storage from the built in scripts
 //   (skymp5-server\standard_scripts, compiled into the binary), the data\scripts
 //   folder (the fork's skymp5-scripts\pex, which the server build copies there)
-//   and any archive the "archives" setting names. InitScripts drops a few
-//   scripts by name, and every script but Sweet* on a form below 05000000 in an
-//   exterior while disableVanillaScriptsInExterior is on.
+//   any archive the "archives" setting names and, once the fork reads it (issue
+//   #5035), any folder the "scriptFolders" setting names. InitScripts drops a
+//   few scripts by name and, while the fork still had it, every script but
+//   Sweet* on a form below 05000000 in an exterior with
+//   disableVanillaScriptsInExterior on.
 //
 // records\papyrus-events.json is the list. scripts\dev\Audit-PapyrusEvents.py
 // judges the load order against it, and game\tests\test-papyrus-event-list.js holds
@@ -377,6 +379,10 @@ function readServer(src) {
   });
   if (!/\/\s*"scripts"\s*\)/.test(storage)) { throw new Error(FILES.storage + ': the folder is no longer dataDir/scripts'); }
   if (!/"archives"/.test(storage)) { throw new Error(FILES.storage + ': archives no longer come from the "archives" setting'); }
+  // Folders of loose game scripts the "scriptFolders" setting names (fork
+  // #267, issue #5035). Read only when the factory makes a folder storage
+  // for that setting, not merely names it.
+  const foldersSetting = /"scriptFolders"/.test(storage);
 
   // CMake comments start with #; a C reader would take standard_scripts/* for one.
   const cmake = src.show(FILES.serverCmake).replace(/#[^\n]*/g, '');
@@ -405,20 +411,31 @@ function readServer(src) {
   const below = /GetFormId\(\)\s*<\s*(0x[0-9A-Fa-f]+)/.exec(init);
   const ws = stripComments(src.show(FILES.worldState));
   const flag = /bool\s+disableVanillaScriptsInExterior\s*=\s*(true|false)\s*;/.exec(ws);
-  if (!sweet || !below || !flag) { throw new Error(FILES.refr + ': the exterior rule in InitScripts is not in a shape this reads'); }
-  const setters = src.grepFiles('disableVanillaScriptsInExterior', 'skymp5-server')
-    .filter(function (f) { return f !== FILES.refr && f !== FILES.worldState; });
+  // The exterior rule (upstream's hack that kept only Sweet* scripts on a
+  // reference outdoors) is either all there or all gone: the fork took it
+  // out for issue #5035. Any piece of it without the rest is a shape this
+  // does not know.
+  const anyOfRule = !!sweet || !!flag || /disableVanillaScriptsInExterior/.test(init);
+  let exterior;
+  if (!anyOfRule) {
+    exterior = { on: false };
+  } else {
+    if (!sweet || !below || !flag) { throw new Error(FILES.refr + ': the exterior rule in InitScripts is not in a shape this reads'); }
+    const setters = src.grepFiles('disableVanillaScriptsInExterior', 'skymp5-server')
+      .filter(function (f) { return f !== FILES.refr && f !== FILES.worldState; });
+    exterior = {
+      on: flag[1] === 'true' && setters.length === 0,
+      formIdBelow: below[1].toLowerCase(),
+      keepsPrefix: sweet[1],
+    };
+  }
 
   return {
     sends: sortedUnique(sends),
     attachesTo: 'references',
     dropsByName: sortedUnique(drops),
-    exterior: {
-      on: flag[1] === 'true' && setters.length === 0,
-      formIdBelow: below[1].toLowerCase(),
-      keepsPrefix: sweet[1],
-    },
-    loads: { builtIn: builtIn, dataScripts: dataScripts },
+    exterior: exterior,
+    loads: { builtIn: builtIn, dataScripts: dataScripts, foldersSetting: foldersSetting },
     storageFingerprint: fingerprint(storage),
     attachFingerprint: fingerprint(init),
   };
@@ -436,9 +453,14 @@ function readList(fork, commit) {
 // ------------------------------------------------------- the repository --
 
 // Every file here that writes or edits the server's settings, and whether
-// any of them names an "archives" setting. Comments are left out.
-function archivesWriters(repo) {
-  const dirs = ['scripts/deploy', 'installer'];
+// any of them names an "archives" setting (or, with name, another setting).
+// Comments are left out. The deploy agent (tools/DeployAgent) names a setting
+// it writes by a constant, const string Setting = "scriptFolders" (#8189).
+function archivesWriters(repo, name) {
+  const key = name || 'archives';
+  const named = new RegExp('(^|[^\\w-])[\'"]?' + key + '[\'"]?\\s*(=|:)(?!=)');
+  const constant = new RegExp('\\bconst\\s+string\\s+\\w+\\s*=\\s*"' + key + '"\\s*;');
+  const dirs = ['scripts/deploy', 'installer', 'tools/DeployAgent'];
   const hits = [];
   dirs.forEach(function (d) {
     const full = path.join(repo, d);
@@ -446,12 +468,13 @@ function archivesWriters(repo) {
     (function walk(dir) {
       fs.readdirSync(dir, { withFileTypes: true }).forEach(function (e) {
         const p = path.join(dir, e.name);
-        if (e.isDirectory()) { walk(p); return; }
-        if (!/\.(ps1|psm1|js|json|cmd|bat)$/i.test(e.name)) { return; }
+        // A build's output (bin, obj) is not a writer.
+        if (e.isDirectory()) { if (!/^(bin|obj)$/.test(e.name)) { walk(p); } return; }
+        if (!/\.(ps1|psm1|js|json|cmd|bat|cs)$/i.test(e.name)) { return; }
         const lines = fs.readFileSync(p, 'utf8').split('\n');
         lines.forEach(function (line, i) {
           const code = line.replace(/(^|\s)#.*$/, '').replace(/\/\/.*$/, '');
-          if (/(^|[^\w-])['"]?archives['"]?\s*(=|:)(?!=)/.test(code)) {
+          if (/\.cs$/i.test(e.name) ? constant.test(code) : named.test(code)) {
             hits.push(path.relative(repo, p).split(path.sep).join('/') + ':' + (i + 1));
           }
         });
@@ -477,7 +500,10 @@ function forkPart(rec) {
     },
     server: {
       sends: s.sends, attachesTo: s.attachesTo, dropsByName: s.dropsByName, exterior: s.exterior,
-      loads: { builtIn: (s.loads || {}).builtIn, dataScripts: (s.loads || {}).dataScripts },
+      loads: {
+        builtIn: (s.loads || {}).builtIn, dataScripts: (s.loads || {}).dataScripts,
+        foldersSetting: (s.loads || {}).foldersSetting,
+      },
       storageFingerprint: s.storageFingerprint, attachFingerprint: s.attachFingerprint,
     },
   };
@@ -516,18 +542,24 @@ const NOTE = 'The fork\'s Papyrus event list, both halves, read out of the fork\
   'client: what the blocker in skyrim-platform FridaHooks.cpp (OnSendEventEnter) lets through on each ' +
   'person\'s machine, where a script that runs is seen by that one machine only. server: the event names ' +
   'the server\'s own Papyrus machine is sent, and which scripts it can load and attach (only to placed ' +
-  'references). loads.archives is not the fork\'s: it is the "archives" setting Thornswood writes, which ' +
-  'no deploy script writes today. The fingerprints hold the code too intricate to read as a list. ' +
+  'references). loads.foldersSetting says whether the fork reads the "scriptFolders" setting (folders of ' +
+  'loose game scripts, issue #5035). loads.archives and loads.scriptFolders are not the fork\'s: they are ' +
+  'the "archives" and "scriptFolders" settings Thornswood writes. exterior.on false with nothing else: the ' +
+  'fork has no exterior rule. The fingerprints hold the code too intricate to read as a list. ' +
   'game\\tests\\test-papyrus-event-list.js holds this to the fork at the pin; when the fork changes the list, ' +
   'run node scripts\\dev\\PapyrusEventList.js --write and commit what it writes.';
 
-function build(list, commit, archives) {
+function build(list, commit, archives, scriptFolders) {
   return {
     _note: NOTE,
     readAt: commit,
     client: list.client,
     server: Object.assign({}, list.server, {
-      loads: { builtIn: list.server.loads.builtIn, dataScripts: list.server.loads.dataScripts, archives: archives || [] },
+      loads: {
+        builtIn: list.server.loads.builtIn, dataScripts: list.server.loads.dataScripts,
+        foldersSetting: list.server.loads.foldersSetting,
+        archives: archives || [], scriptFolders: scriptFolders || [],
+      },
     }),
   };
 }
@@ -556,8 +588,10 @@ function main(argv) {
   let rec = null;
   try { rec = readRecord(); } catch (e) { rec = null; }
   if (write) {
-    const archives = rec && rec.server && rec.server.loads && Array.isArray(rec.server.loads.archives) ? rec.server.loads.archives : [];
-    const out = build(list, commit, archives);
+    const had = rec && rec.server && rec.server.loads ? rec.server.loads : {};
+    const archives = Array.isArray(had.archives) ? had.archives : [];
+    const scriptFolders = Array.isArray(had.scriptFolders) ? had.scriptFolders : [];
+    const out = build(list, commit, archives, scriptFolders);
     fs.writeFileSync(RECORD, JSON.stringify(out, null, 2) + '\n');
     const was = rec ? differences(rec, list) : ['there was no record'];
     console.log('Wrote records\\papyrus-events.json from the fork at ' + commit.slice(0, 8) + '.');

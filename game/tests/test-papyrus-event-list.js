@@ -67,7 +67,8 @@ yes('the client half: the blocker is on, the names it lets through, its exemptio
     C.exemptPrefixCase === 'kept' && C.exemptNameCase === 'ignored');
 yes('the server half: the names it sends, what it attaches to, and what it can load',
     Array.isArray(S.sends) && S.sends.length > 0 && S.attachesTo === 'references' &&
-    Array.isArray(LO.builtIn) && LO.builtIn.length > 0 && Array.isArray(LO.dataScripts) && Array.isArray(LO.archives));
+    Array.isArray(LO.builtIn) && LO.builtIn.length > 0 && Array.isArray(LO.dataScripts) && Array.isArray(LO.archives) &&
+    typeof LO.foldersSetting === 'boolean' && Array.isArray(LO.scriptFolders));
 yes('every code fingerprint is a sha256',
     [C.blockerFingerprint, C.serviceFingerprint, S.storageFingerprint, S.attachFingerprint]
       .every(function (h) { return /^[0-9a-f]{64}$/.test(String(h)); }));
@@ -85,6 +86,38 @@ const writers = L.archivesWriters(REPO);
 yes('no deploy or installer script writes an "archives" setting, and the record names none' +
     (writers.length ? ' (written at ' + writers.join(', ') + ')' : ''),
     (writers.length === 0) === ((LO.archives || []).length === 0));
+
+// The game's scripts as loose files (issue #5035): every folder a deploy
+// writes into "scriptFolders" is named in the record, and the record names
+// one only when the fork at the pin reads that setting.
+const folderWriters = L.archivesWriters(REPO, 'scriptFolders');
+yes('a deploy or installer script writes a "scriptFolders" setting exactly when the record names folders' +
+    (folderWriters.length ? ' (written at ' + folderWriters.join(', ') + ')' : ''),
+    (folderWriters.length === 0) === ((LO.scriptFolders || []).length === 0));
+yes('the record names script folders only when the fork reads the setting',
+    (LO.scriptFolders || []).length === 0 || LO.foldersSetting === true);
+
+// The deploy agent names the setting by a C# constant (#8189); its build
+// output is no writer.
+(function () {
+  const mini = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-writers-'));
+  try {
+    const put = function (rel, text) {
+      fs.mkdirSync(path.dirname(path.join(mini, rel)), { recursive: true });
+      fs.writeFileSync(path.join(mini, rel), text);
+    };
+    put('tools/DeployAgent/ServerScripts.cs', '    // const string Old = "scriptFolders";\n    public const string Setting = "scriptFolders";\n');
+    put('tools/DeployAgent/BotPass.cs', '        settings["archives"] = newAr;\n');
+    put('tools/DeployAgent/bin/Debug/x.json', '{ "scriptFolders": ["game-scripts"] }\n');
+    put('scripts/deploy/Old.ps1', '$s.archives = @("Skyrim - Misc.bsa")\n');
+    const f = L.archivesWriters(mini, 'scriptFolders');
+    yes('the agent\'s constant counts as a "scriptFolders" writer, its comment and its build output do not (' + f.join(', ') + ')',
+        f.length === 1 && f[0] === 'tools/DeployAgent/ServerScripts.cs:2');
+    const a = L.archivesWriters(mini);
+    yes('a PowerShell "archives" write still counts, and the agent copying dev\'s for its bot pass does not (' + a.join(', ') + ')',
+        a.length === 1 && a[0] === 'scripts/deploy/Old.ps1:1');
+  } finally { fs.rmSync(mini, { recursive: true, force: true }); }
+})();
 
 const pluginDir = path.join(REPO, 'game', 'plugins');
 const switching = fs.existsSync(pluginDir) ? fs.readdirSync(pluginDir).filter(function (f) {
@@ -213,7 +246,8 @@ if (list) {
   yes('server: every name spelled out in a call, both halves of a choice, none from a comment',
       same(list.server.sends, ['OnActivate', 'OnHit', 'OnTriggerEnter', 'OnTriggerLeave']));
   yes('server: the built in scripts are the standard_scripts files, data/scripts the fork\'s pex folder',
-      same(list.server.loads.builtIn, ['form', 'objectreference']) && same(list.server.loads.dataScripts, ['ActiveMagicEffect']));
+      same(list.server.loads.builtIn, ['form', 'objectreference']) && same(list.server.loads.dataScripts, ['ActiveMagicEffect']) &&
+      list.server.loads.foldersSetting === false);
   yes('server: the scripts it drops by name, and the exterior rule with the flag on',
       same(list.server.dropsByName, ['CritterSpawn']) &&
       same(list.server.exterior, { on: true, formIdBelow: '0x05000000', keepsPrefix: 'Sweet' }));
@@ -272,6 +306,20 @@ tryChange('InitScripts drops another script', function () {
 tryChange('the exterior rule is turned off', function () {
   put(L.FILES.worldState, 'struct WorldState {\n  bool disableVanillaScriptsInExterior = false;\n};\n');
 }, 'server.exterior');
+tryChange('the server reads a "scriptFolders" setting', function () {
+  put(L.FILES.storage, STORAGE.replace('void ScriptStorageFactory::AddAssets',
+    'void ScriptStorageFactory::AddFolders(std::vector<X>& storages, json& s)\n{\n' +
+    '  for (auto& f : s.at("scriptFolders")) { storages.push_back(std::make_shared<DirectoryScriptStorage>(f)); }\n}\n' +
+    'void ScriptStorageFactory::AddAssets'));
+}, 'server.loads.foldersSetting');
+tryChange('the exterior rule is taken out of the fork', function () {
+  put(L.FILES.refr, REFR.replace('  if (GetParent()->disableVanillaScriptsInExterior && GetFormId() < 0x05000000) {\n' +
+    '    auto kPrefix = "Sweet";\n  }\n', ''));
+  put(L.FILES.worldState, 'struct WorldState {\n};\n');
+}, 'server.exterior');
+tryChange('half the exterior rule is gone', function () {
+  put(L.FILES.worldState, 'struct WorldState {\n};\n');
+}, 'stops');
 tryChange('a string in the blocker this cannot place', function () {
   put(L.FILES.blocker, BLOCKER.replace('auto name = info->GetName();', 'auto name = info->GetName(); log("{}", "x");'));
 }, 'stops');
