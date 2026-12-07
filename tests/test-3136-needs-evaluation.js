@@ -195,13 +195,17 @@ if (block !== null && smoke) {
     };
   }
   {
-    // Two of the same person in the rain at 34, the rain's own target. In
-    // one the sky stays; in the other it rolls clear at the next tick.
+    // Two of the same person in the rain at its own target. In one the sky
+    // stays; in the other it rolls clear at the next tick. Nobody here wears
+    // anything, so each target is the place's less what everyday clothes are
+    // worth, a cloth body and feet at 60 degrees a whole person (#6479): the
+    // rain's 34 is 24.1 and the open sky's 40 is 30.1.
+    const BARE = (0.26 + 0.07) * 0.5 * 60, RAIN = 34 - BARE, OPEN = 40 - BARE;
     const stays = someone(), rolls = someone();
     [stays, rolls].forEach(function (r) {
       withSky(r);
       r.place(ME, 'rain', 'aa', '0', '0', '0', '-');
-      const n = r.read(ME); n.temp = 34; r.put(ME, n);
+      const n = r.read(ME); n.temp = RAIN; r.put(ME, n);
       r.settle(ME);
     });
     rolls.g.__thornswoodSeason.skyAdjust = function () { return { place: 'outdoors', sky: 'bb' }; };
@@ -209,16 +213,16 @@ if (block !== null && smoke) {
     stays.tick(); rolls.tick();
     const t1 = stays.read(ME).temp, t2 = rolls.read(ME).temp;
     yes('S1 the 20 seconds before the roll are charged at the rain they were spent in (' +
-        t1.toFixed(3) + ' and ' + t2.toFixed(3) + ')', Math.abs(t1 - t2) < 1e-9 && Math.abs(t1 - 34) < 1e-9);
+        t1.toFixed(3) + ' and ' + t2.toFixed(3) + ')', Math.abs(t1 - t2) < 1e-9 && Math.abs(t1 - RAIN) < 1e-9);
     const n = rolls.read(ME);
     yes('S2 the roll moves them to the clear sky', n.place === 'outdoors' && n.sky === 'bb');
     yes('S2 and starts the 3 minutes of wet from the rain\'s 34', n.wetFrom === rolls.clock.now && n.wetPlace === 34);
     rolls.clock.now += 90000;
     const mid = rolls.view(ME).tempTarget;
     yes('S3 halfway through the 3 minutes the target is between the rain and the open (' + mid + ')',
-        mid > 34 && mid < 40);
+        mid > RAIN && mid < OPEN);
     rolls.clock.now += 120000;
-    yes('S3 and after them it is the open sky\'s 40', rolls.view(ME).tempTarget === 40);
+    yes('S3 and after them it is the open sky\'s', rolls.view(ME).tempTarget === Math.round(OPEN));
   }
 
   // ----------------------------------------- H: a bed is a bed, night or not

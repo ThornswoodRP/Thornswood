@@ -208,19 +208,19 @@ audio: audio is never recorded here.
 A TURN relay, for the pairs of people who cannot reach each other directly,
 is `THORNSWOOD_TURN_URL`. Its key is `THORNSWOOD_TURN_SECRET` or, so it stays
 off the command line `Install-Voice.ps1` builds, `turn-key.txt` beside the
-service, put there by hand. With a URL, the shared key generates short-lived
-credentials. Alternatively, without a shared key, a static user and password
-can be used; both are needed. The shared key takes precedence over static
-credentials. With no URL or no usable credentials, `/ice` offers STUN only.
+service. With a URL, the shared key generates short-lived credentials. Fixed
+logins are not issued; the old fixed-login settings are ignored. Without a
+URL, only STUN is listed and `/health` reports `none`. A URL without a shared
+key also leaves only STUN, logs one warning at startup, and reports
+`MISCONFIGURED`.
 
 | Setting | Default | What it controls |
 | --- | --- | --- |
-| `THORNSWOOD_TURN_USER` | empty | Static relay user name, used with the password only when no shared key is set. |
-| `THORNSWOOD_TURN_PASS` | empty | Static relay password. Keep it private, like the shared key. |
-| `THORNSWOOD_TURN_TTL` | 3600 seconds | Lifetime of credentials generated with the shared key; not used for static credentials. |
+| `THORNSWOOD_TURN_TTL` | 3600 seconds | Lifetime of credentials generated with the shared key. |
 
 `Install-Voice.ps1 -TurnUrl` sets the address. `test-turn-key.js` and
-`test-ice.js` cover the relay choices.
+`test-ice.js` cover the relay choices. `test-5519-turn-expiry.js` checks the
+credential policy and health status in-process with synthetic settings.
 The pages in the room get the list on every roster (`{ t: 'peers', peers,
 iceServers }`), over the socket their join token proved, which is when they
 build their connections, so the relay comes with it however long they have

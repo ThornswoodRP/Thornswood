@@ -445,7 +445,7 @@ function needsRig() {
     [words].concat(rest, parts).join('\n') + '\nreturn { draw: drawNeeds, worries: bodyWorries, view: bodyView };');
   const view = { food: 64, drink: 22, rest: 80, temp: 44, foodBand: 'fine', drinkBand: 'bad', restBand: 'fine',
                  tempBand: 'fine', resting: 'campfire', place: 'snow', roof: false, night: true, fireAway: 120,
-                 fireWorth: 30, tempTarget: 58, exposure: -12, cover: 41,
+                 fireWorth: 30, tempTarget: 58, exposure: -12, clothes: 25, everyday: 10,
                  worn: [{ name: 'Fur Armor', worth: 31, known: true }, { name: 'Odd Hat', worth: 0, known: false }] };
   const page = draw({ body: view }, node, elBody, function (w) { told.push(w); });
   page.draw();
@@ -455,9 +455,9 @@ function needsRig() {
   yes('D4 where you are resting', /Resting now, sitting by a fire\./.test(t));
   yes('D4 the warmth with its target and what sets it',
       /Warming toward 58/.test(t) && /out in the snow/.test(t) && /with no roof/.test(t) && /at night/.test(t) &&
-      /a fire 120 away, worth 30/.test(t) && /worth -12/.test(t) && /covers 41 per cent/.test(t));
+      /a fire 120 away, worth 30/.test(t) && /worth -12/.test(t) && /What you are wearing is worth 25; a shirt and boots are worth 10/.test(t));
   yes('D4 and what is counted as worn, and what the warmth table does not know',
-      /Fur Armor/.test(t) && /31%/.test(t) && /Odd Hat/.test(t) && /not in the warmth table/.test(t));
+      /Fur Armor/.test(t) && /worth 31/.test(t) && /Odd Hat/.test(t) && /not in the warmth table/.test(t));
   const again = find(elBody, 'Read again');
   if (again && again.onclick) { again.onclick({ stopPropagation: function () { } }); }
   yes('D5 Read again asks the server for the panel again, the line K sends as it opens',
@@ -466,6 +466,21 @@ function needsRig() {
   const none = node('div');
   draw({ body: Object.assign({}, view, { worn: [] }) }, node, none, function () { }).draw();
   yes('D6 a body the server holds no clothes for says so', /no record of anything on you/.test(textOf(none)));
+  // Wet, moving, a warm drink and a town's walls (#6479).
+  const real = node('div');
+  draw({ body: Object.assign({}, view, { wet: 50, moving: 3, movingBand: 'run', drinkWarm: 4, sheltered: true }) },
+       node, real, function () { }).draw();
+  const rt = textOf(real);
+  yes('D7 it says how wet you are, what moving and a warm drink are worth, and the walls',
+      /worth 25 while you are wet \(50 per cent\)/.test(rt) && /Running is worth 3\./.test(rt) &&
+      /A warm drink is worth 4\./.test(rt) && /town's walls breaking the wind/.test(rt));
+  yes('D7 and none of it while there is nothing to say', !/wet \(|Running|warm drink|walls|tent/.test(t));
+  // A tent over you (#6479).
+  const tented = node('div');
+  draw({ body: Object.assign({}, view, { roof: false, tent: true }) }, node, tented, function () { }).draw();
+  const tt = textOf(tented);
+  yes('D8 in a tent it says so, and what the tent keeps off',
+      /, in a tent/.test(tt) && /tent keeping off the wind, rain and snow/.test(tt) && !/with no roof/.test(tt));
   const creating = node('div');
   draw({ creating: true }, node, creating, function () { }).draw();
   yes('D6 and no body, nothing drawn', creating.kids.length === 0);
