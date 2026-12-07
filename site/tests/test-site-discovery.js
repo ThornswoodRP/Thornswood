@@ -108,6 +108,15 @@ async function main() {
   assert.equal(second.gallery[0].name,'shot-24.png');assert.equal(second.next,48);assert.equal(second.total,75);
   const last=JSON.parse((await ask(port,'/api/gallery?offset=72')).body);assert.equal(last.gallery.length,3);assert.equal(last.next,null);
   assert.equal((await ask(port,'/api/gallery?limit=10000')).status,400);
+  // The page bounds and the last page (#4877), asked from an address of their own so the read budget above is not spent.
+  const pager={'x-forwarded-for':'192.0.2.45'};
+  assert.equal((await ask(port,'/api/gallery?offset=-1',pager)).status,400,'a negative offset is refused');
+  assert.equal((await ask(port,'/api/gallery?limit=61',pager)).status,400,'a limit over 60 is refused');
+  const widest=JSON.parse((await ask(port,'/api/gallery?offset=0&limit=60',pager)).body);
+  assert.equal(widest.gallery.length,60,'a limit of 60 is taken');assert.equal(widest.next,60);
+  const fullLast=JSON.parse((await ask(port,'/api/gallery?offset=51&limit=24',pager)).body);
+  assert.equal(fullLast.gallery.length,24);assert.equal(fullLast.gallery[23].name,'shot-74.png');
+  assert.equal(fullLast.next,null,'an exactly full last page points at no next page');
   fs.writeFileSync(path.join(work,'data','gallery.json'),'[]');
   assert.equal(JSON.parse((await ask(port,'/api/gallery')).body).total,0,'public cache invalidated after publication changes');
   const limited=await Promise.all(Array.from({length:125},()=>ask(port,'/api/gallery',{ 'x-forwarded-for':'192.0.2.44'})));
