@@ -17,9 +17,15 @@
   evening: D:\Thornswood-DevBuild\Game\Data\Platform\UI\thornswood-loadscreen.js
   was still there.
 
-  HOW. Remove-RetiredOverlays is lifted out of Go.ps1 with PowerShell's own
-  parser and run against a game folder made under a temp folder, with a
-  stand-in game\ui. Go.ps1 is read, not run.
+  The menu's painting files follow the same rule (#4732): Go.ps1 copies the
+  site's banner in as thornswood-menu.webm and .jpg, no longer the .mp4 the
+  game's browser cannot play, and Remove-RetiredMenuArt takes out any other
+  thornswood-menu.* file, so the .mp4 already in a ship root goes from every
+  install too.
+
+  HOW. Remove-RetiredOverlays and Remove-RetiredMenuArt are lifted out of
+  Go.ps1 with PowerShell's own parser and run against a game folder made
+  under a temp folder, with a stand-in game\ui. Go.ps1 is read, not run.
 #>
 [CmdletBinding()]
 param([string]$Repo)
@@ -51,8 +57,10 @@ Yes 'Go.ps1 parses' ($errors.Count -eq 0)
 $funcs = @{}
 foreach ($f in $ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.FunctionDefinitionAst] }, $true)) { $funcs[$f.Name] = $f.Extent.Text }
 Yes 'Go.ps1 has Remove-RetiredOverlays' ($funcs.ContainsKey('Remove-RetiredOverlays'))
-if (-not $funcs.ContainsKey('Remove-RetiredOverlays')) { Done }
+Yes 'and Remove-RetiredMenuArt' ($funcs.ContainsKey('Remove-RetiredMenuArt'))
+if (-not $funcs.ContainsKey('Remove-RetiredOverlays') -or -not $funcs.ContainsKey('Remove-RetiredMenuArt')) { Done }
 . ([ScriptBlock]::Create($funcs['Remove-RetiredOverlays']))
+. ([ScriptBlock]::Create($funcs['Remove-RetiredMenuArt']))
 
 # ---- read from the script ---------------------------------------------------------
 $goText = [IO.File]::ReadAllText($go)
@@ -64,6 +72,17 @@ Yes 'and lists what it took out as removed, so the kept copy goes too' ($after -
 Yes 'and says so on the run' ($after -match 'removing an overlay the repo no longer has')
 $keptCall = $goText.IndexOf('Update-KeptCopies $Game')
 Yes 'the kept copies are refreshed after it' ($keptCall -gt $call)
+
+# The menu's painting: which files are copied, and the call that takes the rest out.
+$pairs = @([regex]::Matches($goText, "@\('([^']+)', '(thornswood-menu\.[^']+)'\)") | ForEach-Object { $_.Groups[2].Value })
+Yes ("the menu's painting is copied as the .webm and the .jpg, and no .mp4 (" + ($pairs -join ', ') + ')') (
+    ($pairs -join ',') -eq 'thornswood-menu.webm,thornswood-menu.jpg')
+$artLoop = $goText.IndexOf('foreach ($pair in $menuArt)')
+$artCall = $goText.IndexOf('Remove-RetiredMenuArt $ui @($menuArt')
+Yes '  Remove-RetiredMenuArt is called with those names, after they are copied in' ($artLoop -ge 0 -and $artCall -gt $artLoop -and $keptCall -gt $artCall)
+$artAfter = if ($artCall -ge 0) { $goText.Substring($artCall, [Math]::Min(300, $goText.Length - $artCall)) } else { '' }
+Yes '  and lists what it took out as removed, saying so on the run' (
+    $artAfter -match '\$script:removed\.Add\(\$r\)' -and $artAfter -match 'removing a menu painting file Go no longer copies')
 
 # ---- run against a game folder ------------------------------------------------------
 $work = Join-Path ([IO.Path]::GetTempPath()) ('thornswood-retired-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
@@ -108,6 +127,18 @@ try {
 
     $none = @(Remove-RetiredOverlays (Join-Path $work 'no-such-folder') $src)
     Yes 'a game folder with no UI folder yet is no failure' ($none.Count -eq 0)
+
+    # The menu's painting files: the .mp4 a ship root already has goes.
+    Put-Text (Join-Path $ui 'thornswood-menu.webm') 'the loop'
+    Put-Text (Join-Path $ui 'thornswood-menu.mp4') 'the loop the game cannot play'
+    $art = @(Remove-RetiredMenuArt $ui @('thornswood-menu.webm', 'thornswood-menu.jpg'))
+    Yes 'the menu''s .mp4 is taken out, and it is the one path returned' (
+        -not (Test-Path -LiteralPath (Join-Path $ui 'thornswood-menu.mp4')) -and $art.Count -eq 1 -and (Split-Path -Leaf $art[0]) -eq 'thornswood-menu.mp4')
+    Yes '  the .webm and the .jpg stay' ((Test-Path -LiteralPath (Join-Path $ui 'thornswood-menu.webm')) -and (Test-Path -LiteralPath (Join-Path $ui 'thornswood-menu.jpg')))
+    Yes '  and nothing else in UI is touched' ((Test-Path -LiteralPath (Join-Path $ui 'thornswood-theme.mp3')) -and
+        (Test-Path -LiteralPath (Join-Path $ui 'index.html')) -and (Test-Path -LiteralPath (Join-Path $ui 'thornswood-chat.js')))
+    Yes '  a second run takes nothing more' (@(Remove-RetiredMenuArt $ui @('thornswood-menu.webm', 'thornswood-menu.jpg')).Count -eq 0)
+    Yes '  and a game folder with no UI folder yet is no failure' (@(Remove-RetiredMenuArt (Join-Path $work 'no-such-folder') @('thornswood-menu.webm')).Count -eq 0)
 } finally {
     if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
 }

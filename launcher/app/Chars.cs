@@ -397,17 +397,14 @@ namespace Thornswood
                 var extra = new StringBuilder();
                 if (File.Exists(Path.Combine(ui, "thornswood-theme.mp3")))
                     extra.Append(",\"music\":\"thornswood-theme.mp3\"");
-                // WebM first, Djinn, 25 September: the game's browser (CEF in
-                // Skyrim Platform) has no H.264, so the .mp4 never played and
-                // the still stood in for the loop. The .mp4 stays as the
-                // fallback for a game folder from before the .webm.
+                // WebM alone, Djinn, 25 September: the game's browser (CEF in
+                // Skyrim Platform) has no H.264, so an .mp4 never plays there,
+                // and Go.ps1 copies none (#4732).
                 // Djinn, 1 October: the still is always named when it is
                 // here. The page shows it under the loop while Skyrim and the
                 // mods are still loading, until the loop can play.
                 if (File.Exists(Path.Combine(ui, "thornswood-menu.webm")))
                     extra.Append(",\"video\":\"thornswood-menu.webm\"");
-                else if (File.Exists(Path.Combine(ui, "thornswood-menu.mp4")))
-                    extra.Append(",\"video\":\"thornswood-menu.mp4\"");
                 if (File.Exists(Path.Combine(ui, "thornswood-menu.jpg")))
                     extra.Append(",\"still\":\"thornswood-menu.jpg\"");
                 // The scroll in front of the choice (thornswood-select.js).

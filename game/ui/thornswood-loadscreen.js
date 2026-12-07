@@ -23,8 +23,8 @@
   The page is drawn from the swap chain's Present and the browser runs on
   its own threads, so the loop keeps playing through the load.
 
-  WHAT IT SHOWS. The loop the main menu plays, thornswood-menu.webm (or .mp4,
-  the launcher's own rule in Chars.cs), loaded and paused when the page comes
+  WHAT IT SHOWS. The loop the main menu plays, thornswood-menu.webm (the
+  game's browser has no H.264, so there is no .mp4, #4732), loaded and paused when the page comes
   up so its first frame is ready before any load. No still under it: until
   the first frame is decoded the screen is the page's dark colour, never a
   picture that the loop then replaces. Over it, low down, one hint from
@@ -101,11 +101,9 @@
     vid.muted = true; vid.loop = true; vid.autoplay = false;
     vid.setAttribute('muted', ''); vid.setAttribute('playsinline', '');
     vid.preload = 'auto';
-    var tried = 0;
     vid.onerror = function () {
-      // The launcher's rule: the webm, else the mp4. With neither, the
-      // screen stays the dark colour with the hint on it.
-      if (tried === 0) { tried = 1; vid.src = 'thornswood-menu.mp4'; return; }
+      // No loop that plays: the screen stays the dark colour with the hint
+      // on it.
       try { vid.remove(); } catch (e) { }
       vid = null;
       tell('no loop plays here, the hint stays on the dark');
