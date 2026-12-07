@@ -166,12 +166,10 @@
   has prevented new assignments for this runner, not merely checked idle once.
 
   WHAT IT DOES ON THE BOX, in order:
-    1. Checks what the build check needs is there: pwsh, node, python and git
-       on the machine PATH, MSBuild and the .NET Framework 4.8.1 reference
-       assemblies the launcher's project files build with (#498; until
-       15 Oct it checked the in-box csc, which builds nothing past C# 5), and
-       WPF in Windows PowerShell. It installs none of them; it names the
-       script that does.
+    1. Checks what the box jobs run with is there: pwsh, node, python and git
+       on the machine PATH. Nothing for the launcher: the box runners never
+       build it, since every build runs on GitHub's hosted runners (#5374).
+       It installs none of them; it names the script that does.
     2. Makes a local account, thornswood-runner, that is in no group but
        Users. Its password is made on the box, handed to the service once and
        never printed, stored or sent anywhere.
@@ -1535,21 +1533,13 @@ $zipName = "actions-runner-win-x64-$version.zip"
 $zipUrl = "https://github.com/actions/runner/releases/download/v$version/$zipName"
 Say "  actions/runner $version (pinned), SHA-256 $sha" 'Green'
 
-Head "What the build check needs, on $where"
+Head "What the box jobs need, on $where"
 $need = Remote @"
 `$env:PATH = [Environment]::GetEnvironmentVariable('PATH','Machine')
 foreach (`$c in 'pwsh','node','python','git') {
   `$g = Get-Command `$c -EA SilentlyContinue
   if (`$g) { 'HAVE ' + `$c + ' ' + `$g.Source } else { 'MISSING ' + `$c }
 }
-`$pf86 = `${env:ProgramFiles(x86)}
-`$vw = Join-Path `$pf86 'Microsoft Visual Studio\Installer\vswhere.exe'
-`$msb = `$null
-if (Test-Path `$vw) { `$msb = @(& `$vw -latest -products '*' -requires Microsoft.Component.MSBuild -find 'MSBuild\**\Bin\MSBuild.exe' 2>`$null | Where-Object { `$_ -and (`$_ -notmatch '\\amd64\\|\\arm64\\') }) | Select-Object -First 1; if (`$LASTEXITCODE -ne 0) { throw ('vswhere.exe failed (exit ' + `$LASTEXITCODE + ')') } }
-if (`$msb) { 'HAVE msbuild ' + `$msb } else { 'MISSING msbuild' }
-`$ref = Join-Path `$pf86 'Reference Assemblies\Microsoft\Framework\.NETFramework\v4.8.1'
-if (Test-Path (Join-Path `$ref 'mscorlib.dll')) { 'HAVE net481refs ' + `$ref } else { 'MISSING net481refs' }
-try { Add-Type -AssemblyName PresentationFramework; 'HAVE wpf' } catch { 'MISSING wpf' }
 "@
 $needCode = $LASTEXITCODE
 if ($needCode -ne 0) { Die ("The prerequisite check failed (exit $needCode). No registration token or install was attempted.") }
@@ -1568,8 +1558,6 @@ if ($missing.Count) {
   if ($OffBox -and ($missing -contains 'node' -or $missing -contains 'git')) { $how += 'winget install --id OpenJS.NodeJS.LTS -e --scope machine   and   winget install --id Git.Git -e --scope machine   (in an elevated PowerShell)'; $missing = @($missing | Where-Object { $_ -ne 'node' -and $_ -ne 'git' }) }
   if ($missing -contains 'pwsh' -or $missing -contains 'node' -or $missing -contains 'git') { $how += ".\scripts\vps\Remote.ps1 -File .\scripts\vps\Bootstrap-VPS.ps1 -Arguments '-IncludeGit'   (PowerShell 7, Node, Git, for all users; from this machine, it runs on the VPS)" }
   if ($missing -contains 'python') { $how += '.\scripts\deploy\Install-Bot.ps1   (Python for all users; the bot needs it anyway)' }
-  if ($missing -contains 'msbuild' -or $missing -contains 'net481refs') { $how += ".\scripts\vps\Remote.ps1 -File .\scripts\vps\Bootstrap-VPS.ps1 -Arguments '-IncludeBuildTools -SkipFirewall'   (MSBuild and the .NET Framework 4.8.1 reference assemblies the launcher builds with, #498)" }
-  if ($missing -contains 'wpf') { $how += 'the box needs Windows Server with the Desktop Experience and .NET Framework 4.8; that is not a script' }
   Die ("$where is missing " + $missingNames + ". Nothing was installed. Put them there with:" + [Environment]::NewLine + '    ' + ($how -join ([Environment]::NewLine + '    ')))
 }
 

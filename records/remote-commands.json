@@ -1116,7 +1116,7 @@
                       "scope":  "\u003ctop\u003e",
                       "via":  "Remote",
                       "anchor":  "$need = Remote @\"",
-                      "does":  "checks pwsh, node, python, git, MSBuild, the 4.8.1 references and WPF are installed",
+                      "does":  "checks pwsh, node, python and git are installed",
                       "class":  "read-status",
                       "reason":  "read only"
                   },
