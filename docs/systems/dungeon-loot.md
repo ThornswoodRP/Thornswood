@@ -17,6 +17,7 @@ the pack of the person who opened the chest. See [Gold](gold.md).
 
 - [The door asks first](#the-door-asks-first)
 - [A pick of tiers](#a-pick-of-tiers)
+- [How a place is found](#how-a-place-is-found)
 - [What opens](#what-opens)
 - [Spell tomes](#spell-tomes)
 - [Dungeon exclusive](#dungeon-exclusive)
