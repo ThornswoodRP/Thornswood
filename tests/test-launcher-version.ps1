@@ -15,8 +15,9 @@
     1. the number is the UTC time of the newest first-parent commit that
        changed the launcher's sources, year.monthday.hourminute;
     2. Markdown under launcher\ and files outside the list do not move it;
-       records\client-build.json, records\ui-gone.json,
-       records\generated.json and scripts\release\Build-Launcher.ps1 do;
+       records\client-build.json, records\skyrim-files.json,
+       records\ui-gone.json, records\generated.json and
+       scripts\release\Build-Launcher.ps1 do;
     3. two changes inside one minute: the later takes the minute after;
     4. any commit after a change keeps that change's number, and an older
        commit has its own;
@@ -27,8 +28,13 @@
     8. no source file in this repository holds the number: Updater.cs reads
        it from the exe's own version, a bare build of the project is 0.0.0,
        Build-Launcher.ps1 hands the number to the compile as -p:Version, and
-       Publish-Update.ps1 records the number it is given; Ship.ps1
-       fingerprints the same files the number is worked out from.
+       Publish-Update.ps1 records the number it is given;
+    9. the files outside launcher\ that count are read from
+       launcher\app\Thornswood.csproj, so every record it compiles in
+       counts, records\skyrim-files.json among them (#4821): a record added
+       to the project file counts with no other list to change, a package or
+       a file under launcher\ is not read as one, and a file outside the
+       repository stops the read.
 
   Read only apart from its own folder under TEMP, which it removes.
 #>
@@ -74,6 +80,41 @@ Yes '  and Publish-Update.ps1 records no launcher number and reads no source fil
     -not $pub.Contains('$VersionOverride') -and -not $pub.Contains("launcher\app\Updater.cs'"))
 $ship = [IO.File]::ReadAllText((Join-Path $Repo 'scripts\release\Ship.ps1'))
 Yes 'Ship.ps1 works out no launcher number: a Ship sends no launcher (#4825)' ($ship -notmatch 'LauncherVersion\.ps1' -and $ship -notmatch 'Get-LauncherVersion')
+
+# ---- 9. the list is the project file's ------------------------------------------
+$projPath = Join-Path $Repo 'launcher\app\Thornswood.csproj'
+[xml]$projXml = [IO.File]::ReadAllText($projPath)
+$fromProj = @($projXml.SelectNodes('//*[@Include]') | ForEach-Object { $_.GetAttribute('Include') } |
+    Where-Object { $_ -like '..\..\*' } | ForEach-Object { $_.Substring(6).Replace('\', '/') })
+$want = @($fromProj) + @('scripts/release/Build-Launcher.ps1')
+Yes ('the list is every file the project compiles in from outside launcher\, and Build-Launcher.ps1: ' + ($script:LauncherInputFiles -join ', ')) (
+    ($script:LauncherInputFiles -join '|') -eq ($want -join '|'))
+Yes '  records\skyrim-files.json, which the launcher compiles in, is on it (#4821)' ($script:LauncherInputFiles -contains 'records/skyrim-files.json')
+$fake = Join-Path ([IO.Path]::GetTempPath()) ('ts-launcher-proj-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
+try {
+    $fakeApp = [IO.Path]::Combine($fake, 'launcher', 'app')
+    New-Item -ItemType Directory -Force -Path $fakeApp | Out-Null
+    $fakeProj = Join-Path $fakeApp 'Thornswood.csproj'
+    [IO.File]::WriteAllText($fakeProj, (@(
+        '<Project Sdk="Microsoft.NET.Sdk"><ItemGroup>',
+        '<PackageReference Include="Avalonia" Version="1.0.0" />',
+        '<EmbeddedResource Include="..\logo.png" />',
+        '<EmbeddedResource Include="..\..\records\client-build.json" />',
+        '<EmbeddedResource Include="..\..\records\new-list.json" />',
+        '<None Include="../../docs/shown.txt" />',
+        '</ItemGroup></Project>') -join "`n"))
+    $got = @(Get-LauncherOutsideInputs $fakeProj)
+    Yes ('a record added to the project file counts, with no other list to change: ' + ($got -join ', ')) (
+        ($got -join '|') -eq 'records/client-build.json|records/new-list.json|docs/shown.txt')
+    Yes '  and neither a package nor a file under launcher\ is read as one' (-not ($got -match 'Avalonia|logo'))
+    [IO.File]::WriteAllText($fakeProj, '<Project><ItemGroup><EmbeddedResource Include="..\..\..\elsewhere.json" /></ItemGroup></Project>')
+    $why = try { Get-LauncherOutsideInputs $fakeProj; 'returned' } catch { $_.Exception.Message }
+    Yes "a file outside the repository stops the read and says so: $why" ($why -match 'outside the repository')
+    [IO.File]::WriteAllText($fakeProj, '<Project><ItemGroup><PackageReference Include="Avalonia" /></ItemGroup></Project>')
+    $why = try { Get-LauncherOutsideInputs $fakeProj; 'returned' } catch { $_.Exception.Message }
+    Yes "a project with nothing from outside launcher\ stops rather than count nothing: $why" ($why -match 'not read right')
+}
+finally { try { Remove-Item -LiteralPath $fake -Recurse -Force -ErrorAction Stop } catch { } }
 
 # ---- 7. the parts fit a file version ------------------------------------------
 $last = Format-LauncherVersion ([DateTime]::new(2099, 12, 31, 23, 59, 0, [DateTimeKind]::Utc))
@@ -129,6 +170,7 @@ try {
     Yes 'a file the launcher is not built from does not move it' ((Number) -eq '2026.1101.1745')
     $at = [ordered]@{
         'records/client-build.json'          = @('2026-11-01T19:00:00Z', '2026.1101.1900')
+        'records/skyrim-files.json'          = @('2026-11-01T19:05:00Z', '2026.1101.1905')
         'records/ui-gone.json'               = @('2026-11-01T19:10:00Z', '2026.1101.1910')
         'records/generated.json'             = @('2026-11-01T19:20:00Z', '2026.1101.1920')
         'scripts/release/Build-Launcher.ps1' = @('2026-11-01T19:30:00Z', '2026.1101.1930')
