@@ -113,4 +113,4 @@ const privacy = fs.readFileSync(path.join(ROOT, 'site/data/site/privacy.md'), 'u
 yes('F4 the privacy page names it and what it can hold', /\*\*thornswood-outfit\.log\*\*, how the game put your character's pack/.test(privacy));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
