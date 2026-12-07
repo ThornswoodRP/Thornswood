@@ -115,6 +115,17 @@ function Put([string]$path, [string]$text) {
     [IO.File]::WriteAllText($path, $text, (New-Object Text.UTF8Encoding($false)))
 }
 function Q([string]$s) { return '"' + (($s -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1') + '"' }
+# A plugin with a TES4 header carrying $flags (0x1 master, 0x200 light),
+# which New-NexusRevision reads an added plugin's master bit from (#6609).
+function Plugin([string]$path, [uint32]$flags) {
+    New-Item -ItemType Directory -Force -Path (Split-Path -Parent $path) | Out-Null
+    $b = New-Object byte[] 64
+    [Text.Encoding]::ASCII.GetBytes('TES4').CopyTo($b, 0)
+    [BitConverter]::GetBytes([uint32]40).CopyTo($b, 4)
+    [BitConverter]::GetBytes($flags).CopyTo($b, 8)
+    for ($i = 24; $i -lt 64; $i++) { $b[$i] = [byte](($i * 7) % 256) }
+    [IO.File]::WriteAllBytes($path, $b)
+}
 
 $node = Get-Command node -ErrorAction SilentlyContinue
 Yes 'node is on PATH, for the stand-in Nexus' ($null -ne $node)
@@ -948,8 +959,8 @@ Copy-Item -LiteralPath $built -Destination $draft3
 Control @{ addRevision = @{ n = 3; id = 900003; status = 'draft'; archive = $draft3 } }
 $mk = Join-Path $T 'addmods'
 foreach ($k in 'plain', 'fomod\fomod') { New-Item -ItemType Directory -Force -Path (Join-Path $mk $k) | Out-Null }
-Put (Join-Path $mk ('plain\' + $hair)) 'TES4'; Put (Join-Path $mk 'plain\KS_Hairdo''s_Lite_NoNPCs.bsa') 'BSA'
-Put (Join-Path $mk ('fomod\' + $hair)) 'TES4'; Put (Join-Path $mk 'fomod\fomod\ModuleConfig.xml') '<config/>'
+Plugin (Join-Path $mk ('plain\' + $hair)) 0; Put (Join-Path $mk 'plain\KS_Hairdo''s_Lite_NoNPCs.bsa') 'BSA'
+Plugin (Join-Path $mk ('fomod\' + $hair)) 0; Put (Join-Path $mk 'fomod\fomod\ModuleConfig.xml') '<config/>'
 $hairArc = Join-Path $T 'KS Hairdos Lite SE NoNPCs-1932-1-3.7z'
 foreach ($k in 'plain', 'fomod') {
     $to = if ($k -eq 'plain') { $hairArc } else { Join-Path $T ($k + '.7z') }
@@ -1013,7 +1024,7 @@ Put (Join-Path $fx 'fomod\ModuleConfig.xml') @'
   </installSteps>
 </config>
 '@
-Put (Join-Path $fx 'core\Eyes.esp') 'TES4'; Put (Join-Path $fx 'dg\EyesDG.esp') 'TES4'; Put (Join-Path $fx 'serana\EyesSerana.esp') 'TES4'
+Plugin (Join-Path $fx 'core\Eyes.esp') 0; Plugin (Join-Path $fx 'dg\EyesDG.esp') 0; Plugin (Join-Path $fx 'serana\EyesSerana.esp') 0
 $eyesArc = Join-Path $T 'eyes.7z'
 Push-Location $fx; & $sz a -t7z -y $eyesArc '*' | Out-Null; Pop-Location
 $dgChoice = '{"type":"fomod","options":[{"name":"Options","groups":[{"name":"Add-ons","choices":[{"name":"Dawnguard","idx":0}]}]}]}'
@@ -1045,6 +1056,28 @@ $h = Get-Content -Raw -LiteralPath $addJson
 Put $addJson ($h.TrimEnd().TrimEnd(']').TrimEnd('}') + ',"choices":' + $dgChoice + '}]')
 $r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
 YesR 'choices for an archive with no FOMOD installer are refused' ($r.Code -eq 1 -and $r.Out -match 'has no FOMOD installer to give them to') $r
+# Issue #6609: an added plugin's master bit is its own header's, not its
+# name's. An .esp with 0x1 loads as a master, so it goes in among the
+# masters, ahead of a plain .esp the same mod adds first, and a rule that it
+# load after that plain .esp is the cycle nexus-collection.js refuses.
+$mm = Join-Path $T 'mastermod'
+Plugin (Join-Path $mm 'Plain.esp') 0; Plugin (Join-Path $mm 'Flagged.esp') 0x1
+$mmArc = Join-Path $T 'mastermod.7z'
+Push-Location $mm; & $sz a -t7z -y $mmArc '*' | Out-Null; Pop-Location
+function AddFlagged([string]$flaggedAfter) {
+    Put $addJson ('[{"modId":1932,"fileId":8662,"archive":' + (ConvertTo-Json $mmArc) + ',"plugins":[{"name":"Plain.esp","after":["Dragonborn.esm"]},{"name":"Flagged.esp","after":[' + (ConvertTo-Json $flaggedAfter) + ']}]}]')
+    Control @{ serve = @{ '8662' = @{ path = $mmArc; name = (Split-Path -Leaf $mmArc) } } }
+}
+AddFlagged 'Dragonborn.esm'
+$r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
+YesR '#6609 an added .esp whose header sets the master flag is drafted' ($r.Code -eq 0 -and $r.Out -match 'which makes revision 4 a draft') $r
+$x4m = Join-Path $T 'unpacked4m'
+& $sz x -y ('-o' + $x4m) $built4 | Out-Null
+& $node.Source -e "const fs=require('fs');const b=JSON.parse(fs.readFileSync(process.argv[1],'utf8'));const n=b.plugins.map(p=>p.name);process.exitCode=n.indexOf('Flagged.esp')>=0&&n.indexOf('Flagged.esp')<n.indexOf('Plain.esp')?0:1" (Join-Path $x4m 'collection.json')
+Yes '#6609  it goes in among the masters, ahead of the plain .esp the same mod adds first' ($LASTEXITCODE -eq 0)
+AddFlagged 'Plain.esp'
+$r = Run 'New-NexusRevision.ps1' @('-Add', $addJson, '-WhatIf')
+YesR '#6609  and a rule that it load after a plugin that is not a master is refused as a cycle' ($r.Code -eq 1 -and $r.Out -match 'Flagged\.esp loads as a master and Plain\.esp does not') $r
 # Issue #5531: Vortex records a FOMOD mod's answers as every step of the
 # script, hidden ones too, every group, and what is selected in each, and
 # counts the collection's mod as installed only when the entry's choices are
@@ -1105,7 +1138,7 @@ Put (Join-Path $fx2 'fomod\ModuleConfig.xml') @'
   </installSteps>
 </config>
 '@
-Put (Join-Path $fx2 'core\Eyes.esp') 'TES4'; Put (Join-Path $fx2 'full\EyesFull.esp') 'TES4'; Put (Join-Path $fx2 'human\EyesHuman.esp') 'TES4'; Put (Join-Path $fx2 'dg\EyesDG.esp') 'TES4'; Put (Join-Path $fx2 'wolf\EyesWolf.esp') 'TES4'
+Plugin (Join-Path $fx2 'core\Eyes.esp') 0; Plugin (Join-Path $fx2 'full\EyesFull.esp') 0; Plugin (Join-Path $fx2 'human\EyesHuman.esp') 0; Plugin (Join-Path $fx2 'dg\EyesDG.esp') 0; Plugin (Join-Path $fx2 'wolf\EyesWolf.esp') 0
 $eyes2Arc = Join-Path $T 'eyes2.7z'
 Push-Location $fx2; & $sz a -t7z -y $eyes2Arc '*' | Out-Null; Pop-Location
 $given = '{"type":"fomod","options":[{"name":"Options","groups":[{"name":"Choose Version","choices":[{"name":"Complete","idx":0}]}]},{"name":"Complete","groups":[{"name":"Choose Version","choices":[{"name":"Complete - Full","idx":0}]}]},{"name":"Add-Ons","groups":[{"name":"Dawnguard Eyes","choices":[{"name":"Dawnguard","idx":0}]}]}]}'
@@ -1183,14 +1216,6 @@ YesR 'starting from revision 2 once 3 is published is refused' ($r.Code -eq 1 -a
 $fl = Join-Path $T 'light'
 $fishMod = Join-Path $fl 'mod\00 Core'
 New-Item -ItemType Directory -Force -Path $fishMod | Out-Null
-function Plugin([string]$path, [uint32]$flags) {
-    $b = New-Object byte[] 64
-    [Text.Encoding]::ASCII.GetBytes('TES4').CopyTo($b, 0)
-    [BitConverter]::GetBytes([uint32]40).CopyTo($b, 4)
-    [BitConverter]::GetBytes($flags).CopyTo($b, 8)
-    for ($i = 24; $i -lt 64; $i++) { $b[$i] = [byte](($i * 7) % 256) }
-    [IO.File]::WriteAllBytes($path, $b)
-}
 Plugin (Join-Path $fishMod 'FishingInSkyrim.esp') 0x1
 Plugin (Join-Path $fishMod 'Fish-Light.esp') 0x201
 $fishArc = Join-Path $fl 'Fishing In Skyrim-47618-1-0.7z'
