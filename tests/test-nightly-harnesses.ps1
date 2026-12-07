@@ -55,6 +55,10 @@
        scratch folder; Windows' pwsh keeps it under the account's own
        LOCALAPPDATA whatever the process is given, so there that half says
        SKIP).
+   11. off Windows each harness has the empty input file itself as its
+       input, not a pipe Start-Process writes into after the start, which
+       fails with "Broken pipe" when the harness has already ended (#8275),
+       and the process the start log names is the harness.
 
   Every part runs on every machine (#4904). Nightly-Harnesses.ps1 finds what
   a harness leaves running through a job object on Windows and, elsewhere,
@@ -384,6 +388,30 @@ try {
         [IO.File]::WriteAllBytes((Join-Path $seed 'StartupProfileData-NonInteractive'), [byte[]]$wrote)
         $left = @(& $profileAfter $with '1')
         Yes ('  a pwsh started with it leaves the profile it read as it was ({0} bytes before, {1} after)' -f $wrote.Count, $left.Count) ($left.Count -eq $wrote.Count -and [Convert]::ToBase64String([byte[]]$left) -eq [Convert]::ToBase64String([byte[]]$wrote))
+    }
+
+    # 11. What a harness is given as its input (#8275). Off Windows,
+    # Start-Process -RedirectStandardInput feeds the file through a pipe after
+    # the start, a newline even for an empty file, and fails with "Broken pipe"
+    # when the harness has already ended. Each harness must have the empty
+    # file itself as its input, and be the process the start log names.
+    if ($OnWindows) {
+        Write-Host 'SKIP  a harness has the empty file itself as its input: /proc, which shows what a process reads, is off Windows only, and on Windows Start-Process hands the file to the process itself'
+    } else {
+        $c = Join-Path $work 'input'
+        Put (Join-Path $c 'tests\test-in.js') ("const fs = require('fs');`n" +
+            "console.log('reads ' + fs.readlinkSync('/proc/self/fd/0'));`n" +
+            "console.log('bytes ' + fs.readFileSync(0).length);`n" +
+            "console.log('pid ' + process.pid);`nprocess.exitCode = 0;`n")
+        Put (Join-Path $c 'tests\test-in.ps1') ("Write-Host ('reads ' + (Get-Item -LiteralPath '/proc/self/fd/0').LinkTarget)`nexit 0`n")
+        $log = Join-Path $work 'input-start.log'
+        $r = Run $c @('-StartLog', $log)
+        $reads = @([regex]::Matches($r.Said, '(?m)^reads (.*)$') | ForEach-Object { $_.Groups[1].Value.Trim() })
+        Yes ('a harness, node or pwsh, has the empty file itself as its input, not a pipe (' + ($reads -join ', ') + ')') ($r.Code -eq 0 -and $reads.Count -eq 2 -and -not @($reads | Where-Object { $_ -notmatch 'stdin\.empty$' }).Count)
+        Yes '  and reads nothing from it' ($r.Said -match '(?m)^bytes 0$')
+        $said = [regex]::Match($r.Said, '(?m)^pid (\d+)').Groups[1].Value
+        $starts = @(Get-Content -LiteralPath $log | ForEach-Object { $_ | ConvertFrom-Json } | Where-Object { $_.name -eq 'test-in.js' -and $_.pid })
+        Yes ('  the process the start log names is the harness itself (' + $said + ' and ' + (@($starts.pid) -join ',') + ')') ($said -and $starts.Count -eq 1 -and [string]$starts[0].pid -eq $said)
     }
 } finally {
     Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue
