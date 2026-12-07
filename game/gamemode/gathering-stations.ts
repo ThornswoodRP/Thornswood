@@ -251,18 +251,6 @@ function isTemporarySpawn(actorId) {
 }
 
 /*
-  WHETHER STAFF MADE AN ACTOR WITH /spawn, KEPT OR NOT (#4776), off the same
-  marker. A warrior's kill pays for what the world placed, not for what a
-  command made: anybody who may /spawn can make forty at once, and a kept one
-  stands up again in 45 minutes to pay again.
-*/
-function isStaffSpawn(actorId) {
-  let marker = null;
-  try { marker = mp.get(actorId, 'thornswoodNpcCommanded'); } catch (e) { return false; }
-  return !!marker && typeof marker === 'object' && typeof marker.run === 'string';
-}
-
-/*
   TAKES A TEMPORARY SPAWNED CREATURE OUT OF THE WORLD FOR GOOD (#2623).
 
   Three steps, in this order, each for a reason read out of the engine (the

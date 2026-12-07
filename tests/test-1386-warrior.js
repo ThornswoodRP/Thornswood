@@ -65,7 +65,6 @@ const kills = ['function warriorRaceBand(', 'function warriorPieces(', 'function
 const hunts = slice(gm, 'var HUNTS_BY_BASE = {', ';\n');
 const racesLine = require('./gamemode-tables.js').lineOf(gm, 'RACES');
 const onDeath = slice(gm, "mp.onDeath = guard('onDeath', function (actorId, killerId) {", '\n});');
-const staffSpawn = cut('function isStaffSpawn(actorId) {');
 const credit = cut('function creditWork(actorId, key, n) {');
 const withManeuvers = slice(gm, '  function withManeuvers(actorId, base) {', '\n  }\n');
 yes('the progression block, the maneuvers block and the kill band are in the gamemode',
@@ -288,7 +287,7 @@ function deathBox(opts) {
     __thornswoodManeuvers: opts.blow ? { killerOf: function () { return opts.blow; } } : undefined
   };
   vm.createContext(box);
-  vm.runInContext('const RACES = ' + racesLine[1] + ';\n' + hunts + '\n' + killTable + '\n' + kills.join('\n') + '\n' + staffSpawn + '\n' + onDeath, box);
+  vm.runInContext('const RACES = ' + racesLine[1] + ';\n' + hunts + '\n' + killTable + '\n' + kills.join('\n') + '\n' + onDeath, box);
   return { box: box, credits: credits };
 }
 {

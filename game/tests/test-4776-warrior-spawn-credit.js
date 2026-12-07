@@ -34,7 +34,6 @@ function slice(start, end) {
   return j < 0 ? '' : gm.slice(i, j + end.length);
 }
 const onDeath = slice("mp.onDeath = guard('onDeath', function (actorId, killerId) {", '\n});');
-const staffSpawn = slice('function isStaffSpawn(actorId) {', '\n}\n');
 const temporary = slice('function isTemporarySpawn(actorId) {', '\n}\n');
 
 const NPC = 0xff002001, HUMAN = 0xff000101;
@@ -62,13 +61,14 @@ function run(marker, kills, blow) {
     __thornswoodManeuvers: blow ? { killerOf: function () { return HUMAN; } } : undefined
   };
   vm.createContext(box);
-  vm.runInContext(temporary + '\n' + staffSpawn + '\n' + onDeath, box);
+  vm.runInContext(temporary + '\n' + onDeath, box);
   for (let i = 0; i < kills; i++) { box.mp.onDeath(NPC, blow ? 0 : HUMAN); }
   return credits;
 }
 
 try {
-  yes('the gamemode has mp.onDeath and isStaffSpawn', !!onDeath && !!staffSpawn);
+  yes('the gamemode has mp.onDeath, and it reads the /spawn marker itself',
+      !!onDeath && onDeath.indexOf("mp.get(actorId, 'thornswoodNpcCommanded')") >= 0);
 
   // ================================================================== S
   yes('S1 a creature staff spawned and did not keep is credited nothing', run({ run: 'r1', keep: false }, 1).length === 0);
