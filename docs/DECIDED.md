@@ -446,6 +446,10 @@ link, and the old line goes.
   equip needs scripts that never run here.** (dec_r21vliheEhG_HfJkLecbEA)
   9 Nov 2026,
   [#4509](https://github.com/ThornswoodRP/Thornswood/issues/4509#issuecomment-6758696252).
+- **The 210 generated parcel commissions are rewritten in plain English and
+  published under new IDs, and the old IDs are retired, so a parcel held under
+  one goes to staff recovery.** (dec_8FzYKRdn6WnvL9dqIZZdpw) 6 Dec 2026,
+  [#8205](https://github.com/ThornswoodRP/Thornswood/issues/8205#issuecomment-7468936053).
 
 ## The site
 
