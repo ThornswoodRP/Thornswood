@@ -590,7 +590,7 @@
   the end.
 */
 mp.onPutItem = guard('onPutItem', function (containerRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if(questItemBlocked(baseId))return refuseMove(actorId, QUEST_ITEM_STAYS);
   // The pair locked on a prisoner's wrists stays there (#2573).
   var cuffsPut = globalThis.__thornswoodCuffs;
   if (cuffsPut && !cuffsPut.mayLetGo(actorId, baseId, count)) { return false; }
@@ -917,8 +917,35 @@ function auditCell(actorId) {
   return cell || 'a cell the server could not read';
 }
 
+/*
+  A MOVE THE SERVER REFUSED, PUT BACK WHERE THE SERVER HAS IT (#4916).
+
+  THE CLIENT MOVES THE ITEM FIRST and then asks (containersService.ts): by the
+  time a put, a take or a drop reaches its handler, the person's own screen
+  already shows it moved. A false refuses it on the server only. So a refusal
+  says why, and sends the person their pack as the server has it, the same
+  message every successful move sends, and the thing is back where it was.
+  The take limit's refusals and the quest item refusals in mp.onPutItem,
+  mp.onTakeItem and mp.onDropItem all come through here, so none of them
+  answers no without putting it back.
+
+  Answers false, for the handler to return.
+*/
+function packAsServerHasIt(actorId) {
+  try { mp.set(actorId, 'inventory', mp.get(actorId, 'inventory')); } catch (e) { }
+}
+
+function refuseMove(actorId, text) {
+  say(actorId, text);
+  packAsServerHasIt(actorId);
+  return false;
+}
+
+// The same words a stall says to one (market-stalls-bundle.ts).
+var QUEST_ITEM_STAYS = 'Quest items stay with their assigned work.';
+
 mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if(questItemBlocked(baseId))return refuseMove(actorId, QUEST_ITEM_STAYS);
   var limit = globalThis.__thornswoodTakeLimit;
   var no = null;
   try { no = (limit && limit.take) ? limit.take(sourceRefrId, actorId, baseId, count) : null; }
@@ -939,7 +966,7 @@ mp.onTakeItem = guard('onTakeItem', function (sourceRefrId, actorId, baseId, cou
 });
 
 mp.onDropItem = guard('onDropItem', function (actorId, baseId, count) {
-  if(questItemBlocked(baseId))return false;
+  if(questItemBlocked(baseId))return refuseMove(actorId, QUEST_ITEM_STAYS);
   // The pair locked on a prisoner's wrists is not dropped (#2573).
   var cuffsDrop = globalThis.__thornswoodCuffs;
   if (cuffsDrop && !cuffsDrop.mayLetGo(actorId, baseId, count)) { return false; }
@@ -1133,6 +1160,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   refusal the taker's own pack is sent back to them as the server has it, the
   same message every successful take sends, and the thing leaves their pack
   again. It is still in the body or container, and opening it again shows it.
+  That is refuseMove, over mp.onTakeItem, which the quest item refusals share
+  (#4916).
 
   THE COUNTS SURVIVE A RESTART, in the private folder as take-limit.json,
   written to a temp copy and renamed like characters.json. A deploy restarts
@@ -1281,14 +1310,8 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return out;
   }
 
-  /* Send the taker their pack as the server has it, so a refused item leaves it. */
-  function packAsServerHasIt(actorId) {
-    try { mp.set(actorId, 'inventory', mp.get(actorId, 'inventory')); } catch (e) { }
-  }
-
   function refuse(actorId, text, why) {
-    say(actorId, text);
-    packAsServerHasIt(actorId);
+    refuseMove(actorId, text);
     return why;
   }
 
