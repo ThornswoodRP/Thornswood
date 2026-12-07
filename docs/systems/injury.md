@@ -79,7 +79,8 @@ undo it. It does not need a separate agreement.
 **Agreed.** A hand, an eye, a scar they will be known by. Asked first,
 out of character, the same as a death. Once agreed, a potion does not
 clear it. A missing hand is the arm break's refusal, permanent. A
-missing eye is -20% damage with a bow or a spell. Melee is unchanged.
+missing eye is -20% damage with a bow or a Destruction spell. Melee is
+unchanged.
 The scar is a line other people can be told when they look at you. It
 is not a hidden stat.
 
