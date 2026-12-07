@@ -240,11 +240,43 @@
     return line;
   }
 
-  function choice(tier, who) {
-    return {
+  function choice(tier, who, legend) {
+    var out = {
       tier: tier, tierWord: TIER_WORD[tier], enemies: ENEMIES[tier], chests: chestLine(tier),
       inside: insideLine(who), people: who.people, party: who.party
     };
+    /*
+      A LEGEND'S STANDING (#8112, legends.ts). A tier 5 place that waits in
+      the line is sealed: no Enter. A cleared one is entered as before and
+      says it was cleared.
+    */
+    if (tier === TOP_TIER && legend && legend.state === 'waiting') {
+      out.enemies = SEALED;
+      out.chests = '';
+      out.shut = true;
+    } else if (tier === TOP_TIER && legend && legend.state === 'cleared') {
+      out.enemies = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.';
+      out.chests = 'Its chests do not fill again.';
+      out.cleared = true;
+    }
+    return out;
+  }
+
+  /* Where the tier 5 of a table place stands: { state } from the legends block. */
+  function legendOf(name) {
+    var L = g.__thornswoodLegends;
+    return L && L.standing && name ? L.standing(name) : { state: '' };
+  }
+  var SEALED = 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.';
+  /* The Legend a door asked at leads into: its table place, or its room's. */
+  function sealedName(ask) {
+    var way = wayInOf(ask.desc);
+    return way ? String(way.place.name) : legendName(lower(ask.building));
+  }
+  /* The table place a tiered room belongs to as a Legend, or ''. */
+  function legendName(cell) {
+    var L = g.__thornswoodLegends;
+    return L && L.placeOfRoom ? L.placeOfRoom(cell) : '';
   }
 
   /*
@@ -259,16 +291,19 @@
     if (found) {
       for (var i = 0; i < found.place.tiers.length; i++) {
         var t = Number(found.place.tiers[i]);
-        choices.push(choice(t, inside(roomsOfTier(found.place, t), actorId)));
+        choices.push(choice(t, inside(roomsOfTier(found.place, t), actorId), legendOf(String(found.place.name))));
       }
     } else {
-      choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId)));
+      choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId), legendOf(legendName(cell))));
     }
     var first = choices[0];
     return {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
       enemies: first.enemies, chests: first.chests, inside: first.inside,
-      people: first.people, party: first.party, choices: choices, note: note || ''
+      people: first.people, party: first.party, choices: choices, note: note || '',
+      // A Legend alone at its door says it is sealed or cleared (#8112).
+      status: choices.length === 1 && first.shut ? 'This place is sealed'
+        : (choices.length === 1 && first.cleared ? 'This place is cleared' : '')
     };
   }
 
@@ -385,6 +420,8 @@
     if (!ask) return { line: 'Press the door again to go in.', close: true };
     var tiers = tiersAt(ask);
     var tier = wanted === undefined || wanted === '' ? tiers[0] : Number(wanted);
+    // A Legend that waits in the line is sealed (#8112).
+    if (tier === TOP_TIER && legendOf(sealedName(ask)).state === 'waiting') return { line: SEALED, close: true };
     if (tiers.indexOf(tier) < 0) return { line: 'This door does not offer that tier. Press it again to pick one.', close: true };
     if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
     if (tier !== tiers[0]) return enterCopy(actorId, ask, tier);

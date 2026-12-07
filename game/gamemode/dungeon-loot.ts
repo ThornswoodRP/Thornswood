@@ -767,6 +767,11 @@
     try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
     if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var prior=ledger.entries[reference],last=prior ? prior.at : 0;
+    // A cleared Legend's chests do not fill again (#8112, legends.ts): one
+    // that paid after the clear stays empty.
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    if (clearedAt && last >= clearedAt) return null;
     var wait = RETURN_MIN[tier] * 60000;
     if (last && (now - last) < wait) return null;
     var boss = BOSS_WORD.test(baseName);

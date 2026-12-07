@@ -6682,6 +6682,16 @@ mp.onRespawn = guard('onRespawn', function (actorId) {
     log('respawn', actorId, 'refused: a temporary spawn, removed instead');
     return false;
   }
+  /*
+    A CLEARED LEGEND STAYS CLEARED (#8112, legends.ts). Nothing that fights
+    stands up again in a cleared tier 5 place: false keeps the body dead,
+    and the engine asks again after a restart, so it stays down then too.
+  */
+  const legendsHold = globalThis.__thornswoodLegends;
+  if (legendsHold && legendsHold.holdsDown && legendsHold.holdsDown(actorId)) {
+    log('respawn', actorId, 'refused: a cleared Legend stays cleared');
+    return false;
+  }
   const stuck = globalThis.__thornswoodStuck;
   if (stuck && stuck.resetTrail) { stuck.resetTrail(actorId); }
   const sp = mp.get(actorId, 'spawnPoint');
@@ -36129,6 +36139,11 @@ module.exports = {
     try {reference=mp.getDescFromId(refrId);} catch(error) {return null;}
     if(typeof reference!=='string' || !/^[0-9a-f]{1,8}:[^:]+\.es[mpl]$/i.test(reference)) return null;
     var prior=ledger.entries[reference],last=prior ? prior.at : 0;
+    // A cleared Legend's chests do not fill again (#8112, legends.ts): one
+    // that paid after the clear stays empty.
+    var legends = g.__thornswoodLegends;
+    var clearedAt = legends && legends.clearedAt ? legends.clearedAt(cell) : 0;
+    if (clearedAt && last >= clearedAt) return null;
     var wait = RETURN_MIN[tier] * 60000;
     if (last && (now - last) < wait) return null;
     var boss = BOSS_WORD.test(baseName);
@@ -36687,11 +36702,43 @@ module.exports = {
     return line;
   }
 
-  function choice(tier, who) {
-    return {
+  function choice(tier, who, legend) {
+    var out = {
       tier: tier, tierWord: TIER_WORD[tier], enemies: ENEMIES[tier], chests: chestLine(tier),
       inside: insideLine(who), people: who.people, party: who.party
     };
+    /*
+      A LEGEND'S STANDING (#8112, legends.ts). A tier 5 place that waits in
+      the line is sealed: no Enter. A cleared one is entered as before and
+      says it was cleared.
+    */
+    if (tier === TOP_TIER && legend && legend.state === 'waiting') {
+      out.enemies = SEALED;
+      out.chests = '';
+      out.shut = true;
+    } else if (tier === TOP_TIER && legend && legend.state === 'cleared') {
+      out.enemies = 'It was cleared on the ' + legend.date + '. Nothing that fights is left in it.';
+      out.chests = 'Its chests do not fill again.';
+      out.cleared = true;
+    }
+    return out;
+  }
+
+  /* Where the tier 5 of a table place stands: { state } from the legends block. */
+  function legendOf(name) {
+    var L = g.__thornswoodLegends;
+    return L && L.standing && name ? L.standing(name) : { state: '' };
+  }
+  var SEALED = 'Its way in is sealed. It opens as a Legend when one of the open Legends is cleared.';
+  /* The Legend a door asked at leads into: its table place, or its room's. */
+  function sealedName(ask) {
+    var way = wayInOf(ask.desc);
+    return way ? String(way.place.name) : legendName(lower(ask.building));
+  }
+  /* The table place a tiered room belongs to as a Legend, or ''. */
+  function legendName(cell) {
+    var L = g.__thornswoodLegends;
+    return L && L.placeOfRoom ? L.placeOfRoom(cell) : '';
   }
 
   /*
@@ -36706,16 +36753,19 @@ module.exports = {
     if (found) {
       for (var i = 0; i < found.place.tiers.length; i++) {
         var t = Number(found.place.tiers[i]);
-        choices.push(choice(t, inside(roomsOfTier(found.place, t), actorId)));
+        choices.push(choice(t, inside(roomsOfTier(found.place, t), actorId), legendOf(String(found.place.name))));
       }
     } else {
-      choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId)));
+      choices.push(choice(tierOfCell(cell), inside(placeOf(cell), actorId), legendOf(legendName(cell))));
     }
     var first = choices[0];
     return {
       open: true, name: found ? String(found.place.name) : placeName(building), tier: first.tier, tierWord: first.tierWord, of: TOP_TIER,
       enemies: first.enemies, chests: first.chests, inside: first.inside,
-      people: first.people, party: first.party, choices: choices, note: note || ''
+      people: first.people, party: first.party, choices: choices, note: note || '',
+      // A Legend alone at its door says it is sealed or cleared (#8112).
+      status: choices.length === 1 && first.shut ? 'This place is sealed'
+        : (choices.length === 1 && first.cleared ? 'This place is cleared' : '')
     };
   }
 
@@ -36832,6 +36882,8 @@ module.exports = {
     if (!ask) return { line: 'Press the door again to go in.', close: true };
     var tiers = tiersAt(ask);
     var tier = wanted === undefined || wanted === '' ? tiers[0] : Number(wanted);
+    // A Legend that waits in the line is sealed (#8112).
+    if (tier === TOP_TIER && legendOf(sealedName(ask)).state === 'waiting') return { line: SEALED, close: true };
     if (tiers.indexOf(tier) < 0) return { line: 'This door does not offer that tier. Press it again to pick one.', close: true };
     if (!near(actorId, ask.door)) return { line: 'You are no longer at the door. Press it again to go in.', close: true };
     if (tier !== tiers[0]) return enterCopy(actorId, ask, tier);
@@ -36924,6 +36976,41 @@ module.exports = {
   THE FILE NAMES NOBODY. private/legends.json keeps which places are cleared
   and when, like war.json (world-stage.ts), so a wipe can leave it. Who
   cleared a place is on the characters and in the log line.
+
+  A CLEARED LEGEND CHANGES THE WORLD (#8112). Patrick's design, 6 Dec 2026:
+  "There are only ever like 10 active tier 5 dungeons in the world",
+  "Permanently change the status of a location", "Whatever happens in these
+  dungeons is added to the lore timeline", and "Once a tier 5 dungeon is
+  completed by a group, the location is cleared. Another tier 5 dungeon
+  opens up."
+
+    OPEN, WAITING AND CLEARED. The tier 5 places stand in a line, the order
+    game/data/dungeon-tiers.json lists them. LEGEND_OPEN of them are open at
+    once. A place opens when a slot is free and it is the first in the line
+    that never opened, and it stays open until it is cleared: the record
+    keeps when each opened (opened), so a place added to the table later
+    never pushes out one that is open. At the clear the next in line opens,
+    in the same write. A place that waits has its tier 5 shut: its door
+    shows it sealed and Enter refuses it, and a death there clears nothing.
+
+    THE PLACE STAYS CLEARED. Nothing that fights stands up again in a
+    cleared place's tier 5 rooms: holdsDown answers the server's respawn
+    (event-handlers.ts mp.onRespawn), and false there keeps the body dead,
+    which the engine asks again after a restart (MpActor::RespawnWithDelay
+    reads the deadline it kept, then RespawnEvent), so a restart does not
+    fill it either. Its chests do not fill again: a chest that paid after
+    the clear stays empty (clearedAt, read by the dungeon loot block), so
+    the champions still find what the place held, once. Its door still lets
+    people in, and says the place was cleared and when.
+
+    THE LORE TIMELINE. Every opening and every clear is a line on the
+    timeline, kept in the same record, oldest first, never taken off. It
+    names the place, its hold and the date by the game's calendar (the
+    engine's TimeService: today's day and month, the year 4E 205 in 2026),
+    and how many cleared it, never who. The timeline is also written whole to
+    <dataDir>/lore-timeline.json, which the site shows on its world page
+    (site/lib/pages.js) and the resources server hands out like online.json.
+    When a place is cleared or opens, everybody in the world is told.
 */
 (function () {
   'use strict';
@@ -36933,6 +37020,11 @@ module.exports = {
   var RENOWN_PER_LEGEND = 1;
   var LEGEND_PROPERTY = 'thornswoodLegend';
   var FIGHTS = { enemy: true, animal: true };
+  // Patrick, 6 Dec 2026: "There are only ever like 10 active tier 5
+  // dungeons in the world" (#8112).
+  var LEGEND_OPEN = 10;
+  var MONTHS = ['Morning Star', "Sun's Dawn", 'First Seed', "Rain's Hand", 'Second Seed', 'Midyear',
+    "Sun's Height", 'Last Seed', 'Hearthfire', 'Frostfall', "Sun's Dusk", 'Evening Star'];
 
   function llog() {
     var a = ['[thornswood legends]'];
@@ -36940,9 +37032,13 @@ module.exports = {
     try { console.log(a.join(' ')); } catch (e) { }
   }
 
-  /* place name -> { name, rooms: { room: true } }, and room -> place name. */
+  /*
+    place name -> { name, hold, rooms: { room: true } }, room -> place name,
+    and LINE, the place names in the table's order: the line they open in.
+  */
   var PLACES = {};
   var ROOM_PLACE = {};
+  var LINE = [];
   (function () {
     var loot = g.__thornswoodDungeonLoot;
     var places = (loot && Array.isArray(loot.TIER_PLACES)) ? loot.TIER_PLACES : [];
@@ -36960,7 +37056,9 @@ module.exports = {
         }
       }
       if (!rooms.length) { continue; }
-      var row = PLACES[p.name] = { name: p.name, rooms: {} };
+      if (PLACES[p.name]) { continue; }
+      var row = PLACES[p.name] = { name: p.name, hold: typeof p.hold === 'string' ? p.hold : '', rooms: {} };
+      LINE.push(p.name);
       for (var r = 0; r < rooms.length; r++) {
         var key = String(rooms[r]).toLowerCase();
         row.rooms[key] = true;
@@ -36983,45 +37081,69 @@ module.exports = {
   }
 
   /*
-    The cleared places, { name: { at } }. A file that cannot be read is left
-    as it is and nothing is cleared while it stands, so a place is never
-    cleared twice because its record could not be read; the log says so.
+    The record: the cleared places and the opened ones, { name: { at } }
+    each, and the timeline, oldest first. A file that cannot be read is left
+    as it is and nothing is cleared or opened while it stands, so a place is
+    never cleared twice because its record could not be read; the log says
+    so. A record from before #8112 has no opened and no timeline: its
+    cleared places are kept, and the line fills the open slots from there.
   */
   var readable = true;
-  function readCleared() {
+  function emptyRecord() { return { cleared: {}, opened: {}, timeline: [] }; }
+  function stamps(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) { return out; }
+    for (var name in raw) {
+      if (!Object.prototype.hasOwnProperty.call(raw, name)) { continue; }
+      var row = raw[name];
+      if (row && Number.isSafeInteger(row.at) && row.at > 0) { out[name] = { at: row.at }; }
+    }
+    return out;
+  }
+  function readRecord() {
     var fs = require('fs');
     var file = legendsPath();
     var text = null;
     try { text = fs.readFileSync(file, 'utf8'); }
     catch (e) {
-      if (e && e.code === 'ENOENT') { return {}; }
+      if (e && e.code === 'ENOENT') { return emptyRecord(); }
       readable = false;
       llog('could not read', file + ':', (e && e.message) || e, '; no place is cleared until it can be');
-      return {};
+      return emptyRecord();
     }
     var raw = null;
     try { raw = JSON.parse(String(text).replace(/^﻿/, '')); } catch (e2) { raw = null; }
-    if (!raw || typeof raw !== 'object' || !raw.cleared || typeof raw.cleared !== 'object' || Array.isArray(raw.cleared)) {
+    if (!raw || typeof raw !== 'object' || !raw.cleared || typeof raw.cleared !== 'object' || Array.isArray(raw.cleared) ||
+        (raw.opened !== undefined && (!raw.opened || typeof raw.opened !== 'object' || Array.isArray(raw.opened))) ||
+        (raw.timeline !== undefined && !Array.isArray(raw.timeline))) {
       readable = false;
       llog(file, 'is not readable; no place is cleared until it is, and the file is left as it is');
-      return {};
+      return emptyRecord();
     }
-    var out = {};
-    for (var name in raw.cleared) {
-      if (!Object.prototype.hasOwnProperty.call(raw.cleared, name)) { continue; }
-      var row = raw.cleared[name];
-      if (row && Number.isSafeInteger(row.at) && row.at > 0) { out[name] = { at: row.at }; }
+    var out = { cleared: stamps(raw.cleared), opened: stamps(raw.opened), timeline: [] };
+    var tl = Array.isArray(raw.timeline) ? raw.timeline : [];
+    for (var i = 0; i < tl.length; i++) {
+      var t = tl[i];
+      if (t && Number.isSafeInteger(t.at) && t.at > 0 && typeof t.place === 'string' && t.place &&
+          (t.what === 'opened' || t.what === 'cleared')) {
+        var row = { at: t.at, what: t.what, place: t.place, hold: typeof t.hold === 'string' ? t.hold : '' };
+        if (t.what === 'cleared' && Number.isSafeInteger(t.people) && t.people > 0) { row.people = t.people; }
+        out.timeline.push(row);
+      }
     }
     return out;
   }
-  var cleared = readCleared();
+  var record = readRecord();
+  var cleared = record.cleared;
 
   /* Writes the record whole, then renames it in. True when it is on disk. */
-  function writeCleared(next) {
+  function writeRecord(next) {
     var fs = require('fs');
     var file = legendsPath();
     try {
-      fs.writeFileSync(file + '.tmp', JSON.stringify({ version: 1, cleared: next }));
+      fs.writeFileSync(file + '.tmp', JSON.stringify({
+        version: 1, cleared: next.cleared, opened: next.opened, timeline: next.timeline
+      }));
       var fd = fs.openSync(file + '.tmp', 'r+');
       try { fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
       fs.renameSync(file + '.tmp', file);
@@ -37029,8 +37151,112 @@ module.exports = {
       llog('could not write', file + ':', (e && e.message) || e);
       return false;
     }
-    cleared = next;
+    record = next;
+    cleared = next.cleared;
+    writeTimeline(next.timeline);
     return true;
+  }
+
+  // ------------------------------------------------------ the lore timeline --
+  /* The date by the game's calendar: "7th of Evening Star, 4E 205". */
+  function gameDate(ms) {
+    var d = new Date(ms);
+    var day = d.getUTCDate();
+    var tens = day % 100;
+    var th = (tens >= 11 && tens <= 13) ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[day % 10] || 'th');
+    return day + th + ' of ' + MONTHS[d.getUTCMonth()] + ', 4E ' + (d.getUTCFullYear() - 1821);
+  }
+
+  /* One timeline entry in words, without its date. */
+  function entryLine(t) {
+    var where = t.place + (t.hold ? ', in ' + t.hold + ',' : '');
+    if (t.what === 'opened') {
+      return where + ' opened as a Legend.';
+    }
+    var who = t.people ? (t.people === 1 ? 'one adventurer' : 'a party of ' + t.people) : 'adventurers';
+    return where + ' was cleared by ' + who + ', who became its champions.';
+  }
+
+  function dataPath() {
+    var fs = require('fs');
+    var path = require('path');
+    var dir = 'data';
+    try {
+      var cfg = mp.getServerSettings();
+      if (cfg && cfg.dataDir) { dir = String(cfg.dataDir); }
+    } catch (e) { }
+    try { if (!fs.existsSync(dir)) { fs.mkdirSync(dir, { recursive: true }); } } catch (e2) { }
+    return path.join(dir, 'lore-timeline.json');
+  }
+
+  /*
+    The timeline as people read it, written whole into the data folder for
+    the site's world page: { at, entries: [{ at, date, line }] }, oldest
+    first. It names nobody. A write that fails is said in the log; the
+    record in private/legends.json still holds every entry, and the next
+    write carries them all.
+  */
+  function writeTimeline(timeline) {
+    var fs = require('fs');
+    var file = dataPath();
+    var entries = timeline.map(function (t) { return { at: t.at, date: gameDate(t.at), line: entryLine(t) }; });
+    try {
+      fs.writeFileSync(file + '.tmp', JSON.stringify({ at: Date.now(), entries: entries }));
+      fs.renameSync(file + '.tmp', file);
+    } catch (e) {
+      llog('could not write the timeline', file + ':', (e && e.message) || e);
+    }
+  }
+
+  // ------------------------------------------------------------- the line --
+  function isOpen(place) { return !!(record.opened[place] && !record.cleared[place]); }
+
+  /*
+    Opens the next places in the line into the free slots of next, at now.
+    Answers the names it opened.
+  */
+  function fillOpen(next, now) {
+    var open = 0, i;
+    for (i = 0; i < LINE.length; i++) {
+      if (next.opened[LINE[i]] && !next.cleared[LINE[i]]) { open++; }
+    }
+    var added = [];
+    for (i = 0; i < LINE.length && open < LEGEND_OPEN; i++) {
+      var name = LINE[i];
+      if (next.opened[name] || next.cleared[name]) { continue; }
+      next.opened[name] = { at: now };
+      next.timeline.push({ at: now, what: 'opened', place: name, hold: PLACES[name].hold });
+      added.push(name);
+      open++;
+    }
+    return added;
+  }
+
+  /* Everybody in the world is told one line. */
+  function tellEveryone(line) {
+    var all = [];
+    try { all = mp.get(0, 'onlinePlayers') || []; } catch (e) { all = []; }
+    for (var i = 0; i < all.length; i++) {
+      try { if (Number(mp.get(all[i], 'profileId')) > 0) { say(all[i], line); } }
+      catch (e2) { /* one who left as it was said */ }
+    }
+  }
+
+  function openedLine(names) {
+    return names.map(function (n) { return n + (PLACES[n].hold ? ' in ' + PLACES[n].hold : ''); })
+      .join(', ') + (names.length === 1 ? ' has' : ' have') + ' opened as ' + (names.length === 1 ? 'a Legend.' : 'Legends.');
+  }
+
+  // At load: the open slots the line can fill are filled, and the timeline
+  // file is written from the record, so the site has it from the first start.
+  if (readable) {
+    var first = JSON.parse(JSON.stringify(record));
+    var nowOpened = fillOpen(first, Date.now());
+    if (nowOpened.length) {
+      if (writeRecord(first)) { llog('opened', nowOpened.join(', ')); }
+    } else {
+      writeTimeline(record.timeline);
+    }
   }
 
   // ------------------------------------------------------ the character's --
@@ -37130,17 +37356,21 @@ module.exports = {
   function onDeath(actorId) {
     if (!actorId || !readable) { return ''; }
     var place = ROOM_PLACE[roomOf(actorId)];
-    if (!place || cleared[place]) { return ''; }
+    // A place that waits in the line, or one already cleared, is cleared by nobody (#8112).
+    if (!place || !isOpen(place)) { return ''; }
     try { if (Number(mp.get(actorId, 'profileId')) > 0) { return ''; } } catch (e) { return ''; }
     if (anyStanding(place, actorId)) { return ''; }
     var champions = peopleIn(place);
     if (!champions.length) { return ''; }
     var now = Date.now();
-    var next = JSON.parse(JSON.stringify(cleared));
-    next[place] = { at: now };
+    var next = JSON.parse(JSON.stringify(record));
+    next.cleared[place] = { at: now };
+    next.timeline.push({ at: now, what: 'cleared', place: place, hold: PLACES[place].hold, people: champions.length });
+    // The next in the line opens in the same write (#8112).
+    var opened = fillOpen(next, now);
     // The world's record first: a place whose clear could not be kept makes
     // nobody a champion, so it is never given out twice.
-    if (!writeCleared(next)) { return ''; }
+    if (!writeRecord(next)) { return ''; }
     for (var i = 0; i < champions.length; i++) {
       var who = champions[i];
       var rec = readLegend(who);
@@ -37156,7 +37386,46 @@ module.exports = {
     }
     llog(place, 'cleared by', champions.length, champions.length === 1 ? 'person:' : 'people:',
          champions.map(function (a) { return a.toString(16); }).join(' '));
+    // The world hears of it (#8112).
+    tellEveryone('Word spreads: ' + entryLine(next.timeline[next.timeline.length - (opened.length + 1)]) +
+      (opened.length ? ' ' + openedLine(opened) : ''));
+    if (opened.length) { llog('opened', opened.join(', '), 'in its place'); }
     return place;
+  }
+
+  // ------------------------------------------- what the rest of the world asks --
+  function placeOfRoom(room) { return ROOM_PLACE[String(room || '').toLowerCase()] || ''; }
+
+  /*
+    Where a tier 5 place stands, for its door: 'open', 'waiting' or
+    'cleared', and when it was cleared (the date in words). '' for a name
+    that is not a tier 5 place.
+  */
+  function standing(place) {
+    if (!PLACES[place]) { return { state: '' }; }
+    if (record.cleared[place]) { return { state: 'cleared', at: record.cleared[place].at, date: gameDate(record.cleared[place].at) }; }
+    if (isOpen(place)) { return { state: 'open' }; }
+    return { state: 'waiting' };
+  }
+
+  /*
+    When the room's place was cleared, or 0: a room that is not in a cleared
+    tier 5 place. The dungeon loot block asks it, so a chest that paid after
+    the clear stays empty.
+  */
+  function clearedAt(room) {
+    var place = placeOfRoom(room);
+    return place && record.cleared[place] ? record.cleared[place].at : 0;
+  }
+
+  /*
+    True for something that is not a person in a cleared place's tier 5
+    rooms: it stays down (mp.onRespawn in event-handlers.ts).
+  */
+  function holdsDown(actorId) {
+    if (!actorId) { return false; }
+    try { if (Number(mp.get(actorId, 'profileId')) > 0) { return false; } } catch (e) { return false; }
+    return clearedAt(roomOf(actorId)) > 0;
   }
 
   try {
@@ -37175,6 +37444,10 @@ module.exports = {
     onDeath: onDeath, fameOf: fameOf, titleOf: titleOf,
     places: function () { return Object.keys(PLACES); },
     cleared: function () { return JSON.parse(JSON.stringify(cleared)); },
+    opened: function () { return JSON.parse(JSON.stringify(record.opened)); },
+    timeline: function () { return JSON.parse(JSON.stringify(record.timeline)); },
+    standing: standing, clearedAt: clearedAt, holdsDown: holdsDown, placeOfRoom: placeOfRoom,
+    isOpen: isOpen, gameDate: gameDate, entryLine: entryLine, LEGEND_OPEN: LEGEND_OPEN,
     LEGEND_PROPERTY: LEGEND_PROPERTY, RENOWN_PER_LEGEND: RENOWN_PER_LEGEND
   };
 })();

@@ -118,7 +118,7 @@
     if (!root) { return; }
     var d = data || {};
     var title = root.querySelector('h2');
-    title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">This place is active</span>';
+    title.innerHTML = esc(d.name || 'Dungeon') + ' <span class="sub">' + esc(d.status || 'This place is active') + '</span>';
     // A view from before the pick of tiers has one tier and no choices.
     var choices = d.choices && d.choices.length ? d.choices :
       [{ tier: d.tier, tierWord: d.tierWord, enemies: d.enemies, chests: d.chests, inside: d.inside }];
@@ -136,6 +136,8 @@
       if (ch.enemies) { out += '<p>' + esc(ch.enemies) + '</p>'; }
       if (ch.chests) { out += '<p>' + esc(ch.chests) + '</p>'; }
       if (ch.inside) { out += '<div class="here">' + esc(ch.inside) + '</div>'; }
+      // A Legend that waits in the line is sealed and has no Enter (#8112).
+      if (ch.shut) { out += '</div>'; continue; }
       out += '<div class="pick"><button class="go" data-do="enter" data-tier="' + esc(ch.tier) + '">' +
         esc(choices.length > 1 ? 'Enter ' + word : 'Enter') + '</button></div></div>';
     }

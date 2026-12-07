@@ -134,6 +134,37 @@ told at the clear. The place stays cleared after that, and a later run
 there makes nobody a champion. The server keeps which places are cleared
 and when, and names nobody in that record.
 
+## Ten Legends at a time
+
+The tier 5 places are the Legends. Patrick, 6 December 2026: "There are
+only ever like 10 active tier 5 dungeons in the world", and once one is
+cleared, "Another tier 5 dungeon opens up." The Legends stand in a line,
+the order `game/data/dungeon-tiers.json` lists them. Ten are open at once.
+When one is cleared, the first in the line that never opened opens in its
+place. A Legend that opened stays open until it is cleared, so a place
+added to the table later waits its turn.
+
+- **Open.** Its door offers tier 5 as any other tier.
+- **Waiting.** Its door says its way in is sealed, and has no Enter. A
+  death there clears nothing.
+- **Cleared.** It stays cleared, a restart too. Nothing that fights
+  stands up again in its tier 5 rooms, and a chest there that paid after
+  the clear does not fill again, so its champions still find what it
+  held, once. Its door still lets people in, and says when it was
+  cleared.
+
+When a Legend is cleared or opens, everybody in the world is told.
+
+## The lore timeline
+
+Patrick: "Whatever happens in these dungeons is added to the lore
+timeline." Every Legend that opens and every one that is cleared is a line
+on the timeline, dated by the game's calendar (the 7th of Evening Star,
+4E 205), with how many cleared it and never who. The world page on the
+site shows it under Legends of the age, newest first. The game server
+keeps it in `private/legends.json` with the cleared and opened places, and
+writes it for the site into its data folder as `lore-timeline.json`.
+
 ## Spell tomes
 
 This is how a tome gets into a pack when nobody handed one over. The
