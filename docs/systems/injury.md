@@ -177,14 +177,14 @@ are down, Break and Wreck pass people who are down by, and the pose is
 played again only after a load, not at every outdoor cell, which threw
 a crawling body flat again (#7705). Help them up, on Tend their wounds, needs nothing in hand;
 somebody else's bandage from the same panel, a healing spell landing on
-them, or a healing potion they drink stands them up as well, at 25%, or
-what they have if that is more. Their own panel opens when they go down,
-with the time left and Give up, and shuts when they are up; H in the
+them, or a healing potion they drink, bought or brewed at a lab (#6407),
+stands them up as well, at 25%, or what they have if that is more. Their
+own panel opens when they go down, with the time left and Give up, and
+shuts when they are up; H in the
 inventory opens it again. A blow on somebody down does not kill them and
 opens no wound, and nobody bleeds while down. After 1 minute, or at Give
 up, the death goes through, and the wake is the temple's with the breaks
-and diseases they had. A potion brewed at a lab does not stand anybody
-up yet (#6407).
+and diseases they had.
 
 Staff /heal stands somebody down back up, and clears every cut, bite,
 burn and break, a crooked heal, every disease and a hangover, along with
