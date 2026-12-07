@@ -491,6 +491,120 @@ class PopulationTests(unittest.TestCase):
         result = self.population.classify(CAST.Cast(self.catalogue.tables), ref, actor)
         self.assertFalse(result["keep"], "Transport stops inside the city world remain cut")
 
+    # ---- #7482: one creature per leveled spot, and cave creatures stay underground.
+
+    def race(self, edid, number):
+        key = desc(number)
+        self.catalogue.races[edid] = key
+        self.catalogue.tables[b"RACE"][key] = {"edid": edid, "keywords": []}
+        return key
+
+    def leveled(self, key, edid, entries, number):
+        """A list of entries (base keys or list ids) and a head that takes its traits from it."""
+        lvl = desc(number)
+        self.catalogue.tables[b"LVLN"][lvl] = {"edid": edid + "List", "entries": [
+            self.catalogue.bases.get(e, e) for e in entries]}
+        head = self.catalogue.base(key, edid, "NordRace")
+        self.catalogue.tables[b"NPC_"][head].update(template=lvl, uses=CAST.USE_TRAITS | CAST.USE_BASE_DATA)
+        return lvl
+
+    def creatures(self):
+        self.race("ChaurusRace", 0x2e0)
+        self.race("MudcrabRace", 0x2e1)
+        self.race("FalmerRace", 0x2e2)
+        self.race("DwarvenSpiderRace", 0x2e3)
+        self.catalogue.base("chaurus", "EncChaurus", "ChaurusRace")
+        self.catalogue.base("mudcrab", "EncMudcrab", "MudcrabRace")
+        self.catalogue.base("falmer", "EncFalmer", "FalmerRace")
+        self.catalogue.base("automaton", "EncDwarvenSpider", "DwarvenSpiderRace")
+
+    def pick(self, key, location, index=0x1000):
+        ref, actor = self.catalogue.placement(key, location, index)
+        policy, drawn = self.population.pick_draw(CAST.Cast(self.catalogue.tables), ref, actor)
+        return policy, drawn
+
+    def test_cave_creatures_are_kept_only_under_the_ground(self):
+        self.creatures()
+        for key in ("chaurus", "falmer", "automaton"):
+            with self.subTest(creature=key):
+                result = self.classify(key, "wild", False)
+                self.assertEqual(result["reason"],
+                                 "Cave creatures live under the ground, never out in the open or in a building")
+                self.classify(key, "farm", False, 0x1001)
+                self.classify(key, "cave", True, 0x1002)
+                self.classify(key, "dungeon", True, 0x1003)
+                self.classify(key, "sewer", True, 0x1004)
+        # Blackreach is open ground in a world under the ground.
+        self.catalogue.tables[b"WRLD"][self.catalogue.world]["edid"] = "Blackreach"
+        self.classify("falmer", "wild", True, 0x1005)
+        self.classify("wolf", "wild", True, 0x1006)
+
+    def test_a_leveled_spot_draws_only_a_creature_that_belongs_where_it_stands(self):
+        # LvlAnimalMarshPredator: a chaurus among the marsh's creatures.
+        self.creatures()
+        self.leveled("marsh", "LvlAnimalMarshPredator", ["chaurus", "mudcrab", "chaurus"], 0x950)
+        for index in range(40):
+            policy, drawn = self.pick("marsh", "wild", 0x3000 + index)
+            self.assertTrue(policy["keep"], policy)
+            self.assertEqual(drawn["base"], self.catalogue.bases["mudcrab"])
+            self.assertEqual(policy["species"], "mudcrab")
+            self.assertEqual(policy["listBase"], self.catalogue.bases["marsh"])
+        policy, drawn = self.pick("marsh", "cave", 0x3100)
+        self.assertTrue(policy["keep"])
+        self.assertIn(drawn["base"], {self.catalogue.bases["mudcrab"], self.catalogue.bases["chaurus"]})
+
+    def test_each_spot_keeps_one_creature_and_spots_share_the_list_out(self):
+        self.leveled("predator", "LvlAnimalForestPredator", ["wolf", "bear"], 0x951)
+        picks = {}
+        for index in range(60):
+            policy, drawn = self.pick("predator", "wild", 0x3200 + index)
+            again, same = self.pick("predator", "wild", 0x3200 + index)
+            self.assertEqual(drawn["base"], same["base"], "A spot draws the same creature on every build")
+            picks[desc(0x3200 + index)] = drawn["base"]
+        self.assertEqual(set(picks.values()), {self.catalogue.bases["wolf"], self.catalogue.bases["bear"]})
+
+    def test_a_list_inside_a_list_and_an_entry_drawn_from_a_list_are_read_through(self):
+        self.creatures()
+        inner = self.leveled("inner", "LvlInner", ["mudcrab"], 0x952)
+        thin = self.catalogue.base("thin", "EncThinCrab", "NordRace")
+        self.catalogue.tables[b"NPC_"][thin].update(template=inner, uses=CAST.USE_TRAITS)
+        self.leveled("outer", "LvlOuter", [inner, "thin", "chaurus"], 0x953)
+        context = CAST.Cast(self.catalogue.tables)
+        draws = self.population.list_draws(context, self.catalogue.bases["outer"])
+        self.assertEqual(draws, [self.catalogue.bases["mudcrab"], self.catalogue.bases["mudcrab"],
+                                 self.catalogue.bases["chaurus"]])
+        self.assertIsNone(self.population.list_draws(context, self.catalogue.bases["wolf"]))
+        # A head that takes its traits from another NPC_, not a list, is no leveled spot.
+        plain = self.catalogue.base("plain", "EncPlainWolf", "NordRace")
+        self.catalogue.tables[b"NPC_"][plain].update(template=self.catalogue.bases["wolf"], uses=CAST.USE_TRAITS)
+        self.assertIsNone(self.population.list_draws(context, plain))
+
+    def test_a_spot_none_of_whose_creatures_belongs_is_cut(self):
+        self.creatures()
+        self.leveled("deep", "LvlFalmerMelee", ["falmer", "chaurus"], 0x954)
+        policy, drawn = self.pick("deep", "wild")
+        self.assertFalse(policy["keep"])
+        self.assertEqual(policy["reason"],
+                         "Cave creatures live under the ground, never out in the open or in a building")
+        self.assertEqual(drawn["base"], self.catalogue.bases["deep"])
+        self.assertEqual(policy["listBase"], self.catalogue.bases["deep"])
+        self.leveled("mixed", "LvlMixed", ["falmer", "wolf"], 0x956)
+        policy, drawn = self.pick("mixed", "city", 0x1002)
+        self.assertFalse(policy["keep"])
+        self.assertEqual(policy["reason"], "No creature its leveled list draws belongs here")
+        # A cut for the place itself keeps its own reason.
+        ref, actor = self.catalogue.placement("deep", "cave", 0x1001)
+        actor["startsDead"] = True
+        policy, _ = self.population.pick_draw(CAST.Cast(self.catalogue.tables), ref, actor)
+        self.assertEqual(policy["reason"], "Authored corpse, not a living encounter")
+
+    def test_an_ambush_head_stays_an_ambush_whatever_it_draws(self):
+        self.leveled("ambush", "LvlDraugrAmbushMelee1HMale", ["bandit"], 0x955)
+        policy, drawn = self.pick("ambush", "dungeon")
+        self.assertTrue(policy["keep"])
+        self.assertTrue(policy["ambush"])
+        self.assertEqual(drawn["base"], self.catalogue.bases["bandit"])
+
     def test_wilderness_bandits_have_a_shared_four_actor_tile_cap(self):
         rows = []
         for index in range(50):

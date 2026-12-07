@@ -32,6 +32,8 @@ Bandit camps: at most seven enemies, 45-minute returns. Giant camps: at most two
 and four mammoths, four-hour returns. Camps have separate type baselines, without location tiers.
 Wilderness tiles are 4,096 units: at most four enemies, three wolves, two other large predators
 and six of each other animal species per tile. Cave and dungeon caps are shared across their rooms.
+A spot filled from a leveled list keeps one creature, picked once among the ones that belong there.
+Falmer, chaurus and Dwemer machines are kept only in caves, dungeons, sewers and worlds under the ground.
 
 | Tier | Cave/dungeon cap | Return minutes |
 |---|---:|---:|

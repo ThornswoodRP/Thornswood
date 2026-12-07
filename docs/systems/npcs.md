@@ -34,6 +34,13 @@ coasts, fish in suitable water, livestock on farms, and sewer creatures
 below the streets. A road encounter stays beside its road. Returning
 after death uses its home, not the nearest person or a temple.
 
+Falmer, chaurus and Dwemer machines live under the ground: in caves,
+dungeons and sewers, Blackreach and the Forgotten Vale, and nowhere
+else. A spot Skyrim fills from a leveled list keeps one creature, picked
+once among the creatures on that list that belong where the spot is, so
+the server and every game show the same creature there. A marsh spot
+that could once come out as a chaurus is a spider or a troll now.
+
 Only Merchant's Guild traders and a small, suitable animal population
 belong inside city walls. Vanilla courts, priests, guards, soldiers and
 other town fillers are cut. Wildlife or enemies that vanilla did not
