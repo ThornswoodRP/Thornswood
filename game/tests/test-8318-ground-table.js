@@ -4,7 +4,7 @@
 // measures, out of the load order's records. scripts/dev/Build-GroundTable.js
 // writes the gamemode's GROUND table, and this runs it over a small Data
 // folder made here: the five masters, written by this file, with material
-// types, landscape textures, a water activator, two worldspaces, exterior
+// types, landscape textures, a water activator, four worldspaces, exterior
 // cells with land and water, two rooms and placed references.
 //
 // Checks:
@@ -16,7 +16,8 @@
 //   2. The last plugin's LAND decides a cell's snow.
 //   3. An exterior cell's water plane is its XCLW, else its worldspace's
 //      default (a parent's, when it uses its parent's water), and none
-//      without the Has Water flag; a room has its XCLW only with the flag.
+//      without the Has Water flag; a room has its XCLW only with the flag;
+//      a worldspace whose default is over all its land has none.
 //   4. A placed water is every reference of an activator with a WNAM, with
 //      its turn, scale and footprint; the last plugin decides it.
 //   5. The snow names the client takes are the builder's, and ground.json
@@ -103,8 +104,16 @@ function refr(id, flags, baseId, pos, scale, rot) {
   A LAND: quads is four quadrants, each { base, layers: [{ tex, layer,
   points: { point: opacity } }] }, a texture by its LTEX id (0 the default).
 */
-function land(id, quads) {
+function land(id, quads, heights) {
   const s = [sub('DATA', u32(0))];
+  if (heights) {
+    // VHGT: a starting height in eighths, then each row's first point a step
+    // from the row below's first: heights is [start, the step of row 1].
+    const v = Buffer.alloc(4 + 33 * 33 + 3);
+    v.writeFloatLE(heights[0] / 8, 0);
+    v.writeInt8(heights[1] / 8, 4 + 33);
+    s.push(sub('VHGT', v));
+  }
   quads.forEach(function (q, i) {
     if (!q) { return; }
     if (q.base !== undefined) {
@@ -215,7 +224,19 @@ function made(data, opts) {
   fs.writeFileSync(path.join(data, 'Dawnguard.esm'), plugin(['Skyrim.esm'], [
     group('WRLD', 0, [wrld(0x01000000 | CITY, 500, WORLD, true), wrld(0x01000000 | 0x51, 700, WORLD, false)])
   ]));
-  fs.writeFileSync(path.join(data, 'HearthFires.esm'), plugin(['Skyrim.esm'], []));
+  /*
+    HearthFires' two caves: one whose default plane, 9999999, is over all its
+    land at 2000 (Moss Mother Cavern's), and one whose plane at 2500 is under
+    the top of its land, 2000 to 2800.
+  */
+  fs.writeFileSync(path.join(data, 'HearthFires.esm'), plugin(['Skyrim.esm'], [
+    exterior(0x01000800, wrld(0x01000800, 9999999), [
+      { id: 0x01000810, record: cell(0x01000810, 0x2, [0, 0]), children: [land(0x01000820, all(T_DIRT), [2000, 0])] }
+    ]),
+    exterior(0x01000801, wrld(0x01000801, 2500), [
+      { id: 0x01000811, record: cell(0x01000811, 0x2, [0, 0]), children: [land(0x01000821, all(T_DIRT), [2000, 800])] }
+    ])
+  ]));
   fs.writeFileSync(path.join(data, 'Dragonborn.esm'), plugin(['Skyrim.esm'], []));
 }
 
@@ -289,6 +310,11 @@ try {
     !Object.prototype.hasOwnProperty.call(own, '0|0') && !Object.prototype.hasOwnProperty.call(own, '-1|-1'));
   yes('3f a room with water has its XCLW, and a room without the flag has none, whatever its XCLW',
     same(water.rooms, { '100:Skyrim.esm': 50 }));
+  yes('3g a worldspace whose plane is over all its land has none, and its cells none (' +
+      JSON.stringify(water.worlds['800:HearthFires.esm']) + ', ' + JSON.stringify(water.cells['800:HearthFires.esm']) + ')',
+    water.worlds['800:HearthFires.esm'] === null && !water.cells['800:HearthFires.esm']);
+  yes('3h one whose plane is under the top of its land keeps it (' + water.worlds['801:HearthFires.esm'] + ')',
+    water.worlds['801:HearthFires.esm'] === 2500);
 
   // 4
   yes('4a a pool in a room is placed there, scaled, with its footprint',
@@ -305,7 +331,7 @@ try {
     listOf(builder) !== '' && listOf(builder) === listOf(front));
   const doc = fs.existsSync(b.out) ? JSON.parse(fs.readFileSync(b.out, 'utf8')) : {};
   yes('5b ground.json counts the lands, the snowy cells and the placed waters',
-    doc.lands === 5 && doc.snowCells === 3 && doc.allSnowCells === 1 && doc.placed === 2 && doc.rooms === 1);
+    doc.lands === 7 && same(doc.drowned, ['800:HearthFires.esm']) && doc.snowCells === 3 && doc.allSnowCells === 1 && doc.placed === 2 && doc.rooms === 1);
   yes('5c it wrote only ground.json and the one table', fs.existsSync(b.out) && same(fs.readdirSync(b.tables), ['GROUND.json']));
   yes('5d the table holds the snow, the water and the placed waters and nothing else', same(Object.keys(t), ['snow', 'water', 'placed']));
 

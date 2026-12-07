@@ -35,6 +35,8 @@
 //     (WRLD DNAM, a parent's when the worldspace uses its parent's water)
 //     when the cell gives none, and none at all when the cell's record does
 //     not have the Has Water flag (TESObjectCELL::GetExteriorWaterHeight);
+//     a worldspace's default over the highest point of all its land is none
+//     (Moss Mother Cavern's 9999999 over land the game is walked on);
 //   - a room's plane: its XCLW, only when its record has the Has Water flag
 //     (#8168: The Winking Skeever has XCLW 0 and no water);
 //   - a placed water: an activator with a WNAM (Build-WaterTable.js says
@@ -299,6 +301,27 @@ const placedRefs = {};  // REFR desc -> [place, x, y, z, rx, ry, rz, scale, base
 let landsRead = 0, refsRead = 0;
 
 /*
+  The lowest and the highest point of one LAND, in units, or null with no
+  heights: VHGT is a starting height and 33 by 33 steps, each point a step
+  from the one before it in its row and each row's first point a step from
+  the row below's first, all in eighths of a unit's worth of 8.
+*/
+function heightsOf(rec) {
+  const v = firstOf(rec, subsOf(rec), 'VHGT');
+  if (!v || v.length < 4 + 33 * 33) { return null; }
+  let row = v.readFloatLE(0), low = Infinity, high = -Infinity;
+  for (let y = 0; y < 33; y++) {
+    row += v.readInt8(4 + y * 33);
+    let h = row;
+    for (let x = 0; x < 33; x++) {
+      if (x) { h += v.readInt8(4 + y * 33 + x); }
+      low = Math.min(low, h * 8); high = Math.max(high, h * 8);
+    }
+  }
+  return [low, high];
+}
+
+/*
   Which points of one LAND are snow: for each quadrant, the texture that
   shows most at each point, the base first and each layer over what is
   below it by its opacity there, in the order of the layers.
@@ -387,7 +410,7 @@ function walkChildren(b, start, end, masters, self, world, cell) {
       const flags = b.readUInt32LE(j + 8);
       const desc = descOf(b.readUInt32LE(j + 12), masters, self);
       const rec = (flags & REF_DELETED) ? null : recordBytes(b, j, flags, dataSize);
-      if (rec) { lands[desc] = { cell: cell, snow: snowOf(rec, masters, self) }; }
+      if (rec) { lands[desc] = { cell: cell, snow: snowOf(rec, masters, self), heights: heightsOf(rec) }; }
       else { delete lands[desc]; }
     } else if (type === 'REFR') {
       refsRead++;
@@ -422,6 +445,7 @@ for (const pl of PLUGINS) {
 // --------------------------------------------------------------- the snow
 const snow = {};
 let snowCells = 0, allSnowCells = 0, landCells = 0, landNoCell = 0;
+const landOf = {};   // worldspace desc -> [its lowest land, its highest]
 function bitOf(buf, i) { return buf === 'all' ? 1 : (buf === 'none' ? 0 : (buf[i >> 3] >> (i & 7)) & 1); }
 // The quadrants share their edges: the last column of a left quadrant is the
 // first of the right one, and the top row of a bottom one is the bottom row of
@@ -451,6 +475,10 @@ Object.keys(lands).sort().forEach(function (d) {
   const c = cells[l.cell];
   if (!c || !c.world || c.x === null || c.y === null) { landNoCell++; return; }
   landCells++;
+  if (l.heights) {
+    const r = landOf[c.world] = landOf[c.world] || [Infinity, -Infinity];
+    r[0] = Math.min(r[0], l.heights[0]); r[1] = Math.max(r[1], l.heights[1]);
+  }
   if (l.snow !== 'all' && l.snow !== 'none') {
     const up = edgeCount(l.snow, upFirst), across = edgeCount(l.snow, acrossFirst);
     edgeSame += up[0]; edgeAll += up[1];
@@ -482,6 +510,20 @@ function worldWater(d, seen) {
 }
 const water = { worlds: {}, cells: {}, rooms: {} };
 Object.keys(worlds).sort().forEach(function (d) { water.worlds[d] = worldWater(d); });
+/*
+  A PLANE OVER ALL OF A WORLD'S LAND IS NO WATER. Moss Mother Cavern's
+  worldspace gives 9999999 as its default water height, with the Has Water
+  flag on every cell, and the game is walked there, by its people and by
+  anybody on the quest, not swum: the engine makes no water of it. A
+  worldspace whose default plane is over the highest point of all its land
+  would have nowhere to stand, so its default is none, and only a cell that
+  gives its own height has water.
+*/
+const drowned = [];
+Object.keys(water.worlds).forEach(function (d) {
+  const h = water.worlds[d], land = landOf[d];
+  if (h !== null && land && h > land[1]) { water.worlds[d] = null; drowned.push(d); }
+});
 let cellsOwnPlane = 0, cellsDry = 0;
 Object.keys(cells).sort().forEach(function (d) {
   const c = cells[d];
@@ -552,7 +594,10 @@ Object.keys(cells).forEach(function (d) {
 });
 Object.keys(water.worlds).sort().forEach(function (w) {
   const r = worlds[w] || {}, t = wetCells[w] || [0, 0, 0];
+  const land = landOf[w];
   console.log('  ' + String(water.worlds[w]).padStart(10) + '  ' + w + '  ' + (r.name || '?') +
+              (drowned.indexOf(w) >= 0 ? ' (its plane, ' + worldWater(w) + ', is over all its land: none)' : '') +
+              ', land ' + (land ? Math.round(land[0]) + ' to ' + Math.round(land[1]) : 'none') +
               ', water form ' + (r.type || 'none') + (r.flags & WORLD_PARENT_WATER ? ', the parent\'s water (' + r.parent + ')' : '') +
               ', cells ' + t[0] + ', with water ' + t[1] + ', own water form ' + t[2]);
 });
@@ -626,7 +671,7 @@ if (process.exitCode === 1) {
     rule: 'snow: at each point of a LAND quadrant\'s 17 by 17 grid, the texture that shows most ' +
           '(the base, then each layer over it by its opacity) is a landscape texture whose material ' +
           'type is named ' + SNOW_GROUND.join(' or ') + '. water: an exterior cell\'s XCLW, else its ' +
-          'worldspace\'s DNAM, none without the Has Water flag; a room\'s XCLW with the flag; every ' +
+          'worldspace\'s DNAM (none when that is over all the worldspace\'s land), none without the Has Water flag; a room\'s XCLW with the flag; every ' +
           'placed activator with a WNAM, by its OBND.',
     snowMaterials: snowMaterials.map(function (d) { return { material: d, name: materials[d] }; }),
     snowTextures: Object.keys(snowTextures).sort(),
@@ -635,6 +680,7 @@ if (process.exitCode === 1) {
     allSnowCells: allSnowCells,
     edges: { same: edgeSame, of: edgeAll, columnFirst: { same: crossSame, of: crossAll } },
     worlds: water.worlds,
+    drowned: drowned.sort(),
     cellsOwnPlane: cellsOwnPlane,
     cellsDry: cellsDry,
     rooms: Object.keys(water.rooms).length,
