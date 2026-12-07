@@ -1223,7 +1223,7 @@ async function handle(req, res) {
     const file = !item ? ''
       : wide === null ? path.join(UP, String(item.name))
       : srcsetWidths(item.srcset).indexOf(Number(wide)) >= 0 ? smallCopy(item.name, Number(wide)) : '';
-    if (!file || !file.startsWith(UP + path.sep) || !isFile(file)) {
+    if (!file || !isFile(file)) {
       return errorAnswer(req, res, 404, 'no such picture', undefined,
         ['That picture is not on the gallery.', 'It may have been taken off it. The gallery shows every picture that is.']);
     }
