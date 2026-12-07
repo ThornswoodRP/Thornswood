@@ -453,7 +453,6 @@ async function galleryStaff(url, w) {
   if (!t) return { ok: false, code: 403, body: { error: 'staff only' } };
   const st = await within(standing(t.d), PLAY_ANSWER_MS, () => standingLate(t.d));
   standCache.delete(String(t.d));
-  if (st.lookupFailed && !st.admin) return { ok: false, code: 503, body: discordUnasked() };
   // A bans.json hit returns before Discord is asked, with inGuild left false
   // (#1022). Banned has to be said first, or the door claims they are not in
   // the Discord.
