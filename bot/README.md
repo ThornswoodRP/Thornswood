@@ -213,8 +213,8 @@ kept from `ThornswoodRP/Thornswood`, every five minutes (`KNOWN_ISSUES_EVERY`,
 never under a minute), with a token for that repository's issues: the one
 the box admin service's App makes every half hour into
 `C:\Thornswood-Admin\for-bot\github-token.json` (`GITHUB_TOKEN_FILE`), issues
-write on Thornswood alone (#5184), or while that has none, `GITHUB_TOKEN` from
-`bot.env.json`. Reading them is all these forums need; the token
+write on Thornswood alone (#5184). The old `GITHUB_TOKEN` in `bot.env.json`
+is no longer read (#6073): it expired. Reading them is all these forums need; the token
 also needs issues write, for the comments the bot leaves on an issue and for
 Report a problem below, which files new ones. No token, none is kept, said
 once in the log.

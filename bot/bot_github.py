@@ -124,8 +124,10 @@ def merged_fix(comments):
 # of 1 Nov 2026): issues write on KNOWN_REPO alone, for the hour GitHub gives
 # it, written by scripts\vps\admin\admin.js every half hour into a folder
 # only SYSTEM, Administrators, that service and this bot's own account may
-# read. It replaces GITHUB_TOKEN, a fine-grained token of Patrick's bound to
-# EvilPatrick06, which writes nothing once the repository is ThornswoodRP's.
+# read. It replaced GITHUB_TOKEN, a fine-grained token of Patrick's bound to
+# EvilPatrick06, which wrote nothing once the repository was ThornswoodRP's
+# and has since expired (#6073, read 6 Dec 2026), so it is no longer read:
+# with no App token there is no token, and the log says why.
 GITHUB_TOKEN_FILE = os.environ.get(
     'GITHUB_TOKEN_FILE', r'C:\Thornswood-Admin\for-bot\github-token.json').strip()
 _TOKEN_SAID = {'line': ''}
@@ -162,14 +164,13 @@ def _token_from_file(path=None, now=None):
 
 def github_token(path=None, now=None):
     """The token for KNOWN_REPO's issues: the App's from GITHUB_TOKEN_FILE
-       while it has one, else GITHUB_TOKEN. Says in the log each time the
-       one it uses changes, and why, never the token."""
+       while it has one, else none. Says in the log each time that changes,
+       and why, never the token."""
     token, why = _token_from_file(path, now)
     if token:
         line = 'github: the App\'s token from %s' % (GITHUB_TOKEN_FILE if path is None else path)
     else:
-        token = os.environ.get('GITHUB_TOKEN', '').strip()
-        line = 'github: %s, so %s' % (why, 'GITHUB_TOKEN from bot.env.json' if token else 'no token')
+        line = 'github: %s, so no token' % why
     if line != _TOKEN_SAID['line']:
         _TOKEN_SAID['line'] = line
         log(line)
