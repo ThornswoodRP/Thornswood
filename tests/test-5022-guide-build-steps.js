@@ -65,4 +65,4 @@ const notInAre = waited.filter((n) => are.replace(/\s+/g, ' ').indexOf('**' + n 
 yes('how-work-moves.md\'s "The checks are" names every job it waits on' + (notInAre.length ? ': missing ' + notInAre.join(', ') : ''), !!are && notInAre.length === 0);
 
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
