@@ -20,34 +20,10 @@
       "why": "Patrick, 26 Oct, A: the Wardweaver makes soul gems, a size up by rank."
     },
     {
-      "desc": "63b47:Skyrim.esm",
-      "name": "diamond",
-      "issue": "#4674",
-      "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
-    },
-    {
       "desc": "f11c0:Skyrim.esm",
       "name": "Dwarven Oil",
       "issue": "#4675",
       "why": "Patrick, 26 Oct, A: bone meal ground by a Hunter at the grain mill, dwarven oil drawn by a Smith at the smelter."
-    },
-    {
-      "desc": "6851f:Skyrim.esm",
-      "name": "flawless diamond",
-      "issue": "#4674",
-      "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
-    },
-    {
-      "desc": "68521:Skyrim.esm",
-      "name": "flawless garnet",
-      "issue": "#4674",
-      "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
-    },
-    {
-      "desc": "63b45:Skyrim.esm",
-      "name": "garnet",
-      "issue": "#4674",
-      "why": "Patrick, 26 Oct, A: from the master Miner's gem geodes; no garnet or diamond vein exists yet."
     },
     {
       "desc": "2e4fc:Skyrim.esm",

@@ -153,6 +153,9 @@ function main() {
   const dungeonExclusive = literalAfter('var EXCLUSIVE = ', DUNGEON);
   const tools = literalAfter('const TOOLS = ');
   const rareSeams = literalAfter('var RARE = ', QUESTS);
+  // A rare seam's flawless gem (#4674): the swing that rolls it gives it in
+  // place of the plain one, so the same work makes it.
+  const flawlessGems = literalAfter('var FLAWLESS = ', QUESTS);
   // Who works each scarce draw: its gate, as the trader offers it.
   const scarceWork = {};
   literalAfter('var SCARCE = ', QUESTS, { GEMS: literalAfter('var GEMS = ', QUESTS) }).forEach(function (row) {
@@ -352,6 +355,9 @@ function main() {
     note(o.ore, o.name);
     if (Object.prototype.hasOwnProperty.call(rareSeams, o.name)) {
       add(o.ore, { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the rare seams of game/gamemode.js custom quests', records: 1 });
+      if (Object.prototype.hasOwnProperty.call(flawlessGems, o.name)) {
+        add(flawlessGems[o.name], { kind: 'quest', quest: rareSeams[o.name], by: 'miner', rank: o.rank || '', table: 'ores.json, the flawless roll of game/gamemode.js custom quests', records: 1 });
+      }
     } else {
       add(o.ore, { kind: 'gathered', by: 'miner', rank: o.rank || '', table: 'ores.json', records: 1 });
     }

@@ -58,11 +58,18 @@ function tableAfter(md, head) {
 const oresSrc = slice(gm, '  var ORES_BY_BASE = {', ';\n');
 let ORES = null;
 try { ORES = new Function('return ' + oresSrc.slice('  var ORES_BY_BASE = '.length).replace(/;$/, ''))(); } catch (e) { ORES = null; }
-yes('ORES_BY_BASE reads', !!ORES && Object.keys(ORES).length === 581);
+yes('ORES_BY_BASE reads, every row of ores.json', !!ORES && Object.keys(ORES).length === oresJson.count);
+// #4674: Thornswood-Content.esp's garnet and diamond geodes, three shapes each.
+yes('the garnet and diamond geodes are in the table, three of each, master',
+    ['Garnet', 'Diamond'].every(function (n) {
+      return Object.keys(ORES || {}).filter(function (k) {
+        return ORES[k].name === n && /:Thornswood-Content\.esp$/.test(k) && ORES[k].rank === 'master';
+      }).length === 3;
+    }));
 const names = {};
 Object.keys(ORES || {}).forEach(function (k) { names[ORES[k].name] = ORES[k]; });
 
-const RARE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Stalhrim', 'Heart Stone'];
+const RARE = ['Ebony Ore', 'Amethyst', 'Emerald', 'Ruby', 'Sapphire', 'Garnet', 'Diamond', 'Stalhrim', 'Heart Stone'];
 const RANKS = ['novice', 'advanced', 'expert', 'master'];
 
 yes('every heart stone seam is master in the gamemode', Object.keys(ORES || {}).filter(function (k) {
@@ -401,7 +408,9 @@ const PLACES = [
   { seam: 'Ruby', quest: 'gem', building: 'White Ridge Sanctum' },
   { seam: 'Sapphire', quest: 'gem', building: 'Highpoint Tower' },
   { seam: 'Emerald', quest: 'gem', building: 'Kolbjorn Barrow' },
-  { seam: 'Amethyst', quest: 'gem', building: 'Highpoint Tower' }
+  { seam: 'Amethyst', quest: 'gem', building: 'Highpoint Tower' },
+  { seam: 'Garnet', quest: 'gem', building: 'Fort Frostmoth' },
+  { seam: 'Diamond', quest: 'gem', building: 'White Ridge Barrow' }
 ];
 const ROWS = { ebony: { ask: 4, holds: 12, hours: 24 }, gem: { ask: 2, holds: 6, hours: 24 },
   stalhrim: { ask: 3, holds: 8, hours: 24 }, heartstone: { ask: 3, holds: 8, hours: 24 } };
@@ -411,10 +420,24 @@ Object.keys(mineBuildings.buildings).forEach(function (cell) {
   (buildingCell[b.name] = buildingCell[b.name] || []).push(cell);
 });
 function cellOfBuilding(name) { return (buildingCell[name] || []).length === 1 ? buildingCell[name][0] : null; }
-yes('each of Patrick\'s seven buildings is one building in mine-buildings.json, holding its seam',
+// Garnet and diamond (#4674): Bethesda placed no geode of either. Their
+// places hold Dragonborn's ruby geodes, which mine-buildings.json counts as
+// it measured them, and Thornswood-Last.esp turns every one of those into
+// the place's own gem (its manifest's onePlace.swapped, one row each).
+const lastPlugin = JSON.parse(fs.readFileSync(path.join(REPO_DIR, 'game', 'data', 'last-plugin.json'), 'utf8'));
+const turnedTo = {};
+((lastPlugin.onePlace || {}).swapped || []).forEach(function (r) {
+  if (r.was === 'Ruby') { turnedTo[r.is] = (turnedTo[r.is] || 0) + 1; }
+});
+const MADE_BY_LAST = { Garnet: true, Diamond: true };
+yes('each of Patrick\'s ' + PLACES.length + ' buildings is one building in mine-buildings.json, holding its seam ' +
+    '(garnet and diamond: every ruby geode there turned to theirs)',
     PLACES.every(function (p) {
       const cell = cellOfBuilding(p.building);
-      return !!cell && (mineBuildings.buildings[cell].ores[p.seam] || 0) >= 1;
+      if (!cell) { return false; }
+      const ores = mineBuildings.buildings[cell].ores;
+      if ((ores[p.seam] || 0) >= 1) { return true; }
+      return !!MADE_BY_LAST[p.seam] && (ores.Ruby || 0) >= 1 && turnedTo[p.seam] === ores.Ruby;
     }));
 
 const qBlock2 = slice(gm, '// ==== thornswood custom quests ====', '// ==== end thornswood custom quests ====');
@@ -430,7 +453,12 @@ if (ORES && qBlock2) {
   const orchardRows=require('../../game/data/merchant-orchard.json').sources;
   const orchardIds=new Map(orchardRows.map((row,i)=>[row.reference,0x6000000+i]));
   const unusedOrchard=function(){throw new Error('The rare-mine fixture must not work an orchard plot.');};
-  const ctx = { console: console, Map: Map, Set: Set, Math: Math, Number: Number, String: String,
+  // The swings' rolls (#4674's flawless roll), the next one first; with none
+  // left a swing rolls 0.99, the plain gem.
+  const rolls = [];
+  const rollMath = Object.create(Math);
+  rollMath.random = function () { return rolls.length ? rolls.shift() : 0.99; };
+  const ctx = { console: console, Map: Map, Set: Set, Math: rollMath, Number: Number, String: String,
     require: require,
     Buffer: Buffer, JSON: JSON, Object: Object, Array: Array, RegExp: RegExp, Error: Error,
     Date: { now: function () { return clock.now; } },
@@ -577,12 +605,57 @@ if (ORES && qBlock2) {
       svc.mineRare(s, vein(cellOfBuilding('Raven Rock Mine')), seamOf('Stalhrim')) === 'This place is shut.');
   yes('a vein the server cannot place answers shut', svc.mineRare(s, 0x7fff, seamOf('Stalhrim')) === 'This place is shut.');
   svc.walkAway(s, 'stalhrim');
+
+  // ---------------------------------------------- the flawless roll (#4674) --
+  // Done when: "a master Miner can mine garnets and diamonds from their own
+  // geodes, with flawless as the rarer roll." One swing in five (a roll under
+  // 0.2) gives the flawless gem instead of the plain one.
+  const FLAWLESS = { Garnet: '68521:Skyrim.esm', Diamond: '6851f:Skyrim.esm' };
+  ['Garnet', 'Diamond'].forEach(function (gem) {
+    const cell = cellOfBuilding(gem === 'Garnet' ? 'Fort Frostmoth' : 'White Ridge Barrow');
+    const opts = { gem: gem, traderRef: 9000 };
+    const f = actor++;
+    ranks[f + ':miner'] = 'master';
+    svc.offer(f, 'gem', opts);
+    rolls.push(0.1, 0.5, 0.19, 0.2, 0.99, 0);
+    for (let i = 0; i < 6; i++) { svc.mineRare(f, vein(cell), seamOf(gem)); }
+    yes(gem + ': rolls under 0.2 give the flawless ' + gem.toLowerCase() + ' and the rest the plain one (3 and 3)',
+        inv[f + '|' + FLAWLESS[gem]] === 3 && inv[f + '|' + ore(gem)] === 3);
+    yes(gem + ': turned in, the trader takes the plain ones first',
+        svc.turnIn(f, 'gem', 9000).ok === true && inv[f + '|' + ore(gem)] === 1 && inv[f + '|' + FLAWLESS[gem]] === 3);
+    const w = actor++;
+    ranks[w + ':miner'] = 'master';
+    svc.offer(w, 'gem', opts);
+    rolls.push(0.05, 0.05);
+    svc.mineRare(w, vein(cell), seamOf(gem));
+    svc.mineRare(w, vein(cell), seamOf(gem));
+    yes(gem + ': with only flawless ones drawn, the turn-in takes those',
+        inv[w + '|' + FLAWLESS[gem]] === 2 && svc.turnIn(w, 'gem', 9000).ok === true && inv[w + '|' + FLAWLESS[gem]] === 0);
+    const q = actor++;
+    ranks[q + ':miner'] = 'master';
+    svc.offer(q, 'gem', opts);
+    rolls.push(0.1, 0.1, 0.5);
+    for (let i = 0; i < 3; i++) { svc.mineRare(q, vein(cell), seamOf(gem)); }
+    yes(gem + ': walked away from, the work takes back both the plain and the flawless it gave',
+        inv[q + '|' + FLAWLESS[gem]] === 2 && inv[q + '|' + ore(gem)] === 1 && svc.walkAway(q, 'gem').ok === true &&
+        inv[q + '|' + FLAWLESS[gem]] === 0 && inv[q + '|' + ore(gem)] === 0);
+  });
+  {
+    const r = actor++;
+    ranks[r + ':miner'] = 'master';
+    svc.offer(r, 'gem', { gem: 'Ruby', traderRef: 9000 });
+    rolls.push(0);
+    svc.mineRare(r, vein(cellOfBuilding('White Ridge Sanctum')), seamOf('Ruby'));
+    yes('a ruby never rolls flawless: only garnet and diamond have one', inv[r + '|' + ore('Ruby')] === 1 &&
+        Object.keys(inv).filter(function (k) { return k.indexOf(r + '|') === 0 && inv[k]; }).length === 1);
+    svc.walkAway(r, 'gem');
+  }
 }
 
 // ------------------------------------------------------ the pages agree ---
 const placeRows = tableAfter(page, '| Seam | The one place |');
-yes('the miner page names the seven places, as the server binds them',
-    placeRows.length === 7 && PLACES.every(function (p) {
+yes('the miner page names the ' + PLACES.length + ' places, as the server binds them',
+    placeRows.length === PLACES.length && PLACES.every(function (p) {
       return placeRows.some(function (r) {
         return p.seam.toLowerCase().indexOf(r[0].toLowerCase()) === 0 && r[1] === p.building;
       });

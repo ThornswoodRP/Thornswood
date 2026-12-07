@@ -198,7 +198,7 @@ assert.equal(svc.offer(1, 'heartstone').ok, true);
 assert.equal(svc.mineRare(1, 'heart-a', { name: 'Heart Stone', ore: 'heart' }), 'This place is shut.');
 svc.walkAway(1, 'heartstone');
 assert.equal(svc.offer(1, 'gem').why, 'gem');
-assert.equal(svc.offer(1, 'gem', { gem: 'Diamond' }).ok, false);
+assert.equal(svc.offer(1, 'gem', { gem: 'Opal' }).ok, false);
 assert.equal(svc.offer(1, 'gem', { gem: 'Emerald' }).ok, true);
 svc.bindPlace('gem', { cells: { Emerald: 'barrow-1' } });
 cells['em-1'] = 'barrow-1';
