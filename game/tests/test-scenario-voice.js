@@ -13,7 +13,7 @@
   writes. What the voice service is told (the text mutes, the silences) is
   what the gamemode posts it, kept by the stand-in in w.toVoice. The
   distances, the speaking mark and the sound itself are the voice
-  service's and the launcher's (game/tests/test-voice-range.js and the rest).
+  service's and the launcher's (game/tests/test-2474-heads.js and the rest).
 
   Brenna and Aldis stand together in Whiterun's square, with Corvin beside
   them. Sam is staff.

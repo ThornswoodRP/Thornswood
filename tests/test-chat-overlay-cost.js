@@ -36,10 +36,10 @@
 //     game side and through thornswood-chat.js's socket, and a line typed
 //     before that script landed still goes out;
 //   - the voice plugin does no synchronous read inside a frame, still gets
-//     the launcher's status and port to the page, still prefers
-//     Data/Platform to ../Profile, still says the port every three seconds,
-//     falls back to the old reads when no background read ever comes back,
-//     and recovers from a read that hangs;
+//     the launcher's status to the page, still prefers Data/Platform to
+//     ../Profile, reads no loopback port (#7002), falls back to the old
+//     reads when no background read ever comes back, and recovers from a
+//     read that hangs;
 //   - off our server, or without a fresh session note, the plugin registers
 //     nothing and reads none of the launcher's files.
 //
@@ -588,7 +588,6 @@ const NOTE = 'Data/Platform/thornswood-session.txt';
 const LOG = 'Data/Platform/thornswood-voice.log';
 const STATUS = 'Data/Platform/voice-status.txt';
 const STATUS_PROFILE = '../Profile/voice-status.txt';
-const PORT_PROFILE = '../Profile/voice-port.txt';
 const PTT = 'Data/Platform/voice-ptt.txt';
 const PTT_PROFILE = '../Profile/voice-ptt.txt';
 
@@ -688,7 +687,7 @@ function plugin(opts) {
 
 // ------------------------------------------------- idle off our server
 {
-  const other = plugin({ ip: '10.1.2.3', files: { [STATUS]: '1 2 0 yell', [PORT_PROFILE]: '54321' } });
+  const other = plugin({ ip: '10.1.2.3', files: { [STATUS]: '1 2 0 yell'} });
   const stale = plugin({ note: Date.UTC(2026, 8, 22, 20, 0, 0), files: { [STATUS]: '1 2 0 yell' } });
   const none = plugin({ note: null, files: { [STATUS]: '1 2 0 yell' } });
   [['pointed at another server', other], ['with a two day old session note', stale],
@@ -703,13 +702,13 @@ function plugin(opts) {
 
 // ------------------------------------------------- our session, reads answered
 {
-  const pl = plugin({ files: { [STATUS]: '1 2 0 yell', [PORT_PROFILE]: '54321' } });
+  const pl = plugin({ files: { [STATUS]: '1 2 0 yell'} });
   pl.run(1000);
   yes('a second of frames reads nothing from disk on the game\'s thread (read ' +
       pl.counts.syncInFrame + ' times)', pl.counts.syncInFrame === 0);
   yes('the reads went to fs.readFile instead', pl.counts.asked > 0);
   yes('the launcher\'s status still reaches the page', pl.sent('setLauncherStatus(true,2,false,"yell",false)') === 1);
-  yes('and its port, from ../Profile when Data/Platform has none', pl.sent('setLauncherPort(54321)') >= 1);
+  yes('and no loopback port: the page is told nothing but files (#7002)', pl.sent('setLauncherPort') === 0);
 
   pl.files[STATUS] = '0 3 1 whisper';
   pl.run(640);
@@ -726,18 +725,6 @@ function plugin(opts) {
   pl.run(640);
   yes('and Data/Platform is still read first when it has something',
       pl.sent('setLauncherStatus(true,6,false,"local",false)') === 1);
-
-  const before = pl.sent('setLauncherPort(54321)');
-  pl.run(10000);
-  const again = pl.sent('setLauncherPort(54321)') - before;
-  yes('the port is said again every three seconds, not every frame (' + again + ' times in ten seconds)',
-      again >= 3 && again <= 4);
-
-  pl.files[PORT_PROFILE] = '54400';
-  pl.run(3500);
-  yes('a new port reaches the page within one three second poll', pl.sent('setLauncherPort(54400)') >= 1);
-  yes('and the log says where push to talk goes now',
-      pl.files[LOG].indexOf('push to talk goes to 127.0.0.1:54400') >= 0);
 
   yes('none of that read the disk on the game\'s thread (read ' + pl.counts.syncInFrame + ' times)',
       pl.counts.syncInFrame === 0);
@@ -757,24 +744,23 @@ function plugin(opts) {
 
 // --------------------------------------- reads asked for and never answered
 {
-  const pl = plugin({ async: 'drop', files: { [STATUS]: '1 2 0 yell', [PORT_PROFILE]: '54321' } });
+  const pl = plugin({ async: 'drop', files: { [STATUS]: '1 2 0 yell'} });
   pl.run(4000);
   yes('while a background read might still come back, nothing is read on the game\'s thread',
       pl.counts.syncInFrame === 0 && pl.sent('setLauncherStatus(') === 0);
   pl.run(2500);
   yes('when none ever does, the status reaches the page the old way',
       pl.sent('setLauncherStatus(true,2,false,"yell",false)') === 1);
-  yes('and the port', pl.sent('setLauncherPort(54321)') >= 1);
   const said = pl.files[LOG].split('\n').filter(function (l) { return l.indexOf('never came back') >= 0; });
   yes('and the log says so, once', said.length === 1);
 }
 
 // ------------------------------------------------------ no fs.readFile at all
 {
-  const pl = plugin({ async: 'none', files: { [STATUS]: '1 2 0 yell', [PORT_PROFILE]: '54321' } });
+  const pl = plugin({ async: 'none', files: { [STATUS]: '1 2 0 yell'} });
   pl.run(1000);
-  yes('with no fs.readFile, the status and port reach the page as they always did',
-      pl.sent('setLauncherStatus(true,2,false,"yell",false)') === 1 && pl.sent('setLauncherPort(54321)') >= 1);
+  yes('with no fs.readFile, the status reaches the page as it always did',
+      pl.sent('setLauncherStatus(true,2,false,"yell",false)') === 1);
 }
 
 // ---------------------------------------------------- push to talk, as it was

@@ -4,8 +4,9 @@ How far a spoken word carries. The launcher holds the microphone.
 The game does not. Hold V to talk. O leaves the microphone open. B
 steps the distance.
 
-The launcher has to be open. Muffle and Invisibility do not change
-these distances.
+The launcher has to be open. Until it says it holds voice, the
+microphone at the bottom of your screen reads NO VOICE. Muffle and
+Invisibility do not change these distances.
 
 | Voice | Full strength out to | Gone at | The mark |
 | --- | --- | --- | --- |
@@ -201,47 +202,40 @@ makes one only when the site says that Discord account owns the
 character. While the site cannot answer, nobody new gets into voice
 or the chat; a connection already in stays in (#1303, #1315).
 
-Voice has two clients: the launcher's voice page and the game's
-overlay. The voice service also served a plain browser page of its
-own at https://thornswood.net/voice/ until #1822. It had no way to
-get a join token, because it could not sign in to Discord, so it
-could never get in. Nothing linked to it, and it is gone.
+Voice has one client: the launcher. It holds the microphone, a
+connection to each other person, and the sound. The game had a voice
+client of its own in its browser, used when no launcher had the
+audio, until #7002 took it out. The voice service also served a plain
+browser page of its own at https://thornswood.net/voice/ until #1822.
+It had no way to get a join token, because it could not sign in to
+Discord, so it could never get in. Nothing linked to it, and it is
+gone.
 
-The game's chat connection is on the roster as well, because the
-overlay's own voice rides it when no launcher has the audio. Once a
-launcher has it, the overlay answers nobody, so the chat tells the
-service that connection carries no voice, and says so in every join
-after. Its place on the roster is marked, and both clients connect to
-nobody marked and close a connection they had, so a launcher holds
-one connection for each other person with voice and reports that
-many (#1925). `tests/test-1925-voice-relay-peers.js` runs it through
-the real service. The overlay still reads that connection for where
-everybody is, the voice modes and staff silences, which the speaking
-marks and the party strip are drawn from, and drops only the offers
-and the roster. That holds whether the launcher took the audio before
-or after the overlay was set up (#1959);
-`tests/test-1959-relay-keeps-reading.js` runs both orders.
+The game's chat connection is on the roster as well, and every join
+it makes says it carries no voice. Its place on the roster is marked,
+and no launcher connects to anybody marked, so a launcher holds one
+connection for each other person with voice and reports that many
+(#1925). `tests/test-1925-voice-relay-peers.js` runs it through the
+real service. The game reads that connection for where everybody is,
+the voice modes and staff silences, which the speaking marks and the
+party strip are drawn from. `tests/test-7002-no-game-voice-client.js`
+holds the game to no microphone and no connection of its own.
 
-Both clients connect to everybody the service names on its roster,
-and both offer again whenever their own side changes, as when the
-microphone opens. When two offers cross, the one who joined first
-ignores the other's and the later one gives way and answers. The
-service always sends the roster that names somebody before anything
-that person sends, even to a connection that has fallen behind. The
-game's overlay shares the chat's connection, which can join before
-the overlay is listening: at the character choice, or when the
-launcher's join token comes back first. Until the overlay listens,
-the chat keeps the newest roster and the offers sent to it, and hands
-them over in that order (#1869).
-`tests/test-1869-voice-negotiation.js` runs both clients through the
+Each launcher connects to everybody the service names on its roster,
+and the one who joined first offers. The service always sends the
+roster that names somebody before anything that person sends, even to
+a connection that has fallen behind (#1869).
+`tests/test-1869-voice-negotiation.js` runs the launcher through the
 real service.
 
 The service sends each connection where everybody near is once, when
-it joins, and after that only who moved. So the chat also keeps that
-first view with every move since, the voice modes said since the
-roster, and any staff silence still on, and hands them over too
-(#1924). Without them an overlay that started listening late never
-saw anybody standing still, itself included: no speaking marks until
-it moved, and the party strip read the same empty table.
+it joins, and after that only who moved. The game's chat connection
+can join before the game's voice page listens on it: at the character
+choice, or when the launcher's join token comes back first. So the
+chat keeps that first view with every move since, and any staff
+silence still on, and hands them over when the page listens (#1924).
+Without them a page that started listening late never saw anybody
+standing still, itself included: no speaking marks until it moved,
+and the party strip read the same empty table.
 `tests/test-1924-voice-whole-view.js` runs it through the real
 service.

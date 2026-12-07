@@ -51,7 +51,7 @@ function rig(opt) {
     keyboardMenu: function () { return opt.menu || ''; } };
   const body =
     'let PTT_KEY = 47, MODE_KEY = 48, LOCK_KEY = ' + (opt.lock || 24) + ';\n' +
-    'let phase = 1, myMode = "local", pttHeld = false, voiceLocked = false, lastPttWritten = "";\n' +
+    'let ready = true, myMode = "local", pttHeld = false, voiceLocked = false, lastPttWritten = "";\n' +
     "const MODE_ORDER = ['whisper', 'local', 'yell'];\n" +
     'function once() {}\nfunction log() {}\n' +
     'function writePtt(on) { const l = (on ? "1" : "0") + " " + myMode; if (l === lastPttWritten) { return; } lastPttWritten = l; files.push(l); }\n' +

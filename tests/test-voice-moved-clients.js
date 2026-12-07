@@ -72,7 +72,7 @@ const overlay = read('../game/ui/thornswood-voice.js');
 exercise(helper(overlay, 'the game overlay'), 'the game overlay');
 const overlayMoved = movedBranch(overlay);
 yes('the game overlay sends moved to the helper, and the party strip reads the same table',
-    /^ applyMoved\(lastWho, m\);/.test(overlayMoved) && /place\(\);/.test(overlayMoved) &&
+    /^ applyMoved\(lastWho, m\);/.test(overlayMoved) && /publishMarks\(\);/.test(overlayMoved) &&
     /return; $/.test(overlayMoved) && !/lastWho = /.test(overlayMoved) &&
     /who: function \(\) \{ return lastWho; \}/.test(overlay));
 yes('and reads the silence marks off the rows that moved, as merged into its table',
