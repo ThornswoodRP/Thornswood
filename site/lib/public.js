@@ -87,7 +87,6 @@ function publicPageBody(route) {
     const approved = (Array.isArray(shots) ? shots : []).slice(0, 24);
     body += '<p>Only pictures approved by staff appear here. <a href="/privacy">How submissions are used</a>.</p><div class="gallery">';
     for (const g of approved) {
-      if (!/^\/shot\/[^?#]+$/.test(g.url || '')) continue;
       const alt = g.alt || 'Skyrim scene shared by ' + (g.by || 'the Thornswood community');
       const media = /\.(mp4|webm)$/i.test(g.name || '')
         ? '<video controls preload="metadata" aria-label="' + escAttr(alt) + '"><source src="' + escAttr(g.url) + '"></video>'
