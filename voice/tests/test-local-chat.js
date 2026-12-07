@@ -24,6 +24,10 @@
     nobody and is told why, and a stopped position feed falls back to
     everybody rather than silencing the server.
 
+    TWICE (#4813). "Nobody near enough" counts other people who were sent
+    the line: not the speaker's own second connection, and not somebody
+    with the speaker's text off.
+
   It also draws each kind through the chat page's own partsFor, and checks
   that a line with no kind is drawn exactly as the page always drew it.
 
@@ -481,6 +485,65 @@ async function on() {
   } finally { await svc.stop(); }
 }
 
+// ------------------------------------------------- who counts as heard ----
+// #4813: "nobody heard" used to count connections. Somebody with the game's
+// chat and the launcher's voice page open holds two in one place, so their
+// own second one counted as a listener and they were never told. A plain
+// line also counted people with the speaker's text off, who are sent
+// nothing. It counts other people who were sent the line now.
+async function twice() {
+  console.log('');
+  console.log('THORNSWOOD_CHAT_RANGE=on, somebody connected twice:');
+  const svc = await service('on');
+  try {
+    const a = await join(svc, 101, 'Aela');
+    const a2 = await join(svc, 101, 'Aela, voice page');
+    const b = await join(svc, 102, 'Brand');
+    const c = await join(svc, 103, 'Cass');
+    await place(svc, rows(['Aela', 'Cass']));
+
+    let heard = await say(svc, a, 'Is anyone on this road?', ['Aela', 'Aela, voice page']);
+    yes('TWICE a plain line with nobody else near reaches only her own two connections',
+        heardBy(heard, ['Aela', 'Aela, voice page']));
+    yes('  and she is told nobody heard it, though her voice page was sent it',
+        !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    await place(svc, rows(['Aela', 'Cass']));
+    heard = await say(svc, a, '/me looks up the road', ['Aela', 'Aela, voice page']);
+    yes('TWICE an action with nobody else near: told nobody saw it',
+        heardBy(heard, ['Aela', 'Aela, voice page']) && !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    // Brand at her side, but he has her text off.
+    const off = await fetch(svc.base + '/textmute', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ by: { 102: [101] } })
+    });
+    yes('TWICE (Brand turns Aela\'s text off)', off.status === 200);
+    await place(svc, rows(['Aela', 'Brand', 'Cass']));
+    heard = await say(svc, a, 'Brand, are you listening?', ['Aela', 'Aela, voice page']);
+    yes('TWICE a plain line beside somebody with her text off is not sent to him',
+        heardBy(heard, ['Aela', 'Aela, voice page']) && b.got.length === 0);
+    yes('  and she is told nobody heard it',
+        !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    await place(svc, rows(['Aela', 'Brand', 'Cass']));
+    heard = await say(svc, a, '/me waves at Brand', ['Aela', 'Aela, voice page']);
+    yes('TWICE the same for an action', b.got.length === 0 && !!noteOf(a) && /Nobody near enough/.test(noteOf(a).text));
+
+    await fetch(svc.base + '/textmute', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ by: {} })
+    });
+    await place(svc, rows(['Aela', 'Brand', 'Cass']));
+    heard = await say(svc, a, 'There you are.', ['Aela', 'Aela, voice page', 'Brand']);
+    yes('TWICE once he turns her text back on he hears her',
+        heardBy(heard, ['Aela', 'Aela, voice page', 'Brand']));
+    yes('  and she is not told nobody heard', !noteOf(a));
+    yes('  and her own voice page is never told so either, only the connection that sent it',
+        !noteOf(a2) && c.got.length === 0);
+  } finally { await svc.stop(); }
+}
+
 // ------------------------------------------------------------ the values ---
 async function values() {
   console.log('');
@@ -546,6 +609,7 @@ function page() {
     page();
     await off();
     await on();
+    await twice();
     await values();
   } catch (e) {
     fail++;
