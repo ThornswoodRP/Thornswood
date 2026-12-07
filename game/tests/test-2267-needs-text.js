@@ -102,10 +102,12 @@ function needsRig() {
     }
   };
   const fn = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'idOf', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+    'guard', 'notify', 'say', 'idOf', 'WORLDSPACES', needsBlock + '\nreturn globalThis.__thornswoodNeeds;');
+  // The load order's worldspaces (#7805): the inn and the hall here are
+  // rooms, cells that are not one of them.
   return fn(g, fake, FakeDate, { log: function () { } },
             function () { return 0; }, function () { },
-            function (n, f) { return f; }, function () { }, function () { }, idOf);
+            function (n, f) { return f; }, function () { }, function () { }, idOf, new Set(['3c:Skyrim.esm']));
 }
 
 /* The /needs branch, run as handle() runs it. */

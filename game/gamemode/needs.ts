@@ -3078,13 +3078,21 @@
     How far the nearest lit fire is from where the server has this person,
     or -1 with none in reach; and whether they stand in a flame's coals.
   */
-  function fireHere(actorId) {
-    var none = { away: -1, coals: false };
-    var where = '', pos = null;
+  /*
+    Where the server has somebody: the cell or worldspace and the position,
+    read once and handed to each measure that needs them (the room, the
+    height and the fire, #7805), so a tick reads them once a person.
+  */
+  function whereNow(actorId) {
     try {
-      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
-      pos = mp.get(actorId, 'pos');
-    } catch (e) { return none; }
+      return { cell: String(mp.get(actorId, 'worldOrCellDesc') || ''), pos: mp.get(actorId, 'pos') };
+    } catch (e) { return { cell: '', pos: null }; }
+  }
+
+  function fireHere(actorId, at) {
+    var none = { away: -1, coals: false };
+    at = at || whereNow(actorId);
+    var where = at.cell, pos = at.pos;
     if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1]) || !isFinite(pos[2])) { return none; }
     var reach = NEEDS.fire.reach || 1;
     var inside = (typeof FIRE_SPOTS !== 'undefined' && FIRE_SPOTS && FIRE_SPOTS.inside) || 0;
@@ -3240,8 +3248,8 @@
     fire takes its warmth away whatever the client says. Answers the record,
     written when the distance changed.
   */
-  function measureFire(actorId, n) {
-    var away = fireHere(actorId).away;
+  function measureFire(actorId, n, at) {
+    var away = fireHere(actorId, at).away;
     if (n.fire === away) { return false; }
     n.fire = away;
     write(actorId, n);
@@ -3267,16 +3275,12 @@
     So a room, a roof and a height are measured here, on every /place line
     and on every needs tick, and the client's fields for them are not read.
   */
-  function indoorsHere(actorId) {
-    var cell = '';
-    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
-    return !!cell && !WORLDSPACES.has(cell);
+  function indoorsHere(at) {
+    return !!at.cell && !WORLDSPACES.has(at.cell);
   }
 
-  function heightHere(actorId) {
-    var pos = null;
-    try { pos = mp.get(actorId, 'pos'); } catch (e) { return 0; }
-    var z = Array.isArray(pos) ? Number(pos[2]) : NaN;
+  function heightHere(at) {
+    var z = Array.isArray(at.pos) ? Number(at.pos[2]) : NaN;
     return isFinite(z) ? Math.round(z / 500) * 500 : 0;
   }
 
@@ -3301,9 +3305,9 @@
     takes the room's warmth away whatever the client says, or does not say.
     Answers the record, written when either changed.
   */
-  function measureRoom(actorId, n) {
-    var inside = indoorsHere(actorId);
-    var high = heightHere(actorId);
+  function measureRoom(actorId, n, at) {
+    var inside = indoorsHere(at);
+    var high = heightHere(at);
     var kind = placeIn(n.place, inside);
     if (kind === n.place && !!n.roof === inside && n.high === high) { return false; }
     if (kind !== n.place) { moveTo(actorId, n, kind, n.sky); }
@@ -3338,10 +3342,11 @@
     var n = settle(actorId);
     var sky = (skyHex && skyHex !== '-') ? String(skyHex).toLowerCase() : '';
     var isNight = String(night) === '1';
-    var hasRoof = indoorsHere(actorId);
+    var at = whereNow(actorId);
+    var hasRoof = indoorsHere(at);
     kind = placeIn(kind, hasRoof);
-    var high = heightHere(actorId);
-    var away = fireHere(actorId).away;
+    var high = heightHere(at);
+    var away = fireHere(actorId, at).away;
     var tent = tentHere(actorId);
     try {
       var Ssn = g.__thornswoodSeason;
@@ -4137,7 +4142,8 @@
         var n = settle(who, Date.now());
         // The room and the height, from the cell and the position the server
         // has them at (#7805), before the sky is rolled for wherever that is.
-        measureRoom(who, n);
+        var at = whereNow(who);
+        measureRoom(who, n, at);
         try {
           var Ssn = g.__thornswoodSeason;
           if (Ssn && Ssn.skyAdjust) {
@@ -4152,7 +4158,7 @@
         } catch (eSky) { }
         // And the fire, measured from where they stand now (#4940), so
         // walking away from one cools them whatever their client says.
-        if (measureFire(who, n)) { boilSay(who, n); }
+        if (measureFire(who, n, at)) { boilSay(who, n); }
         // The ale help running out changes the character, not a band (#1382).
         if (n.aleHelpUntil && Date.now() >= n.aleHelpUntil) {
           n.aleHelpUntil = 0;
