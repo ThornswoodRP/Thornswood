@@ -65997,7 +65997,7 @@ module.exports = {
       near: near,
       // Carts left on the road near you, whose driver is not in the world (#4677): Raid cart on each.
       leftCarts: (function () {
-        try { return (cartsNear && cartsNear.leftNear) ? cartsNear.leftNear(actorId) : []; } catch (eLeft) { return []; }
+        try { return (cartsNear && cartsNear.leftNear) ? cartsNear.leftNear(actorId) : []; } catch (eLeft) { slog('carts left near', actorId.toString(16) + ':', eLeft); return []; }
       })(),
       hidden: hidden,
       together: partyNear(actorId),
