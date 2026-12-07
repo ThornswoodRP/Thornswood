@@ -119,6 +119,17 @@ namespace Thornswood
             return (b[2] & 0x7) * 100 + b[3];
         }
 
+        /// <summary>An ERROR-CODE attribute's value (RFC 8489 14.8): the class, the number and the reason.</summary>
+        public static byte[] ErrorValue(int code, string reason)
+        {
+            byte[] r = Encoding.UTF8.GetBytes(reason ?? "");
+            byte[] v = new byte[4 + r.Length];
+            v[2] = (byte)(code / 100);
+            v[3] = (byte)(code % 100);
+            r.CopyTo(v, 4);
+            return v;
+        }
+
         // ----------------------------------------------------------- reading
 
         /// <summary>True when these bytes could be a STUN message at all (RFC 7983's first byte, and the cookie).</summary>

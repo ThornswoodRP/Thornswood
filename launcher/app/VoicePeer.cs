@@ -74,6 +74,12 @@ namespace Thornswood
     /// launcher or a game's overlay (Chromium): the side that offers first is
     /// the DTLS server and ICE's controlling side, the side that answers is
     /// the DTLS client, and a later offer from the overlay keeps both (Answer).
+    ///
+    /// An ICE restart, from either side, is taken on this connection, as
+    /// Chromium takes one (#7897): a new ICE session (VoiceIce.Restart) under
+    /// the DTLS session there is, with the same certificates, the same DTLS
+    /// roles and the SRTP keys DTLS made. Only a DTLS failure ends a
+    /// connection for good, as it does in Chromium.
     /// </summary>
     sealed class VoicePeer : IDisposable
     {
@@ -97,6 +103,8 @@ namespace Thornswood
         volatile bool closed;
         volatile bool dtlsInputClosed;
         int dtlsStarted;
+        volatile bool dtlsFailed;
+        int generation;
         volatile SharpSRTP.DTLS.IDtlsTransport dtls;
         string remoteFingerprint = "";
         string remoteSetup = "";
@@ -115,6 +123,10 @@ namespace Thornswood
 
         public string LocalUfrag { get { return ice.LocalUfrag; } }
         public string RemoteUfrag { get { return ice.RemoteUfrag; } }
+        /// <summary>The ICE session this connection is on: one more at each restart. A state said in an earlier one is old news.</summary>
+        public int Generation { get { return Volatile.Read(ref generation); } }
+        /// <summary>DTLS refused or never finished: no ICE restart brings it back.</summary>
+        public bool DtlsFailed { get { return dtlsFailed; } }
 
         static VoicePeer()
         {
@@ -151,6 +163,12 @@ namespace Thornswood
 
         /// <summary>This side's offer, or its first answer, as SDP.</summary>
         public string Description() { return Description(Offerer ? "actpass" : "active"); }
+
+        /// <summary>
+        /// This side's offer to restart ICE (Restart): an offer says actpass,
+        /// and the answer keeps the DTLS roles there are (RFC 5763 section 5).
+        /// </summary>
+        public string Offer() { return Description("actpass"); }
 
         /// <summary>
         /// This side's answer to an offer on a connection that is already up:
@@ -206,6 +224,10 @@ namespace Thornswood
             }
             if (ufrag.Length == 0 || pwd.Length == 0) throw new InvalidDataException("no ICE username or password in it");
             if (fp.Length == 0) throw new InvalidDataException("no sha-256 fingerprint in it");
+            // The answer to this side's ICE restart keeps the DTLS session
+            // there is: its certificate and its role.
+            if (remoteFingerprint.Length > 0 && fp != remoteFingerprint) throw new InvalidDataException("its certificate changed, which an ICE restart keeps");
+            if (remoteSetup.Length > 0 && setup != remoteSetup) throw new InvalidDataException("it swaps the DTLS roles of a connection that has them");
             remoteFingerprint = fp;
             remoteSetup = setup;
             ice.SetRemote(ufrag, pwd);
@@ -215,14 +237,16 @@ namespace Thornswood
         public void AddCandidate(string line, string ufrag) { ice.AddRemote(line, ufrag); }
 
         /// <summary>
-        /// The other side's offer on this connection once it is up: a
-        /// microphone that opened after it answered, or anything else that
-        /// changes its media. Same ICE session, same certificate, so ICE and
-        /// DTLS carry on as they are and only its candidates are taken.
-        /// Throws, with the reason, for an offer that changes either: Chromium
-        /// refuses a new certificate without a new ICE session, and a new ICE
-        /// session (an ICE restart) is not one this connection can take in
-        /// place (#7897).
+        /// The other side's offer on this connection once it is up. With the
+        /// same ICE username it is a microphone that opened after it
+        /// answered, or anything else that changes its media: ICE and DTLS
+        /// carry on as they are and only its candidates are taken. With a new
+        /// one it restarts ICE (an overlay's restartIce() once its ICE
+        /// failed, or a launcher's own retry): a new ICE session on this
+        /// connection, controlled, as Chromium answers one, under the DTLS
+        /// session there is (#7897). Either way the certificate is the one
+        /// DTLS checked; an offer that changes it throws, with the reason, as
+        /// Chromium refuses it.
         /// </summary>
         public void Renegotiate(string sdp)
         {
@@ -241,9 +265,37 @@ namespace Thornswood
                 else if (l.StartsWith("a=candidate:", StringComparison.Ordinal)) cands.Add(l.Substring(2));
             }
             if (ufrag.Length == 0 || pwd.Length == 0) throw new InvalidDataException("no ICE username or password in it");
-            if (ufrag != ice.RemoteUfrag) throw new InvalidDataException("it restarts ICE, which this connection cannot take in place");
-            if (fp != remoteFingerprint) throw new InvalidDataException("its certificate changed with the same ICE session");
+            if (fp != remoteFingerprint) throw new InvalidDataException("its certificate changed, which this connection's DTLS session checked");
+            if (ufrag != ice.RemoteUfrag)
+            {
+                NewSession();
+                ice.Restart(false);
+                ice.SetRemote(ufrag, pwd);
+            }
             foreach (string c in cands) ice.AddRemote(c, ufrag);
+        }
+
+        /// <summary>
+        /// This side restarts ICE, after its ICE failed or when the other
+        /// side asks: a new ICE session on this connection, controlling, as
+        /// the side whose offer restarts it is. Offer() is the offer to send
+        /// for it; the answer comes to SetRemote.
+        /// </summary>
+        public void Restart()
+        {
+            NewSession();
+            ice.Restart(true);
+        }
+
+        /// <summary>
+        /// The next ICE session's count, and its failures heard again: a
+        /// failure of ICE was the last session's, while a DTLS failure stays,
+        /// because the new session carries the same DTLS.
+        /// </summary>
+        void NewSession()
+        {
+            Interlocked.Increment(ref generation);
+            if (!dtlsFailed) Volatile.Write(ref failed, 0);
         }
 
         // ------------------------------------------------------------- DTLS
@@ -267,9 +319,9 @@ namespace Thornswood
 
         /// <summary>
         /// A state for the owner, with "failed" said once, whichever of ICE or
-        /// DTLS failed first, and nothing after it: the owner starts again
-        /// once per failure it hears, and a path ICE still holds after DTLS
-        /// refused it carries nothing.
+        /// DTLS failed first, and nothing after it until an ICE restart
+        /// (NewSession): the owner restarts once per failure it hears, and a
+        /// path ICE still holds after DTLS refused it carries nothing.
         /// </summary>
         void State(string s)
         {
@@ -313,6 +365,7 @@ namespace Thornswood
             if (tr == null || got == null)
             {
                 Debug("dtls: could not secure the connection to peer " + Id + " (" + (error ?? "no keys") + ")");
+                dtlsFailed = true;
                 State("failed");
                 return;
             }

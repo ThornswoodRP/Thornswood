@@ -82,6 +82,16 @@ namespace Thornswood
     /// (the 'ice' message), and the two try every pairing with STUN checks
     /// signed with the other's ICE password. The side that made the offer is
     /// controlling and picks the path (USE-CANDIDATE); the other follows.
+    /// When both think they are the same, the tiebreakers settle it (RFC
+    /// 8445 7.3.1.1 and 7.2.5.1): a browser that offered first and then
+    /// rolled its offer back to answer this side's still holds the role its
+    /// own offer gave it.
+    ///
+    /// An ICE restart (Restart, RFC 8445 9) is a new ICE session on the same
+    /// socket: a new username and password, the other side's to come, no
+    /// pairs, and the role of whoever's offer restarted it. Media goes on
+    /// over the last proven path until the new session picks one, and what
+    /// rides on ICE (DTLS and SRTP) is not touched.
     ///
     /// Only IPv4. Candidates the other side names by an mDNS .local name, as
     /// a browser does, cannot be reached and are left out: both ends of a
@@ -93,12 +103,15 @@ namespace Thornswood
     /// </summary>
     sealed class VoiceIce : IDisposable
     {
-        public readonly string LocalUfrag = Random(4);
-        public readonly string LocalPwd = Random(22);
+        public string LocalUfrag { get; private set; } = Random(4);
+        public string LocalPwd { get; private set; } = Random(22);
         public string RemoteUfrag { get; private set; } = "";
         string remotePwd = "";
+        // The other side's usernames of ICE sessions this one restarted
+        // from: a candidate still on its way for one of them is left out.
+        readonly HashSet<string> retired = new HashSet<string>();
 
-        readonly bool controlling;
+        bool controlling;
         readonly Func<long> clock;
         readonly ulong tiebreaker;
         readonly Socket sock;
@@ -134,6 +147,13 @@ namespace Thornswood
             public bool Relay;
         }
 
+        sealed class Mine
+        {
+            public string Foundation, Ip, Type, Raddr;
+            public uint Priority;
+            public int Port, Rport;
+        }
+
         sealed class Remote
         {
             public IPEndPoint Addr;
@@ -162,6 +182,9 @@ namespace Thornswood
         readonly List<Remote> remotes = new List<Remote>();
         readonly List<Pair> pairs = new List<Pair>();
         readonly HashSet<string> validated = new HashSet<string>();
+        // This side's own candidates, kept so that an ICE restart can name
+        // them again under its new username.
+        readonly List<Mine> mine = new List<Mine>();
         Pair selected;
         Pair lastProven;
         bool told;                // OnSelected has been raised
@@ -231,7 +254,7 @@ namespace Thornswood
                 if (!IPAddress.IsLoopback(bound))
                 {
                     hostIps.Add(bound.ToString());
-                    lines.Add(Line("1", Prio(126, 65535), bound.ToString(), port, "host", null, 0));
+                    lines.Add(Keep("1", Prio(126, 65535), bound.ToString(), port, "host", null, 0));
                 }
                 bool relayTried = false;
                 foreach (IceServer s in servers)
@@ -290,6 +313,13 @@ namespace Thornswood
                     if (Usable(a.Address)) outp.Add(a.Address);
             }
             return outp;
+        }
+
+        /// <summary>A candidate of this side's, kept, and its line. Called inside the lock.</summary>
+        string Keep(string foundation, uint prio, string ip, int p, string type, string raddr, int rport)
+        {
+            mine.Add(new Mine { Foundation = foundation, Priority = prio, Ip = ip, Port = p, Type = type, Raddr = raddr, Rport = rport });
+            return Line(foundation, prio, ip, p, type, raddr, rport);
         }
 
         string Line(string foundation, uint prio, string ip, int p, string type, string raddr, int rport)
@@ -356,7 +386,7 @@ namespace Thornswood
                 lock (gate)
                 {
                     if (!hostIps.Contains(mapped.Address.ToString()))
-                        line = Line("2", Prio(100, 65535), mapped.Address.ToString(), mapped.Port, "srflx", hostIps.Count > 0 ? hostIps[0] : "0.0.0.0", port);
+                        line = Keep("2", Prio(100, 65535), mapped.Address.ToString(), mapped.Port, "srflx", hostIps.Count > 0 ? hostIps[0] : "0.0.0.0", port);
                 }
                 if (line != null) OnCandidate(line);
             }
@@ -423,7 +453,7 @@ namespace Thornswood
                     // lasts longer (RFC 8656 9). Refresh both within four minutes.
                     turnRefreshAt = Now() + Math.Min(240, Math.Max(30, (long)life - 60)) * 1000;
                     foreach (Remote r in remotes) { AddPair(relay, r); askFor.Add(r.Addr); }
-                    line = Line("3", relay.Priority, addr.Address.ToString(), addr.Port, "relay",
+                    line = Keep("3", relay.Priority, addr.Address.ToString(), addr.Port, "relay",
                                 mapped == null ? "0.0.0.0" : mapped.Address.ToString(), mapped == null ? 0 : mapped.Port);
                 }
                 OnCandidate(line);
@@ -542,6 +572,43 @@ namespace Thornswood
         }
 
         /// <summary>
+        /// A new ICE session on this connection (RFC 8445 9): a new username
+        /// and password for this side, the other side's to come with its
+        /// offer or answer, every pair and remote candidate dropped, and the
+        /// role of the side whose offer restarted it, as Chromium takes it
+        /// (controlling for the offer). This side's candidates are the same
+        /// addresses, named again under the new username, and handed to
+        /// OnCandidate after the state goes back to checking. Until the new
+        /// session picks a path, media goes on the last one proven. A
+        /// restart whose other side never answers fails as a first try does,
+        /// 30 seconds on.
+        /// </summary>
+        public void Restart(bool controlling)
+        {
+            var lines = new List<string>();
+            lock (gate)
+            {
+                if (closed) return;
+                if (RemoteUfrag.Length > 0) retired.Add(RemoteUfrag);
+                LocalUfrag = Random(4);
+                LocalPwd = Random(22);
+                RemoteUfrag = "";
+                remotePwd = "";
+                this.controlling = controlling;
+                pairs.Clear();
+                remotes.Clear();
+                selected = null;
+                consentPair = null;
+                checkingSince = Now();
+                lastRemoteAt = Now();
+                state = "checking";
+                foreach (Mine c in mine) lines.Add(Line(c.Foundation, c.Priority, c.Ip, c.Port, c.Type, c.Raddr, c.Rport));
+            }
+            OnState("checking");
+            foreach (string l in lines) OnCandidate(l);
+        }
+
+        /// <summary>
         /// One of the other side's candidates, as the line it sent. Lines for
         /// another ufrag (an earlier try), other transports, IPv6 and mDNS
         /// names are left out.
@@ -566,7 +633,7 @@ namespace Thornswood
             bool permit = false;
             lock (gate)
             {
-                if (ufrag != null && ufrag.Length > 0 && RemoteUfrag.Length > 0 && ufrag != RemoteUfrag) return;
+                if (ufrag != null && ufrag.Length > 0 && ((RemoteUfrag.Length > 0 && ufrag != RemoteUfrag) || retired.Contains(ufrag))) return;
                 foreach (Remote r0 in remotes) if (r0.Addr.Equals(ep)) return;
                 var r = new Remote { Addr = ep, Priority = prio, Type = f[7] };
                 remotes.Add(r);
@@ -580,13 +647,31 @@ namespace Thornswood
         Pair AddPair(Local l, Remote r)
         {
             foreach (Pair q in pairs) if (q.L == l && q.R.Addr.Equals(r.Addr)) return q;
-            ulong g = controlling ? l.Priority : r.Priority;
-            ulong d = controlling ? r.Priority : l.Priority;
-            var p = new Pair { L = l, R = r, Priority = (Math.Min(g, d) << 32) + 2 * Math.Max(g, d) + (g > d ? 1UL : 0UL) };
+            var p = new Pair { L = l, R = r, Priority = PairPriority(l, r) };
             int at = 0;
             while (at < pairs.Count && pairs[at].Priority >= p.Priority) at++;
             pairs.Insert(at, p);
             return p;
+        }
+
+        // RFC 8445 6.1.2.3: G is the controlling side's priority, D the controlled side's.
+        ulong PairPriority(Local l, Remote r)
+        {
+            ulong g = controlling ? l.Priority : r.Priority;
+            ulong d = controlling ? r.Priority : l.Priority;
+            return (Math.Min(g, d) << 32) + 2 * Math.Max(g, d) + (g > d ? 1UL : 0UL);
+        }
+
+        /// <summary>
+        /// The other role, after a role conflict, with every pair's priority
+        /// worked out again for it (RFC 8445 7.3.1.1). Called inside the lock.
+        /// </summary>
+        void SwitchRole()
+        {
+            controlling = !controlling;
+            foreach (Pair p in pairs) p.Priority = PairPriority(p.L, p.R);
+            pairs.Sort((x, y) => y.Priority.CompareTo(x.Priority));
+            Debug("ice: role conflict, now " + (controlling ? "controlling" : "controlled"));
         }
 
         // --------------------------------------------------------- sending
@@ -665,6 +750,12 @@ namespace Thornswood
         void Tick()
         {
             if (closed) return;
+            // An ICE restart of this side's own whose answer has not come is
+            // given the time a first try has; nothing is checked before the
+            // other side's username and password are in.
+            bool unanswered;
+            lock (gate) unanswered = remotePwd.Length == 0 && checkingSince > 0 && Now() - checkingSince > 30000;
+            if (unanswered) { SetState("failed"); return; }
             string to = null;
             bool refresh = false;
             var permit = new List<IPEndPoint>();
@@ -814,6 +905,7 @@ namespace Thornswood
             if (m == null || m.Method != StunMessage.Binding) return;
             if (m.Class == StunMessage.Request) Checked(m, from, viaRelay);
             else if (m.Class == StunMessage.Success) Answered(m, from, viaRelay);
+            else if (m.Class == StunMessage.Error) Refused(m);
         }
 
         /// <summary>A check from the other side: answered, and its path tried back.</summary>
@@ -833,6 +925,24 @@ namespace Thornswood
             {
                 Local l = viaRelay ? relay : direct;
                 if (l == null) return;
+                // Both sides in the same role (RFC 8445 7.3.1.1): the larger
+                // tiebreaker is controlling. This side either takes the other
+                // role or answers 487 so that the other side does.
+                byte[] theirs = m.Get(controlling ? StunMessage.AttrControlling : StunMessage.AttrControlled);
+                if (theirs != null && theirs.Length == 8)
+                {
+                    // Controlling and winning keeps the role, as controlled
+                    // and losing does: the other side is told to move.
+                    bool mineWins = tiebreaker >= BinaryPrimitives.ReadUInt64BigEndian(theirs);
+                    if (controlling == mineWins)
+                    {
+                        StunMessage no = new StunMessage { Method = StunMessage.Binding, Class = StunMessage.Error, Tid = m.Tid };
+                        no.Add(StunMessage.AttrErrorCode, StunMessage.ErrorValue(487, "Role Conflict"));
+                        SendOn(new Pair { L = l, R = new Remote { Addr = from } }, no.Write(Encoding.UTF8.GetBytes(LocalPwd), true));
+                        return;
+                    }
+                    SwitchRole();
+                }
                 Remote r = null;
                 foreach (Remote r0 in remotes) if (r0.Addr.Equals(from)) r = r0;
                 if (r == null)
@@ -885,6 +995,24 @@ namespace Thornswood
                 else if (p.NominatedByPeer) select = Choose(p);
             }
             if (select) OnSelected();
+        }
+
+        /// <summary>
+        /// The other side refused one of this side's checks. A 487 says both
+        /// were in the same role and its tiebreaker won (RFC 8445 7.2.5.1):
+        /// this side takes the other role, unless an earlier refusal already
+        /// moved it, and checks the pair again at once.
+        /// </summary>
+        void Refused(StunMessage m)
+        {
+            lock (gate)
+            {
+                Pair p = null;
+                foreach (Pair q in pairs) if (q.Check != null && q.Check.SameTransaction(m)) { p = q; break; }
+                if (p == null || !m.IntegrityOk(Encoding.UTF8.GetBytes(remotePwd)) || m.ErrorCode() != 487) return;
+                if (p.Check.Has(StunMessage.AttrControlling) == controlling) SwitchRole();
+                StartCheck(p, false, Now());
+            }
         }
 
         /// <summary>

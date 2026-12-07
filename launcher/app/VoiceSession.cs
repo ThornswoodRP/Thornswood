@@ -921,8 +921,9 @@ namespace Thornswood
         }
 
         /// <summary>
-        /// A connection for this record, new or again after a failure, and the
-        /// offer when this side is the one that offers.
+        /// The connection for this record, and the offer when this side is
+        /// the one that offers. A failure later restarts its ICE on it
+        /// (RestartIce), never a new one.
         /// </summary>
         void Build(int id, Rec rec)
         {
@@ -944,12 +945,14 @@ namespace Thornswood
                         w.WriteString("candidate", line);
                         w.WriteString("sdpMid", "0");
                         w.WriteNumber("sdpMLineIndex", 0);
-                        w.WriteString("usernameFragment", pc.LocalUfrag);
+                        w.WriteString("usernameFragment", CandidateUfrag(line));
                         w.WriteEndObject();
                     });
                 });
             };
-            pc.OnState = delegate (string st) { Post(delegate { IceState(id, rec, pc, st); }); };
+            // The ICE session the state was said in goes with it: one said
+            // before a restart is not the restarted session's.
+            pc.OnState = delegate (string st) { int gen = pc.Generation; Post(delegate { IceState(id, rec, pc, gen, st); }); };
             pc.OnAudio = delegate { Post(delegate { if (rec.Pc == pc) Say("receiving from " + Who(rec)); }); };
             Live();
             pc.Gather(ICE);
@@ -982,13 +985,16 @@ namespace Thornswood
             live = l.ToArray();
         }
 
-        void IceState(int id, Rec rec, VoicePeer pc, string st)
+        void IceState(int id, Rec rec, VoicePeer pc, int gen, string st)
         {
             Rec current;
-            if (!conns.TryGetValue(id, out current) || current != rec || rec.Pc != pc) return;
+            if (!conns.TryGetValue(id, out current) || current != rec || rec.Pc != pc || pc.Generation != gen) return;
             Quiet("peer " + id + " (" + (rec.Name.Length > 0 ? rec.Name : "no name yet") + ") is " + st);
             if (st != "failed") return;
-            if (rec.Restarts >= 1)
+            // A restart is of ICE only and keeps the DTLS session, as
+            // Chromium's restartIce() does: one DTLS refused has nothing for
+            // it to carry.
+            if (rec.Restarts >= 1 || pc.DtlsFailed)
             {
                 // The launcher puts "Voice: " on the front of anything this sends.
                 Say("could not reach " + Who(rec) + ".");
@@ -996,10 +1002,11 @@ namespace Thornswood
             }
             rec.Restarts++;
             Quiet("peer " + id + " failed, trying again");
-            // Again from the start, with a new ICE username and password: the
-            // side that offers makes a new offer, and the side that answers
-            // takes it as a new connection (OnSdp). DTLS starts again too.
-            if (rec.Initiator) { Build(id, rec); return; }
+            // An ICE restart, with a new ICE username and password, on this
+            // connection: the side that offers makes the restart's offer, and
+            // the side that answers, a launcher or an overlay, takes it on its
+            // own connection (OnSdp, VoicePeer.Renegotiate) and answers.
+            if (rec.Initiator) { RestartIce(id, rec); return; }
 
             // ICE loss is not necessarily symmetric. The offerer can still
             // hear our consent checks while we hear nothing. Ask it to spend
@@ -1065,16 +1072,29 @@ namespace Thornswood
             // stale request nor a duplicate can create a second generation.
             rec.Restarts++;
             Quiet("peer " + id + " requested its pair retry");
-            Build(id, rec);
+            RestartIce(id, rec);
         }
 
-        static string UfragOf(string sdp)
+        /// <summary>
+        /// This side's ICE restart on the connection it has, and its offer,
+        /// which the other side answers with its own new ICE username.
+        /// </summary>
+        void RestartIce(int id, Rec rec)
         {
-            foreach (string raw in (sdp ?? "").Split('\n'))
+            CancelRestartWait(rec);
+            try
             {
-                string l = raw.TrimEnd('\r');
-                if (l.StartsWith("a=ice-ufrag:", StringComparison.Ordinal)) return l.Substring(12).Trim();
+                rec.Pc.Restart();
+                SendSdp(id, "offer", rec.Pc.Offer());
             }
+            catch (Exception e) { Say("offer failed: " + Failure.Why("VoiceSession, the restart's offer", e, "the voice peer")); }
+        }
+
+        /// <summary>The username a candidate line names (its "ufrag" field), or "".</summary>
+        static string CandidateUfrag(string line)
+        {
+            string[] f = (line ?? "").Split(' ');
+            for (int i = 8; i + 1 < f.Length; i += 2) if (f[i] == "ufrag") return f[i + 1];
             return "";
         }
 
@@ -1106,17 +1126,25 @@ namespace Thornswood
                         // side rolls its back and answers this one. Once the
                         // answer is in, the connection is stable, and an
                         // offer is the next negotiation (an overlay whose
-                        // microphone opened after it answered), which is
-                        // answered as Chromium answers it (#5375).
+                        // microphone opened after it answered, #5375, or
+                        // whose ICE restarted, #7897), which is answered as
+                        // Chromium answers it. This side's own restart is an
+                        // offer out too (no remote ICE username yet).
                         if (rec.Pc.RemoteUfrag.Length == 0) return;
-                        rec.Pc.Renegotiate(sdp);
-                        SendSdp(from, "answer", rec.Pc.Answer());
+                    }
+                    else if (rec.Pc.RemoteUfrag.Length == 0)
+                    {
+                        rec.Pc.SetRemote(sdp);
+                        SendSdp(from, "answer", rec.Pc.Description());
                         return;
                     }
-                    string ufrag = UfragOf(sdp);
-                    if (rec.Pc.RemoteUfrag.Length > 0 && rec.Pc.RemoteUfrag != ufrag) Build(from, rec);
-                    if (rec.Pc.RemoteUfrag != ufrag) rec.Pc.SetRemote(sdp);
-                    SendSdp(from, "answer", rec.Pc.Description());
+                    // On the connection there is, an ICE restart included:
+                    // that keeps the DTLS session, as the other side does.
+                    // The restart this side asked for (voice-restart) is here.
+                    string was = rec.Pc.RemoteUfrag;
+                    rec.Pc.Renegotiate(sdp);
+                    if (rec.Pc.RemoteUfrag != was) CancelRestartWait(rec);
+                    SendSdp(from, "answer", rec.Pc.Answer());
                     return;
                 }
                 if (type == "answer")

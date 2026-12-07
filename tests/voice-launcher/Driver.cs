@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net.WebSockets;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -36,7 +37,8 @@ namespace Thornswood
       Commands: configure, token, ptt, mode, muted (the five calls Voice.cs
       makes), advance, tokens (answer the session's token asks on the manual
       clock, as Voice.cs does after its fetch), dials (fail every dial),
-      admit, refuse, say, close (one fake socket), hear, quit.
+      admit, refuse, say, close (one fake socket), hear, ice-failed (a
+      connection hears its ICE failed), quit.
     */
     static class Driver
     {
@@ -193,8 +195,28 @@ namespace Thornswood
                     });
                     break;
                 }
+                case "ice-failed": IceFailed(c.GetProperty("peer").GetInt32()); break;
                 default: throw new InvalidDataException("no command " + what);
             }
+        }
+
+        /// <summary>
+        /// The connection to peer hears that its ICE failed, as VoicePeer
+        /// says it on the session's loop (VoiceSession.IceState), in the ICE
+        /// session it is on: a harness's way to start the launcher's own
+        /// restart while the path still works (#7897).
+        /// </summary>
+        static void IceFailed(int peer)
+        {
+            const BindingFlags F = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            Action fail = delegate
+            {
+                var conns = (System.Collections.IDictionary)typeof(VoiceSession).GetField("conns", F).GetValue(session);
+                object rec = conns[peer];
+                var pc = (VoicePeer)rec.GetType().GetField("Pc", F).GetValue(rec);
+                typeof(VoiceSession).GetMethod("IceState", F).Invoke(session, new object[] { peer, rec, pc, pc.Generation, "failed" });
+            };
+            typeof(VoiceSession).GetMethod("Post", F).Invoke(session, new object[] { fail });
         }
 
         static void Need(bool ok, string what)

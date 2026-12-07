@@ -79,12 +79,14 @@ namespace Thornswood
             readonly Thread reader;
             volatile bool stopped;
             public readonly VoicePeer A, B;
+            public readonly string Session;
             public volatile bool DropAToB;
             public int Dropped;
             public int Port { get { return ((IPEndPoint)socket.LocalEndPoint).Port; } }
             public Relay(VoicePeer pa, VoicePeer pb)
             {
                 A = pa; B = pb;
+                Session = Room.Key(pa, pb);
                 a = new IPEndPoint(IPAddress.Loopback, (int)Get(Get(pa, "ice"), "port"));
                 b = new IPEndPoint(IPAddress.Loopback, (int)Get(Get(pb, "ice"), "port"));
                 // Replacing a generation can deliver a late UDP packet to its
@@ -130,6 +132,9 @@ namespace Thornswood
             public readonly Dictionary<string, Relay> Relays = new Dictionary<string, Relay>();
             public Room(params Side[] sides) { Sides = sides; }
             static string Key(int a, int b) { return a + ":" + b; }
+            // One ICE session of a pair: an ICE restart keeps both peers and
+            // names a new session by the new usernames.
+            public static string Key(VoicePeer a, VoicePeer b) { return a.LocalUfrag + ":" + b.LocalUfrag; }
             public Relay Pair(int a, int b) { return Relays[Key(a, b)]; }
             public void Pump()
             {
@@ -172,7 +177,7 @@ namespace Thornswood
                     string key = Key(a.Id, b.Id);
                     if (Relays.TryGetValue(key, out var old))
                     {
-                        if (old.A == pa && old.B == pb) continue;
+                        if (old.Session == Key(pa, pb)) continue;
                         old.Dispose();
                     }
                     var relay = new Relay(pa, pb);
@@ -195,6 +200,8 @@ namespace Thornswood
         }
 
         static bool Secure(VoicePeer p) { return Get(p, "srtp") != null && (string)Get(Get(p, "ice"), "state") == "connected"; }
+        // The path ICE chose is one of the session it is on now.
+        static bool OnSession(VoicePeer p) { return Get(Get(p, "ice"), "selected") != null; }
         static int Count(Side side, string kind)
         {
             return side.Sent.FindAll(x => { using var d = JsonDocument.Parse(x); return d.RootElement.GetProperty("t").GetString() == kind; }).Count;
@@ -209,23 +216,33 @@ namespace Thornswood
             Check("three distinct peers secure all three actual ICE/DTLS pairs", room.Wait(() => Secure(a.Pc(2)) && Secure(b.Pc(1)) && Secure(a.Pc(3)) && Secure(c.Pc(1)) && Secure(b.Pc(3)) && Secure(c.Pc(2)), 12000));
             var ab = a.Pc(2); var ba = b.Pc(1);
             var ac = a.Pc(3); var ca = c.Pc(1); var bc = b.Pc(3); var cb = c.Pc(2);
+            string abUfrag = ab.LocalUfrag, baUfrag = ba.LocalUfrag;
+            object abKeys = Get(ab, "srtp"), baKeys = Get(ba, "srtp");
             var oldRelay = room.Pair(1, 2);
             oldRelay.DropAToB = true;
-            Check("answerer-only loss requests and secures one fresh pair", room.Wait(() => a.Pc(2) != ab && b.Pc(1) != ba && Secure(a.Pc(2)) && Secure(b.Pc(1)), 42000));
-            Check("the offerer did not independently fail", (int)Get(ab, "failed") == 0);
-            Check("the answerer actually failed on the one-way path", (int)Get(ba, "failed") == 1 && oldRelay.Dropped > 0);
+            // #7897: the retry is an ICE restart on the connections there
+            // are, under the DTLS session they have, as Chromium restarts.
+            Check("answerer-only loss requests and secures one ICE restart on the same connections", room.Wait(() => a.Pc(2) == ab && b.Pc(1) == ba &&
+                ab.LocalUfrag != abUfrag && ba.LocalUfrag != baUfrag && ab.RemoteUfrag == ba.LocalUfrag && ba.RemoteUfrag == ab.LocalUfrag &&
+                OnSession(ab) && OnSession(ba) && Secure(ab) && Secure(ba) && room.Pair(1, 2) != oldRelay, 42000));
+            Check("the restart kept both sides' DTLS session and SRTP keys", ReferenceEquals(Get(ab, "srtp"), abKeys) && ReferenceEquals(Get(ba, "srtp"), baKeys) &&
+                (int)Get(ab, "dtlsStarted") == 1 && (int)Get(ba, "dtlsStarted") == 1 && !ab.DtlsFailed && !ba.DtlsFailed);
+            Check("the offerer did not independently fail", !a.Events.Exists(x => x.Contains("peer 2 (Local peer) is failed")));
+            Check("the answerer actually failed on the one-way path", b.Events.Exists(x => x.Contains("peer 1 (Local peer) is failed")) && oldRelay.Dropped > 0);
+            Check("the restarted session is the offerer's to pick (controlling) and the answerer's to follow",
+                (bool)Get(Get(ab, "ice"), "controlling") && !(bool)Get(Get(ba, "ice"), "controlling"));
             Check("both sides spent only their existing one-restart budget", (int)Get(a.Rec(2), "Restarts") == 1 && (int)Get(b.Rec(1), "Restarts") == 1);
             Check("unrelated healthy peer objects and ICE/DTLS remain intact", a.Pc(3) == ac && c.Pc(1) == ca && b.Pc(3) == bc && c.Pc(2) == cb && Secure(ac) && Secure(ca) && Secure(bc) && Secure(cb));
             Check("no signaling socket or native peer ID was replaced", (int)Get(a.Session, "myPeer") == 1 && (int)Get(b.Session, "myPeer") == 2 && (int)Get(c.Session, "myPeer") == 3);
             Check("answerer sent exactly one targeted request", Count(b, "voice-restart") == 1);
 
-            var renewed = a.Pc(2); int offers = Count(a, "sdp");
-            a.Message(new { t = "voice-restart", from = 2, to = 1, ufrag = ab.LocalUfrag });
-            a.Message(new { t = "voice-restart", from = 2, to = 1, ufrag = renewed.LocalUfrag });
-            a.Message(new { t = "voice-restart", from = 2, to = 1, ufrag = renewed.LocalUfrag, extra = true });
-            Call(a.Session, "IceState", 2, a.Rec(2), ab, "failed");
+            string renewed = ab.LocalUfrag; int offers = Count(a, "sdp");
+            a.Message(new { t = "voice-restart", from = 2, to = 1, ufrag = abUfrag });
+            a.Message(new { t = "voice-restart", from = 2, to = 1, ufrag = renewed });
+            a.Message(new { t = "voice-restart", from = 2, to = 1, ufrag = renewed, extra = true });
+            Call(a.Session, "IceState", 2, a.Rec(2), ab, ab.Generation - 1, "failed");
             room.Pump();
-            Check("stale, duplicate, exhausted-budget and retired-PC callbacks cannot rebuild", a.Pc(2) == renewed && Count(a, "sdp") == offers);
+            Check("stale, duplicate, exhausted-budget and earlier-session callbacks cannot restart again", a.Pc(2) == ab && ab.LocalUfrag == renewed && Count(a, "sdp") == offers);
             b.Message(new { t = "voice-restart", from = 1, to = 2, ufrag = b.Pc(1).LocalUfrag });
             room.Pump();
             Check("the offerer cannot request a reverse-role restart", Count(b, "voice-restart") == 1 && (int)Get(b.Rec(1), "Restarts") == 1 && Secure(b.Pc(1)));
@@ -253,6 +270,25 @@ namespace Thornswood
 
             // An older peer or older service safely ignores this optional kind.
             // Model that wire behavior; do not pretend it can recover the pair.
+            // Both sides in one role, as a browser is when it offered first
+            // and then rolled back to answer: the tiebreakers settle it
+            // (RFC 8445 7.3.1.1 and 7.2.5.1), whichever side holds the larger,
+            // and the pair secures as it would have (#7897).
+            int conflictId = 10;
+            foreach (var setup in new[] { (both: true, offererWins: false), (both: true, offererWins: true), (both: false, offererWins: false), (both: false, offererWins: true) })
+            {
+                using var x = new Side(conflictId++); using var y = new Side(conflictId++);
+                x.Roster(y); y.Roster(x);
+                var ix = Get(x.Pc(y.Id), "ice"); var iy = Get(y.Pc(x.Id), "ice");
+                Set(ix, "controlling", setup.both); Set(iy, "controlling", setup.both);
+                Set(ix, "tiebreaker", setup.offererWins ? ulong.MaxValue - 1 : 1UL);
+                Set(iy, "tiebreaker", setup.offererWins ? 1UL : ulong.MaxValue - 1);
+                using var settle = new Room(x, y);
+                string name = (setup.both ? "both controlling" : "both controlled") + ", " + (setup.offererWins ? "the offerer's" : "the answerer's") + " tiebreaker larger";
+                Check(name + ": the pair secures", settle.Wait(() => Secure(x.Pc(y.Id)) && Secure(y.Pc(x.Id)) && OnSession(x.Pc(y.Id)) && OnSession(y.Pc(x.Id)), 12000));
+                Check(name + ": the larger tiebreaker controls, the other follows", (bool)Get(ix, "controlling") == setup.offererWins && (bool)Get(iy, "controlling") == !setup.offererWins);
+            }
+
             using var old = new Side(4) { Legacy = true }; using var modern = new Side(5);
             old.Roster(modern); modern.Roster(old);
             using var mixed = new Room(old, modern);
