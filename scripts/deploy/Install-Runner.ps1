@@ -861,18 +861,33 @@ function Get-RunnerBlockRanges([string[]]$allow) {
 # (scripts\vps\BoxFirewall.ps1, #3896); off the box (-OffBox) into that
 # machine's local store, as before, since its firewall is not run that way.
 $guardLib = (Get-ThornswoodFirewallScript) + @'
-# Outbound block rules for the account alone, replacing any it had.
+# Outbound block rules for the account alone, replacing any it had. The new
+# rules are written first, each under a name of its own, and the old ones
+# taken off only once every new one is in, so a write that fails part way
+# (a store or Group Policy error) leaves the old rules in force and takes
+# back the new ones it made (#8201). While both sets are in, the account is
+# blocked from what either blocks.
 function Set-RunnerFirewall([string]$acct, [string]$group, [string[]]$blocks, [int]$per = 500) {
   $sid = $(if ($acct.StartsWith('*')) { $acct.Substring(1) } else { (New-Object Security.Principal.NTAccount($acct)).Translate([Security.Principal.SecurityIdentifier]).Value })
   if (-not @($blocks).Count) { throw 'there is no address list to block, so the firewall was left as it was' }
-  @(Get-NetFirewallRule -PolicyStore $grdStore -Group $group -EA SilentlyContinue) | ForEach-Object { Remove-NetFirewallRule -PolicyStore $grdStore -Name $_.Name }
+  $old = @(Get-NetFirewallRule -PolicyStore $grdStore -Group $group -EA SilentlyContinue | ForEach-Object { $_.Name })
   $why = 'Install-Runner.ps1 (#1306, #2161): this account reaches GitHub, loopback and the -AllowHost names only. -NetworkOnly -Remove takes it off.'
+  $made = New-Object Collections.Generic.List[string]
   $n = 0
-  for ($i = 0; $i -lt $blocks.Count; $i += $per) {
-    $n++
-    $chunk = @($blocks[$i..([Math]::Min($i + $per, $blocks.Count) - 1)])
-    New-NetFirewallRule -PolicyStore $grdStore -DisplayName ($group + ' ' + $n) -Group $group -Direction Outbound -Action Block -Profile Any -LocalUser ('D:(A;;CC;;;' + $sid + ')') -RemoteAddress $chunk -Description $why -EA Stop | Out-Null
+  try {
+    for ($i = 0; $i -lt $blocks.Count; $i += $per) {
+      $n++
+      $chunk = @($blocks[$i..([Math]::Min($i + $per, $blocks.Count) - 1)])
+      $name = $group + ' ' + [guid]::NewGuid().ToString()
+      New-NetFirewallRule -PolicyStore $grdStore -Name $name -DisplayName ($group + ' ' + $n) -Group $group -Direction Outbound -Action Block -Profile Any -LocalUser ('D:(A;;CC;;;' + $sid + ')') -RemoteAddress $chunk -Description $why -EA Stop | Out-Null
+      $made.Add($name)
+    }
+  } catch {
+    $failed = $_.Exception.Message
+    $left = @(foreach ($m in $made) { try { Remove-NetFirewallRule -PolicyStore $grdStore -Name $m -EA Stop } catch { $m } })
+    throw ('firewall: rule ' + $n + ' of the new set for ' + $acct + ' could not be written (' + $failed + '), so its ' + $old.Count + ' old rule(s) in ' + $group + ' are left in force' + $(if ($left.Count) { ' beside ' + $left.Count + ' new one(s) that would not come off; the next run takes them off' } else { ' and the new ones made were taken off' }))
   }
+  foreach ($o in $old) { Remove-NetFirewallRule -PolicyStore $grdStore -Name $o -EA Stop }
   if ($grdStore -eq 'localhost') { Sync-ThornswoodFirewall }
   'firewall: ' + $acct + ' may reach GitHub, this machine and what it was given only, ' + $blocks.Count + ' blocked range(s) in ' + $n + ' outbound rule(s), group ' + $group
 }
