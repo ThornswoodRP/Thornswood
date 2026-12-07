@@ -459,6 +459,7 @@ if (-not $r.Ok) {
     Yes 'the pause after each quick exit grows: 2 seconds, then 4' ($log -match 'exited with code 3 after \d+ seconds\. Starting it again in 2 seconds' -and $log -match 'Starting it again in 4 seconds')
     $said = ''
     if ($ended) { $said = $h.Out.Result }
+    Write-Host ('MEASURE quick: ' + ((([regex]::Matches($log, '\[run\] the bot (exited|stopped)[^\r\n]*')) | ForEach-Object { $_.Value }) -join ' | '))
     Yes 'each exit and the give-up are events, for the Windows event log' ((Count $said 'event 2 Warning') -eq 2 -and (Count $said 'event 3 Error') -eq 1)
 
     # -- a run that lasted starts the count again -------------------------------
@@ -466,6 +467,7 @@ if (-not $r.Ok) {
     $h = StartHost $root
     $ended = $h.P.WaitForExit(45000)
     Yes 'quick, quick, one that lasted, then three quick: six runs before it stops' ($ended -and [int](Get-Content -LiteralPath (Join-Path $root 'runs.txt')) -eq 6)
+    Write-Host ('MEASURE pattern: ' + ((([regex]::Matches((Log $root), '\[run\] the bot (exited|stopped)[^\r\n]*')) | ForEach-Object { $_.Value }) -join ' | '))
     Yes 'and after a run that lasted the pause is back to the first one' ((Log $root) -match '(?s)run 3.*?Starting it again in 1 seconds')
 
     # -- bot.log rolls by size while the bot runs ---------------------------
