@@ -1,54 +1,50 @@
 <#
 .SYNOPSIS
-  Says whether the monthly hands-on restore rehearsal is due, from the Last rehearsed line in RESTORING.md in the private ops repo, and fails once it is overdue.
+  Says whether the monthly restore rehearsal is due, from the ops repo's own record of its monthly runs, and fails once it is overdue or its last run failed.
 
 .DESCRIPTION
-  Issue #1046. Patrick ruled on 18 October 2026 that the hands-on restore
-  rehearsal (restore a backup with Restore-Server.ps1 -Rehearse, start the
-  folder, connect, load a character from the backup, delete the folder) runs
-  monthly. Before this, nothing recorded when the last one ran in a way
-  anything read, and nothing said when one was due (SERVICE-OBJECTIVES.md,
-  RTO). The record is the one line people already keep:
+  Issues #1046 and #5953. Patrick ruled on 18 October 2026 that the restore
+  rehearsal runs monthly, and on 6 December 2026 that it runs on the live
+  box by itself. The ops repository's rehearsal.yml does that: on the 1st of
+  each month it sends Start-Backup and then Rehearse-Restore -Which dev
+  through the gate, and the run ends green only when the rehearsal printed
+  REHEARSAL PASSED (Rehearse-OnBox.ps1 exits 0 only then). So the record is
+  that workflow's own runs, which nobody writes by hand. Until #5953 it was a
+  date in the restore runbook, written by whoever remembered to run the
+  rehearsal.
 
-      **Last rehearsed: 28 September 2026** (...)
+  -Runs is the file the ops repo's nightly check saved from GitHub's list of
+  rehearsal.yml's runs on main (the REST API's actions/workflows/rehearsal.yml/runs,
+  completed only). It reads the newest run that ran the rehearsal, one
+  that ended success, failure or timed_out; a cancelled or skipped run says
+  nothing about the backup, so it is passed over.
 
-  in docs\RESTORING.md in the private ops repo (#3693), which the ops repo's
-  own nightly check runs this against. It is written by hand only after a real run, and
-  this script never writes it. It reads that line, exactly once, as a day,
-  a month name and a year, and counts the days to -Today.
+    ok        exit 0  that run passed and finished -Days (35) days ago or less.
+    overdue   exit 1  it failed, or it passed more than -Days days ago, or
+                      no run ever ended. The ops nightly fails on it, which
+                      the board shows, until a run passes.
+    unread    exit 3  the file is not there or is not that list.
 
-    ok        exit 0  the last rehearsal is -Days (35) days old or less.
-    overdue   exit 1  it is older than that. The nightly checks run this, so
-                      an overdue rehearsal opens or adds to the board's
-                      "Nightly checks failed" issue until somebody does one
-                      and writes the line.
-    unread    exit 3  the file is not there, has no such line, has more
-                      than one, or the date does not read.
+  35 days is a month with a few days' slack, so a run on the 1st of each
+  month never shows as overdue.
 
-  35 days is a month with a few days' slack, so a rehearsal done on the
-  same day each month never shows as overdue. It is a number, -Days, and
-  a different cadence is that number and the sentence in RESTORING.md.
-
-  It reads one file and writes nothing. With no -Doc it reads
-  docs\RESTORING.md in the ops repo checkout THORNSWOOD_OPS names, or else
-  the one beside this checkout as ..\Thornswood-Ops. -Doc and -Today stand
-  in for the real ones so scripts\tests\test-1046-rehearsal-due.ps1 can run it
-  offline.
-
-  Run by hand from the repository folder:
-      .\scripts\vps\Check-RehearsalDue.ps1
+  It reads one file and writes nothing. -Today stands in for the real day so
+  scripts\tests\test-1046-rehearsal-due.ps1 can run it offline.
 #>
 param(
-  [string]$Doc = '',
+  [string]$Runs = '',
   [string]$Today = '',
   [int]$Days = 35
 )
 $ErrorActionPreference = 'Stop'
-if (-not $Doc) {
-  $ops = if ($env:THORNSWOOD_OPS) { $env:THORNSWOOD_OPS } else { Join-Path $PSScriptRoot '..\..\..\Thornswood-Ops' }
-  $Doc = Join-Path $ops 'docs\RESTORING.md'
-}
 $inv = [Globalization.CultureInfo]::InvariantCulture
+
+# A time from the list. PowerShell 7's ConvertFrom-Json turns an ISO time
+# into a DateTime already; anything else is read as ISO text.
+function When($v) {
+  if ($v -is [datetime]) { return $v.ToUniversalTime() }
+  return [datetime]::Parse([string]$v, $inv, [Globalization.DateTimeStyles]::AdjustToUniversal)
+}
 
 function Unread([string]$why) {
   Write-Host ('rehearsal: ' + $why)
@@ -63,28 +59,35 @@ if ($Today) {
   }
   $now = $day.Date
 } else {
-  $now = (Get-Date).Date
+  $now = [datetime]::UtcNow.Date
 }
 
-if (-not (Test-Path -LiteralPath $Doc)) { Unread ("{0} is not there" -f $Doc) }
-$text = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Doc).Path)
-$found = [regex]::Matches($text, '(?m)^\*\*Last rehearsed: ([^*]+)\*\*')
-if ($found.Count -eq 0) { Unread ("{0} has no **Last rehearsed: <date>** line" -f $Doc) }
-if ($found.Count -gt 1) { Unread ("{0} has {1} **Last rehearsed** lines; it must have one" -f $Doc, $found.Count) }
+if (-not $Runs) { Unread '-Runs names no file' }
+if (-not (Test-Path -LiteralPath $Runs)) { Unread ("{0} is not there" -f $Runs) }
+$list = $null
+try { $list = [IO.File]::ReadAllText((Resolve-Path -LiteralPath $Runs).Path) | ConvertFrom-Json } catch { $list = $null }
+if (-not $list -or -not ($list.PSObject.Properties.Name -contains 'workflow_runs')) { Unread ("{0} is not GitHub's list of a workflow's runs" -f $Runs) }
 
-$said = $found[0].Groups[1].Value.Trim()
-$last = [datetime]::MinValue
-if (-not [datetime]::TryParseExact($said, 'd MMMM yyyy', $inv, [Globalization.DateTimeStyles]::None, [ref]$last)) {
-  Unread ("Last rehearsed says '{0}', which is not a date like 28 September 2026" -f $said)
+$ran = @($list.workflow_runs | Where-Object {
+    $_.status -eq 'completed' -and $_.head_branch -eq 'main' -and @('success', 'failure', 'timed_out') -contains [string]$_.conclusion
+  } | Sort-Object { When $_.created_at } -Descending)
+if (-not $ran.Count) {
+  Write-Host 'rehearsal: OVERDUE, no rehearsal.yml run on main has ended. It runs on the 1st of each month; start one now from the ops repository''s Actions tab.'
+  exit 1
 }
-if ($last.Date -gt $now) { Unread ("Last rehearsed says {0}, which is after today ({1})" -f $said, $now.ToString('d MMMM yyyy', $inv)) }
 
-$age = [int]($now - $last.Date).TotalDays
-$due = $last.Date.AddDays($Days)
-$dueSaid = $due.ToString('d MMMM yyyy', $inv)
+$last = $ran[0]
+$when = When $last.updated_at
+$said = $when.ToString('d MMMM yyyy', $inv)
+if ([string]$last.conclusion -ne 'success') {
+  Write-Host ("rehearsal: FAILED, the last rehearsal run ended {0} on {1}: {2}. Its log says which step stopped it." -f $last.conclusion, $said, $last.html_url)
+  exit 1
+}
+$age = [int]($now - $when.Date).TotalDays
+$dueSaid = $when.Date.AddDays($Days).ToString('d MMMM yyyy', $inv)
 if ($age -le $Days) {
-  Write-Host ("rehearsal: ok, last rehearsed {0}, {1} day(s) ago; the next is due by {2} ({3} days)" -f $said, $age, $dueSaid, $Days)
+  Write-Host ("rehearsal: ok, last passed {0}, {1} day(s) ago ({2}); the next is due by {3} ({4} days)" -f $said, $age, $last.html_url, $dueSaid, $Days)
   exit 0
 }
-Write-Host ("rehearsal: OVERDUE, last rehearsed {0}, {1} day(s) ago, due by {2} ({3} days). Do the hands-on rehearsal in the ops repo's docs\RESTORING.md, 'Rehearsing it', then write the date in its Last rehearsed line." -f $said, $age, $dueSaid, $Days)
+Write-Host ("rehearsal: OVERDUE, last passed {0}, {1} day(s) ago, due by {2} ({3} days). rehearsal.yml has not passed since; its runs on the ops repository's Actions tab say why." -f $said, $age, $dueSaid, $Days)
 exit 1

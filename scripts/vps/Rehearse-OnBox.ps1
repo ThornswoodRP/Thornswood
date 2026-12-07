@@ -6,8 +6,12 @@
   character (#5196) where a person used to load it on One:
 
       pwsh scripts/vps/Box-Run.ps1 -Line 'Start-Backup'
-      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev -ProfileId 1909688825'
-      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev -ProfileId 1909688825 -Reorder'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev'
+      pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev -ProfileId 858917097 -Reorder'
+
+  It runs once a month by itself (#5953): the ops repository's
+  rehearsal.yml sends those first two lines through the gate on the 1st,
+  and its nightly check reads that run's own result.
 
   Until now it ran on One: the backup was fetched there, the server put
   together there by hand, and somebody at the game loaded a character. The
@@ -29,7 +33,10 @@
     4. Restore-Server.ps1 -Rehearse -Expect <ProfileId>: the world and private
        folder back, the load order checked against the folder's plugins, the
        character there, then free ports from 7800 up, no door.json and no
-       join pass hold.
+       join pass hold. With no -ProfileId (the monthly run, #5953) it is the
+       character the restored world holds the most of, read from
+       rehearsal.json's characters (Select-RehearsalCharacter): nobody has
+       to know beforehand which ids the backup holds.
     5. The firewall, read before node starts: every profile on with inbound
        blocked by default, and no enabled inbound Allow rule taking the game,
        resources or voice port from anywhere but this machine. A rehearsal
@@ -60,9 +67,9 @@
   Prints REHEARSAL PASSED and exits 0 only when every step passed; anything
   else exits 1. -Out (the gate fills it) gets character-check.json (and
   character-check-reordered.json with -Reorder) and rehearsal.json, which
-  hold no secret. It never writes the Last rehearsed
-  line of RESTORING.md in the ops repo: the session that ran it does, from
-  what this printed.
+  hold no secret. Its exit code is the record: the ops repository's
+  nightly check reads the monthly run's own result (#5953), and nothing
+  writes a date by hand.
 
   Nothing else on the box is touched: the live and dev servers keep running,
   and Restore-Server.ps1 refuses either server folder as -Root.
@@ -70,7 +77,7 @@
 #>
 [CmdletBinding()]
 param(
-  [Parameter(Mandatory = $true)][ValidatePattern('^[0-9]{1,10}$')][string]$ProfileId,
+  [ValidatePattern('^([0-9]{1,10})?$')][string]$ProfileId = '',
   [ValidateSet('live', 'dev')][string]$Which = 'dev',
   [string]$Backup = '',
   [string]$Backups = 'C:\Thornswood-Backup',
@@ -243,6 +250,17 @@ function Set-RehearsalOrder([string]$Folder, [string]$Name) {
   return ('REORDERED {0} from slot 0x{1:x2} to 0x{2:x2}' -f $Name, (Get-ThornswoodFullIndex $names $isLight $Name), (Get-ThornswoodFullIndex $o.Order $isLight $Name))
 }
 
+# The character the monthly run checks when no -ProfileId names one (#5953):
+# the one whose saved form is largest, so the bot compares the most
+# (inventory, position, stats), and the lowest id of those, so the same
+# world always gives the same pick. '' when the world holds none.
+function Select-RehearsalCharacter($characters) {
+  $pick = @($characters | Where-Object { [string]$_.id -match '^[0-9]{1,10}$' } |
+            Sort-Object @{ Expression = { [long]$_.bytes }; Descending = $true }, @{ Expression = { [long]$_.id }; Descending = $false }) | Select-Object -First 1
+  if ($pick) { return [string]$pick.id }
+  return ''
+}
+
 $result = 1
 $moved = ''
 try {
@@ -282,7 +300,8 @@ try {
   Say ('  copied (robocopy ' + $rc + ')')
 
   Step '4. restore as a rehearsal'
-  $out4 = & pwsh -NoProfile -File (Join-Path $Here 'Restore-Server.ps1') -Backup $Backup -Root $Root -Which $Which -KeyFile $KeyFile -Expect $ProfileId -Work $Work -Rehearse -NoPause 2>&1
+  $expect = if ($ProfileId) { @('-Expect', $ProfileId) } else { @() }
+  $out4 = & pwsh -NoProfile -File (Join-Path $Here 'Restore-Server.ps1') -Backup $Backup -Root $Root -Which $Which -KeyFile $KeyFile @expect -Work $Work -Rehearse -NoPause 2>&1
   $rc = $LASTEXITCODE
   $out4 | ForEach-Object { Say ('  ' + $_) }
   $said = ($out4 | Out-String)
@@ -290,6 +309,12 @@ try {
   $rh = Get-Content -LiteralPath (Join-Path $Root 'rehearsal.json') -Raw | ConvertFrom-Json
   $ports = @([int]$rh.port, [int]$rh.resources, [int]$rh.voicePort)
   if ($ports -contains 0) { Fail 'rehearsal.json does not name the game, resources and voice ports.' }
+  if (-not $ProfileId) {
+    $ProfileId = Select-RehearsalCharacter @($rh.characters)
+    if (-not $ProfileId) { Fail 'rehearsal.json names no character, so there is none for the bot to load.' }
+    $c = @($rh.characters | Where-Object { [string]$_.id -eq $ProfileId }) | Select-Object -First 1
+    Say ('  character ' + $ProfileId + ', the one of ' + @($rh.characters).Count + ' the world holds most of (' + $c.bytes + ' bytes), as no -ProfileId named one')
+  }
   if (Test-Path -LiteralPath (Join-Path $Root 'private\door.json')) { Fail 'private\door.json is still in the folder.' }
   Say ('  game ' + $rh.port + ', resources ' + $rh.resources + ', voice ' + $rh.voicePort)
 

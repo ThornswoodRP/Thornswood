@@ -375,6 +375,6 @@ if (-not $FromGate) {
 Say '  - The copy off the box is Send-Backups.ps1, started when this task ends:' 'DarkGray'
 Say "     pwsh scripts/vps/Box-Run.ps1 -Line 'Send-Backups -Status' says what it sent." 'DarkGray'
 Say '     A backup only on the server is not a backup.' 'DarkGray'
-Say "  - The monthly restore rehearsal proves one opens: pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -ProfileId <id>'." 'DarkGray'
+Say "  - The restore rehearsal proves one opens. It runs by itself on the 1st of each month (the ops repo's rehearsal.yml), and by hand: pwsh scripts/vps/Box-Run.ps1 -Line 'Rehearse-Restore -Which dev'." 'DarkGray'
 Write-Host ''
 if (-not $NoPause) { [void](Read-Host 'Enter to close') }

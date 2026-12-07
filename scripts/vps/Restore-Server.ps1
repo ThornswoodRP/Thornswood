@@ -103,11 +103,11 @@
              the internet.
     name     " (restore rehearsal)" goes on the end of name.
     record   rehearsal.json in the folder says when, from which backup, the
-             ports, and what was taken out. Each -Rehearse is a whole new
-             restore and writes it again.
+             ports, what was taken out, and each restored character's
+             profile id and the size of its saved form (characters), which
+             Rehearse-OnBox.ps1 picks one from when no id is named (#5953).
+             Each -Rehearse is a whole new restore and writes it again.
   It prints REHEARSAL READY with the start line and the launcher settings.
-  It never writes the Last rehearsed line of RESTORING.md in the ops repo: that waits for a
-  person who started it and loaded a character.
 
   -Work is the folder the decrypted zip and the unpacked backup sit in while
   this runs. Left out, that is %TEMP%. Restore-Backup.ps1 is given the same
@@ -627,6 +627,7 @@ if ($Rehearse) {
     at = (Get-Date).ToString('o'); backup = (Split-Path -Leaf $Backup); which = $Which
     port = $rh.Port; resources = $rh.Resources; voicePort = $rh.VoicePort
     removed = $removed; requirePass = $false; issue = 1046
+    characters = @($now | ForEach-Object { [ordered]@{ id = [string]$_.Id; bytes = [long]$_.File.Length } })
   }
   [IO.File]::WriteAllText((Join-Path $Root 'rehearsal.json'), ($record | ConvertTo-Json -Depth 5), $utf8)
   Say '  record     rehearsal.json' 'DarkGray'
