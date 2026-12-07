@@ -50,7 +50,7 @@ else {
 const made = {};
 const propBox = {
   mp: { makeProperty: function (name, opts) { made[name] = opts; } },
-  CHARGEN_PROPERTY: 'thornswoodChargen', TOOL_PROPERTY: 'thornswoodTools',
+  CHARGEN_PROPERTY: 'thornswoodChargen',
   DEPOSIT_PROPERTY: 'thornswoodDeposit', SWING_PROPERTY: 'thornswoodSwing',
   PUTBACK_PROPERTY: 'thornswoodPutBack',
   ALERT_PROPERTY: 'thornswoodAlert',

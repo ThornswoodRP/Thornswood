@@ -128,14 +128,6 @@
   first, with the names it has always had. -Status and -Remove take -Number
   the same way; -Lock does every runner on the box.
 
-  HOW MANY BUILD AT ONCE (#2994). More runners than the box's six cores can
-  carry only slow every build down: with seven at once on 21 October each
-  harness step took 34 to 39 minutes and the 40-minute limit cancelled
-  builds that were passing. The heavy jobs ask for a second label,
-  thornswood-build, which only the runners records\build-runners.json lists
-  carry (1 and 2 since 22 Oct 2026, #3114). This install registers a listed runner with it;
-  Set-BuildRunners.ps1 puts GitHub right for runners already there.
-
   BUILD RUNNERS ON ONE (Patrick, 26 Oct 2026; history since #4983, when the
   public repository's builds left every runner of ours). The pull request
   build's fallback (build-pr.yml, launcher-vps) needed nothing of the box, so it asked
@@ -143,8 +135,7 @@
   traces the gate (#3114, #3874). An -OffBox runner whose name
   records\pr-build-runners.json's offBox lists (thornswood-pr-one,
   thornswood-pr-one-2, ... on One) is registered with thornswood-pr-build
-  too and takes them, on One's own cores. It never carries thornswood-build,
-  which only ever means one of the box's build slots (#4010), nor
+  too and takes them, on One's own cores. It never carries
   thornswood-vps, so staff notices, the admin service, the release jobs and
   every other job that needs the box never reach it. Pass -AllowHost pypi.org,files.pythonhosted.org, or the build's
   ruff install fails closed (WHAT A PULL REQUEST JOB MAY REACH, above).
@@ -425,15 +416,7 @@ if ($OffBox) {
   if ($rootDrive -ne 'C:' -and $rootDrive -ne $runnerDrive.ToUpper() -and -not $DryRunTo) { Write-Host ('STOP. ' + $Root + ' is on ' + $rootDrive + ', which is not the runner drive (New-RunnerDrive.ps1). A runner goes on C: or on that drive only: the read denies shut its account out of every other drive.') -ForegroundColor Red; exit 1 }
   if ($Label -match 'thornswood-vps' -and -not $NetworkOnly) { Write-Host 'STOP. -OffBox never takes the VPS label: every job that needs the box itself (staff notices, the admin service, the release jobs) asks for it.' -ForegroundColor Red; exit 1 }
 }
-# HOW MANY BUILD AT ONCE (#2994). A VPS runner that records\build-runners.json
-# lists is registered with its build label as well, so a reinstall keeps the
-# cap Set-BuildRunners.ps1 put on GitHub. An off-box runner never carries it:
-# One's take the pull request build's fallback by the label below (#4010).
 $registerLabels = $Label
-$buildRecord = Get-Content -LiteralPath (Join-Path $Here '..\..\records\build-runners.json') -Raw | ConvertFrom-Json
-if (-not $OffBox -and -not $PSBoundParameters.ContainsKey('Label')) {
-  if (@($buildRecord.runners | ForEach-Object { [int]$_ }) -contains $Number) { $registerLabels = $Label + ',' + $buildRecord.label }
-}
 # PULL REQUEST BUILDS (#4010). records\pr-build-runners.json's label is the
 # one the pull request build's fallback asks for: a VPS runner its runners
 # list names carries it (2, not 1, which is kept for main's builds), and so
@@ -791,18 +774,39 @@ function Stop-RunnerHere([string]$root, [string[]]$names) {
 # 'Thornswood Runner' except in tests\test-runner-priority.ps1, which runs
 # these on scratch tasks of its own.
 $watcherLib = @'
+# Through the Task Scheduler's own interface (Schedule.Service), not
+# Get-ScheduledTask and Unregister-ScheduledTask. Those find tasks by walking
+# every task there is, and when another task is removed during the walk it
+# fails with "The system cannot find the file specified": the list came back
+# empty with -EA SilentlyContinue, and a watcher that was there was said not
+# to be (#7414, #7849). Listing the root folder and deleting by name walk
+# nothing; measured 30 Nov 2026 beside 12 workers making and removing tasks,
+# neither missed once. Every install before #1969 put its watcher in the root
+# folder. A list that fails throws, so it is never read as no watcher.
 function Get-RunnerWatchers([string]$prefix = 'Thornswood Runner') {
   $like = '^' + [regex]::Escape($prefix) + '( \d+)? Priority$'
-  @(Get-ScheduledTask -EA SilentlyContinue | Where-Object { $_.TaskName -match $like })
+  $svc = New-Object -ComObject Schedule.Service
+  $svc.Connect()
+  # 1 is TASK_ENUM_HIDDEN, so a hidden task is listed too.
+  @($svc.GetFolder('\').GetTasks(1) | Where-Object { $_.Name -match $like } |
+    ForEach-Object { [pscustomobject]@{ TaskName = [string]$_.Name; TaskPath = '\' } })
 }
 function Remove-RunnerWatchers([string]$prefix = 'Thornswood Runner') {
-  $found = @(Get-RunnerWatchers $prefix)
+  try { $found = @(Get-RunnerWatchers $prefix) }
+  catch { 'COULD NOT LIST the scheduled tasks to look for a priority watcher: ' + $_.Exception.Message; return }
   if (-not $found.Count) { 'no priority watcher task on this box'; return }
+  $svc = New-Object -ComObject Schedule.Service
+  $svc.Connect()
+  $folder = $svc.GetFolder('\')
   foreach ($w in $found) {
     try {
-      Unregister-ScheduledTask -TaskName $w.TaskName -TaskPath $w.TaskPath -Confirm:$false -ErrorAction Stop
+      $folder.DeleteTask($w.TaskName, 0)
       'took off the priority watcher task ' + $w.TaskName + ' (#1969)'
-    } catch { 'COULD NOT TAKE OFF the priority watcher task ' + $w.TaskName + ': ' + $_.Exception.Message }
+    } catch {
+      # HRESULT_FROM_WIN32(ERROR_FILE_NOT_FOUND): gone since it was listed.
+      if ($_.Exception.HResult -eq -2147024894) { 'the priority watcher task ' + $w.TaskName + ' was already gone' }
+      else { 'COULD NOT TAKE OFF the priority watcher task ' + $w.TaskName + ': ' + $_.Exception.Message }
+    }
   }
 }
 '@
@@ -1135,7 +1139,8 @@ if (Test-Path '$Root') {
   `$wide = @(`$a.GetAccessRules(`$true, `$true, [Security.Principal.SecurityIdentifier]) | Where-Object { "`$(`$_.AccessControlType)" -eq 'Allow' -and @('S-1-5-32-545', 'S-1-1-0', 'S-1-5-11', 'S-1-3-0') -contains `$_.IdentityReference.Value })
   if (`$a.AreAccessRulesProtected -and -not `$wide.Count) { 'folder    locked: takes nothing from C:\' } else { 'folder    OPEN to every account on the box: -Lock locks it' }
 }
-`$old = @(Get-RunnerWatchers)
+`$old = @()
+try { `$old = @(Get-RunnerWatchers) } catch { 'priority  COULD NOT LIST the scheduled tasks to look for an old watcher: ' + `$_.Exception.Message }
 if (`$old.Count) { 'priority  OLD WATCHER TASK still here: ' + ((`$old | ForEach-Object { `$_.TaskName }) -join ', ') + '. -Lock takes it off' }
 else { 'priority  no watcher task; the service starts the runner at normal' }
 # The listener's own words on why GitHub has it online or not. Each
@@ -1491,16 +1496,16 @@ if ($Migrate) {
 
 # ----------------------------------------------------------------- install --
 # RENEW ONLY through the gate (THROUGH THE DEPLOY GATE): an install there is
-# for a runner records\build-runners.json or records\pr-build-runners.json
-# names, or one GitHub already has registered under this name, put back in
-# its place. A runner nobody wrote down is a pull request to a record first.
+# for a runner records\pr-build-runners.json names, or one GitHub already
+# has registered under this name, put back in its place. A runner nobody
+# wrote down is a pull request to a record first.
 if ($FromGate) {
-  $named = @(@($buildRecord.runners) + @($prRecord.runners) | ForEach-Object { [int]$_ }) -contains $Number
+  $named = @(@($prRecord.runners) | ForEach-Object { [int]$_ }) -contains $Number
   if (-not $named) {
     $known = @()
     try { $known = @(((Invoke-Gh api "repos/$Repo/actions/runners" --paginate --slurp | Out-String) | ConvertFrom-Json) | ForEach-Object { $_.runners } | ForEach-Object { [string]$_.name }) }
     catch { Write-Host ('STOP. GitHub did not list the runners of ' + $Repo + ': ' + $_.Exception.Message + ' Nothing was changed.') -ForegroundColor Red; exit 1 }
-    if ($known -notcontains $RunnerName) { Write-Host ('STOP. ' + $RunnerName + ' is in no runner record and not registered on ' + $Repo + ', and the gate only puts back a runner that is. A new runner goes into records\build-runners.json by pull request first. Nothing was changed.') -ForegroundColor Red; exit 1 }
+    if ($known -notcontains $RunnerName) { Write-Host ('STOP. ' + $RunnerName + ' is in no runner record and not registered on ' + $Repo + ', and the gate only puts back a runner that is. A new runner goes into a records\*-runners.json by pull request first. Nothing was changed.') -ForegroundColor Red; exit 1 }
   }
 }
 Head 'The runner release'

@@ -418,7 +418,9 @@ choice:
   over, so done-on-merge.yml moves the issue when the pin merges.
 - A fork pull request also carries a `Release note:` line, the shape this
   repository's pull requests carry (Developer-Guide.md), held to the same
-  rules by the fork's own check. The pin pull request's `Release note:` is
+  rules by the fork's own check. The fork's ruleset requires that check
+  (#7857), as it requires the build, so a fork pull request on auto-merge
+  with no line, or with the check red or not run, does not merge. The pin pull request's `Release note:` is
   those lines joined, `none` when each says none; a fork pull request with
   no line is named in the pin's body, and its Release note check stays red
   until a person writes the line there. engine-pin.yml starts that check on

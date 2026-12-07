@@ -88,8 +88,8 @@
  "counts": {
   "ACTI remade": 1,
   "BOOK gone before #2553": 15,
-  "CELL Bethesda's": 9,
-  "CELL dropped": 92,
+  "CELL Bethesda's": 10,
+  "CELL dropped": 91,
   "COBJ remade": 6,
   "CONT dropped": 1,
   "FLOR remade": 1,
@@ -724,11 +724,12 @@
    "formId": "1677f:Skyrim.esm",
    "type": "CELL",
    "editorId": "WindhelmNewGnisisCornerclub",
-   "disposition": "dropped",
-   "why": "nothing of Thornswood's is placed in it once the placements above go",
+   "disposition": "Bethesda's",
+   "why": "a station Thornswood places stands in it (game/data/station-sites.json), so it stays, written by the tool from the winning master's own record",
    "dataSha256": [
     "7c84f1baa9574da8252701ec2517ed06a97068dae531b2f79ed1a6b68ff7eb2c"
-   ]
+   ],
+   "bethesdaSha256": "841f70dccb680ef4078e6395ddf75ef4f6a358c5648e84f437054324ff4b33d6"
   },
   {
    "formId": "10e3a8:Skyrim.esm",

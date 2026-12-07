@@ -1351,6 +1351,33 @@ async function converge(req, res, now) {
     json(res, 403, { ok: false, lines: ['refused: a scheduled run only checks, and ' + ask.what + ' was asked without check'] });
     return;
   }
+  /*
+    ONE CHANGING ASK AT A TIME (#7736). Two at once would each plan from what
+    GitHub said before the other wrote: both create a ruleset the record
+    names and GitHub lacks, so there are two, and two nightly checks both
+    open the drift issue. github-admin.yml held them one at a time with its
+    concurrency group, but GitHub keeps one waiting run in a group and
+    cancels it when a third is queued, with no reason anybody reads. So the
+    workflow has no group, and here a changing ask, check or not, that comes
+    while another is being answered is refused at once, saying which run
+    holds it. settings and installation-repos only read, so they go beside.
+  */
+  const exclusive = CHANGING_ASKS.includes(ask.what);
+  if (exclusive && converging) {
+    log('run ' + run + ': refused ' + ask.what + ', run ' + converging.run + ' is asking ' + converging.what);
+    json(res, 409, { ok: false, changed: 0, lines: ['STOP run ' + converging.run + ' is asking ' + converging.what + ' now, and two changing asks at once could each undo or repeat the other\'s work, so this changed and checked nothing: ask again once that run ends'] });
+    return;
+  }
+  if (exclusive) converging = { run, what: ask.what };
+  try { await answer(res, now, ask, run, scheduled); }
+  finally { if (exclusive) converging = null; }
+}
+
+// The changing ask being answered now, or null (#7736).
+let converging = null;
+
+// converge's answer to an ask it has let through.
+async function answer(res, now, ask, run, scheduled) {
   const held = readApp();
   if (!held) { log('run ' + run + ': no App yet'); json(res, 503, { ok: false, lines: ['there is no App here yet: Install-AdminService.ps1 -Setup makes it'] }); return; }
   if (ask.what === 'settings') {
