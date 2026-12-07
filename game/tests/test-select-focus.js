@@ -242,10 +242,10 @@ function rig(opts) {
     'let menuAgain = null;\n' +
     "const UI_URL = '" + PAGE + "';\n" +
     'let PROFILE = ' + (opts.last || 0) + ';\n' +
-    'let menuChosenId = 0, menuChosenAt = 0, menuSaidAt = 0, menuSaidTimes = 0;\n' +
+    'let menuChosenId = 0, menuChosenAt = 0, menuGiveUpTold = false;\n' +
     'let skillsCreating = ' + (opts.skillsCreating ? 'true' : 'false') + ';\n' +
-    // Saying the choice again is test-menu-choice.js's business.
-    'function keepSayingChoice() { }\n' +
+    // Watching the choice is test-menu-choice.js's business.
+    'function watchChoice() { }\n' +
     'function chosenOnDisk() { return false; }\n' +
     "function readText() { return ''; }\n" +
     "function inject(name) { T.js('inject ' + name); }\n";

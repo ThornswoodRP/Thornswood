@@ -904,41 +904,38 @@
   }
 
   /*
-    KEEP SAYING THE CHOICE UNTIL THE WORLD ACTUALLY LOADS.
+    WATCH THE CHOICE UNTIL THE WORLD LOADS, AND SAY IT ONCE (#8178).
 
-    The page sends its pick to skymp5-client and repeats it every two seconds
-    until something says it heard, because the page is up long before the
-    plugins are: SkyrimPlatform loads index.html at start and runs plugins
-    about fifteen seconds later. That repeat is the only thing covering the
-    gap, and menuChose below was ending it from the wrong side of the room.
+    The page is up long before the plugins are: SkyrimPlatform loads
+    index.html at start and runs plugins about fifteen seconds later. The
+    page sends its pick to skymp5-client, and skymp5-client's AuthService
+    used to act on it only while it waited for one, from authNeeded on. A
+    pick made before that was dropped, the menu went, and the main menu was
+    where you stayed: what a tester reported twice, and what Djinn hit
+    ("click make a new character and then are stuck on the main menu with
+    selector menu gone").
 
-    This plugin is not skymp5-client. Its own browserMessage handler sees the
-    pick, writes the choice file and acks the page, which hides the menu and
-    stops the repeat. skymp5-client's AuthService only acts on that same
-    message while it is waiting for it, and it starts waiting when it gets
-    authNeeded. If the person clicked before that, AuthService's handler
-    returned early, this plugin acked anyway, the page went quiet, and the
-    pick was gone for good. No authAttempt, so no join, so the menu vanishes
-    and the main menu is where you stay. That is what a tester reported twice,
-    and what Djinn hit: "click make a new character and then are stuck on the
-    main menu with selector menu gone".
+    This plugin covered that by saying the pick again every two seconds until
+    the world loaded. A retry over an ordering gap: in a tester's main games
+    of 28 Nov the client took the first one in the same millisecond
+    ("Menu choice received") and every repeat after it fell to the default
+    of AuthService's switch, while each one came back here through menuChose
+    and, until #6713, took the focus from whatever panel was open. AuthService
+    now holds a pick that comes before authNeeded and takes it then (fork
+    pull request 266), so the page's one pick is enough and nothing here
+    says it again.
 
-    So the plugin takes the repeat over rather than ending it. A duplicate
-    costs nothing: once AuthService has taken one it clears its own wait and
-    every later copy falls to `default: break` in its switch.
-
-    __thornswoodInWorld is the flag the tick sets when the world is really
-    there, so arriving is what stops this and not a guess about timing.
+    What is left is the watch: the choice is done when the world is up, when
+    the world loads after the pick (#7098), or when the connection after a
+    return is open (#7473), and those clear the state the pick set. A world
+    that never comes is written down once, with what decides it.
   */
-  const MENU_SAY_EVERY = 2000;
-  const MENU_SAY_FOR = 90000;
+  const MENU_WATCH_FOR = 90000;
   let menuChosenId = 0;
   let menuChosenAt = 0;
-  let menuSaidAt = 0;
-  let menuSaidTimes = 0;
   let menuGiveUpTold = false;
 
-  function keepSayingChoice(now) {
+  function watchChoice(now) {
     let here = false;
     try { here = !!globalThis.__thornswoodInWorld; } catch (e) { here = false; }
     if (here) {
@@ -983,104 +980,84 @@
         return;
       }
     }
-    if (now - menuChosenAt > MENU_SAY_FOR) {
-      if (!menuGiveUpTold) {
-        menuGiveUpTold = true;
-        log('menu: said profile', menuChosenId, 'for',
-            Math.round(MENU_SAY_FOR / 1000) + 's and the world never loaded.',
-            'The client never took the choice. Nothing more this can do.');
-      }
-      menuChosenId = 0;
-      return;
-    }
-    if (now - menuSaidAt < MENU_SAY_EVERY) { return; }
-    menuSaidAt = now;
-    menuSaidTimes++;
+    if (now - menuChosenAt < MENU_WATCH_FOR || menuGiveUpTold) { return; }
+    menuGiveUpTold = true;
     /*
-      Said out loud the first time and then every ten, because this log is the
-      only place anybody can see this working. On a machine where the client
-      was ready the choice is taken at once and none of these ever appear, so
-      a run that shows them is a run that would have been stuck before.
+      THE TWO FLAGS ARE THE WHOLE DIAGNOSIS, so they go in the line.
+
+      remoteServer.ts decides whether to load the world with
+      `alreadyInAGame = __thornswoodInWorld || __thornswoodUncausedLoad > 0`,
+      and when that is true it stands down and leaves the moving to the
+      other spawn path. At a real main menu there is no other path, so
+      nothing happens at all and the person sits there.
+
+      21 September: a tester picked a character, the server logged him
+      connected and put him in the creation hall correctly, and his own
+      machine never left the main menu. Everything up to that point was
+      provable from the server log and this one. That decision was not,
+      because nothing wrote either flag down.
+
+      uncaused is the count of game loads SkyrimPlatform did not ask for.
+      Start On Save made one on every launch that had a save to load, until
+      it left the build (issue #394). If it reads above zero here, at a main
+      menu, something else loaded a save, and that guard is why the world
+      never came.
     */
-    if (menuSaidTimes === 1 || menuSaidTimes % 10 === 0) {
+    let inWorld = '?', uncaused = '?';
+    try { inWorld = String(!!globalThis.__thornswoodInWorld); } catch (e) { }
+    try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
+
+    /*
+      AND WHAT IS IN THE SAVES FOLDER, which is the question this whole
+      entry now turns on and which nobody can answer without walking to the
+      stuck machine.
+
+      sp.loadGame builds a synthetic save and loads it, and it leaves the
+      file behind. On a machine where this works the folder holds exactly one
+      file, TESMODPLATFORM-<guid>.ess. So:
+
+        EMPTY means loadGame was never called at all, and the fault is above
+        it, in whatever decides to call it or in the message never arriving.
+
+        A TESMODPLATFORM FILE means loadGame ran and Skyrim refused the save,
+        which on a fresh install points at the mod files being incomplete.
+
+      Those two answers go to completely different places, which is exactly
+      why it is worth one line in a log rather than one trip to somebody's
+      house. The launcher redirects My Games into the Thornswood Profile
+      folder, so the path here is the redirected one and not the real
+      Documents.
+
+      Guarded to nothing: a client with no fs, or a folder that is not there
+      yet, says so instead of stopping the retry that is the point of this
+      function.
+    */
+    let saves = 'unknown';
+    try {
+      const fsm2 = require('fs');
       /*
-        THE TWO FLAGS ARE THE WHOLE DIAGNOSIS, so they go in the line.
-
-        remoteServer.ts decides whether to load the world with
-        `alreadyInAGame = __thornswoodInWorld || __thornswoodUncausedLoad > 0`,
-        and when that is true it stands down and leaves the moving to the
-        other spawn path. At a real main menu there is no other path, so
-        nothing happens at all and the person sits there.
-
-        21 September: a tester picked a character, the server logged him
-        connected and put him in the creation hall correctly, and his own
-        machine never left the main menu. Everything up to that point was
-        provable from the server log and this one. That decision was not,
-        because nothing wrote either flag down.
-
-        uncaused is the count of game loads SkyrimPlatform did not ask for.
-        Start On Save made one on every launch that had a save to load, until
-        it left the build (issue #394). If it reads above zero here, at a main
-        menu, something else loaded a save, and that guard is why the world
-        never came.
+        RELATIVE TO THE GAME FOLDER, which is where the process runs: the
+        crash logs record "Working Directory: C:\Thornswood\Game", and the
+        log file this function writes to is 'Data/Platform/...' for the same
+        reason. The Profile folder sits BESIDE Game, not inside it, so this
+        is one level up. Written relative rather than absolute so the dev
+        build, which lives in Thornswood-DevBuild, answers about its own
+        saves and not about the play install's.
       */
-      let inWorld = '?', uncaused = '?';
-      try { inWorld = String(!!globalThis.__thornswoodInWorld); } catch (e) { }
-      try { uncaused = String(Number(globalThis.__thornswoodUncausedLoad) || 0); } catch (e) { }
-
-      /*
-        AND WHAT IS IN THE SAVES FOLDER, which is the question this whole
-        entry now turns on and which nobody can answer without walking to the
-        stuck machine.
-
-        sp.loadGame builds a synthetic save and loads it, and it leaves the
-        file behind. On a machine where this works the folder holds exactly one
-        file, TESMODPLATFORM-<guid>.ess. So:
-
-          EMPTY means loadGame was never called at all, and the fault is above
-          it, in whatever decides to call it or in the message never arriving.
-
-          A TESMODPLATFORM FILE means loadGame ran and Skyrim refused the save,
-          which on a fresh install points at the mod files being incomplete.
-
-        Those two answers go to completely different places, which is exactly
-        why it is worth one line in a log rather than one trip to somebody's
-        house. The launcher redirects My Games into the Thornswood Profile
-        folder, so the path here is the redirected one and not the real
-        Documents.
-
-        Guarded to nothing: a client with no fs, or a folder that is not there
-        yet, says so instead of stopping the retry that is the point of this
-        function.
-      */
-      let saves = 'unknown';
-      try {
-        const fsm2 = require('fs');
-        /*
-          RELATIVE TO THE GAME FOLDER, which is where the process runs: the
-          crash logs record "Working Directory: C:\Thornswood\Game", and the
-          log file this function writes to is 'Data/Platform/...' for the same
-          reason. The Profile folder sits BESIDE Game, not inside it, so this
-          is one level up. Written relative rather than absolute so the dev
-          build, which lives in Thornswood-DevBuild, answers about its own
-          saves and not about the play install's.
-        */
-        const dir = '../Profile/MyGames/Saves';
-        const names = fsm2.readdirSync(dir);
-        const ess = names.filter(function (n) { return /\.ess$/i.test(n); });
-        const plat = ess.filter(function (n) { return /^TESMODPLATFORM/i.test(n); });
-        saves = ess.length + ' save(s), ' + plat.length + ' from loadGame' +
-                (plat.length ? ' (' + plat[0] + ')' : '');
-      } catch (e) {
-        saves = 'could not read the saves folder: ' + ((e && e.message) || e);
-      }
-
-      log('menu: the client has not taken profile', menuChosenId, 'yet, saying it again',
-          '(' + menuSaidTimes + ').',
-          'inWorld=' + inWorld, 'uncausedLoads=' + uncaused, 'saves: ' + saves);
+      const dir = '../Profile/MyGames/Saves';
+      const names = fsm2.readdirSync(dir);
+      const ess = names.filter(function (n) { return /\.ess$/i.test(n); });
+      const plat = ess.filter(function (n) { return /^TESMODPLATFORM/i.test(n); });
+      saves = ess.length + ' save(s), ' + plat.length + ' from loadGame' +
+              (plat.length ? ' (' + plat[0] + ')' : '');
+    } catch (e) {
+      saves = 'could not read the saves folder: ' + ((e && e.message) || e);
     }
-    T.js('try{window.skyrimPlatform.sendMessage("thornswood","select",' +
-         menuChosenId + ');}catch(e){}');
+
+    log('menu: picked profile', menuChosenId,
+        Math.round(MENU_WATCH_FOR / 1000) + 's ago and the world never loaded.',
+        'inWorld=' + inWorld, 'uncausedLoads=' + uncaused, 'saves: ' + saves);
+    menuChosenId = 0;
   }
 
   sp.on('tick', guard('menu', () => {
@@ -1102,7 +1079,7 @@
 
     // Before the phase check, because menuChose parks the phase at 9 and this
     // has to go on running after it.
-    if (menuChosenId) { keepSayingChoice(now); }
+    if (menuChosenId) { watchChoice(now); }
     // The line at the menu while the world is full (#481).
     lineTick(now);
 
@@ -1276,8 +1253,8 @@
       THE FOCUS GOES WHERE THE CLAIMS SAY, NOT DOWN (#6713).
 
       This used to lower the focus itself, after the claim, every time it
-      ran. keepSayingChoice says the pick again every two seconds until the
-      client takes it, the page sends it, and each one comes back here. So
+      ran. keepSayingChoice (gone since #8178) said the pick again every two
+      seconds until the world loaded, and each one came back here. So
       for up to ninety seconds after a pick, whatever panel held the
       keyboard had the focus taken from it every two seconds: the creation
       hall's K panel, F7's help, Settings. A tester's main game on 28 Nov
@@ -1301,13 +1278,14 @@
     // The page repeats its pick every two seconds until this says it heard,
     // because the page can be up long before this plugin is. Acking stops
     // that repeat, so this plugin takes it over in the same breath rather
-    // than leaving nobody saying it: see keepSayingChoice above for what
-    // happened when nobody did.
+    // than leaving nobody saying it. The client holds a pick that comes
+    // before it waits for one (#8178), so one is enough: see watchChoice.
     /*
       ONLY THE FIRST TIME STARTS THE CLOCK, and that is not a detail.
 
-      Every resend asks the page to send its pick again, the page does, and
-      that arrives back here as another call to this function. Setting the
+      A pick said again (this plugin's own resends until #8178, the page's
+      repeat until it is heard) arrives back here as another call to this
+      function. Setting the
       clock on each one meant the ninety second give up could never expire
       while the retry was doing its job: it was reset two seconds before it
       was due, for ever. Exactly the shape of the chargen nudge that sat
@@ -1319,8 +1297,7 @@
     if (menuChosenId !== id) {
       menuChosenId = id;
       menuChosenAt = Date.now();
-      menuSaidAt = Date.now();
-      menuSaidTimes = 0;
+      menuGiveUpTold = false;
       if (menuAgain && menuAgain.id !== id) { sp.storage.thornswoodRaceHeightReset = true; }
     }
     T.js('try{window.thornswoodSelect&&window.thornswoodSelect.acked();}catch(e){}');
@@ -1373,9 +1350,9 @@
     opened again here, to the address the client itself connected to: the
     login it sends on connecting reads the profile from
     storage.authGameData (AuthService.handleConnectionAccepted in the fork),
-    and the world loads as it does after any reconnect. keepSayingChoice says
-    the pick every two seconds, so this goes once while a connection is up or
-    on its way.
+    and the world loads as it does after any reconnect. The page said its
+    pick every two seconds until it was heard, so this goes once while a
+    connection is up or on its way.
   */
   let relogAt = 0;
   // targetIp and targetPort are read by type: a key nobody set in storage is
@@ -9973,7 +9950,7 @@
     The page is not loaded again, unlike the first arrival: it outlived the
     world on purpose, with its chat moved to whoever was picked (pickedAgain),
     so only what the first arrival does for the world itself is done again.
-    loadedOutOfWorld stays for keepSayingChoice, where a load after a pick is
+    loadedOutOfWorld stays for watchChoice, where a load after a pick is
     the client taking a pick at the first login (#7098).
   */
   let loadedOutOfWorld = 0;
