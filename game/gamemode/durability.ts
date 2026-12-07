@@ -75,16 +75,22 @@
   onPapyrusEvent:OnHit, whose one handler is at the end of the warrior
   maneuvers block and hands it to onHit here.
 
-  WHAT IS WORN IS MATCHED TO THE PACK BY THE NAME WITHOUT THE CONDITION.
+  WHAT IS WORN IS MATCHED TO THE PACK BY ITS EXACT NAME (#8085).
   What is worn is read off the equipment record, which the client sends
   when something goes on or comes off. Since #1651 the client takes a new
   condition on a piece it holds: its namesEqual (sync/inventory.ts in the
   fork) compares names exactly, and a piece the pack renames is renamed in
   the game where it lies, so a worn piece stays worn. This block renames
   the record's entry in the same step (THE EQUIPMENT RECORD FOLLOWS THE
-  PACK), but the record can still name an older condition for a moment: the
-  client's own report of an equip can cross a rename on the way. So sameName
-  leaves the condition out, and a hit still finds the piece.
+  PACK). The client's own report of an equip can still cross a rename on
+  the way, but the engine stores no report as sent: each entry takes the
+  name of a stack the pack holds of it, and after a crossed rename that is
+  the name the record was just given (Equipment::TakeNamesFromPack in the
+  fork, #4707). So the record always names what the pack holds, and sameName
+  compares names exactly, condition and all. A worn name the pack has no
+  stack by is no piece of the pack: a hit wears nothing for it, rather than
+  wearing another unit of the same base whose name differs only in its
+  number.
 
   THE KITS. A kit is a MISC record and a recipe in Thornswood-Content.esp
   (scripts/mods/Add-ContentRecords.py). KITS says what each one mends,
@@ -825,15 +831,19 @@
     }
 
     /*
-      The same piece by name, the way the client compares: the condition is
-      not part of it, and no name at all is the base's own name (see WHAT IS
-      WORN IS MATCHED TO THE PACK in the block comment).
+      The same piece by name, the way the client compares: exactly, condition
+      and all, and no name at all is the base's own name (see WHAT IS WORN IS
+      MATCHED TO THE PACK in the block comment).
     */
     function sameName(entry, wornName) {
-      var a = String(entry.name || '').replace(SUFFIX, '');
-      var b = String(wornName || '').replace(SUFFIX, '');
+      return sameNameOrPlain(entry.name, wornName, entry.baseId);
+    }
+
+    function sameNameOrPlain(a, b, baseId) {
+      a = String(a || '');
+      b = String(b || '');
       if (a === b) { return true; }
-      var plain = baseName(entry.baseId);
+      var plain = baseName(baseId);
       return (!a && b === plain) || (!b && a === plain);
     }
 
@@ -844,19 +854,14 @@
       those, the one the pack has flagged worn in the same hand, else any
       flagged worn, else the first.
     */
-    function packEntryFor(entries, w, left) {
+    function packEntryFor(entries, w) {
       var at = -1, best = -1;
       var named = typeof w.name === 'string';
       for (var k = 0; k < entries.length; k++) {
         var e = entries[k];
         if (!e || e.baseId !== w.baseId || !(Number(e.count) > 0)) { continue; }
-        if (left && !(left[k] > 0)) { continue; }
         if (named && !sameName(e, w.name)) { continue; }
         var score = (!!e.worn === !!w.worn && !!e.wornLeft === !!w.wornLeft) ? 2 : ((e.worn || e.wornLeft) ? 1 : 0);
-        // The record's own name first, condition and all: the record follows
-        // the pack (#1651), so of two stacks of one base it names the right
-        // one, where the name without the condition names both.
-        if (named && (e.name || '') === w.name) { score += 4; }
         if (score > best) { at = k; best = score; }
       }
       return at;
@@ -916,21 +921,6 @@
     }
 
     /*
-      A RECORD WRITTEN BEFORE #1651, put right as its owner logs in. Until
-      #1651 nothing renamed the record, and the owner's game never took a new
-      condition, so a record can name a worn piece by a condition the pack
-      has since moved on from ("Iron Sword (90%)" worn, the pack holding
-      "Iron Sword (85%)"). The engine asks here just before it hands the
-      character to its owner's game (spawn.ts in the fork). Each worn piece
-      whose name matches no stack in the pack is renamed to the stack a hit
-      on it reaches, by packEntryFor. When two stacks of that base differ
-      only in condition and the pack does not say which is worn, the one
-      nearest the condition the record names is taken: a worn piece moves a
-      percent a hit from the number its record was written at. A stack
-      answers for as many worn entries as it has units, and entries that
-      already match claim theirs first.
-    */
-    /*
       ONE WORN THING RENAMED IN THE RECORD, for a name another block writes
       on a unit in the pack: a tool's count of uses left (#4906, wearTool in
       the tool block). The record's worn entry of that base named from
@@ -951,58 +941,6 @@
         }
       }
       return 0;
-    }
-
-    function sameNameOrPlain(a, b, baseId) {
-      a = String(a || '');
-      b = String(b || '');
-      if (a === b) { return true; }
-      var plain = baseName(baseId);
-      return (!a && b === plain) || (!b && a === plain);
-    }
-
-    function loading(actorId) {
-      if (!api.record || !api.setRecord) { return 0; }
-      var rec = null;
-      try { rec = api.record(actorId); } catch (e) { rec = null; }
-      var list = rec && rec.inv && rec.inv.entries;
-      var entries = api.inventory(actorId);
-      if (!list || !entries) { return 0; }
-      var left = entries.map(function (e) { return Number(e && e.count) || 0; });
-      var stale = [];
-      for (var i = 0; i < list.length; i++) {
-        var w = list[i];
-        if (!w || !(w.worn || w.wornLeft) || !pieceKind(w.baseId)) { continue; }
-        var exact = -1;
-        for (var k = 0; k < entries.length && exact < 0; k++) {
-          var e = entries[k];
-          if (e && e.baseId === w.baseId && left[k] > 0 && sameNameOrPlain(e.name, w.name, w.baseId)) { exact = k; }
-        }
-        if (exact >= 0) { left[exact]--; } else { stale.push(w); }
-      }
-      var changed = 0;
-      for (var s = 0; s < stale.length; s++) {
-        var at = packEntryFor(entries, stale[s], left);
-        if (at < 0) { continue; }
-        var was = conditionOf(stale[s]);
-        for (var n = 0; n < entries.length; n++) {
-          var other = entries[n];
-          if (n === at || !other || other.baseId !== stale[s].baseId || !(left[n] > 0) ||
-              !sameName(other, stale[s].name || '') ||
-              !!other.worn !== !!entries[at].worn || !!other.wornLeft !== !!entries[at].wornLeft) { continue; }
-          if (Math.abs(conditionOf(other) - was) < Math.abs(conditionOf(entries[at]) - was)) { at = n; }
-        }
-        left[at]--;
-        var to = entries[at].name;
-        if (to) { stale[s].name = to; } else { delete stale[s].name; }
-        changed++;
-      }
-      if (changed && !api.setRecord(actorId, rec)) { return 0; }
-      if (changed) {
-        api.log('durability:', actorId.toString(16), 'named', changed,
-                'worn piece(s) in the equipment record as the pack has them');
-      }
-      return changed;
     }
 
     /*
@@ -1077,7 +1015,7 @@
       pieceKind: pieceKind, conditionOf: conditionOf, withCondition: withCondition,
       prepareTestingRepair: prepareTestingRepair,
       repairTo: repairTo, repairWithKit: repairWithKit, view: view, panel: panel,
-      opened: opened, hit: hit, onHit: onHit, pressed: pressed, loading: loading,
+      opened: opened, hit: hit, onHit: onHit, pressed: pressed,
       baseName: baseName, renameWorn: renameWorn
     };
   }
@@ -1274,19 +1212,6 @@
     say: say,
     log: log
   });
-
-  /*
-    The engine's last word before it hands a character that already exists
-    to its owner's game (spawn.ts in the fork, #1651): see A RECORD WRITTEN
-    BEFORE #1651. A failure here is logged with the actor and the login goes
-    on, since the record is then only as it was before.
-  */
-  g.__thornswoodSpawn = g.__thornswoodSpawn || {};
-  g.__thornswoodSpawn.loading = function (actorId) {
-    try { g.__thornswoodDurability.loading(actorId); } catch (e) {
-      log('durability: could not name the equipment record of', Number(actorId).toString(16), 'at login:', e);
-    }
-  };
 })();
 // ==== end thornswood durability ====
 
