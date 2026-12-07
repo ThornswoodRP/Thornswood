@@ -493,7 +493,7 @@ CONTENTS = (
     (r'(MISC ThornswoodMisc|COBJ ThornswoodRecipe)(Weapon|Armor|Sewing)Kit$', 'own', 'repair kits'),
     (r'COBJ ThornswoodRecipeLinenWrap$', 'own', 'linen'),
     # Bone meal and dwarven oil (#4675) are stock other recipes ask for. One
-    # short word, because the description has 512 bytes and 8 were left.
+    # short word, because the description has 512 bytes in all.
     (r'COBJ ThornswoodRecipe(BoneMeal|DwarvenOil)$', 'own', 'stock'),
     # The treatments and the Physicker's potion recipes (#3470) are one word,
     # because the description has 512 bytes and a row of its own ran over.
@@ -1501,14 +1501,15 @@ RECIPE_HORN = 0x501B00C
 # off its menu), so the smelter asks for one kind of scrap and not two. The row
 # is the Smith's, named in records/recipe-owners.json as the ingot smelts are.
 # Nothing hands out the scrap yet (#8415), which Check-Makers.waiting.json says.
-# Form ids follow the horn's.
+# Form ids follow the five bow and staff blank recipes (#4644), 0x501B00D to
+# 0x501B011, which come after the horn.
 BONE_MEAL = 0x00034CDD            # Skyrim's Bone Meal (INGR)
 DWARVEN_OIL = 0x000F11C0          # Skyrim's Dwarven Oil (INGR)
 DWEMER_PLATE_LARGE = 0x000C8864   # Skyrim's Large Dwemer Plate Metal (MISC)
 GRAIN_MILL_KEYWORD = 0x0009C6DE   # isGrainMill, the BNAM of the flour recipe
 SMELTER_KEYWORD = 0x000A5CCE      # CraftingSmelter, the BNAM of every ingot smelt
-RECIPE_BONE_MEAL = 0x501B00D
-RECIPE_DWARVEN_OIL = 0x501B00E
+RECIPE_BONE_MEAL = 0x501B012
+RECIPE_DWARVEN_OIL = 0x501B013
 BONE_MEAL_MADE = 2
 
 # THE STATIONS.

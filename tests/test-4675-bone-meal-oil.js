@@ -257,15 +257,15 @@ try {
   const good = build({
     recipes: { 'a1:Skyrim.esm': { bench: '800:Skyrim.esm', benchName: 'isGrainMill', half: 'Hearthcook', rank: 'advanced' } },
     unowned: {},
-    classWork: { '1b00d:Thornswood-Content.esp': { bench: '800:Skyrim.esm', benchName: 'isGrainMill', cls: 'hunter', rank: 'novice' } }
+    classWork: { '1b012:Thornswood-Content.esp': { bench: '800:Skyrim.esm', benchName: 'isGrainMill', cls: 'hunter', rank: 'novice' } }
   });
   const mill = good.A && good.A['800:Skyrim.esm'];
   yes('T1 the class row is one of the mill\'s rows, and the hunter stands in its halves at novice (exit ' + good.code + ')',
-    good.code === 0 && !!mill && same((mill.rows || []).slice().sort(), ['1b00d:Thornswood-Content.esp', 'a1:Skyrim.esm']) &&
+    good.code === 0 && !!mill && same((mill.rows || []).slice().sort(), ['1b012:Thornswood-Content.esp', 'a1:Skyrim.esm']) &&
     same(mill.halves, { hearthcook: 'advanced', hunter: 'novice' }));
   const bad = build({ recipes: {}, unowned: {},
-    classWork: { '1b00d:Thornswood-Content.esp': { bench: '800:Skyrim.esm', benchName: 'isGrainMill', cls: '', rank: 'novice' } } });
-  yes('T2 a class row with no class stops the build and names the row', bad.code !== 0 && /1b00d:Thornswood-Content\.esp/.test(bad.out));
+    classWork: { '1b012:Thornswood-Content.esp': { bench: '800:Skyrim.esm', benchName: 'isGrainMill', cls: '', rank: 'novice' } } });
+  yes('T2 a class row with no class stops the build and names the row', bad.code !== 0 && /1b012:Thornswood-Content\.esp/.test(bad.out));
 } finally {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
