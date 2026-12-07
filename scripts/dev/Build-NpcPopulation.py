@@ -435,10 +435,22 @@ def pick_draw(context, ref, actor):
     return policy, dict(actor, base=creature)
 
 
+# THE BOSS OF A PLACE (#8105). Skyrim marks the actor a place's end chest
+# belongs to with the location ref type Boss (LCRT 130F7, edid "Boss") on the
+# placed actor (XLRT), and that chest with BossContainer. From tier 2 up the
+# end chest stays shut until the boss of its room is down, so the boss has to
+# stand: before this the habitat cap cut by form id order and took the Bandit
+# Chief at Pinewatch, the Master Vampire at Haemar's Shame and the Draugr
+# Overlord in Bleak Falls Sanctum (measured over the masters on 7 Dec). A
+# boss is counted first, so the cap cuts others in its place.
+BOSS_TYPES = {'130f7:Skyrim.esm'}
+
+
 def assign_caps(rows):
     counts = collections.Counter()
     # Source identity order makes selection reproducible across connections/reloads.
-    for row in sorted(rows, key=lambda r: r['ref']):
+    # A boss first (#8105), then the rest by identity.
+    for row in sorted(rows, key=lambda r: (not r.get('boss'), r['ref'])):
         if not row['keep']:
             continue
         habitat, role, species = row['habitat'], row['role'], row.get('species')
@@ -503,6 +515,8 @@ def read_details(plugin, tables):
                     row = tables.setdefault(tag, {}).setdefault(identity, {})
                 if tag == b'ACHR':
                     row['startsDead'] = bool(flags & 0x200)
+                    # Set again from each winning record, as the teleport is.
+                    row['boss'] = False
                 if tag == b'REFR':
                     # teleport: the door at the far end of a load door (XTEL),
                     # set again from each winning record, so an override that
@@ -516,6 +530,9 @@ def read_details(plugin, tables):
                     elif tag in {b'ACHR', b'REFR'} and st == b'DATA' and len(body) >= 24:
                         row['pos'] = list(struct.unpack_from('<fff', body))
                         row['rot'] = [v * 180 / math.pi for v in struct.unpack_from('<fff', body, 12)]
+                    elif tag == b'ACHR' and st == b'XLRT' and len(body) >= 4:
+                        row['boss'] = any(plugin.desc(v) in BOSS_TYPES
+                                          for v in struct.unpack_from('<%dI' % (len(body) // 4), body))
                     elif tag == b'REFR' and st == b'NAME' and len(body) >= 4:
                         row['base'] = plugin.desc(C.u32(body))
                     elif tag == b'REFR' and st == b'XTEL' and len(body) >= 4:
@@ -650,7 +667,8 @@ def build(paths, strings_dir=None, policy=C.POLICY, habitat_policy=HABITAT_POLIC
                    cell=actor.get('cell'), world=actor.get('world'), pos=actor.get('pos'), rot=actor.get('rot'),
                    hold=context.hold_name(hold) if hold else 'no hold', holdFrom=via,
                    locationName=context.loc.get(policy['location'], {}).get('name') or context.cell_label(actor),
-                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None)
+                   tier=tier if policy['habitat'] in {'dungeon', 'cave', 'sewer'} else None,
+                   boss=bool(actor.get('boss')))
         if row['pos'] is None or len(row['pos']) != 3 or not all(math.isfinite(v) for v in row['pos']):
             row.update(keep=False, reason='Invalid authored position')
         rows.append(row)
@@ -779,8 +797,10 @@ def write_runtime(payload):
         'keep': [[r['ref'], r['base'], r['world'] or r['cell'], r['pos'], r['leash'],
                   r['returnMinutes'], r['role'], r['habitat'], r['tier'], r.get('cap'),
                   r.get('populationBucket'),
-                  # 1: swims and cannot walk; 2: an ambush placement (#2067).
-                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0), r['species']] +
+                  # 1: swims and cannot walk; 2: an ambush placement (#2067);
+                  # 4: the boss of its room (#8105).
+                  (1 if r.get('swims') else 0) | (2 if r.get('ambush') else 0) |
+                  (4 if r.get('boss') else 0), r['species']] +
                  ([r['displayName']] if 'displayName' in r else [])
                  for r in payload['npcs'] if r['keep']]}
     # The gamemode reads it as table('NPC_POPULATION_DATA') where it runs (#5191,

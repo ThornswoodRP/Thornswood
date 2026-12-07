@@ -97,6 +97,17 @@ the boss's: 33 containers in the load order, such as the draugr,
 bandit, Falmer and Riekling boss chests. Decided by Patrick on 12
 October 2026.
 
+From tier 2 up, the boss chest is the end chest, and it stays shut
+until the boss of its room is beaten. Whoever opens it is told so, and
+it pays nothing and starts no rest until the boss is down. How the boss
+is beaten is up to them: by a fight, by stealth or by a trap. The boss
+comes back on its own return time, and once the chest has refilled it
+waits for the boss again. The boss is the actor Skyrim marks as the
+place's boss, and the population cap never cuts it. A boss the world
+does not hold, such as one a quest would have switched on, does not
+guard its chest. Tier 1 is for scavenging, so its end chest opens for
+whoever reaches it. Decided by Patrick on 6 December 2026 (#8105).
+
 Gold is always in the chest pile, inside those spans. Two draws are
 made for ordinary goods. The pile is food, drink, ore, gems,
 ingredients, soul gems, and ordinary weapons and armour. Lower tiers

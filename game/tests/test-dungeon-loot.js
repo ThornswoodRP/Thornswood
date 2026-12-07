@@ -35,7 +35,7 @@ function edidRecord(text) {
   return { record: { fields: [{ type: 'EDID', data: data }] } };
 }
 
-function rig(random, seed) {
+function rig(random, seed, extraKeep) {
   const store = {};
   const records = {};
   const given = [];
@@ -90,7 +90,7 @@ function rig(random, seed) {
         ['20:Skyrim.esm', 'b:Skyrim.esm', 'c:Skyrim.esm', [0, 0, 0], 400, 30, 'enemy', 'bandit-camp', null, 4, '20:Skyrim.esm'],
         ['21:Skyrim.esm', 'b:Skyrim.esm', 'c:Skyrim.esm', [0, 0, 0], 400, 30, 'enemy', 'dungeon', 2, 4, '21:Skyrim.esm'],
         ['22:Skyrim.esm', 'wolf:Skyrim.esm', 'c:Skyrim.esm', [0, 0, 0], 400, 30, 'animal', 'wilderness', null, 4, '22:Skyrim.esm']
-      ]
+      ].concat(extraKeep || [])
     }
   };
   const math = {
@@ -108,6 +108,10 @@ function rig(random, seed) {
   api.advance = function (ms) { clock += ms; };
   api.putActor = function (id, cell) {
     store[id] = { worldOrCellDesc: cell };
+  };
+  api.setAi = function (id, ai) {
+    if (!store[id]) { store[id] = {}; }
+    store[id].ai = ai;
   };
   api.putBody = function (id, baseDesc, ai) {
     store[id] = { baseDesc: baseDesc, ai: ai };
@@ -304,6 +308,53 @@ if (block) {
     !!reloaded.onChest(1, 0x2002));
   yes('the reloaded ledger keeps the boss chest resting',
     reloaded.onChest(1, 0x2000) === null);
+
+  // #8105: from tier 2 up the end chest waits for its room's boss. Bleak
+  // Falls Sanctum's tier 2 copy, with its Draugr Overlord (a keep row with
+  // flag 4) standing, then dead. Fails before the change, where it paid.
+  {
+    const bf = TIERS.places.find(function (p) { return p.name === 'Bleak Falls Barrow'; });
+    const sanctum2 = bf.copies['2'].cells['371dd:Skyrim.esm'];
+    const sanctum3 = bf.copies['3'].cells['371dd:Skyrim.esm'];
+    const overlord = '4000:Thornswood-Content.esp';
+    const bossRow = [overlord, 'b7989:Skyrim.esm', sanctum2, [0, 0, 0], 1536, 45, 'enemy', 'dungeon', 2, 12, 'x', 4, 'draugr'];
+    const plainRow = ['4001:Thornswood-Content.esp', 'b7989:Skyrim.esm', sanctum2, [0, 0, 0], 1536, 45, 'enemy', 'dungeon', 2, 12, 'x', 0, 'draugr'];
+    const end = rig(function () { return 0; }, null, [bossRow, plainRow]);
+    end.putActor(1, sanctum2);
+    end.putChest(0x2600, 'TreasDraugrChestBoss');
+    end.putChest(0x2601, 'TreasureChestLarge');
+    const bossId = end.idOf(overlord);
+    end.setAi(bossId, { isHuman: false, isDead: false, isDisabled: false });
+    end.setAi(end.idOf('4001:Thornswood-Content.esp'), { isHuman: false, isDead: true, isDisabled: false });
+    yes('#8105 the catalogue\'s boss of the room is found by its mark', end.bossesIn(sanctum2.toUpperCase()).join() === overlord);
+    yes('#8105 an end chest at tier 2 stays shut while its boss stands', end.onChest(1, 0x2600) === null);
+    yes('#8105 and says why', end.said.some(function (l) { return /end chest/.test(l) && /boss/.test(l); }));
+    yes('#8105 nothing is paid and the chest does not start its rest',
+      !end.ledger().entries['2600:Skyrim.esm'] && !end.given.length);
+    yes('#8105 an ordinary chest in that room still pays', !!end.onChest(1, 0x2601));
+    end.setAi(bossId, { isHuman: false, isDead: true, isDisabled: false });
+    const opened = end.onChest(1, 0x2600);
+    yes('#8105 once the boss is down the end chest opens and pays its boss pile', !!opened && opened.tier === 3);
+    end.advance(46 * 60 * 1000);
+    end.setAi(bossId, { isHuman: false, isDead: false, isDisabled: false });
+    yes('#8105 when the boss has come back, the refilled chest waits for it again', end.onChest(1, 0x2600) === null);
+    end.setAi(bossId, null);
+    yes('#8105 a boss the server cannot read keeps the chest shut', end.onChest(1, 0x2600) === null);
+    end.setAi(bossId, { isHuman: false, isDead: false, isDisabled: true });
+    yes('#8105 a boss the world does not hold is no guard', !!end.onChest(1, 0x2600));
+    // Tier 1 is for scavenging: its end chest has no guard.
+    const t1 = rig(function () { return 0; }, null, [[overlord, 'b7989:Skyrim.esm', '371dd:Skyrim.esm', [0, 0, 0], 1536, 30, 'enemy', 'dungeon', 1, 8, 'x', 4, 'draugr']]);
+    t1.putActor(1, '371dd:Skyrim.esm');
+    t1.putChest(0x2602, 'TreasDraugrChestBoss');
+    t1.setAi(t1.idOf(overlord), { isHuman: false, isDead: false, isDisabled: false });
+    yes('#8105 at tier 1 the end chest opens with its boss standing', !!t1.onChest(1, 0x2602));
+    // A boss in another room is not this chest's.
+    const other = rig(function () { return 0; }, null, [bossRow]);
+    other.putActor(1, sanctum3);
+    other.putChest(0x2603, 'TreasDraugrChestBoss');
+    other.setAi(other.idOf(overlord), { isHuman: false, isDead: false, isDisabled: false });
+    yes('#8105 the tier 3 copy\'s chest does not wait for the tier 2 copy\'s boss', !!other.onChest(1, 0x2603));
+  }
 
   bossRig.putActor(3, '142f0:Dragonborn.esm');
   bossRig.putChest(0x2003, 'DLC2TreasRieklingChestBoss');
