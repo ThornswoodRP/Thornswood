@@ -11,14 +11,17 @@ function __cost(site, ns) {
   let e = __M.sites.get(site); if (!e) { e = { n: 0, ns: 0n }; __M.sites.set(site, e); }
   e.n++; e.ns += ns;
 }
-process.on('exit', function () {
+let __lastDump = process.hrtime.bigint();
+function __dump() {
   const ms = (ns) => Number(ns / 1000000n);
   const all = process.hrtime.bigint() - __M.t0;
   let timed = 0n; for (const e of __M.sites.values()) { timed += e.ns; }
   console.log('MEASURE7738 total ' + ms(all) + ' ms, in w.run ' + ms(__M.runNs) + ' ms over ' + __M.runCalls + ' calls and ' + Math.round(__M.simMs / 1000) + ' simulated s, ' + __M.loops + ' clock steps, timers ' + ms(timed) + ' ms, the rest of w.run ' + ms(__M.runNs - timed) + ' ms');
   const rows = Array.from(__M.sites.entries()).sort((a, b) => (b[1].ns > a[1].ns ? 1 : -1)).slice(0, 30);
   for (const [site, e] of rows) { console.log('MEASURE7738 ' + ms(e.ns) + ' ms ' + e.n + ' runs ' + site); }
-});
+}
+process.on('exit', __dump);
+function __maybeDump() { const now = process.hrtime.bigint(); if (now - __lastDump > 30000000000n) { __lastDump = now; __dump(); } }
 /*
   stand-in-server.js
 
@@ -1259,7 +1262,7 @@ function world(opts) {
     __M.runCalls++; __M.simMs += (ms || 0);
     const end = clock + (ms || 0);
     for (;;) {
-      __M.loops++;
+      if ((++__M.loops & 4095) === 0) { __maybeDump(); }
       let next = null;
       const timers = proc.timers;
       for (const timer of timers) {
