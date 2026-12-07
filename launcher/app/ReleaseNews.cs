@@ -33,7 +33,9 @@ namespace Thornswood
     /// the channel's Deployments, the newest status of those that name a
     /// build Release until one is success (a success is kept, since it never
     /// changes), the same for Main on a dev launcher, and the Release list the
-    /// update check reads too (#5608). The answer is kept and asked again at
+    /// update check reads too (#5608). The Deployments are read by
+    /// DeployedRelease (VeloUpdate.cs), which the update check asks as well
+    /// (#6210), so one read a minute serves both. The answer is kept and asked again at
     /// most every NewsEvery. A read that fails keeps the notes from the last
     /// one that worked and never fails the update check: the news is
     /// cosmetic.
@@ -42,12 +44,6 @@ namespace Thornswood
     {
         /// <summary>How long a read of the Releases stands before it is asked again: the update check's own half hour.</summary>
         static readonly TimeSpan NewsEvery = TimeSpan.FromMinutes(30);
-
-        /// <summary>
-        /// How many Deployments' statuses one read asks at most before it
-        /// gives up on finding a successful one. Each is one request.
-        /// </summary>
-        const int NewsStatusReads = 6;
 
         /// <summary>
         /// The note of a Release whose every change said none, merge-release.yml's
@@ -65,10 +61,6 @@ namespace Thornswood
         static NewsItem[] newsHeld;
         static string newsChannel;
         static DateTime newsAsked = DateTime.MinValue;
-
-        // Deployments GitHub said succeeded: a status that is success stays
-        // the newest one, so it is not asked again.
-        static readonly HashSet<long> deploySucceeded = new HashSet<long>();
 
         /// <summary>The notes the last read that worked found, newest first; empty before one.</summary>
         public static NewsItem[] News
@@ -124,43 +116,6 @@ namespace Thornswood
                 releases.Add(g);
             }
             return NewsOf(releases, on, main);
-        }
-
-        /// <summary>
-        /// The tag of the build Release the newest successful Deployment to
-        /// environment names, or null when none of its Deployments names one
-        /// that succeeded. A Deployment that names no build Release (a Ship's
-        /// record from before #5179, or the one GitHub lists for a job waiting
-        /// on an approval) is passed over without asking its status. GitHub
-        /// lists Deployments newest first, and a newer one still running or
-        /// failed leaves the server on the one before, so the first success
-        /// is the answer.
-        /// </summary>
-        static string DeployedRelease(string environment)
-        {
-            List<GitHubDeployment> list = JsonSerializer.Deserialize(
-                GitHub.Json("/deployments?environment=" + Uri.EscapeDataString(environment) + "&per_page=20"),
-                ReleaseNewsJson.Default.ListGitHubDeployment);
-            if (list == null) return null;
-            int asked = 0;
-            foreach (GitHubDeployment d in list)
-            {
-                string tag = d == null ? null : d.ReleaseTag;
-                if (BuildKey(tag) < 0) continue;
-                if (asked == NewsStatusReads)
-                    throw new Exception("none of the newest " + NewsStatusReads + " Deployments to " + environment + " that name a release ended in success");
-                lock (newsLock) { if (deploySucceeded.Contains(d.Id)) return tag; }
-                asked++;
-                List<GitHubStatus> st = JsonSerializer.Deserialize(
-                    GitHub.Json("/deployments/" + d.Id.ToString(CultureInfo.InvariantCulture) + "/statuses?per_page=1"),
-                    ReleaseNewsJson.Default.ListGitHubStatus);
-                if (st != null && st.Count > 0 && st[0] != null && st[0].State == "success")
-                {
-                    lock (newsLock) deploySucceeded.Add(d.Id);
-                    return tag;
-                }
-            }
-            return null;
         }
 
         /// <summary>
