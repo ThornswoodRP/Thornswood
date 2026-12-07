@@ -22,7 +22,10 @@
     3. Set on an LF file with no [Render] keeps LF, and adds the key after an
        unended last line without running the two together;
     4. SetPrefsSize changes iSize W and iSize H and nothing else in an LF
-       SkyrimPrefs.ini.
+       SkyrimPrefs.ini;
+    5. Set on a read-only ini returns false, notes what threw through
+       Swallow.Note (Display.Set and the file), and leaves the file as it was.
+       Where the account can write a read-only file anyway it says SKIP.
 
   None of it needs Windows, so it runs wherever the SDK is. Writes only its
   scratch folder, and removes it, beyond the build Launcher-Csc.ps1 keeps
@@ -56,6 +59,7 @@ if (-not (Test-Path -LiteralPath $LauncherDotnet)) { Done }
 
 $driver = @'
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Text;
@@ -64,9 +68,13 @@ using Thornswood;
 namespace Thornswood
 {
     // Stand in for Paths and Swallow: this driver has scratch folders and no
-    // launcher.log.
+    // launcher.log, so Swallow keeps each note where the driver can read it.
     static class Paths { public static string Game = ""; public static string LiveMyGames = ""; }
-    static class Swallow { public static void Note(string where, Exception e) { Console.WriteLine("note: " + where + ": " + e.Message); } }
+    static class Swallow
+    {
+        public static readonly List<string> Notes = new List<string>();
+        public static void Note(string where, Exception e) { Notes.Add(where + ": " + e.GetType().Name); Console.WriteLine("note: " + where + ": " + e.Message); }
+    }
 }
 
 static class IniDriver
@@ -145,6 +153,28 @@ static class IniDriver
         bool moved = size != null && (bool)size.Invoke(null, new object[] { 1920, 1080 });
         Yes("4. SetPrefsSize writes the new size", moved, null);
         Same("4. and changes only iSize W and iSize H", prefs, Bytes("[Display]\n\tfGamma=1.0000\niSize W=1920\niSize H=1080\n;iSize W=640\nbFull Screen=0\n", false));
+
+        // 5. A write that cannot happen says why. Made read-only, the ini still
+        // reads; Set's write throws, and that is noted, not passed off as
+        // "not set". An account that writes a read-only file anyway (root on
+        // Linux) cannot make the refusal, so it says SKIP there.
+        string locked = "[Render]\r\nFullscreen=false\r\n";
+        File.WriteAllBytes(ini, Bytes(locked, false));
+        File.SetAttributes(ini, File.GetAttributes(ini) | FileAttributes.ReadOnly);
+        bool refused = false;
+        try { using (new FileStream(ini, FileMode.Open, FileAccess.Write)) { } }
+        catch (UnauthorizedAccessException) { refused = true; }
+        if (!refused)
+            Console.WriteLine("SKIP  5. this account writes a read-only file anyway, so a refused write cannot be made here");
+        else
+        {
+            Swallow.Notes.Clear();
+            Yes("5. Set on a read-only ini returns false", !Display.Set("Fullscreen", "true"), null);
+            Yes("5. and notes what threw, naming Display.Set and the file",
+                Swallow.Notes.Exists(n => n.Contains("Display.Set") && n.Contains(ini)), string.Join(" / ", Swallow.Notes));
+            Same("5. and leaves the file as it was", ini, Bytes(locked, false));
+        }
+        File.SetAttributes(ini, FileAttributes.Normal);
         return failed > 0 ? 1 : 0;
     }
 }

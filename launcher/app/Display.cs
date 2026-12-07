@@ -81,7 +81,13 @@ namespace Thornswood
                 file.Write(IniPath);
                 return true;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                // Locked, read-only, gone: the line is not written, and why
+                // goes in launcher.log rather than reading as "not set".
+                Swallow.Note("Display.Set " + key + ", writing " + IniPath, ex);
+                return false;
+            }
         }
 
         // ---- the three display modes, expressed as the two flags the mod uses
@@ -195,7 +201,11 @@ namespace Thornswood
                 if (changed) ini.Write(file);
                 return changed;
             }
-            catch { return false; }
+            catch (Exception ex)
+            {
+                Swallow.Note("Display.SetPrefsSize, writing " + PrefsPath, ex);
+                return false;
+            }
         }
 
         // ---- an ini file, written back as it was read ------------------------
@@ -334,7 +344,13 @@ namespace Thornswood
                     Hz = dm.dmDisplayFrequency
                 };
             }
-            catch { return null; }
+            catch (Exception ex)
+            {
+                // No user32 (not Windows) or a driver that will not answer:
+                // the resolution is left as it is.
+                Swallow.Note("Display.Detect, asking the display driver", ex);
+                return null;
+            }
         }
     }
 }
