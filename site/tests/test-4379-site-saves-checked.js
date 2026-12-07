@@ -319,7 +319,7 @@ const roster = () => ({ key: BOT_KEY, server: 'main',
 
     // ---- E: the roster ------------------------------------------------------
     refusing(['roster.json']);
-    r = await ask('POST', '/api/roster', {}, roster());
+    r = await ask('POST', '/api/roster', { 'x-thornswood-key': BOT_KEY }, roster());
     yes('E1 a roster with roster.json refused is not answered ok (' + said(r) + ')', refused(r));
     yes('E2 and nothing was written', !fs.existsSync(ROSTER));
 
@@ -348,7 +348,7 @@ const roster = () => ({ key: BOT_KEY, server: 'main',
     r = await ask('DELETE', '/api/upload/a-log.txt', { cookie: OWNER() });
     yes('G6 a delete with nothing refused takes the note away (' + said(r) + ')',
       r.status === 200 && !(readJson(UPMETA) || {})['a-log.txt']);
-    r = await ask('POST', '/api/roster', {}, roster());
+    r = await ask('POST', '/api/roster', { 'x-thornswood-key': BOT_KEY }, roster());
     yes('G7 a roster with nothing refused is kept (' + said(r) + ')', r.status === 200 && fs.existsSync(ROSTER));
     r = await signIn();
     yes('G8 a sign-in with nothing refused signs in (' + r.status + ')', r.status === 302 && signedIn(r) && fs.existsSync(LINKED));

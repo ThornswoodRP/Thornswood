@@ -456,11 +456,11 @@ const asJson = { 'content-type': 'application/json' };
       },
       names: { 'iron ore': 'Iron Ore', 'iron ingot': 'Iron Ingot', 'free salt': 'Free Salt' }
     };
-    let r = await ask('POST', '/api/economy', asJson, JSON.stringify(Object.assign({}, count, { key: 'wrong' })));
+    let r = await ask('POST', '/api/economy', Object.assign({ 'X-Thornswood-Key': 'wrong' }, asJson), JSON.stringify(count));
     yes('a push without the door key is refused (' + r.status + ')', r.status === 401);
-    r = await ask('POST', '/api/economy', asJson, JSON.stringify(count));
+    r = await ask('POST', '/api/economy', Object.assign({ 'X-Thornswood-Key': BOTKEY }, asJson), JSON.stringify(count));
     yes('a push with it is taken (' + r.status + ')', r.status === 200 && r.json && r.json.server === 'main');
-    r = await ask('POST', '/dev/api/economy', asJson,
+    r = await ask('POST', '/dev/api/economy', Object.assign({ 'X-Thornswood-Key': BOTKEY }, asJson),
       JSON.stringify({ key: BOTKEY, today: TODAY, days: { [TODAY]: { morthal: { crafted: { 'iron ingot': 1 } } } } }));
     yes('the dev server\'s, on /dev, is taken as dev\'s (' + r.status + ')', r.status === 200 && r.json && r.json.server === 'dev');
 
