@@ -464,7 +464,7 @@
     Only update runs the loop. At the main menu SkyrimPlatform fires tick and
     not update, and nothing there runs uv_run, so a read started from a tick
     handler would not land until the world was up. The menu's reads stay
-    readText for that reason.
+    readText for that reason, until the fork runs the loop on tick (#8344).
   */
   function backgroundReader(paths) {
     let out = false;
