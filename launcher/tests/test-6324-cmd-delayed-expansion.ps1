@@ -138,7 +138,7 @@ function Build([string]$root, [string[]]$targets, [int]$pid_) {
     $PathsT.GetField('Root').SetValue($null, $root)
     return [string]$U.GetMethod('Script').Invoke($null, [object[]]@([string[]]$targets, $pid_, $null, $null, $null))
 }
-$sample = Build ('C:\Users\a!b\Thorns!wood') @('C:\Users\a!b\Thorns!wood\Game') 1
+$sample = Build ('D:\Games!\Thorns!wood') @('D:\Games!\Thorns!wood\Game') 1
 Yes 'the script Script writes begins with CmdFile.Head' ($null -ne $sample -and $sample.StartsWith($head))
 $firstBang = $sample.IndexOf('!')
 Yes '  and the first ! in it comes after delayed expansion is off' ($firstBang -gt $sample.IndexOf('setlocal DisableDelayedExpansion'))
