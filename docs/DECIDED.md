@@ -139,6 +139,10 @@ link, and the old line goes.
 - **The lore names two or three Nord and Dunmer shipping houses** as story
   prep, open for people to take over. 22 Oct 2026,
   [#511](https://github.com/EvilPatrick06/Thornswood/issues/511#issuecomment-6335277730).
+- **One staff member may propose a change to the Trading Company's terms and
+  confirm it themselves; the staff log records who pressed each, and the
+  company page says so.** (dec_YCRqW8w6Z8UV-VrWpgEBGw) 6 Dec 2026,
+  [#4857](https://github.com/ThornswoodRP/Thornswood/issues/4857#issuecomment-7473795930).
 
 ## Items and coin
 
