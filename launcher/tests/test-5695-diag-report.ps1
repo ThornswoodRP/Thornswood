@@ -33,6 +33,7 @@
 #>
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+. (Join-Path (Join-Path $repo 'tests') 'Windows.ps1')
 . (Join-Path $repo 'tests/Launcher-Csc.ps1')
 $pass = 0; $fail = 0
 function Yes([string]$name, [bool]$ok, [string]$why = '') {
@@ -136,7 +137,10 @@ try {
     Write-Fixture (Join-Path $prof 'OwnGame\files.txt') "SkyrimSE.exe`r`n"
 
     $pt = $asm.GetType('Thornswood.Paths', $true)
-    $null = $pt.GetMethod('Init').Invoke($null, @($work))
+    # A plain string: Join-Path hands back a PSObject, which Invoke will not
+    # take for a string argument.
+    try { $null = $pt.GetMethod('Init').Invoke($null, [object[]]@([string]$work)) }
+    catch { Yes 'Paths.Init takes the scratch install' $false $_.Exception.ToString(); Done }
     $live = [string]$pt.GetField('Live').GetValue($null)
     $liveMg = [string]$pt.GetField('LiveMyGames').GetValue($null)
     Yes ('Paths reads this scratch install, not a Steam copy (Live ' + $live + ', LiveMyGames ' + $liveMg + ')') (
@@ -155,7 +159,7 @@ try {
     $cfg = [Activator]::CreateInstance($ct)
     $cfg.ServerAddress = $address
     $zip = $null
-    try { $zip = [string]$asm.GetType('Thornswood.Diag', $true).GetMethod('Report').Invoke($null, @($cfg, $version)) }
+    try { $zip = [string]$asm.GetType('Thornswood.Diag', $true).GetMethod('Report').Invoke($null, [object[]]@($cfg, [string]$version)) }
     catch { Yes 'Diag.Report builds a report from the scratch install' $false $_.Exception.ToString() }
     if (-not $zip) { Done }
 
