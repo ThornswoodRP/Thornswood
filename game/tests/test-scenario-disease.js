@@ -186,6 +186,11 @@ eatAt(CORVIN, RIVER, 0.13);
 yes('B3 Corvin, with his Toughness, does not catch it on 13% (' + ills(CORVIN).join() + ')', ills(CORVIN).join() === 'food' && w.count(CORVIN, id(RIVER)) === 0);
 
 // ----------------------------------------------------------- C. caught, ill --
+// Indoors, out of the held snow, so the cold costs her nothing the sickness
+// is measured against. The server takes the room from her cell (#7805).
+w.moveTo(BRENNA, TEMPLE.desc, TEMPLE.pos);
+w.say(BRENNA, '/place indoors - 0 1 0 -');
+w.run(300);
 const food = ill(BRENNA, 'food'), fouled = ill(BRENNA, 'fouled');
 heardAt = w.heard(BRENNA).length;
 until(food.at + 10 * MIN - 20000);

@@ -123,7 +123,7 @@ const needsG = {};
 const needsStore = {};
 const needsNamed = {};
 const needs = new Function('globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-  'guard', 'notify', 'say', needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
+  'guard', 'notify', 'say', 'var WORLDSPACES = new Set([]); // the load order\'s worldspaces (#7805)\n' + needsBlock + '\nreturn globalThis.__thornswoodNeeds;')(
   needsG, {
     makeProperty: function () { },
     get: function (id, key) {
