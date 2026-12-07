@@ -45,7 +45,7 @@ function problems(t) {
   if (!/set -euo pipefail/.test(c) || !/dotnet restore "\$p"/.test(c)) out.push('a project that fails to restore does not stop the run');
   if (!/git ls-files '\*\.csproj' '\*\.fsproj' '\*\.vbproj'/.test(c)) out.push('it does not restore every project');
   if (!/uses: advanced-security\/component-detection-dependency-submission-action@[0-9a-f]{40} # v\d/.test(c)) out.push('the submission action is not pinned');
-  if (!/\n          detectorsCategories: NuGet\n/.test(c)) out.push('it does not send NuGet');
+  if (!/\n          token: \$\{\{ github\.token \}\}\n          detectorsCategories: NuGet\n/.test(c)) out.push('it does not send NuGet with the job\'s own token');
   if (!/\n          fail-on-empty: 'true'\n/.test(c)) out.push('an empty snapshot would be sent');
   if (/persist-credentials: false/.test(c) === false) out.push('checkout keeps the token in the clone');
   if (/\$\{\{\s*secrets\./.test(c)) out.push('it reads a secret');

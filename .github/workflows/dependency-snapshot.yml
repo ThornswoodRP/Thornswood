@@ -62,5 +62,7 @@ jobs:
       - name: Send the snapshot
         uses: advanced-security/component-detection-dependency-submission-action@9887d3a4295305f4e7b03a1cfdb2099d44cadf52 # v0.2.1
         with:
+          # The job's own token, the one its contents: write is for.
+          token: ${{ github.token }}
           detectorsCategories: NuGet
           fail-on-empty: 'true'
