@@ -14,9 +14,13 @@
 //   1. the committed plugin's description is the one the tool builds from its
 //      records, it fits the 512
 //      bytes the format gives it, and it names no skill manual;
-//   2. every record of the committed plugin is named by a row, and every row
-//      with words that names a record puts its words in the description;
-//   3. a row whose records have all left drops out of the description by
+//   2. every record of the committed plugin is named by a row, every row
+//      names a group of OWN_GROUPS or BETHESDA_GROUPS and puts it in the
+//      description, and the description with every group in it fits the 512
+//      bytes, so no new kind of record can run it over (#8455: six open
+//      pull requests each added a row of their own words to a description
+//      at 503 of 512);
+//   3. a group whose records have all left drops out of the description by
 //      itself, and a kind of record no row names comes back unnamed;
 //   4. the header the tool writes (#5191: it writes the whole plugin from
 //      its sources) is the committed header byte for byte, given its
@@ -100,8 +104,11 @@ const ASK = [
   'for keys in json.load(sys.stdin):',
   '    text, unnamed = acr.description_of(keys)',
   '    out.append({"text": text.decode("ascii"), "unnamed": unnamed})',
-  'rows = [{"pattern": p, "whose": w, "words": t} for p, w, t in acr.CONTENTS]',
-  'print(json.dumps({"answers": out, "rows": rows, "most": acr.DESCRIPTION_MOST}))',
+  'rows = [{"pattern": p, "whose": w, "group": t} for p, w, t in acr.CONTENTS]',
+  'print(json.dumps({"answers": out, "rows": rows, "most": acr.DESCRIPTION_MOST,',
+  '                  "own": list(acr.OWN_GROUPS), "bethesda": list(acr.BETHESDA_GROUPS),',
+  '                  "longest": acr.longest_description().decode("ascii"),',
+  '                  "unknown": [list(r) for r in acr.groups_unknown()]}))',
 ].join('\n');
 function ask(lists) {
   for (const exe of ['python', 'py', 'python3']) {
@@ -111,11 +118,17 @@ function ask(lists) {
   return null;
 }
 
+const rowAt = (rows, k) => rows.findIndex(r => new RegExp('^(?:' + r.pattern + ')').test(k));
+const first = ask([]);
+const booksRow = first ? rowAt(first.rows, 'BOOK ThornswoodWelcome') : -1;
+const books = first && booksRow >= 0 ? first.rows[booksRow].group : null;
+const inBooks = k => first && booksRow >= 0 && first.rows[rowAt(first.rows, k)] && first.rows[rowAt(first.rows, k)].group === books;
 const without = keys.filter(k => k !== 'BOOK ThornswoodWelcome');
-const answer = ask([keys, without, keys.concat(['BOOK ThornswoodSkillManualAlchemy'])]);
+const noBooks = keys.filter(k => !inBooks(k));
+const answer = ask([keys, without, noBooks, keys.concat(['BOOK ThornswoodSkillManualAlchemy'])]);
 yes('python is on this machine and the tool answers', answer !== null);
 if (answer) {
-  const [all, noWelcome, manual] = answer.answers;
+  const [all, noWelcome, noGroup, manual] = answer.answers;
   // --------------------------------------------- 1. the committed plugin --
   yes('1 the committed plugin\'s description is the one the tool builds from its records: ' + JSON.stringify(said),
       said === all.text);
@@ -125,25 +138,36 @@ if (answer) {
   yes('1 it names no skill manual, which left the plugin on 21 September', !!said && !/manual/i.test(said));
   yes('1 it is still Thornswood\'s, as #400 asks', !!said && /^Thornswood's content: /.test(said));
 
-  // ---------------------------------------------------------- 2. the rows --
+  // ------------------------------------------------- 2. the rows, groups --
   yes('2 every record of the committed plugin is named by a row (' + keys.length + ')' +
       (all.unnamed.length ? ': not ' + all.unnamed.join(', ') : ''), all.unnamed.length === 0);
-  const rowOf = k => answer.rows.findIndex(r => new RegExp('^(?:' + r.pattern + ')').test(k));
+  const rowOf = k => rowAt(answer.rows, k);
   const used = new Set(keys.map(rowOf));
-  const missing = answer.rows.filter((r, i) => used.has(i) && r.words && said.indexOf(r.words) < 0);
-  yes('2 each row with words that names a record puts them in the description' +
-      (missing.length ? ': not ' + missing.map(r => r.words).join(', ') : ''), missing.length === 0);
+  yes('2 every row names a group of its own list, OWN_GROUPS or BETHESDA_GROUPS (#8455)' +
+      (answer.unknown.length ? ': not ' + answer.unknown.map(r => r[2]).join(', ') : ''), answer.unknown.length === 0);
+  const missing = answer.rows.filter((r, i) => used.has(i) && r.group && all.text.indexOf(r.group) < 0);
+  yes('2 each row that names a record puts its group in the description' +
+      (missing.length ? ': not ' + missing.map(r => r.group).join(', ') : ''), missing.length === 0);
   const idle = answer.rows.filter((r, i) => !used.has(i));
   yes('2 and no row is there for nothing' + (idle.length ? ': ' + idle.map(r => r.pattern).join(', ') : ''),
       idle.length === 0);
+  // The cause of #8455: a row of its own words for each kind of record made
+  // the description longer with every kind added. The groups are a fixed
+  // list, so the longest description any plugin can have is every group.
+  const longest = Buffer.byteLength(answer.longest, 'latin1') + 1;
+  yes('2 with every group in it the description fits the ' + answer.most + ' bytes (' + longest + '), so no new kind of record can run it over',
+      longest <= answer.most);
+  yes('2 and the description the tool builds is never longer than that one',
+      Buffer.byteLength(all.text, 'latin1') + 1 <= longest);
 
   // ------------------------------------------------- 3. rows come and go --
-  const welcomeRow = rowOf('BOOK ThornswoodWelcome');
-  yes('3 the welcome letter has its own description row', welcomeRow >= 0);
-  const others = answer.rows.filter((r, i) => used.has(i) && r.words && i !== welcomeRow);
-  yes('3 with the welcome letter gone, its words leave the description: ' + JSON.stringify(noWelcome.text),
-      noWelcome.unnamed.length === 0 && noWelcome.text.indexOf('welcome letter') < 0);
-  yes('3 and every other row\'s words stay', others.every(r => noWelcome.text.indexOf(r.words) >= 0));
+  yes('3 the welcome letter is named by a row', booksRow >= 0 && !!books);
+  yes('3 with the welcome letter gone, its group stays while another of its records is there: ' + JSON.stringify(noWelcome.text),
+      noWelcome.unnamed.length === 0 && (noBooks.length === without.length || noWelcome.text.indexOf(books) >= 0));
+  yes('3 with every record of its group gone, the group leaves the description: ' + JSON.stringify(noGroup.text),
+      noGroup.unnamed.length === 0 && noGroup.text.indexOf(books) < 0);
+  const others = answer.rows.filter((r, i) => used.has(i) && r.group && r.group !== books);
+  yes('3 and every other group stays', others.every(r => noGroup.text.indexOf(r.group) >= 0));
   yes('3 a skill manual back is a kind of record no row names',
       manual.unnamed.length === 1 && manual.unnamed[0] === 'BOOK ThornswoodSkillManualAlchemy');
 }
