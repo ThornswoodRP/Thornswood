@@ -62,7 +62,7 @@ const HERE = __dirname;
 // that string is the only way to tell which copy is running. It
 // stayed at owners-5 across the chat log going in on 22 September, so the
 // health check answered identically before and after and proved nothing.
-const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1';
+const BUILD = 'cull-1-command-ack-1-chat-limit-1-chat-local-1-turn-key-1-backpressure-1-keepalive-2-moved-1-deploy-1-line-close-1-head-1-hush-1-auth-on-1-owns-limit-1-masked-1-relay-shapes-1-origin-1-doors-1-ice-relay-1-proxied-1-token-once-1-tls-only-1-ice-socket-1-no-page-1-most-1-roster-once-1-long-command-1-captions-3-line-log-1-own-reports-1-seated-voice-1-health-here-1-exact-text-1-quoted-letter-1-mode-rate-1-voice-forward-1-turn-expiry-1-caption-choices-1';
 
 // ==== thornswood deploy record ====
 // Which commit this copy came from (#459): Install-Voice.ps1 leaves the deploy
@@ -822,12 +822,34 @@ function captionPrefsOf(profileId) {
 
 function setCaptionPrefs(profileId, msg) {
   const pid = Number(profileId) || 0;
-  if (!pid || !msg) return;
+  if (!pid || !msg) return false;
   const was = captionPrefsOf(pid);
-  captionPrefs.set(pid, {
+  const now = {
     share: typeof msg.share === 'boolean' ? msg.share : was.share,
     see: typeof msg.see === 'boolean' ? msg.see : was.see
-  });
+  };
+  captionPrefs.set(pid, now);
+  return now.share !== was.share || now.see !== was.see;
+}
+
+/*
+  EVERY CONNECTION OF A PROFILE IS TOLD ITS CAPTION CHOICES (#7843). The P
+  switches are in the game, so they come on the game's chat connection, but
+  it is the launcher's voice connection (VoiceSession.cs) that holds the
+  microphone and has to decide whether to make words at all (#4605). It was
+  never told: the choices were kept here by profile and went nowhere. So
+  each of the profile's connections is sent them, with whether captions are
+  on for this service, when they change and whenever one of its connections
+  joins, so a connection that comes after the switch still knows.
+*/
+function tellCaptions(profileId) {
+  const pid = Number(profileId) || 0;
+  if (!pid) return;
+  const c = captionPrefsOf(pid);
+  const said = { t: 'captions', share: c.share, see: c.see, on: CAPTIONS };
+  for (const [, p] of peers) {
+    if (Number(p.profileId) === pid) p.ws.send(said);
+  }
 }
 
 function forgetCaptions(profileId) {
@@ -1985,6 +2007,8 @@ function onJoin(ws, msg, profileId) {
   if (profileId && silencedLeft(profileId, Date.now())) {
     ws.send({ t: 'hush', profileId: profileId, on: true });
   }
+  // Its caption choices, to every connection of the profile (#7843).
+  tellCaptions(profileId);
   // A profile already in the world takes its voice place (#3570): this
   // socket joins the room, and the roster naming it goes out this turn.
   if (voiced.has(profileId)) announce();
@@ -3401,7 +3425,7 @@ server.on('upgrade', (req, socket, head) => {
     // see other people's (#2475). See captions, above.
     if (msg.t === 'captions') {
       const me = peers.get(myId);
-      if (me) setCaptionPrefs(me.profileId, msg);
+      if (me && setCaptionPrefs(me.profileId, msg)) tellCaptions(me.profileId);
       return;
     }
 
