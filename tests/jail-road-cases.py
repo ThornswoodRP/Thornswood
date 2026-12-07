@@ -137,8 +137,10 @@ L.pair(jail, guardhouse, one_way=True)
 yes('6 doors are steps either way round: %s' % L.road(jail), L.road(jail) == ['Guardhouse'])
 
 # The builder writes the table and names it where the content build looks.
-src = open(os.path.join(ROOT, 'scripts', 'dev', 'Build-JailTable.py'), encoding='utf-8').read()
-chain = open(os.path.join(ROOT, 'scripts', 'mods', 'content-tables.json'), encoding='utf-8').read()
+with open(os.path.join(ROOT, 'scripts', 'dev', 'Build-JailTable.py'), encoding='utf-8') as f:
+    src = f.read()
+with open(os.path.join(ROOT, 'scripts', 'mods', 'content-tables.json'), encoding='utf-8') as f:
+    chain = f.read()
 yes('7 Build-JailTable.py writes JAIL_ROAD, and the content chain lists it as one of its writes',
     "('JAIL_ROAD'," in src and 'game/gamemode-tables/JAIL_ROAD.json' in chain)
 yes('8 and stops on a jail its road does not reach', 'cannot be reached from open ground' in src)

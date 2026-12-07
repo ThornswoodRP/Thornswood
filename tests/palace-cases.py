@@ -235,8 +235,10 @@ finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
 # The builder writes the table and the content chain names it.
-src = open(os.path.join(ROOT, 'scripts', 'dev', 'Build-PalaceTable.py'), encoding='utf-8').read()
-chain = open(os.path.join(ROOT, 'scripts', 'mods', 'content-tables.json'), encoding='utf-8').read()
+with open(os.path.join(ROOT, 'scripts', 'dev', 'Build-PalaceTable.py'), encoding='utf-8') as f:
+    src = f.read()
+with open(os.path.join(ROOT, 'scripts', 'mods', 'content-tables.json'), encoding='utf-8') as f:
+    chain = f.read()
 yes('6 Build-PalaceTable.py writes PALACE_BUILDING, and the content chain lists it as one of its writes',
     "gamemode_tables.write('PALACE_BUILDING'" in src and 'game/gamemode-tables/PALACE_BUILDING.json' in chain)
 

@@ -238,7 +238,8 @@ def main():
     print('The load order: %d plugins, game\\data\\last-plugin.json\'s then %s; %s read from game\\content'
           % (len(plugins), ' and '.join(wb.AFTER), ', '.join(wb.OURS + wb.AFTER)))
 
-    doors = json.load(io.open(args.doors, encoding='utf-8-sig'))
+    with io.open(args.doors, encoding='utf-8-sig') as f:
+        doors = json.load(f)
     building_hold = gamemode_tables.read('BUILDING_HOLD', args.tables)
     found, seats = measure(plugins, doors)
 
@@ -284,7 +285,10 @@ def main():
     value = table_value(found)
 
     if args.check:
-        old = io.open(args.out, encoding='utf-8').read() if os.path.isfile(args.out) else ''
+        old = ''
+        if os.path.isfile(args.out):
+            with io.open(args.out, encoding='utf-8') as f:
+                old = f.read()
         bad = []
         if old != out_text:
             bad.append('game/data/palaces.json')
@@ -296,7 +300,8 @@ def main():
             return 1
         print('--check: palaces.json and the PALACE_BUILDING table are what the plugins give. Nothing was written.')
         return 0
-    io.open(args.out, 'w', encoding='utf-8', newline='\n').write(out_text)
+    with io.open(args.out, 'w', encoding='utf-8', newline='\n') as f:
+        f.write(out_text)
     gamemode_tables.write('PALACE_BUILDING', value, args.tables)
     print('')
     print('wrote %s and the PALACE_BUILDING table, %d palace building(s)' % (args.out, len(found)))
