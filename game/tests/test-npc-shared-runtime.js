@@ -249,6 +249,8 @@ function fixture(options = {}) {
   // How often each of the runtime's tasks reads the clock (#3181): a read
   // per NPC it looks at, so it counts how many a pass looks at.
   const reads = new Map();
+  // How many times each of the runtime's tasks ran (#7738).
+  const ran = new Map();
   let task = '';
   runtime = context.startSharedNpcServerRuntime(api, timers, () => { reads.set(task, (reads.get(task) || 0) + 1); return time; },
     text => logs.push(text), population);
@@ -260,6 +262,7 @@ function fixture(options = {}) {
       if (task.at > until) break;
       time = task.at; pending.delete(handle); callback = {};
       const named = task.fn.npcRuntimeTask || '';
+      ran.set(named, (ran.get(named) || 0) + 1);
       try { taskName(named); task.fn(); } finally { callback = null; taskName(''); }
       assert.ok(++runs < 30000, 'Each turn must yield rather than reschedule endlessly');
     }
@@ -277,7 +280,7 @@ function fixture(options = {}) {
       assert.ok(!states.has(id)); ids.push(id); states.set(id,actor(overrides));
       originalIds.push(id);
     },
-    time:() => time, status:() => plain(runtime.getStatus()), reads,
+    time:() => time, status:() => plain(runtime.getStatus()), reads, ran,
     advance, stop, disconnect(id) { online = online.filter(other => other !== id); },
     forget(id) { runtime.forget(id); }};
 }
@@ -1143,6 +1146,31 @@ test('The mesh, search, prepare and near tasks sleep while they have nothing to 
   for (const name of ['meshTick', 'searchTick', 'prepareTick'])
     assert.equal(runs()[name], before[name], name + ' sleeps again once its work is done');
   f.stop();
+});
+test('The background task runs only when an NPC or the minute report is due', () => {
+  // #7738: backgroundTick ran every 20 ms whatever was due, 3,000 times a
+  // minute with every NPC stationary and nobody near.
+  const background = f => f.ran.get('backgroundTick') || 0;
+  const minute = f => f.logs.filter(line => line.startsWith('Shared NPC activity')).length;
+  // Three NPCs with no navigation: all stationary, none ever due.
+  const still = fixture({count:3, meshes:new Map()});
+  still.advance(30000);
+  assert.equal(still.status().unavailable, 3, 'The whole cast is stationary');
+  let runs = background(still), reports = minute(still);
+  still.advance(180000);
+  assert.ok(background(still) - runs <= 4, 'About once a minute, not 3,000 times: ' + (background(still) - runs));
+  assert.equal(minute(still) - reports, 3, 'and the minute report still comes every minute');
+  still.stop();
+  // Three wandering NPCs nobody can see: a turn each every 15 seconds.
+  const walking = fixture({count:3});
+  walking.advance(30000);
+  assert.equal(walking.status().active, 3);
+  runs = background(walking);
+  const from = walking.moves.length;
+  walking.advance(60000);
+  assert.ok(background(walking) - runs <= 3 * 4 + 2, 'One run per turn due, about 13 a minute: ' + (background(walking) - runs));
+  for (const id of [1, 2, 3]) assert.ok(walking.moves.slice(from).some(m => m.id === id), 'NPC ' + id + ' still walks');
+  walking.stop();
 });
 test('A fight nobody can see keeps its pace: the less frequent steps are for wandering only', () => {
   const f = fixture({count:2, npc:{1:{aggression:3, pos:[100,100,0]}, 2:{aggression:0, pos:[150,150,0]}}});
