@@ -197,4 +197,4 @@ yes('the page says a deletion takes the journals, friends list and mutes with th
     said('your character, with its journals, friends list and mutes'));
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
