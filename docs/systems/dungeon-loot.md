@@ -138,6 +138,31 @@ those and add steel, silver, better gems, more of the healing
 ingredients, and, at the top, ebony, glass, and a grand soul gem. The
 richer goods are the rarer ones.
 
+The pile is themed by the place. Every chest keeps the common supplies,
+the soul gems, and the food and ingredients, so tier 1 still pays plenty
+of both. What else it holds is the place's own:
+
+- A draugr crypt or a dragon priest's lair: silver and gold rings and
+  necklaces, gems, burial salts, and Nordic weapons and carved armour
+  higher up. No ore and no ordinary weapons or armour.
+- A Falmer hive: Falmer weapons and armour, chaurus chitin, dwarven metal.
+- A dwarven ruin: dwarven weapons, armour and metal, ore, gems.
+- A vampire's lair: rings, necklaces, black and vampire robes.
+- A warlock's lair: novice up to master robes, salts, gems.
+- A Forsworn camp or a hagraven's nest: Forsworn weapons and armour, hide,
+  bows.
+- An animal den, a werewolf's lair or a spriggan grove: hide and fur armour,
+  bows and arrows.
+- A bandit camp or a fort: ordinary weapons and armour, ore, ingots, gems.
+- A mine: ore, ingots, gems and iron.
+- A sewer: daggers and leather.
+- Anywhere else: the mixed pile, everything ordinary.
+
+The type is Skyrim's own word for the place, read from its location when
+the population catalogue is built; a room with none takes the type of the
+enemies kept in it, and a tier copy takes its original's. Bodies draw
+from the mixed pile. Decided by Patrick on 6 December 2026 (#8104).
+
 No potion is in the pile. A bottle the alchemy lab brews is a new form,
 never one of Skyrim's potion records, so a potion found here was one
 nobody could make. Each of the ten the pile paid is an ingredient with

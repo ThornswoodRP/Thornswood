@@ -38,7 +38,8 @@ class Catalogue:
         for index, name in enumerate([
             "ActorTypeNPC", "LocTypeHold", "LocTypeCity", "LocTypeTown",
             "LocTypeFarm", "LocTypeBanditCamp", "LocTypeGiantCamp",
-            "LocTypeDungeon", "LocTypeCave", "LocTypeSewer", "LocTypeWilderness"
+            "LocTypeDungeon", "LocTypeCave", "LocTypeSewer", "LocTypeWilderness",
+            "LocTypeDraugrCrypt", "LocTypeMilitaryFort", "LocTypeWarlockLair"
         ], 1):
             key = desc(index)
             self.keywords[name] = key
@@ -634,6 +635,32 @@ class PopulationTests(unittest.TestCase):
     def test_the_boss_mark_is_read_from_the_placed_actor(self):
         # Skyrim's Boss location ref type, the one the masters put on a boss.
         self.assertEqual(self.population.BOSS_TYPES, {"130f7:Skyrim.esm"})
+
+    def test_each_tiered_room_takes_its_loot_theme_from_its_place(self):
+        # #8104: the nearest location with a theme keyword wins; a room with
+        # none takes the species most of its enemies are; 'general' is left out.
+        cat = self.catalogue
+        cat.location("crypt", "BleakFallsBarrowLocation", "LocTypeDraugrCrypt", "hold")
+        cat.location("fort", "MorvunskarLocation", "LocTypeMilitaryFort", "hold")
+        cat.tables[b"LCTN"][cat.locations["fort"]]["keywords"].append(cat.keywords["LocTypeWarlockLair"])
+        cat.location("hideout", "PinewatchLocation", "LocTypeDungeon", "hold")
+        cat.location("empty", "JaphetsFollyLocation", "LocTypeDungeon", "hold")
+        cat.location("inner", "BleakFallsSanctumLocation", "LocTypeDungeon", "crypt")
+        context = CAST.Cast(cat.tables)
+        row = lambda cell, species, role="enemy", tier=1: {"keep": True, "role": role, "species": species,
+                                                           "tier": tier, "cell": cat.cells[cell], "world": None}
+        rows = [row("crypt", "nord"), row("fort", "breton"), row("hideout", "nord"), row("hideout", "nord"),
+                row("hideout", "wolf"), row("inner", "draugr"), row("cave", "spider"),
+                row("dungeon", "chicken", role="animal")]
+        themes = self.population.dungeon_themes(context, rows, {cat.cells["empty"].lower(): 1})
+        self.assertEqual(themes[cat.cells["crypt"].lower()], "barrow")
+        self.assertEqual(themes[cat.cells["fort"].lower()], "warlock")
+        self.assertEqual(themes[cat.cells["hideout"].lower()], "bandit")
+        self.assertEqual(themes[cat.cells["inner"].lower()], "barrow")
+        self.assertEqual(themes[cat.cells["cave"].lower()], "den")
+        self.assertNotIn(cat.cells["empty"].lower(), themes)
+        self.assertNotIn(cat.cells["dungeon"].lower(), themes)
+        self.assertEqual([t for t, _ in self.population.THEMES][:2], ["barrow", "falmer"])
 
 
 if __name__ == "__main__":
