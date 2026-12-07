@@ -128,13 +128,15 @@ yes('L1 with its recipe, its bench and what it takes, by name',
 yes('L1 the count of pieces in no group, by plugin',
     '1 armour pieces a recipe makes are under the Armour header in no group' in out and '1 from Skyrim.esm' in out)
 yes('L2 a piece in a group is not listed', not any(l.startswith('ARMO') and 'LeatherBoots' in l for l in lines))
-yes('L2 and is counted in its group', any(l.strip() == '2 $TW_Armour_Leather' for l in lines))
+yes('L2 and is counted in its group', any(l.strip() == '2 $TW_ArmourBase_Leather' for l in lines))
 yes('L3 a piece no recipe makes, and one with no Armour header keyword, are not listed',
     not any(('NobodyMakes' in l or 'PlainShirt' in l) for l in lines if l.startswith('ARMO')))
 yes('L4 the later master\'s copy of a record is the one read',
-    not any(l.startswith('ARMO') and 'Patched' in l for l in lines) and any(l.strip() == '2 $TW_Armour_Iron' for l in lines))
-yes('L5 a piece two groups claim is named',
-    '1 pieces two groups both claim' in out and any('Twice' in l and '$TW_Armour_Iron, $TW_Armour_Leather' in l for l in lines))
+    not any(l.startswith('ARMO') and 'Patched' in l for l in lines) and any(l.strip() == '2 $TW_ArmourBase_Iron' for l in lines))
+yes('L5 a piece two groups claim is named, with the group the menu files it in (the label that sorts last)',
+    '1 pieces two or more groups claim' in out and
+    any('Twice' in l and '$TW_ArmourBase_Iron, $TW_ArmourBase_Leather; the menu files it in $TW_ArmourBase_Leather' in l
+        for l in lines))
 if failed:
     print(out + run.stderr)
 
