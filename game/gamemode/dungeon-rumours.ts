@@ -42,7 +42,7 @@
   var DAY_MS = 24 * 60 * 60 * 1000;
 
   function lower(s) { return String(s || '').toLowerCase(); }
-  function rlog(what) { try { console.log('[dungeon rumours] ' + what); } catch (e) { } }
+  function rlog(what) { console.log('[dungeon rumours] ' + what); }
 
   function places() {
     var loot = g.__thornswoodDungeonLoot;
@@ -84,9 +84,9 @@
     for (var door in doors) {
       if (!Object.prototype.hasOwnProperty.call(doors, door) || !rooms[lower(doors[door])]) continue;
       var id = 0, pos = null, where = '';
-      try { id = idOf(door); } catch (e) { id = 0; }
+      try { id = idOf(door); } catch (e) { rlog('door ' + door + ' of ' + place.name + ' has no id: ' + e); id = 0; }
       if (!id) continue;
-      try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { continue; }
+      try { where = lower(mp.get(id, 'worldOrCellDesc')); pos = mp.get(id, 'pos'); } catch (e2) { rlog('door ' + door + ' of ' + place.name + ' cannot be read: ' + e2); continue; }
       if (where !== TAMRIEL || !pos) continue;
       spots[place.name] = { x: Number(pos[0]), y: Number(pos[1]) };
       return spots[place.name];
