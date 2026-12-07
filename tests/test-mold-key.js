@@ -252,6 +252,7 @@ function client(opt) {
     'const MOLD_NAME = keyName(MOLD_KEY);',
     'const FRIEND_KEY = 21, TRADE_KEY = 35, MUTE_KEY = 38, PARTY_KEY = 25, JOURNAL_KEY = 36;',
     'const SKILLS_KEY = 37, CHAT_KEY = 28, ESC = 1;',
+    'function returnFromHallWalk() { return false; }',
     'const COMMAND_KEY = 53; function commandKeyPressed() { }',
     // The / and P watchers on the game's own menus (test-slash-key.js).
     'const OFF_MENU = { openedBy: function () { return ""; }, shutFor: function () { }, keyDown: function () { } };',

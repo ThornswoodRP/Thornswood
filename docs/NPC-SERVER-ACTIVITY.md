@@ -25,15 +25,20 @@ native acceptance run with the plugin and no list, 13 Oct: all 5,072 kept
 identities loaded and controlled before and after a gamemode reload, none of
 the 9,596 cut ones, peak 1,477 MiB.
 
-The 107-plugin catalogue in [NPC-POPULATION.md](NPC-POPULATION.md), which
+The 106-plugin catalogue in [NPC-POPULATION.md](NPC-POPULATION.md), which
 `scripts/dev/Build-NpcPopulation.py` writes, inspects
-14,668 placements: 4,883 retained and 9,785 excluded. Its counts by hold and
+14,668 placements: 4,576 retained and 10,092 excluded. Its counts by hold and
 location are there; this page does not repeat them. Named pets and enemies
 are cut even without a Unique flag. Fourteen
 old Justiciars and the embassy soldier are excluded too. Remnant patrols are
 not placed by this catalogue. Traders, outside transport services, ecological
 wildlife and generic hostile encounters remain under habitat caps.
 Authored corpses are excluded from live encounters.
+A placement in a place no door people can use leads into is cut too (#7474):
+`reachable_places` walks the load doors from Tamriel and from each world a
+kept ride stops in, counting a door only when it is not deleted and does not
+start switched off, by its own flag or its enable parent. The Soul Cairn and
+its Boneyard are cut whatever door leads in (Patrick, 28 Nov 2026).
 The native eligibility filter excludes mannequins and permits retained vampires
 and their traders. Humans, profiles and connected identities are protected.
 

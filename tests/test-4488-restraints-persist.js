@@ -121,7 +121,8 @@ function boot(w, prior) {
   box.__testRig = r;
   vm.runInContext(RELEASE, box, { filename: 'release-of-deleted-characters.ts' });
   vm.runInContext(JOIN, box, { filename: 'join-pass.ts' });
-  vm.runInContext(STAFF, box, { filename: 'staff.ts' });
+  const parseNumber = require('./fixtures/character-number-source')(fs.readFileSync(path.join(SOURCE, 'small-helpers.ts'), 'utf8'));
+  vm.runInContext(parseNumber + '\n' + STAFF, box, { filename: 'staff.ts' });
   box.__thornswoodPassSeen.passes[PID] = { x: w.now + 3600000 };
   r.box = box;
   r.command = line => {

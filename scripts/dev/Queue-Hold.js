@@ -29,6 +29,20 @@
 // in the queue: Auto-Merge.js puts it on again after its next push, as it
 // does for any pull request the queue let go for a failed check.
 //
+// A CLAUDE BRANCH WITHOUT ITS CARD (#6392). A Claude session's pull request
+// that changes what runs on the live box merges only on Patrick's Main card
+// for its head (scripts/ops/Auto-Merge.js, which leaves it off auto-merge).
+// Bramble turns auto-merge on once he authorizes a head, and GitHub keeps it
+// on when a cloud thread pushes again, so on 16 Nov #6243's new head,
+// 85fa1e8, entered the queue on 605eecd's card, four minutes before Bramble
+// opened the new head's. So on the queue's run this also reads the files the
+// pull request changes and Bramble's comments on it, and for a claude/
+// branch whose files Auto-Merge.js counts as the box's it fails unless
+// Bramble said Patrick authorized that head, or that his yes for an earlier
+// head carries to it ("<!-- tw:main-card:<head> -->"). Which files count is
+// read from main's verb lists and records/remote-commands.json, checked out
+// at the queue's base, so the pull request cannot change what holds it.
+//
 //     node scripts/dev/Queue-Hold.js
 //
 // Reads QUEUE_REF (github.event.merge_group.head_ref), GITHUB_REPOSITORY,
@@ -61,6 +75,29 @@ function held(pr, events) {
   return '';
 }
 
+// The box's files and the card rules, as main has them (#6392).
+const AUTO_MERGE = require('../ops/Auto-Merge.js');
+const BRAMBLE_LOGIN = 'thornswood-bramble[bot]';
+const CARD_SAYS = /Patrick authorized this head|Patrick's yes for [0-9a-f]+ carries to this head/;
+
+// Why the queue must not land it for want of its card ('' when it needs none
+// or has one): pr as the API gives it, paths every file it changes, scripts
+// what Auto-Merge.js counts as the box's (boxScripts), comments its
+// conversation's comments.
+function cardHeld(pr, paths, scripts, comments) {
+  if (!AUTO_MERGE.CLAUDE_BRANCH_RE.test((pr && pr.head && pr.head.ref) || '')) return '';
+  const box = AUTO_MERGE.boxFiles(paths || [], scripts || []);
+  if (!box.length) return '';
+  const head = String((pr.head && pr.head.sha) || '').toLowerCase();
+  const marker = '<!-- tw:main-card:' + head + ' -->';
+  const ok = head && (comments || []).some((c) => c && c.user && c.user.login === BRAMBLE_LOGIN &&
+    typeof c.body === 'string' && c.body.indexOf(marker) >= 0 && CARD_SAYS.test(c.body));
+  if (ok) return '';
+  const named = box.slice(0, 3).join(', ') + (box.length > 3 ? ', ...' : '');
+  return '#' + pr.number + ' is a Claude session\'s branch that changes what runs on the live box (' + named +
+    '), and Patrick has not authorized its head, ' + head.slice(0, 7) + ', on its Main card';
+}
+
 // One GET of the REST API, and the next page's address from its Link line.
 async function get(base, token, path) {
   const url = /^https?:/.test(path) ? path : base.replace(/\/$/, '') + path;
@@ -79,14 +116,21 @@ async function check(env, say) {
   if (!repo || !token) { say('::error::GITHUB_REPOSITORY and GH_TOKEN must be set'); return 1; }
   const base = env.GITHUB_API_URL || 'https://api.github.com';
   let pr;
-  const events = [];
-  try {
-    pr = (await get(base, token, '/repos/' + repo + '/pulls/' + n)).body;
-    for (let page = '/repos/' + repo + '/issues/' + n + '/timeline?per_page=100'; page;) {
+  const events = [], paths = [], comments = [];
+  const all = async (first, out) => {
+    for (let page = first; page;) {
       const r = await get(base, token, page);
-      for (const e of r.body) events.push(e);
+      for (const e of r.body) out.push(e);
       page = r.next;
     }
+  };
+  try {
+    pr = (await get(base, token, '/repos/' + repo + '/pulls/' + n)).body;
+    await all('/repos/' + repo + '/issues/' + n + '/timeline?per_page=100', events);
+    const files = [];
+    await all('/repos/' + repo + '/pulls/' + n + '/files?per_page=100', files);
+    for (const f of files) { if (f && f.filename) paths.push(f.filename); if (f && f.previous_filename) paths.push(f.previous_filename); }
+    await all('/repos/' + repo + '/issues/' + n + '/comments?per_page=100', comments);
   } catch (e) {
     say('::error::pull request #' + n + ' could not be read, so the queue may not land it: ' + e.message);
     return 1;
@@ -96,11 +140,23 @@ async function check(env, say) {
     say('::error::' + why + ', so the queue may not land it (#7111). Once it is ready for review, or its auto-merge is on again, it can go back in the queue.');
     return 1;
   }
-  say('#' + n + ' is not a draft, and nothing turned its auto-merge off since it entered the queue.');
+  let scripts;
+  try {
+    scripts = AUTO_MERGE.boxScripts(env.CARD_ROOT || require('path').join(__dirname, '..', '..'));
+  } catch (e) {
+    say("::error::main's verb lists or " + AUTO_MERGE.REMOTE_RECORD + ' could not be read, so the queue may not land #' + n + ': ' + e.message);
+    return 1;
+  }
+  const card = cardHeld(pr, paths, scripts, comments);
+  if (card) {
+    say('::error::' + card + ', so the queue may not land it (#6392). Bramble puts it back on auto-merge once Patrick authorizes that head.');
+    return 1;
+  }
+  say('#' + n + ' is not a draft, nothing turned its auto-merge off since it entered the queue, and it needs no Main card or has one for its head.');
   return 0;
 }
 
-module.exports = { queueNumber, held, check, QUEUE_BRANCH };
+module.exports = { queueNumber, held, cardHeld, check, QUEUE_BRANCH, BRAMBLE_LOGIN };
 
 if (require.main === module) {
   // A function's promise, so a stop is a return and not node's exit

@@ -333,8 +333,12 @@ if (!names.length) {
 */
 const builder = read(path.join(ROOT, 'scripts', 'mods', 'Build-ModMenus.py'));
 const modMenus = read(path.join(ROOT, 'launcher', 'app', 'FromGameModMenus.cs'));
+// A profile switch can reuse the same actor. Only RaceMenu's height key clears
+// on that switch (#7103); the old per-frame body node removals must stay gone.
+const frontWithoutHeightReset = front.replace(
+    "sp.callNative('NiOverride', 'RemoveNodeTransformScale', undefined, pc, firstPerson, female, 'NPC', 'RSMPlugin')", '');
 yes('the front plugin has no "body shape" loop any more',
-    front.indexOf('BODY_NODES') < 0 && front.indexOf("guard('body shape'") < 0 && !/RemoveNodeTransform/.test(front));
+    front.indexOf('BODY_NODES') < 0 && front.indexOf("guard('body shape'") < 0 && !/RemoveNodeTransform/.test(frontWithoutHeightReset));
 yes('the RaceMenu menu edit is one of the mod menus the builder makes',
     /\('RaceMenuMenu', 'RaceMenu', 'RaceMenu\.bsa', 'interface\\\\racesex_menu\.swf', 'Data\\\\Interface\\\\racesex_menu\.swf', edit_racemenu, 'movie'\)/.test(builder));
 yes('and it keeps ChangeHeight alone of the Papyrus sliders, and adds no Papyrus category',

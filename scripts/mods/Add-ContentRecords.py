@@ -434,6 +434,9 @@ import struct
 import sys
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from character_colors import HAIR_COLORS, SCALE_COLORS  # noqa: E402
+
 COMPRESSED = 0x00040000
 
 # The other server's full name, lower case. Written as its code points so that
@@ -458,7 +461,7 @@ OTHER_SERVER_LONGER = bytes([111, 108, 105, 118, 97, 114])
 # (Thornswood's own, or Bethesda's records this plugin changes), and the words
 # that name them. A record takes the first row it matches. A record that
 # matches none stops the tool; a row that matches nothing is left out.
-DESCRIPTION_LEAD = "Thornswood's crafting and gathering content: "
+DESCRIPTION_LEAD = "Thornswood's content: "
 DESCRIPTION_BETHESDA = " Changes to Skyrim's: "
 # The file format gives the header's description 512 bytes at most, its closing
 # zero included (UESP, Skyrim Mod:Mod File Format/TES4, SNAM), which is what the
@@ -504,6 +507,7 @@ CONTENTS = (
      'own', 'food and drink'),
     (r'(MISC ThornswoodQuest\w+|ACTI ThornswoodQuestLedgerSource)$', 'own', 'quest items'),
     (r'IMAD Thornswood(Drunk|High|Hangover|Withdrawal)Imod$', 'own', 'the screen looks'),
+    (r'CLFM Thornswood(Hair|Scales)\w+$', 'own', 'character colors'),
     (r'BOOK ThornswoodPassage\w+$', 'own', 'town passages'),
     (r'BOOK ThornswoodWelcome$', 'own', 'welcome letter'),
     (r'COBJ (DLC[12])?Recipe(Weapon\w+Bow|Arrow\w+|TechBolt\w+)$', 'bethesda',
@@ -622,6 +626,31 @@ CATCH_SCALES = 0x50154A2
 CATCH_PERCH = 0x50154A3
 CATCH_SPADETAIL = 0x50154A4
 CATCH_LONGFIN = 0x50154A5
+
+# WHAT THE POLES AND THE TRAP LOOK LIKE (#7680). Until #7680 all four were
+# stick()s, on the charcoal's mesh, so a fishing pole in the pack and on the
+# ground was a lump of charcoal. Each now wears a mesh of Skyrim's own mesh
+# archive, so still no new art ships, and none is Fishing In Skyrim's (its
+# pole asks for its author's permission, which nobody has) or Creation Club's.
+# Read on the box with scripts/dev/List-ToolRecords.py (List-GameData
+# -Lister ToolRecords, gate runs of 30 November 2026):
+#   meshes\clutter\common\fishingpole.nif  Skyrim - Meshes0.bsa  BSXFlags 0xc2,
+#     one rigid body on the CLUTTER layer, box (-10, -7, -8, 3, 168, 3)
+#   meshes\clutter\basket06.nif   BSXFlags 0xc2, CLUTTER, box (-31, -20, -1, 31, 18, 29)
+#   meshes\clutter\quest\tg06charcoalstick.nif  BSXFlags 0xc2, CLUTTER, box (-2, -2, -8, 2, 2, 8)
+# The pole is Skyrim's single fishing pole, the one its FishingPoleCollection
+# rack (STAT 0xEA65B) holds several of; no record of the five masters wears
+# it on its own. It is made as the charcoal stick is, to be carried, dropped
+# and picked up: Havok on (BSXFlags 0x2) and a body on the clutter layer.
+# Its bounds are its box rounded inward by one, as Skyrim's own records round
+# theirs: the charcoal's (-1, -1, -7, 1, 1, 7) and Basket06's
+# (-30, -19, 0, 30, 17, 28) are their boxes above, each side one in.
+# The trap is a wicker basket, Skyrim.esm's Basket MISC (Basket06, 0x9BAF8),
+# whose own bounds are taken as they are. Worth and weight stay Thornswood's.
+POLE_MODEL = 'Clutter\\Common\\FishingPole.nif'
+POLE_BOUNDS = (-9, -6, -7, 2, 167, 2)
+TRAP_MODEL = 'Clutter\\Basket06.nif'
+TRAP_BOUNDS = (-30, -19, 0, 30, 17, 28)
 
 # The three repair kits and the recipes that make them (#1384). After a gap
 # from the catches, so somebody else adding the next record after 0x50154A5
@@ -750,6 +779,14 @@ WOODWORKER_MASTER_RECIPES = (
     (0x0403CF53, 'DLC2RecipeArrowNordic', 'Dragonborn.esm'),
     (0x0403CF54, 'DLC2RecipeArrowStalhrim', 'Dragonborn.esm'),
 )
+
+# These two Dragonborn recipes are already open to Woodwrights by rank (#7958).
+# Skyrim's crafting menu must not wait for DLC2ArrowSmithing or the Stalhrim
+# smithing quest, which never advance here. Thornswood-Last removes HasPerk.
+WOODWORKER_VANILLA_QUEST_CONDITIONS = {
+    0x0403CF53: {(0, 1.0, 74, 0x0403CF52, 0)},  # DLC2ArrowSmithing == 1
+    0x0403CF54: {(0, 1.0, 74, 0x0403CF52, 0), (0, 1.0, 59, 0x0401CAF1, 200)},
+}
 
 LEATHER_STRIPS = 0x000800E4
 TUNDRA_COTTON = 0x0003F7F8
@@ -1192,6 +1229,11 @@ RIVER_WATER_EFFECT_WORDS = ('Unboiled. It can foul you. A minute at a cook fire 
 # block of gamemode.js). Where each one stands is game\data\station-sites.json,
 # kind study, measured by scripts\dev\Build-StationSites.py.
 STUDY_DESK = 0x5018032
+# THE INN'S COOKING POT (#6893): Skyrim's own CraftingCookingPotSm, the pot
+# every inn's cook already uses, placed in an inn that has no cooking station
+# where game\data\station-sites.json, kind cook, measures. It is a master's
+# record, so its form id here is Skyrim.esm's (master 0).
+INN_COOKPOT = 0x001010B3
 STUDY_DESK_MODEL = 'Furniture\\Noble\\NobleDesk01.nif'
 STUDY_DESK_BOUNDS = (-44, -49, 0, 44, 12, 63)
 
@@ -1472,6 +1514,16 @@ WOODWORKING_FLAGS = 0x0002
 
 def own_record(tag, fid, pairs):
     return Rec(tag, 0, fid, FORM_TAIL, pack_subrecords(pairs))
+
+
+def character_color_records():
+    own_index = len(PLUGIN_MASTERS) << 24
+    return [own_record(b'CLFM', own_index | fid, [
+        (b'EDID', zstr('Thornswood' + editor_id)),
+        (b'FULL', zstr(name)),
+        (b'CNAM', bytes((*rgb, 0))),
+        (b'FNAM', struct.pack('<I', 1)),
+    ]) for fid, editor_id, name, rgb in HAIR_COLORS + SCALE_COLORS]
 
 
 def bounds(b):
@@ -2041,10 +2093,10 @@ def thornswood_records(clam, scrap):
         # Never listed (#2487): a key is cut by the server, named, at the forge's lock key.
         cobj(RECIPE_KEY, 'ThornswoodRecipeKey', [(IRON_INGOT, 1)], KEY, FORGE_KEYWORD,
              conditions=(NEVER_TRUE,)),
-        stick(POLE_CRUDE, 'ThornswoodMiscPoleCrude', 'Crude Fishing Pole', 25, 1.0),
-        stick(POLE_FINE, 'ThornswoodMiscPoleFine', 'Fine Fishing Pole', 80, 1.0),
-        stick(POLE_MASTER, 'ThornswoodMiscPoleMaster', 'Master Fishing Pole', 200, 1.0),
-        stick(FISH_TRAP, 'ThornswoodMiscFishTrap', 'Fish Trap', 10, 0.5),
+        misc(POLE_CRUDE, 'ThornswoodMiscPoleCrude', 'Crude Fishing Pole', POLE_MODEL, POLE_BOUNDS, 25, 1.0),
+        misc(POLE_FINE, 'ThornswoodMiscPoleFine', 'Fine Fishing Pole', POLE_MODEL, POLE_BOUNDS, 80, 1.0),
+        misc(POLE_MASTER, 'ThornswoodMiscPoleMaster', 'Master Fishing Pole', POLE_MODEL, POLE_BOUNDS, 200, 1.0),
+        misc(FISH_TRAP, 'ThornswoodMiscFishTrap', 'Fish Trap', TRAP_MODEL, TRAP_BOUNDS, 10, 0.5),
         cobj(RECIPE_POLE_CRUDE, 'ThornswoodRecipePoleCrude',
              [(FIREWOOD, 2), (LEATHER_STRIPS, 1), (TUNDRA_COTTON, 2)], POLE_CRUDE, WOODWORKING_KEYWORD),
         cobj(RECIPE_POLE_FINE, 'ThornswoodRecipePoleFine',
@@ -2281,7 +2333,7 @@ STATION_SITES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__
                                               'game', 'data', 'station-sites.json'))
 STATION_NAMES = {KILN: 'charcoal kilns', SALT_QUARRY: 'salt quarries', BEEHIVE: 'beehives',
                  ALCHEMY_LAB: 'alchemy labs', WELL_BUCKET: 'well buckets', RIVER_BUCKET: 'water buckets',
-                 STUDY_DESK: 'study desks'}
+                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots'}
 STATION_BASES = set(STATION_NAMES)
 QUEST_CONTENT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                              'game', 'data', 'quest-content.json'))
@@ -2745,9 +2797,9 @@ PLUGIN = 'Thornswood-Content.esp'
 PLUGIN_MASTERS = ('Skyrim.esm', 'Update.esm', 'Dawnguard.esm', 'HearthFires.esm', 'Dragonborn.esm')
 PLUGIN_AUTHOR = 'Thornswood'
 HEDR_VERSION = 1.71
-NEXT_OBJECT_ID = 0x00E80054
+NEXT_OBJECT_ID = 0x00E8005A
 GROUP_ORDER = (b'KYWD', b'ACTI', b'BOOK', b'MISC', b'KEYM', b'FLOR', b'FURN', b'COBJ', b'CELL', b'WRLD',
-               b'MGEF', b'ALCH', b'IMAD')
+               b'MGEF', b'ALCH', b'IMAD', b'CLFM')
 # A group header ends in eight bytes the game does not read: a date and
 # version control numbers in the Creation Kit's files. This writes them as
 # nothing; GROUP_STAMP is the last four, which new_group() takes.
@@ -2919,7 +2971,7 @@ def main():
             return 1
         scrap.append(Rec(r.tag, r.flags, r.fid, r.extra, pack_subrecords([(t, b) for t, b in pairs if t != b'BNAM'])))
     own = thornswood_records(clam, scrap)
-    own += seasonal_records()
+    own += seasonal_records() + character_color_records()
     if len({r.fid for r in own}) != len(own):
         raise ValueError('Two authored records share a form ID')
     unmade = sorted(remade - set(r.fid for r in own))
@@ -2953,6 +3005,12 @@ def main():
                   % (master, fid & 0xFFFFFF, r.editor_id(), edid))
             return 1
         set_bnam(r, WOODWORKING_KEYWORD)
+        quest_conditions = WOODWORKER_VANILLA_QUEST_CONDITIONS.get(fid)
+        if quest_conditions:
+            r.data = pack_subrecords([
+                (tag, body) for tag, body in subrecords(r.data)
+                if tag != b'CTDA' or struct.unpack_from('<B3xfH2xII', body) not in quest_conditions
+            ])
         wood.append(r)
 
     # COOKING QUALITY (#2906): the burnt meal and a fine record of every dish,
@@ -3010,7 +3068,9 @@ def main():
     want, want_cell, want_world = {}, {}, {}
     quest_doc = quest_content()
     quest_sites = quest_doc['sites']
-    authored_sites = dict(sites['sites'])
+    # A site the server stands (#6893, standBy server) is in a cell this plugin
+    # cannot place into: the gamemode stands it, so it is not written here.
+    authored_sites = {n: r for n, r in sites['sites'].items() if r.get('standBy') != 'server'}
     if set(authored_sites) & set(quest_sites):
         raise ValueError('A quest and a station share a site name')
     authored_sites.update(quest_sites)
