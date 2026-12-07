@@ -58,6 +58,9 @@ const id = w.idOf;
 const HALL = '19bad4:Skyrim Unbound.esp', HALL_POS = [3755.7, -495.7, -207.7];
 const TAMRIEL = '3c:Skyrim.esm', START = [19189.1, -12006.5, -4558.4];   // Whiterun's start spot, chargen.json
 const TUNIC = '1be1a:Skyrim.esm', BOOTS = '1be1b:Skyrim.esm';
+const BREAD = '65c98:Skyrim.esm', WATER = '13f598:WindhelmSSE.esp';
+const HAMMER = '5cae1:Skyrim.esm', INGOT = '5ace4:Skyrim.esm', LEATHER = 'db5d2:Skyrim.esm';
+const CHARCOAL = '15481:Thornswood-Content.esp';
 const RTUNIC = 'bfd98:Playable Rieklings.esp', RWRAPS = 'bfdb1:Playable Rieklings.esp';
 const RIEKLING = 'a6746:Playable Rieklings.esp';
 [TUNIC, BOOTS, RTUNIC, RWRAPS].forEach(function (d) { w.record(d, 'ARMO'); });
@@ -126,8 +129,9 @@ const row = w.row(NELL);
 yes('B1 confirming Whiterun sends her to its start spot, not its inn (' + row.worldOrCellDesc + ' ' + row.pos.map(Math.round).join(',') + ')',
     row.worldOrCellDesc === TAMRIEL && Math.hypot(row.pos[0] - START[0], row.pos[1] - START[1]) < 50);
 yes('B1 and creation is over', stage(NELL) === 'done' && !panel(NELL).creating);
-yes('B2 she has 40 gold and nothing else but her clothes (' + packList(NELL).join(', ') + ')',
-    w.count(NELL, 0xf) === 40 && packList(NELL).length === 3);
+yes('B2 she has 40 gold, clothes, two bread and two clean water (' + packList(NELL).join(', ') + ')',
+    w.count(NELL, 0xf) === 40 && w.count(NELL,id(TUNIC)) === 1 && w.count(NELL,id(BOOTS)) === 1 &&
+    w.count(NELL,id(BREAD)) === 2 && w.count(NELL,id(WATER)) === 2 && packList(NELL).length === 5);
 yes('B3 one line says her first steps are on the panel behind K (' + w.heardSince(NELL, heardAt).join(' | ') + ')',
     w.heardSince(NELL, heardAt).filter(function (l) { return l === 'Your first steps in Whiterun are on the panel behind K.'; }).length === 1);
 yes('B4 Elder, made before any of this, is shown none', !panel(ELDER).firstSteps && !w.prop(ELDER, 'thornswoodFirstSteps'));
@@ -142,8 +146,9 @@ yes('C2 picking Miner hands her a pickaxe (' + w.heardSince(NELL, heardAt).join(
 const before = packList(NELL).length;
 heardAt = w.heard(NELL).length;
 say(NELL, '/pick profession smith platewright');
-yes('C3 Smith and Platewright, a hammer (' + w.heardSince(NELL, heardAt).join(' | ') + ')',
-    ch(NELL).prof === 'smith' && ch(NELL).half === 'platewright' && packList(NELL).length === before + 1 && /hammer/i.test(w.heardSince(NELL, heardAt).join(' ')));
+yes('C3 Smith and Platewright, a hammer and the first plateworking supplies (' + w.heardSince(NELL, heardAt).join(' | ') + ')',
+    ch(NELL).prof === 'smith' && ch(NELL).half === 'platewright' && packList(NELL).length === before + 4 &&
+    [HAMMER, INGOT, LEATHER, CHARCOAL].every(function (item) { return w.count(NELL,id(item)) === 1; }) && /hammer/i.test(w.heardSince(NELL, heardAt).join(' ')));
 yes('C4 the pick step ticked', steps(NELL).pick === true);
 
 // ---------------------------------------------------------- D. first steps --

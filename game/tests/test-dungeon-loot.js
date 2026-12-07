@@ -257,7 +257,8 @@ if (block) {
   yes('the knapsack keeps its rest like any chest', api.onChest(actor, 0x1003) === null);
 
   // #510, Patrick 12 Oct: the boss chest at the end of a place pays one
-  // tier above the place. A tier 4 place has nothing above it and stays 4.
+  // tier above the place. Since #8102 a tier 5 place has nothing above it
+  // and stays 5; a tier 4 place's boss chest pays tier 5.
   // The rest is still the place's. Every one of these fails on the gamemode
   // before the change, where a boss chest paid the place's own tier.
   const bossRig = rig(function () { return 0; });
@@ -290,21 +291,33 @@ if (block) {
   bossRig.putActor(3, '142f0:Dragonborn.esm');
   bossRig.putChest(0x2003, 'DLC2TreasRieklingChestBoss');
   const boss4 = bossRig.onChest(3, 0x2003);
-  yes('a boss chest in a tier 4 place stays a tier 4 pile',
-    !!boss4 && boss4.tier === 4 && boss4.gold === bossRig.GOLD_SPAN[4][0]);
+  yes('a boss chest in a tier 4 place pays a tier 5 pile (#8102)',
+    !!boss4 && boss4.tier === 5 && boss4.gold === bossRig.GOLD_SPAN[5][0]);
   bossRig.putChest(0x2004, 'DLC2RR02BossChest');
   const bossName = bossRig.onChest(1, 0x2004);
   yes('a chest named BossChest is a boss chest too', !!bossName && bossName.tier === 2);
   bossRig.putChest(0x2005, 'TreasBanditChestBossEMPTY');
   const bossEmpty = bossRig.onChest(1, 0x2005);
   yes('the boss chests Skyrim leaves empty pay the boss pile', !!bossEmpty && bossEmpty.tier === 2);
-  yes('the tier above stops at 4', typeof bossRig.payTierFor === 'function'
+  yes('the tier above stops at 5 (#8102)', typeof bossRig.payTierFor === 'function'
     && bossRig.payTierFor(3, 'TreasFalmerChestBoss') === 4
-    && bossRig.payTierFor(4, 'TreasFalmerChestBoss') === 4
+    && bossRig.payTierFor(4, 'TreasFalmerChestBoss') === 5
+    && bossRig.payTierFor(5, 'TreasFalmerChestBoss') === 5
     && bossRig.payTierFor(2, 'TreasFalmerChest') === 2);
+  // #8102: tier 5 is a whole row, the next step of every column.
+  yes('tier 5 has a row in every table', [bossRig.RETURN_MIN, bossRig.GOLD_SPAN, bossRig.TOME_CHANCE,
+    bossRig.EXCL_CHANCE, bossRig.GOODS_CHANCE].every(function (t) { return t[5] !== undefined; }));
+  yes('tier 5 rests longest and pays the most gold',
+    bossRig.RETURN_MIN[5] > bossRig.RETURN_MIN[4] && bossRig.GOLD_SPAN[5][0] > bossRig.GOLD_SPAN[4][0]
+    && bossRig.GOLD_SPAN[5][1] > bossRig.GOLD_SPAN[4][1]);
+  yes('tier 5 tomes reach master more often than tier 4', bossRig.ranksFor(5).indexOf('master') >= 0);
+  const top = bossRig.roll(5, function () { return 0; });
+  yes('a tier 5 roll stays tier 5 and pays its least gold', top.tier === 5 && top.gold === bossRig.GOLD_SPAN[5][0]);
+  yes('a roll above the top is a tier 5 roll', bossRig.roll(9, function () { return 0; }).tier === 5);
 
   // #510, Patrick 12 Oct, the extras: every boss chest holds a tome or a
-  // burial piece for certain, and a boss chest in a tier 4 place rolls the
+  // burial piece for certain, and a boss chest in a tier 5 place (tier 4 until
+  // #8102) rolls the
   // burial piece a second time. These fail on the gamemode before the extras.
   const special = function (rolled) {
     return !!rolled && rolled.items.some(function (it) { return it.exclusive || !!it.rank; });
@@ -336,8 +349,12 @@ if (block) {
   luckyRig.putActor(3, '142f0:Dragonborn.esm');
   luckyRig.putChest(0x2200, 'TreasDraugrChestBoss');
   luckyRig.putChest(0x2201, 'TreasureChestLarge');
-  yes('a boss chest in a tier 4 place rolls the burial piece twice', burials(luckyRig.onChest(3, 0x2200)) === 2);
+  const fromFour = luckyRig.onChest(3, 0x2200);
+  yes('a boss chest in a tier 4 place pays tier 5 and rolls the burial piece once (#8102)',
+    !!fromFour && fromFour.tier === 5 && burials(fromFour) === 1);
   yes('an ordinary chest there rolls it once', burials(luckyRig.onChest(3, 0x2201)) === 1);
+  yes('a boss pile at the top tier rolls the burial piece twice',
+    burials(luckyRig.roll(5, function () { return 0; }, { secondExclusive: true })) === 2);
   luckyRig.putActor(4, '142f3:Dragonborn.esm');
   luckyRig.putChest(0x2202, 'TreasDraugrChestBoss');
   const fromThree = luckyRig.onChest(4, 0x2202);

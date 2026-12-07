@@ -230,7 +230,7 @@ The map menu shows a strip at the top while it is open (#3156, Patrick's
 C of 22 Oct 2026):
 
 - The date, the game's own: the day and the month are today's in UTC,
-  and the year is 4E 252 in 2026, turning with the real year. No day of
+  and the year is 4E 205 in 2026, turning with the real year. No day of
   the week, because the game counts that on its own for each person.
 - The season, the next one, and how long until it turns.
 - The server clock: the box's own time, Mountain time, which is the
@@ -255,6 +255,10 @@ weather.
 
 Standing in the coals deals about 7 health a second. That is the flame,
 not the meter. You can read Burning and also be on fire.
+
+A forge's own fire burns like any other flame (#7483). Its heat for the
+smith is where the smith stands, which only warms: using a forge, a
+smelter or a cooking spit never sets you alight.
 
 Being on fire supplies the same 34 warmth as a normal fire at your feet,
 even after you leave the coals or catch fire from someone else. It uses the

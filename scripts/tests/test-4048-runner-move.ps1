@@ -131,7 +131,7 @@ $verifyInput = @{
   Listeners = @([pscustomobject]@{ ExecutablePath = 'R:\Thornswood-RunnerPR\bin\Runner.Listener.exe' })
   Profiles = @([pscustomobject]@{ LocalPath = 'C:\Users\thornswood-pr'; SID = 'S-1-5-21-100-200-300-1001' })
   Registrations = @([pscustomobject]@{ name = 'thornswood-pr-one'; status = 'online'; labels = @([pscustomobject]@{ name = 'thornswood-pr' }) })
-  RunnerName = 'thornswood-pr-one'; NeedsBuildLabel = $false; NeedsPrBuildLabel = $false
+  RunnerName = 'thornswood-pr-one'; NeedsPrBuildLabel = $false
 }
 $verified = $false
 if (Get-Command Confirm-RunnerMove -ErrorAction SilentlyContinue) { $verified = Confirm-RunnerMove @verifyInput }
@@ -146,7 +146,6 @@ foreach ($case in @(
   @{ Name = 'a second suffixed profile'; Key = 'Profiles'; Value = @($verifyInput.Profiles[0], [pscustomobject]@{ LocalPath = 'C:\Users\thornswood-pr.ONE'; SID = 'S-1-5-21-100-200-300-1001' }); Reason = 'profile' },
   @{ Name = 'an offline registration'; Key = 'Registrations'; Value = @([pscustomobject]@{ name = 'thornswood-pr-one'; status = 'offline'; labels = @([pscustomobject]@{ name = 'thornswood-pr' }) }); Reason = 'online' },
   @{ Name = 'duplicate registrations'; Key = 'Registrations'; Value = @($verifyInput.Registrations[0], $verifyInput.Registrations[0]); Reason = 'registration' },
-  @{ Name = 'a missing required build label'; Key = 'NeedsBuildLabel'; Value = $true; Reason = 'label' },
   @{ Name = 'a missing required pull request build label (#4010)'; Key = 'NeedsPrBuildLabel'; Value = $true; Reason = 'label' },
   @{ Name = 'a pull request build label records\pr-build-runners.json does not give it'; Key = 'Registrations'; Value = @([pscustomobject]@{ name = 'thornswood-pr-one'; status = 'online'; labels = @([pscustomobject]@{ name = 'thornswood-pr' }, [pscustomobject]@{ name = 'thornswood-pr-build' }) }); Reason = 'label' }
 )) {
@@ -180,7 +179,6 @@ if ((Test-Path -LiteralPath $coordinator) -and [Environment]::OSVersion.Platform
     # below are stand-ins and the child installer is a scratch marker writer.
     # The original guard was exercised against the real host above.
     [IO.File]::AppendAllText((Join-Path $deploy 'RunnerDriveMove.ps1'), "`nfunction Assert-MoveAdministrator { }`n")
-    [IO.File]::WriteAllText((Join-Path $fixture 'records\build-runners.json'), '{"label":"thornswood-build","offBox":[]}')
     [IO.File]::WriteAllText((Join-Path $fixture 'records\pr-build-runners.json'), '{"label":"thornswood-pr-build","offBox":[]}')
     [IO.File]::WriteAllText((Join-Path $deploy 'Install-Runner.ps1'), @'
 param([int]$Number, [switch]$OffBox, [string]$Root, [switch]$NoPause, [string]$AllowHost)
