@@ -103,6 +103,13 @@ function fakeMp(store, extra) {
       if (!store[id]) { store[id] = {}; }
       store[id][key] = JSON.parse(JSON.stringify(v));
     },
+    // The fork's two-pack write (#5814): both packs, as set writes each.
+    setInventoriesTogether: function (a, packA, b, packB) {
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      mp.set(a, 'inventory', packA);
+      mp.set(b, 'inventory', packB);
+      return true;
+    },
     lookupEspmRecordById: function () { return null; }
   };
   for (const k in (extra || {})) { mp[k] = extra[k]; }
@@ -374,8 +381,9 @@ const WRITERS = {
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
   'property/takeBlankMold': [1, 'only takes a mold away'],
   'spoils/purse': [1, 'THE MINT: forty gold, once per account'],
-  'trade/moveById': [2, 'moves a pile from one pack to the other, one write each (section 4)'],
-  'trade/saleById': [2, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; one write each (section 4)'],
+  'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
+  'trade/saleById': [1, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; both packs in one bothPacks (section 4)'],
+  'trade/bothPacks': [1, 'sets the two packs moveById or saleById worked out, both or neither, through mp.setInventoriesTogether (#5814); it adds nothing of its own, and a new caller of it is a new writer this list fails on'],
   'durability/writePack': [1, 'writes back a pack or chest it has just read: a stack renamed for its condition, or a kit or a broken piece taken away. No base is added and no count grows (test-1384-condition.js)'],
   'spoilage/writeInventory': [1, 'writes back a pack or chest it has just read: food renamed for its days left or its salting or smoking, food that went off turned into as many Spoiled Food (19100:Thornswood-Content.esp, never gold) named for it, and the Salt Pile or Firewood a cook used. A preserved stack is split off the stack it came from, so no count grows (#3163, test-3163-spoilage.js)'],
   'farming/compost': [2, 'one Spoiled Food taken off the pack it has just read to work into a plot, and that same pack put back as it was when the plot will not take the write; it never adds (#3526, test-3526-compost.js)'],
@@ -386,11 +394,17 @@ const WRITERS = {
 
 const writes = {};
 {
-  const re = /\bmp\.set\(\s*[^,()]+,\s*(['"])inventory\1/g;
-  let m;
-  while ((m = re.exec(code)) !== null) {
-    const at = where(m.index);
-    (writes[at] = writes[at] || []).push(lineOf(m.index));
+  // A pack is written by mp.set of 'inventory', by mp.setInventoriesTogether
+  // (both packs, #5814), or by a call to the trade block's bothPacks, which
+  // makes that one and is counted where it is called.
+  const res = [/\bmp\.set\(\s*[^,()]+,\s*(['"])inventory\1/g, /\bmp\.setInventoriesTogether\(/g,
+               /(?<!function )\bbothPacks\(/g];
+  for (const re of res) {
+    let m;
+    while ((m = re.exec(code)) !== null) {
+      const at = where(m.index);
+      (writes[at] = writes[at] || []).push(lineOf(m.index));
+    }
   }
 }
 yes('the writes into a pack were found at all', Object.keys(writes).length >= 10);
@@ -480,7 +494,7 @@ for (const at of Object.keys(WRITERS)) {
     /var list = owing\[keys\[k\]\];/.test(payOwed) && /packs\.begin\(to, giveCut\(rows\), 'owed'/.test(payOwed) &&
     /if \(!landed\) \{ return ''; \}/.test(landOwed) && /return !paid\[r\.id\];/.test(landOwed));
   const putOne = lift('  function putOne(entries, itemDesc) {', '\n  }\n') || '';
-  const pickFn = lift('    function pick(actorId, refHex) {', '\n    }\n') || '';
+  const pickFn = lift('    function pick(actorId, refHex, cmd) {', '\n    }\n') || '';
   yes('furniture\'s putOne adds one item and refuses gold, and pick hands it to packFirst after taking the piece off the register',
     /baseId === 0xF\) \{ return null; \}/.test(putOne) && (putOne.match(/\+ 1|\.push\(/g) || []).length === 2 &&
     /count: 1 \}\);/.test(putOne) && /taken: \[\]/.test(putOne) &&
@@ -550,7 +564,7 @@ for (const at of Object.keys(WRITERS)) {
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
       /addItemsAtomic\(actorId,goods\)/.test(reward) &&
-      /var GOLD_SPAN = \{ 1: \[5, 15\], 2: \[12, 35\], 3: \[25, 70\], 4: \[50, 120\] \};/.test(code));
+      /var GOLD_SPAN = \{ 1: \[5, 15\], 2: \[12, 35\], 3: \[25, 70\], 4: \[50, 120\], 5: \[100, 250\] \};/.test(code));
 }
 
 {
