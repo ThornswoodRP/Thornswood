@@ -211,6 +211,11 @@ link, and the old line goes.
 - **Everything in the world has a recipe except named uniques and quest
   items.** 22 Oct 2026,
   [#3132](https://github.com/EvilPatrick06/Thornswood/issues/3132#issuecomment-6335276565).
+- **Ordinary gear whose only recipe waits on a vanilla quest gets that quest
+  condition taken off so anyone of the right trade and rank can make it, while
+  named uniques and quest items stay hidden and no commission asks for them.**
+  (dec_IJbh_4QRLfGQuQ4dhUUjqg) 6 Dec 2026,
+  [#8227](https://github.com/ThornswoodRP/Thornswood/issues/8227#issuecomment-7469809650).
 - **A ship's hold pays a freight fee per load that leaves the world**, as a
   coin sink that helps balance the economy. 22 Oct 2026,
   [#512](https://github.com/EvilPatrick06/Thornswood/issues/512#issuecomment-6335277509).
