@@ -388,6 +388,7 @@ because each reads the one before.
 | `WATERS` | `Build-WaterTable.js` | `waters.json` | `Build-WaterTable.js:install` |
 | `FIRE_SPOTS` | `Build-FireTable.js`: every placed reference of a lit fire base, by the cell or worldspace it stands in (#4940) | `fires.json` | `Build-FireTable.js:TABLES.write('FIRE_SPOTS'` |
 | `TENT_SPOTS` | `Build-TentTable.js`: every placed tent, by the cell or worldspace it stands in, turned and scaled, with the box its model fills (#6479) | `tents.json` | `Build-TentTable.js:TABLES.write('TENT_SPOTS'` |
+| `GROUND` | `Build-GroundTable.js`: the snow on the ground of every exterior cell, every cell's and worldspace's water plane and every placed water, so the server measures the snow underfoot and the water itself (#8318) | `ground.json` | `Build-GroundTable.js:TABLES.write('GROUND'` |
 | `WEATHER` | `Build-WeatherTable.js` | `weather.json` | `Build-WeatherTable.js:install` |
 | `WARMTH` | `Build-WarmthTable.js` | `warmth.json` | `Build-WarmthTable.js:install` |
 | `FOODS` | `Build-FoodTable.js` | `food.json` | `Build-FoodTable.js:install` |

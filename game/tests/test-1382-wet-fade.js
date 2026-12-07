@@ -25,9 +25,24 @@ const a = src.indexOf(A);
 const b = a < 0 ? -1 : src.indexOf(B, a);
 let block = (a >= 0 && b >= 0) ? src.slice(a, b) : null;
 
+/*
+  THE WATER, THE SNOW AND THE NIGHT ARE THE SERVER'S (#8318): it measures
+  them from the GROUND table and its own clock, whatever the client's line
+  says. So the rig has a lake under its one cell at 0, a cell of snow at
+  1,0, and a clock at noon UTC, and somebody whose client says water,
+  shallows or snow is stood where it is true.
+*/
+const GROUND = {
+  snow: { 'cell:X.esm': { '1|0': 1 } },
+  water: { worlds: { 'cell:X.esm': 0 }, cells: {}, rooms: {} },
+  placed: {}
+};
+const STAND = { water: [0, 0, -100], shallow: [0, 0, -30], snow: [5000, 0, 100] };
+const NOON = Date.UTC(2001, 8, 9, 12, 0, 0);
+
 function rig(startAt) {
   const store = {};
-  const clock = { now: startAt || 1000000000000 };
+  const clock = { now: startAt || NOON };
   const said = [];
   const g = {};
   const Fake = {
@@ -35,6 +50,7 @@ function rig(startAt) {
     getDescFromId: function () { return ''; },
     get: function (id, key) { if (id === 0 && key === 'onlinePlayers') { return Object.keys(store).map(Number); }
       if (key === 'worldOrCellDesc') { return (store[id] && store[id].cell) || 'cell:X.esm'; }
+      if (key === 'pos') { return (store[id] && store[id].pos) || [0, 0, 100]; }
       return store[id] ? store[id].v : undefined;
     },
     set: function (id, key, v) {
@@ -45,7 +61,7 @@ function rig(startAt) {
   const FakeDate = { now: function () { return clock.now; } };
   const fn = new Function(
     'globalThis', 'mp', 'Date', 'console', 'setInterval', 'clearInterval',
-    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite',
+    'guard', 'notify', 'say', 'Math', 'Number', 'String', 'Object', 'isFinite', 'WORLDSPACES', 'GROUND',
     block + '\nreturn globalThis.__thornswoodNeeds;');
   const api = fn(
     g, Fake, FakeDate, { log: function () { } },
@@ -53,7 +69,22 @@ function rig(startAt) {
     function (n, f) { return f; },
     function (id, line) { said.push(line); },
     function (id, line) { said.push(line); },
-    Math, Number, String, Object, isFinite);
+    Math, Number, String, Object, isFinite, new Set(['cell:X.esm']), GROUND);
+  /*
+    THE ROOM IS THE CELL (#7805): the rig's one cell is out of doors, so
+    somebody whose client says indoors is stood in a room first, the only
+    place a real client says it, and taken back out for anything out of
+    doors. The water, the shallows and the snow are where GROUND has them
+    (#8318), and anything else is dry bare ground.
+  */
+  const placeSaid = api.place;
+  api.place = function (id, kind) {
+    if (!store[id]) { store[id] = {}; }
+    if (kind === 'indoors') { store[id].cell = 'room:X.esm'; }
+    else { delete store[id].cell; }
+    store[id].pos = (STAND[kind] || [0, 0, 100]).slice();
+    return placeSaid.apply(this, arguments);
+  };
   api.clock = clock;
   api.said = said;
   api.seed = function (id) { Fake.set(id, 'x', api.fresh()); };
