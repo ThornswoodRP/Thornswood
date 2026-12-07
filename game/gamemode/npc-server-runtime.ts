@@ -842,7 +842,32 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       } catch(e) {reject(id,e);}
     }
+    followWaiting();
     wake();
+  }
+  /*
+    A PET WITH NO WALKABLE GROUND UNDER IT (#8109): set down beside its owner
+    where no navmesh is read, or that has none in reach (a ledge, a roof, a
+    room with no navmesh). It is not searched for a floor and set down away
+    from its owner, and it is not given up on: it stands where it is, and
+    once its owner is in another room or world, or more than FOLLOW_RUN
+    away, it is set down beside them and prepared there. A pet told to stay
+    stands.
+  */
+  const waitingPets=new Map();
+  function followWaiting() {
+    for(const [id,wp] of waitingPets) {
+      const policy=policies.get(id);
+      if(!policy || !policy.follow) continue;
+      const o=humans.get(policy.follow);
+      if(!o || o.cellOrWorld===wp.cell && distance(o.pos,wp.pos)<=FOLLOW_RUN) continue;
+      waitingPets.delete(id);
+      try {
+        nativeCall('set',id,'locationalData',{cellOrWorldDesc:nativeCall('getDescFromId',o.cellOrWorld),
+          pos:o.pos.slice(),rot:o.rot.slice()});
+        preparing.push(id);
+      } catch(e) {reject(id,e);}
+    }
   }
   function meshTick() {
     armed.delete(meshTick);
@@ -884,6 +909,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const bank=ensureBank(state.cellOrWorld,state.pos);
         if(!bank.ready) { bank.waiting.push({id,state,saved}); continue; }
         const node=locate(bank,state.pos,state);
+        if(!node && policies.get(id) && policies.get(id).follow) {
+          waitingPets.set(id,{id,cell:state.cellOrWorld,pos:state.pos.slice()});
+          nativeCall('stopNpcMovement',id);
+          continue;
+        }
         if(!node) { strand(id,state,saved,bank); continue; }
         // Set down beyond its leash at an earlier start (#2067).
         const policy=policies.get(id);
@@ -1402,7 +1432,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function idle(id) {
     const a=actors.get(id);
     if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
-    actors.delete(id);held.delete(id);near.delete(id);
+    actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;
       if(entryId===id) list.splice(i,1);
@@ -1441,6 +1471,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     policy.follow=ownerId>>>0;
     if(!policy.follow && a) {policy.home=a.pos.slice();policy.cell=a.cell;policy.leash=STAY_LEASH;policy.settled=true;}
     if(a) {a.path=[];a.goal=null;a.dwell=0;}
+    // Tamed where it found no floor (held, searched or given up on): it is a
+    // pet with no walkable ground under it, and waits for its owner as one.
+    if(policy.follow && !a) {
+      let s=null;
+      try {s=nativeCall('getNpcAIState',id);} catch(e) {return true;}
+      if(!validState(s)) return true;
+      idle(id);unavailable.delete(id);failed=unavailable.size;
+      waitingPets.set(id,{id,cell:s.cellOrWorld,pos:s.pos.slice()});
+    }
     return true;
   }
   return {stop,start,enroll,forget,handover,follow,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {

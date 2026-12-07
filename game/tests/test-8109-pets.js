@@ -6,8 +6,8 @@
 // Three parts, each run from the built game/gamemode.js:
 // - R: the shared NPC runtime walks a pet after its owner on the navmesh,
 //   sets it down beside them after a door or a long way, waits where no
-//   navmesh is read, stays when told, and keeps it (and a stray) out of every
-//   fight both ways.
+//   navmesh is read (also when it came out or was tamed there), stays when
+//   told, and keeps it (and a stray) out of every fight both ways.
 // - P: the NPC population makes a marked pet or stray docile, names whom a
 //   pet follows, and keeps both off staff's kill and despawn lists.
 // - B: the pets block against a stand-in engine: dens in the right tier
@@ -278,6 +278,32 @@ test('R7 an owner who is not connected leaves the pet standing', () => {
   w.stop();
 });
 
+test('R8 a pet brought out where no navmesh is read stands, and is set down beside its owner once they move on', () => {
+  const w = world({ ids:[1], humans:[OWNER], npc:{ 1:{ cellOrWorld:0x62, pos:[50,50,0] } },
+    human:{ [OWNER]:{ cellOrWorld:0x62, pos:[60,60,0] } }, population:petPolicy(OWNER) });
+  w.advance(10000);
+  assert.equal(w.all().unavailable, 0, 'not given up on');
+  assert.equal(w.teleports.length, 0, 'its owner is beside it, so it stands');
+  w.states.get(OWNER).cellOrWorld = 60; w.states.get(OWNER).pos = [900,300,0];
+  w.advance(8000);
+  assert.ok(w.teleports.some(t => t.id === 1 && t.cell === 60), 'set down beside its owner');
+  assert.ok(w.status(1) && w.status(1).cell === 60, 'and walking in the runtime there');
+  w.stop();
+});
+
+test('R9 a stray tamed where it found no floor becomes a pet waiting for its owner, not one given up on', () => {
+  const w = world({ ids:[1], humans:[OWNER], npc:{ 1:{ cellOrWorld:0x62, pos:[50,50,0] } },
+    human:{ [OWNER]:{ cellOrWorld:0x62, pos:[60,60,0] } }, population:petPolicy(0) });
+  w.advance(10000);
+  assert.equal(w.all().unavailable, 1, 'control: a stray with no floor is given up on');
+  assert.equal(w.runtime.follow(1, OWNER), true);
+  assert.equal(w.all().unavailable, 0);
+  w.states.get(OWNER).cellOrWorld = 60; w.states.get(OWNER).pos = [900,300,0];
+  w.advance(8000);
+  assert.ok(w.status(1) && w.status(1).cell === 60, 'it came to its owner');
+  w.stop();
+});
+
 // --------------------------------------------------------- the population --
 
 test('P1 the pet marker makes a commanded spawn docile, names its owner, and keeps it off staff\'s lists', () => {
@@ -304,6 +330,11 @@ test('P1 the pet marker makes a commanded spawn docile, names its owner, and kee
   assert.equal(stray.docile, true); assert.equal(stray.follow, 0, 'a stray follows nobody');
   assert.ok(!spawn.docile && !spawn.follow, 'an ordinary spawn is not');
   assert.equal(pop.configure(OLD, state), null, 'a pet left from an earlier run is not admitted');
+  const STAY = 0xff000064;
+  props.set(STAY + ':thornswoodNpcCommanded', { run:'run-now' });
+  props.set(STAY + ':thornswoodNpcPet', { run:'run-now', owner:0xff000a01, stay:true });
+  const stay = plain(pop.configure(STAY, state));
+  assert.equal(stay.docile, true); assert.equal(stay.follow, 0, 'a pet told to stay follows nobody after a reload');
   assert.equal(pop.isTemporary(PET), true, 'a pet goes when it dies, like a spawn nobody kept');
   assert.equal(pop.staffKillable(PET), false); assert.equal(pop.staffKillable(STRAY), false);
   assert.equal(pop.staffKillable(SPAWN), true, 'control: a spawn is staff\'s to kill');
@@ -537,10 +568,12 @@ test('B7 Stay, Follow and Let it go are buttons on the pet\'s own panel; somebod
   assert.deepEqual(t.panel(SELF).buttons.map(b => b.do), ['close', 'free', 'stay']);
   t.say(['/pet', 'stay']);
   assert.deepEqual(t.follows.at(-1), { id:dog, owner:0 });
+  assert.equal(t.props.get(dog + ':thornswoodNpcPet').stay, true, 'staying is on its marker, for a reload');
   t.api.pressed(SELF, dog);
   assert.deepEqual(t.panel(SELF).buttons.map(b => b.do), ['close', 'free', 'follow']);
   t.say(['/pet', 'follow']);
   assert.deepEqual(t.follows.at(-1), { id:dog, owner:SELF });
+  assert.equal(t.props.get(dog + ':thornswoodNpcPet').stay, undefined);
   t.api.pressed(SELF, dog);
   t.say(['/pet', 'free']);
   assert.deepEqual(t.panel(SELF).buttons.map(b => b.do), ['close', 'freeyes'], 'asked twice');

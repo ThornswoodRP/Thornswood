@@ -73814,7 +73814,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
   api.makeProperty('thornswoodNpcPatrol',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
-  // A pet or a stray waiting to be tamed (#8109) carries {run, owner} or
+  // A pet or a stray waiting to be tamed (#8109) carries {run, owner}
+  // ({run, owner, stay} when told to stay, which follows nobody) or
   // {run, den} beside the spawn command's {run} marker, set by the pets block
   // before admission. It is temporary like a spawn nobody kept (gone when it
   // dies or the server starts again), joins no habitat bucket, is docile, and
@@ -73929,7 +73930,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         rule={cell,commanded:true,keep:kept,row:[null,base,call('getDescFromId',cell),anchor,1024,45,null,null,0]};
         const petMark=kept ? null : call('get',id,'thornswoodNpcPet');
         if(petMark && typeof petMark==='object' && petMark.run===marker.run) {
-          rule.pet={owner:Number.isInteger(petMark.owner) && petMark.owner>0 ? petMark.owner>>>0 : 0};
+          rule.pet={owner:Number.isInteger(petMark.owner) && petMark.owner>0 && petMark.stay!==true ? petMark.owner>>>0 : 0};
           rule.row[4]=PET_LEASH;
         }
       } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
@@ -74891,7 +74892,32 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         }
       } catch(e) {reject(id,e);}
     }
+    followWaiting();
     wake();
+  }
+  /*
+    A PET WITH NO WALKABLE GROUND UNDER IT (#8109): set down beside its owner
+    where no navmesh is read, or that has none in reach (a ledge, a roof, a
+    room with no navmesh). It is not searched for a floor and set down away
+    from its owner, and it is not given up on: it stands where it is, and
+    once its owner is in another room or world, or more than FOLLOW_RUN
+    away, it is set down beside them and prepared there. A pet told to stay
+    stands.
+  */
+  const waitingPets=new Map();
+  function followWaiting() {
+    for(const [id,wp] of waitingPets) {
+      const policy=policies.get(id);
+      if(!policy || !policy.follow) continue;
+      const o=humans.get(policy.follow);
+      if(!o || o.cellOrWorld===wp.cell && distance(o.pos,wp.pos)<=FOLLOW_RUN) continue;
+      waitingPets.delete(id);
+      try {
+        nativeCall('set',id,'locationalData',{cellOrWorldDesc:nativeCall('getDescFromId',o.cellOrWorld),
+          pos:o.pos.slice(),rot:o.rot.slice()});
+        preparing.push(id);
+      } catch(e) {reject(id,e);}
+    }
   }
   function meshTick() {
     armed.delete(meshTick);
@@ -74933,6 +74959,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
         const bank=ensureBank(state.cellOrWorld,state.pos);
         if(!bank.ready) { bank.waiting.push({id,state,saved}); continue; }
         const node=locate(bank,state.pos,state);
+        if(!node && policies.get(id) && policies.get(id).follow) {
+          waitingPets.set(id,{id,cell:state.cellOrWorld,pos:state.pos.slice()});
+          nativeCall('stopNpcMovement',id);
+          continue;
+        }
         if(!node) { strand(id,state,saved,bank); continue; }
         // Set down beyond its leash at an earlier start (#2067).
         const policy=policies.get(id);
@@ -75451,7 +75482,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
   function idle(id) {
     const a=actors.get(id);
     if(a && a.tile && npcTiles.has(a.tile)) npcTiles.get(a.tile).delete(id);
-    actors.delete(id);held.delete(id);near.delete(id);
+    actors.delete(id);held.delete(id);near.delete(id);waitingPets.delete(id);
     const without=list=>{for(let i=list.length-1;i>=0;i--) {
       const entry=list[i],entryId=typeof entry==='number' ? entry : entry && entry.id;
       if(entryId===id) list.splice(i,1);
@@ -75490,6 +75521,15 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     policy.follow=ownerId>>>0;
     if(!policy.follow && a) {policy.home=a.pos.slice();policy.cell=a.cell;policy.leash=STAY_LEASH;policy.settled=true;}
     if(a) {a.path=[];a.goal=null;a.dwell=0;}
+    // Tamed where it found no floor (held, searched or given up on): it is a
+    // pet with no walkable ground under it, and waits for its owner as one.
+    if(policy.follow && !a) {
+      let s=null;
+      try {s=nativeCall('getNpcAIState',id);} catch(e) {return true;}
+      if(!validState(s)) return true;
+      idle(id);unavailable.delete(id);failed=unavailable.size;
+      waitingPets.set(id,{id,cell:s.cellOrWorld,pos:s.pos.slice()});
+    }
     return true;
   }
   return {stop,start,enroll,forget,handover,follow,getHeldIds:()=>[...held.keys(),...searching.map(job=>job.id)],getActorStatus:id=>{const a=actors.get(id);return a && {
@@ -81212,7 +81252,7 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
 
   function staffFile(name) {
     if (typeof STAFF_DATA !== 'undefined' && own(STAFF_DATA, name)) { return JSON.parse(JSON.stringify(STAFF_DATA[name])); }
-    return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', name), 'utf8').replace(/^﻿/, ''));
+    return JSON.parse(fs.readFileSync(path.join(__dirname, 'data', name), 'utf8').replace(/^\uFEFF/, ''));
   }
 
   var DESC = /^[0-9a-f]{1,8}:[^:]+\.(esm|esp|esl)$/i;
@@ -81552,7 +81592,8 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
   }
 
   function mineView(actorId, rec, ref, note) {
-    var following = !(state.staying && state.staying[ref]);
+    var m = markOf(ref);
+    var following = !(m && m.stay === true);
     var name = petName(rec);
     var lines = [
       'Your ' + name + (rec.from ? ', from ' + rec.from : '') + '.',
@@ -81646,8 +81687,12 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     if (!rt || !rt.follow || !rt.follow(m.ref, on ? actorId >>> 0 : 0)) {
       return { line: 'That did not work. Tell staff with /helpme.', close: true };
     }
-    state.staying = state.staying || {};
-    if (on) { delete state.staying[m.ref]; } else { state.staying[m.ref] = true; }
+    // On its marker too, so a gamemode reload keeps it staying (the population reads stay).
+    var mark = { run: serverRunId(), owner: actorId >>> 0 };
+    if (!on) { mark.stay = true; }
+    try { mp.set(m.ref, 'thornswoodNpcPet', mark); } catch (e) {
+      plog('could not mark', hex(m.ref), 'as staying or following:', String(e && e.message || e));
+    }
     return { line: on ? 'Your ' + petName(m.rec) + ' follows you.' : 'Your ' + petName(m.rec) + ' stays here.', close: true };
   }
 
@@ -81656,7 +81701,6 @@ if (typeof globalThis.__thornswoodReleaseWaiting === 'function') { globalThis.__
     if (!m) { return { line: 'Press E on your pet again.', close: true }; }
     delete state.asked[actorId];
     delete state.pets[actorId];
-    if (state.staying) { delete state.staying[m.ref]; }
     writeRecord(actorId, null);
     removeSpawned(m.ref);
     plog(hex(actorId), 'let their', table.kinds[m.rec.kind].name, 'go');

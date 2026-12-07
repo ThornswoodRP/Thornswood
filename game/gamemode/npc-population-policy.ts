@@ -131,7 +131,8 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
   api.makeProperty('thornswoodNpcPatrol',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
-  // A pet or a stray waiting to be tamed (#8109) carries {run, owner} or
+  // A pet or a stray waiting to be tamed (#8109) carries {run, owner}
+  // ({run, owner, stay} when told to stay, which follows nobody) or
   // {run, den} beside the spawn command's {run} marker, set by the pets block
   // before admission. It is temporary like a spawn nobody kept (gone when it
   // dies or the server starts again), joins no habitat bucket, is docile, and
@@ -246,7 +247,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         rule={cell,commanded:true,keep:kept,row:[null,base,call('getDescFromId',cell),anchor,1024,45,null,null,0]};
         const petMark=kept ? null : call('get',id,'thornswoodNpcPet');
         if(petMark && typeof petMark==='object' && petMark.run===marker.run) {
-          rule.pet={owner:Number.isInteger(petMark.owner) && petMark.owner>0 ? petMark.owner>>>0 : 0};
+          rule.pet={owner:Number.isInteger(petMark.owner) && petMark.owner>0 && petMark.stay!==true ? petMark.owner>>>0 : 0};
           rule.row[4]=PET_LEASH;
         }
       } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
