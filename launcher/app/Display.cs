@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace Thornswood
@@ -205,80 +204,6 @@ namespace Thornswood
             {
                 Swallow.Note("Display.SetPrefsSize, writing " + PrefsPath, ex);
                 return false;
-            }
-        }
-
-        // ---- an ini file, written back as it was read ------------------------
-        //
-        // These files are the person's (Display Tweaks' and Skyrim's), and the
-        // launcher owns only the lines it sets. File.ReadAllLines and
-        // WriteAllLines rewrote every other line too: each line end became
-        // this machine's, a last line with none gained one, a byte order mark
-        // was dropped, and bytes that were not UTF-8 came back as U+FFFD
-        // (#5692). Each line keeps its own end here, the mark is written back
-        // when it was there, and the text is read byte for byte (Latin-1
-        // maps every byte to one character and back), so a line the launcher
-        // does not change comes back exactly as it was.
-
-        internal sealed class IniLine
-        {
-            public string Text = "";
-            public string End = "";
-        }
-
-        internal sealed class IniFile
-        {
-            static readonly byte[] Mark = { 0xEF, 0xBB, 0xBF };
-            public readonly List<IniLine> Lines = new List<IniLine>();
-            bool marked;
-
-            public static IniFile Read(string path)
-            {
-                byte[] bytes = File.ReadAllBytes(path);
-                var f = new IniFile();
-                f.marked = bytes.Length >= 3 && bytes[0] == Mark[0] && bytes[1] == Mark[1] && bytes[2] == Mark[2];
-                int at = f.marked ? 3 : 0;
-                string text = Encoding.Latin1.GetString(bytes, at, bytes.Length - at);
-                int start = 0;
-                for (int i = 0; i < text.Length; i++)
-                {
-                    if (text[i] != '\n' && text[i] != '\r') continue;
-                    int endLen = text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n' ? 2 : 1;
-                    f.Lines.Add(new IniLine { Text = text.Substring(start, i - start), End = text.Substring(i, endLen) });
-                    i += endLen - 1;
-                    start = i + 1;
-                }
-                if (start < text.Length) f.Lines.Add(new IniLine { Text = text.Substring(start) });
-                return f;
-            }
-
-            /// <summary>
-            /// A new line at <paramref name="index"/>, ended the way the line
-            /// before it is. At the end of a file whose last line has no end,
-            /// that line takes the file's own line end first, so the two do not
-            /// run together.
-            /// </summary>
-            public void Insert(int index, string text)
-            {
-                string end = "\r\n";
-                foreach (IniLine l in Lines) if (l.End.Length > 0) { end = l.End; break; }
-                string before = index > 0 ? Lines[index - 1].End : end;
-                if (before.Length == 0) Lines[index - 1].End = end;
-                // The new line ends as the one before it did: with nothing when
-                // that one was the file's unended last line.
-                Lines.Insert(index, new IniLine { Text = text, End = before });
-            }
-
-            public void Write(string path)
-            {
-                var sb = new StringBuilder();
-                foreach (IniLine l in Lines) sb.Append(l.Text).Append(l.End);
-                byte[] body = Encoding.Latin1.GetBytes(sb.ToString());
-                using (var s = new FileStream(path, FileMode.Create, FileAccess.Write))
-                {
-                    if (marked) s.Write(Mark, 0, Mark.Length);
-                    s.Write(body, 0, body.Length);
-                }
             }
         }
 
