@@ -42383,7 +42383,7 @@ return module.exports;
     var powers = 0;
     for (var k = 0; k < EMOTE_POWERS.length; k++) {
       try {
-        if (typeof spellOn === 'function' && spellOn(actorId, EMOTE_POWERS[k], true)) { powers++; }
+        if (spellOn(actorId, EMOTE_POWERS[k], true)) { powers++; }
       } catch (e) {
         clog('could not put emote power', EMOTE_POWERS[k], 'on', actorId.toString(16), e);
       }
