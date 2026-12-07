@@ -73825,10 +73825,15 @@ function createPrivateEconomyLedger(fs,path,settings,name,references,durableWrit
     requireMerchantEvidence();
     if(typeof durableWriter==='function') save(doc);
     // This marker distinguishes a first deployment from a deleted ledger.
-    if(name!=='merchant' && !fs.existsSync(marker)) {
-      fs.writeFileSync(marker,'1');
-      const fd=fs.openSync(marker,'r+');
-      try {fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+    // It is made by one exclusive create, so nothing can come between
+    // asking whether it is there and writing it. EEXIST is the answer
+    // "an earlier start made it".
+    if(name!=='merchant') {
+      let fd=null;
+      try {fd=fs.openSync(marker,'wx');} catch(error) {if(!error || error.code!=='EEXIST') throw error;}
+      if(fd!==null) {
+        try {fs.writeSync(fd,'1');fs.fsyncSync(fd);} finally {fs.closeSync(fd);}
+      }
     }
     return doc;
   }
