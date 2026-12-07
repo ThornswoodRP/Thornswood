@@ -203,6 +203,11 @@ folder here is named below, under the heading it belongs to.
 - `truehud-licences\`: those notices, one file each, as the build collected
   them: TrueHUD's and CommonLibSSE-NG's exceptions, the MIT notice
   CommonLibSSE-NG keeps, OpenVR's licence and each vcpkg library's.
+- `access-expiry.json`: when each token the automation holds stops working,
+  by name and place, never by value, and how it is replaced (#4175). The outside
+  watcher reads it once a day and tells #staff-updates two weeks before a
+  written date, or when a token has none; `tests\test-4175-access-expiry.ps1`
+  holds every secret a workflow here names to an entry.
 - `asset-provenance.json`: the asset provenance register (issue #2177). Every
   picture, video, sound, font, mesh, texture, interface file and plugin
   Thornswood hands to people or shows them: where it came from, who made it,

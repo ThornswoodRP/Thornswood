@@ -540,7 +540,7 @@ attempt('D', function () {
       /root\.querySelector\('#' \+ ID \+ '-settings'\)\.onclick = settings;/.test(party) &&
       /function settings\(\) \{\n\s*try \{ if \(window\.thornswoodSettings\) \{ window\.thornswoodSettings\.open\(\); \} \} catch \(e\) \{ \}\n\s*close\(\);/.test(party));
   yes('D4 the K panel has Settings beside Help, hidden while creating like Help',
-      /data-act="help">Help<\/div>' \+\n\s*'<div class="tsbtn ghost" data-act="settings">Settings<\/div>'/.test(skills) &&
+      /data-act="help">Help<\/button>' \+\n\s*'<button type="button" class="tsbtn ghost" data-act="settings">Settings<\/button>'/.test(skills) &&
       /elSettings\.style\.display = cr \? 'none' : '';/.test(skills));
   yes('D4 and it opens Settings and puts K down',
       /window\.thornswoodSettings\.open\(\);[\s\S]{0,120}api\.close\(\);/.test(between(skills, 'elSettings.onclick = function () {', '};') || ''));

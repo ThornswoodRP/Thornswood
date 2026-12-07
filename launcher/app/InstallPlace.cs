@@ -194,20 +194,22 @@ namespace Thornswood
         public const long NeededOnSteam = 3L * 1024 * 1024 * 1024;
 
         /// <summary>
-        /// The bytes an earlier install of <paramref name="root"/> left in its
-        /// Profile\Payload, which InstallSteps removes before it copies
-        /// (DropOldPayload), so they count as room (Rooms, #4757). 0 when there
-        /// is none. A link inside it is not followed: RemoveTree takes a link
-        /// away as a link, which frees nothing it points at. A folder that
-        /// cannot be read is passed over, so only bytes sure to be freed are
-        /// counted. Text that cannot name a whole folder, which the window's
-        /// folder box can hold while a person types, has no earlier install in
-        /// it and counts 0, as StartRoot and Earlier read it.
+        /// The bytes a setup of <paramref name="root"/> that stopped part way
+        /// left in Profile\Payload-next, its copies not yet moved into place,
+        /// which InstallSteps removes before it copies (CopyPayload), so they
+        /// count as room (Rooms, #4757). An earlier install's Profile\Payload
+        /// is not counted: it stays until every new file is copied (#5598). 0
+        /// when there is none. A link inside it is not followed: RemoveTree
+        /// takes a link away as a link, which frees nothing it points at. A
+        /// folder that cannot be read is passed over, so only bytes sure to be
+        /// freed are counted. Text that cannot name a whole folder, which the
+        /// window's folder box can hold while a person types, has no earlier
+        /// install in it and counts 0, as StartRoot and Earlier read it.
         /// </summary>
         public static long Leftover(string root)
         {
             if (string.IsNullOrEmpty(root) || root.IndexOfAny(Path.GetInvalidPathChars()) >= 0 || !Path.IsPathFullyQualified(root)) return 0;
-            var dir = new DirectoryInfo(Path.Combine(root, "Profile", "Payload"));
+            var dir = new DirectoryInfo(Path.Combine(root, "Profile", "Payload-next"));
             if (!dir.Exists || (dir.Attributes & FileAttributes.ReparsePoint) != 0) return 0;
             var opts = new EnumerationOptions { RecurseSubdirectories = true, AttributesToSkip = FileAttributes.ReparsePoint, IgnoreInaccessible = true };
             long n = 0;
@@ -234,12 +236,13 @@ namespace Thornswood
         /// Steam keeps Skyrim on another drive, that drive needs
         /// NeededOnSteam too.
         ///
-        /// <paramref name="leftover"/> is what an earlier install of this
-        /// folder left in Profile\Payload (Leftover), which InstallSteps takes
-        /// away before it copies anything (DropOldPayload, #4180). Those bytes
-        /// are free by the time the copy starts, so the install folder's drive
-        /// needs that much less. Until #4757 they were counted as used, and an
-        /// install stopped part way could be refused the room to run again.
+        /// <paramref name="leftover"/> is what a setup of this folder that
+        /// stopped part way left in Profile\Payload-next (Leftover), which
+        /// InstallSteps takes away before it copies anything (CopyPayload).
+        /// Those bytes are free by the time the copy starts, so the install
+        /// folder's drive needs that much less. Until #4757 they were counted
+        /// as used, and an install stopped part way could be refused the room
+        /// to run again.
         /// </summary>
         public static List<Room> Rooms(string rootDrive, string steamDrive, bool intoSteam, long leftover)
         {

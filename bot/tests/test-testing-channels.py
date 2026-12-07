@@ -2068,27 +2068,25 @@ try:
 
     real_open = bot.urllib.request.urlopen
     bot.urllib.request.urlopen = lambda req, timeout=None: (wrote.append(req.full_url), _Answer())[1]
-    token = os.environ.get('GITHUB_TOKEN')
-    os.environ['GITHUB_TOKEN'] = 'stand-in'
+    real_token = bot.github_token
+    bot.github_token = lambda *a, **k: 'stand-in'
     try:
         bot.github_say(2216, 'x')
         bot.github_file('t', 'b', [])
     finally:
         bot.urllib.request.urlopen = real_open
-        if token is None:
-            os.environ.pop('GITHUB_TOKEN', None)
-        else:
-            os.environ['GITHUB_TOKEN'] = token
+        bot.github_token = real_token
     yes('  and its comments and new issues go to the name it has now',
         wrote == [bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues/2216/comments',
                   bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues'])
     # The App's token from the box admin service (#5184, Patrick's A of 1 Nov).
     tf = os.path.join(TMP, 'github-token.json')
     t0 = 1793502400  # 2026-11-01T03:06:40Z
+    # The old fine-grained GITHUB_TOKEN expired and is never read (#6073).
     os.environ['GITHUB_TOKEN'] = 'github_pat_old'
     try:
-        yes('no token file: the bot uses GITHUB_TOKEN',
-            bot.github_token(tf, t0) == 'github_pat_old' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
+        yes('no token file: no token, and the old GITHUB_TOKEN is not read',
+            bot.github_token(tf, t0) == '' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
         with open(tf, 'w', encoding='utf-8') as f:
             json.dump({'token': 'ghs_app', 'expires_at': '2026-11-01T04:06:40Z'}, f)
         del said[:]
@@ -2098,19 +2096,16 @@ try:
             [x for x in said if 'github:' in x] == ["github: the App's token from " + tf] and not any('ghs_app' in x for x in said))
         bot.github_token(tf, t0)
         yes('  (said once while it stays the same)', len([x for x in said if 'github:' in x]) == 1)
-        yes('  one with under two minutes left is not used',
-            bot.github_token(tf, t0 + 3600 - 60) == 'github_pat_old' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
+        yes('  one with under two minutes left is not used, and nothing stands in for it',
+            bot.github_token(tf, t0 + 3600 - 60) == '' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
+        yes('  and the log says why there is none',
+            any(x.startswith('github: ') and x.endswith(', so no token') for x in said))
         with open(tf, 'w', encoding='utf-8') as f:
             f.write('{half')
         yes('  a file that will not read is not used, and why names no token',
-            bot.github_token(tf, t0) == 'github_pat_old' and 'will not read' in bot._token_from_file(tf, t0)[1])
-        os.environ['GITHUB_TOKEN'] = ''
-        yes('  with neither there is no token', bot.github_token(tf, t0) == '')
+            bot.github_token(tf, t0) == '' and 'will not read' in bot._token_from_file(tf, t0)[1])
     finally:
-        if token is None:
-            os.environ.pop('GITHUB_TOKEN', None)
-        else:
-            os.environ['GITHUB_TOKEN'] = token
+        os.environ.pop('GITHUB_TOKEN', None)
         bot._TOKEN_SAID['line'] = ''
     yes('  and the bot can say which kind of token it has, never the token',
         [bot.github_token_kind(t) for t in
@@ -2868,6 +2863,44 @@ posted = pass8128()[0] + pass8128()[0]
 yes('  when the first one\'s post is taken back, the second goes up with its '
     'issue untouched, once',
     posted == [6721] and '6721' in st8128['tasks'] and '6720' not in st8128['tasks'])
+
+# #8223: the merge an issue's comments name as its fix counts, as
+# Close-ShippedIssues.ps1 reads it: a staff member's "Fixed by" line (#4890's,
+# and #7689's, whose engine fix reached main through a pin pull request) and
+# done-on-merge.yml's comment. Before, with no pull request or commit
+# mentioning the issue, the fix was "not in the latest main release" for good.
+TAG8223 = RELEASES[0]['tag_name']
+
+
+def fixed_by(sha, pr, who='MEMBER'):
+    return {'body': 'Fixed by %s (pull request #%d).\n\nChecked by hand.' % (sha, pr),
+            'author_association': who, 'user': {'login': 'someone'}, 'created_at': tick()}
+
+
+for n, title, said in (
+        (8301, 'Accept with a full list', fixed_by('d7ef4f4d80f0', 5433)),
+        (8302, 'Move an item after a change', fixed_by('E69C3330649A6B5B68B8FCEF18C308C757F00312', 8069)),
+        (8303, 'Brew a draught', {
+            'body': 'Pull request #8100 merged (432ee1bb822b), so this is in Merged.\n\n'
+                    '_Done on merge, .github/workflows/done-on-merge.yml_',
+            'author_association': 'CONTRIBUTOR', 'user': {'login': 'github-actions[bot]'},
+            'created_at': tick()}),
+        (8304, 'Ring a strangers bell', fixed_by('aaaabbbbcccc', 8101, who='NONE'))):
+    COMMENTS[n] = [said, task(title, 'Main', '1. Do it.', 'What should happen: it works.')]
+    issue(n, 'Fix %d' % n, ['Main Findings'], state='closed', reason='completed',
+          closed_at=tick())
+for sha in ('d7ef4f4d80f0', 'e69c3330649a6b5b68b8fcef18c308c757f00312', '432ee1bb822b', 'aaaabbbbcccc'):
+    IN_MAIN[(TAG8223, sha)] = 'behind'
+posted = pass8128()[0]
+yes('8223: a fix named only by a staff Fixed by line, short or long, upper or '
+    'lower case, and one named only by done-on-merge\'s comment, both in the '
+    'newest main Release, are posted',
+    8301 in posted and 8302 in posted and 8303 in posted
+    and not [n for n, _t in said8128 if n in (8301, 8302, 8303)])
+yes('  a Fixed by line from outside the team names no fix, so its task is '
+    'refused as not in main',
+    8304 not in posted and [n for n, _t in said8128].count(8304) == 1
+    and 'not in the latest main release' in dict(said8128)[8304])
 
 # #8128: a post that is gone from Discord while its record stays is noticed,
 # and made again while its test task stands. On 21 Nov at 8:00 PM, 54 Main
