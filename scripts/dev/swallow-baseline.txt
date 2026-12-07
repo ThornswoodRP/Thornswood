@@ -173,7 +173,6 @@ Checks.cs 18
 ClientRuntime.cs 1
 CrashDump.cs 1
 Discord.cs 13
-Display.cs 3
 Door.cs 1
 Downgrade.cs 7
 Gallery.cs 2
