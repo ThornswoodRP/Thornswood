@@ -81,9 +81,9 @@ try {
     fs.rmSync(G, { recursive: true, force: true });
     put(path.join(G, 'server-settings.json'), { privDir: 'private' });
     const CF = path.join(G, 'world', 'changeForms');
-    put(path.join(CF, 'ff000a01.json'), { formDesc: 'ff000a01', profileId: P1 });
-    put(path.join(CF, 'ff000a09.json'), { formDesc: 'ff000a09', profileId: P1 });
-    put(path.join(CF, 'ff000a02.json'), { formDesc: 'ff000a02', profileId: PY });
+    put(path.join(CF, 'a01.json'), { formDesc: 'a01', profileId: P1 });
+    put(path.join(CF, 'a09.json'), { formDesc: 'a09', profileId: P1 });
+    put(path.join(CF, 'a02.json'), { formDesc: 'a02', profileId: PY });
     put(path.join(CF, '1a2b3.json'), { formDesc: '1a2b3:Skyrim.esm', profileId: -1 });
     const PV = path.join(G, 'private');
     put(path.join(PV, 'characters.json'), '{\n  "who": {\n    "5001": {"name": "Mine"},\n    "6001": {"name": "Yours"}\n  }\n}\n');
@@ -97,8 +97,8 @@ try {
   const CF = path.join(G, 'world', 'changeForms'), PV = path.join(G, 'private');
   yes('the program still starts and its exit code is the task\'s', g1.code === 0);
   yes('a game server loses every change form of theirs before the engine starts',
-      !fs.existsSync(path.join(CF, 'ff000a01.json')) && !fs.existsSync(path.join(CF, 'ff000a09.json')));
-  yes('  and keeps everybody else\'s and the world\'s', fs.existsSync(path.join(CF, 'ff000a02.json')) && fs.existsSync(path.join(CF, '1a2b3.json')));
+      !fs.existsSync(path.join(CF, 'a01.json')) && !fs.existsSync(path.join(CF, 'a09.json')));
+  yes('  and keeps everybody else\'s and the world\'s', fs.existsSync(path.join(CF, 'a02.json')) && fs.existsSync(path.join(CF, '1a2b3.json')));
   const ch = J(path.join(PV, 'characters.json'));
   yes('  their card goes, the other stays, the file the shape it came in',
       !ch.who[P1] && !!ch.who[PY] && /^\{\n {2}"who"/.test(rd(path.join(PV, 'characters.json'))));
@@ -114,7 +114,7 @@ try {
       JSON.stringify(l1.profiles) === JSON.stringify([P1]));
   yes('  and server.log says it with counts, never an id',
       /deletions: saves: characters 2, cards 1, mod menu choices 1, take counts 1, last-left times 1; the gamemode lets go of the registers as it loads/.test(g1.log) &&
-      !/5001|ff000a01|4278192641/.test(g1.log));
+      !/5001|\ba01\b|ff000a01|4278192641/.test(g1.log));
   const g2 = start(G);
   yes('the next start finds saves done and does nothing more', !/deletions:/.test(g2.log.slice(g1.log.length)));
 
@@ -125,23 +125,23 @@ try {
 
   game({ profiles: [P1], actors: [] });
   const entry = (pid, n) => ({ file: n + '.json', json: JSON.stringify({ formDesc: n, profileId: pid }, null, 2) });
-  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(P1, 'ff000a01')], checksum: 'x' });
+  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(P1, 'a01')], checksum: 'x' });
   const g4 = start(G);
   yes('an unfinished save holding one of theirs leaves the part waiting, said',
       Object.keys(J(TK).done || {}).length === 0 &&
       /holds one of their characters, or could not be read; the server replays it as it starts/.test(g4.log) &&
       /the part waits for the next start/.test(g4.log));
-  yes('  and the rest of theirs still goes now', !J(path.join(PV, 'characters.json')).who[P1] && !fs.existsSync(path.join(CF, 'ff000a09.json')));
+  yes('  and the rest of theirs still goes now', !J(path.join(PV, 'characters.json')).who[P1] && !fs.existsSync(path.join(CF, 'a09.json')));
   yes('  and the engine\'s journal is left exactly as it was', J(path.join(CF, '.pending-batch')).checksum === 'x');
   game({ profiles: [P1], actors: [] });
-  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(PY, 'ff000a02')], checksum: 'x' });
+  put(path.join(CF, '.pending-batch'), { version: 1, batch: [entry(PY, 'a02')], checksum: 'x' });
   start(G);
   yes('one that holds nobody of theirs does not hold the part back', J(TK).done.saves > 0);
 
   game('{"profiles":[5001,"x"]}');
   const g5 = start(G);
   yes('a list that is not one removes nothing and is left as it is, said',
-      fs.existsSync(path.join(CF, 'ff000a01.json')) && rd(path.join(PV, 'deleted-characters.json')) === '{"profiles":[5001,"x"]}' &&
+      fs.existsSync(path.join(CF, 'a01.json')) && rd(path.join(PV, 'deleted-characters.json')) === '{"profiles":[5001,"x"]}' &&
       /is not a list of deleted characters, so nothing was removed and it is left as it is/.test(g5.log));
 
   // ---- voice
