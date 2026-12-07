@@ -140,12 +140,12 @@ int main(int argc, char **argv)
     printf("silence: %.0f ms\n", now_ms() - t0);
     yes("3 a second of silence is no words", r == 0 && out[0] == 0);
 
-    char small[12];
-    memset(small, 'x', sizeof small);
-    r = tw_words_make(h, pcm, n, 4, small, (int)sizeof small);
-    int ended = r >= 0 && r < (int)sizeof small && small[r] == 0;
-    int whole = ended && (r == 0 || ((unsigned char)small[r - 1] & 0xC0) != 0xC0);
-    yes("4 words longer than the room are cut and ended", ended && r == (int)sizeof small - 1);
+    char room[12];
+    memset(room, 'x', sizeof room);
+    r = tw_words_make(h, pcm, n, 4, room, (int)sizeof room);
+    int ended = r >= 0 && r < (int)sizeof room && room[r] == 0;
+    int whole = ended && (r == 0 || ((unsigned char)room[r - 1] & 0xC0) != 0xC0);
+    yes("4 words longer than the room are cut and ended", ended && r == (int)sizeof room - 1);
     yes("4 and end on a whole letter", whole);
 
     tw_words_close(h);
