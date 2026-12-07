@@ -61054,7 +61054,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         var n = settle(who);
         if (measureFire(who, n)) { boilSay(who, n); }
         else if (square) { write(who, n); }
-      } catch (e) { }
+      } catch (e) { nlog('the fire measure for ' + who + ' failed:', e); }
     }
   }
 
@@ -61763,7 +61763,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   if (g.__thornswoodNeedsTimer) { try { clearInterval(g.__thornswoodNeedsTimer); } catch (e) { } }
   g.__thornswoodNeedsTimer = setInterval(guard('needsTick', tick), TICK_MS);
 
-  if (g.__thornswoodFireTimer) { try { clearInterval(g.__thornswoodFireTimer); } catch (e) { } }
+  if (g.__thornswoodFireTimer) { clearInterval(g.__thornswoodFireTimer); }
   g.__thornswoodFireTimer = setInterval(guard('fireTick', fireTick), NEEDS.fire.every);
 
   g.__thornswoodNeeds = {
