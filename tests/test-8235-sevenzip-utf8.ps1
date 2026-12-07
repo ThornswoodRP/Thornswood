@@ -37,6 +37,7 @@ $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 if (-not $Repo) { $Repo = Split-Path -Parent $Here }
 $rel = Join-Path $Repo 'scripts/release'
+. (Join-Path $Here 'Windows.ps1')
 
 $script:pass = 0; $script:fail = 0
 function Yes([string]$what, [bool]$cond) {
@@ -111,10 +112,10 @@ foreach ($path in @(Get-ArchivePaths $SevenZip $Archive)) {
 }
 exit 0
 '@)
-        $pwsh = (Get-Process -Id $PID).Path
+        $pwsh = Get-BoxPowerShell
         # The folder's acute E, U+00C9, as the child writes it.
         $want = 'path A Fishing Mod, ' + [char]92 + 'u00C9dition'
-        $pages = if ($IsWindows) { @(65001, 437) } else { @(0) }
+        $pages = if ($OnWindows) { @(65001, 437) } else { @(0) }
         foreach ($script in @('New-NexusRevision.ps1', 'Copy-NexusRevision.ps1')) {
             foreach ($cp in $pages) {
                 $psi = New-Object Diagnostics.ProcessStartInfo
