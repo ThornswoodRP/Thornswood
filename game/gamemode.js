@@ -50093,7 +50093,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
           }
         }
         if (namedDoors[key]) { continue; }
-        namedDoors[key] = { name: shown, plain: base, doors: byBuilding[b], b: b };
+        namedDoors[key] = { name: shown, plain: base, building: b, doors: byBuilding[b] };
         keyOfBuilding[String(b).toLowerCase()] = key;
       }
       placeNames();
@@ -50147,7 +50147,7 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
         }
       }
       if (rooms.length === 1) {
-        namedDoors[key] = { name: name, plain: key, doors: namedDoors[rooms[0]].doors };
+        namedDoors[key] = { name: name, plain: key, building: namedDoors[rooms[0]].building, doors: namedDoors[rooms[0]].doors };
       } else if (rooms.length > 1) {
         namedDoors[key] = { name: name, plain: key, rooms: rooms };
       }
@@ -50474,14 +50474,14 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
   function moveAside(key) {
     var entry = namedDoors[key];
     delete namedDoors[key];
-    var town = entry.b ? holdTownOf(entry.b) : '';
+    var town = entry.building ? holdTownOf(entry.building) : '';
     var to = town ? key + ' (' + town.toLowerCase() + ')' : '';
     var shown = town ? entry.name + ' (' + town + ')' : '';
     var k = 1;
     while (!to || namedDoors[to]) { to = key + ' ' + k; shown = entry.name + ' ' + k; k++; }
     entry.name = shown;
     namedDoors[to] = entry;
-    if (entry.b) { keyOfBuilding[String(entry.b).toLowerCase()] = to; }
+    if (entry.building) { keyOfBuilding[String(entry.building).toLowerCase()] = to; }
   }
 
   /* Which room of a place whose ways in open into several, by the rooms' names. */

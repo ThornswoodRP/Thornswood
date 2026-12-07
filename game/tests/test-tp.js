@@ -385,7 +385,7 @@ if (NAME && BYDOOR) {
       Object.keys(NAME).forEach(function (b) {
         if (String(NAME[b]).toLowerCase() !== p.name.toLowerCase() || p.cells.indexOf(b) !== -1) { return; }
         if (copyRooms[b.toLowerCase()] || !Object.keys(BYDOOR).some(function (d) { return BYDOOR[d] === b; })) { return; }
-        const k = Object.keys(index).find(function (x) { return index[x].b === b; });
+        const k = Object.keys(index).find(function (x) { return index[x].building === b; });
         yes('S11 ' + b + ', another room called ' + p.name + ', is still found, as ' + (k ? index[k].name : 'nothing'),
           !!k && k !== p.name.toLowerCase() && !!api3.findPlace(k).where);
       });
