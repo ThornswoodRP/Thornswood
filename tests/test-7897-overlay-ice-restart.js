@@ -374,5 +374,5 @@ async function main() {
 
 main().then(() => {
   console.log('\n' + pass + ' passed, ' + fail + ' failed' + (skip ? ', ' + skip + ' skipped' : ''));
-  process.exit(fail ? 1 : 0);
-}, (e) => { console.log('FAIL  the harness itself: ' + (e && e.stack || e)); process.exit(1); });
+  process.exitCode = fail ? 1 : 0;
+}, (e) => { console.log('FAIL  the harness itself: ' + (e && e.stack || e)); process.exitCode = 1; });

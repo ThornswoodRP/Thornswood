@@ -1136,7 +1136,16 @@ function partSeven() {
   console.log('\n7. the two clients\' own rules:');
   const open = /Open\(peer, [^;\n]*, myPeer < peer\);/.test(SESSION_SRC);
   const build = /(?:^|\n)\s*if \(!rec\.Initiator\) return;\s*\n\s*try\s*\{\s*string sdp = pc\.Description\(\);\s*SendSdp\(id, "offer", sdp\);/.test(SESSION_SRC);
-  yes('the launcher: the lower peer id offers, and only it', open && build && (SESSION_SRC.match(/SendSdp\([^;]*"offer"/g) || []).length === 1);
+  // The one other offer is an ICE restart's (#7897), on the connection
+  // there is, and only the side that offers makes it: from its own failure
+  // (IceState) or when the other side asks (OnRestart, which turns away a
+  // request to a side that does not offer).
+  const restart = /void RestartIce\(int id, Rec rec\)\s*\{[^}]*rec\.Pc\.Restart\(\);\s*SendSdp\(id, "offer", rec\.Pc\.Offer\(\)\);/.test(SESSION_SRC);
+  const asked = /void OnRestart\(JsonElement m\)[\s\S]*?!rec\.Initiator[\s\S]*?RestartIce\(id, rec\);\s*\}/.exec(SESSION_SRC);
+  const callers = (SESSION_SRC.match(/\bRestartIce\(id, rec\);/g) || []).length;
+  const fromFailure = /if \(rec\.Initiator\) \{ RestartIce\(id, rec\); return; \}/.test(SESSION_SRC);
+  yes('the launcher: the lower peer id offers, and only it', open && build && restart && !!asked && fromFailure && callers === 2 &&
+      (SESSION_SRC.match(/SendSdp\([^;]*"offer"/g) || []).length === 2);
   yes('and it ignores an offer only while its own waits for an answer, the impolite side (#5375)',
       /if \(type == "offer"\)\s*\{\s*if \(rec\.Initiator\)\s*\{[^}]*?if \(rec\.Pc\.RemoteUfrag\.Length == 0\) return;/.test(SESSION_SRC));
   yes('and it turns away signalling only from a peer it does not hold, as the roster comes first',
