@@ -240,6 +240,26 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                     return new Outcome("failure", "not applied: the load order: " + e.Message);
                 }
             }
+            // The game's and the mods' scripts (#5035, #8189): the folder the
+            // box's script pack lays out on the order the server runs after
+            // this Deployment, and the settings naming it. Either one not the
+            // server's goes in by the same stop, swap and start as the plugins.
+            string? scripts = null;
+            try
+            {
+                var settingsFrom = plugins != null && plugins.TryGetValue(ServerOrder.Settings, out var so) ? so : Path.Combine(srv.Env.Root, ServerOrder.Settings);
+                var runs = order?.Entries ?? ServerOrder.Entries(JsonNode.Parse(File.ReadAllText(Path.Combine(srv.Env.Root, ServerOrder.Settings)).TrimStart('\uFEFF'))
+                    ?? throw new InvalidDataException("the server's server-settings.json is empty"));
+                if (runs.Count == 0) runs = [.. BotPass.FiveMasters];
+                var sm = ServerScripts.Stage(srv.Env.Root, runs, srv.Env.GameData, settingsFrom, Path.Combine(f.Dir, "scripts-stage"), logf);
+                if (sm.Folder != null || sm.Settings != null) plugins ??= new Dictionary<string, string>(StringComparer.Ordinal);
+                if (sm.Settings != null) plugins![ServerOrder.Settings] = sm.Settings;
+                scripts = sm.Folder;
+            }
+            catch (Exception e) when (e is InvalidDataException or IOException or JsonException or UnauthorizedAccessException)
+            {
+                return new Outcome("failure", "not applied: the game's scripts: " + e.Message);
+            }
             if (plugins != null && swapZip == null)
             {
                 // The same build stays: its record is the one the folder runs.
@@ -251,7 +271,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
             {
                 logf(swapZip == null ? "the bot pass first, on a throwaway copy of the server with this gamemode (#5196)"
                                      : "the bot pass first, on a throwaway copy of the server with this gamemode and the new server build (#5196)");
-                var bp = await (MakeBotPass?.Invoke(srv.Env) ?? new BotPass(srv.Env, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries);
+                var bp = await (MakeBotPass?.Invoke(srv.Env) ?? new BotPass(srv.Env, Tasks)).Run(f.Files, m.Parts["bot"].Select(x => x.Name).ToList(), logf, quote, ct, swapZip, workName, plugins, order?.Entries, scripts);
                 if (bp.State != "success") return bp;
                 logf(bp.Summary);
             }
@@ -274,7 +294,7 @@ public sealed class Agent(Config cfg, GitHub gh, IVerifier verify, Dictionary<st
                 voiceIn = "; voice runs it too";
             }
             var outc = swapRecord != null && (swapZip != null || plugins != null)
-                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins)
+                ? await srv.ApplyServerBuild(swapZip, swapRecord, f.Files, who, logf, quote, ct, plugins: plugins, scripts: scripts)
                 : await srv.ApplyGamemode(f.Files, who, logf, quote, ct);
             if (outc.State != "success") return voiceIn == "" ? outc : outc with { Summary = outc.Summary + $"; voice already runs {rel.TagName}" };
             var gm = Path.Combine(srv.Env.Root, "gamemode.js");

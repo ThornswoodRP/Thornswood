@@ -454,11 +454,13 @@ function readList(fork, commit) {
 
 // Every file here that writes or edits the server's settings, and whether
 // any of them names an "archives" setting (or, with name, another setting).
-// Comments are left out.
+// Comments are left out. The deploy agent (tools/DeployAgent) names a setting
+// it writes by a constant, const string Setting = "scriptFolders" (#8189).
 function archivesWriters(repo, name) {
   const key = name || 'archives';
   const named = new RegExp('(^|[^\\w-])[\'"]?' + key + '[\'"]?\\s*(=|:)(?!=)');
-  const dirs = ['scripts/deploy', 'installer'];
+  const constant = new RegExp('\\bconst\\s+string\\s+\\w+\\s*=\\s*"' + key + '"\\s*;');
+  const dirs = ['scripts/deploy', 'installer', 'tools/DeployAgent'];
   const hits = [];
   dirs.forEach(function (d) {
     const full = path.join(repo, d);
@@ -466,12 +468,13 @@ function archivesWriters(repo, name) {
     (function walk(dir) {
       fs.readdirSync(dir, { withFileTypes: true }).forEach(function (e) {
         const p = path.join(dir, e.name);
-        if (e.isDirectory()) { walk(p); return; }
-        if (!/\.(ps1|psm1|js|json|cmd|bat)$/i.test(e.name)) { return; }
+        // A build's output (bin, obj) is not a writer.
+        if (e.isDirectory()) { if (!/^(bin|obj)$/.test(e.name)) { walk(p); } return; }
+        if (!/\.(ps1|psm1|js|json|cmd|bat|cs)$/i.test(e.name)) { return; }
         const lines = fs.readFileSync(p, 'utf8').split('\n');
         lines.forEach(function (line, i) {
           const code = line.replace(/(^|\s)#.*$/, '').replace(/\/\/.*$/, '');
-          if (named.test(code)) {
+          if (/\.cs$/i.test(e.name) ? constant.test(code) : named.test(code)) {
             hits.push(path.relative(repo, p).split(path.sep).join('/') + ':' + (i + 1));
           }
         });

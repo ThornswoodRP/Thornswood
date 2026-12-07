@@ -97,6 +97,28 @@ yes('a deploy or installer script writes a "scriptFolders" setting exactly when 
 yes('the record names script folders only when the fork reads the setting',
     (LO.scriptFolders || []).length === 0 || LO.foldersSetting === true);
 
+// The deploy agent names the setting by a C# constant (#8189); its build
+// output is no writer.
+(function () {
+  const mini = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-writers-'));
+  try {
+    const put = function (rel, text) {
+      fs.mkdirSync(path.dirname(path.join(mini, rel)), { recursive: true });
+      fs.writeFileSync(path.join(mini, rel), text);
+    };
+    put('tools/DeployAgent/ServerScripts.cs', '    // const string Old = "scriptFolders";\n    public const string Setting = "scriptFolders";\n');
+    put('tools/DeployAgent/BotPass.cs', '        settings["archives"] = newAr;\n');
+    put('tools/DeployAgent/bin/Debug/x.json', '{ "scriptFolders": ["game-scripts"] }\n');
+    put('scripts/deploy/Old.ps1', '$s.archives = @("Skyrim - Misc.bsa")\n');
+    const f = L.archivesWriters(mini, 'scriptFolders');
+    yes('the agent\'s constant counts as a "scriptFolders" writer, its comment and its build output do not (' + f.join(', ') + ')',
+        f.length === 1 && f[0] === 'tools/DeployAgent/ServerScripts.cs:2');
+    const a = L.archivesWriters(mini);
+    yes('a PowerShell "archives" write still counts, and the agent copying dev\'s for its bot pass does not (' + a.join(', ') + ')',
+        a.length === 1 && a[0] === 'scripts/deploy/Old.ps1:1');
+  } finally { fs.rmSync(mini, { recursive: true, force: true }); }
+})();
+
 const pluginDir = path.join(REPO, 'game', 'plugins');
 const switching = fs.existsSync(pluginDir) ? fs.readdirSync(pluginDir).filter(function (f) {
   return /\.js$/.test(f) && /blockPapyrusEvents\s*\(/.test(fs.readFileSync(path.join(pluginDir, f), 'utf8'));
