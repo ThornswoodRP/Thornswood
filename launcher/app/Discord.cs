@@ -977,6 +977,14 @@ namespace Thornswood
                     // first line naming it, its size and the snapshot beside
                     // it, so an empty one still arrives (CrashLogText, #2319).
                     new string[] { "crash.log",                  CrashLogSince(Files.SkseLogDir, PendingSince(PendingFile, session)) },
+                    // The game's outfit checks, every step of each, and what
+                    // a check that failed was waiting for (#7628). Their lines
+                    // are in skyrim-platform.log and the front's log too, but
+                    // those go by their tail, and in a session of half an
+                    // hour the login is gone from both (#6723). A few
+                    // kilobytes, so it goes third, ahead of every log a set
+                    // too big for the site would leave out first.
+                    new string[] { "thornswood-outfit.log",      Path.Combine(plat, "thornswood-outfit.log") },
                     new string[] { "thornswood-front.log",       Path.Combine(plat, "thornswood-front.log") },
                     new string[] { "thornswood-voice.log",       Path.Combine(plat, "thornswood-voice.log") },
                     new string[] { "thornswood-emotes.log",      Path.Combine(plat, "thornswood-emotes.log") },
