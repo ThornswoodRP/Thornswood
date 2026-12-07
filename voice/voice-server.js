@@ -450,34 +450,19 @@ function sweepSilenced(now) {
  */
 const CHAT_DIR = process.env.THORNSWOOD_CHAT_DIR || path.join(HERE, 'chat');
 
-/* HOW MANY DAYS CHAT IS KEPT, AND NEVER FEWER THAN 365 (#4410).
+/* HOW MANY DAYS CHAT IS KEPT: THE PRIVACY PAGE'S 365, AND NO SETTING (#5845).
 
-   This was Number(process.env.THORNSWOOD_CHAT_DAYS || 365), used as it came.
-   Number() turns a word into NaN and a blank into 0, and the prune below
-   deletes every day older than now less this many days, so a value that was
-   not a number, blank, 0 or negative put the cutoff at or past now and the
-   prune at start deleted every day of chat, today's included, with nothing
-   to say why. The privacy page promises 365 days, and staff copy a kept
-   session's chat out of these days inside that time, so a value below 365
-   lost chat early too.
-
-   Now only a whole number of 365 or more is taken, written as digits and
-   nothing else. Anything else keeps 365 and says so in the log once, the
-   value and the days in use, and /health carries the days in use
-   (chatRetention.days). Unset is 365 with nothing said. */
-const CHAT_DAYS_MIN = 365;
-function chatDaysOf(v) {
-  if (v === undefined || v === '') return { days: CHAT_DAYS_MIN, said: '' };
-  const s = String(v).trim();
-  const n = /^\d+$/.test(s) ? Number(s) : NaN;
-  if (Number.isSafeInteger(n) && n >= CHAT_DAYS_MIN) return { days: n, said: '' };
-  return { days: CHAT_DAYS_MIN,
-           said: '[voice] THORNSWOOD_CHAT_DAYS is ' + JSON.stringify(String(v)) + ', which is not a whole number of ' +
-                 CHAT_DAYS_MIN + ' or more, so chat is kept ' + CHAT_DAYS_MIN + ' days' };
-}
-const CHAT_DAYS_READ = chatDaysOf(process.env.THORNSWOOD_CHAT_DAYS);
-const CHAT_DAYS = CHAT_DAYS_READ.days;
-if (CHAT_DAYS_READ.said) console.log(CHAT_DAYS_READ.said);
+   The privacy page says chat is kept for 365 days, then dropped, and that
+   the number comes from the code. It used to come from THORNSWOOD_CHAT_DAYS
+   as well (#4410 took any whole number of 365 or more), so a box with 500
+   in it would have kept chat 135 days past what the page promises, with
+   nothing on the page or in the log to say so. A keeping time the page
+   states is not a box setting: it is this one number, and changing it
+   means changing the page in the same pull request.
+   voice/tests/test-4410-chat-days.js reads the page and holds this to it,
+   and holds that no environment value moves it. /health carries it
+   (chatRetention.days). */
+const CHAT_DAYS = 365;
 
 /* Local time, because every other stamp on this box is local and an evening's
    argument that straddles midnight UTC should not straddle two files. */

@@ -194,9 +194,13 @@ service started, which it refuses (#1867).
 | Setting | Default | What it controls |
 | --- | --- | --- |
 | `THORNSWOOD_CHAT_DIR` | chat beside the service | Folder for the daily chat files, named `yyyy-MM-dd.jsonl` on the box's local date. |
-| `THORNSWOOD_CHAT_DAYS` | 365 days | Keeping time for daily chat files. It must be a whole number of 365 or more; invalid values use 365 and are logged. |
 | `THORNSWOOD_VOICE_PING_MS` | 25000 ms | Interval between WebSocket pings, including quiet connections. |
 | `THORNSWOOD_VOICE_SILENT_MS` | 75000 ms | How long a connection may answer nothing before it is closed. When unset, this is three ping intervals, so changing the ping interval changes this default too. |
+
+Chat is kept for 365 days, the time the privacy page gives, and no setting
+changes it: the number is `CHAT_DAYS` in `voice-server.js`, and changing it
+means changing the privacy page in the same pull request
+(`voice\tests\test-4410-chat-days.js` holds the two together).
 
 Day files older than the keeping time are deleted at start and by the
 hourly sweep. The service's local `/health` gives the days in use in
