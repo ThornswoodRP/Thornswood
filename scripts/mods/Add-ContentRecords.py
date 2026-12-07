@@ -499,7 +499,7 @@ CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'charcoal kilns'),
     (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
     (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodworking benches'),
-    (r'(KYWD|FURN) ThornswoodCraftingSoulGem|COBJ ThornswoodRecipeSoulGem\w+$', 'own', 'soul gem benches'),
+    (r'(KYWD|FURN) ThornswoodCraftingSoulGem|COBJ ThornswoodRecipeSoulGem\w+$', 'own', 'crafting stations'),
     (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
     (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'well and water buckets'),
