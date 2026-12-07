@@ -207,17 +207,33 @@ if (w.loaded()) {
   const e = actors[4];
   reset(e, 20); stepOut(e); now += 1000; N.settle(e);
   let rec = raw(e);
-  yes('a written record carries where the reading is heading and its warming half life',
-    close(rec.tempTo, ROOM) && rec.tempHalf === 30000);
+  yes('a written record carries where the reading is heading and its two half lives',
+    close(rec.tempTo, ROOM) && rec.tempWarm === 30000 && rec.tempCool === 90000);
   reset(e, 80); stepOut(e); now += 1000; N.settle(e);
   rec = raw(e);
-  yes('and its cooling half life when it is heading down', close(rec.tempTo, ROOM) && rec.tempHalf === 90000);
+  yes('and heading down from above it, the same two', close(rec.tempTo, ROOM) && rec.tempCool === 90000);
+  yes('with no fire around, it carries no fires and no fire curve',
+    Array.isArray(rec.tempFires) && rec.tempFires.length === 0 && rec.tempNear.length === 0);
   // 150 units from the fire, with no /place line: the server's own measure.
   w.moveTo(e, '3c:Skyrim.esm', [4000 + 150, 0, 0]);
   w.run(1100);
   rec = raw(e);
   yes('the server measures a fire 150 away within a second, with no word from the client (' + rec.fire + ')',
     Math.abs(rec.fire - 150) < 0.001 && close(rec.tempTo, ROOM + 17));
+  /*
+    FULLY LIVE (#6479). Patrick, 7 December: "Are we able to make it fully
+    live instead of every second". The record near a fire carries the fires
+    around and the target at every 25 units from one, for the HUD to measure
+    the distance itself each frame.
+  */
+  yes('near a fire the record carries the fires around it (' + JSON.stringify(rec.tempFires) + ')',
+    JSON.stringify(rec.tempFires) === JSON.stringify([[4000, 0, 0]]));
+  yes('and the target at every 25 units out to reach (' + rec.tempNear.length + ' steps)',
+    rec.tempStep === 25 && rec.tempNear.length === 13 &&
+    Math.abs(rec.tempNear[0] - FIRE) < 0.01 && Math.abs(rec.tempNear[6] - (ROOM + 17)) < 0.01 &&
+    Math.abs(rec.tempNear[12] - ROOM) < 0.01);
+  yes('each step is what the server itself would aim for at that distance',
+    rec.tempNear.every((v, i) => i === 0 || v <= rec.tempNear[i - 1]));
   w.moveTo(e, '3c:Skyrim.esm', [4000 + 160, 0, 0]);
   w.run(1100);
   yes('a step of 10 units is not a new record', Math.abs(raw(e).fire - 150) < 0.001);
@@ -225,5 +241,14 @@ if (w.loaded()) {
   w.run(1100);
   rec = raw(e);
   yes('and out of its reach the warmth goes within a second', rec.fire === -1 && close(rec.tempTo, ROOM));
+  // Into a square with no fire around, then into one with a fire out of
+  // reach: no distance changed, and the fires on the record still follow.
+  stepOut(e);
+  yes('a square with no fire around carries none', raw(e).tempFires.length === 0);
+  w.moveTo(e, '3c:Skyrim.esm', [4000 + 700, 0, 0]);
+  w.run(1100);
+  rec = raw(e);
+  yes('walking into a square with a fire around writes its fires within a second, out of reach as it is (' +
+    JSON.stringify(rec.tempFires) + ')', rec.fire === -1 && JSON.stringify(rec.tempFires) === JSON.stringify([[4000, 0, 0]]));
 }
 t.done(w);

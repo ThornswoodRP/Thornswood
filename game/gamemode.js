@@ -57462,9 +57462,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       day nothing anybody wore moved the number. Now each part somebody has
       covered is worth perPart x material x `degrees`, by the warmest piece
       on that part, and the parts add up: a shirt and boots are worth 10, a
-      hood on top of them another 1 or 4, fur head to toe 32, steel head to
-      toe 14. Everything together is never worth more than `most` x
+      hood on top of them another 1 or 4, fur head to toe 33, a steel
+      cuirass and boots 17 with their weight (below). Everything together is never worth more than `most` x
       `degrees`.
+
+      AND WEIGHT COUNTS WITH THE MATERIAL. Patrick, 7 December: "While steel
+      is technically cold we have to take in account the weight of the armor
+      and clothes as well since you would be warmer in heavier stuff right?"
+      Plate is worn over padding, and a heavy piece is a thick one. So each
+      piece is also worth up to `weight.adds` more by how heavy it is for
+      what it covers: its weight (the ARMO record's own, the table's w) over
+      the share of a person it covers (perPart added up), counted from
+      `weight.from`, where a shirt and shoes sit, and in full at
+      `weight.full`, where a steel cuirass and most plate sit. A shirt and
+      boots are no warmer for it, leather a little, steel near leather and
+      Daedric plate near fur, which stays the warmest thing in the game.
 
       AND IT CUTS BOTH WAYS, which is the part that makes it a choice rather
       than a number to maximise. Less than everyday clothes is colder
@@ -57482,6 +57494,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       most: 0.8,
       heat: 0.25,
       degrees: 60,
+      weight: { from: 15, full: 150, adds: 0.45 },
       /*
         BARE SKIN IS COLDER, WHEREVER YOU ARE (#6479).
 
@@ -58181,24 +58194,62 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     on) showed nothing at all.
 
     So every record carries the target the reading is moving toward from
-    this moment and its half life, and the HUD runs the same curve itself,
-    frame by frame, from when the record reached it (hudScript, liveTemp).
-    Each write starts it again from the server's own reading, so the screen
-    never drifts from the server by more than the time since the last one.
-    Somebody whose meter does not move (in creation, god mode) heads
-    nowhere. read() drops both fields: they are worked out afresh here.
+    this moment and the two half lives, warming and cooling, and the HUD
+    runs the same curve itself, frame by frame, from when the record
+    reached it (hudScript). Each write starts it again from the server's
+    own reading, so the screen never drifts from the server by more than
+    the time since the last one. Somebody whose meter does not move (in
+    creation, god mode) heads nowhere. read() drops these fields: they are
+    worked out afresh here.
+
+    AND THE FIRE IS MEASURED ON SCREEN, EVERY FRAME. Patrick, 7 December:
+    "Are we able to make it fully live instead of every second". The server
+    measures the fire every second (fireTick), and a second is a step you
+    can see while walking up to one. So a record near a fire also carries
+    the fires around the person (firesAround) and the target at every
+    NEEDS.fire.step of distance from one (fireCurve), worked out here by
+    warmthTarget itself, and the HUD reads how far the nearest of them is
+    from where the game draws you each frame and follows the curve between
+    those steps. The server still keeps the meter: the HUD only draws where
+    the server's own numbers say it is going.
   */
   function heading(actorId, n) {
-    var to = Number(n.temp), half = 0;
+    var to = Number(n.temp), warm = 0, cool = 0, fires = [], near = [];
     try {
       if (!n.creating && isFinite(to) && !ignoresNeeds(actorId)) {
         var target = warmthTarget(actorId, n);
-        half = halfLife(to, target, target > to ? 1 : outdoorCooling(actorId, n)) * 60000;
+        warm = halfLife(0, 1, 1) * 60000;
+        cool = halfLife(1, 0, outdoorCooling(actorId, n)) * 60000;
+        fires = firesAround(actorId);
+        if (fires.length) { near = fireCurve(actorId, n); }
         to = target;
       }
-    } catch (e) { to = Number(n.temp); half = 0; }
+    } catch (e) { to = Number(n.temp); warm = 0; cool = 0; fires = []; near = []; }
     n.tempTo = to;
-    n.tempHalf = half;
+    n.tempWarm = warm;
+    n.tempCool = cool;
+    n.tempFires = fires;
+    n.tempNear = near;
+    n.tempStep = near.length ? NEEDS.fire.step : 0;
+  }
+
+  /*
+    The target at every NEEDS.fire.step from a fire, nearest first, out to
+    reach, where a fire is worth nothing and the last entry is the target
+    with no fire at all. Whatever else the target holds (the place, the
+    weather, the clothes, a burn, a meal) is in every entry, because each
+    is warmthTarget with only the distance changed.
+  */
+  function fireCurve(actorId, n) {
+    var keep = n.fire, out = [];
+    var step = NEEDS.fire.step, reach = NEEDS.fire.reach || 1;
+    try {
+      for (var d = 0; d <= reach; d += step) {
+        n.fire = d;
+        out.push(Math.round(warmthTarget(actorId, n) * 100) / 100);
+      }
+    } finally { n.fire = keep; }
+    return out;
   }
 
   /*
@@ -59610,18 +59661,32 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return { worth: total * NEEDS.wear.degrees };
   }
 
-  /* The parts a warmth row covers, each with what it keeps out there. */
+  /*
+    The parts a warmth row covers, each with what it keeps out there: its
+    material, and its weight for what it covers (NEEDS.wear.weight).
+  */
   function pieceParts(row) {
     if (!row) { return []; }
     var mat = NEEDS.wear.material[row.m];
     if (typeof mat !== 'number') { mat = NEEDS.wear.material.cloth; }
-    var out = [];
+    var out = [], share = 0;
     var parts = String(row.c || '').split(',');
     for (var p = 0; p < parts.length; p++) {
       var w = NEEDS.wear.perPart[parts[p]];
-      if (w) { out.push({ part: parts[p], worth: w * mat }); }
+      if (w) { out.push({ part: parts[p], worth: w }); share += w; }
     }
+    var factor = mat + heavyFor(row.w, share);
+    out.forEach(function (pp) { pp.worth = pp.worth * factor; });
     return out;
+  }
+
+  /* What a piece's weight adds to its material, for the share it covers. */
+  function heavyFor(weight, share) {
+    var W = NEEDS.wear.weight;
+    var thick = (Number(weight) || 0) / (share || 1);
+    var k = (thick - W.from) / (W.full - W.from);
+    if (!(k > 0)) { return 0; }
+    return W.adds * (k > 1 ? 1 : k);
   }
 
   /*
@@ -60018,6 +60083,51 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     }
     if (coals) { coalsAt[actorId] = Date.now(); }
     return { away: best, coals: coals };
+  }
+
+  /*
+    The fires the HUD measures from each frame (heading): every spot within
+    reach of the FIRE_SQUARE somebody stands in, as [x, y, z], and the
+    square they were taken for, so fireTick writes a new list the moment
+    somebody walks into another square or another cell. Wherever in the
+    square they walk, nothing outside the list is in reach. 16 at most in
+    this load order (Solitude's docks and Raven Rock).
+  */
+  var fireSquareOf = {};   // actorId -> the square its last list was taken for
+
+  function fireSquareKey(actorId) {
+    var where = '', pos = null;
+    try {
+      where = String(mp.get(actorId, 'worldOrCellDesc') || '');
+      pos = mp.get(actorId, 'pos');
+    } catch (e) { return ''; }
+    if (!where || !Array.isArray(pos) || !isFinite(pos[0]) || !isFinite(pos[1])) { return ''; }
+    return where + '|' + Math.floor(pos[0] / FIRE_SQUARE) + '|' + Math.floor(pos[1] / FIRE_SQUARE);
+  }
+
+  function firesAround(actorId) {
+    var key = fireSquareKey(actorId);
+    fireSquareOf[actorId] = key;
+    if (!key) { return []; }
+    var bits = key.split('|');
+    var gx = Number(bits[bits.length - 2]), gy = Number(bits[bits.length - 1]);
+    var where = bits.slice(0, bits.length - 2).join('|');
+    var reach = NEEDS.fire.reach || 1;
+    var x0 = gx * FIRE_SQUARE - reach, x1 = (gx + 1) * FIRE_SQUARE + reach;
+    var y0 = gy * FIRE_SQUARE - reach, y1 = (gy + 1) * FIRE_SQUARE + reach;
+    var squares = fireSquaresOf(where), out = [];
+    for (var x = gx - 1; x <= gx + 1; x++) {
+      for (var y = gy - 1; y <= gy + 1; y++) {
+        var here = squares[x + '|' + y];
+        if (!here) { continue; }
+        for (var i = 0; i < here.length; i++) {
+          var s = here[i];
+          if (s[0] < x0 || s[0] >= x1 || s[1] < y0 || s[1] >= y1) { continue; }
+          out.push([Math.round(s[0]), Math.round(s[1]), Math.round(s[2])]);
+        }
+      }
+    }
+    return out;
   }
 
   /*
@@ -60826,6 +60936,12 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         delete wornWarmth[wk];
       }
     }
+    // And the square their fires were taken for.
+    for (var fk in fireSquareOf) {
+      if (Object.prototype.hasOwnProperty.call(fireSquareOf, fk) && online.indexOf(Number(fk)) === -1) {
+        delete fireSquareOf[fk];
+      }
+    }
     // And what the server saw of their fire goes with them (#4722).
     [coalsAt, caughtUntil, burnRefusedSaid].forEach(function (book) {
       for (var b in book) {
@@ -60930,9 +61046,14 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       var who = online[i];
       try {
         var before = read(who);
-        if (!before || !fireMoved(before.fire, fireHere(who).away)) { continue; }
+        if (!before) { continue; }
+        var moved = fireMoved(before.fire, fireHere(who).away);
+        // Into another square or cell: the HUD needs the fires around it.
+        var square = fireSquareKey(who) !== fireSquareOf[who];
+        if (!moved && !square) { continue; }
         var n = settle(who);
         if (measureFire(who, n)) { boilSay(who, n); }
+        else if (square) { write(who, n); }
       } catch (e) { }
     }
   }
@@ -61093,17 +61214,50 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       /*
         THE READING NOW, NOT AT THE LAST WRITE (#6479). The server stamps
         every record with the target the reading is moving toward and its
-        half life (heading), and this runs the same curve from the moment the
-        record arrived, so the number climbs at a fire and falls in the snow
-        while you stand there instead of jumping at the next write.
+        half lives (heading), and this runs the same curve on from the
+        server's reading, a frame at a time, so the number climbs at a fire
+        and falls in the snow while you stand there instead of jumping at
+        the next write.
+
+        AND THE FIRE IS MEASURED HERE, EVERY FRAME (Patrick, 7 December:
+        "fully live instead of every second"). A record near a fire carries
+        the fires around you and the target at every step of distance from
+        one (fireCurve); the target here is that curve at how far the
+        nearest fire is from where the game draws you this frame, in
+        between its steps, and the far end of it with none in reach.
       */
       '    var temp = Number(v.temp);',
+      '    var now = Date.now();',
       '    if (st.thornswoodTempAt !== v.at || st.thornswoodTempFrom !== temp) {',
-      '      st.thornswoodTempAt = v.at; st.thornswoodTempFrom = temp; st.thornswoodTempSince = Date.now();',
+      '      st.thornswoodTempAt = v.at; st.thornswoodTempFrom = temp;',
+      '      st.thornswoodTempLive = temp; st.thornswoodTempSince = now;',
       '    }',
-      '    var to = Number(v.tempTo), half = Number(v.tempHalf);',
-      '    if (isFinite(temp) && isFinite(to) && half > 0) {',
-      '      temp = to + (temp - to) * Math.pow(0.5, Math.max(0, Date.now() - st.thornswoodTempSince) / half);',
+      '    var to = Number(v.tempTo);',
+      '    var near = v.tempNear, fires = v.tempFires;',
+      '    if (Array.isArray(near) && near.length > 1 && Array.isArray(fires) && fires.length) {',
+      '      var away = -1;',
+      '      try {',
+      '        var px = ctx.refr.getPositionX(), py = ctx.refr.getPositionY(), pz = ctx.refr.getPositionZ();',
+      '        for (var fi = 0; fi < fires.length; fi++) {',
+      '          var f = fires[fi], dx = f[0] - px, dy = f[1] - py, dz = f[2] - pz;',
+      '          var dd = Math.sqrt(dx * dx + dy * dy + dz * dz);',
+      '          if (away < 0 || dd < away) { away = dd; }',
+      '        }',
+      '      } catch (e) { away = -2; }',
+      '      if (away > -2) {',
+      '        var at = (away < 0 || !(v.tempStep > 0)) ? near.length - 1 : away / v.tempStep;',
+      '        if (!(at < near.length - 1)) { to = Number(near[near.length - 1]); }',
+      '        else { var lo = Math.floor(at); to = Number(near[lo]) + (Number(near[lo + 1]) - Number(near[lo])) * (at - lo); }',
+      '      }',
+      '    }',
+      '    var live = Number(st.thornswoodTempLive);',
+      '    var since = Math.max(0, now - (st.thornswoodTempSince || now));',
+      '    st.thornswoodTempSince = now;',
+      '    if (isFinite(live) && isFinite(to)) {',
+      '      var half = Number(to > live ? v.tempWarm : v.tempCool);',
+      '      if (half > 0) { live = to + (live - to) * Math.pow(0.5, since / half); }',
+      '      st.thornswoodTempLive = live;',
+      '      temp = live;',
       '    }',
       '    temp = Math.round(temp);',
       '    if (!isFinite(food) || !isFinite(drink) || !isFinite(rest)) { return; }',

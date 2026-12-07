@@ -184,6 +184,20 @@ function rig() {
   being measured against two different amounts of skin and came out backwards.
   Two things that differ in two ways measure neither.
 */
+/* A row the gamemode's table holds, by its descriptor, for the pieces a check names. */
+function row(desc) { return Object.prototype.hasOwnProperty.call(WARMTH.items, desc) ? desc : null; }
+
+/* The lightest piece of a material on exactly these parts. */
+function lightestOf(material, covers) {
+  let best = null;
+  for (const d in WARMTH.items) {
+    if (!Object.prototype.hasOwnProperty.call(WARMTH.items, d)) { continue; }
+    const r = WARMTH.items[d];
+    if (r.m === material && r.c === covers && (!best || r.w < WARMTH.items[best].w)) { best = d; }
+  }
+  return best;
+}
+
 function oneOf(material, covers) {
   for (const d in WARMTH.items) {
     if (!Object.prototype.hasOwnProperty.call(WARMTH.items, d)) { continue; }
@@ -553,15 +567,31 @@ if (block) {
       yes('and a third piece on another part is warmer again (' + three.tempTarget + ')',
           three.clothes > fieldDressed.clothes);
     }
-    // The same parts in other things: fur is warmer than cloth, and metal
-    // is not, out under the sky where the cold is.
-    const furBody = oneOf('fur', 'body'), steelBody = oneOf('heavy', 'body');
-    if (furBody && steelBody) {
+    // The same parts in other things, out under the sky where the cold is.
+    // Patrick, 7 December: "While steel is technically cold we have to take
+    // in account the weight of the armor and clothes as well since you would
+    // be warmer in heavier stuff right?" So a steel cuirass, 35 of weight on
+    // the body, is warmer than a shirt, and fur is warmer again; a metal
+    // body piece that weighs nothing is still colder than a shirt.
+    // Hide armour (13911) and the steel cuirass (13952), Skyrim.esm.
+    const furBody = row('13911:Skyrim.esm'), steelBody = row('13952:Skyrim.esm');
+    const bareMetal = lightestOf('heavy', 'body');
+    yes('the table has hide, a steel cuirass and the lightest metal body piece',
+        !!furBody && !!steelBody && !!bareMetal);
+    if (furBody && steelBody && bareMetal) {
       const inFur = targetIn('outdoors', [furBody, EVERYDAY[1]]);
       const inSteel = targetIn('outdoors', [steelBody, EVERYDAY[1]]);
-      yes('fur on the body is warmer than a shirt, and a steel cuirass is not (' +
-          inFur.tempTarget + ', ' + fieldDressed.tempTarget + ', ' + inSteel.tempTarget + ')',
-          inFur.tempTarget > fieldDressed.tempTarget && inSteel.clothes < fieldDressed.clothes);
+      const inBareMetal = targetIn('outdoors', [bareMetal, EVERYDAY[1]]);
+      yes('fur on the body is warmer than a steel cuirass, and the cuirass than a shirt, for its weight (' +
+          inFur.clothes + ', ' + inSteel.clothes + ', ' + fieldDressed.clothes + ')',
+          inFur.clothes > inSteel.clothes && inSteel.clothes > fieldDressed.clothes);
+      yes('and metal that weighs nothing is colder than a shirt (' + inBareMetal.clothes + ')',
+          inBareMetal.clothes < fieldDressed.clothes);
+      const steelRow = WARMTH.items[steelBody];
+      yes('a piece is worth its material and its weight for what it covers',
+          Math.abs(inSteel.worn[0].worth - Math.round(0.26 * (NEEDS.wear.material.heavy + NEEDS.wear.weight.adds *
+            Math.min(1, (steelRow.w / 0.26 - NEEDS.wear.weight.from) / (NEEDS.wear.weight.full - NEEDS.wear.weight.from))) *
+            NEEDS.wear.degrees)) <= 0);
       const furRoom = targetIn('indoors', [furBody, EVERYDAY[1]], true);
       yes('fur in a room is warm, not an oven (' + furRoom.tempTarget + ')',
           furRoom.tempTarget > roomDressed.tempTarget && furRoom.tempTarget <= 70);
@@ -602,7 +632,9 @@ if (block) {
   // ------------------------------------------------------------- the clothes
   {
     const fur = oneOf('fur', 'body');
-    const heavy = oneOf('heavy', 'body');
+    // The lightest metal on the body: what metal is worth with no weight
+    // to it (NEEDS.wear.weight).
+    const heavy = lightestOf('heavy', 'body');
     const cloth = oneOf('cloth', 'body');
     yes('the table has a fur, a metal and a cloth body piece to test with',
         !!fur && !!heavy && !!cloth);
@@ -631,7 +663,7 @@ if (block) {
 
       yes('bare skin in a blizzard is the coldest there is', bare < inCloth);
       yes('fur is the warmest thing in the game', inFur > inCloth && inFur > inSteel);
-      yes('and metal is the worst of the things that are not nothing',
+      yes('and metal with no weight to it is the worst of the things that are not nothing',
           inSteel < inCloth);
       // Patrick's own words: "if you are weaing them".
       const carried = coldAfter([fur], false);

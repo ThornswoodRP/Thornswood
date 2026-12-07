@@ -67,6 +67,15 @@ again from the server's own reading (#6479). Before, the bar showed the
 last record, and the server writes one when something changes or every
 20 seconds, so at a fire the number jumped every 20 seconds.
 
+The fire is measured on screen every frame. Near a fire, the record also
+carries the fires around you and where the reading heads at every 25
+units from one, worked out by the server; the bar takes how far the
+nearest of them is from where the game draws you that frame and heads
+between those steps, so walking up to a fire or away from it moves the
+number as you walk. The water, the roof, the snow underfoot, the weather
+and the night are asked ten times a second, and the server hears the
+moment one of them changes.
+
 It does not move while you are logged out. You come back at the reading
 you left with, and it moves from there toward wherever you are standing.
 The place you logged out in is not where you spent the time away, so
@@ -322,10 +331,11 @@ of being in the water.
 
 ## Clothing
 
-Every piece you wear is worth degrees of its own, by what it covers and
-what it is made of: the share of a person below, times the material,
-times 60. Each part of you counts once, by the warmest piece on it, and
-the parts add up, so two pieces are warmer than one (#6479).
+Every piece you wear is worth degrees of its own, by what it covers, what
+it is made of and how heavy it is: the share of a person below, times the
+material and its weight, times 60. Each part of you counts once, by the
+warmest piece on it, and the parts add up, so two pieces are warmer than
+one (#6479).
 
 The place targets are for everyday clothes, cloth on the body and on the
 feet, which are worth 10. What you wear is measured against that.
@@ -337,8 +347,10 @@ feet, which are worth 10. What you wear is measured against that.
 | A cloth shirt alone | 8 |
 | A shirt and boots | 10 |
 | A shirt, boots and a cloth hood | 14 |
-| Steel cuirass, helmet, gauntlets and boots | 14 |
-| Fur head to toe | 32 |
+| Hide armour and cloth boots | 18 |
+| A steel cuirass and cloth boots | 15 |
+| A steel cuirass and steel boots | 17 |
+| Fur head to toe | 33 |
 
 So indoors is 58 in everyday clothes and 48 bare, a clear day is 44
 dressed and 34 bare, and the snow's 16 is 38 in fur head to toe, before
@@ -375,6 +387,14 @@ Every worn piece counts on its own.
 
 An unknown material counts as cloth. Everything together is capped at
 0.80 of a person, 48 degrees.
+
+Weight adds to the material, because you are warmer in heavier things: a
+piece's weight over the share of a person it covers, counted from 15 (a
+shirt and shoes, which gain nothing) and in full at 150 (a steel cuirass
+is 135, most plate is past it), adds up to 0.45. So a steel cuirass keeps
+out 0.85, more than a shirt and less than fur, Daedric plate 0.90, and a
+piece of metal that weighs nothing is still the 0.45 of heavy armour. The
+weight is the armour record's own.
 
 Less than everyday clothes is colder anywhere, a roof and a fire
 included. More counts in full up to 50 and at a quarter past it, so fur
@@ -418,9 +438,10 @@ stamina or the guard, not warmth. See [Food](food.md).
 The place targets, the weather numbers, the fire of 34 at 300 units,
 the water classes, the clothing table, the 60 degrees a whole person
 is worth, the cap of 0.80, the quarter past 50, everyday clothes' 10,
-the settle times, the fire measured every second, the on-fire damage,
-the spread, and the Body page on K are in the server. The bar on screen
-runs the server's curve between records.
+the weight of what you wear, the settle times, the fire measured every
+second, the on-fire damage, the spread, and the Body page on K are in
+the server. The bar on screen runs the server's curve between records
+and measures the fire every frame from the fires the server sends.
 
 In it: the season shift on an outdoor target, the roll of the sky, the
 winter's quarter faster cooling under the sky (#3144), the
