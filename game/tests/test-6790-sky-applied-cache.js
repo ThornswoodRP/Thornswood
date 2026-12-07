@@ -95,17 +95,58 @@ try {
 
     const first = owner(), second = owner(b); first.run(); second.run();
     yes('independent arrival contexts each apply the shared roll once', first.forces() === 1 && second.forces() === 1);
-    const shared = S.ensureRoll(S.climateOf(a, { place: 'outdoors', high: 0 }), w.now());
+    const indoor = { place: 'indoors' }, outdoor = { place: 'outdoors', high: 0 };
+    const climate = S.climateOf(a, outdoor);
+    const shared = S.ensureRoll(climate, w.now());
     const deadline = shared.until, originalSky = shared.desc;
+    yes('the published sky names the climate whose roll it is', value(a).climate === climate && value(b).climate === climate);
+
+    // #6487: through a door and back, the sky stays the shared one.
     report(a, 'indoors'); first.run();
-    yes('the actual indoor report releases the previous outdoor override', value(a).desc === '' && first.releases() === 1 && first.state.thornswoodSkyId === '');
+    yes('an indoor report keeps the outdoor sky forced, with no release (#6487)',
+      value(a).desc === originalSky && value(a).climate === climate &&
+      first.releases() === 0 && first.forces() === 1 && first.state.thornswoodSkyId === originalSky);
     report(a); first.run();
-    yes('returning outdoors reapplies the same unexpired shared roll', value(a).desc === originalSky && first.forces() === 2 && S.ensureRoll(S.climateOf(a, { place: 'outdoors', high: 0 }), w.now()).until === deadline);
+    yes('the door back out is the same sky, with no native call at all',
+      value(a).desc === originalSky && first.forces() === 1 && first.releases() === 0 &&
+      S.ensureRoll(climate, w.now()).until === deadline);
     report(b); second.run();
     yes('another person in that climate keeps the same roll without a new force', value(b).desc === originalSky && second.forces() === 1);
-    w.leave(a); w.arrive(a); w.run(30000); report(a);
+
+    // The climate rolls again while somebody is inside: the room follows it.
+    report(a, 'indoors'); first.run();
+    box.__thornswoodSeasonUnit = () => 0.99; S.resetRolls();
+    const insideRoll = S.ensureRoll(climate, w.now()).desc;
+    report(a, 'indoors'); first.run();
+    yes('indoors follows the new roll of the climate walked in from',
+      insideRoll !== originalSky && value(a).desc === insideRoll && value(a).climate === climate &&
+      first.forces() === 2 && first.releases() === 0);
+    report(a); first.run();
+    yes('stepping out under that roll makes no further native call', value(a).desc === insideRoll && first.forces() === 2);
+
+    // #6487: away while the roll changes. The engine's spawn (spawn.ts in
+    // the fork, #1651) asks the gamemode's loading hook before it hands the
+    // character over, so the owner's game loads with today's sky.
+    function away(actor, unitValue) {
+      w.leave(actor);
+      box.__thornswoodSeasonUnit = () => unitValue; S.resetRolls();
+      const todays = S.ensureRoll(climate, w.now()).desc;
+      const stored = value(actor).desc;
+      box.__thornswoodSpawn.loading(actor);
+      const loaded = value(actor).desc;
+      w.arrive(actor);
+      return { todays, stored, loaded };
+    }
+    const outLogin = away(a, 0.5);
+    yes('a login outdoors writes the roll of today before the character is handed over',
+      outLogin.stored !== outLogin.todays && outLogin.loaded === outLogin.todays && value(a).climate === climate);
+    report(a, 'indoors');
+    const inLogin = away(a, 0);
+    yes('a login indoors writes today\'s roll of the climate walked in from',
+      inLogin.stored !== inLogin.todays && inLogin.loaded === inLogin.todays && value(a).climate === climate);
+    report(a);
     const arrival = owner(); arrival.run();
-    yes('a fresh arrival context applies the persisted unexpired shared value', value(a).desc === originalSky && arrival.forces() === 1 && S.ensureRoll(S.climateOf(a, { place: 'outdoors', high: 0 }), w.now()).until === deadline);
+    yes('a fresh arrival context applies the stored sky once', value(a).desc === inLogin.todays && arrival.forces() === 1);
 
     // Native owner state survives another createActor in the same client.
     // Each received custom property is decoded into a new object.
@@ -119,16 +160,16 @@ try {
     yes('a fresh owner payload for the same sky is applied and then cached for its own frames',
       reconnect.forces() === 2 && reconnect.calls.length === afterReconnect);
 
+    // A worldspace with its own sky (#4319) is the one empty sky.
     reconnect.run({ desc: '', at: 10 });
-    const indoorPayload = { desc: '', at: 10 };
-    reconnect.run(indoorPayload);
+    const ownSkyPayload = { desc: '', at: 10 };
+    reconnect.run(ownSkyPayload);
     const afterTheRelease = reconnect.calls.length;
-    reconnect.run(indoorPayload);
-    yes('a new indoor owner payload releases again without repeating the release on every frame',
+    reconnect.run(ownSkyPayload);
+    yes('a new empty-sky owner payload releases again without repeating the release on every frame',
       reconnect.releases() === 2 && reconnect.calls.length === afterTheRelease);
 
     // A native publication can also fail before the owner sees the value.
-    const indoor = { place: 'indoors' }, outdoor = { place: 'outdoors' };
     const logStart = w.log.length;
     let rejectActor = a, refuse = true, writes = 0;
     box.__testSkyWrite = (actor, desired) => {
@@ -136,29 +177,37 @@ try {
       writes++;
       if (refuse) { throw Error('native sky publication refused ' + desired.desc); }
     };
-    S.skyAdjust(a, indoor);
-    yes('a refused indoor release leaves the previously published sky', writes === 1 && value(a).desc === originalSky);
+    const beforeA = value(a).desc;
+    box.__thornswoodSeasonUnit = () => 0.99; S.resetRolls();
+    const wantedA = S.ensureRoll(climate, w.now());
+    S.skyAdjust(a, outdoor);
+    yes('a refused outdoor publication leaves the previously published sky',
+      wantedA.desc !== beforeA && writes === 1 && value(a).desc === beforeA);
     refuse = false;
-    S.skyAdjust(a, indoor);
-    S.skyAdjust(a, indoor);
-    yes('the next ordinary indoor update publishes the release once', writes === 2 && value(a).desc === '');
+    S.skyAdjust(a, outdoor);
+    S.skyAdjust(a, outdoor);
+    yes('the next ordinary outdoor update publishes the same roll once', writes === 2 && value(a).desc === wantedA.desc);
+    yes('a refused publication does not reroll or replace the shared sky',
+      S.ensureRoll(climate, w.now()).desc === wantedA.desc && S.ensureRoll(climate, w.now()).until === wantedA.until);
 
     S.skyAdjust(b, indoor);
+    const beforeB = value(b).desc;
+    box.__thornswoodSeasonUnit = () => 0; S.resetRolls();
+    const wantedB = S.ensureRoll(climate, w.now()).desc;
     rejectActor = b;
     writes = 0;
     refuse = true;
-    S.skyAdjust(b, outdoor);
-    yes('a refused outdoor publication leaves the indoor value', writes === 1 && value(b).desc === '');
+    S.skyAdjust(b, indoor);
+    yes('a refused indoor publication leaves the previously published sky', wantedB !== beforeB && writes === 1 && value(b).desc === beforeB);
     refuse = false;
-    S.skyAdjust(b, outdoor);
-    S.skyAdjust(b, outdoor);
-    yes('the next ordinary outdoor update publishes the same sky once', writes === 2 && value(b).desc === originalSky);
-    yes('a refused publication does not reroll or replace the shared sky', S.ensureRoll(S.climateOf(a, outdoor), w.now()).until === deadline);
+    S.skyAdjust(b, indoor);
+    S.skyAdjust(b, indoor);
+    yes('the next ordinary indoor update publishes the climate\'s roll once', writes === 2 && value(b).desc === wantedB);
     const refusedWrites = w.log.slice(logStart).filter(line => line.includes('could not publish shared sky'));
     yes('both refused writes log the actor, sky and engine error, with no extra lines on success',
       refusedWrites.length === 2 &&
-      refusedWrites[0].includes('0x' + a.toString(16) + ' for sky none: native sky publication refused ') &&
-      refusedWrites[1].includes('0x' + b.toString(16) + ' for sky ' + originalSky + ': native sky publication refused ' + originalSky));
+      refusedWrites[0].includes('0x' + a.toString(16) + ' for sky ' + wantedA.desc + ': native sky publication refused ' + wantedA.desc) &&
+      refusedWrites[1].includes('0x' + b.toString(16) + ' for sky ' + wantedB + ': native sky publication refused ' + wantedB));
   }
   t.done(w);
   finished = true;
