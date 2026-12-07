@@ -187,7 +187,7 @@ def github_file(title, body, labels):
        this, as for github_say. Returns the issue's number."""
     token = github_token()
     if not token:
-        raise RuntimeError('no GitHub token: none in GITHUB_TOKEN_FILE and no GITHUB_TOKEN in bot.env.json')
+        raise RuntimeError('no GitHub token: none in GITHUB_TOKEN_FILE')
     req = urllib.request.Request(
         '%s/repos/%s/issues' % (GITHUB_API, known_repo_now()),
         data=json.dumps({'title': title, 'body': body, 'labels': labels}).encode('utf-8'),

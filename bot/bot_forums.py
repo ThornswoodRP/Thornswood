@@ -17,7 +17,8 @@ from bot_testing import KNOWN_STATE, _utc_stamp, task_tag_of
 from bot_github import (DEV_FORM, KNOWN_FORM, KNOWN_MARK, TASK_FORM, TASK_MARK,
     TASK_TAG, finding_gone, github_changed_since, github_closed_since,
     github_comments, github_issue, github_open_findings, github_timeline,
-    issue_deleted, DONE_ON_MERGE_BY, DONE_ON_MERGE, _github_get)
+    issue_deleted, DONE_ON_MERGE_BY, DONE_ON_MERGE, FIX_AUTHORS, HAND_FIX,
+    MERGE_FOOTER, fix_commits_said, _github_get)
 from bot_task_text import (_all_marked, _marked, checked_since, dev_chunks, dev_render,
     dev_task_of, fix_refs, issue_tags, main_task_of, strip_footer,
     test_task_of)
@@ -65,8 +66,6 @@ def _known_marked(issue, comments):
 HANDOFF = re.compile(r'Dev deployment [1-9][0-9]* runs build-[0-9][0-9A-Za-z._-]* \([0-9a-f]{40}\)\. '
                      r'Main task prepared for fix comment ([1-9][0-9]*)\.\n\n'
                      r'_Known issue handoff, \.github/workflows/close-shipped\.yml_')
-HAND_FIX = re.compile(r'^Fixed by [0-9a-fA-F]{7,40} \(pull request #[1-9][0-9]*\)\.')
-MERGE_FOOTER = '_Done on merge, .github/workflows/done-on-merge.yml_'
 
 
 def prepared_main_task(issue, comments):
@@ -81,7 +80,7 @@ def prepared_main_task(issue, comments):
         if receipt:
             receipts.add(int(receipt[1]))
         elif ((trusted and DONE_ON_MERGE.match(body) and body.endswith(MERGE_FOOTER)) or
-              (comment.get('author_association') in ('OWNER', 'MEMBER', 'COLLABORATOR') and HAND_FIX.match(body))):
+              (comment.get('author_association') in FIX_AUTHORS and HAND_FIX.match(body))):
             fix = i, comment, body
     if fix is None or fix[1].get('id') not in receipts:
         return None
@@ -769,9 +768,12 @@ async def test_tasks_once(forum, state, get=None, save=None, me_id=None, now=Non
         if task is None:
             return False, True  # no post is made of it (task_post_of)
         timeline = await loop.run_in_executor(None, github_timeline, num, get)
-        refs = await loop.run_in_executor(None, fix_refs, timeline, get)
+        prs, commits = await loop.run_in_executor(None, fix_refs, timeline, get)
+        # And the merges its comments name, as Close-ShippedIssues reads
+        # them (#8223).
+        commits = list(commits) + [c for c in fix_commits_said(comments) if c not in commits]
         tag = await main_tag()
-        inmain = await loop.run_in_executor(None, fix_in_main, *refs, get, tag)
+        inmain = await loop.run_in_executor(None, fix_in_main, prs, commits, get, tag)
         if inmain is False and tag:
             if checked.get(str(num)) != tag:
                 checked[str(num)] = tag

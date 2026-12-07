@@ -130,9 +130,11 @@ $Writes = [ordered]@{
     # deployments to Main (deployments).
     'promote-main.yml/deploy'     = @('contents', 'deployments')
     # Promote-Waits.ps1 opens, comments on and closes the "notice: main
-    # approval" issue, and makes that label the first time.
-    'promote-main.yml/waits'      = @('issues')
-    'promote-main.yml/decided'    = @('issues')
+    # approval" issue, and makes that label the first time (issues); it
+    # comments on, reopens or opens the standing draft pull request with that
+    # label, which wakes the Desk (pull-requests).
+    'promote-main.yml/waits'      = @('issues', 'pull-requests')
+    'promote-main.yml/decided'    = @('issues', 'pull-requests')
     # Publish-ReleaseFiles.ps1: a draft Release, its files, then published.
     'release-files.yml/files'     = @('contents')
     # Publish-FridaSources.ps1: the same, for the sources' Release.

@@ -149,7 +149,9 @@ How to use it:
   Dev test task never keeps the issue open. Whoever finishes an issue
   by hand (a fix spread over several pull requests, a pin, a change on the
   box) writes on it a comment whose first line is `Fixed by <merge commit,
-  12 characters> (pull request #N).`, naming the last merge the fix needs,
+  12 characters> (pull request #N).`, naming the last merge the fix needs
+  (a pull request that says `No test task for #N:` has done-on-merge write
+  it, with the no-task line under it, #8144),
   as main has it: `git log origin/main --grep "(#N)"` finds it. A pull
   request merged before main's history was rewritten (#3684) still names
   its old merge on GitHub, which no release carries, and the Ship stops on
@@ -290,7 +292,10 @@ command could do (a Dev test task is only for what a human dev must do in
 the game; the rest is a "Check (Claude):" comment with its result), and not
 ordinary playtester steps with no staff or dev command (that is Main). Main:
 the fix commit is in the newest main Release (`main-build-...`, or an older
-`release/main/` tag), and no staff or dev command. Known issues: open, no merged pull request names it, no test task.
+`release/main/` tag), and no staff or dev command. The fix commit is a merged
+pull request or commit that mentions the issue, or the merge that
+done-on-merge's comment or a team member's "Fixed by" line names, as
+Close-ShippedIssues reads them (#8223). Known issues: open, no merged pull request names it, no test task.
 One post per issue per forum. The bot's token needs issues write to comment.
 A Main test task refused because no main Release carries its fix yet, or
 because another issue's post holds its title, is read again by itself once
@@ -312,7 +317,18 @@ issue, and a test task in another shape (a `## Test task` heading or a
 `Main test task` line with no `Test task for #N:` line), which done-on-merge
 never copies, so its issue would never close. Main's ruleset requires it
 beside `Build check result`. A body with no test task passes, and so does
-one that says none (`No test task: nobody would notice this fix.`). When it is red, edit the body; the edit runs it again.
+one that says none (`No test task: nobody would notice this fix.`), unless
+it names an open issue with Refs and says nothing more of it (#8144): Refs
+alone never moved an issue, so it stayed open for good. Each open issue the
+body names with Refs, and does not close, says one of three things: a
+`Test task for #N:` block when people would notice the fix;
+`No test task for #N: nobody would notice this fix.` when they would not,
+and then the merge writes the `Fixed by` line on the issue that the main
+Ship closes it with; or `More to come on #N: <what is left>` when the issue
+needs more work after this, and it stays open. A finished fix nobody would
+notice can still say `Closes #N` instead. Lines inside an HTML comment or a
+fenced block say nothing, and the engine pin's pull request is not asked.
+When it is red, edit the body; the edit runs it again.
 To run it on a body before you push:
 `python bot\pr_tasks.py --file <the body, saved as a file>`.
 

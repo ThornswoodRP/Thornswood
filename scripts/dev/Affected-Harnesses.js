@@ -204,6 +204,32 @@ function readTraces(from, commit) {
   return { commit: commit, traces: traces };
 }
 
+// Several shares' traces in one file (#8060). gate-map.yml traces the gate
+// in shares, each on a runner of its own, since the whole of it no longer
+// fits one runner's budget, and the map is built from all of them at once.
+// The shares split one list, so a harness traced in two of them, or a share
+// that traced none, means they did not, and nothing is written.
+function joinTraces(out, files) {
+  const zlib = require('zlib');
+  const seen = new Map(), lines = [];
+  for (const f of files) {
+    let text = fs.readFileSync(f);
+    if (f.endsWith('.gz')) { text = zlib.gunzipSync(text); }
+    const mine = text.toString('utf8').split('\n').filter(l => l.trim());
+    if (!mine.length) { throw new Error(f + ' holds no trace'); }
+    for (const l of mine) {
+      const t = JSON.parse(l);
+      if (typeof t.harness !== 'string' || !t.harness) { throw new Error(f + ' holds a trace that names no harness'); }
+      if (seen.has(t.harness)) { throw new Error(t.harness + ' is traced in both ' + seen.get(t.harness) + ' and ' + f); }
+      seen.set(t.harness, f);
+      lines.push(l);
+    }
+  }
+  const body = Buffer.from(lines.join('\n') + '\n', 'utf8');
+  fs.writeFileSync(out, out.endsWith('.gz') ? zlib.gzipSync(body) : body);
+  return { files: files.length, harnesses: seen.size };
+}
+
 function build(from, root, commitArg) {
   const got = readTraces(from, commitArg);
   const commit = got.commit;
@@ -683,6 +709,11 @@ function cli() {
     fs.writeFileSync(b, JSON.stringify(map, null, 1) + '\n');
     const all = Object.values(map.harnesses);
     console.log(`wrote ${b}: ${all.length} harnesses, ${all.filter(h => !h.always).length} mapped, ${all.filter(h => h.always).length} always run`);
+  } else if (cmd === 'join' && a && b) {
+    const from = process.argv.slice(4);
+    let r;
+    try { r = joinTraces(a, from); } catch (err) { console.error('no joined traces: ' + err.message); return 1; }
+    console.log(`wrote ${a}: ${r.harnesses} harnesses traced, from ${r.files} shares`);
   } else if (cmd === 'platforms' && a && b && c) {
     const p = platforms(a, b, d);
     fs.writeFileSync(c, JSON.stringify(p, null, 1) + '\n');
@@ -730,8 +761,8 @@ function cli() {
     fs.writeFileSync(cmd === 'checks' ? process.argv[8] : process.argv[9], r.run.map(n => n + '\n').join(''));
     for (const n of r.run) { console.log('  ' + n + ': ' + r.why[n]); }
   } else {
-    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
+    console.error('usage: Affected-Harnesses.js build <traces> <map.json> [commit] | join <out.jsonl.gz> <traces.jsonl.gz>... | select <map.json> <head> [gate.txt] | tree <rev> <tree.gz> | platforms <windows-starts.jsonl> <linux-starts.jsonl> <out.platforms.json> [commit] | pick <traces.jsonl.gz|map.json> <tree.gz> <commit> <gate.txt> <out.txt> | checks <map> - <commit> <gate.txt> <writes.txt> <out.txt> | stale <map> <built> <commit> <gate.txt> <writes.txt> <inputs.txt> <out.txt>');
     return 2;
   }
 }
-module.exports = { contentChecks: contentChecks, staleChecks: staleChecks, platforms: platforms, build: build, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };
+module.exports = { contentChecks: contentChecks, staleChecks: staleChecks, platforms: platforms, build: build, joinTraces: joinTraces, readTraces: readTraces, select: select, parseTree: parseTree, readTreeFile: readTreeFile, changesBetween: changesBetween, pick: pick, gatePart: gatePart, gateShape: gateShape, WORKFLOWS: WORKFLOWS, FORCE: FORCE, PLATFORM: PLATFORM };

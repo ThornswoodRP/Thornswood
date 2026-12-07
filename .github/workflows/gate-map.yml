@@ -10,7 +10,9 @@
 # GitHub's runner nothing traces, and every share runs everything. A hosted
 # runner's job runs as its administrator, so the same ETW session
 # (scripts/dev/Trace-Gate-Box.ps1) is started right here, through
-# scripts/dev/Trace-Gate-Here.ps1, around the whole gate.
+# scripts/dev/Trace-Gate-Here.ps1, around the whole gate, in shares on a
+# runner each since #8060 (the job "trace" says why), and the job "map"
+# builds the map from all of their traces.
 #
 # WHAT IT KEEPS. An artifact named gate-map, the shape Run-Gate.ps1 and
 # Gate-Map.ps1 -Fetch read: latest.json (the commit traced, this run's key,
@@ -59,7 +61,8 @@
 #
 # WHERE IT RUNS. GitHub's hosted windows-2022, free on a public repository;
 # the whole gate took 847 s under the trace (run 41261695410, no event
-# lost). No secret. The run's own token is not given to any harness. Not windows-latest, measured on 1 Nov 2026 (run 41261388357):
+# lost), when it was 738 harnesses; at 1,762 it is about 3,600 s, so it
+# runs in shares (#8060). No secret. The run's own token is not given to any harness. Not windows-latest, measured on 1 Nov 2026 (run 41261388357):
 # there, on Windows Server 2025, the trace's self-test saw every open but
 # node's: fs.statSync on a file that is there and one that is not left no
 # Kernel-File create event at all, so a .js harness's stats would be missing
@@ -125,14 +128,75 @@ concurrency:
   group: gate-map-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  trace:
-    name: Trace the gate and keep its map
-    runs-on: windows-2022
-    timeout-minutes: 60
+  # The content build (#5191, stage 4), laid once and handed to every job
+  # that runs the gate, as build.yml's pick hands it to its shares: each
+  # laying the newest for itself could lay a newer one a merge release kept
+  # meanwhile, and the shares would trace the gate over two builds. And how
+  # many shares trace it, said here and nowhere else (the job "trace" says
+  # why there are shares).
+  prepare:
+    name: Lay the content build for the gate's runs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       # The content build, an artifact of a merge release.
       actions: read
+    outputs:
+      shares: ${{ steps.shares.outputs.shares }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lay the newest content build
+        uses: ./.github/actions/lay-content
+        with:
+          keep: ${{ runner.temp }}/content-laid
+      - name: Hand the build to the gate's runs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: content-laid
+          path: |
+            ${{ runner.temp }}/content-laid/content.zip
+            ${{ runner.temp }}/content-laid/content-build.json
+          if-no-files-found: error
+          # Read by this run's jobs, minutes later, and by nothing after it.
+          retention-days: 1
+      - name: Say how many shares trace the gate
+        id: shares
+        shell: pwsh
+        env:
+          SHARES: '4'
+        run: |
+          Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('shares=' + (ConvertTo-Json -Compress -InputObject @(1..[int]$env:SHARES)))
+
+  # THE TRACE, IN SHARES (#8060). Until 7 Dec 2026 one job traced the whole
+  # gate on one runner, with 2700 s for its harnesses, and as the gate grew
+  # it stopped fitting: every run from 5 to 7 Dec left 103 to 585 of its
+  # 1,747 to 1,762 harnesses not run, out of time (run 47725862440: 1,177 ran
+  # in 2,412 s, 9,920 s of harness time, so the whole gate is about 3,600 s
+  # there). A harness takes the same time under the trace as in a gate share
+  # (93 harnesses in both, 0.95 of the shares' time), so the trace is not
+  # what is slow; the gate is more than one runner holds. A harness left out
+  # has no reads in the map and runs on every pull request, and a change to
+  # what it reads goes unmeasured. So the gate is traced in shares, each on
+  # a runner of its own with its own trace, each its part of the gate by
+  # place in the list (Run-Gate.ps1 -Shard -Of, with no plan), about 900 s
+  # apiece, and the job "map" joins their traces into one map. A trace sees
+  # only the processes on its own machine, and each share's start log names
+  # the harness of each process there, so each share reads its own trace.
+  trace:
+    name: Trace the gate (${{ matrix.share }} of ${{ strategy.job-total }})
+    needs: prepare
+    runs-on: windows-2022
+    timeout-minutes: 60
+    strategy:
+      # Every share runs to its end, so one red share does not hide what
+      # the others would have found.
+      fail-fast: false
+      matrix:
+        share: ${{ fromJSON(needs.prepare.outputs.shares) }}
     steps:
       # The gate's own checkout (build.yml's gate job): every commit and tree,
       # no old file contents. The harnesses run the release scripts, which
@@ -145,11 +209,17 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      # The content build (#5191, stage 4): the newest a merge release kept,
-      # laid over the checkout as the gate's shares lay it (build.yml, "Lay
-      # the newest content build"), since nothing it writes is committed.
-      - name: Lay the newest content build
-        uses: ./.github/actions/lay-content
+      # The content build the job "prepare" laid, and no newer one.
+      - name: Fetch the content build the gate's runs lay
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-laid
+          path: ${{ runner.temp }}/content-laid
+      - name: Lay the content build
+        shell: pwsh
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
+          exit $LASTEXITCODE
       # Node, Python, .NET, eslint and the bot's libraries, set up as every
       # job that runs harnesses sets them up (the action says why, #8259).
       - name: Set up what the harnesses need
@@ -171,18 +241,20 @@ jobs:
           .\scripts\dev\Trace-Gate-Here.ps1 -Mode start
           exit $LASTEXITCODE
 
-      - name: Run the whole gate, saying which process is which harness's
+      - name: Run this share of the gate, saying which process is which harness's
         id: gate
         shell: pwsh
+        env:
+          SHARE: ${{ matrix.share }}
+          OF: ${{ strategy.job-total }}
         run: |
-          # build.yml's gate, all of it in one job, since a trace has to see
-          # every harness on one machine. Its exit code is kept for the last
-          # step, and this step ends 0, so the map is taken either way: a
-          # pwsh step otherwise ends with the last exit code, and the steps
-          # after it would not run (run 41261695410, one harness red).
+          # This share's part of build.yml's gate. Its exit code is kept for
+          # the last step, and this step ends 0, so the trace is read either
+          # way: a pwsh step otherwise ends with the last exit code, and the
+          # steps after it would not run (run 41261695410, one harness red).
           $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
           $null = New-Item -ItemType Directory -Force -Path $keep
-          .\scripts\dev\Run-Gate.ps1 -Throttle 6 -BudgetSeconds 2700 -StartLog (Join-Path $keep 'starts.jsonl')
+          .\scripts\dev\Run-Gate.ps1 -Shard $env:SHARE -Of $env:OF -Throttle 6 -BudgetSeconds 2700 -StartLog (Join-Path $keep 'starts.jsonl')
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value ('code=' + $LASTEXITCODE)
           exit 0
 
@@ -190,34 +262,105 @@ jobs:
         if: always() && steps.start.outcome == 'success'
         shell: pwsh
         run: |
-          # A trace that lost an event is refused here, and no map is kept.
+          # A trace that lost an event is refused here, and this share keeps
+          # no traces, so the job "map" keeps no map.
           .\scripts\dev\Trace-Gate-Here.ps1 -Mode stop
           if ($LASTEXITCODE -ne 0) { .\scripts\dev\Trace-Gate-Here.ps1 -Mode clean; exit 1 }
 
-      - name: Read the trace into the map
+      - name: Read the trace
+        id: read
         shell: pwsh
-        env:
-          RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
+          .\scripts\dev\Trace-Gate-Here.ps1 -Mode read -Starts (Join-Path $keep 'starts.jsonl') -Workspace (Get-Location).Path -OutFile (Join-Path $keep 'traces.jsonl.gz')
+          exit $LASTEXITCODE
+
+      # This share's traces, for the job "map", and which harness passed and
+      # what each said, for the job "platforms" (#5293): paths inside the
+      # checkout, names, exit codes, seconds and SKIP lines, no file contents.
+      - name: Keep this share's traces
+        if: always() && steps.read.outcome == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-trace-${{ matrix.share }}
+          path: |
+            ${{ runner.temp }}/gate-trace/traces.jsonl.gz
+            ${{ runner.temp }}/gate-trace/starts.jsonl
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Say how this share of the gate went
+        shell: pwsh
+        env:
+          CODE: ${{ steps.gate.outputs.code }}
+        run: |
+          if ("$env:CODE" -ne '0') { Write-Host "::error::this share of the gate failed under the trace (exit $env:CODE); its traces were kept, and a harness that failed always runs"; exit 1 }
+          Write-Host 'this share of the gate passed under the trace, and its traces are kept'
+
+  # The map, from every share's traces at once (#8060): Affected-Harnesses.js
+  # join refuses a harness traced in two shares, and a share that kept no
+  # traces (its trace lost an event, or it never ended) keeps no map, as one
+  # trace that lost an event kept none: a map is of the whole gate or not
+  # kept, and Gate-Map.ps1 -Fetch reads main's last one that was.
+  map:
+    name: Join the shares' traces into the map
+    needs: [prepare, trace]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # The traced commit, and its tree, which the map is measured from.
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Fetch every share's traces
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: gate-trace-*
+          path: ${{ runner.temp }}/shares
+
+      - name: Join the traces into the map
+        shell: pwsh
+        env:
+          SHARES: ${{ needs.prepare.outputs.shares }}
+          RUN_KEY: ${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          $shares = Join-Path $env:RUNNER_TEMP 'shares'
+          $keep = Join-Path $env:RUNNER_TEMP 'gate-trace'
           $out = Join-Path $env:RUNNER_TEMP 'gate-map'
-          $null = New-Item -ItemType Directory -Force -Path $out
+          $null = New-Item -ItemType Directory -Force -Path $keep, $out
           $commit = (git rev-parse HEAD).Trim()
           if ($commit -notmatch '^[0-9a-f]{40}$') { Write-Host '::error::the checkout has no commit to name'; exit 1 }
-          $traces = Join-Path $keep 'traces.jsonl.gz'
-          .\scripts\dev\Trace-Gate-Here.ps1 -Mode read -Starts (Join-Path $keep 'starts.jsonl') -Workspace (Get-Location).Path -OutFile $traces
+          $of = @(ConvertFrom-Json $env:SHARES)
+          $traces = @(); $starts = @()
+          foreach ($n in $of) {
+            $d = Join-Path $shares ('gate-trace-' + $n)
+            $t = Join-Path $d 'traces.jsonl.gz'; $s = Join-Path $d 'starts.jsonl'
+            if (-not (Test-Path -LiteralPath $t) -or -not (Test-Path -LiteralPath $s)) {
+              Write-Host ('::error::share ' + $n + ' of ' + $of.Count + ' kept no traces, so no map is kept: one without its harnesses would measure none of them, and main''s last whole map stays the one pull requests read')
+              exit 1
+            }
+            $traces += $t; $starts += $s
+          }
+          $joined = Join-Path $keep 'traces.jsonl.gz'
+          node scripts/dev/Affected-Harnesses.js join $joined @traces
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          node scripts/dev/Affected-Harnesses.js build $traces (Join-Path $out ($env:RUN_KEY + '.map.json')) $commit
+          node scripts/dev/Affected-Harnesses.js build $joined (Join-Path $out ($env:RUN_KEY + '.map.json')) $commit
           if ($LASTEXITCODE -ne 0) { exit 1 }
           node scripts/dev/Affected-Harnesses.js tree HEAD (Join-Path $out ($env:RUN_KEY + '.tree.gz'))
           if ($LASTEXITCODE -ne 0) { exit 1 }
           [ordered]@{ commit = $commit; key = $env:RUN_KEY; read = [DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm') + ' UTC' } |
             ConvertTo-Json -Compress | Set-Content -LiteralPath (Join-Path $out 'latest.json') -Encoding utf8NoBOM
+          # Every share's start log in one, for the job "platforms".
+          $lines = foreach ($s in $starts) { Get-Content -LiteralPath $s }
+          Set-Content -LiteralPath (Join-Path $keep 'starts.jsonl') -Value $lines -Encoding utf8NoBOM
 
-      # Which harness passed and what each said, for the job "platforms"
-      # (#5293). Names, exit codes, seconds and SKIP lines, no file contents.
       - name: Keep what each harness said
-        if: always() && steps.gate.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: gate-starts-windows
@@ -245,24 +388,13 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-      - name: Say how the gate went
-        shell: pwsh
-        env:
-          CODE: ${{ steps.gate.outputs.code }}
-        run: |
-          if ("$env:CODE" -ne '0') { Write-Host "::error::the gate failed under the trace (exit $env:CODE); the map was kept, and a harness that failed always runs"; exit 1 }
-          Write-Host 'the gate passed under the trace, and its map is kept'
-
   # The whole gate on Linux, beside the trace (#5293). Nothing is traced: it
   # only says which harnesses passed and what each said, for the job below.
   linux:
     name: Run the whole gate on Linux
+    needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: read
-      # The content build, an artifact of a merge release.
-      actions: read
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -270,11 +402,18 @@ jobs:
           fetch-depth: 0
           filter: blob:none
           persist-credentials: false
-      # The content build (#5191, stage 4): the newest a merge release kept,
-      # laid over the checkout as the gate's shares lay it (build.yml, "Lay
-      # the newest content build"), since nothing it writes is committed.
-      - name: Lay the newest content build
-        uses: ./.github/actions/lay-content
+      # The content build the job "prepare" laid, the one the trace's shares
+      # lay, so both platforms run the gate over the same build.
+      - name: Fetch the content build the gate's runs lay
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: content-laid
+          path: ${{ runner.temp }}/content-laid
+      - name: Lay the content build
+        shell: pwsh
+        run: |
+          ./scripts/release/Get-ContentBuild.ps1 -Newest -ArtifactDir (Join-Path $env:RUNNER_TEMP 'content-laid')
+          exit $LASTEXITCODE
       # Node, Python, .NET, eslint and the bot's libraries, set up as every
       # job that runs harnesses sets them up (the action says why, #8259).
       - name: Set up what the harnesses need
@@ -303,12 +442,12 @@ jobs:
           if-no-files-found: error
 
   # Which harnesses run on Linux in a pull request's checks (#5293), added to
-  # the map the trace kept, under the same name, so a map is read whole or
+  # the map the job "map" kept, under the same name, so a map is read whole or
   # not at all: Gate-Map.ps1 -Fetch reads only a run that has ended.
   platforms:
     name: Say which harnesses run on Linux
-    needs: [trace, linux]
-    if: ${{ !cancelled() && needs.trace.result != 'skipped' }}
+    needs: [map, linux]
+    if: ${{ !cancelled() && needs.map.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -325,6 +464,8 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          # The map and the start logs, and not the content build.
+          pattern: gate-*
           path: ${{ runner.temp }}/parts
 
       - name: Compare the two runs into the map
