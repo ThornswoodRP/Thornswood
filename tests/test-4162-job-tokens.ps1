@@ -113,6 +113,9 @@ $Scope = @('nightly.yml', 'merge-release.yml', 'promote-main.yml', 'release-file
 $Writes = [ordered]@{
     # Nightly-Issue.ps1 opens, comments on and closes "Nightly checks failed".
     'nightly.yml/board'           = @('issues')
+    # Release-Stopped.ps1 opens, comments on and closes "The Dev release
+    # stopped" (issues).
+    'merge-release.yml/board'     = @('issues')
     # gh release create/upload/edit and the main-<tag> ref (contents); POST
     # deployments (deployments); Sign-OnRunner.ps1's federated sign-in and
     # the provenance attestations (id-token, attestations); Push-MainPackage

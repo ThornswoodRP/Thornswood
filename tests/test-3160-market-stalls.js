@@ -158,6 +158,8 @@ const dataLines = [];
 let failPack = null;
 function makeMp() {
   return {
+    // The engine's pack entry converter (#6245): this fake keeps no load order.
+    ...require('./fixtures/pack-ids-engine'),
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }

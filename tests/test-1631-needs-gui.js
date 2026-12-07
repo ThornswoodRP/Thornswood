@@ -171,7 +171,7 @@ const GONE = ['/eat', '/drink', '/bard'];
 }
 
 // ================================================ B. the bard, as it plays
-const LUTE = '1d9b:PlayFluteLuteDrum.esp', FLUTE = 'd62:PlayFluteLuteDrum.esp', DRUM = '287f:PlayFluteLuteDrum.esp';
+const LUTE = 'dabab:Skyrim.esm', FLUTE = 'daba7:Skyrim.esm', DRUM = 'daba9:Skyrim.esm';
 const ids = {};
 let nextId = 0x07000000;
 function idOf(desc) {

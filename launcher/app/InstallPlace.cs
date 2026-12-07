@@ -65,18 +65,18 @@ namespace Thornswood
         /// The folder an old launcher handed over (HandoverFile), recorded as
         /// this install's and the handover removed, or null when there is none
         /// or it names no Thornswood install: a folder that exists with
-        /// config.json in it. A handover that names nothing is removed too,
-        /// and the install window asks as on any first start.
+        /// config.json in it. The handover is only removed after its folder
+        /// is recorded, so a failed write leaves it for the next start.
         /// </summary>
         public static string TakeHandover()
         {
             string f = HandoverFile;
             if (!File.Exists(f)) return null;
             string root = File.ReadAllText(f, Encoding.UTF8).Trim().TrimEnd('\\');
-            File.Delete(f);
             if (root.Length == 0 || !Path.IsPathFullyQualified(root)) return null;
             if (!File.Exists(Path.Combine(root, "config.json"))) return null;
             Record(root);
+            File.Delete(f);
             return root;
         }
 

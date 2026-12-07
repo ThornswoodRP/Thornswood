@@ -199,6 +199,8 @@ function world(opts) {
     'isPlant', 'harvest', 'ALLOW',
     'isVein', 'mineOre', 'loot', 'milk', 'log', 'ITEMS', 'floraHanded', 'isHive', 'hive'];
   const body = "'use strict';\n" + 'function economyGathered() { }\n' +
+    // At the thing pressed: test-4795-gather-reach.js holds the reach (#4795).
+    'function withinResourceReach() { return true; }\n' +
     [parts.coolBlock, parts.waitLine, parts.churnsLine,
      parts.waitWord, parts.isChurn, parts.churn,
      parts.ownerLists, parts.isWorldProduce, parts.worldProduce].filter(Boolean).join('\n') + '\n' +

@@ -6,9 +6,11 @@ reads the "Test task for #N" blocks the way .github/workflows/done-on-merge.yml
 does, and holds each against the bot's own post rules before the merge.
 
 It holds:
-  - the grammar is done-on-merge.yml's: the same three patterns are in that
+  - the grammar is done-on-merge.yml's: the same patterns are in that
     workflow's text, a block ends where that workflow ends one (a heading, a
-    "---" line, an emoji line, the next block), and Dev is decided the same way;
+    "---" line, an emoji line, the next block, a Release note or Whose work
+    line, and after a blank line any line that is not the test task's own,
+    #8127), and Dev is decided the same way;
   - a good Main and a good Dev test task pass, and so does a body with none;
   - each post rule is refused before the merge: a long title, no Server line,
     a link, code, a footer, unnumbered steps, a Dev step a workflow could do,
@@ -110,6 +112,48 @@ yes("the template's own example, #N, is not a block", pr_tasks.blocks(
     'Test task for #N: <title, at most 45 characters>\nServer: Main\n') == [])
 yes('the comment written for a block is "Test task: <title>" and the steps',
     pr_tasks.comment_of(pr_tasks.blocks(MAIN)[0]).startswith('Test task: Forge makes a dagger\nServer: Main\n1. '))
+
+# ---- only the test task's own lines (#8127)
+for ps in (r"'(?i)^\s*(?:Release note|Whose work)\s*:'",
+           r"'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)'"):
+    yes('done-on-merge.yml still reads with %s, the pattern pr_tasks.py copies' % ps, ps in wf)
+yes('  and pr_tasks.py holds the same text',
+    pr_tasks.FIELD.pattern == r'(?i)^\s*(?:Release note|Whose work)\s*:'
+    and pr_tasks.OWN.pattern == r'(?i)^\s*(?:\d+[.)]\s|What should happen\s*:|What it checks\s*:|Server\s*:|(?:needs\s+)?Build\s*:)')
+yes('  and the bot refuses a post with the same lines',
+    bot.TASK_OWN_LINE.pattern == pr_tasks.OWN.pattern)
+# The shape of 74 of the 263 Main posts up on 6 Dec 2026 and of PR #4620's
+# body: the Release note block, Whose work and a review note under the task.
+TAIL = ('\nRelease note: Forge makes daggers\n- You can make an iron dagger.\n\n'
+        'Whose work: mine\n\n\nCurrent-head review also covers held Enter.\n')
+got = pr_tasks.blocks(MAIN + TAIL + '\n## Before you send it\n')
+yes('a Release note line ends a block, and nothing under it is copied',
+    got[0]['steps'].endswith('one dagger.') and 'Release note' not in got[0]['steps']
+    and 'Whose work' not in got[0]['steps'] and 'Current-head' not in got[0]['steps'])
+yes('  even with no blank line above it',
+    'Release note' not in pr_tasks.blocks(MAIN + 'Release note: Forge makes daggers\n- x\n')[0]['steps'])
+yes('a Whose work line ends a block',
+    'Whose work' not in pr_tasks.blocks(MAIN + '\nWhose work: mine\n')[0]['steps'])
+got = pr_tasks.blocks(MAIN + '\nDraft pending independent source review and exact-head CI.\n')
+yes('a draft note after a blank line ends a block', 'Draft' not in got[0]['steps'])
+got = pr_tasks.blocks(MAIN + '\n- [x] The gamemode on the dev server\n')
+yes("  and so do the template's checkboxes", '[x]' not in got[0]['steps'])
+got = pr_tasks.blocks('Test task for #7: A thing\nServer: Main\n\n1. Do it.\n\n2. Again.\n\n'
+                      'What should happen: it works.\n\nRelease note: none\n')
+yes('a blank line before a step or the What should happen line keeps the block going',
+    got[0]['steps'] == 'Server: Main\n\n1. Do it.\n\n2. Again.\n\nWhat should happen: it works.')
+got = pr_tasks.blocks('Test task for #8: Dev thing\nServer: Dev\n\nBuild: dev release x\n\n'
+                      '1. Read it.\nWhat should happen: it prints.\n')
+yes('  and before a Build line', 'Build: dev release x' in got[0]['steps'] and got[0]['kind'] == 'Dev')
+got = pr_tasks.blocks('Test task for #8: Dev thing\nServer: Dev\n\nWhat it checks: the log line.\n\n'
+                      '1. Read it.\nWhat should happen: it prints.\n')
+yes('  and before the Dev shape\'s What it checks line', 'What it checks' in got[0]['steps']
+    and got[0]['steps'].endswith('it prints.'))
+yes('a known issue block ends at a Release note line too', pr_tasks.known_blocks(
+    'Known issue for #9: Doors stick\nWhat happens: they stick.\nRelease note: none\n')[0]['text']
+    == 'What happens: they stick.')
+yes('a Main test task with no What should happen line is refused before the merge',
+    any('What should happen' in r for r in rules_of(MAIN.replace('What should happen: you get one dagger.\n', ''))))
 
 # ---- good bodies pass
 yes('a good Main test task passes', rules_of(MAIN) == [])

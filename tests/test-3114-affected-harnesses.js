@@ -121,15 +121,16 @@ for (const [what, c] of [
   yes(what + ' runs the whole gate', r.full && r.run.length === gate.length);
 }
 // What Run-Gate.ps1 reads for its share is what forces (#4293): its own
-// filter for the runner records, and the box's record by name.
+// filter for the runner records, and any record it names (none since the
+// box's build record went, #7528).
 {
   const fs0 = require('fs');
   const rg = fs0.readFileSync(path.join(REPO, 'scripts', 'dev', 'Run-Gate.ps1'), 'utf8');
   const fn = rg.slice(rg.indexOf('function Get-MachineBuilds'), rg.indexOf('\n}\n', rg.indexOf('function Get-MachineBuilds')));
   const filters = [...fn.matchAll(/-Filter '([^']+)'/g)].map(m => m[1]);
   const named = [...fn.matchAll(/Join-Path \$records '([^']+)'/g)].map(m => m[1]);
-  yes('Get-MachineBuilds reads the runner records by a filter and the box\'s by name (' + filters.concat(named).join(', ') + ')',
-    filters.length >= 1 && named.length >= 1);
+  yes('Get-MachineBuilds reads the runner records by a filter (' + filters.concat(named).join(', ') + ')',
+    filters.length >= 1);
   const forced = (p) => A.FORCE.some(f => f[0].test(p));
   for (const f of filters) {
     const sample = 'records/' + f.replace('*', 'any');

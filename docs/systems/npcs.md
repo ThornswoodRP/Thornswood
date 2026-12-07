@@ -170,6 +170,15 @@ controller, population catalogue, habitat limits and difficulty tiers are live.
 Guards, courts, priests, town fillers and named creatures are not placed.
 Stock controls and merchant quests are still being implemented and verified.
 
+When the NPCs do not start, the server is closed (#4777). Without its
+population the world holds every NPC of the plugins, each back after
+25 seconds with a fresh body to search, and no trader. So everybody online
+is told "The server's world did not start, so nobody can play on it until
+staff fix it. Your character is safe. Try again later." and their session
+ends five seconds later, and so does anybody who joins. The log names why
+the start failed. A load whose NPCs start, after the cause is fixed, opens
+it again.
+
 No bounty for anything (#502): Patrick, 12 October, "the whole bounty
 system should be removed in its entirety". The bounty was Skyrim's own
 crime system in each person's game, and nothing of ours added one. Once a
