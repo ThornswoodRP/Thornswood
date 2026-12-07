@@ -295,7 +295,27 @@ try {
     $x = Run $nr '' $dcheck
     T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found no deploy record in C:\\Thornswood-Voice names a commit') 'a voice folder with no deploy record is caught, not taken as the checkout'
     $x = Run (DFacts ('a' * 40)) '' $dcheck
-    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found this checkout does not have voice/voice-server\.js at aaaaaaaaaaaa') 'a deployed commit this checkout does not have is said so'
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found could not fetch aaaaaaaa from origin') 'a deployed commit that cannot be had is said so, with git''s reason'
+
+    # The gate's checkout is a depth 1 clone of main's tip
+    # (GateBroker.ps1, Update-Checkout), so the deployed commit is not in it
+    # once main has moved on. The check fetches that one commit from origin
+    # by its id; before it did, this row read "this checkout does not have
+    # voice/voice-server.js at ..." and stayed on the review list.
+    $shallow = Join-Path $scratch 'gate-checkout'
+    $null = & git -c core.autocrlf=false clone -q --depth 1 --no-tags ('file:///' + ($dr -replace '\\', '/').TrimStart('/')) $shallow 2>&1
+    $isShallow = (& git -C $shallow rev-parse --is-shallow-repository 2>$null | Out-String).Trim()
+    $null = & git -C $shallow cat-file -e ($deployedAt + '^{commit}') 2>&1; $hasDeployed = ($LASTEXITCODE -eq 0)
+    T ($isShallow -eq 'true' -and -not $hasDeployed) 'the stand-in gate checkout is depth 1 and lacks the deployed commit, as the gate''s does'
+    $scheck = Join-Path $shallow 'scripts\vps\Check-ProdParity.ps1'
+    $x = Run (DFacts $deployedAt) '' $scheck
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js' -and
+       $x.Report -match ('\| file \| C:\\Thornswood-Voice\\voice-server\.js \| same as voice/voice-server\.js at ' + $deployedAt.Substring(0, 12) + ', the commit it was deployed from \| same \| ok \|')) 'from a depth 1 checkout, live voice that runs what was deployed is ok while main has moved on'
+    T ($x.Out -notmatch 'REVIEW  file C:\\Thornswood-Voice-Dev\\voice-server\.js') 'and dev voice deployed from main''s tip is ok there too'
+    $x = Run (DFacts $mainAt) '' $scheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found differs from what was deployed') 'from a depth 1 checkout, a voice file that is not what was deployed is still caught'
+    $x = Run (DFacts ('b' * 40)) '' $scheck
+    T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found could not fetch bbbbbbbb from origin') 'from a depth 1 checkout, a commit origin does not have is said so'
     $old = Facts; $old.Remove('deployed'); $old.files.'C:\Thornswood-Voice\voice-server.js' = $deployedSha
     $x = Run $old '' $dcheck
     T ($x.Out -match 'REVIEW  file C:\\Thornswood-Voice\\voice-server\.js: expected [^\n]*, found no deploy record') 'facts from before the collector sent deploy records are not taken for a match'
