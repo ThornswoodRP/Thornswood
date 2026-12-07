@@ -801,7 +801,8 @@
       tell(pid, dp.why || 'Use a single character number for the destination.');
       return true;
     } else {
-      var fp = look.findPlace(lower(a.to));
+      // Never inside a building the person moved may not pass into (#4935).
+      var fp = look.findPlace(lower(a.to), them.actorId, them.pid);
       if (!fp.where) { tell(pid, fp.why); return true; }
       dest = { desc: fp.where.desc, pos: fp.where.pos, rot: fp.where.rot || [0, 0, 0] };
       destName = fp.where.town;
