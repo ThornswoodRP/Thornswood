@@ -1,4 +1,24 @@
 'use strict';
+
+/* #7738 measurement only: where the stand-in clock spends its time. */
+const __M = { runCalls: 0, simMs: 0, loops: 0, runNs: 0n, sites: new Map(), t0: process.hrtime.bigint() };
+function __siteOf(stack) {
+  const lines = String(stack).split('\n').slice(2);
+  for (const l of lines) { const m = /skymp5-server[^:]*\.js:(\d+):\d+/.exec(l); if (m) { return 'gamemode.js:' + m[1]; } }
+  return 'stand-in';
+}
+function __cost(site, ns) {
+  let e = __M.sites.get(site); if (!e) { e = { n: 0, ns: 0n }; __M.sites.set(site, e); }
+  e.n++; e.ns += ns;
+}
+process.on('exit', function () {
+  const ms = (ns) => Number(ns / 1000000n);
+  const all = process.hrtime.bigint() - __M.t0;
+  let timed = 0n; for (const e of __M.sites.values()) { timed += e.ns; }
+  console.log('MEASURE7738 total ' + ms(all) + ' ms, in w.run ' + ms(__M.runNs) + ' ms over ' + __M.runCalls + ' calls and ' + Math.round(__M.simMs / 1000) + ' simulated s, ' + __M.loops + ' clock steps, timers ' + ms(timed) + ' ms, the rest of w.run ' + ms(__M.runNs - timed) + ' ms');
+  const rows = Array.from(__M.sites.entries()).sort((a, b) => (b[1].ns > a[1].ns ? 1 : -1)).slice(0, 30);
+  for (const [site, e] of rows) { console.log('MEASURE7738 ' + ms(e.ns) + ' ms ' + e.n + ' runs ' + site); }
+});
 /*
   stand-in-server.js
 
@@ -1162,6 +1182,7 @@ function world(opts) {
     // completed HTTP deadline should cost nothing in each later clock step.
     const timers = new Set();
     function register(t) {
+      t.site = __siteOf(new Error().stack);
       t.unref = function () { return t; };
       t.ref = t.unref;
       timers.add(t);
@@ -1233,8 +1254,11 @@ function world(opts) {
   }
   /* The clock moved on by ms, every timer due in it run in order. */
   w.run = function (ms) {
+    const __r0 = process.hrtime.bigint();
+    __M.runCalls++; __M.simMs += (ms || 0);
     const end = clock + (ms || 0);
     for (;;) {
+      __M.loops++;
       let next = null;
       const timers = proc.timers;
       for (const timer of timers) {
@@ -1244,7 +1268,7 @@ function world(opts) {
       if (passAt <= end && (!next || passAt <= next.at)) {
         clock = Math.max(clock, passAt);
         passAt += PASS_EVERY;
-        online.forEach(sendPass);
+        { const __a = process.hrtime.bigint(); online.forEach(sendPass); __cost('stand-in pass', process.hrtime.bigint() - __a); }
         if (++clientBeats % 2 === 0) { online.forEach(sendActive); }
         continue;
       }
@@ -1254,21 +1278,24 @@ function world(opts) {
       if (due) {
         clock = Math.max(clock, due.at);
         engineTimers.splice(engineTimers.indexOf(due), 1);
-        due.fn();
+        { const __a = process.hrtime.bigint(); due.fn(); __cost('stand-in engine', process.hrtime.bigint() - __a); }
         continue;
       }
       // The save storage acknowledges a batch every SAVE_EVERY (WorldState::TickSaveStorage).
       if (saveAt <= end && (!next || saveAt <= next.at)) {
         clock = Math.max(clock, saveAt);
         saveAt += SAVE_EVERY;
-        acknowledgeSaves();
+        { const __a = process.hrtime.bigint(); acknowledgeSaves(); __cost('stand-in save', process.hrtime.bigint() - __a); }
         continue;
       }
       if (!next || next.at > end) { break; }
       clock = Math.max(clock, next.at);
       if (next.every) { next.at += next.every; } else { timers.delete(next); }
+      const __t0 = process.hrtime.bigint();
       try { next.fn(); } catch (e) { w.threw.push(e && e.stack ? e.stack.split('\n').slice(0, 2).join(' ') : String(e)); }
+      __cost(next.site || '?', process.hrtime.bigint() - __t0);
     }
+    __M.runNs += process.hrtime.bigint() - __r0;
     clock = end;
   };
   w.boot = function () { boot(); return w.loaded(); };
