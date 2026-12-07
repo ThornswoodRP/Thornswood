@@ -66855,7 +66855,7 @@ module.exports = {
     person online who shares something with them, that person, their name and
     the same two of theirs.
   */
-  var JOURNAL_PROPERTY = SOCIAL_PROPERTY + 'Journals';
+  var JOURNAL_PROPERTY = 'thornswoodSocialJournals';
 
   /** The profiles this person shares a journal or a page with, once a pass. */
   function sharesOf(actorId) {
@@ -67140,6 +67140,40 @@ module.exports = {
     }
   }
 
+  /*
+    WHAT A GAME WAS SENT ENDS WITH ITS CONNECTION (#8157). nearWas, partyWas,
+    panelWas and journalsWas say what each person's game was last sent, so a
+    pass writes only what changed. The engine forgets the four session
+    properties when that game's connection ends, so a person on a new
+    connection, back after a logoff or a quick relog that no pass saw, has
+    been sent nothing: their four marks go and the pass sends everything.
+    A connection is the user and the network's id for it (join-pass.ts reads
+    it the same way); one that cannot be read is left as it was.
+  */
+  var sentOn = {};
+
+  function connectionOf(actorId) {
+    try {
+      var userId = mp.getUserByActor(actorId);
+      if (userId === undefined || userId === null || userId < 0) { return ''; }
+      var guid = String(mp.getUserGuid(userId) || '');
+      return guid ? userId + ':' + guid : '';
+    } catch (e) { return ''; }
+  }
+
+  function newConnections() {
+    var all = online();
+    for (var i = 0; i < all.length; i++) {
+      var conn = connectionOf(all[i]);
+      if (!conn || sentOn[all[i]] === conn) { continue; }
+      sentOn[all[i]] = conn;
+      delete nearWas[all[i]];
+      delete partyWas[all[i]];
+      delete panelWas[all[i]];
+      delete journalsWas[all[i]];
+    }
+  }
+
   // ------------------------------------------------------------ the tick --
 
   function tick() {
@@ -67148,6 +67182,7 @@ module.exports = {
   }
 
   function tickBody() {
+    try { newConnections(); } catch (e) { slog('new connections:', e); }
     try { nearTick(); } catch (e) { slog('near tick:', e); }
     try { partyTick(); } catch (e) { slog('party tick:', e); }
     try { pushTextMutes(); } catch (e) { slog('text mute:', e); }
@@ -67162,6 +67197,14 @@ module.exports = {
     // Somebody not on at this pass is read fresh when they come back (#8152).
     if (Array.isArray(saveOnline)) for (var heldActor in held) {
       if (saveOnline.indexOf(Number(heldActor)) < 0) delete held[heldActor];
+    }
+    // Nor is what their game was sent kept for them (#8157).
+    if (Array.isArray(saveOnline)) for (var sentActor in sentOn) {
+      if (saveOnline.indexOf(Number(sentActor)) < 0) {
+        delete sentOn[sentActor];
+        delete panelWas[sentActor];
+        delete journalsWas[sentActor];
+      }
     }
     for (var i = 0; i < all.length; i++) {
       try { push(all[i]); } catch (e) { }
@@ -67183,9 +67226,23 @@ module.exports = {
 
   // ----------------------------------------------------------- properties --
 
+  /*
+    THE FOUR VIEWS ARE THE SESSION'S, NEVER THE CHARACTER'S (#8157). The near
+    list, the party list, the P panel and the journals are built from what is
+    live, the last of them carrying the pages other people share with this
+    person right now. As ordinary properties the engine saved each with the
+    character, so after a logoff the saved view kept a friend's page through
+    an unshare, an unfriend or the friend's deletion request, until the next
+    time they were on. So they are session properties (isSession, skymp
+    #270): the engine sends them like any other, never saves them, and
+    forgets them when the person disconnects or moves to another character.
+    The record of friends, mutes and journals, SOCIAL_PROPERTY, is the
+    character's and stays saved.
+  */
+
   try {
     mp.makeProperty(NEAR_PROPERTY, {
-      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
       updateOwner: nearScript(), updateNeighbor: ''
     });
   } catch (e) { /* already made by a previous load */ }
@@ -67199,21 +67256,21 @@ module.exports = {
 
   try {
     mp.makeProperty(PARTY_PROPERTY, {
-      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
       updateOwner: partyScript(), updateNeighbor: ''
     });
   } catch (e) { /* already made by a previous load */ }
 
   try {
     mp.makeProperty(SOCIAL_PROPERTY + 'View', {
-      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
       updateOwner: panelScript(), updateNeighbor: ''
     });
   } catch (e) { }
 
   try {
     mp.makeProperty(JOURNAL_PROPERTY, {
-      isVisibleByOwner: true, isVisibleByNeighbors: false,
+      isVisibleByOwner: true, isVisibleByNeighbors: false, isSession: true,
       updateOwner: journalScript(), updateNeighbor: ''
     });
   } catch (e) { /* already made by a previous load */ }
@@ -67252,7 +67309,8 @@ module.exports = {
     newJournal: newJournal, writePage: writePage, writePageExact: writePageExact, pushJournalSave: pushJournalSave, dropJournal: dropJournal,
     share: share, resolveShare: resolveShare, sharedWithMe: sharedWithMe, findJournal: findJournal,
     view: view, journalView: journalView, journalMark: journalMark, JOURNAL_PROPERTY: JOURNAL_PROPERTY, push: push, tick: tick, nearTick: nearTick,
-    partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY
+    partyTick: partyTick, PARTY_PROPERTY: PARTY_PROPERTY, NEAR_PROPERTY: NEAR_PROPERTY,
+    newConnections: newConnections
   };
 
   slog('ready: friends and journals are kept, a party is a session,',
