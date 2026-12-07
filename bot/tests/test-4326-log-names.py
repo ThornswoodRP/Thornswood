@@ -1,4 +1,11 @@
 """Exercise the bot's diagnostic formatting with synthetic members, offline."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, HERE)
+import _pyguard  # noqa: F401  (first after the path: Python 3.11 or newer, #2276)
+
 import ast
 from pathlib import Path
 from types import SimpleNamespace
