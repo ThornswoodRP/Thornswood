@@ -30,6 +30,8 @@ function carryKey(populationData) {
   return require('crypto').createHash('sha256').update(text.slice(from,to)).update(text.slice(at,until))
     .update(JSON.stringify(populationData)).digest('hex');
 }
+// Whether this load's NPC start failed, and why (#4777): '' until it does.
+globalThis.__thornswoodNpcStartFailed='';
 try {
   const teardownErrors=[],handed={};
   // A runtime or population from before handover() existed only stops.
@@ -80,10 +82,12 @@ try {
     if(!carried && priorControllers[1][2])
       log('Shared NPC runtime starts over: '+(!runtimeCarry || !populationCarry ? 'the previous gamemode load handed nothing over' :
         !key ? 'this load cannot name its NPC code' : 'the previous gamemode load had other NPC code or another catalogue'));
+    // The ledger, each trader's copy of it and a trade's terms keep their
+    // pieces by plugin, through the engine (#6245, packIds).
     merchants=createNpcMerchantPurses(mp,populationData,
       createPrivateMerchantLedger(require('fs'),require('path'),cfgNpc,
         npcMerchantManifest(populationData).map(identity=>identity.reference),
-        typeof mp.writePrivateEconomyLedger==='function' ? mp.writePrivateEconomyLedger.bind(mp) : null));
+        typeof mp.writePrivateEconomyLedger==='function' ? mp.writePrivateEconomyLedger.bind(mp) : null,mp),mp);
     current();
     // A deleted character's supply waits and waiting trade are let go here,
     // once the purses are read and before trading or any tick can act on
@@ -99,6 +103,7 @@ try {
         catalog: roleStage.catalog,
         roleTables: roleStage.roleTables,
         commissions: roleStage.commissions,
+        stableForm: function (value) { return packIds(mp, value, 'out', 'a merchant trade\'s terms'); },
         suspended: true,
         log: function (line) { log(line); }
       });
@@ -142,9 +147,70 @@ try {
   cleanup('__thornswoodNpcPopulation',population,'stop');
   cleanup('__thornswoodNpcMerchants',merchants,'shutdown');
   log('NPC server runtime failed to start: ' + e);
+  globalThis.__thornswoodNpcStartFailed=String(e && e.message || e) || 'unknown';
 }
 })();
 // NPC SERVER STARTUP END
+
+// ==== thornswood npc start closed ====
+/*
+  NOBODY PLAYS ON A SERVER WHOSE NPCS DID NOT START (#4777).
+
+  A failed NPC start used to be logged and the server carried on with no NPC
+  population. Every NPC in the plugins then stood in the world, the ones the
+  population disables too, each came back after the engine's twenty five
+  seconds (the return time is the started population's, event-handlers.ts
+  population.returnMinutes), and each new life paid a fresh body roll and
+  warrior kill credit: gold with no limit. No merchants traded and no NPC rule
+  held. That world is not Thornswood's, so it is not opened: while this load's
+  start has failed, everybody online is told, the way the door turns
+  somebody away, and their session ends five seconds later. A load whose NPCs
+  start (a fixed deploy, a restart) opens it again. The failures seen so far
+  were each fixed where they came from (#5557, #6218); this is what a new one
+  does until it is.
+*/
+(function () {
+  var g = globalThis;
+  if (g.__thornswoodNpcClosedTimer) { clearInterval(g.__thornswoodNpcClosedTimer); g.__thornswoodNpcClosedTimer = null; }
+  var why = String(g.__thornswoodNpcStartFailed || '');
+  if (!why) return;
+  var LINE = 'The server\'s world did not start, so nobody can play on it until staff fix it. ' +
+    'Your character is safe. Try again later.';
+  var ENDS_MS = 5000;
+  var told = {};
+  log('the NPCs did not start, so the server is closed to everybody until a load starts them: ' + why);
+  function end(actorId, pid) {
+    var userId = -1;
+    try { userId = mp.getUserByActor(actorId); } catch (e) { userId = -1; }
+    if (userId === undefined || userId === null || userId < 0) {
+      log('profile ' + (pid || 'unknown') + ' had already gone when the closed server ended the session');
+      return;
+    }
+    try { mp.kick(userId); log('the closed server ended the session of profile ' + (pid || 'unknown')); }
+    catch (e) { log('the closed server could not end the session of profile ' + (pid || 'unknown') + ': ' + e); }
+  }
+  function sweep() {
+    var online = mp.get(0, 'onlinePlayers') || [];
+    var here = {};
+    for (var i = 0; i < online.length; i++) {
+      var actorId = online[i];
+      here[actorId] = true;
+      if (told[actorId]) continue;
+      told[actorId] = true;
+      var pid = 0;
+      try { pid = Number(mp.get(actorId, 'profileId')) || 0; } catch (e) { pid = 0; }
+      if (pid) {
+        if (typeof g.__thornswoodToProfile === 'function') g.__thornswoodToProfile(pid, LINE);
+        if (typeof g.__thornswoodSayLine === 'function') g.__thornswoodSayLine(pid, { end: LINE });
+      }
+      setTimeout(end.bind(null, actorId, pid), ENDS_MS);
+    }
+    for (var k in told) { if (!here[k]) delete told[k]; }
+  }
+  g.__thornswoodNpcClosedTimer = setInterval(guard('npcClosedSweep', sweep), 2000);
+  guard('npcClosedSweep', sweep)();
+})();
+// ==== end thornswood npc start closed ====
 
 // The release of deleted characters (#2351): which parts did not let go at
 // this start, now that every block that keeps a register has loaded. The

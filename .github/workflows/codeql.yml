@@ -56,14 +56,16 @@
 # alone holds actions: write, which deleting a cache needs, runs only on a
 # push to main, checks nothing out and runs nothing but gh.
 #
-# ONLY THE LANGUAGES A PULL REQUEST CHANGES (#7676; Patrick, 29 Nov 2026,
-# answer A on q-codeql-changed-languages). The languages job asks GitHub for
-# the pull request's files and scripts/dev/CodeQL-Languages.js picks the
-# languages whose files it touches; a language it did not touch can gain no
-# alert from it. A push to main and a run by hand read all four, so main's
-# results and its overlay databases cover everything. Every pull request ran
-# all four before: on 29 Nov, 204 scans and 750 job-minutes, 8.9% of the
-# org's runner time while its 60 job slots were full.
+# EVERY LANGUAGE ON EVERY PULL REQUEST (#5638; Patrick, 6 Dec 2026, answer A
+# on q-5638-codeql-every-language). Main's ruleset holds a pull request whose
+# CodeQL finds a new alert of high or above. Code scanning can say what a
+# pull request adds only when the pull request has a result for every
+# language main has one for: measured 30 Nov, a pull request that read only
+# the languages it changed (#7676) got "cannot determine the alerts
+# introduced by this pull request, because 2 configurations present on
+# refs/heads/main were not found" on #7891, #7892 and #7893, which the rule
+# reads as no result. So every pull request reads all four, as every push to
+# main does, at about four CodeQL jobs a pull request.
 #
 # Every action here is named by a full length commit SHA with its tag in the
 # comment, for the reason build.yml gives.
@@ -85,47 +87,9 @@ concurrency:
   group: codeql-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  # The header, ONLY THE LANGUAGES A PULL REQUEST CHANGES.
-  languages:
-    name: Pick the CodeQL languages
-    if: ${{ github.event.repository.private == false }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      list: ${{ steps.pick.outputs.list }}
-    steps:
-      - name: Check out the picker
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout: scripts/dev/CodeQL-Languages.js
-          sparse-checkout-cone-mode: false
-
-      - name: Pick the languages this run reads
-        id: pick
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          REPO: ${{ github.repository }}
-          PR: ${{ github.event.pull_request.number }}
-          CHANGED: ${{ github.event.pull_request.changed_files }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT" != "pull_request" ]; then
-            node scripts/dev/CodeQL-Languages.js --all | tee -a "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[] | .filename, (.previous_filename // empty)' > "$RUNNER_TEMP/files.txt"
-          node scripts/dev/CodeQL-Languages.js --files "$CHANGED" < "$RUNNER_TEMP/files.txt" | tee -a "$GITHUB_OUTPUT"
-
   analyze:
     name: CodeQL (${{ matrix.language }})
-    needs: languages
-    if: ${{ github.event.repository.private == false && needs.languages.outputs.list != '[]' }}
+    if: ${{ github.event.repository.private == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -135,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        language: ${{ fromJSON(needs.languages.outputs.list) }}
+        language: [actions, csharp, javascript-typescript, python]
     steps:
       - name: Check out the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

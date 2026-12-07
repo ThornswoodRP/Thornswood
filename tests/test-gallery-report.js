@@ -42,6 +42,7 @@ const siteFiles = require('./site-files');
 const ROOT = path.join(__dirname, '..');
 const APP = path.join(ROOT, 'launcher', 'app');
 const GALLERY = fs.readFileSync(path.join(APP, 'Gallery.cs'), 'utf8');
+const UPLOAD = fs.readFileSync(path.join(APP, 'GalleryUpload.cs'), 'utf8');
 const DISCORD = fs.readFileSync(path.join(APP, 'Discord.cs'), 'utf8');
 const SHELL = fs.readFileSync(path.join(APP, 'Shell.cs'), 'utf8');
 const XAML = fs.readFileSync(path.join(APP, 'MainWindow.axaml'), 'utf8');
@@ -137,7 +138,8 @@ yes('Submit posts to /api/gallery/submit with ticket',
 yes('Submit uses Discord.PostBytes (body is the file)',
     /Discord\.PostBytes\(url, data, ContentTypeFor\(ext\), 60000, out reply\)/.test(submit));
 yes('Submit allowlist matches the site images and recordings',
-    /AllowExt = new string\[\] \{ \"\.png\", \"\.jpg\", \"\.jpeg\", \"\.webp\", \"\.gif\", \"\.mp4\", \"\.webm\" \}/.test(GALLERY));
+    /GalleryUpload\.FileProblem\(path\)/.test(submit) &&
+    /extensions = \{ \"\.png\", \"\.jpg\", \"\.jpeg\", \"\.webp\", \"\.gif\", \"\.mp4\", \"\.webm\" \}/.test(UPLOAD));
 
 yes('Gallery.Approve hits /api/gallery/approve',
     /Staff\("POST", "\/api\/gallery\/approve"/.test(GALLERY));

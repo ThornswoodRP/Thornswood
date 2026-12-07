@@ -1,0 +1,220 @@
+# Builds Thornswood's TrueHUD.dll (#4555, game/truehud/README.md).
+#
+# WHAT IT DOES. Takes Ersh's TrueHUD at the commit game/truehud/upstream.json
+# names, applies the patches in game/truehud in name order, builds TrueHUD.dll
+# with CommonLibSSE-NG and vcpkg at the commits the same file names, and lists
+# the file by sha256 in truehud-build.json, with the licence notices that go
+# with it (TrueHUD-licences.zip). A build of main also signs a build attestation
+# of that list with the run's OIDC identity, so whatever takes the file can hold
+# it to this workflow, this commit and main. The file and its list are kept as
+# the run's artifact, and a build of main puts both on the Release
+# truehud-<commit 12>, which a Ship takes them from.
+#
+# WHERE IT RUNS. GitHub's hosted Windows runner (the build needs MSVC), and the
+# Release on Ubuntu. It reads only public repositories and uses the run's own
+# token; no secret.
+#
+# Every action is named by a full length commit SHA with its tag in the
+# comment, for the reason build.yml gives.
+name: TrueHUD
+run-name: TrueHUD by ${{ github.actor }}
+on:
+  pull_request:
+    paths:
+      - game/truehud/**
+      - .github/workflows/truehud.yml
+  push:
+    branches: [main]
+    paths:
+      - game/truehud/**
+      - .github/workflows/truehud.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: truehud-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    name: Build TrueHUD
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      # The patches must reach git apply as git holds them; the Windows runner's
+      # git would otherwise check them out with CRLF line ends.
+      - name: Check out without changing line ends
+        run: git config --global core.autocrlf false
+
+      - name: Check out game/truehud
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: game/truehud
+
+      - name: Take the source and apply the patches
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $up = Get-Content game/truehud/upstream.json -Raw | ConvertFrom-Json
+          function Take($repo, $commit, $dir) {
+            git -c core.autocrlf=false init -q $dir
+            git -C $dir config core.autocrlf false
+            git -C $dir fetch -q --depth 1 $repo $commit
+            if ($LASTEXITCODE) { throw "Could not fetch $commit from $repo." }
+            git -C $dir checkout -q --detach FETCH_HEAD
+            git -C $dir submodule update -q --init --recursive --depth 1
+            if ($LASTEXITCODE) { throw "Could not take the submodules of $repo." }
+            $got = git -C $dir rev-parse HEAD
+            if ($got -ne $commit) { throw "$repo gave $got, not $commit." }
+          }
+          $src = Join-Path $env:RUNNER_TEMP 'TrueHUD'
+          $lib = Join-Path $env:RUNNER_TEMP 'CommonLibSSE'
+          Take $up.repository $up.commit $src
+          Take $up.commonlib.repository $up.commonlib.commit $lib
+          # vcpkg at a fixed commit too: the runner's own vcpkg moves, and a newer
+          # spdlog than the CommonLib release was written for does not compile.
+          $vcpkg = Join-Path $env:RUNNER_TEMP 'vcpkg'
+          git clone -q https://github.com/microsoft/vcpkg $vcpkg
+          if ($LASTEXITCODE) { throw 'Could not clone vcpkg.' }
+          git -C $vcpkg checkout -q --detach $up.vcpkg.commit
+          if ($LASTEXITCODE) { throw "vcpkg has no commit $($up.vcpkg.commit)." }
+          & (Join-Path $vcpkg 'bootstrap-vcpkg.bat') -disableMetrics
+          if ($LASTEXITCODE) { throw 'Could not bootstrap vcpkg.' }
+          foreach ($patch in Get-ChildItem game/truehud -Filter *.patch | Sort-Object Name) {
+            git -C $src apply --whitespace=nowarn $patch.FullName
+            if ($LASTEXITCODE) { throw "$($patch.Name) does not apply to $($up.commit)." }
+            "applied $($patch.Name)"
+          }
+          "TRUEHUD_SRC=$src" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "CommonLibSSEPath=$lib" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "CompiledPluginsPath=$(Join-Path $env:RUNNER_TEMP 'plugins')" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "VCPKG_ROOT=$vcpkg" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Build TrueHUD.dll
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force $env:CompiledPluginsPath | Out-Null
+          Set-Location $env:TRUEHUD_SRC
+          # COPY_OUTPUT off: its copy into a game folder is for Ersh's own
+          # machine; the file is taken from the build folder below.
+          cmake --preset vs2022-windows -DCOPY_OUTPUT=OFF
+          if ($LASTEXITCODE) { throw 'cmake could not configure TrueHUD.' }
+          cmake --build build --config Release
+          if ($LASTEXITCODE) { throw 'TrueHUD did not build.' }
+
+      - name: List the build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $up = Get-Content game/truehud/upstream.json -Raw | ConvertFrom-Json
+          $dll = Get-ChildItem (Join-Path $env:TRUEHUD_SRC 'build') -Recurse -Filter TrueHUD.dll |
+            Where-Object { $_.FullName -match '\\Release\\' } | Select-Object -First 1
+          if (-not $dll) { throw 'The build made no Release TrueHUD.dll.' }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item $dll.FullName dist/TrueHUD.dll
+          $patches = @(Get-ChildItem game/truehud -Filter *.patch | Sort-Object Name | ForEach-Object {
+            [ordered]@{ name = $_.Name; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } })
+          # The notices that have to go with every copy of the file (#4555):
+          # TrueHUD's own licence exceptions; CommonLibSSE-NG's (GPL-3.0-or-later
+          # with the same two exceptions since 7.0.0, on code first under the
+          # MIT licence, whose notice it keeps) and OpenVR's, which it builds
+          # in; and the copyright file of every vcpkg library built into it, as
+          # vcpkg installed them for this build. A missing one stops the run:
+          # the file cannot go out without its notice. The GPL text itself is
+          # installer/licences/GPL-3.0.txt, which goes with every download.
+          $lic = New-Item -ItemType Directory -Force dist/licences
+          $own = [ordered]@{
+            'TrueHUD-EXCEPTIONS.txt'         = Join-Path $env:TRUEHUD_SRC 'EXCEPTIONS'
+            'CommonLibSSE-NG-EXCEPTIONS.txt' = Join-Path $env:CommonLibSSEPath 'EXCEPTIONS.md'
+            'CommonLibSSE-NG-MIT.txt'        = Join-Path $env:CommonLibSSEPath 'licenses/LICENSE-MIT'
+            'openvr.txt'                     = Join-Path $env:CommonLibSSEPath 'extern/openvr/LICENSE'
+          }
+          foreach ($n in $own.Keys) {
+            if (-not (Test-Path $own[$n])) { throw "$($own[$n]) is not there, so $n cannot go with the file." }
+            Copy-Item $own[$n] (Join-Path $lic $n)
+          }
+          # The ports are what vcpkg says it installed for the target triplet
+          # (vcpkg/info/<port>_<version>_<triplet>.list; a port name has no
+          # underscore), not every folder under share, which also holds the
+          # CMake packages some ports install under another name.
+          $installed = Join-Path $env:TRUEHUD_SRC 'build/vcpkg_installed'
+          $triplet = 'x64-windows-static-md'
+          $ports = @(Get-ChildItem (Join-Path $installed 'vcpkg/info') -Filter "*_$triplet.list" |
+            ForEach-Object { $_.Name.Substring(0, $_.Name.IndexOf('_')) } | Sort-Object -Unique)
+          if (-not $ports.Count) { throw "vcpkg lists no library it installed for $triplet." }
+          foreach ($port in $ports) {
+            $c = Join-Path $installed "$triplet/share/$port/copyright"
+            if (-not (Test-Path $c)) { throw "vcpkg installed $port with no copyright file." }
+            Copy-Item $c (Join-Path $lic "$port.txt")
+          }
+          $licences = @(Get-ChildItem $lic -File | Sort-Object Name | ForEach-Object {
+            [ordered]@{ name = $_.Name; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant() } })
+          Compress-Archive -Path (Join-Path $lic '*') -DestinationPath dist/TrueHUD-licences.zip
+          $record = [ordered]@{
+            commit = $env:GITHUB_SHA
+            run = $env:GITHUB_RUN_ID
+            upstream = [ordered]@{ repository = $up.repository; commit = $up.commit }
+            commonlib = [ordered]@{ repository = $up.commonlib.repository; commit = $up.commonlib.commit }
+            vcpkg = [ordered]@{ repository = $up.vcpkg.repository; commit = $up.vcpkg.commit }
+            patches = $patches
+            licences = $licences
+            files = @([ordered]@{
+              path = 'Data\SKSE\Plugins\TrueHUD.dll'
+              bytes = (Get-Item dist/TrueHUD.dll).Length
+              sha256 = (Get-FileHash dist/TrueHUD.dll -Algorithm SHA256).Hash.ToLowerInvariant()
+            })
+          }
+          $record | ConvertTo-Json -Depth 6 | Set-Content dist/truehud-build.json -Encoding utf8
+          Get-Content dist/truehud-build.json
+
+      - name: Attest the build
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/truehud-build.json
+
+      - name: Keep the build as the run's artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: truehud-${{ github.sha }}
+          path: dist
+          retention-days: 90
+
+  # The build of main goes on a Release of its own, so a Ship can take the very
+  # bytes this run built and attested long after the artifact has expired.
+  # Only main's push gets here, and only this job may write.
+  publish:
+    name: Put the TrueHUD build on its Release
+    needs: build
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Take the build's artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: truehud-${{ github.sha }}
+          path: dist
+      - name: Publish the Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          $tag = 'truehud-' + $env:GITHUB_SHA.Substring(0, 12)
+          $notes = "TrueHUD.dll as Thornswood builds it: Ersh's TrueHUD (GPL-3.0-or-later with its modding and linking exceptions) at the commit game/truehud/upstream.json names, with the patches in game/truehud applied, built from $($env:GITHUB_SHA) by run $($env:GITHUB_RUN_ID). truehud-build.json lists the file and the notices in TrueHUD-licences.zip by sha256 and carries this run's build attestation. Source: https://github.com/$($env:GITHUB_REPOSITORY)/tree/$($env:GITHUB_SHA)/game/truehud"
+          # A draft first, the files into it, then published: releases here are
+          # immutable once published (records/github-repo-settings.json, #3287).
+          gh release create $tag --draft --target $env:GITHUB_SHA --title "TrueHUD build $($env:GITHUB_SHA.Substring(0, 12))" --notes $notes --latest=false
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $tag could not be made"; exit 1 }
+          gh release upload $tag dist/TrueHUD.dll dist/truehud-build.json dist/TrueHUD-licences.zip
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the files could not go on the draft $tag"; exit 1 }
+          gh release edit $tag --draft=false --latest=false
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::the draft $tag could not be published"; exit 1 }
