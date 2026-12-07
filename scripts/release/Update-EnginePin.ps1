@@ -20,7 +20,9 @@
     7. the changed paths are staged (exact paths, nothing else), and the pull
        request's title and body are written to -TitleFile and -BodyFile: the
        fork pull requests the move brings in, the Thornswood issues they name
-       as Refs lines, and their Test tasks and authored known issues (EnginePin.ps1,
+       as Refs lines, what each says of them (a test task, "No test task for
+       #N" or "More to come on #N", #8339), and their Test tasks and authored
+       known issues (EnginePin.ps1,
        Get-EnginePinNotes, says the shapes).
 
   It commits nothing and sends nothing: GitHub is only read, through gh.
@@ -144,6 +146,16 @@ $body.Add('Whose work: mine')
 $body.Add('')
 $body.Add('## For the Thornswood team'); $body.Add('')
 foreach ($i in $notes.Issues) { $body.Add("Refs #$i") }
+# What the fork pull requests say of each issue (#8339): the merge writes the
+# Fixed by line for a "No test task" line, and a "More to come" line leaves the
+# issue as it is. Before the blocks, so no block reads them as its steps.
+if ($notes.NoTestTask.Count -or $notes.MoreToCome.Count) { $body.Add('') }
+foreach ($l in $notes.NoTestTask) { $body.Add($l) }
+foreach ($l in $notes.MoreToCome) { $body.Add($l) }
+if ($notes.NotOpen.Count) {
+    $body.Add('')
+    $body.Add(('Not carried: what the fork pull requests say of issue(s) {0}, none of them an open issue here, so the merge would write nothing on them.' -f ((@($notes.NotOpen | ForEach-Object { [string]$_ })) -join ', ')))
+}
 foreach ($t in $notes.TestTasks) { $body.Add(''); $body.Add($t) }
 foreach ($k in $notes.KnownIssues) { $body.Add(''); $body.Add($k) }
 $body.Add('')
@@ -158,5 +170,5 @@ if ($TitleFile) { [IO.File]::WriteAllText($TitleFile, $title, (New-Object Text.U
 if ($BodyFile) { [IO.File]::WriteAllText($BodyFile, (($body -join "`n") + "`n"), (New-Object Text.UTF8Encoding($false))) }
 Say ''
 Say $title
-Say ("staged: the pin, the records, the front and the two pages; {0} fork pull request(s), {1} issue(s), {2} Test task(s)" -f $notes.Count, $notes.Issues.Count, $notes.TestTasks.Count)
+Say ("staged: the pin, the records, the front and the two pages; {0} fork pull request(s), {1} issue(s), {2} Test task(s), {3} with no test task, {4} with more to come" -f $notes.Count, $notes.Issues.Count, $notes.TestTasks.Count, $notes.NoTestTask.Count, $notes.MoreToCome.Count)
 exit 0

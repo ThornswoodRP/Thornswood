@@ -411,11 +411,21 @@ choice:
   move; after a main Ship that carried a new engine,
   `pwsh scripts/release/Write-EnginePinText.ps1 -MainCommit <that commit>`
   says so.
-- A fork pull request that fixes a Thornswood issue names it as
-  `Thornswood #N` in its title or body, and carries its Test task as
+- A fork pull request that works on a Thornswood issue names it as
+  `Thornswood #N` (or `ThornswoodRP/Thornswood#N`) in its title or body, and
+  says for each issue it names which of three it is (#8339): its Test task as
   `Test task for Thornswood #N: <title>` with the steps under it, in the shape
-  `.github\pull_request_template.md` gives. The pin pull request copies both
-  over, so done-on-merge.yml moves the issue when the pin merges.
+  `.github\pull_request_template.md` gives, when people would notice the fix;
+  `No test task for Thornswood #N: nobody would notice this fix.` when they
+  would not; or `More to come on Thornswood #N: <what is left>`. The pin pull
+  request copies them over as `Refs #N` and the same lines, so done-on-merge.yml
+  moves the issue when the pin merges, and for a fix nobody would notice
+  writes the Fixed by line the main release closes it with. The fork's own
+  check (the Release note job of `thornswood-pr-body.yml`, running
+  `scripts\release\Check-ForkPrBody.ps1` from main here) refuses a fork pull
+  request that names an issue and says none of the three. Until #8339 a fork
+  pull request could say only the first, and an engine fix nobody would
+  notice left its issue open on Main.
 - A fork pull request also carries a `Release note:` line, the shape this
   repository's pull requests carry (Developer-Guide.md), held to the same
   rules by the fork's own check. The fork's ruleset requires that check
