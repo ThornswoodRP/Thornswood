@@ -19,7 +19,8 @@
 //
 // THE KINDS
 //
-//   crafted   made at a bench by a profession, or by anybody where no
+//   crafted   made at a bench by a profession, by a class where the recipe
+//             is a class's work (recipes.json classWork, #4675), or by anybody where no
 //             profession owns the recipe (smelting, tanning, jewellery
 //             today), and the cook's fine and burnt dishes and the tailor's
 //             hair dye, which the server makes in place of a recipe's output
@@ -250,7 +251,7 @@ function main() {
   const cutRecipes = {};
   const cutItems = {};
   cuts.items.forEach(function (c) {
-    if (recipes.recipes[c.id] || (recipes.unowned || {})[c.id] || (recipes.refused || {})[c.id]) {
+    if (recipes.recipes[c.id] || (recipes.unowned || {})[c.id] || (recipes.refused || {})[c.id] || (recipes.classWork || {})[c.id]) {
       // An embassy or thalmor recipe reference is the faction row itself.
       if (c.disposition === 'cut') { cutRecipes[c.id] = true; }
     } else {
@@ -292,6 +293,18 @@ function main() {
     if (!live(id, r)) { return; }
     note(r.out, r.name, r.type);
     add(r.out, { kind: 'crafted', by: 'anybody', rank: '', recipe: id });
+    (r.inputItems || []).forEach(function (it) { asked(it.item, it.name, it.type, id); });
+  });
+
+  // Recipes one class makes (recipes.json "classWork", #4675): the bone meal a
+  // Hunter grinds at the grain mill. Made at a bench, so crafted, by the class
+  // the row names at its rank, and what it asks for is asked like any input.
+  Object.keys(recipes.classWork || {}).sort().forEach(function (id) {
+    const r = recipes.classWork[id];
+    if (!live(id, r)) { return; }
+    note(r.out, r.name, r.type);
+    const cls = String(r.cls || '');
+    add(r.out, { kind: 'crafted', by: cls.charAt(0).toUpperCase() + cls.slice(1), rank: r.rank, recipe: id });
     (r.inputItems || []).forEach(function (it) { asked(it.item, it.name, it.type, id); });
   });
 
@@ -487,7 +500,7 @@ function main() {
     issue: 3145,
     about: 'Every item somebody can come to hold and every way it comes into the world. sources is the kinds, in this order; via is each source with where it was read; askedBy is every live recipe (by id), hair dye (hair-dye:<id>) or the water bottle (NEEDS.waterItems) that asks for it. An item with no sources is one something asks for and nothing hands out. Balance is what a thing takes to make or get plus its stats, never gold (Patrick, 22 Oct 2026, #3135).',
     kinds: {
-      crafted: 'made at a bench by a profession, by anybody where no profession owns the recipe, or made by the server in place of a recipe\'s output (fine and burnt dishes, hair dye)',
+      crafted: 'made at a bench by a profession, by a class where the recipe is a class\'s work (bone meal, the Hunter), by anybody where no profession owns the recipe, or made by the server in place of a recipe\'s output (fine and burnt dishes, hair dye)',
       race: 'a recipe only the named race may make',
       company: 'a Free Skyrim Trading Company ware (cut-items.json rieklingKept)',
       faction: 'a recipe only the embassy roll or the remnant roll may make',

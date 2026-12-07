@@ -143,6 +143,11 @@ if (RECIPES && ACCESS) {
     const r = RECIPES.recipes[d];
     if (r.bench && r.fires !== false) { (rowsAt[r.bench] = rowsAt[r.bench] || []).push(d); }
   });
+  // A row one class makes (#4675, classWork): a row of its bench like any other.
+  Object.keys(RECIPES.classWork || {}).forEach(function (d) {
+    const r = RECIPES.classWork[d];
+    if (r.bench) { (rowsAt[r.bench] = rowsAt[r.bench] || []).push(d); }
+  });
   const badRows = Object.keys(ACCESS).filter(function (k) {
     const a = ACCESS[k];
     const want = a.shut ? [] : (rowsAt[k] || []).slice().sort();

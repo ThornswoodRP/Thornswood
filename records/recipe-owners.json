@@ -1,5 +1,5 @@
 {
- "what": "The recipes whose owner or rank is a decision rather than a reading, which scripts\\dev\\Build-RecipeTable.ps1 reads as RECIPE_OWNER and RECIPE_RANK. Each entry carries the measured reason it cannot be derived, and the reason lands on the row in game\\data\\recipes.json. No script writes this file: it is changed by hand, in a pull request, with the recipe it names (#3470).",
+ "what": "The recipes whose owner or rank is a decision rather than a reading, which scripts\\dev\\Build-RecipeTable.ps1 reads as RECIPE_OWNER, RECIPE_RANK and RECIPE_CLASS (a row that is a class's work rather than a profession's, #4675). Each entry carries the measured reason it cannot be derived, and the reason lands on the row in game\\data\\recipes.json. No script writes this file: it is changed by hand, in a pull request, with the recipe it names (#3470).",
  "why": "Data, not code: a recipe change is the content plugin and this file, so the box's Rebuild-ContentTables can rebuild a pull request's tables with main's own builders and only these two files taken from it (Patrick, 30 Oct 2026, B on the report page).",
  "owner": {
   "ThornswoodRecipeToolShovel": {"Owner":"Smith","Half":"Edgewright","Why":"a shovel is a tool a smith forges, and it is here rather than derived because Shovel01 is a MISC: the forge settles ownership by the output being a WEAP, so the pickaxe and the axe are covered by that rule and the shovel is not. Patrick, 21 September: a broken tool is replaced by \"a smith making them\"."},
@@ -31,6 +31,7 @@
   "RecipeIngotMoonstone": {"Owner":"Smith","Half":"Platewright","Family":"Ingots","Why":"The one smelt row kept for this ingot. Smith work at novice, so both halves can make it. Not anybody's."},
   "RecipeIngotSilver": {"Owner":"Smith","Half":"Platewright","Family":"Ingots","Why":"The one smelt row kept for this ingot. Smith work at novice, so both halves can make it. Not anybody's."},
   "RecipeIngotSteel": {"Owner":"Smith","Half":"Platewright","Family":"Ingots","Why":"The one smelt row kept for this ingot. Smith work at novice, so both halves can make it. Not anybody's."},
+  "ThornswoodRecipeDwarvenOil": {"Owner":"Smith","Half":"Platewright","Family":"Ingredients","Why":"dwarven oil drawn from Dwemer scrap at the smelter (#4675). Patrick, 26 Oct 2026, A: a Smith draws it there. The smelter is open furniture, so the smelt rows the Smith keeps are named here, and this row is named beside them: Smith work at novice, so both halves can draw it."},
   "RecipeLeatherDeerHide02": {"Owner":"Smith","Half":"Platewright","Family":"Leather","Why":"The one row kept for this leather. Platewright work, as the smith page says. Not anybody's."},
   "RecipeLeatherStrips": {"Owner":"Smith","Half":"Platewright","Family":"Leather","Why":"The one row kept for this leather. Platewright work, as the smith page says. Not anybody's."},
   "ThornswoodRecipePotionMinorHealing": {"Owner":"Alchemist","Half":"Physicker","Why":"Potion of Minor Healing, a Physicker's at the alchemy lab Thornswood-Content.esp ships (#3470)."},
@@ -77,6 +78,7 @@
   "RecipeIngotMoonstone": {"Rank":"novice","Why":"the one smelt row kept for this ingot, smith work at novice (#1391, #1400)."},
   "RecipeIngotSilver": {"Rank":"novice","Why":"the one smelt row kept for this ingot, smith work at novice (#1391, #1400)."},
   "RecipeIngotSteel": {"Rank":"novice","Why":"the one smelt row kept for this ingot, smith work at novice (#1391, #1400)."},
+  "ThornswoodRecipeDwarvenOil": {"Rank":"novice","Why":"dwarven oil off the smelter, smith work at novice like the ingot smelts beside it (#4675). Its scrap has no maker yet (#8415), so input cost cannot place it."},
   "RecipeLeatherDeerHide02": {"Rank":"novice","Why":"the one row kept for this leather, Platewright work at novice (#1391, #1400)."},
   "RecipeLeatherStrips": {"Rank":"novice","Why":"the one row kept for this leather, Platewright work at novice (#1391, #1400)."},
   "ThornswoodRecipePotionMinorHealing": {"Rank":"novice","Why":"Potion of Minor Healing: the weakest strength, novice (#3470)."},
@@ -89,5 +91,8 @@
   "ThornswoodRecipePotionStamina": {"Rank":"advanced","Why":"Potion of Stamina: one step up, advanced (#3470)."},
   "ThornswoodRecipePotionResistFire": {"Rank":"expert","Why":"Potion of Resist Fire: expert, its effect's rank in docs/systems/mixtures.md (#3470)."},
   "ThornswoodRecipePotionResistShock": {"Rank":"expert","Why":"Potion of Resist Shock: expert, its effect's rank in docs/systems/mixtures.md (#3470)."}
+ },
+ "class": {
+  "ThornswoodRecipeBoneMeal": {"Class":"hunter","Rank":"novice","Why":"bone meal ground from a sabre cat's tooth at the grain mill (#4675). Patrick, 26 Oct 2026, A: a Hunter grinds it from bones there. A Hunter is a class and not a profession, so no bench or output rule can give it to one: it is named here, and the craft gate asks the class at its rank. Novice, because the tooth is a novice Hunter's (game/data/hunts.json)."}
  }
 }
