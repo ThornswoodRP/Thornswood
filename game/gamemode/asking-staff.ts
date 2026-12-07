@@ -424,6 +424,15 @@
   const prayerLifetime = 3 * 60 * 1000;
   const prayers = new Map();
   const crypto = require('crypto');
+  /*
+    The shrine's panel is drawn once a write, not once a frame (#4785). The
+    owner script runs every frame for as long as the value is there, and it
+    used to turn the value into text and hand it to the page every frame for
+    the prayer's three minutes, which also opened the help panel again on the
+    next frame after it was closed. Each write carries at, later than any
+    before it, and the script draws each at once.
+  */
+  let prayerAt = 0;
   try {
     mp.makeProperty(prayerProperty, {
       isVisibleByOwner: true,
@@ -431,6 +440,11 @@
       updateOwner: [
         'var v = ctx.value;',
         'if (!v || !v.id || v.until <= Date.now()) { return; }',
+        'var st = ctx.state;',
+        'if (st) {',
+        '  if ("thornswoodPrayerAt" in st && st.thornswoodPrayerAt === v.at) { return; }',
+        '  st.thornswoodPrayerAt = v.at;',
+        '}',
         'var body = JSON.stringify(v).replace(/</g, "\\u003c");',
         'ctx.sp.browser.executeJavaScript("if (window.thornswoodHelp) { window.thornswoodHelp.prayer(" + body + "); }");'
       ].join('\n'),
@@ -439,7 +453,8 @@
   } catch (error) { slog('could not register the shrine prayer panel:', error); }
 
   function showPrayer(actorId, draft, result) {
-    mp.set(actorId, prayerProperty, { id: draft.id, deity: draft.deity, until: draft.until, result: result || '' });
+    prayerAt = Math.max(Date.now(), prayerAt + 1);
+    mp.set(actorId, prayerProperty, { id: draft.id, deity: draft.deity, until: draft.until, result: result || '', at: prayerAt });
   }
 
   function offerPrayer(actorId, shrine, deity) {

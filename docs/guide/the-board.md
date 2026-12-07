@@ -292,6 +292,13 @@ ordinary playtester steps with no staff or dev command (that is Main). Main:
 the fix commit is in the newest main Release (`main-build-...`, or an older
 `release/main/` tag), and no staff or dev command. Known issues: open, no merged pull request names it, no test task.
 One post per issue per forum. The bot's token needs issues write to comment.
+A Main test task refused because no main Release carries its fix yet, or
+because another issue's post holds its title, is read again by itself once
+a newer main Release is out or that title is free, with no edit to the issue
+(#8128). A post is never deleted by hand: one deleted in Discord while its
+comment stands is made again on the bot's next pass, whoever deleted it. A
+post comes down through its issue: "Checked: passed", or the test task
+taken back.
 
 The same rules run on a pull request before it merges (#5199). The check
 `Test tasks in the pull request` (`.github\workflows\test-tasks.yml`, with
@@ -429,6 +436,14 @@ fix gets a fresh test task.
   `Checked: failed` with what was seen, and its post stays up; what failed
   goes on the board as a finding. A newer test task posts again. A post
   whose issue was deleted comes down too.
+- **A tester's mark is that comment** (#8126). A playtester or staff member
+  who reacts on a post's first message with a white check mark (it worked)
+  or a red cross (it did not) has the bot write it on the issue at once:
+  `Checked: passed` with who and when, or, for a cross, the finding filed
+  (`Main Findings`, or `Dev Findings` from `#dev-test-tasks`, with the
+  issue's area) and `Checked: failed` naming it, both with the post's
+  replies. A mark from anybody else changes nothing. Nobody copies a mark
+  onto the board by hand.
 
 ## What is not a reason to skip an issue
 

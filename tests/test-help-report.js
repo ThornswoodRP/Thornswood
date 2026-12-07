@@ -95,7 +95,9 @@ const WORLD = {
 const STAFF = { 12: true, 13: true };
 const prayerViews = new Map();
 let shrineInReach = true;
+const properties = {};
 const fakeMp = {
+  makeProperty(name, options) { properties[name] = options; },
   set(id, property, value) { if (property === 'thornswoodShrinePrayer') prayerViews.set(id, value); },
   get(id, prop) {
     if (id === 0 && prop === 'onlinePlayers') return Object.keys(WORLD).map(Number);
@@ -412,8 +414,24 @@ const inbox = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'da
     const toProfile = collector();
     const prayerFile = path.join(dir, 'data', 'for-bot', 'prayers.json');
     ask.offerPrayer(actor, 22, 'Kyne');
-    const draft = prayerViews.get(actor);
+    let draft = prayerViews.get(actor);
     yes('a shrine offers a prayer only to the character who touched it', !!draft && prayerViews.size === 1);
+    {
+      // The client's script runs every frame; each write is drawn once (#4785).
+      const own = properties.thornswoodShrinePrayer;
+      const script = own ? new Function('ctx', own.updateOwner) : null;
+      const st = {};
+      let drawn = 0;
+      const frame = function () {
+        script({ value: prayerViews.get(actor), state: st, sp: { browser: { executeJavaScript: function () { drawn++; } } } });
+      };
+      if (script) { for (let i = 0; i < 120; i++) { frame(); } }
+      yes('the shrine\'s panel is drawn once for its write, not once a frame (' + drawn + ' in 120 frames)', drawn === 1);
+      ask.offerPrayer(actor, 22, 'Kyne');
+      if (script) { for (let i = 0; i < 120; i++) { frame(); } }
+      yes('and the next write is drawn once more', drawn === 2);
+      draft = prayerViews.get(actor);
+    }
     ask.submitPrayer(actor, 14, 'different', 'Guide my steps.', toProfile);
     yes('a mismatched draft does not write a prayer', !fs.existsSync(prayerFile) &&
       toProfile.to(14).some((line) => line.includes('Come back to the shrine')));
