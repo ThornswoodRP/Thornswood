@@ -22,6 +22,9 @@
 // D. Others see it: the social tick hands a stranger the fame, and the look
 //    prompt and Near you draw it with no markup.
 // E. The words: no em dash, never the banned word.
+// F. What it costs: a death that is not a legend place's fighter asks the
+//    engine nothing, a person's fame is read once and then held, a clear
+//    changes what is held, and only this block sets the property.
 //
 // Read only (A writes in a temporary folder of its own).
 'use strict';
@@ -233,6 +236,41 @@ yes('B: the legends block loads after the dungeon loot block it reads',
   // The engine's own property name for who is online is not ours to word.
   const words = [read('game/gamemode/legends.ts').split("'online" + "Players'").join(''), slice(read('docs/systems/dungeon-loot.md'), '## Champions', '## Spell tomes')];
   yes('E: no em dash and never the banned word', words.every(t => !!t && t.indexOf(EM) < 0 && !BANNED.test(t)));
+}
+
+// ===================================================================== F. what it costs
+{
+  const priv = tmp();
+  const w = box(priv);
+  const L = w.load();
+  const counted = {};
+  const real = { get: w.mp.get, getNpcAIState: w.mp.getNpcAIState, getIdFromDesc: w.mp.getIdFromDesc };
+  Object.keys(real).forEach(k => { w.mp[k] = function () { counted[k] = (counted[k] || 0) + 1; return real[k].apply(this, arguments); }; });
+  const asked = () => Object.keys(counted).reduce((n, k) => n + counted[k], 0);
+  const reset = () => Object.keys(counted).forEach(k => delete counted[k]);
+  w.actors[0x31].dead = true;
+  yes('F: a death outside the legend places asks the engine nothing', L.onDeath(0x31) === '' && asked() === 0);
+  yes('F: and a person dying asks nothing either', L.onDeath(D) === '' && asked() === 0);
+  reset();
+  L.fameOf(C); L.fameOf(C); L.fameOf(C);
+  yes('F: a person\'s fame is read once and then held (' + (counted.get || 0) + ')', counted.get === 1);
+  w.kill(0x11); w.kill(0x12);
+  reset();
+  L.fameOf(A);
+  const firstA = counted.get || 0;
+  w.kill(0x13);
+  reset();
+  yes('F: a clear changes what is held, with no read back', L.fameOf(A) === 'Champion of Labyrinthian. Renown 1' && !counted.get && firstA === 1);
+  const sets = [];
+  fs.readdirSync(path.join(REPO_DIR, 'game', 'gamemode')).forEach(function (f) {
+    if (!/\.ts$/.test(f)) { return; }
+    const text = read('game/gamemode/' + f);
+    const re = /mp\.set\([^;]*?(LEGEND_PROPERTY|'thornswoodLegend')\s*,/g;
+    let m;
+    while ((m = re.exec(text))) { sets.push(f); }
+  });
+  yes('F: only legends.ts sets the property, so what is held stays right (' + sets.join(', ') + ')',
+    sets.length === 1 && sets[0] === 'legends.ts');
 }
 
 done();
