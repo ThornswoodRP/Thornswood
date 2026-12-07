@@ -194,4 +194,4 @@ yes('R1 the content builder names the Wave power (WAVE_POWER) in this plugin\'s 
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
