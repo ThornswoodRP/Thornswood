@@ -50692,19 +50692,18 @@ const PLAYER_WORDS = ['/stuck', '/helpme', '/report',
       server cannot see the weather or the water around them, the same way it
       cannot see the axe fall at a chopping block, so it is told. Registered
       in WORDS so the dispatcher answers it, and kept out of PLAYER_WORDS so
-      /help never invites anybody to type it. The fire is the server's own
-      measure (#4940): the client's fire distance, the line's last field, is
-      not passed on, so a typed one changes nothing.
+      /help never invites anybody to type it. The fire (#4940), the room, the
+      roof and the height (#7805) are the server's own measures: the line's
+      last three fields, the client's roof, height and fire distance, are not
+      passed on, so typed ones change nothing, and a room is never taken out
+      of doors.
     */
     if (word === '/place') {
       var pl = (typeof globalThis !== 'undefined' ? globalThis : this).__thornswoodNeeds;
       if (pl && pl.place && actorId) {
-        // kind, the weather's form id in hex, night, roof, height. Everything
-        // after the word is optional: a client from before the weather half
-        // existed sends the word alone and simply has no wind.
+        // kind, the weather's form id in hex, night.
         try {
-          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3],
-                   parts[4], parts[5]);
+          pl.place(actorId, String(parts[1] || ''), parts[2], parts[3]);
         } catch (e) { }
       }
       return true;
@@ -57678,9 +57677,6 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     settleMinutes: 1.5,        // cooling toward a colder place
     settleWarmMinutes: 0.5,    // warming toward a warmer one
     place: {
-      // Kept for a client from before the fire became a distance, and for
-      // nothing else. See NEEDS.fire.
-      fire: 92,
       indoors: 58,     // a roof, which is most of the game
       outdoors: 40,    // under the sky with nothing falling on you
       rain: 34,        // wet and cold, but not dangerous on its own
@@ -60775,17 +60771,82 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   }
 
   /*
+    INDOORS IS THE CELL THE SERVER HAS THEM IN (#7805).
+
+    The client's "indoors" and its roof bit are both cell.isInterior() on its
+    own machine, a fact the server already holds: an interior cell is any
+    cell that is not one of the load order's worldspaces (WORLDSPACES, the
+    same test the respawn, the party and the spoilage blocks use). Until
+    #7805 place() took the client's word for both, so a typed /place indoors
+    in a blizzard set the warmth target to a room's 58 instead of the
+    storm's 16, took the wind and the falling snow off (exposure reads the
+    roof), and stopped the season block rolling a sky for them at all.
+
+    The height is the same kind of fact: the client sent its own feet,
+    rounded to five hundred, and the server has the same position. It
+    decides the mountains' climate and the cold of the heights.
+
+    So a room, a roof and a height are measured here, on every /place line
+    and on every needs tick, and the client's fields for them are not read.
+  */
+  function indoorsHere(actorId) {
+    var cell = '';
+    try { cell = String(mp.get(actorId, 'worldOrCellDesc') || ''); } catch (e) { return false; }
+    return !!cell && !WORLDSPACES.has(cell);
+  }
+
+  function heightHere(actorId) {
+    var pos = null;
+    try { pos = mp.get(actorId, 'pos'); } catch (e) { return 0; }
+    var z = Array.isArray(pos) ? Number(pos[2]) : NaN;
+    return isFinite(z) ? Math.round(z / 500) * 500 : 0;
+  }
+
+  /*
+    The client's word for where it stands, against the cell. In a room the
+    only word it can add is the water it is in (a flooded cave, a pool);
+    anything else there is the room. Out of doors a room cannot be claimed,
+    and neither can a word the meter has no number for, which used to count
+    as comfortable: both are the open air, which the season's roll then
+    turns to rain where it is raining (skyAdjust).
+  */
+  var ROOM_WATER = { water: true, shallow: true };
+  var OPEN_AIR = { outdoors: true, rain: true, snow: true, water: true, shallow: true };
+  function placeIn(kind, inside) {
+    if (inside) { return ROOM_WATER[kind] ? kind : 'indoors'; }
+    return OPEN_AIR[kind] ? kind : 'outdoors';
+  }
+
+  /*
+    THE ROOM AND THE HEIGHT MOVE WITH THE PERSON, SETTLED FIRST, like the
+    fire (measureFire): asked on every needs tick, so walking out of a door
+    takes the room's warmth away whatever the client says, or does not say.
+    Answers the record, written when either changed.
+  */
+  function measureRoom(actorId, n) {
+    var inside = indoorsHere(actorId);
+    var high = heightHere(actorId);
+    var kind = placeIn(n.place, inside);
+    if (kind === n.place && !!n.roof === inside && n.high === high) { return false; }
+    if (kind !== n.place) { moveTo(actorId, n, kind, n.sky); }
+    n.roof = inside;
+    n.high = high;
+    write(actorId, n);
+    return true;
+  }
+
+  /*
     Where somebody is standing, as far as temperature cares.
 
-    Whether it is snowing on you, whether you are in the water and whether
-    there is a roof over you are facts about the machine drawing the world,
-    so the client reports them the same way it reports each fall of an axe.
-    An unknown word is comfortable rather than refused: a client from before
-    this existed says nothing at all and its owner simply has no weather. The
-    fire is the server's own measure (fireHere, above); the client's last
-    field, its own fire distance, is not read.
+    Whether it is snowing on you and whether you are in the water are facts
+    about the machine drawing the world, so the client reports them the same
+    way it reports each fall of an axe. Whether there is a room around you,
+    how high you stand and how far the nearest fire is are the server's own
+    measures (indoorsHere, heightHere and fireHere, above): the client's
+    roof, height and fire fields are not read, and its word is held to the
+    cell (placeIn).
   */
-  function place(actorId, kind, skyHex, night, roof, height) {
+  function place(actorId, kind, skyHex, night) {
     kind = String(kind || '').toLowerCase();
     if (kind && typeof NEEDS.place[kind] !== 'number') { return ''; }
     /*
@@ -60799,9 +60860,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     var n = settle(actorId);
     var sky = (skyHex && skyHex !== '-') ? String(skyHex).toLowerCase() : '';
     var isNight = String(night) === '1';
-    var hasRoof = String(roof) === '1';
-    var high = Number(height);
-    if (!isFinite(high)) { high = 0; }
+    var hasRoof = indoorsHere(actorId);
+    kind = placeIn(kind, hasRoof);
+    var high = heightHere(actorId);
     var away = fireHere(actorId).away;
     var tent = tentHere(actorId);
     try {
@@ -61596,6 +61657,9 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
         // Settled first, at the place the time was spent in, and then the
         // sky's new roll moves them (#3136). See moveTo.
         var n = settle(who, Date.now());
+        // The room and the height, from the cell and the position the server
+        // has them at (#7805), before the sky is rolled for wherever that is.
+        measureRoom(who, n);
         try {
           var Ssn = g.__thornswoodSeason;
           if (Ssn && Ssn.skyAdjust) {

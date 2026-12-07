@@ -29,7 +29,14 @@ try {
     const box = w.box(), S = box.__thornswoodSeason;
     box.__thornswoodSeasonUnit = () => 0;
     S.resetRolls();
-    function report(actor, kind = 'outdoors') { w.say(actor, '/place ' + kind + ' - 0 ' + (kind === 'indoors' ? 1 : 0) + ' 0 -'); w.run(2100); }
+    // A client says indoors only in a room, and the server takes the room
+    // from the cell it has them in (#7805), so the report walks them there
+    // (the Bannered Mare) and back out to Tamriel.
+    const spot = new Map([[a, [0, 0, 0]], [b, [20, 0, 0]]]);
+    function report(actor, kind = 'outdoors') {
+      w.moveTo(actor, kind === 'indoors' ? '1605e:Skyrim.esm' : '3c:Skyrim.esm', spot.get(actor));
+      w.say(actor, '/place ' + kind + ' - 0 ' + (kind === 'indoors' ? 1 : 0) + ' 0 -'); w.run(2100);
+    }
     report(a); report(b);
     const def = box.__test6790Properties.thornswoodSky;
     const value = actor => w.prop(actor, 'thornswoodSky');
