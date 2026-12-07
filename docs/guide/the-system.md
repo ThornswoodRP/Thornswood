@@ -17,10 +17,9 @@ Thornswood is a modded co-op Skyrim roleplay server on SkyMP, the server
 authoritative multiplayer for Skyrim Special Edition. It is Patrick's, in an
 alpha that is open by application, becoming an RP server of its own,
 less strict than the big ones, with working NPCs, its own launcher, its own
-website and Discord, and a lore of its own (fifty years after the civil war,
-the Stormcloaks won, a High King over the Jarls, the Thalmor expelled, the
-Empire back under a trade treaty with one embassy). Characters live on the
-server, not in save files. During the playtest they are throwaway.
+website and Discord. The setting is 4E 205, after the Skyrim Civil War and
+the Dragon Crisis, while the Jarls choose a successor to Eirik Ravensgard.
+Characters live on the server, not in save files. During the playtest they are throwaway.
 
 The words we use, and the rule that every change ships as one complete
 release, launcher, game files and server together, are in How work moves.

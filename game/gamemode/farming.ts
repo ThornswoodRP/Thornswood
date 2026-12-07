@@ -1059,7 +1059,7 @@
 
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     if (grant ? !awardQuestCrop(actorId,refrId,baseDesc,crop,1,original,null,grant) : !clearPlot(refrId,original)) {
       return 'The ' + crop.name + ' will not come out of the ground. Try it again in a moment.';
@@ -1288,7 +1288,7 @@
     */
     if (!idOf(crop.produce)) {
       return 'The ' + crop.name + ' comes up and there is nothing in this load ' +
-             'order to put in your hands. Say so in the dev channel.';
+             'order to put in your hands. Tell staff with /helpme.';
     }
     /*
       The sower's yield, then the season's share of it (#3144): a quarter more
@@ -1767,8 +1767,7 @@
     grepping the ten produce descriptors over this file finds them nowhere but
     the crop table, so no kit, no station and no other verb can hand one over.
     Worse, every Farmer who picked the class before this release is in that state
-    already, because they have a character property so migrate() never runs for
-    them and the pick they made is long past. This release blocks the engine's
+    already, because the pick they made is long past. This release blocks the engine's
     own free pick on every crop base in Skyrim, so without a way back it would
     have taken farming away from the people who already chose it.
 

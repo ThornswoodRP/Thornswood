@@ -44,12 +44,12 @@ function lift(src, from, to) {
   const b = src.indexOf(to, a);
   return (a >= 0 && b > a) ? src.slice(a, b) : '';
 }
-const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 /* Waits for srv's own "listening on ...:port" line and gives the port it
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
    port, it waits for that one. If the service stops first, the error says
-   why, with what it printed. */
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
@@ -61,10 +61,7 @@ function listening(srv, port) {
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening' + (port ? ' on ' + port : '') +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
     function end(err, got) {
-      clearTimeout(late);
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
@@ -210,12 +207,9 @@ async function main() {
     srv.stdout.on('data', (d) => { out += d; });
     srv.stderr.on('data', (d) => { out += d; });
     try {
+      // Until it says its port or stops, with no clock of its own (#5882).
       let up = false;
-      for (let i = 0; i < 120 && !up; i++) {
-        if (siteFiles.saidPort(out)) { port = siteFiles.saidPort(out); up = true; break; }
-        if (srv.exitCode !== null) break;
-        await wait(50);
-      }
+      try { port = (await siteFiles.listening(srv)).port; up = true; } catch (e) { /* it stopped first, and out says why */ }
       yes('a scratch copy of the site came up', up);
       if (!up) throw new Error('the scratch site never came up:\n' + out);
 

@@ -36,8 +36,10 @@
                                 taken sixteen minutes apart on 15 September and
                                 neither one had a single character in it.
     the web server config       whatever is answering on 443 for thornswood.net
-    the three scheduled tasks   exported as xml, so they can be imported whole
-                                on a new box instead of rebuilt by hand
+    the scheduled tasks         every task whose name begins Thornswood,
+                                exported as xml, so they can be imported whole
+                                on a new box instead of rebuilt by hand; the
+                                run prints how many it found
     a notes file                windows version, node and python versions, the
                                 firewall rules for the game and site ports, and
                                 the disk layout
