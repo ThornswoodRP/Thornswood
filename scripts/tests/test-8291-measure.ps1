@@ -36,7 +36,9 @@ $looker = {
   $bad = 0; $first = ''
   for ($i = 0; $i -lt $times; $i++) {
     try {
-      if ($how -eq 'cmdlet') {
+      if ($how -eq 'get') {
+        if (-not (Get-ScheduledTask -TaskName $task -ErrorAction Stop)) { throw 'found nothing' }
+      } elseif ($how -eq 'cmdlet') {
         Start-ScheduledTask -TaskName $task -ErrorAction Stop
         Stop-ScheduledTask -TaskName $task -ErrorAction Stop
       } else {
@@ -51,15 +53,15 @@ $looker = {
 }
 $made = @()
 try {
-  foreach ($how in 'cmdlet', 'service') {
-    $churn = 'Thornswood 8291 churn ' + $how + ' ' + $tag
+  foreach ($how in 'get', 'cmdlet', 'service', 'cmdlet') {
+    $churn = 'Thornswood 8291 churn ' + $how + ' ' + [guid]::NewGuid().ToString('N').Substring(0, 6)
     $jobs = @(for ($w = 0; $w -lt 8; $w++) { Start-ThreadJob -ScriptBlock $worker -ArgumentList $helper, $churn, $cmdExe, $w, 12 -ThrottleLimit 9 })
     $lookJob = Start-ThreadJob -ScriptBlock $looker -ArgumentList $Task, $how, 100 -ThrottleLimit 9
     $m = @($jobs | Wait-Job | Receive-Job | ForEach-Object { "$_" } | Where-Object { $_ -like 'MADE *' } | ForEach-Object { $_.Substring(5) })
     $made += $m
     $r = [string]($lookJob | Wait-Job | Receive-Job)
     $jobs + $lookJob | Remove-Job -Force
-    'MEASURE ' + $how + ': 100 start-and-stop pairs, ' + $r + ' (beside ' + $m.Count + ' tasks made and removed)'
+    'MEASURE ' + $how + ': 100 tries, ' + $r + ' (beside ' + $m.Count + ' tasks made and removed)'
   }
 } finally { Remove-ScratchTask (@($Task) + $made) }
 '1 passed, 0 failed'
