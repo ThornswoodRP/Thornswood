@@ -2869,6 +2869,44 @@ yes('  when the first one\'s post is taken back, the second goes up with its '
     'issue untouched, once',
     posted == [6721] and '6721' in st8128['tasks'] and '6720' not in st8128['tasks'])
 
+# #8223: the merge an issue's comments name as its fix counts, as
+# Close-ShippedIssues.ps1 reads it: a staff member's "Fixed by" line (#4890's,
+# and #7689's, whose engine fix reached main through a pin pull request) and
+# done-on-merge.yml's comment. Before, with no pull request or commit
+# mentioning the issue, the fix was "not in the latest main release" for good.
+TAG8223 = RELEASES[0]['tag_name']
+
+
+def fixed_by(sha, pr, who='MEMBER'):
+    return {'body': 'Fixed by %s (pull request #%d).\n\nChecked by hand.' % (sha, pr),
+            'author_association': who, 'user': {'login': 'someone'}, 'created_at': tick()}
+
+
+for n, title, said in (
+        (8301, 'Accept with a full list', fixed_by('d7ef4f4d80f0', 5433)),
+        (8302, 'Move an item after a change', fixed_by('E69C3330649A6B5B68B8FCEF18C308C757F00312', 8069)),
+        (8303, 'Brew a draught', {
+            'body': 'Pull request #8100 merged (432ee1bb822b), so this is in Merged.\n\n'
+                    '_Done on merge, .github/workflows/done-on-merge.yml_',
+            'author_association': 'CONTRIBUTOR', 'user': {'login': 'github-actions[bot]'},
+            'created_at': tick()}),
+        (8304, 'Ring a strangers bell', fixed_by('aaaabbbbcccc', 8101, who='NONE'))):
+    COMMENTS[n] = [said, task(title, 'Main', '1. Do it.', 'What should happen: it works.')]
+    issue(n, 'Fix %d' % n, ['Main Findings'], state='closed', reason='completed',
+          closed_at=tick())
+for sha in ('d7ef4f4d80f0', 'e69c3330649a6b5b68b8fcef18c308c757f00312', '432ee1bb822b', 'aaaabbbbcccc'):
+    IN_MAIN[(TAG8223, sha)] = 'behind'
+posted = pass8128()[0]
+yes('8223: a fix named only by a staff Fixed by line, short or long, upper or '
+    'lower case, and one named only by done-on-merge\'s comment, both in the '
+    'newest main Release, are posted',
+    8301 in posted and 8302 in posted and 8303 in posted
+    and not [n for n, _t in said8128 if n in (8301, 8302, 8303)])
+yes('  a Fixed by line from outside the team names no fix, so its task is '
+    'refused as not in main',
+    8304 not in posted and [n for n, _t in said8128].count(8304) == 1
+    and 'not in the latest main release' in dict(said8128)[8304])
+
 # #8128: a post that is gone from Discord while its record stays is noticed,
 # and made again while its test task stands. On 21 Nov at 8:00 PM, 54 Main
 # test task posts were deleted under the bot's token, not by its pass, and
