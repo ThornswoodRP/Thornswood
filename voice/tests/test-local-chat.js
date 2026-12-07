@@ -90,7 +90,11 @@ async function service(range) {
     THORNSWOOD_VOICE_PORT: '0',
     THORNSWOOD_VOICE_BIND: '127.0.0.1',
     THORNSWOOD_SITE: SITE,
-    THORNSWOOD_CHAT_DIR: path.join(dir, 'chat')
+    THORNSWOOD_CHAT_DIR: path.join(dir, 'chat'),
+    // This is about who hears a line, not how many lines go: Aela says
+    // dozens here, and since #8203 her /roll draws from the same chat limit.
+    // test-chat-limit.js and test-8203-roll-limit.js are the limit's own.
+    THORNSWOOD_CHAT_BURST: '1000'
   });
   delete env.THORNSWOOD_CHAT_RANGE;
   if (range != null) { env.THORNSWOOD_CHAT_RANGE = range; }
