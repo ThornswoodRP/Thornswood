@@ -17,7 +17,7 @@
   without the game, the checks that read its records print SKIP and the rest,
   the manifest's, still run:
 
-    P  the plugin: light, no record of its own, the manifest's bytes
+    P  the plugin: light, exactly the declared new records, the manifest's bytes
     A  every actor the catalogue cuts is switched off here or listed with
        why it is not; every one switched off is off, with nothing that could
        switch it on again
@@ -106,7 +106,8 @@ yes('P7 it was built against the catalogue\'s load order (rebuild it after the c
     JSON.stringify(manifest.loadOrder) === JSON.stringify(catalogueOrder));
 
 const recs = {};
-let own = 0, count = 0, groups = 0;
+const own = [];
+let count = 0, groups = 0;
 if (esp) (function walk(s, e) {
   let p = s;
   while (p + 24 <= e) {
@@ -116,21 +117,27 @@ if (esp) (function walk(s, e) {
     const flags = esp.readUInt32LE(p + 8), fid = esp.readUInt32LE(p + 12);
     let d = esp.subarray(p + 24, p + 24 + size);
     if (flags & COMPRESSED) { d = zlib.inflateSync(d.subarray(4)); }
-    if ((fid >>> 24) >= masters.length) { own++; }
+    if ((fid >>> 24) === masters.length) { own.push(tag + ':' + fid); }
     recs[tag + ':' + fid] = { tag: tag, flags: flags, fid: fid, subs: subs(d) };
     count++;
     p += 24 + size;
   }
 })(24 + hs, esp.length);
-yesR('P8 every record is an override of a master\'s, none is new', () => own === 0);
 yesR('P9 the header counts every record and group', () => head[0].t === 'HEDR' && head[0].b.readInt32LE(4) === count + groups);
 
 function fidOf(desc) {
   const at = desc.indexOf(':');
   const obj = parseInt(desc.slice(0, at), 16), plugin = desc.slice(at + 1).toLowerCase();
-  const i = masters.findIndex((m) => m.toLowerCase() === plugin);
+  const i = plugin === NAME.toLowerCase() ? masters.length : masters.findIndex((m) => m.toLowerCase() === plugin);
   return i < 0 ? null : ((i << 24) | obj) >>> 0;
 }
+
+const ownExpected = (manifest.newSeams?.seams || []).map((row) => 'REFR:' + fidOf(row.ref));
+for (const row of (manifest.hallDoors || [])) {
+  ownExpected.push('ACTI:' + fidOf(row.base), 'REFR:' + fidOf(row.ref));
+}
+yesR('P8 the plugin owns exactly the measured seams and declared hall doors', () =>
+  JSON.stringify(own.sort()) === JSON.stringify(ownExpected.sort()));
 
 // #4612. Only the frost effect should remain in each winning food override.
 const foodEffects = policy.foodEffects;
