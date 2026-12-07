@@ -78,6 +78,8 @@ function thalmorPatrolTable(doc,keep,stage) {
   }
   return table;
 }
+// How far a stray waiting to be tamed wanders from its den (#8109).
+const PET_LEASH=384;
 function createNpcPopulation(api,data,plugins,merchants,options) {
   const invoke=Reflect.apply;
   if(data.version!==1 || JSON.stringify(data.plugins)!==JSON.stringify(plugins))
@@ -129,6 +131,13 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
   // keeper before admission. Never the commanded marker: a patrol is not a
   // staff spawn, and it never joins a natural habitat bucket either.
   api.makeProperty('thornswoodNpcPatrol',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
+  // A pet or a stray waiting to be tamed (#8109) carries {run, owner} or
+  // {run, den} beside the spawn command's {run} marker, set by the pets block
+  // before admission. It is temporary like a spawn nobody kept (gone when it
+  // dies or the server starts again), joins no habitat bucket, is docile, and
+  // a pet's policy names whom it follows. Staff's kill and despawn lists
+  // leave it out: it is somebody's, or waiting to be.
+  api.makeProperty('thornswoodNpcPet',{isVisibleByOwner:false,isVisibleByNeighbors:false,updateOwner:'',updateNeighbor:''});
   const patrolSlots=new Map(carried ? carried.patrolSlots : []);
   // The rule for a patrol member, from the staff's road: its home is its own
   // point, its leash and return are the road's, its bucket is the road, capped
@@ -235,6 +244,11 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
         // Only trusted spawn commands set this private marker. They keep
         // authority and a saved home without joining a natural habitat cap.
         rule={cell,commanded:true,keep:kept,row:[null,base,call('getDescFromId',cell),anchor,1024,45,null,null,0]};
+        const petMark=kept ? null : call('get',id,'thornswoodNpcPet');
+        if(petMark && typeof petMark==='object' && petMark.run===marker.run) {
+          rule.pet={owner:Number.isInteger(petMark.owner) && petMark.owner>0 ? petMark.owner>>>0 : 0};
+          rule.row[4]=PET_LEASH;
+        }
       } else if(!commanded && !patrolled) rule=(byBase.get(base)||[]).filter(r=>r.cell===cell &&
         (!saved || !saved.source || saved.source===r.row[0]) &&
         Math.hypot(...r.row[3].map((v,j)=>v-anchor[j]))<=r.row[4])
@@ -274,6 +288,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
       swims:!!(flags&1),ambush:!!(flags&2)};
     // A swimmer stays below the depth the game placed it at.
     if(policy.swims) policy.top=rule.row[3][2];
+    if(rule.pet) {policy.docile=true;policy.follow=rule.pet.owner;}
     if(id>=0xff000000 && !rule.commanded) counts.set(rule.bucket,(counts.get(rule.bucket)||0)+1);
     configured.set(id,{policy,rule});
     if(rule.patrol) patrolSlots.set(rule.patrol,id);
@@ -330,6 +345,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     if(!entry || !entry.rule || !entry.rule.row) return false;
     // Hostile encounters and staff spawns only. Town residents, traders,
     // transport, farms and ambient creatures are never mass-kill targets.
+    if(entry.rule.pet) return false;
     return entry.rule.commanded===true || typeof entry.rule.patrol==='string' ||
       (entry.rule.row[6]==='enemy' &&
         ['dungeon','wilderness','cave','bandit-camp','sewer','giant-camp'].includes(entry.rule.row[7]));
@@ -337,7 +353,7 @@ function createNpcPopulation(api,data,plugins,merchants,options) {
     // Every creature a spawn command made that is still held here, kept or
     // not, alive or dead: what staff's /despawn chooses from (#2623).
     const out=[];
-    for(const [id,entry] of configured) if(entry && entry.rule && entry.rule.commanded) out.push({id,keep:entry.rule.keep===true});
+    for(const [id,entry] of configured) if(entry && entry.rule && entry.rule.commanded && !entry.rule.pet) out.push({id,keep:entry.rule.keep===true});
     return out;
   }};
 }

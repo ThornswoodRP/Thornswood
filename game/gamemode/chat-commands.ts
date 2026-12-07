@@ -238,6 +238,9 @@ const WORDS = ['/journal-write-v1', '/board-post-v1', '/board-unpin-v1',
                // The trade carts' panel, at a cart stop's crate, from Raid
                // cart on P, or on the Office page for staff (#3158). Never typed.
                '/cart',
+               // A stray's or a pet's panel (#8109): E on it opens it, and
+               // its buttons send /pet. Never typed, so not in PLAYER_WORDS.
+               '/pet',
                '/yes', '/no',
                // The dice. Rolled here now rather than on the roller's own
                // machine; see the branch for why that matters.

@@ -106,6 +106,8 @@ const OPEN = {
   } },
   // The door into a dungeon (#8088): the server's view, with open, opens it.
   'thornswood-dungeon.js': { name: 'thornswoodDungeon', open(p) { p.win.thornswoodDungeon.setData({ open: true, name: 'Bleak Falls Barrow', tier: 2, tierWord: 'Tier 2', of: 4, enemies: 'Its enemies have a quarter more health and hit a tenth harder.', chests: 'Its chests hold 12 to 35 gold, and each fills again 45 minutes after it is opened.', inside: '2 other people are inside now, 1 of them from your party.', people: 2, party: 1, note: '' }); } },
+  // A stray in its den or your own pet (#8109): the server's view, with open, opens it.
+  'thornswood-pet.js': { name: 'thornswoodPet', open(p) { p.win.thornswoodPet.setData({ open: true, title: 'A stray dog', lines: ['A stray dog has made its den here.'], meets: [{ ok: true, text: 'You have no pet yet.' }], note: '', buttons: [{ do: 'close', label: 'Leave' }, { do: 'tame', label: 'Tame', go: true }] }); } },
   'thornswood-afk.js': { name: 'thornswoodAfk', open(p) { p.win.thornswoodAfk.ask(60); } },
   'thornswood-journal.js': { name: 'thornswoodJournal', open(p) { p.win.thornswoodJournal.open(); } },
   'thornswood-trade.js': { name: 'thornswoodTrade', open(p) { p.win.thornswoodTrade.open(); } },
