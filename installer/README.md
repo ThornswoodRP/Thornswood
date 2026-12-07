@@ -247,7 +247,7 @@ a folder the launcher already made), with an old `Game` folder parked as
 `Game-old-<date>`; room on the drives (6 GB on the install folder's, 3 GB on
 Skyrim's when the files go there); the files copied, stopping with both
 folders named when one will not copy; the profile folders, the load order when
-the package carries one, `applied.txt`, `SOURCE CODE.txt`, the licence texts;
+the package carries one, `SOURCE CODE.txt`, the licence texts;
 `config.json` merged, updating only the package's channel and feed fields and
 keeping the person's settings unless they change a choice on the setup card;
 the file is kept to this Windows account; `Thornswood.lnk` in the install folder; and the checks at
@@ -284,7 +284,6 @@ Settings or from its entry in Windows' Installed apps.
 | Prepared copies of new files for the Steam install | A `.tw-setup-<id>` directory next to each destination, holding a file named `payload` | `InstallSteps.CopyPayload` stages the copy, and `InstallSteps.PublishPrepared` moves it to its destination after saving its ownership record | Setup clears staging when it finishes and can clear previously recorded staging on retry. An interruption before the record is saved may leave a staging directory |
 | New copies of Thornswood's own files for its own folder, before any of them replaces a file | `Profile\Payload-next`, and `Profile\Payload-old` while an older `Profile\Payload` changes places with it | `InstallSteps.CopyPayload` copies every file into it, and `InstallSteps.PublishStaged` moves them into place only once every copy is whole | Setup removes it once the files are in place or when a copy fails, and a setup that stopped part way leaves it for the next run, which removes it before copying |
 | Skyrim's settings and the saves folder for Thornswood | `Profile\Default`, `Profile\MyGames` with `Saves` in it, and `Profile\LocalAppData`, filled from the package's `profile` folder when it has one | `InstallSteps.Settings` | The launcher's Uninstall, with Profile, unless it is told to keep saves and settings |
-| The updates already in this build | `Profile\applied.txt` | `InstallSteps.Settings` | The launcher's Uninstall, with Profile, unless it is told to keep saves and settings |
 | Where the SkyMP source is, and the licence texts | In the install folder: `SOURCE CODE.txt`, `GPL-3.0.txt`, `AGPL-3.0.txt`, `Concentus-LICENSE.txt`, `SharpSRTP-LICENSE.txt`, `SharpDTLS-LICENSE.txt`, `BouncyCastle-LICENSE.txt`, `dotnet-LICENSE.txt`, `dotnet-THIRD-PARTY-NOTICES.txt`, `Avalonia-LICENSE.txt`, `Avalonia-WebView-LICENSE.txt`, `MicroCom-LICENSE.txt`, `Tmds.DBus-LICENSE.txt`, `SkiaSharp-LICENSE.txt`, `SkiaSharp-THIRD-PARTY-NOTICES.txt`, `ANGLE-LICENSE.txt`, `Velopack-LICENSE.txt`, `Velopack-Rust-crates.txt`, `NLayer-LICENSE.txt`, `Chromium-HRTF-LICENSE.txt`, `IRCAM-Listen-HRTF.txt`, and the `licences` folder | `InstallSteps.Settings` | The launcher's Uninstall, always (`Uninstall.Targets`) |
 | Thornswood's settings | `config.json` in the install folder, kept to this Windows account | `InstallSteps.MergeConfig`, through `InstallSteps.WriteJson` | The launcher's Uninstall, unless it is told to keep saves and settings |
 | A shortcut in the install folder | `Thornswood.lnk` in the install folder | `InstallSteps.Shortcut` | The launcher's Uninstall (`Icons.Drop`) |

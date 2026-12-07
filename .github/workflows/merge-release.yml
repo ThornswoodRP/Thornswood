@@ -673,8 +673,8 @@ jobs:
 
       # What the install reads beside the game files on the first start
       # (Build-SetupFiles.ps1), from the record the game files were built
-      # over, once for each channel's package: config.json and applied.txt
-      # are the channel's own. Built on every run, before the launcher step,
+      # over, once for each channel's package: config.json is the channel's
+      # own. Built on every run, before the launcher step,
       # because a change to them alone is a new package (MergeRelease.ps1,
       # THE FILES BESIDE GAME; #6298).
       - name: Build the files the install reads beside the game files
@@ -973,7 +973,7 @@ jobs:
             Get-ChildItem -LiteralPath $env:LAUNCHER_DIR -File | ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $pack $_.Name) }
             Copy-Item -LiteralPath $game -Destination (Join-Path $pack 'Game') -Recurse
             # Beside Game, what the install reads on the first start
-            # (InstallSteps.cs): config.json, profile\, applied.txt, the
+            # (InstallSteps.cs): config.json, profile\, the
             # source note and the licence texts, this channel's.
             $setupDir = $(if ($ch -eq 'dev') { $env:SETUP_DEV_DIR } else { $env:SETUP_MAIN_DIR })
             $setupList = $(if ($ch -eq 'dev') { $env:SETUP_DEV_LIST } else { $env:SETUP_MAIN_LIST })

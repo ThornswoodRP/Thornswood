@@ -54,8 +54,8 @@ what it does not is under "Checks on every download".
 | Live assets | `https://thornswood.net/feed/assets/<sha256>` |
 | Dev assets | `https://thornswood.net/feed-dev/assets/<sha256>` |
 
-- **The request.** The launcher reads `config.json` `UpdateFeedUrl` (a direct
-  https GET of `version.json`). Defaults, before #5608: main -> live
+- **The request.** Before #5608 the launcher read `config.json`
+  `UpdateFeedUrl` (a direct https GET of `version.json`). Defaults: main -> live
   URL above; `Channel` or `UpdateBranch` `dev` -> dev URL (`Updater.cs`
   `Check`). Host allowlist includes `thornswood.net`.
 - **Conditional, since #445.** `Updater.cs` `FromSite` kept the last document it
@@ -270,8 +270,8 @@ process write to both folders (#923), so only a publisher over ssh writes them.
   `Publish-Update.ps1 -Baseline` after the launcher has brought the game up to
   date.
 - **Announce a move.** Nothing does since #5608: no launcher reads the feed,
-  and `updateFeedUrl` reaches only a new install's `config.json`, where
-  nothing reads it (#7234, and its row below).
+  and since #7234 the feed names no feed address (`updateFeedUrl`, its row
+  below).
 - **What the log says.** One line per feed address, written once and again if
   it changes: `Update checks read <url>.` (`Shell.cs` `OnVersionDoc`). A check that
   could not be made at all while the game runs writes one line a session with
@@ -381,14 +381,14 @@ that machine reaches every new install from the next setup package.
 | `collectionUrl` | string | `Set-Collection.ps1:$doc.collectionUrl = $Url` only; Ship carries it forward untouched | The site's Downloads page only (`site/lib/news.js` `feedCollection`, the newest main feed every minute; `site/lib/downloads.js` puts the revision of main's Release on it, #5767). And the setup package: `Build-SetupFiles.ps1` copies the channel feed's value into the package's `config.json` as `CollectionUrl` when `merge-release.yml` builds it, and a new install writes that into its own (`InstallSteps.cs:Merge`). No running launcher reads it (#5608): each opens its own `config.json`'s, or the built-in `Config.cs:Collection` when that has none, and an update does not lay `config.json` again (#4505) | Not saved. Wrong or empty: the Downloads page's collection button opens the wrong page, or none. A new collection reaches new installs from the next setup package built after the feed is sent; installed launchers keep their own. |
 | `collectionRevision` | number | `Publish-Update.ps1:Set-Prop $doc 'collectionRevision' $ShipCollectionRevision`, the revision `records\collection-plugins.json` names; Ship and Publish-Update stop unless the shipping machine's Vortex (or, from the feed, the last release) is on it (`CollectionRevision.ps1`, #3597); from the feed a release behind the record moves up to it, carrying `game\data\last-plugin.json`'s order as its plugin list (`Get-ShipFeedMoveRevision`, `New-ShipFeedMoveLists`, #4069), and unless it is the newest revision published on Nexus (`NexusPublished.ps1`, #4068); `Check-CollectionRevisions.ps1` held both feeds to Nexus every hour until #5767 | Read by nothing since #5767 (11 Nov 2026): the launcher takes the server's revision from the signed manifest of the Release its channel runs (`VeloUpdate.cs:CheckLauncher`, `Updater.cs:ServerCollectionRevision`, then `Shell.cs:CollectionProblem`), the Downloads page from main's (`feed.js:serverRevision`), and the hourly check from both (`ReleaseRevision.ps1`) | Not saved. 0 or missing: the launcher says nothing about the collection being behind or ahead. Wrong: lets an install on an old revision in (both feeds said 2 while the collection was on 5, #3597), or tells people to reinstall a collection that is fine. |
 | `updateRepo` | string `owner/name` | Nobody since #907: `Publish-Update.ps1` takes it out of the feed | `Feed-Rules.ps1` only (a feed that still names one keeps its GitHub pack urls legal until its next Ship) | Launchers from #907 on ignore it. Older ones save it and ask that repository, via the GitHub Contents API, when the site does not answer; once it is deleted that answers 404 and they ask the site again. |
-| `updateFeedUrl` | string, https | `Publish-Update.ps1` from `UpdateFeedUrl` (defaults to the site live/dev URL by channel) | Nothing. The setup package still copies it into a new install's `config.json` as `UpdateFeedUrl`, and no launcher code reads that since #5608: a launcher takes its updates from its Velopack channel (`VeloUpdate.cs`). #7234 is to stop writing it | Copied, unread. A wrong value changes nothing. |
+| `updateFeedUrl` | string, https | Nobody since #7234: `Publish-Update.ps1` takes it out of the feed, and neither the setup package nor a new install's `config.json` carries one (`Build-SetupFiles.ps1`, `InstallSteps.cs:Merge`) | Nothing since #5608: a launcher takes its updates from its Velopack channel (`VeloUpdate.cs`) | Launchers from #5608 on never read it. |
 | `voicePort` | string | from `VoicePort` | A new install's `config.json`, by way of its setup package (above). Not a launcher already installed | Saved. Was the raw port's number for an empty `voiceUrl`; since #1304 the launcher never connects to the raw port, and this only goes into `Thornswood.ini` for the game. |
 | `voiceUrl` | string or absent | `Publish-Update.ps1:Set-Prop $doc 'voiceUrl' $vu`; `-dev` appended on the dev channel (`Publish-Update.ps1:$vu.TrimEnd('/') + '-dev'`) | A new install's `config.json`, by way of its setup package (above). Not a launcher already installed | Saved. Empty clears nothing on an install that has one (`InstallSteps.cs:Merge` skips a blank value). An empty or non-https `VoiceUrl` in `config.json` gives the launcher the built-in `https://thornswood.net/voice` (`/voice-dev` on the dev build, `Config.cs:Voice`, `Config.cs:VoiceBase`). |
 | `discordAppId`, `siteUrl`, `presenceImage` | string | from config, `Publish-Update.ps1:@('DiscordAppId', 'discordAppId')` | A new install's `config.json`, by way of its setup package (above). Not a launcher already installed | Saved. The Discord presence card and its buttons; `Config.cs` gives an empty one the built-in value. |
 | `message` | string | Nobody: set by hand in the feed (received, edited and sent with `Feed-Store.ps1`) | Nothing since #5608: no launcher shows it, and the site does not serve it as a notice | Changes nothing. |
 | `maintenance` | string (read as on only for `true`, `1`, `yes`, `on`) | By hand | Nothing since #5608 | Changes nothing: setting it holds no launcher's Play. Absent in the current feeds. |
 | `minLauncher` | string, dotted numbers | `Publish-Update.ps1` on every publish, as the feed's `launcherVersion` (#937) | The site's `/api/play/pass` for a launcher from before Velopack (`site/lib/passes.js` `feedLaunchers`), and whether the feed is in two (`site/lib/feed.js` `FEED_SPLIT_LAUNCHER`); the news scripts' cutoff (`Rollback-Feed.ps1`, `Publish-Server.ps1`, `Dev-News.ps1`). No launcher since #5608 | The site refuses a join pass to such a launcher below it, so the game server ends its session, and to one above `launcherVersion`, a number never published. A value that is not digits and dots is read as `launcherVersion`. Updating needs no pass. |
-| `packs` | array | `Publish-Update.ps1:Set-Prop $doc 'packs' $packs` appended until #1050; `Repair-Manifest.ps1` removes. Since #1050 `[]` on a channel whose minLauncher syncs to the record (the packs gone block, `Test-FeedPacksGone`) | A new install's `applied.txt` (`Build-SetupFiles.ps1:applied.txt: every pack the channel's feed lists`), and `Remirror-Site-Feed.ps1`, which sends any pack file the site lacks. No launcher since #5608 | See "When the packs can go". |
+| `packs` | array | `Publish-Update.ps1:Set-Prop $doc 'packs' $packs` appended until #1050; `Repair-Manifest.ps1` removes. Since #1050 `[]` on a channel whose minLauncher syncs to the record (the packs gone block, `Test-FeedPacksGone`) | `Remirror-Site-Feed.ps1`, which sends any pack file the site lacks. A new install's `applied.txt` until #7234. No launcher since #5608 | See "When the packs can go". |
 | `optional` | array | `Publish-Pack.ps1:$optional` | `Feed-Rules.ps1` and `Remirror-Site-Feed.ps1`, which hold its files to the site. No launcher since #5608: the Add-ons list that showed them is gone | Absent in both feeds today; `scripts/release/optional-packs.txt` lists none. |
 | `clientRuntime` | object | `Publish-Update.ps1:Set-Prop $doc 'clientRuntime'`, only when the fork commit or its source notice changed (`Publish-Update.ps1:PUBLISHED ONLY WHEN IT CHANGES`) | The site's public status, which names its fork commit (`site/lib/public.js`), and `Remirror-Site-Feed.ps1`. No launcher: `ClientRuntime.cs:Heal` takes the six client files from the installed package (`SyncPackage.cs:InstalledGame`) | Null or no `url`: nothing in a launcher changes. Same host and sha256 checks as a pack on every send (`Feed-Rules.ps1`). |
 | `baseline` | object `{ id, sha256, url, entries, notes? }` | `Publish-Update.ps1` on every release that sends to the site (the release manifest block, #441); taken out by a `-NoUpload` run. `notes`, the release note's title (its first line), since #1050; launchers from #1050 until #5608 showed it on the update card. The whole note is the newest entry of the news file | No launcher since #5608: an install takes its game files out of its Velopack package (`SyncPackage.cs`). `Build-SetupFiles.ps1`, which holds the dev feed's to the record the game files were built over and takes the reference load order from it, and the next `Publish-Update.ps1`, through `Resolve-ReleaseBaseline` (`Release-Baseline.ps1`) | The release record: what that release left installed, every file of ours as `<bytes>:<sha256>`, at `/feed[-dev]/assets/<sha256>`, the same bytes as the store's `published.json`. The next release is diffed against it; a missing or stale store copy is replaced by it, checked by sha256. |
@@ -453,11 +453,10 @@ step 3 says.
    in (`Updater.cs` `MarkApplied`). Then Velopack applies the launcher in a
    process of its own and keeps the version before in its packages folder,
    after every check in `VeloUpdate.cs:FetchLauncher`.
-5. A fresh install gets an `applied.txt` listing every pack in the feed at
-   build time, because the setup package already contains them
-   (`Build-SetupFiles.ps1:applied.txt: every pack the channel's feed lists`).
-   The dev build copies the main build's `applied.txt` when it is installed
-   (`DevBuild.cs` `Install`).
+5. A fresh install got an `applied.txt` listing every pack in the feed at
+   build time, because the setup package already contained them. Since
+   #7234 neither the setup package nor the install writes one: no launcher
+   from #5608 on reads it.
 
 A machine that loses `applied.txt` asks for every pack on the feed again. A
 launcher from #1050 on does not: it syncs to the record, which needs no
@@ -587,7 +586,7 @@ its card; the note is on its News tab as before. After it, version.json is:
   "launcherUrl": "https://thornswood.net/feed/assets/<sha256>", "launcherSha256": "<sha256>",
   "launcherInputs": "<sha256>",
   "serverAddress": "play.thornswood.net", "serverPort": "7777", "voicePort": "7778",
-  "voiceUrl": "https://thornswood.net/voice", "updateFeedUrl": "https://thornswood.net/feed/version.json",
+  "voiceUrl": "https://thornswood.net/voice",
   "collectionUrl": "...", "collectionRevision": 1, "maxOnline": 25,
   "discordAppId": "...", "siteUrl": "https://thornswood.net", "presenceImage": "...",
   "expectedExeBytes": "...", "newerExeBytes": "...", "depots": [ ... ],

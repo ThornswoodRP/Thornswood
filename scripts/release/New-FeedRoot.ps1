@@ -222,7 +222,7 @@ if ($client.Count) {
 # ---- the feed's own server, voice and site fields, as config.json names them
 $cfg = [ordered]@{}
 foreach ($pair in @(@('ServerAddress', 'serverAddress'), @('ServerPort', 'serverPort'),
-                    @('UpdateFeedUrl', 'updateFeedUrl'), @('VoicePort', 'voicePort'),
+                    @('VoicePort', 'voicePort'),
                     @('VoiceUrl', 'voiceUrl'), @('DiscordAppId', 'discordAppId'), @('SiteUrl', 'siteUrl'),
                     @('PresenceImage', 'presenceImage'), @('CollectionUrl', 'collectionUrl'))) {
     if ($feed.PSObject.Properties[$pair[1]]) { $cfg[$pair[0]] = [string]$feed.($pair[1]) }

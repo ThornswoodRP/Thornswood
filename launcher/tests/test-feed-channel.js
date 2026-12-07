@@ -21,7 +21,10 @@
       feed it reads the rest from;
     - nothing else in the launcher sets Channel but the Server card's switch
       (DevBuild.Set);
-    - Publish-Update still writes its own channel's feed into updateFeedUrl.
+    - and no feed address travels at all (#7234): Publish-Update writes no
+      updateFeedUrl and takes one out of the feed it received, the setup's
+      config.json gets none (Build-SetupFiles, New-FeedRoot), the install
+      keeps none (InstallSteps.Merge), and nothing in the launcher reads one.
 
   Read only. It reads source files and nothing else.
 */
@@ -33,13 +36,12 @@ const read = (...p) => fs.readFileSync(path.join(REPO_DIR, ...p), 'utf8').split(
 const VELO = read('launcher', 'app', 'Velo.cs');
 const SETUP = read('scripts', 'release', 'Build-SetupFiles.ps1');
 const PUB = read('scripts', 'release', 'Publish-Update.ps1');
+const ROOT = read('scripts', 'release', 'New-FeedRoot.ps1');
+const STEPS = read('launcher', 'app', 'InstallSteps.cs');
 const APP = path.join(REPO_DIR, 'launcher', 'app');
 
 let pass = 0, fail = 0;
 const yes = (w, c) => { if (c) { pass++; console.log('PASS  ' + w); } else { fail++; console.log('FAIL  ' + w); } };
-
-const MAIN = 'https://thornswood.net/feed/version.json';
-const DEV = 'https://thornswood.net/feed-dev/version.json';
 
 // ---- the launcher: the rule, run ---------------------------------------------
 const at = VELO.indexOf('public static string ChannelFor(Config cfg)');
@@ -80,16 +82,17 @@ for (const f of fs.readdirSync(APP).filter((f) => f.endsWith('.cs')).sort()) {
 yes('only the Server card\'s switch sets Channel and UpdateBranch in the launcher (DevBuild.Set)',
     setters.length === 2 && setters.every((s) => s.startsWith('DevBuild.cs:')));
 
-// ---- the publisher -------------------------------------------------------------
-const put = PUB.indexOf("Set-Prop $doc 'updateFeedUrl' $feedUrl");
-const before = put > 0 ? PUB.slice(Math.max(0, put - 1500), put) : '';
-yes('Publish-Update still writes updateFeedUrl', put > 0);
-yes('it checks the address against the channel first',
-    before.indexOf("$isDevUrl = $feedUrl -match '/feed-dev/'") >= 0 &&
-    before.indexOf('if ([bool]$Dev -ne $isDevUrl) {') >= 0 &&
-    before.indexOf('$feedUrl = Get-HostFeedVersionUrl -Dev:$Dev') >= 0);
-yes('the check comes after config.json is read, so config.json cannot undo it',
-    before.lastIndexOf("$feedUrl = [string]$cfg.UpdateFeedUrl") < before.indexOf('if ([bool]$Dev -ne $isDevUrl) {'));
+// ---- no feed address travels (#7234) ---------------------------------------------
+yes('Publish-Update writes no updateFeedUrl',
+    !/Set-Prop \$doc 'updateFeedUrl'|@\('UpdateFeedUrl'/.test(PUB) && !/\bUpdateFeedUrl\b/.test(PUB));
+yes('  and takes one out of the feed it received',
+    /if \(\$doc\.PSObject\.Properties\.Name -contains 'updateFeedUrl'\) \{\s*\$doc\.PSObject\.Properties\.Remove\('updateFeedUrl'\)/.test(PUB));
+yes('the setup\'s config.json gets no feed address (Build-SetupFiles, New-FeedRoot)',
+    !/UpdateFeedUrl|updateFeedUrl/.test(SETUP) && !/UpdateFeedUrl|updateFeedUrl/.test(ROOT));
+const merge = (STEPS.match(/internal static JsonObject Merge\([\s\S]*?\n        \}\n/) || [''])[0];
+yes('the install keeps none from the setup (InstallSteps.Merge)', merge.length > 0 && !/UpdateFeedUrl/.test(merge));
+const readers = fs.readdirSync(APP).filter((f) => f.endsWith('.cs') && /UpdateFeedUrl|updateFeedUrl/.test(fs.readFileSync(path.join(APP, f), 'utf8')));
+yes('and nothing in the launcher names one', readers.length === 0);
 
 console.log('');
 console.log(pass + ' passed, ' + fail + ' failed');
