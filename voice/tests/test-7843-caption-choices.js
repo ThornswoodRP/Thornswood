@@ -46,17 +46,21 @@ function yes(what, cond, got) {
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-/* Waits for the service's own "listening on ...:port" line (#7364). */
-function listening(srv) {
+/* Waits for the service's own "listening on ...:port" line (#7364): given
+   port 0 it takes the port the service says it bound; given a port, it waits
+   for that one. If the service stops first, the error says why, with what it
+   printed. It keeps no clock of its own (#7859). */
+function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m) { end(null, Number(m[1])); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
-    const gone = (code) => end(new Error('the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
+    const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
+                                         'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
     function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
@@ -120,7 +124,7 @@ async function service(captions) {
   for (const k of Object.keys(env)) { if (k.indexOf('THORNSWOOD_CAPTION_') === 0) delete env[k]; }
   if (captions != null) { env.THORNSWOOD_CAPTIONS = captions; }
   const srv = spawn(process.execPath, ['voice-server.js'], { cwd: dir, env: env });
-  const port = await listening(srv);
+  const port = await listening(srv, 0);
   srv.stdout.on('data', () => { });
   srv.stderr.on('data', () => { });
   const socks = [];
