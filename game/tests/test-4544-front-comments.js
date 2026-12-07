@@ -99,4 +99,4 @@ const counted = NUMBER.exec(para);
 yes('it gives no count of the ' + updates + ' update handlers', !counted, counted && counted[0]);
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exitCode = fail ? 1 : 0;
