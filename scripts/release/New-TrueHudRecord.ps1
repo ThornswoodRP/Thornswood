@@ -46,7 +46,7 @@ $root = Resolve-Path (Join-Path $PSScriptRoot '..\..')
 $recordPath = Join-Path $root 'records/truehud-build.json'
 $licDir = Join-Path $root 'records/truehud-licences'
 $base = "https://github.com/$Repository/releases/download/$Tag"
-$work = Join-Path ([IO.Path]::GetTempPath()) ("truehud-record-" + [guid]::NewGuid().ToString('n'))
+$work = & (Join-Path $PSScriptRoot 'Get-ScratchDir.ps1') ("truehud-record-" + [guid]::NewGuid().ToString('n'))
 New-Item -ItemType Directory -Force $work | Out-Null
 function Sha256([string]$p) { (Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant() }
 
