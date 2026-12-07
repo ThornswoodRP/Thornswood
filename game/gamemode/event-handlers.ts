@@ -344,6 +344,11 @@ mp.onDeath = guard('onDeath', function (actorId, killerId) {
       var bodyLoot = globalThis.__thornswoodDungeonLoot;
       if (bodyLoot && bodyLoot.onDeath) bodyLoot.onDeath(actorId);
     } catch (eBody) { /* a body roll must not block the rest of death */ }
+    // The last one standing in a tier 5 place clears it (#8111, legends.ts).
+    try {
+      var legends = globalThis.__thornswoodLegends;
+      if (legends && legends.onDeath) legends.onDeath(actorId);
+    } catch (eLegend) { /* a clear must not block the rest of death */ }
   }
   if (npcDeath && killerId) {
     try {

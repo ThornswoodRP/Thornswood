@@ -114,6 +114,26 @@ magicka, purple mountain flower for stamina, snowberries for fire and
 glowing mushroom for shock. Decided by Patrick on 26 October 2026
 (#3470).
 
+## Champions of a tier 5 place
+
+A tier 5 place is cleared once (Patrick, 6 December 2026: "Once a tier 5
+dungeon is completed by a group, the location is cleared", and its
+rewards "make adventurers into legends with champion's titles,
+reputation"). It is cleared when nothing that fights is left standing in
+its tier 5 rooms: every enemy and every animal kept there, its boss among
+them. Everybody standing in those rooms at that moment, on their feet or
+down, becomes its champion:
+
+- the title Champion of the place, for example Champion of Labyrinthian;
+- 1 renown, the reputation, for each tier 5 place they cleared.
+
+Both are the character's. The look prompt and Near you on P show the
+titles and the renown under the name, to a stranger too: the name stays
+Stranger until you are friends, but the fame is known. Each champion is
+told at the clear. The place stays cleared after that, and a later run
+there makes nobody a champion. The server keeps which places are cleared
+and when, and names nobody in that record.
+
 ## Spell tomes
 
 This is how a tome gets into a pack when nobody handed one over. The

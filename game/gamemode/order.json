@@ -36,6 +36,7 @@
     "spoils.ts",
     "dungeon-loot.ts",
     "dungeon-entry.ts",
+    "legends.ts",
     "trade-ships.ts",
     "trade-cargo-bundle.ts",
     "trade-dock-bundle.ts",

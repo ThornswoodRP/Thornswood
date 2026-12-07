@@ -569,6 +569,8 @@
         html += '<div class="row"><span class="nm">' + esc(nr.name) + '</span>' +
                 (nr.friend ? '<span class="tag">friend</span>' : '') +
                 (nr.party ? '<span class="tag p">party</span>' : '') +
+                // Their titles and renown from a tier 5 clear (#8111).
+                (nr.fame ? '<span class="tag">' + esc(nr.fame) + '</span>' : '') +
                 '<span class="tools">' +
                 (nr.friend ? '' : '<button data-do="befriend" data-who="' + esc(nr.id) + '">Add friend</button>') +
                 '<button data-do="trade" data-who="' + esc(nr.id) + '">Trade</button>' +
