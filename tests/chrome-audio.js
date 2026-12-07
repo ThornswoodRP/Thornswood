@@ -142,21 +142,21 @@ async function open(exe, opts) {
   }
   let id = 0;
   const waits = new Map();
-  const bindings = new Map();
+  // What the page calls back, found by comparing names, never by looking a
+  // name Chrome sent up as a key: the socket's text picks no function.
+  const bindings = [];
   // A load that comes before its navigation's own answer is kept until asked.
   const loads = new Set();
-  const loadWaits = new Map();
+  let loadWait = null;
   ws.onmessage = (ev) => {
     const m = JSON.parse(ev.data);
     if (m.method === 'Page.lifecycleEvent' && m.params.name === 'load') {
       loads.add(m.params.loaderId);
-      const lw = loadWaits.get(m.params.loaderId);
-      if (lw) { loadWaits.delete(m.params.loaderId); lw(); }
+      if (loadWait && loadWait.loader === m.params.loaderId) { const w = loadWait; loadWait = null; w.ok(); }
       return;
     }
     if (m.method === 'Runtime.bindingCalled') {
-      const fn = bindings.get(m.params.name);
-      if (fn) { fn(m.params.payload); }
+      for (const b of bindings) { if (b.name === m.params.name) { b.fn(m.params.payload); } }
       return;
     }
     const w = waits.get(m.id);
@@ -179,8 +179,8 @@ async function open(exe, opts) {
     if (went.errorText) { throw new Error('Chrome did not open its page: ' + went.errorText); }
     if (!loads.has(went.loaderId)) {
       await new Promise((ok, bad) => {
-        const late = setTimeout(() => { loadWaits.delete(went.loaderId); bad(new Error('Chrome did not load its page in ' + Math.round(limit / 1000) + ' s')); }, Math.max(0, by - Date.now()));
-        loadWaits.set(went.loaderId, () => { clearTimeout(late); ok(); });
+        const late = setTimeout(() => { loadWait = null; bad(new Error('Chrome did not load its page in ' + Math.round(limit / 1000) + ' s')); }, Math.max(0, by - Date.now()));
+        loadWait = { loader: went.loaderId, ok: () => { clearTimeout(late); ok(); } };
       });
     }
   } catch (e) {
@@ -196,7 +196,7 @@ async function open(exe, opts) {
       return r.result.value;
     },
     bind: async function (name, fn) {
-      bindings.set(name, fn);
+      bindings.push({ name: name, fn: fn });
       await call('Runtime.enable');
       await call('Runtime.addBinding', { name: name });
     },
