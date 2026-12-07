@@ -74,8 +74,19 @@
   file only from a laid build of its own commit's key that still holds
   (New-ThornswoodArtifact -Content).
 
-  A test hands -ArtifactsFile (the list of artifacts) or -ArtifactDir (the
-  two files) for -Newest, -ReleasesFile (the list of Releases) and -AssetDir (the two
+  WHOSE BUILD (#6420). An artifact's own record names only its run's id and
+  branch, and anybody's run on a branch called main has one: a fork's
+  pull request whose branch is named main, or another workflow that
+  uploads an artifact of that name. So -Newest asks GitHub for each
+  candidate's run, newest first, and takes the first that is
+  merge-release.yml of this repository, on main, from a push or a Content
+  Deployment's status, the runs that keep it; each one passed over is said
+  with why. Tested-Tree.js and Gate-Map.ps1 hold the runs they pick the same
+  way.
+
+  A test hands -ArtifactsFile (the list of artifacts) and -RunsFile (the
+  runs GitHub would answer for them) or -ArtifactDir (the two files) for
+  -Newest, -ReleasesFile (the list of Releases) and -AssetDir (the two
   files) for GitHub, and -DeploymentFile, where -Ask writes what it would
   send.
 #>
@@ -96,6 +107,7 @@ param(
     [string]$AssetDir = '',
     [string]$DeploymentFile = '',
     [string]$ArtifactsFile = '',
+    [string]$RunsFile = '',
     [string]$ArtifactDir = '',
     [string]$BuildKey = '',
     [string]$Kept = ''
@@ -191,14 +203,41 @@ function Use-ContentFiles([string]$Work, [string]$Key, [string]$From, [string[]]
 }
 
 # ---- the newest build main took, for a harness or a developer's checkout ----
-# The newest content-<server> build a run on main kept, from the list of
-# artifacts: the merge release keeps it 90 days; newest first, main only.
+# The newest content-<server> build merge-release.yml kept on main, from the
+# list of artifacts: the merge release keeps it 90 days; newest first, held
+# to its run (WHOSE BUILD, above).
+$script:MergeReleaseWorkflow = '.github/workflows/merge-release.yml'
+
+# Null when the run is one that keeps the build, or why it is not.
+function Get-ContentRunRefusal($Run) {
+    if ($null -eq $Run) { return 'GitHub has no such run' }
+    if ([string]$Run.path -notmatch ('^' + [regex]::Escape($script:MergeReleaseWorkflow) + '(@|$)')) { return "it is $($Run.path), not $($script:MergeReleaseWorkflow)" }
+    if (@('push', 'deployment_status') -notcontains [string]$Run.event) { return "it ran on $($Run.event), not a push or a Content Deployment's status" }
+    if ([string]$Run.head_branch -cne 'main') { return "it ran on $($Run.head_branch), not main" }
+    if ([string]$Run.repository.full_name -cne $GitHubRepo -or [string]$Run.head_repository.full_name -cne $GitHubRepo) {
+        return "it is a run of $($Run.head_repository.full_name) in $($Run.repository.full_name), not of $GitHubRepo"
+    }
+    return $null
+}
+
+function Get-ContentRun([string]$Id) {
+    if ($RunsFile) { return @(([IO.File]::ReadAllText($RunsFile) | ConvertFrom-Json) | Where-Object { [string]$_.id -eq $Id })[0] }
+    $json = (gh api "repos/$GitHubRepo/actions/runs/$Id") -join "`n"
+    if ($LASTEXITCODE -ne 0) { Stop-Take "GitHub did not give run $Id" }
+    return ($json | ConvertFrom-Json)
+}
+
 function Get-NewestContentArtifact {
     $json = if ($ArtifactsFile) { [IO.File]::ReadAllText($ArtifactsFile) } else { (gh api "repos/$GitHubRepo/actions/artifacts?name=content-$Server&per_page=50") -join "`n" }
     if (-not $ArtifactsFile -and $LASTEXITCODE -ne 0) { Stop-Take "GitHub did not list the artifacts named content-$Server" }
     $list = @(($json | ConvertFrom-Json).artifacts | Where-Object { -not $_.expired -and [string]$_.workflow_run.head_branch -ceq 'main' } | Sort-Object { [DateTimeOffset]$_.created_at } -Descending)
     if (-not $list.Count) { Stop-Take "no merge release on main has kept a content-$Server build yet (merge-release.yml, Keep what was taken)" }
-    return $list[0]
+    foreach ($a in $list) {
+        $why = Get-ContentRunRefusal (Get-ContentRun ([string]$a.workflow_run.id))
+        if (-not $why) { return $a }
+        Write-Host "Passed over artifact $($a.id) of run $($a.workflow_run.id): $why."
+    }
+    Stop-Take "no content-$Server build on main was kept by $($script:MergeReleaseWorkflow) of $GitHubRepo from a push or a Content Deployment's status (merge-release.yml, Keep what was taken)"
 }
 
 if ($Find) {

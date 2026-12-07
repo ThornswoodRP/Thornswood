@@ -225,19 +225,60 @@ try {
             @{ id = 8; expired = $false; created_at = '2026-11-16T09:00:00Z'; workflow_run = @{ id = 80; head_branch = 'claude/x' } },
             @{ id = 6; expired = $false; created_at = '2026-11-15T07:21:06Z'; workflow_run = @{ id = 60; head_branch = 'main' } }) } |
         ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $arts
+    # The runs GitHub answers for them (#6420): each kept by merge-release.yml
+    # of this repository on main.
+    $runs = Join-Path $tmp 'runs.json'
+    function MergeRun([long]$Id, [string]$Path = '.github/workflows/merge-release.yml', [string]$Event = 'push', [string]$Branch = 'main', [string]$Head = 'ThornswoodRP/Thornswood') {
+        return @{ id = $Id; path = $Path; event = $Event; head_branch = $Branch; repository = @{ full_name = 'ThornswoodRP/Thornswood' }; head_repository = @{ full_name = $Head } }
+    }
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 70), (MergeRun 80), (MergeRun 60 -Event 'deployment_status')) | Set-Content -LiteralPath $runs
     $out = Join-Path $tmp 'find-output.txt'
-    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-Output', $out)
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
     $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out) } else { @() }
     Check '3d -Newest -Find names the newest build main kept, for actions/download-artifact, and lays nothing' (
         $r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 7 of run 70' -and $said -ccontains 'artifact=7' -and $said -ccontains 'run=70' -and -not (Test-Path -LiteralPath (Join-Path $repo 'temp/content-laid.json')))
     $r = Run @('-Repo', $repo, '-Find', '-ArtifactsFile', $arts, '-Output', '')
     Check '3d -Find goes with -Newest alone' ($r.Code -eq 1 -and $r.Text -match '-Find goes with -Newest alone')
+
     $was = $env:GITHUB_ACTIONS
     try {
         $env:GITHUB_ACTIONS = 'true'
-        $r = Run @('-Repo', $repo, '-Newest', '-ArtifactsFile', $arts, '-Output', '')
+        $r = Run @('-Repo', $repo, '-Newest', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', '')
     } finally { $env:GITHUB_ACTIONS = $was }
     Check '3d in a workflow the script does not download a build itself, and names the action that does' ($r.Code -eq 1 -and $r.Text -match 'comes down through actions/download-artifact, not this script: lay it with the action \.github/actions/lay-content')
+
+    # 3e. Whose build (#6420): an artifact's record names only its run and
+    # branch. Newer ones on a branch named main, kept by a fork's run, by
+    # another workflow, by a pull request event or by another repository,
+    # are passed over, each said with why, and the newest merge release's
+    # is taken.
+    @{ artifacts = @(
+            @{ id = 7; expired = $false; created_at = '2026-11-16T07:21:06Z'; workflow_run = @{ id = 70; head_branch = 'main' } },
+            @{ id = 91; expired = $false; created_at = '2026-11-17T09:00:00Z'; workflow_run = @{ id = 910; head_branch = 'main' } },
+            @{ id = 92; expired = $false; created_at = '2026-11-17T09:01:00Z'; workflow_run = @{ id = 920; head_branch = 'main' } },
+            @{ id = 93; expired = $false; created_at = '2026-11-17T09:02:00Z'; workflow_run = @{ id = 930; head_branch = 'main' } },
+            @{ id = 94; expired = $false; created_at = '2026-11-17T09:03:00Z'; workflow_run = @{ id = 940; head_branch = 'main' } }) } |
+        ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $arts
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 70), (MergeRun 910 -Head 'someone/Thornswood' -Event 'pull_request'),
+        (MergeRun 920 -Path '.github/workflows/build-pr.yml'), (MergeRun 930 -Event 'workflow_run'), (MergeRun 940 -Head 'someone/Thornswood')) |
+        Set-Content -LiteralPath $runs
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
+    $said = if (Test-Path -LiteralPath $out) { @(Get-Content -LiteralPath $out) } else { @() }
+    Check '3e -Newest takes the newest build merge-release.yml of this repository kept on main, not a newer one any other run kept' (
+        $r.Code -eq 0 -and $r.Text -match 'NEWEST artifact 7 of run 70' -and $said -ccontains 'artifact=7' -and $said -ccontains 'run=70')
+    Check '3e and says each it passed over, with why' (
+        $r.Text -match 'Passed over artifact 94 of run 940: it is a run of someone/Thornswood in ThornswoodRP/Thornswood' -and
+        $r.Text -match 'Passed over artifact 93 of run 930: it ran on workflow_run, not a push' -and
+        $r.Text -match 'Passed over artifact 92 of run 920: it is \.github/workflows/build-pr\.yml, not \.github/workflows/merge-release\.yml' -and
+        $r.Text -match 'Passed over artifact 91 of run 910: it ran on pull_request')
+    ConvertTo-Json -Depth 5 -InputObject @((MergeRun 70 -Head 'someone/Thornswood'), (MergeRun 910 -Event 'pull_request'), (MergeRun 920 -Path '.github/workflows/build-pr.yml'),
+        (MergeRun 930 -Event 'workflow_run'), (MergeRun 940 -Branch 'main-copy')) | Set-Content -LiteralPath $runs
+    Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue
+    $r = Run @('-Repo', $repo, '-Newest', '-Find', '-ArtifactsFile', $arts, '-RunsFile', $runs, '-GitHubRepo', 'ThornswoodRP/Thornswood', '-Output', $out)
+    Check '3e with none kept by a merge release of this repository, it names none and stops' (
+        $r.Code -eq 1 -and $r.Text -match 'no content-dev build on main was kept by \.github/workflows/merge-release\.yml of ThornswoodRP/Thornswood' -and
+        $r.Text -match 'run 940: it ran on main-copy, not main' -and -not (Test-Path -LiteralPath $out))
 
     # ------------------------------------------------------- 4. refusals
     # The plugin is built, never committed (#5191): a checkout has none until
