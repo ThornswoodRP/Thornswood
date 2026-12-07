@@ -241,7 +241,7 @@ jobs:
               foreach ($x in $got) { $all.Add($x) }
               if ($got.Count -lt 100) { break }
             }
-            return ,$all
+            return $all.ToArray()
           }
           # The categories main has a result for are the ones the rule asks a
           # pull request for (the header, EVERY LANGUAGE ON EVERY PULL REQUEST).
@@ -260,9 +260,10 @@ jobs:
             }
             $missing = @($want | Where-Object { -not $have.Contains($_) })
             if (-not $missing.Count) { $full++; continue }
-            gh api -X POST "repos/$env:REPO/actions/workflows/codeql.yml/dispatches" -f ref=$env:REF -f "inputs[pr]=$($pr.number)" | Out-Null
-            if ($LASTEXITCODE -ne 0) { Write-Host "::error::GitHub refused to start the scan of #$($pr.number) (gh exit $LASTEXITCODE)"; exit 1 }
-            Write-Host ("#{0} misses {1}: scan started" -f $pr.number, ($missing -join ', '))
+            $n = [int]$pr.number
+            gh api -X POST "repos/$env:REPO/actions/workflows/codeql.yml/dispatches" -f ref=$env:REF -f "inputs[pr]=$n" | Out-Null
+            if ($LASTEXITCODE -ne 0) { Write-Host "::error::GitHub refused to start the scan of #$n (gh exit $LASTEXITCODE)"; exit 1 }
+            Write-Host ("#{0} misses {1}: scan started" -f $n, ($missing -join ', '))
             $started++
           }
           Write-Host ("{0} pull requests have every result, {1} scans started" -f $full, $started)
