@@ -91,6 +91,7 @@
     "New-NexusRevision": {
       "script": "scripts/release/New-NexusRevision.ps1",
       "reads": [
+        "scripts/mods/PluginRuleLoops.ps1",
         "scripts/release/Build-Launcher.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/HashStamps.ps1",
