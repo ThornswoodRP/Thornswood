@@ -106,7 +106,9 @@ remain separate (#502):
 
 - A jail building is an ordinary claimable property. Its holder gains no
   authority over actual cell locks: those remain controlled by that hold's
-  guards. Startup no longer removes an ordinary holder's claim.
+  guards. Startup no longer removes an ordinary holder's claim. It is
+  its holder's one property of their own, like any other, and no office
+  holds it, so a Jarl who loses the role keeps nothing by it.
 - There is no timer. Whoever is locked in stays until a guard of that
   hold unlocks the cell, or until they pick the lock, which is allowed.
 - The game's own jail keys open nothing: the world does not hand one
@@ -135,8 +137,7 @@ role is what will open them.
 ## Ambassador
 
 One, for the embassy in Solitude. Keeps the roll of 20, of whom 6 may
-be armed. Does not evict the Accord and is not evicted by Haafingar's
-steward. See [The Imperial Embassy](embassy.md).
+be armed. The embassy operates separately from Haafingar's steward. See [The Imperial Embassy](embassy.md).
 
 Not in the server. The word is not a command yet. Until it is, an
 admin writes the roll with `/embassy`.
@@ -171,7 +172,8 @@ It does not grant a recipe, a spell, a class verb, or a rank. It does
 not mint coin. A Jarl who wants gold takes it from the hold's drop box,
 which holds the fares and what people put in, or from somebody under the
 theft rule. The fees are the hold's ledger, a record only: only the
-payouts on the trading company page leave it. See
+payouts on the trading company page, a job's reward and a letter's 15
+leave it. See
 [Notice boards](noticeboards.md), the drop box.
 
 ## Where this is

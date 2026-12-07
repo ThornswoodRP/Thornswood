@@ -17,10 +17,9 @@ Thornswood is a modded co-op Skyrim roleplay server on SkyMP, the server
 authoritative multiplayer for Skyrim Special Edition. It is Patrick's, in an
 alpha that is open by application, becoming an RP server of its own,
 less strict than the big ones, with working NPCs, its own launcher, its own
-website and Discord, and a lore of its own (fifty years after the civil war,
-the Stormcloaks won, a High King over the Jarls, the Thalmor expelled, the
-Empire back under a trade treaty with one embassy). Characters live on the
-server, not in save files. During the playtest they are throwaway.
+website and Discord. The setting is 4E 205, after the Skyrim Civil War and
+the Dragon Crisis, while the Jarls choose a successor to Eirik Ravensgard.
+Characters live on the server, not in save files. During the playtest they are throwaway.
 
 The words we use, and the rule that every change ships as one complete
 release, launcher, game files and server together, are in How work moves.
@@ -33,7 +32,7 @@ release, launcher, game files and server together, are in How work moves.
 | Feed store | On the VPS beside the feed the site serves: `C:\Thornswood-Docs\feed\{version.json, published.json, launchers.txt, history\}` and the same under `feed-dev`. Each machine's working copy is `%LOCALAPPDATA%\Thornswood\feed\main` and `\dev` | `version.json` (the feed, served at `/feed[-dev]/version.json`), `published.json` (the pack baseline), every launcher version the channel published, and each replaced file, none of those three served. Ship receives and sends them through `scripts\release\Feed-Store.ps1` (#907). Until then they were the `Thornswood-Releases` GitHub repository and its two clones |
 | Downloads | On the VPS, `C:\Thornswood-Docs\feed\assets` and `feed-dev\assets`, served at `https://thornswood.net/feed[-dev]/assets/<sha256>` | Every pack, launcher exe and client runtime a feed names, one file per sha256, one folder per channel (`docs\FEED.md` "Downloads come from the site") |
 | Launcher | `launcher\app\*.cs` + `launcher\app\*.axaml`, published by `scripts\release\Build-Launcher.ps1` with `dotnet publish` (Native AOT) from `launcher\app\Thornswood.csproj` (#4823) | Avalonia app, installed by Velopack, at `<drive>:\Thornswood\Launcher\Thornswood.exe` (C: on most machines); profile, config and packs under that folder. The scripts find the install on whichever fixed drive holds it; `-Root` overrides |
-| Dev build | `<drive>:\Thornswood-DevBuild`, beside the main install, put there by the main launcher's Play page Server dropdown | Same exe, `config.json` says `Channel: dev`, `UpdateBranch: dev`, port 7787, voice 7789. Staff roles only (Owner, Dev, Gamemaster, Moderator, Loremaster) |
+| Dev build | `<drive>:\Thornswood-DevBuild`, beside the main install, put there by the main launcher's Play page Server dropdown | Same exe, `config.json` says `Channel: dev`, `UpdateBranch: dev`, port 7787, voice 7789. Staff roles only (the site's access.dev list, in `site/config.example.json`) |
 | Game | `<Root>\Game`, Thornswood's own folder, which the launcher builds from the Steam copy of Skyrim Special Edition and what Vortex deployed from the Nexus collection (see One Skyrim of its own) | The launcher will not Play from the Steam copy itself. Thornswood's own loose files live in `Data\Platform` (plugins in `Plugins\thornswood-*.js`, page in `UI\`) and `Data\SKSE\Plugins\Thornswood.ini` |
 | Plugins | `game\plugins\thornswood-{front,emotes,mark,voice}.js`, UI in `game\ui` | Skyrim Platform JavaScript. Idle unless the client points at our server and the launcher left a fresh session note |
 | Game server | VPS play.thornswood.net, `C:\Thornswood-Server`, UDP/TCP 7777, resources 3000, task `Thornswood Server` | skymp5-server with `gamemode.js`; the door reads its allowed list from the site |

@@ -99,7 +99,8 @@ function startNpcServerRuntime(api, timers, now, report) {
     report('NPC server routine stopped: ' + error);
   }
   function save() {
-    api.set(actor, property, {version: 1, mesh, route, target, dwellUntil});
+    // The mesh by its plugin, never the raw id (#6245).
+    api.set(actor, property, {version: 1, mesh: api.getDescFromId(mesh), route, target, dwellUntil});
   }
   function onSegment(pos, a, b) {
     const delta = b.map((v,i)=>v-a[i]);
@@ -118,14 +119,15 @@ function startNpcServerRuntime(api, timers, now, report) {
     for (const id of meshes) {
       const record = api.lookupEspmRecordById(id).record;
       const field = record.fields.find(f => f.type === 'NVNM');
+      const savedHere = !!saved && typeof saved.mesh === 'string' && saved.mesh === api.getDescFromId(id);
       const candidate = field && npcLocalRoute(field.data, loc.pos,
-        saved && saved.mesh === id ? saved.route : null);
+        savedHere ? saved.route : null);
       if (!candidate) continue;
       mesh = id;
       meshData = field.data;
       route = candidate;
       let recovered = false;
-      if (saved && saved.version === 1 && saved.mesh === mesh &&
+      if (savedHere && saved.version === 1 &&
           Array.isArray(saved.route) && saved.route.length === 4 &&
           saved.route.every(p=>Array.isArray(p) && p.length===3 && p.every(Number.isFinite)) &&
           Number.isInteger(saved.target) && saved.target >= 0 && saved.target < 4 &&
@@ -818,7 +820,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       path:[],dwell:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
       mode:'ambient',savedMode:'ambient',target:0,policy:policies.get(id)};
     actors.set(id,a);queue(a,now());indexActor(a);
-    nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient',cell:a.cell});
+    nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient'});
   }
   // Runs right after humanTick has read where everybody is.
   function settleHeld() {
@@ -888,7 +890,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
           path:[],dwell:0,last:now(),sequence:saved && Number.isInteger(saved.sequence) ? saved.sequence : id%997,
           mode:'ambient',savedMode:'ambient',target:0,policy:policies.get(id)};
         actors.set(id,a);queue(a,now());indexActor(a);
-        nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient',cell:a.cell});
+        nativeCall('set',id,property,{version:2,sequence:a.sequence,mode:'ambient'});
       } catch(e) { reject(id,e); }
     }
     wake();
@@ -1045,6 +1047,11 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     const s=swimming(factionData(nativeCall('getNpcAIState',a.id)),a.policy);
     if(!validState(s)) throw new Error('Invalid live state');
     a.state=s;
+    // How fast it wanders, and how fast it chases or flees: its race's walk
+    // and run, from the engine (#7312). Until 30 Nov 2026 every NPC moved at
+    // 60 in every mode and every game played a walk, so a chase was a walk.
+    if(!Number.isFinite(s.walkSpeed) || s.walkSpeed<0 || !Number.isFinite(s.runSpeed) || s.runSpeed<0)
+      throw new Error('Invalid NPC movement speeds');
     if(s.isDead || s.isDisabled || s.immobile) {
       if(!a.paused) nativeCall('stopNpcMovement',a.id);
       a.paused=true;a.path=[];a.target=0;return;
@@ -1057,10 +1064,10 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
       // An ambush stepping out of its alcove onto the floor beside it, in a
       // straight line at walking pace (#2067). It joins the cast on arrival.
       if(s.cellOrWorld!==a.cell) throw new Error('Ambush moved to another cell before reaching the floor');
-      const from=s.pos.slice(),d=distance(from,a.approach),step=Math.min(d,60*elapsed/1000);
+      const from=s.pos.slice(),d=distance(from,a.approach),step=Math.min(d,s.walkSpeed*elapsed/1000);
       const pos=d>0.001 ? from.map((v,j)=>v+(a.approach[j]-v)*step/d) : a.approach.slice();
       const delta=pos.map((v,j)=>v-from[j]);
-      nativeCall('updateNpcMovement',a.id,pos,step>0 ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot,step>0 ? 60 : 0);
+      nativeCall('updateNpcMovement',a.id,pos,step>0 ? [0,0,Math.atan2(delta[0],delta[1])*180/Math.PI] : s.rot,step>0 ? s.walkSpeed : 0);
       if(step>0) moved++;
       a.pos=pos;
       if(step>=d) a.approach=null;
@@ -1160,14 +1167,19 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     }
     if(!targetState) {
       if(a.target) {a.path=[];a.dwell=0;}
+      // The fight or the flight is over: the weapon goes away in every game
+      // (#7312). Nothing else puts it away, and every move carries it, so
+      // until 30 Nov 2026 an NPC wandered with it out after its first fight.
+      if(a.mode!=='ambient') nativeCall('sheatheNpcWeapon',a.id);
       a.mode='ambient';a.target=0;
       if(!a.path.length && at>=a.dwell) ambient(a);
     }
     let pos=a.pos.slice(),speed=0;
+    const pace=a.mode==='ambient' ? s.walkSpeed : s.runSpeed;
     while(a.path.length && distance(a.pos,aim(a.path[0]))<0.01) a.path.shift();
     if(a.path.length && at>=a.dwell) {
-      const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,60*elapsed/1000);
-      if(d>0.001 && step>0) {pos=pos.map((v,j)=>v+(point[j]-v)*step/d);speed=60;}
+      const point=aim(a.path[0]),d=distance(pos,point),step=Math.min(d,pace*elapsed/1000);
+      if(d>0.001 && step>0) {pos=pos.map((v,j)=>v+(point[j]-v)*step/d);speed=pace;}
       if(d<=0.001 || step>=d) {a.path.shift();if(!a.path.length && a.mode==='ambient') a.dwell=at+2000+(a.id%5)*1000;}
     }
     // Overlapping floors can contain the same point. Retain the current
@@ -1193,7 +1205,7 @@ function startSharedNpcServerRuntime(api, timers, now, report, population, optio
     // with nobody on. An NPC that only wanders starts after a restart where
     // it was last written, inside its home.
     if(a.mode!==a.savedMode) {
-      nativeCall('set',a.id,property,{version:2,sequence:a.sequence,mode:a.mode,cell:a.cell});a.savedMode=a.mode;
+      nativeCall('set',a.id,property,{version:2,sequence:a.sequence,mode:a.mode});a.savedMode=a.mode;
     }
   }
   function step(id,longest=SEEN_STEP) {

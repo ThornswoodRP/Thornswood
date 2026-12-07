@@ -3,8 +3,8 @@
 
       pwsh -NoProfile -File .\tests\test-watch-outside.ps1
 
-  scripts\vps\Watch-Outside.ps1 runs on GitHub's Linux runners, from a public
-  repository, outside the VPS (#2755), and tells staff in Discord when the
+  scripts\vps\Watch-Outside.ps1 runs on GitHub's Linux runners, from this
+  repository's watch-outside.yml, outside the VPS (#2755, #3690), and tells staff in Discord when the
   site, a feed, the certificate, the address, the registration, the build
   runners or the Nexus collection breaks, once, and once more when it is
   fixed (issue #448).
@@ -17,9 +17,8 @@
   runners offline and back, GitHub not answering about the runners (#2857:
   could not check, never "down"), a registry that does not answer, the
   address moved, a feed that is not a feed, a webhook that fails and then
-  works, no webhook at all, this machine offline, what -Export writes for the
-  public repository, and that the run log, which is public there, names
-  nothing private.
+  works, no webhook at all, this machine offline, the workflow that runs it,
+  and that the run log, which is public, names nothing private.
 
   Read only apart from files under its own temp folder.
 #>
@@ -50,7 +49,7 @@ $env:WATCH_RUNNER_TOKEN = ''
 $ErrorActionPreference = 'Stop'
 
 # ---- the settings, read from this repository ---------------------------------
-$S = Read-Settings $Root ''
+$S = Read-Settings $Root
 Yes 'the live feed is /feed/version.json on the site Config.cs names' ((@($S.Feeds | Where-Object { $_.Name -eq 'feed' })[0].Url) -eq 'https://thornswood.net/feed/version.json')
 Yes 'the dev feed is /feed-dev/version.json on it' ((@($S.Feeds | Where-Object { $_.Name -eq 'feed-dev' })[0].Url) -eq 'https://thornswood.net/feed-dev/version.json')
 Yes 'the site is Config.cs''s SiteUrl' ($S.Site -eq 'https://thornswood.net/' -and $S.SiteHost -eq 'thornswood.net')
@@ -61,45 +60,31 @@ Yes 'the certificate line is 14 days' ($S.CertDays -eq 14)
 Yes 'the webhook''s channel is #staff-updates, bot\staff-channel.txt''s id (#2501)' ($S.StaffChannel -eq '1549254991082946570')
 Yes 'the runners are Thornswood-Ops''s, where the box''s runners are registered since the flip (#4013), from thornswood-vps' ($S.Repo -eq 'ThornswoodRP/Thornswood-Ops' -and $S.RunnerName -eq 'thornswood-vps')
 Yes 'signing and the off-box copy are not asked from outside any more (#2755)' (-not $S.ContainsKey('SignAccount') -and -not $S.ContainsKey('BackupsFolder'))
+# The tokens check reads records\access-expiry.json (#4175), whose real dates
+# tests\test-4175-access-expiry.ps1 holds; the world here has one that never
+# runs out, so its runs are about the other checks.
+Yes 'the tokens come from records\access-expiry.json, with a 14 day line (#4175)' (@($S.Tokens).Count -gt 0 -and -not $S.TokenError -and $S.TokenDays -eq 14)
+$S.Tokens = @([pscustomobject]@{ name = 'A'; where = 'here'; replace = 'so'; expires = 'never'; why = 'w' })
 
 $dir = Join-Path $Temp ('thornswood-watchoutside-' + [Guid]::NewGuid().ToString('N').Substring(0, 8))
 $null = New-Item -ItemType Directory -Path $dir -Force
 
 try {
-  # ---- what -Export writes for the public repository -------------------------
-  $pub = Join-Path $dir 'public'
-  $pwshExe = (Get-Process -Id $PID).Path
-  $null = & $pwshExe -NoProfile -NonInteractive -File $ScriptPath -Export $pub -NoPause 2>&1
-  Yes ('-Export ends 0 (exit ' + $LASTEXITCODE + ')') ($LASTEXITCODE -eq 0)
-  $files = @(Get-ChildItem -LiteralPath $pub -Recurse -File -Force | ForEach-Object { $_.FullName.Substring($pub.Length + 1).Replace('\', '/') })
-  $expect = @('.github/workflows/keep-alive.yml', '.github/workflows/watch-outside.yml', 'README.md', 'Watch-Outside.ps1', 'watch-outside.json')
-  Yes ('-Export writes the watcher, its settings, two workflows and the README, nothing else: ' + ($files -join ', ')) (
-    $files.Count -eq $expect.Count -and @($expect | Where-Object { $files -cnotcontains $_ }).Count -eq 0)
-  Yes 'the watcher there is this script, byte for byte' (
-    (Test-Path -LiteralPath (Join-Path $pub 'Watch-Outside.ps1')) -and
-    [Convert]::ToBase64String([IO.File]::ReadAllBytes((Join-Path $pub 'Watch-Outside.ps1'))) -eq [Convert]::ToBase64String([IO.File]::ReadAllBytes($ScriptPath)))
-  $json = Join-Path $pub 'watch-outside.json'
-  $keys = @()
-  if (Test-Path -LiteralPath $json) { $keys = @((Get-Content -LiteralPath $json -Raw | ConvertFrom-Json).PSObject.Properties | ForEach-Object { $_.Name }) }
-  Yes ('watch-outside.json holds only the public settings: ' + ($keys -join ', ')) ($keys.Count -gt 0 -and @($keys | Where-Object { $PublicSettings -notcontains $_ }).Count -eq 0)
-  $S2 = Read-Settings (Join-Path $dir 'no-repository-here') $json
-  Yes 'read back there, it asks what the repository says' (
-    $S2.Site -eq $S.Site -and $S2.GameHost -eq $S.GameHost -and $S2.NexusSlug -eq $S.NexusSlug -and $S2.Repo -eq $S.Repo -and
-    @($S2.Feeds).Count -eq 2 -and @($S2.Feeds)[1].Url -eq @($S.Feeds)[1].Url -and $S2.StaffChannel -eq $S.StaffChannel)
-  Yes 'Cloudflare''s ranges go there from cloudflare-ranges.txt and read back whole (#2995)' (
-    @($S.FrontRanges).Count -ge 10 -and (@($S2.FrontRanges) -join ',') -eq (@($S.FrontRanges) -join ',') -and @($S.FrontRanges)[0] -eq '173.245.48.0/20')
-  $wf = ''
-  if (Test-Path -LiteralPath (Join-Path $pub '.github/workflows/watch-outside.yml')) { $wf = Get-Content -LiteralPath (Join-Path $pub '.github/workflows/watch-outside.yml') -Raw }
-  Yes 'the workflow runs every five minutes' ($wf -match "cron: '\*/5 \* \* \* \*'")
-  Yes 'it keeps its memory in the Actions cache, restored from the newest and saved under a new key' (
-    $wf -match 'actions/cache/restore@[0-9a-f]{40}' -and $wf -match 'restore-keys: watch-outside-' -and $wf -match 'actions/cache/save@[0-9a-f]{40}' -and $wf -match 'key: watch-outside-\$\{\{ github\.run_id \}\}-')
-  Yes 'it passes -Run -Folder state and the two secrets by name' (
-    $wf -match '-Run -Folder state' -and $wf -match 'WATCH_WEBHOOK: \$\{\{ secrets\.STAFF_WEBHOOK \}\}' -and $wf -match 'WATCH_RUNNER_TOKEN: \$\{\{ secrets\.RUNNER_TOKEN \}\}')
-  Yes 'it reads the repository and writes nothing to it' ($wf -match "permissions:\s+contents: read" -and $wf -notmatch 'contents: write')
-  Yes 'every action it uses is pinned to a commit' (@([regex]::Matches($wf, 'uses: \S+')).Count -gt 0 -and @([regex]::Matches($wf, 'uses: (?!\S+@[0-9a-f]{40}\b)\S+')).Count -eq 0)
-  $ka = ''
-  if (Test-Path -LiteralPath (Join-Path $pub '.github/workflows/keep-alive.yml')) { $ka = Get-Content -LiteralPath (Join-Path $pub '.github/workflows/keep-alive.yml') -Raw }
-  Yes 'keep-alive commits once a month, inside the 60 days GitHub allows' ($ka -match "cron: '17 6 1 \* \*'" -and $ka -match 'git push' -and $ka -match 'alive\.txt')
+  # ---- Cloudflare's ranges, read from the repository (#2995) ----------------
+  Yes 'Cloudflare''s ranges come from cloudflare-ranges.txt, whole (#2995)' (
+    @($S.FrontRanges).Count -ge 10 -and @($S.FrontRanges)[0] -eq '173.245.48.0/20')
+
+  # ---- the old public repository's copy is gone (#5893) ----------------------
+  # Until #3690 the watcher ran from a public repository of its own, which
+  # -Export wrote from scripts\vps\watch-outside\ and a watch-outside.json of
+  # its settings. That repository is deleted, so none of it stays.
+  $src = Get-Content -LiteralPath $ScriptPath -Raw
+  Yes 'the script has no -Export and reads no watch-outside.json (#5893)' ($src -notmatch '\$Export\b' -and $src -notmatch 'watch-outside\.json' -and $src -notmatch 'PublicSettings')
+  Yes '  and scripts\vps\watch-outside, the old repository''s files, is gone' (-not (Test-Path -LiteralPath (Join-Path $Root 'scripts/vps/watch-outside')))
+  Yes '  and the header says it runs from this repository''s watch-outside.yml' ($src -match 'repository''s own workflow, \.github\\workflows\\watch-outside\.yml')
+  $threw = ''
+  try { $null = Read-Settings (Join-Path $dir 'no-repository-here') } catch { $threw = "$_" }
+  Yes '  with no Config.cs to read it stops and says so, with nothing to fall back on' ($threw -match 'launcher/app/Config\.cs is not in the repository')
 
   # ---- the same watch, folded into this repository (#3690) -------------------
   $here = ''
@@ -111,10 +96,12 @@ try {
   Yes '  the token is minted each run for Thornswood-Ops alone, Administration read only, and a failed mint leaves the other checks running' (
     ($here -replace "`r`n", "`n") -match "(?m)^      - name: The watcher's token for the runners\n        id: app\n        if: \$\{\{ !inputs\.test \}\}\n        continue-on-error: true\n        uses: actions/create-github-app-token@[0-9a-f]{40} # v\S+\n        with:\n          client-id: \$\{\{ vars\.WATCH_APP_CLIENT_ID \}\}\n          private-key: \$\{\{ secrets\.WATCH_APP_KEY \}\}\n          owner: \$\{\{ github\.repository_owner \}\}\n          repositories: Thornswood-Ops\n          permission-administration: read\n(?!          )")
   Yes '  on GitHub''s runners, off the box' ($here -match 'runs-on: ubuntu-latest' -and $here -notmatch 'self-hosted')
-  Yes '  only once the variable WATCH_OUTSIDE says here, so it and the old repository''s watcher never both post' ($here -match "if: \$\{\{ vars\.WATCH_OUTSIDE == 'here' \}\}")
+  Yes '  only while the variable WATCH_OUTSIDE says here, its switch' ($here -match "if: \$\{\{ vars\.WATCH_OUTSIDE == 'here' \}\}")
   Yes '  its two secrets come from the watch environment, which only main may use' ($here -match '(?m)^\s+environment: watch\s*$')
-  Yes '  it keeps its memory the way the public one does' ($here -match 'restore-keys: watch-outside-' -and $here -match 'key: watch-outside-\$\{\{ github\.run_id \}\}-')
+  Yes '  it keeps its memory in the Actions cache, restored from the newest and saved under a new key' (
+    $here -match 'actions/cache/restore@[0-9a-f]{40}' -and $here -match 'restore-keys: watch-outside-' -and $here -match 'actions/cache/save@[0-9a-f]{40}' -and $here -match 'key: watch-outside-\$\{\{ github\.run_id \}\}-')
   Yes '  it reads the repository and writes nothing to it' ($here -match "permissions:\s+contents: read" -and $here -notmatch 'contents: write')
+  Yes '  every action it uses is pinned to a commit' (@([regex]::Matches($here, 'uses: \S+')).Count -gt 0 -and @([regex]::Matches($here, 'uses: (?!\S+@[0-9a-f]{40}\b)\S+')).Count -eq 0)
 
   # Fixed values from here on, so nothing below depends on what the repository says.
   $S.GameHost = 'play.example.invalid'
@@ -222,7 +209,7 @@ try {
   # ---- everything fine ----------------------------------------------------
   Reset-World
   $r = Pass-Once
-  Yes 'a healthy world: every check ran, eleven of them' ($r.Count -eq 11)
+  Yes 'a healthy world: every check ran, twelve of them' ($r.Count -eq 12)
   Yes 'a healthy world: nothing is wrong and nothing could not be checked' (@($r.Values | Where-Object { $_.Bad -or $_.Unknown }).Count -eq 0)
   Yes 'a healthy world: nothing is posted' ($script:posted.Count -eq 0)
   Yes 'Nexus was asked for the collection from Config.cs' ($script:nexusQuery -match $S.NexusSlug)
@@ -632,8 +619,8 @@ try {
   # ---- words and secrets ----------------------------------------------------------------
   $all = (Get-Content -LiteralPath $P.Alerts -Raw) + (Get-Content -LiteralPath $P.Log -Raw)
   Yes 'the webhook address is in neither the outbox nor watch.log' ($all -notmatch 'SECRETHOOKTOKEN' -and $all -notmatch 'api/webhooks')
-  $words = (Get-Content -LiteralPath $ScriptPath -Raw) + $all + (Get-Content -LiteralPath (Join-Path $pub 'README.md') -Raw) + $wf + $ka
-  Yes 'no em dash in the script, the public repository''s files or anything it wrote' ($words.IndexOf([char]0x2014) -lt 0)
+  $words = (Get-Content -LiteralPath $ScriptPath -Raw) + $all + $here
+  Yes 'no em dash in the script, its workflow or anything it wrote' ($words.IndexOf([char]0x2014) -lt 0)
   Yes 'never the word player' ($words -notmatch '(?i)\bplayers?\b')
 }
 finally {

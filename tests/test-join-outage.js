@@ -86,6 +86,8 @@ const putJson = (f, v) => { files[f] = v; return true; };
 const bansNow = () => ({ table: jsonFile(BANS, {}) || {}, broken: '' });
 const BANS_BROKEN_WHY = '';
 const readTicket = (t) => (String(t || '').startsWith('tk:') ? { d: String(t).slice(3), n: 'From the ticket' } : null);
+// A yes hands back a fresh ticket (#7957); test-play-join.js runs that answer.
+const makeTicket = (d) => 'tk:' + d;
 const body = async (req) => req.body;
 // What lib/http.js bodyObject does (#4382): JSON, and an object.
 const bodyObject = async (req) => {
@@ -251,4 +253,4 @@ const yes = (w, c) => {
   console.log('');
   console.log(pass + ' passed, ' + fail + ' failed');
   process.exitCode = fail ? 1 : 0;
-})().catch((e) => { console.log('FAIL  the harness threw: ' + (e && e.stack || e)); process.exitCode = 1; });
+})().catch((e) => { console.log('FAIL  the harness threw: ' + String(e && e.stack || e).replace(/\n/g, '\n      ')); process.exitCode = 1; });

@@ -29,7 +29,10 @@
        runs from there, held to that commit's own verbs.json; a commit that
        is not on main is refused (Ops #379: the merge queue moved main
        between his answer and the run, twice on 15 Nov, and his yes could
-       never run). It never runs a commit he did not name. The script
+       never run). It never runs a commit he did not name. Any other verb
+       runs from main as it is, or, when its line names a commit with -Commit,
+       from that commit in the same way, so a box-step card's yes is not
+       outrun by a merge between the card and the run (#5620). The script
        reaches the
        box the way it does from One, as
        Administrator over ssh, here over loopback with the gate's own key
@@ -40,15 +43,25 @@
        verb that writes some (Get-Logs, Rebuild-ContentTables), and its exit
        code.
 
-  TWO LANES (#6231). The pipe above runs one verb at a time: it takes one
-  connection, and a second caller waits for it or is told the gate is busy.
-  Beside it the read lane listens on \\.\pipe\thornswood-gate-read, in a
+  TURNS (#6242). The pipe above runs one verb at a time, in the order its
+  callers came. It takes every caller as it comes, whatever runs: a lane of
+  this process (-Lane accept) listens on it at all times and puts each
+  caller in line, telling one that has to wait what runs and how many wait
+  before it, and the broker runs the line one caller after another. A
+  caller that went away before its turn has nothing run for it.
+  WHY. Until 30 Nov 2026 the pipe had one instance, which the broker made
+  again only after a run ended, and Gate.ps1 gives up connecting after 20
+  seconds. So a Deploy-DevGamemode, Load-Test or Rebuild-ContentTables
+  asked from the cloud while the deploy agent's content build ran (about
+  six minutes after each merge to main) was refused, not run after it.
+
+  TWO LANES (#6231). Beside that pipe the read lane listens on \\.\pipe\thornswood-gate-read, in a
   runspace of this same process, with a checkout of its own,
   C:\Thornswood-Gate\repo-read. It answers a ping at once, saying what the
   other lane runs, and runs a verb main's verbs.json marks onlyReads, one
   read at a time. Any other line it answers with @CHANGE and what the other
   lane runs, and Gate.ps1 takes the line there. The deploy agent (Gate.cs)
-  asks the first pipe for everything, as before.
+  asks the first pipe for everything, and takes its turn there.
   WHY. Measured 15 Nov 2026: all 30 Box-Runs refused that day with "the
   gate broker did not answer in 20 seconds" asked while a Build-Content run
   held this pipe, the one the deploy agent starts for each merge to main's
@@ -70,8 +83,9 @@
   PowerShell 7 (pwsh), which its task starts since #5356 (Update-Gate.ps1).
 #>
 # -Lane and -Shared are this file's own: the change lane starts the read
-# lane with them (TWO LANES above). The task passes neither.
-param([string]$Root = 'C:\Thornswood-Gate', [ValidateSet('change', 'read')][string]$Lane = 'change', [hashtable]$Shared = $null)
+# lane and the lane that takes its callers with them (TURNS and TWO LANES
+# above). The task passes neither.
+param([string]$Root = 'C:\Thornswood-Gate', [ValidateSet('change', 'read', 'accept')][string]$Lane = 'change', [hashtable]$Shared = $null)
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -84,8 +98,16 @@ $Repo = Join-Path $Root $(if ($Lane -eq 'read') { 'repo-read' } else { 'repo' })
 $PipeName = if ($Lane -eq 'read') { 'thornswood-gate-read' } else { 'thornswood-gate' }
 $LaneTag = if ($Lane -eq 'read') { ' read' } else { '' }
 # What the lanes share: whether the process is handing over, what the change
-# lane runs now (a ping says it), and one lock for gate.log.
-if (-not $Shared) { $Shared = [hashtable]::Synchronized(@{ Stop = $false; Holds = ''; LogLock = (New-Object object) }) }
+# lane runs now (a ping says it), the callers in line for it, how many
+# callers it has taken and not yet answered (Owed, under TurnLock), and one
+# lock for gate.log.
+if (-not $Shared) { $Shared = [hashtable]::Synchronized(@{ Stop = $false; Holds = ''; Owed = 0; TurnLock = (New-Object object); Line = (New-Object 'Collections.Concurrent.BlockingCollection[object]'); LogLock = (New-Object object) }) }
+# One change to Owed, under its lock; returns what it was before.
+function Step-Owed([int]$By) {
+    [Threading.Monitor]::Enter($Shared.TurnLock)
+    try { $was = [int]$Shared.Owed; $Shared.Owed = $was + $By; return $was }
+    finally { [Threading.Monitor]::Exit($Shared.TurnLock) }
+}
 $Runs = Join-Path $Root 'runs'
 $LogDir = Join-Path $Root 'log'
 foreach ($d in $Runs, $LogDir) { if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null } }
@@ -118,7 +140,11 @@ function Log([string]$m) {
 # logon, which puts NETWORK in thornswood-deploy's token too, and a deny
 # beats an allow: the first ping through the gate was "Access to the path
 # is denied". FILE_FLAG_FIRST_PIPE_INSTANCE: nothing else may hold the name
-# first.
+# first. The pipe that runs one verb at a time has as many instances as
+# callers in line (TURNS above): the first is made with that flag, and the
+# lane that takes callers makes the next before it hands one on, so the
+# name is never free while the broker runs. Making another instance needs
+# FILE_CREATE_PIPE_INSTANCE, which the access list gives SYSTEM alone.
 $GatePipeCode = @'
 using System;
 using System.ComponentModel;
@@ -130,13 +156,13 @@ namespace ThornswoodGate {
         [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
         static extern IntPtr CreateNamedPipeW(string name, uint openMode, uint pipeMode, uint instances, uint outSize, uint inSize, uint timeout, ref SecurityAttributes sa);
         const uint Duplex = 0x3, FirstInstance = 0x80000, Overlapped = 0x40000000, RejectRemote = 0x8;
-        public static IntPtr Create(string name, byte[] descriptor) {
+        public static IntPtr Create(string name, byte[] descriptor, uint instances, bool first) {
             GCHandle pinned = GCHandle.Alloc(descriptor, GCHandleType.Pinned);
             try {
                 SecurityAttributes sa = new SecurityAttributes();
                 sa.Length = Marshal.SizeOf(typeof(SecurityAttributes));
                 sa.Descriptor = pinned.AddrOfPinnedObject();
-                IntPtr h = CreateNamedPipeW(@"\\.\pipe\" + name, Duplex | FirstInstance | Overlapped, RejectRemote, 1, 4096, 4096, 0, ref sa);
+                IntPtr h = CreateNamedPipeW(@"\\.\pipe\" + name, Duplex | (first ? FirstInstance : 0u) | Overlapped, RejectRemote, instances, 4096, 4096, 0, ref sa);
                 if (h == new IntPtr(-1)) { throw new Win32Exception(Marshal.GetLastWin32Error()); }
                 return h;
             } finally { pinned.Free(); }
@@ -144,12 +170,21 @@ namespace ThornswoodGate {
     }
 }
 '@
-function New-GatePipe([string]$Name = 'thornswood-gate') {
+# -Instances 255 is PIPE_UNLIMITED_INSTANCES; every instance of one name is
+# made with the same number.
+function New-GatePipe([string]$Name = 'thornswood-gate', [uint32]$Instances = 1, [bool]$First = $true) {
     if (-not ('ThornswoodGate.Pipe' -as [type])) { Add-Type -TypeDefinition $GatePipeCode }
     $sec = New-Object IO.Pipes.PipeSecurity
     $sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule((New-Object Security.Principal.SecurityIdentifier('S-1-5-18')), [IO.Pipes.PipeAccessRights]::FullControl, [Security.AccessControl.AccessControlType]::Allow)))
     $sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule((New-Object Security.Principal.SecurityIdentifier([string]$Cfg.deploySid)), [IO.Pipes.PipeAccessRights]::ReadWrite, [Security.AccessControl.AccessControlType]::Allow)))
-    $handle = New-Object Microsoft.Win32.SafeHandles.SafePipeHandle([ThornswoodGate.Pipe]::Create($Name, $sec.GetSecurityDescriptorBinaryForm()), $true)
+    # The account that makes the pipe's next instance needs
+    # FILE_CREATE_PIPE_INSTANCE on it. On the box that is SYSTEM, above. A
+    # broker run as another account (tests\test-6242-gate-turns.ps1 runs the
+    # real one as the runner's) holds the same right for itself, or its
+    # second instance is refused; it lets no other account in.
+    $self = [Security.Principal.WindowsIdentity]::GetCurrent().User
+    if ($self.Value -ne 'S-1-5-18') { $sec.AddAccessRule((New-Object IO.Pipes.PipeAccessRule($self, [IO.Pipes.PipeAccessRights]::FullControl, [Security.AccessControl.AccessControlType]::Allow))) }
+    $handle = New-Object Microsoft.Win32.SafeHandles.SafePipeHandle([ThornswoodGate.Pipe]::Create($Name, $sec.GetSecurityDescriptorBinaryForm(), $Instances, $First), $true)
     return (New-Object IO.Pipes.NamedPipeServerStream([IO.Pipes.PipeDirection]::InOut, $true, $false, $handle))
 }
 
@@ -195,18 +230,20 @@ function Invoke-Child([string]$File, [string[]]$Words, [string]$Dir, [double]$Mi
     $errs = $p.StandardError.ReadToEndAsync()
     $until = (Get-Date).AddMinutes($Minutes)
     $next = $p.StandardOutput.ReadLineAsync()
+    # The clock is read on every pass, a line or no line: a verb that prints
+    # at least once a second never left the read without a line, so it was
+    # never stopped and held the pipe for as long as it ran (#4868).
     while ($true) {
-        if ($next.Wait(1000)) {
-            if ($null -eq $next.Result) { break }
-            Send ('| ' + $next.Result)
-            $next = $p.StandardOutput.ReadLineAsync()
-            continue
-        }
         if ((Get-Date) -gt $until) {
             Send ('| the gate ended it: it ran past its ' + $Minutes + ' minutes')
             Invoke-Short "$env:SystemRoot\System32\taskkill.exe" @('/T', '/F', '/PID', [string]$p.Id) | Out-Null
             $p.WaitForExit(30000) | Out-Null
             return -1
+        }
+        if ($next.Wait(1000)) {
+            if ($null -eq $next.Result) { break }
+            Send ('| ' + $next.Result)
+            $next = $p.StandardOutput.ReadLineAsync()
         }
     }
     $p.WaitForExit()
@@ -284,12 +321,19 @@ function Send-File([string]$Path, [string]$Name) {
     Send ('@FILEEND ' + $Name + ' ' + $sha)
 }
 
-function Invoke-Request($Pipe) {
+function Invoke-Request($Pipe, [bool]$Waited = $false) {
     $script:Gone = $false
     $script:Transcript = $null
     $script:Writer = New-Object IO.StreamWriter($Pipe, $Utf8, 4096, $true)
     $script:Writer.NewLine = "`n"
     $script:Writer.AutoFlush = $true
+    # A caller that waited its turn is told it has come. One that went away
+    # meanwhile cannot be told, and nothing is run for it: what it asked for
+    # was never started, so nobody is left to read how it would end.
+    if ($Waited) {
+        Send '| its turn has come'
+        if ($script:Gone) { Log 'GONE a caller went away while it waited its turn; nothing was run for it'; return }
+    }
     $reader = New-Object IO.StreamReader($Pipe, $Utf8, $false, 4096, $true)
     $first = $reader.ReadLine()
     $line = ''
@@ -318,7 +362,8 @@ function Invoke-Request($Pipe) {
         # What holds the lane that runs one verb at a time, so a caller that
         # finds it busy knows what for and since when (#6231).
         $holds = [string]$Shared.Holds
-        Send ('| GATE RUNS ' + $(if ($holds) { $holds } else { 'nothing that changes the box now' }))
+        $inLine = $Shared.Line.Count
+        Send ('| GATE RUNS ' + $(if ($holds) { $holds } else { 'nothing that changes the box now' }) + $(if ($inLine) { ', and ' + $inLine + ' more wait their turn' } else { '' }))
         Send '@END 0'
         Log ('PING' + $LaneTag)
         return
@@ -349,15 +394,18 @@ function Invoke-Request($Pipe) {
     # build, so when main has moved on, the checkout goes back to the named
     # commit, once it is shown to be on main, and the line is held again to
     # that commit's own verbs.json (Ops #379).
-    if ($req.Build -and $req.Build -cne $commit) {
-        Send ('| main is at ' + $commit + ' now; this live line runs from ' + $req.Build + ', the build it was named for')
-        if (-not (Use-NamedBuild $req.Build)) { Send ('@REFUSED ' + $req.Build + ', the build this run was named for, is not a commit of main that could be checked out. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 named build ' + $req.Build + ' not on main'); return }
-        $commit = $req.Build
+    # Any other verb whose line names a commit with -Commit is held to it the
+    # same way (#5620): a box-step card's yes names the commit it covers.
+    $named = Get-ThornswoodGateNamedCommit $req
+    if ($named -and $named -cne $commit) {
+        Send ('| main is at ' + $commit + ' now; this ' + $(if ($req.Build) { 'live ' } else { '' }) + 'line runs from ' + $named + ', the commit it was named for')
+        if (-not (Use-NamedBuild $named)) { Send ('@REFUSED ' + $named + ', the commit this run was named for, is not a commit of main that could be checked out. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 named commit ' + $named + ' not on main'); return }
+        $commit = $named
         try { $req = Test-ThornswoodGateRequest -Line $line -Verbs (Read-ThornswoodGateVerbs $verbsAt) }
         catch { $req = [pscustomobject]@{ Ok = $false; Why = ('verbs.json at ' + $commit + ' could not be read: ' + $_.Exception.Message + ' Nothing was run.') } }
-        if (-not $req.Ok) { Send ('@REFUSED ' + $req.Why); Send '@END 64'; Log ('END ' + $id + ' 64 REFUSED at the named build [' + $shown + '] ' + $req.Why); return }
-        if ($req.Build -cne $commit) { Send ('@REFUSED the line at ' + $commit + ' is not a live line for that build. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 not live at the named build'); return }
-        Send ('| main at ' + $commit + ', the named build')
+        if (-not $req.Ok) { Send ('@REFUSED ' + $req.Why); Send '@END 64'; Log ('END ' + $id + ' 64 REFUSED at the named commit [' + $shown + '] ' + $req.Why); return }
+        if ((Get-ThornswoodGateNamedCommit $req) -cne $commit) { Send ('@REFUSED the line at ' + $commit + ' does not name that commit there. Nothing was run.'); Send '@END 64'; Log ('END ' + $id + ' 64 not named at the commit'); return }
+        Send ('| main at ' + $commit + ', the named commit')
     }
 
     $script = Join-Path $Repo ($req.Script.Replace('/', '\'))
@@ -383,6 +431,73 @@ function Invoke-Request($Pipe) {
     # The newest 30 runs stay.
     @(Get-ChildItem -LiteralPath $Runs -Directory | Sort-Object Name -Descending | Select-Object -Skip 30) |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
+}
+
+# The lane that takes callers for the pipe that runs one verb at a time
+# (TURNS above): an instance listens at all times, and each caller that
+# connects is put in line, told first what it waits for when it has to wait.
+# Until the change lane hands over (below).
+if ($Lane -eq 'accept') {
+    Log 'BROKER takes callers in turn'
+    $next = $null
+    # The caller taken and not yet in line: if this lane ends before it is,
+    # the catch below tells it so, rather than leaving it on a pipe nobody
+    # answers (#7922).
+    $came = $null
+    try {
+        $next = New-GatePipe $PipeName 255 $true
+        while (-not $Shared.Stop) {
+            $wait = $next.WaitForConnectionAsync()
+            while (-not $wait.Wait(1000)) { if ($Shared.Stop) { break } }
+            if (-not $wait.IsCompleted) { break }
+            $came = $next
+            $next = $null
+            $next = New-GatePipe $PipeName 255 $false
+            # Callers taken before this one and not yet answered: the one
+            # that runs, if one does, and those in line.
+            $before = Step-Owed 1
+            $busy = $before -gt 0
+            if ($busy) {
+                $holds = [string]$Shared.Holds
+                $ahead = $before - 1
+                $said = '| waits its turn: the gate runs ' + $(if ($holds) { $holds } else { 'another verb' }) + $(if ($ahead -gt 0) { ', and ' + $ahead + ' more wait before this one' } else { '' })
+                try {
+                    $w = New-Object IO.StreamWriter($came, $Utf8, 4096, $true)
+                    $w.NewLine = "`n"
+                    $w.WriteLine($said)
+                    $w.Flush()
+                } catch { [void](Step-Owed -1); Log 'GONE a caller went away as it came; nothing was run for it'; $came.Dispose(); $came = $null; continue }
+            }
+            $Shared.Line.Add([pscustomobject]@{ Pipe = $came; Waited = $busy })
+            $came = $null
+        }
+    }
+    catch {
+        # The lane ends here, so gate.log says why now, not only when the
+        # change lane next looks between turns (a verb holding it hid this),
+        # and the caller it had taken is told nothing ran. The error goes on,
+        # so the change lane still ends the broker and its task starts it.
+        $ended = $_
+        $why = $ended.Exception.Message
+        Log ('ERROR the lane that takes callers ended: ' + $why)
+        if ($came) {
+            try {
+                $w = New-Object IO.StreamWriter($came, $Utf8, 4096, $true)
+                $w.NewLine = "`n"
+                $w.WriteLine('@REFUSED the gate''s lane that takes callers ended as this verb came: ' + $why + '. Nothing was run; ask again once the gate has started again.')
+                $w.WriteLine('@END 65')
+                $w.Flush()
+                Log 'REFUSED the caller it had taken: the lane ended before it was in line, and nothing was run for it'
+                $came.WaitForPipeDrain()
+            } catch { Log ('REFUSED the caller it had taken, which may not have read why: ' + $_.Exception.Message) }
+            $came.Dispose()
+            $came = $null
+        }
+        throw $ended
+    }
+    finally { if ($next) { $next.Dispose() } }
+    Log 'BROKER takes no more callers'
+    return
 }
 
 # The read lane: the same requests, on its own pipe, with its own checkout,
@@ -424,26 +539,60 @@ $readLane.Runspace = $readSpace
 [void]$readLane.AddCommand($PSCommandPath).AddParameter('Root', $Root).AddParameter('Lane', 'read').AddParameter('Shared', $Shared)
 $readRun = $readLane.BeginInvoke()
 $readSaid = $false
+# The lane that takes callers, the same way.
+$acceptSpace = [runspacefactory]::CreateRunspace($readState)
+$acceptSpace.Open()
+$acceptLane = [powershell]::Create()
+$acceptLane.Runspace = $acceptSpace
+[void]$acceptLane.AddCommand($PSCommandPath).AddParameter('Root', $Root).AddParameter('Lane', 'accept').AddParameter('Shared', $Shared)
+$acceptRun = $acceptLane.BeginInvoke()
+function Why-Ended($lane) { ((@($lane.Streams.Error | ForEach-Object { $_.ToString() }) -join ' ') + ' ' + $(if ($lane.InvocationStateInfo.Reason) { $lane.InvocationStateInfo.Reason.Message })).Trim() }
+$exit = 0
 while ($true) {
-    $pipe = New-GatePipe
-    try {
-        $pipe.WaitForConnection()
-        Invoke-Request $pipe
+    # The next caller in line, as it came.
+    $turn = $null
+    while (-not $Shared.Line.TryTake([ref]$turn, 1000)) {
+        # A lane that takes no callers leaves every caller at Gate.ps1's
+        # connect, so the broker ends and its task starts it again.
+        if ($acceptRun.IsCompleted) { break }
     }
+    if (-not $turn) { Log ('ERROR the lane that takes callers ended: ' + (Why-Ended $acceptLane)); $exit = 1; break }
+    $pipe = $turn.Pipe
+    try { Invoke-Request $pipe $turn.Waited }
     catch { Log ('ERROR ' + $_.Exception.Message) }
     finally {
         $Shared.Holds = ''
+        [void](Step-Owed -1)
         try { if ($pipe.IsConnected) { $pipe.WaitForPipeDrain(); $pipe.Disconnect() } } catch { Log ('HUNG UP before the answer was read: ' + $_.Exception.Message) }
         $pipe.Dispose()
     }
     # A read lane that ended on its own says why here, once: its pings and
     # reads are refused until the broker starts again.
-    if ($readRun.IsCompleted -and -not $readSaid) { $readSaid = $true; Log ('ERROR the read lane ended: ' + ((@($readLane.Streams.Error | ForEach-Object { $_.ToString() }) -join ' ') + ' ' + $(if ($readLane.InvocationStateInfo.Reason) { $readLane.InvocationStateInfo.Reason.Message })).Trim()) }
+    if ($readRun.IsCompleted -and -not $readSaid) { $readSaid = $true; Log ('ERROR the read lane ended: ' + (Why-Ended $readLane)) }
     $onDisk = Get-ThornswoodGateFileLine $Root
     if ($onDisk -cne $StartedOn) { Log ('BROKER handing over: its files on disk are now ' + $onDisk); break }
 }
-# The read lane ends its read, if it runs one, and opens its pipe no more;
-# then the process ends, and Update-Gate's task starts the new files.
+# The lanes open their pipes no more: the one that takes callers stops, and
+# the read lane ends its read, if it runs one; then the process ends, and
+# Update-Gate's task (or the task's own restart) starts the broker again.
 $Shared.Stop = $true
+if (-not $acceptRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromSeconds(30))) { Log 'the lane that takes callers had not stopped 30 seconds after the hand over, so it ends with the broker' }
+# Callers still in line were never started. The files that would have
+# answered them are gone from disk, so nothing old runs for them: each is
+# told so and asks the new broker, which Gate.ps1's connect reaches.
+$left = $null
+while ($Shared.Line.TryTake([ref]$left)) {
+    $p = $left.Pipe
+    try {
+        $w = New-Object IO.StreamWriter($p, $Utf8, 4096, $true)
+        $w.NewLine = "`n"
+        $w.WriteLine('@REFUSED the gate stopped before this verb''s turn came: ' + $(if ($exit) { 'the lane that takes callers ended, and the task starts the gate again' } else { 'its own files changed (Update-Gate), and the gate starts again on them' }) + '. Nothing was run; ask again.')
+        $w.WriteLine('@END 65')
+        $w.Flush()
+        $p.WaitForPipeDrain()
+        Log 'REFUSED a caller in line: the gate stopped before its turn came'
+    } catch { Log ('REFUSED a caller in line: the gate stopped before its turn came, and the caller could not be told so: ' + $_.Exception.Message) }
+    $p.Dispose()
+}
 if (-not $readRun.AsyncWaitHandle.WaitOne([TimeSpan]::FromMinutes(20))) { Log 'the read lane still ran a read 20 minutes after the hand over, so it ends with the broker' }
-exit 0
+exit $exit

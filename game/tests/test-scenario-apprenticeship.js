@@ -123,9 +123,9 @@ yes('B1 Ulfr, a novice, is told only a Master takes anybody on (' + say(ULFR, '/
 // ------------------------------------------------------- C. taken on --
 heardAt = w.heard(WYNN).length;
 const offered = say(SIGRID, '/apprentice ' + hex(WYNN) + ' wardweaver');
-yes('C1 Sigrid offers to take Wynn on in Wardweaver (' + offered + ')', /^Asked Wynn to be your apprentice in Wardweaver\./.test(offered));
+yes('C1 Sigrid offers to take Wynn on in Wardweaver (' + offered + ')', /^Asked Stranger to be your apprentice in Wardweaver\./.test(offered));
 yes('C1 and Wynn is told it is her sister half, free, and not an outside trade (' + w.heardSince(WYNN, heardAt).join(' | ') + ')',
-  w.heardSince(WYNN, heardAt).some(function (l) { return /^Sigrid offers to take you on in Wardweaver, your sister half, so it can climb past novice\. It costs nothing and it is not one of your two outside trades\./.test(l); }));
+  w.heardSince(WYNN, heardAt).some(function (l) { return /^A stranger offers to take you on in Wardweaver, your sister half, so it can climb past novice\. It costs nothing and it is not one of your two outside trades\./.test(l); }));
 heardAt = w.heard(SIGRID).length;
 const accepted = say(WYNN, '/yes');
 yes('C2 Wynn accepts (' + accepted + ' | ' + w.heardSince(SIGRID, heardAt).join(' | ') + ')',
@@ -159,7 +159,7 @@ yes('F1 untaught, Brenna is refused the table (' + last(BRENNA) + ')', !f0.made 
 heardAt = w.heard(BRENNA).length;
 say(SIGRID, '/apprentice ' + hex(BRENNA) + ' wardweaver');
 yes('F2 Sigrid offers to teach her novice Wardweaver, one of her two for life (' + w.heardSince(BRENNA, heardAt).join(' | ') + ')',
-  w.heardSince(BRENNA, heardAt).some(function (l) { return /^Sigrid offers to teach you novice Wardweaver\. It is one of your two outside trades for life/.test(l); }));
+  w.heardSince(BRENNA, heardAt).some(function (l) { return /^A stranger offers to teach you novice Wardweaver\. It is one of your two outside trades for life/.test(l); }));
 const taught = say(BRENNA, '/yes');
 yes('F2 she accepts: it is in her book, at novice (' + taught + ')',
   /^Sigrid taught you novice Wardweaver\./.test(taught) && (ch(BRENNA).taught || []).indexOf('wardweaver') !== -1 &&

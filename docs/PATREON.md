@@ -24,7 +24,7 @@ A modded Skyrim roleplay server. Fewer NPCs, more people who matter.
 About:
 
 ```
-Thornswood is a modded Skyrim co-op roleplay server set in 4E 252, fifty years after the civil war. The Stormcloaks won. Skyrim has a High King and no Emperor above him. The Thalmor are a criminal remnant, hunted rather than feared.
+Thornswood is a modded Skyrim co-op roleplay server set in 4E 205, shortly after the Civil War and the Dragon Crisis. The holds are rebuilding, and the Jarls are choosing a successor to High King Eirik Ravensgard.
 
 The world runs with fewer NPCs than vanilla, not none. Enough that a hold still feels lived in at three in the morning, few enough that the person standing next to you is actually a person.
 
@@ -49,22 +49,36 @@ Monthly membership, not per creation. No shipping, no physical goods. Each
 tier's name has to match its Discord role exactly, because the connection
 matches on it.
 
+What the tiers give in the game, Patrick on 29 Nov (#7568, #7593): Milk
+Drinker three character slots, Talos Worshiper three and the priority line,
+Thalmor Boot-Licker four and the priority line, Sweetroll Thief five and the
+front of the priority line. Everybody else gets two. The site gives exactly
+that (`site/lib/config.js`, `access.slots3`, `slots4`, `slots5`, `priority`
+and `front`), and `site/tests/test-7568-patreon-slots.js` holds these words
+to it, so change both together.
+
 Milk Drinker, $3:
 
 ```
 Keeps the lights on. You get the Milk Drinker role in Discord, a patron colour on your name, and one extra character slot on top of the base allowance. Your name goes on the credits page at thornswood.net.
 ```
 
-Talos Worshiper, $7:
+Talos Worshiper, $6:
 
 ```
-Everything in Milk Drinker, plus two extra character slots instead of one, priority on support tickets, and the patron channels where things get shown off before they ship. You get a say in what gets built next.
+Everything in Milk Drinker, plus a place on the priority line when the server is full, and priority on support tickets.
 ```
 
-Thalmor Boot-Licker, $15:
+Thalmor Boot-Licker, $12:
 
 ```
-Everything in Talos Worshiper, plus four extra character slots, first look at test builds, and your name on the credits page under its own heading. You also get to live with the name you chose.
+Everything in Talos Worshiper, plus a second extra character slot, and your name on the credits page under its own heading.
+```
+
+Sweetroll Thief, $15:
+
+```
+Everything in Thalmor Boot-Licker, plus a third extra character slot, and the front of the priority line, ahead of every other tier.
 ```
 
 ## Connecting it to Discord

@@ -169,8 +169,9 @@ const PANELS = {
   'thornswood-preserve.js': { say: 1 },
   'thornswood-repair.js': { say: 1 },
   'thornswood-ride.js': { say: 1 },
+  'thornswood-dungeon.js': { say: 1 },
   'thornswood-ship.js': { say: 1 },
-  'thornswood-skills.js': { say: 3 },
+  'thornswood-skills.js': { say: 5 },
   'thornswood-stall.js': { say: 1 },
   'thornswood-trade.js': { say: 1 },
   'thornswood-treat.js': { say: 1 }
@@ -179,6 +180,7 @@ const PANELS = {
 const SAMPLE = {
   line: '/party leave', text: '/me waves',
   r: { key: 'shove', b: 'b1' }, gst: { pid: 5 },
+  h: { text: '/me waves', at: Date.now() },
   target: { line: '/board-unpin-v1 ["windhelm",1,1000]' }
 };
 const CALL = /([A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*)\.(say|typed)\(/g;
@@ -214,8 +216,8 @@ for (const s of sites) {
   const c = chatPage();
   const run = function () {
     const held = ['/me waves'];
-    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
-      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target);
+    return new Function('window', 'n', 'line', 'text', 'held', 'r', 'gst', 'target', 'h', 'return ' + s.callee + '.' + s.kind + '(' + s.args + ');')(
+      c.win, c.net, SAMPLE.line, SAMPLE.text, held, SAMPLE.r, SAMPLE.gst, SAMPLE.target, SAMPLE.h);
   };
   let threw = '';
   try { run(); } catch (e) { threw = String(e && e.message); }

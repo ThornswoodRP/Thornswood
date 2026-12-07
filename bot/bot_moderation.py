@@ -78,8 +78,14 @@ _MOD_DID = {
     # Staff at a building's door, from the Office page of K (#2551, Patrick,
     # 17 Oct): the why names the building and its hold, and the rent set.
     'evict': 'ended the claim of %s',
+    # Staff ending one claim somebody holds with /unclaim (#7471): the why
+    # names the building, the farm or the storage that was let go.
+    'unclaim': 'ended a claim held by %s',
     'rent': 'set the rent on the claim of %s',
     'norent': 'took the rent off the claim of %s',
+    # Staff picking up somebody's bedroll laid on the road (#8129): the who is
+    # its owner, and the why says where it lay.
+    'roadbedroll': 'picked up a bedroll %s laid on the road',
     # A free building granted to somebody (#6894): the who is who got it.
     'grant': 'granted a building to %s',
     # Rent handed over in person, marked paid on the Office page (#3895).

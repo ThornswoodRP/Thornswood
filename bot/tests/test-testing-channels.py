@@ -51,6 +51,10 @@ This holds:
  10. A post in #test-tasks or #dev-test-tasks whose issue GitHub deleted
      comes down (#5197): the deleted issue is in no list, so #test-tasks reads
      each post's issue it did not list, and #dev-test-tasks asks once an hour.
+ 11. A refused Main test task is read again when what refused it changes,
+     and a post gone from Discord while its record stays is made again
+     while its test task stands (#8128): heard deleted while the bot is up,
+     or missing from the forum's list on the first pass after a start.
 
 The real bot module is imported. Discord and GitHub are stand-ins that
 count what is asked of them. Never connects to anything.
@@ -869,11 +873,8 @@ COMMENTS[14] = [{'body': 'Test task: Ride the ferry\nServer: Dev\nBoard it.\nYou
 run(bot.known_issues_once(kf, st, gh, me_id=me.id))
 ASKED[:] = []
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('a finding with a test task is not posted, and the next pass does not read '
-    'its comments again',
-    posted == [] and len(kf.threads) == 2
-    and not [u for u in ASKED if '/issues/14/comments' in u]
-    and st['known_read'].get('14', '').startswith(ISSUES[14]['updated_at']))
+yes('a finding with a Dev task stays posted, and the next pass does not read its comments again',
+    posted == [] and len(kf.threads) == 3 and not [u for u in ASKED if '/issues/14/comments' in u])
 issue(14, 'Has a task', ['Dev Findings'])
 ASKED[:] = []
 run(bot.known_issues_once(kf, st, gh, me_id=me.id))
@@ -882,23 +883,23 @@ path = os.path.join(TMP, 'known-issues.json')
 bot._known_save(dict(st, _dirty=True), path)
 posted, _, _ = run(bot.known_issues_once(kf, bot._state_read(path), gh, me_id=me.id))
 yes('after a restart, read back from the file, nothing is posted again',
-    posted == [] and len(kf.threads) == 2)
-st3 = {'issues': {'10': st['issues']['10']}}
+    posted == [] and len(kf.threads) == 3)
+st3 = {'issues': {'10': st['issues']['10'], '14': st['issues']['14']}}
 posted, _, _ = run(bot.known_issues_once(kf, st3, gh, me_id=me.id))
 yes('a post that never reached the file is found again by its title, not doubled',
-    posted == [11] and len(kf.threads) == 2
+    posted == [11] and len(kf.threads) == 3
     and st3['issues']['11']['thread_id'] == st['issues']['11']['thread_id'])
 
 issue(10, 'Ferry sinks', ['Dev Findings'], state='closed', reason='completed',
       closed_at='2026-10-12T05:00:00Z')
 issue(11, 'Gold resets', ['bug'])
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('fixed and closed, or the findings label taken off: the post is DELETED',
-    sorted(removed) == [10, 11] and kf.threads == []
+yes('an unlabelled issue is removed and a completed closure alone keeps the known post',
+    removed == [11] and sorted(th.name for th in kf.threads) == ['Ferry sinks', 'Has a task']
     and [c for c in g.calls if c[0] == 'delete_thread'])
 issue(10, 'Ferry sinks', ['Dev Findings'])
 posted, edited, removed = run(bot.known_issues_once(kf, st, gh, me_id=me.id))
-yes('reopened as a finding: a post again', posted == [10] and len(kf.threads) == 1)
+yes('a reopened finding retains its original active post', posted == [] and len(kf.threads) == 2)
 
 
 # --------------------------------------------- 5. automatic test tasks --
@@ -1892,17 +1893,16 @@ bump(122)
 # itself), so a stray one left from before is just a label, and keeps its post.
 bump(121, labels=[{'name': 'Main Findings'}, {'name': 'board: Done'}])
 posted, edited, removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
-yes('a "Test task:" comment takes its post down; a leftover board: Done '
-    'label does not',
-    sorted(removed) == [122]
-    and sorted(names(kf)) == ['Chairs stand you up', 'Killmoves unseen', 'Scripts never fire'])
+yes('a task comment and an old board label keep the known issues visible without a deployment receipt',
+    removed == [] and sorted(names(kf)) == [
+        'Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
 out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 yes('  nothing comes back on the next pass', out == ([], [], [])
-    and sorted(names(kf)) == ['Chairs stand you up', 'Killmoves unseen', 'Scripts never fire'])
+    and sorted(names(kf)) == ['Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
 bump(121, state='closed', state_reason='completed', closed_at=tick())
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  it goes when it closes', removed == [121]
-    and sorted(names(kf)) == ['Chairs stand you up', 'Scripts never fire'])
+yes('  it stays when closed without the deployment receipt', removed == []
+    and sorted(names(kf)) == ['Chairs stand you up', 'Ferry lag', 'Killmoves unseen', 'Scripts never fire'])
 # 26 Oct: board-status.yml took board: Done off within a minute, so #613 and
 # #1626 were in Done and still posted. done-on-merge.yml's comment is the
 # mark, its test task inside a code block where "Test task:" is not the first
@@ -1912,18 +1912,43 @@ issue(125, 'Ladders creak', ['Main Findings'])
 run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 DOM = ('Pull request #3302 merged (1d39df361ea3), so this is in Done and stays '
        'open: the merge puts the fix on the main branch.\n\n```\nTest task: '
-       'Forge recipes\n1. Open the forge.\n```')
-COMMENTS[124] = [{'body': DOM, 'user': {'login': 'github-actions[bot]'},
+       'Forge recipes\nServer: Main\n1. Open the forge.\nWhat should happen: the list is tidy.\n```\n\n---\n'
+       '_Done on merge, .github/workflows/done-on-merge.yml_')
+COMMENTS[124] = [{'id': 444, 'body': DOM, 'user': {'login': 'github-actions[bot]'},
                   'created_at': tick()}]
 COMMENTS[125] = [{'body': DOM, 'user': {'login': 'someone'},
                   'created_at': tick()}]
 bump(124)
 bump(125)
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  done-on-merge\'s comment takes its post down; the same words from a '
-    'person do not',
-    removed == [124] and 'Ladders creak' in names(kf)
-    and 'Forge list messy' not in names(kf))
+yes('  a merge alone keeps the known issue visible', removed == [] and 'Forge list messy' in names(kf))
+receipt = ('Dev deployment 8303890612 runs build-1.3.165 (aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa). '
+           'Main task prepared for fix comment 444.\n\n'
+           '_Known issue handoff, .github/workflows/close-shipped.yml_')
+COMMENTS[124].append({'body': receipt, 'user': {'login': 'someone'}, 'created_at': tick()})
+bump(124)
+th124 = g.get_thread(ks['issues']['124']['thread_id'])
+run(th124.send('Existing discussion stays on the original thread.'))
+yes('  a non-workflow claim of deployment is ignored',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2] == [] and not th124.archived)
+COMMENTS[124].append({'body': receipt, 'user': {'login': 'github-actions[bot]'}, 'created_at': tick()})
+COMMENTS[124].append({'body': 'Known issue: unchanged\nA stray body should never become a forum post.',
+                      'user': {'login': 'someone'}, 'created_at': tick()})
+bump(124)
+removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
+yes('  a trusted Dev receipt for the exact valid Main task archives the known issue with replies intact',
+    removed == [124] and th124.archived and len(th124.more) == 1 and '124' not in ks['issues'])
+yes('  no Main task is posted for an open issue after Dev only',
+    run(bot.test_tasks_once(tf, ks, gh, me_id=me.id))[0] == [])
+yes('  an honest repeated pass leaves the one archived post intact',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id)) == ([], [], [])
+    and g.get_thread(th124.id) is th124)
+COMMENTS[124].append({'body': 'Known issue: Forge list still messy\nThe issue returned on Dev.',
+                      'user': {'login': 'someone'}, 'created_at': tick()})
+bump(124)
+yes('  a later report can return the same archived post and its replies',
+    run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[1] == [124]
+    and not th124.archived and th124.name == 'Forge list still messy' and len(th124.more) == 1)
 bump(125, state='closed', state_reason='completed', closed_at=tick())
 run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 ks['known_changed'] = {'123': 2, '120': True}
@@ -1932,10 +1957,20 @@ out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
 yes('  a finding the old merged-pull-request rule took down is posted again, '
     'and that rule\'s record is gone',
     out[0] == [123] and 'known_changed' not in ks)
+old_record = ks['issues']['123']
+old_record['form'] = 5
+old_thread = g.get_thread(old_record['thread_id'])
+run(old_thread.delete())
+out = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))
+yes('  a stale record left by a stopped old deletion restores the unresolved post',
+    out[0] == [123] and ks['issues']['123']['thread_id'] != old_thread.id
+    and g.get_thread(old_thread.id) is None)
 bump(120, state='closed', state_reason='completed', closed_at=tick())
 removed = run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2]
-yes('  a closed finding goes, as before', removed == [120]
-    and names(kf) == ['Scripts never fire'])
+yes('  other completed findings stay until they have a verified handoff', removed == []
+    and sorted(th.name for th in kf.threads if not th.archived) == [
+        'Chairs stand you up', 'Ferry lag', 'Forge list still messy', 'Killmoves unseen',
+        'Ladders creak', 'Scripts never fire'])
 
 
 # --- 12b. a label list that leaves an issue out does not take its post down --
@@ -1982,11 +2017,10 @@ try:
     DELETED.add(385)
     del said[:]
     removed = sorted(run(bot.known_issues_once(kf, ks, gh, me_id=me.id))[2])
-    yes('a left out issue that is closed, unlabelled or deleted does come down',
-        removed == [385, 2299, 2710] and kf.threads == [] and ks['issues'] == {})
-    yes('  each with its reason in the bot log',
-        any('took #2299 down: it is closed' in x for x in said)
-        and any('took #2710 down: it no longer carries' in x for x in said)
+    yes('unlabelled and deleted posts come down while a completed closure without a receipt stays',
+        removed == [385, 2710] and names(kf) == ['Pauses on load'] and sorted(ks['issues']) == ['2299'])
+    yes('  the bot logs removals for the distinct reasons',
+        any('took #2710 down: it no longer carries' in x for x in said)
         and any('took #385 down: GitHub has no issue #385' in x for x in said))
     EMPTY_LISTS.clear()
     DELETED.clear()
@@ -2034,27 +2068,25 @@ try:
 
     real_open = bot.urllib.request.urlopen
     bot.urllib.request.urlopen = lambda req, timeout=None: (wrote.append(req.full_url), _Answer())[1]
-    token = os.environ.get('GITHUB_TOKEN')
-    os.environ['GITHUB_TOKEN'] = 'stand-in'
+    real_token = bot.github_token
+    bot.github_token = lambda *a, **k: 'stand-in'
     try:
         bot.github_say(2216, 'x')
         bot.github_file('t', 'b', [])
     finally:
         bot.urllib.request.urlopen = real_open
-        if token is None:
-            os.environ.pop('GITHUB_TOKEN', None)
-        else:
-            os.environ['GITHUB_TOKEN'] = token
+        bot.github_token = real_token
     yes('  and its comments and new issues go to the name it has now',
         wrote == [bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues/2216/comments',
                   bot.GITHUB_API + '/repos/ThornswoodRP/Thornswood/issues'])
     # The App's token from the box admin service (#5184, Patrick's A of 1 Nov).
     tf = os.path.join(TMP, 'github-token.json')
     t0 = 1793502400  # 2026-11-01T03:06:40Z
+    # The old fine-grained GITHUB_TOKEN expired and is never read (#6073).
     os.environ['GITHUB_TOKEN'] = 'github_pat_old'
     try:
-        yes('no token file: the bot uses GITHUB_TOKEN',
-            bot.github_token(tf, t0) == 'github_pat_old' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
+        yes('no token file: no token, and the old GITHUB_TOKEN is not read',
+            bot.github_token(tf, t0) == '' and bot._token_from_file(tf, t0)[1].endswith('is not there'))
         with open(tf, 'w', encoding='utf-8') as f:
             json.dump({'token': 'ghs_app', 'expires_at': '2026-11-01T04:06:40Z'}, f)
         del said[:]
@@ -2064,19 +2096,16 @@ try:
             [x for x in said if 'github:' in x] == ["github: the App's token from " + tf] and not any('ghs_app' in x for x in said))
         bot.github_token(tf, t0)
         yes('  (said once while it stays the same)', len([x for x in said if 'github:' in x]) == 1)
-        yes('  one with under two minutes left is not used',
-            bot.github_token(tf, t0 + 3600 - 60) == 'github_pat_old' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
+        yes('  one with under two minutes left is not used, and nothing stands in for it',
+            bot.github_token(tf, t0 + 3600 - 60) == '' and 'ended at 2026-11-01T04:06:40Z' in bot._token_from_file(tf, t0 + 3540)[1])
+        yes('  and the log says why there is none',
+            any(x.startswith('github: ') and x.endswith(', so no token') for x in said))
         with open(tf, 'w', encoding='utf-8') as f:
             f.write('{half')
         yes('  a file that will not read is not used, and why names no token',
-            bot.github_token(tf, t0) == 'github_pat_old' and 'will not read' in bot._token_from_file(tf, t0)[1])
-        os.environ['GITHUB_TOKEN'] = ''
-        yes('  with neither there is no token', bot.github_token(tf, t0) == '')
+            bot.github_token(tf, t0) == '' and 'will not read' in bot._token_from_file(tf, t0)[1])
     finally:
-        if token is None:
-            os.environ.pop('GITHUB_TOKEN', None)
-        else:
-            os.environ['GITHUB_TOKEN'] = token
+        os.environ.pop('GITHUB_TOKEN', None)
         bot._TOKEN_SAID['line'] = ''
     yes('  and the bot can say which kind of token it has, never the token',
         [bot.github_token_kind(t) for t in
@@ -2101,8 +2130,7 @@ try:
     except bot.urllib.error.HTTPError:
         failed = True
     yes('a left out issue that will not read fails the pass, and every post '
-        'is still up', failed and sorted(th.id for th in kf.threads) == keep
-        and len(keep) == 2)
+        'is still up', failed and sorted(th.id for th in kf.threads) == keep and keep)
 finally:
     bot.log = bot_log
     EMPTY_LISTS.clear()
@@ -2729,6 +2757,194 @@ for archive in (300, 1000):
     tp = run(bot.test_tasks_once(forums['test-tasks'], st, gh_paged, me_id=me.id))[0]
     yes('  a pass that makes no new post lists no archive at all',
         tp == [] and again['lists'] == 0)
+
+# #8128: a post refused for a rule that rests on something outside the issue
+# is read again when that changes, though the issue does not. On 6 Dec, 44
+# Main test tasks were still refused as "not in the latest main release" long
+# after a main Release carried their fixes (#6711 among them): the read mark
+# was the issue's update time, which a Release does not move.
+RELEASES = [{'tag_name': 'main-build-1', 'draft': False}]
+IN_MAIN = {}                      # (tag, sha) -> compare status
+
+
+def gh8128(url):
+    path = url.split('?')[0]
+    if path.endswith('/releases'):
+        ASKED.append(url)
+        return RELEASES
+    if '/pulls/' in path:
+        ASKED.append(url)
+        return {'merge_commit_sha': 'sha-%s' % path.rsplit('/', 1)[1]}
+    if '/compare/' in path:
+        ASKED.append(url)
+        tag, sha = path.split('/compare/')[1].split('...')
+        return {'status': IN_MAIN.get((tag, sha), 'diverged')}
+    return gh(url)
+
+
+def merged_pr(num, pr):
+    TIMELINE[num] = [{'event': 'cross-referenced', 'source': {'issue': {
+        'number': pr, 'state': 'closed', 'title': 'The fix', 'html_url': '',
+        'pull_request': {'merged_at': '2026-11-29T00:00:00Z'}}}}]
+
+
+said8128 = []
+st8128 = {'since': '2026-01-01T00:00:00Z'}
+
+
+def pass8128():
+    bot.POST_RULES = True
+    try:
+        return run(bot.test_tasks_once(tf, st8128, gh8128, me_id=me.id,
+                                       say=lambda n, t: said8128.append((n, t))))
+    finally:
+        bot.POST_RULES = False
+
+
+COMMENTS[6711] = [task('A blank mold stamps at your door', 'Main',
+                       '1. Stamp a blank key mold at your door.',
+                       'What should happen: you get the key.')]
+COMMENTS[6711][0]['created_at'] = tick()
+merged_pr(6711, 7101)
+issue(6711, 'Mold at a door', ['Main Findings'], state='closed', reason='completed',
+      closed_at=tick())
+posted = pass8128()[0]
+yes('8128: a Main test task whose fix no main Release carries is refused and '
+    'the issue told so',
+    6711 not in posted and [n for n, _t in said8128].count(6711) == 1
+    and 'not in the latest main release' in dict(said8128)[6711]
+    and st8128['refused_main'].get('6711') == 'main-build-1')
+before = comments_read()
+posted = pass8128()[0]
+yes('  a pass with no new main Release does not read the issue again',
+    6711 not in posted and comments_read() == before)
+RELEASES.insert(0, {'tag_name': 'main-build-2', 'draft': False})
+IN_MAIN[('main-build-2', 'sha-7101')] = 'behind'
+posted = pass8128()[0]
+yes('  once a newer main Release carries the fix, the next pass posts it, the '
+    'issue untouched, and says nothing more on the issue',
+    posted == [6711] and '6711' in st8128['tasks']
+    and 'A blank mold stamps at your door' in [th.name for th in tf.threads]
+    and [n for n, _t in said8128].count(6711) == 1
+    and '6711' not in st8128['refused_main']
+    and 'main:6711' not in st8128['refused'])
+
+RELEASES.insert(0, {'tag_name': 'main-build-3', 'draft': False})
+COMMENTS[6712] = [task('Sleep in a rented bed', 'Main', '1. Rent a bed.',
+                       'What should happen: you sleep.')]
+COMMENTS[6712][0]['created_at'] = tick()
+merged_pr(6712, 7102)
+issue(6712, 'Beds', ['Main Findings'], state='closed', reason='completed',
+      closed_at=tick())
+pass8128()
+RELEASES.insert(0, {'tag_name': 'main-build-4', 'draft': False})
+posted = pass8128()[0]
+yes('  a newer main Release still without the fix is read again once, '
+    'refused again without a second comment, and remembered against it',
+    6712 not in posted and [n for n, _t in said8128].count(6712) == 1
+    and st8128['refused_main'].get('6712') == 'main-build-4')
+
+# The same for a title another issue's post holds: when that post goes, the
+# refused one goes up, though its own issue did not change.
+for n, title in ((6720, 'Ring the shared bell'), (6721, 'Ring the shared bell')):
+    COMMENTS[n] = [task(title, 'Main', '1. Ring it.', 'What should happen: it rings.')]
+    COMMENTS[n][0]['created_at'] = tick()
+    merged_pr(n, n + 1000)
+    IN_MAIN[('main-build-4', 'sha-%d' % (n + 1000))] = 'behind'
+    issue(n, 'Bell %d' % n, ['Main Findings'], state='closed', reason='completed',
+          closed_at=tick())
+posted = pass8128()[0]
+yes('8128: of two issues with one title, the second is refused as a duplicate',
+    posted == [6720] and [n for n, _t in said8128].count(6721) == 1
+    and 'Duplicates:' in dict(said8128)[6721])
+COMMENTS[6720][0]['body'] = 'Taken back: the bell is not for testers.'
+bump(6720)
+posted = pass8128()[0] + pass8128()[0]
+yes('  when the first one\'s post is taken back, the second goes up with its '
+    'issue untouched, once',
+    posted == [6721] and '6721' in st8128['tasks'] and '6720' not in st8128['tasks'])
+
+# #8128: a post that is gone from Discord while its record stays is noticed,
+# and made again while its test task stands. On 21 Nov at 8:00 PM, 54 Main
+# test task posts were deleted under the bot's token, not by its pass, and
+# the records the pass kept said they were up until 6 Dec.
+def by_hand(forum, title):
+    th = [t for t in forum.threads if t.name == title][0]
+    forum.threads.remove(th)
+    del forum.guild.threads[th.id]
+    return th
+
+
+LOGGED = []
+for tag in ('main-build-3', 'main-build-4'):
+    IN_MAIN[(tag, 'sha-7101')] = 'behind'     # a later Release still carries it
+real_log = bot.bot_forums.log
+bot.bot_forums.log = lambda *a: (LOGGED.append(' '.join(map(str, a))), real_log(*a))
+gone = by_hand(tf, 'A blank mold stamps at your door')
+posted = pass8128()[0]
+yes('8128: a post deleted by hand while the bot was up is not seen by a pass '
+    'that heard nothing of it',
+    posted == [] and st8128['tasks']['6711']['thread_id'] == gone.id)
+bot.bot_forums._LISTED.clear()          # the bot starts again
+before = comments_read()
+posted = pass8128()[0]
+again = [t for t in tf.threads if t.name == 'A blank mold stamps at your door']
+yes('  the first pass after a start finds it gone from the forum\'s list, '
+    'reads its issue again and makes the post again, once',
+    posted == [6711] and len(again) == 1 and again[0].id != gone.id
+    and st8128['tasks']['6711']['thread_id'] == again[0].id
+    and comments_read() == before + 1
+    and any('the post for #6711 is gone from Discord' in line for line in LOGGED))
+listed = counted(tf)
+posted = pass8128()[0]
+yes('  a later pass of the same start does not list the forum again',
+    posted == [] and listed['lists'] == 0)
+
+gone = by_hand(tf, 'A blank mold stamps at your door')
+bot.thread_deleted(tf.id, gone.id)      # what on_raw_thread_delete hands over
+posted = pass8128()[0]
+yes('  a deletion the bot hears while it is up is made good on the next pass',
+    posted == [6711]
+    and len([t for t in tf.threads if t.name == 'A blank mold stamps at your door']) == 1)
+
+COMMENTS[6721].append({'body': 'Checked: passed', 'created_at': tick()})
+gone = by_hand(tf, 'Ring the shared bell')
+bot.thread_deleted(tf.id, gone.id)
+posted = pass8128()[0]
+yes('  a gone post whose test task was checked and passed is forgotten, not '
+    'made again',
+    posted == [] and '6721' not in st8128['tasks']
+    and 'Ring the shared bell' not in [t.name for t in tf.threads])
+
+mold = [t for t in tf.threads if t.name == 'A blank mold stamps at your door'][0]
+COMMENTS[6711][0]['body'] = 'Taken back: the mold is not for testers.'
+bump(6711)
+removed = pass8128()[2]
+bot.thread_deleted(tf.id, mold.id)      # the bot's own delete, heard after it
+posted = pass8128()[0]
+yes('  a post the pass took down itself is not made again when its deletion '
+    'is heard',
+    removed == [6711] and posted == [] and '6711' not in st8128['tasks']
+    and 'A blank mold stamps at your door' not in [t.name for t in tf.threads])
+bot.bot_forums.log = real_log
+
+# The same in #dev-test-tasks, which reads only the issues GitHub says
+# changed: a gone post's issue is read there by itself.
+dfx = bot._channel_named(g, 'dev-test-tasks', ('forum',))
+dsx = {'dev_since': tick()}          # only what follows is read
+COMMENTS[6730] = [task('Stamp a mold with dev commands', 'Dev', '1. Use /mold.',
+                       'What should happen: a mold.')]
+issue(6730, 'Mold dev check', ['Dev Findings'])
+posted = run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))[0]
+issue(6731, 'Another change', ['bug'])     # the changed list moves past #6730
+run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))
+gone = by_hand(dfx, 'Stamp a mold with dev commands')
+bot.thread_deleted(dfx.id, gone.id)
+posted2 = run(bot.dev_tasks_once(dfx, dsx, gh, me_id=me.id))[0]
+yes('8128: a #dev-test-tasks post deleted by hand is made again on the next '
+    'pass, though its issue did not change',
+    posted == [6730] and posted2 == [6730] and dsx['dev_seen'] > ISSUES[6730]['updated_at']
+    and len([t for t in dfx.threads if t.name == 'Stamp a mold with dev commands']) == 1)
 
 shutil.rmtree(TMP, ignore_errors=True)
 print('')

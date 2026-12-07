@@ -26,8 +26,14 @@
 
       .\scripts\ops\Set-DevNews.ps1 -Check     says what is set up now, changes
                                          nothing, prints no secret
-      .\scripts\ops\Set-DevNews.ps1 -Clear     forgets the webhook. Dev releases go
-                                         back to telling nobody.
+      .\scripts\ops\Set-DevNews.ps1 -Clear     takes the dev webhook off the VPS
+                                         and this machine, so dev releases go
+                                         back to telling nobody
+
+  -Clear says which copies it took away. It does not revoke the webhook: the
+  address still posts for anyone who has it until the webhook is deleted in
+  Discord (#staff-news, Edit Channel, Integrations, Webhooks), and it says so.
+  If the VPS cannot be asked it takes nothing away, and says that too (#4174).
 #>
 [CmdletBinding()]
 param(
@@ -38,6 +44,8 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Here = $PSScriptRoot
+# Read-ThornswoodSecret, which also takes the value piped in with no keyboard (#4346).
+. (Join-Path $Here '..\vps\Send-Secret.ps1')
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 
 function Say($m, $c = 'Gray') { Write-Host "  $m" -ForegroundColor $c }
@@ -46,7 +54,6 @@ function Done {
   if (-not $NoPause) { [void](Read-Host 'Enter to close') }
 }
 
-$hookFile    = Join-Path $Here '..\..\bot\dev-webhook.txt'
 $channelFile = Join-Path $Here '..\..\bot\dev-channel.txt'
 
 $wantChannel = ''
@@ -126,11 +133,13 @@ if ($Check) {
 
 # ------------------------------------------------------------------- clear
 if ($Clear) {
-  if (Test-Path -LiteralPath $hookFile) {
-    Remove-Item -LiteralPath $hookFile -Force
-    Say 'The copy on this machine is gone.' 'Yellow'
-  }
-  Say 'The one on the VPS stays: delete the webhook in Discord to stop it posting.' 'DarkGray'
+  # The VPS's copy, which every machine that ships reads, and this machine's,
+  # which a release reads when the VPS cannot be asked (Discord-Hook.ps1).
+  & (Join-Path $Here 'Discord-Hook.ps1') -Name dev -Remove
+  if ($LASTEXITCODE -ne 0) { Say 'Dev releases still post where they did.' 'Red'; Done; exit 1 }
+  Say 'Dev releases tell nobody in Discord now.' 'Green'
+  Say 'The webhook still posts for anyone who has its address. To revoke it, delete it in' 'DarkGray'
+  Say 'Discord: #staff-news, Edit Channel, Integrations, Webhooks.' 'DarkGray'
   Done; exit 0
 }
 
@@ -141,13 +150,8 @@ Say 'New Webhook, then Copy Webhook URL.' 'DarkGray'
 Say 'It is not printed back and it does not go into the repository.' 'DarkGray'
 Write-Host ''
 
-# -AsSecureString so it is not left in the console buffer or the history.
-$ss = Read-Host '  Paste it here' -AsSecureString
-$url = ''
-if ($ss -and $ss.Length -gt 0) {
-  $url = [Runtime.InteropServices.Marshal]::PtrToStringAuto(
-           [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss)).Trim()
-}
+# Hidden, so it is not left in the console buffer or the history.
+$url = (Read-ThornswoodSecret '  Paste it here').Trim()
 if (-not $url) { Write-Host ''; Say 'Nothing pasted, nothing saved.' 'Yellow'; Done; exit 1 }
 
 if ($url -notmatch '^https://(discord|discordapp)\.com/api/webhooks/[0-9]{17,20}/[A-Za-z0-9._-]{40,}$') {
@@ -180,7 +184,9 @@ if ($wantChannel -and $got.channel -ne $wantChannel) {
 
 # On the VPS since 25 September, where every machine that ships reads it
 # (Discord-Hook.ps1), rather than in bot\dev-webhook.txt on this machine only.
-& (Join-Path $Here 'Discord-Hook.ps1') -Name dev -Save -Url $ss
+# The address Discord just confirmed, handed over as a SecureString (#1069),
+# so Discord-Hook.ps1 saves this one and never asks for another (#7647).
+& (Join-Path $Here 'Discord-Hook.ps1') -Name dev -Save -Url (ConvertTo-SecureString $url -AsPlainText -Force)
 $saved = $LASTEXITCODE
 $url = $null
 if ($saved -ne 0) { Done; exit 1 }

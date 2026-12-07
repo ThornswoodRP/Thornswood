@@ -102,7 +102,9 @@ a long time. See [Professions](professions.md) for how a rank is earned.
 Above the tree on K, one line for each class, half and school that can
 still climb names the next rank and how much work is left, with a bar
 filled to the work done so far. A rank earned and waiting, such as a
-sister half held until a Master takes you on, shows a full bar.
+sister half held until a Master takes you on, shows a full bar. Under
+each line is what counts as work toward it: for a warrior half, a
+kill of something that is not a person, and nothing else.
 
 ## Where this is
 

@@ -36,8 +36,8 @@
 
   Everything between the declaration below and the line that closes the block
   is written by the harvests pass in scripts\dev\Build-HarvestTable.ps1, out of the
-  FLOR and TREE records of the 101 plugins and 5 masters this build enables:
-  105 plants, the same table as the harvests key of
+  FLOR and TREE records of the plugins and masters this build enables: the
+  same table as the harvests key of
   game\data\harvests.json. DO NOT HAND EDIT IT. The next run of that script
   replaces every line between them and takes any correction with it. Same
   arrangement as CROPS_BY_BASE below and SPELL_IDS further down.
@@ -49,8 +49,9 @@
     rank     THE GATHERER'S LADDER, and unlike the crops this is the one that
              gates. harvests.json ranks by the gold value of the produce
              against the thresholds at the top of it, which is a fair reading
-             of what a plant is worth to pick: the 105
-             rows come out 42 novice, 41 advanced, 20 expert and 2 master. That
+             of what a plant is worth to pick: the rows spread across all four
+             rungs (docs/systems/lists/gatherer.md, written with every content
+             build, gives each row's rank and the count). That
              is the opposite of what the same arithmetic did to the crops, where
              ten of eleven landed on one rung, which is why the crops carry a
              hand written rule beside them and the plants do not need one.
@@ -649,6 +650,8 @@ function isWorldProduce(baseDesc) {
 /** ALLOW for a record anybody may take, so the engine hands it over; the
  *  record's reason for one nobody may; the nobody sentence for the rest. */
 function worldProduce(actorId, refrId, baseDesc) {
+  // An ALLOW below hands the produce over, so the reach is asked first (#4795).
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this plant.';
   if (Object.prototype.hasOwnProperty.call(WORLD_PRODUCE_ANYBODY, baseDesc)) { return ALLOW; }
   if (Object.prototype.hasOwnProperty.call(WORLD_PRODUCE_NOBODY, baseDesc)) {
     return WORLD_PRODUCE_NOBODY[baseDesc];
@@ -954,9 +957,11 @@ function armBard(actorId) {
 }
 
 /** One blessing at a time, the way the shrines themselves work. */
-function bless(actorId, baseDesc) {
+function bless(actorId, refrId, baseDesc) {
   const shrine = SHRINES[baseDesc];
   if (!shrine) return null;
+  // The reach first (#4795): a blessing is taken at the shrine.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this shrine.';
   for (const d in SHRINES) {
     if (d === baseDesc) continue;
     spellOn(actorId, SHRINES[d].spell, false);
@@ -1039,6 +1044,9 @@ function harvest(actorId, refrId, baseDesc) {
 
   const plant = plantAt(baseDesc);
   if (!plant) return null;
+
+  // The reach before the class (#4795), the order fish() and game() keep.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this plant.';
 
   // The gatherer's verb. Asked before the cooldown so that somebody who is
   // not a gatherer gets the same answer at every plant, every time, rather
@@ -1214,8 +1222,10 @@ try {
       '    if (!v || typeof v !== "object") { return; }',
       '    var was = globalThis.thornswoodWaterLine;',
       '    if (was && was.stamp === v.at) { return; }',
+      // The water comes by plugin (#6245); the front plugin compares hex.
+      '    var hexOf = ' + clientHexOfDesc() + ';',
       '    globalThis.thornswoodWaterLine = { stamp: v.at, seen: Date.now(),',
-      '      hex: String(v.hex || ""), x: String(v.x || ""), w: String(v.w || ""),',
+      '      hex: hexOf(ctx.sp, v.ref), x: String(v.x || ""), w: String(v.w || ""),',
       '      t: String(v.t || "") };',
       '  } catch (e) { /* the client keeps the last line; the next press writes it again */ }',
       '})();'
@@ -1231,7 +1241,7 @@ function fishTrapsOf(actorId) {
   let v = null;
   try { v = mp.get(actorId, TRAP_PROPERTY); } catch (e) { v = null; }
   return Array.isArray(v) ? v.filter(function (t) {
-    return t && typeof t === 'object' && typeof t.hex === 'string' && typeof t.base === 'string';
+    return t && typeof t === 'object' && typeof t.ref === 'string' && !!t.ref && typeof t.base === 'string';
   }) : [];
 }
 
@@ -1248,7 +1258,8 @@ function holdsDesc(actorId, desc) {
   return false;
 }
 
-function waterHex(refrId) { return (Number(refrId) >>> 0).toString(16); }
+/* The water a trap is in, by its plugin, never the raw id (#6245). */
+function waterRef(refrId) { return descOfForm(refrId); }
 
 /** The fish row a trap may go in at this water, or null for one it may not. */
 function trapWater(refrId, baseDesc) {
@@ -1285,9 +1296,10 @@ function placeFishTrap(actorId, refrId, baseDesc) {
   if (!holdsDesc(actorId, FISH_TRAP_DESC)) {
     return { ok: false, line: 'You need a fish trap in your pack. A woodwright makes them. A trap is not a pole.' };
   }
-  const hex = waterHex(refrId);
+  const ref = waterRef(refrId);
+  if (!ref) { return { ok: false, line: 'A fish trap does not go in this water.' }; }
   const set = fishTrapsOf(actorId);
-  if (set.some(function (t) { return t.hex === hex; })) {
+  if (set.some(function (t) { return t.ref === ref; })) {
     return { ok: false, line: 'Your fish trap is already in this water.' };
   }
   if (set.length >= FISH_TRAP_MAX) {
@@ -1297,7 +1309,7 @@ function placeFishTrap(actorId, refrId, baseDesc) {
     return { ok: false, line: 'The trap did not leave your pack, so it was not set.' };
   }
   const waitMs = trapWaitMs(caught.rank);
-  set.push({ at: Date.now(), hex: hex, base: baseDesc, waitMs: waitMs });
+  set.push({ at: Date.now(), ref: ref, base: baseDesc, waitMs: waitMs });
   try { mp.set(actorId, TRAP_PROPERTY, set); }
   catch (e) {
     addItem(actorId, ITEMS.fishTrap, 1);
@@ -1314,10 +1326,10 @@ function placeFishTrap(actorId, refrId, baseDesc) {
 }
 
 function collectFishTrap(actorId, refrId) {
-  const hex = waterHex(refrId);
+  const ref = waterRef(refrId);
   const set = fishTrapsOf(actorId);
   let i = -1;
-  for (let k = 0; k < set.length; k++) { if (set[k].hex === hex) { i = k; break; } }
+  for (let k = 0; ref && k < set.length; k++) { if (set[k].ref === ref) { i = k; break; } }
   if (i < 0) { return { ok: false, line: 'You have no fish trap in this water.' }; }
   const trap = set[i];
   const left = (Number(trap.at) || 0) + (Number(trap.waitMs) || 0) - Date.now();
@@ -1347,7 +1359,7 @@ function collectFishTrap(actorId, refrId) {
     set.splice(i, 0, trap);
     try { mp.set(actorId, TRAP_PROPERTY, set); }
     catch (e4) { log('fish traps: a trap could not be put back for', actorId.toString(16) + ':', String(e4)); }
-    return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Say so in the dev channel.' };
+    return { ok: false, line: 'Nothing from the trap would go in your pack, so it is still set. Tell staff with /helpme.' };
   }
   if (got > 0) { economyGathered(actorId, caught.produce, got); }
   let raised = null;
@@ -1369,14 +1381,14 @@ function collectFishTrap(actorId, refrId) {
   an old answer never stays up.
 */
 function waterLine(actorId, refrId, baseDesc) {
-  const hex = waterHex(refrId);
+  const ref = waterRef(refrId);
   waterLineStamp = Math.max(waterLineStamp + 1, Date.now());
-  const line = { at: waterLineStamp, hex: hex, x: '', w: '', t: '' };
+  const line = { at: waterLineStamp, ref: ref, x: '', w: '', t: '' };
   const caught = trapWater(refrId, baseDesc);
   if (caught && !classGate(actorId, 'fish')) {
     const set = fishTrapsOf(actorId);
     let mine = null;
-    for (let k = 0; k < set.length; k++) { if (set[k].hex === hex) { mine = set[k]; break; } }
+    for (let k = 0; ref && k < set.length; k++) { if (set[k].ref === ref) { mine = set[k]; break; } }
     if (mine) {
       const left = (Number(mine.at) || 0) + (Number(mine.waitMs) || 0) - Date.now();
       if (left > 0) { line.t = 'Your fish trap here is ready in ' + waitWord(left / 1000) + '.'; }
@@ -1400,7 +1412,8 @@ function trapCommand(parts, actorId) {
   try { baseDesc = mp.get(refrId, 'baseDesc'); } catch (e) { baseDesc = ''; }
   if (!isFish(baseDesc)) { return 'That is not a water you can set a trap in.'; }
   if (!withinResourceReach(actorId, refrId)) { return 'Come closer to this water.'; }
-  const hasOne = fishTrapsOf(actorId).some(function (t) { return t.hex === hex; });
+  const ref = waterRef(refrId);
+  const hasOne = !!ref && fishTrapsOf(actorId).some(function (t) { return t.ref === ref; });
   const said = hasOne ? collectFishTrap(actorId, refrId) : placeFishTrap(actorId, refrId, baseDesc);
   waterLine(actorId, refrId, baseDesc);
   return said.line;
@@ -1520,7 +1533,7 @@ function fish(actorId, refrId, baseDesc) {
   }
   if (!result.ok) {
     return 'There is ' + caught.name + ' here and nothing in this load order to ' +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   // A pearl bed's or a longfin water's catch is quest work, the quest's count.
   if (!selected) { economyGathered(actorId, caught.produce, got); }
@@ -1639,7 +1652,7 @@ function game(actorId, refrId, baseDesc) {
   const taken=stock.take(refrId,span,()=>!!produce && addItemsAtomic(actorId,[{item:produce,count:got}]));
   if (!taken.ok) {
     return 'There is ' + (hung.name || 'something') + ' here and nothing in this load order to ' +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   economyGathered(actorId, produce, got);
   const rank = creditWork(actorId, who.verb);
@@ -1723,6 +1736,7 @@ function isChurn(baseDesc) {
  */
 function churn(actorId, refrId, baseDesc) {
   if (!isChurn(baseDesc)) return null;
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this churn.';
 
   // The class first, and before the wait, the same order harvest(), fish() and
   // game() settled on: somebody who is not a farmer is never going to work this
@@ -1740,7 +1754,7 @@ function churn(actorId, refrId, baseDesc) {
   // being in the load order, and it says so the way the seams and racks do.
   if (!addItem(actorId, ITEMS.butter, 1)) {
     return 'There is Butter here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.butter, 1);
@@ -1786,6 +1800,7 @@ function collectEgg(actorId, refrId, baseDesc) {
   if (!isChickenNest(baseDesc)) return null;
 
   log('egg: chicken nest press', baseDesc, 'by', actorId);
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this nest.';
 
   const refusal = classGate(actorId, 'farm');
   if (refusal) return refusal;
@@ -1797,7 +1812,7 @@ function collectEgg(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.chickenEgg, 1)) {
     return "There is a Chicken's Egg here and nothing in this load order to " +
-           'put in your hands. Say so in the dev channel.';
+           'put in your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.chickenEgg, 1);
@@ -1824,6 +1839,7 @@ function isHive(baseDesc) {
 
 function hive(actorId, refrId, baseDesc) {
   if (!isHive(baseDesc)) return null;
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this hive.';
 
   const refusal = classGate(actorId, 'farm');
   if (refusal) return refusal;
@@ -1835,7 +1851,7 @@ function hive(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.honeycomb, 1)) {
     return 'There is Honeycomb here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.honeycomb, 1);
@@ -1902,6 +1918,8 @@ function milk(actorId, refrId, baseDesc) {
   // farmer, which is the trap on the issue.
   const refusal = classGate(actorId, 'farm');
   if (refusal) return null;
+  // After the class, so a press by anybody else still leaves this file untouched.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this cow.';
 
   const wait = cooldownLeft(actorId, refrId, HARVEST_COOLDOWN_MS);
   if (wait > 0) {
@@ -1910,7 +1928,7 @@ function milk(actorId, refrId, baseDesc) {
 
   if (!addItem(actorId, ITEMS.milk, 1)) {
     return 'There is Milk here and nothing in this load order to put in ' +
-           'your hands. Say so in the dev channel.';
+           'your hands. Tell staff with /helpme.';
   }
   stampCooldown(actorId, refrId);
   economyGathered(actorId, ITEMS.milk, 1);
@@ -2192,7 +2210,7 @@ function loot(actorId, refrId, baseDesc) {
   if (took.length === 0) {
     if (unloadable) {
       return 'This ' + body.name + ' should give something and there is nothing in ' +
-             'this load order to put in your hands. Say so in the dev channel.';
+             'this load order to put in your hands. Tell staff with /helpme.';
     }
     // A row whose gives list is empty. The pass leaves a body out of the table
     // altogether when its death item holds nothing certain, so this is a row
@@ -2201,13 +2219,13 @@ function loot(actorId, refrId, baseDesc) {
     return 'There is nothing on this ' + body.name + ' you know how to take yet.';
   }
 
-  if(unloadable) return 'This carcass has supplies missing from the load order. Say so in the dev channel.';
+  if(unloadable) return 'This carcass has supplies missing from the load order. Tell staff with /helpme.';
   const result=stock.dress(refrId,()=>addItemsAtomic(actorId,goods));
   if(!result.ok) return 'There is nothing more to take off this ' + body.name + '.';
   for (let i = 0; i < goods.length; i++) { economyGathered(actorId, goods[i].item, goods[i].count); }
   const rank = creditWork(actorId, 'loot');
   const short = unloadable
-    ? ' The rest of it is not in this load order. Say so in the dev channel.' : '';
+    ? ' The rest of it is not in this load order. Tell staff with /helpme.' : '';
   return 'You take ' + saidInOrder(took) + ' off the ' + body.name + '.' + short +
          (rank ? ' ' + rank : '');
 }
@@ -2232,6 +2250,8 @@ function farmActivate(actorId, refrId, baseDesc) {
     const result=quests.harvestOrchard(actorId,refrId,baseDesc);
     if(result!==null)return result.text;
   }
+  // The reach (#4795), after the orchard, whose sources ask it themselves.
+  if (!withinResourceReach(actorId, refrId)) return 'Come closer to this crop.';
   const f = globalThis.__thornswoodFarming;
   if (!f || !f.activate) {
     log('the farming block is not loaded, so the crop at', refrId.toString(16),
@@ -2318,6 +2338,8 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   } catch (e) {
     return;
   }
+  const chargen = globalThis.__thornswoodChargen;
+  if (chargen && chargen.activateHallDoor && chargen.activateHallDoor(refrId, casterRefrId, baseDesc)) return false;
 
 
   /*
@@ -2533,6 +2555,46 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
     }
   }
   /*
+    STORAGE SOMEBODY CLAIMED (#7471) opens for its holder alone, and the
+    holder opening it is what keeps it. Before the spoils, the quests and
+    the dull clock below, because a refused press opens nothing and none of
+    them has anything to do for it. A press the property block cannot read
+    is refused too: a chest that might be somebody's is not opened on a
+    guess.
+  */
+  if (prop && prop.storageOpened && kindIsContainer(baseDesc)) {
+    let storageNo = '';
+    try {
+      storageNo = prop.storageOpened(casterRefrId, refrId);
+    } catch (e) {
+      log('the storage check at', Number(refrId).toString(16), 'threw, so it stays shut:', e);
+      storageNo = 'The server could not tell whose this is, so it stays shut. Tell staff with /helpme.';
+    }
+    if (storageNo) {
+      notify(casterRefrId, storageNo);
+      say(casterRefrId, storageNo);
+      return false;
+    }
+  }
+  /*
+    THE DOOR INTO A DUNGEON ASKS FIRST (#8088). See the dungeon entry
+    block. After the locks, so a door shut to this person says so and asks
+    nothing, and before the door they came in by, so a press the panel held
+    back is not one they came in by. The panel's Enter presses the door
+    again for them, and that press is let through here.
+  */
+  const dungeonDoor = globalThis.__thornswoodDungeonEntry;
+  if (dungeonDoor && dungeonDoor.pressed) {
+    let asked = '';
+    try {
+      asked = dungeonDoor.pressed(casterRefrId, refrId, mp.getDescFromId(refrId));
+    } catch (e) {
+      log('the dungeon door at', Number(refrId).toString(16), 'threw, so the press goes on:', e);
+      asked = '';
+    }
+    if (asked) return false;
+  }
+  /*
     THE DOOR THEY CAME IN BY (#1909), written on the character after the lock
     above, so a door that refused them is not one they came in by. Only for a
     person: a profileId is what tells one from the rest of Skyrim. It answers
@@ -2628,7 +2690,14 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
   // very much does: a chopping block is a FURN, and a FURN that reaches
   // ProcessActivateNormal sits the person down on it.
   else if (isChoppingBlock(baseDesc)) message = chopWood(casterRefrId, refrId);
-  else if (SHRINES[baseDesc]) message = bless(casterRefrId, baseDesc);
+  else if (SHRINES[baseDesc]) {
+    message = bless(casterRefrId, refrId, baseDesc);
+    const prayers = globalThis.__thornswoodAskStaff;
+    if (prayers && prayers.offerPrayer) {
+      try { prayers.offerPrayer(casterRefrId, refrId, SHRINES[baseDesc].who); }
+      catch (error) { log('could not offer shrine prayer:', error); }
+    }
+  }
   // A crop always falls through to the return false at the bottom, whatever
   // farmActivate answered. ProcessActivateNormal in the engine reads the produce
   // straight out of the FLOR or TREE record and hands it over, and it is only
@@ -2773,11 +2842,18 @@ mp.onActivate = guard('onActivate', function (refrId, casterRefrId) {
 
   A churn is left as it is. It is worked, not emptied: the server holds it
   full, and its wait is the farmer's own (churn, cooldownLeft).
+
+  A crop is left to the farming block, which sets its look for everybody
+  (showLook there, #7472). Shown picked here it was picked on the presser's
+  game alone, and Skyrim takes no E on a picked plant, so the press that
+  sows the plot they had just emptied never reached the server.
 */
 function showsPick(refrId) {
   let baseDesc = '';
   try { baseDesc = mp.get(refrId, 'baseDesc'); } catch (e) { return false; }
   if (!baseDesc || isChurn(baseDesc)) { return false; }
+  const farming = globalThis.__thornswoodFarming;
+  if (farming && farming.ownsLook && farming.ownsLook(baseDesc)) { return false; }
   const spoils = globalThis.__thornswoodSpoils;
   if (!spoils || !spoils.kindOf) { return false; }
   let kind = '';

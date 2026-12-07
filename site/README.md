@@ -51,13 +51,14 @@ success record.
 | `/api/play/pass` | POST | the launcher, when a character is picked at the game's menu and every minute while the game runs: a join pass the game server checks, or a plain no (#937, `launcher\app\Discord.cs`, which `launcher\app\JoinPass.cs` calls) |
 | `/auth/discord` | GET | the launcher's link button, through the browser; Discord sends the browser back to `/auth/discord/callback` (`launcher\app\Discord.cs`) |
 | `/api/allowed`, `/dev/api/allowed` | GET | each game server's door, every five minutes, with the bot's key; the dev server's `door.json` names the site with `/dev` on the end; each lists only the characters on its own server's list in `linked.json` and their spares (#6906) (`game\gamemode.js`) |
+| `/api/prayer/game`, `/dev/api/prayer/game` | POST | the game server relays a shrine prayer with the bot key and queues it for the private Gamemasters channel (`game\gamemode\asking-staff.ts`) |
 | `/api/roster` | POST | the game server, with the bot's key, when its book of characters changes (`game\gamemode.js`) |
 | `/api/economy`, `/dev/api/economy` | POST | each game server, with the bot's key, every five minutes: what each hold gathered, crafted and traded, by the day, for the hub's Hold economy page (#3164, the hold economy block in `game\gamemode.js`) |
 | `/api/ledger`, `/dev/api/ledger` | POST | each game server, with the bot's key, every 15 seconds while there are rows: each trade and each move of gold between people, by account and character, for the hub's Gold and trades page (#6270, the ledger block in `game\gamemode.js`) |
 | `/api/takeback`, `/dev/api/takeback` | POST | each game server, with the bot's key in a header, every 30 seconds: what it did with the take-back asks an admin made on the hub's Gold and trades page, and the asks still waiting for it (#6271, the take back block in `game\gamemode.js`) |
 | `/api/office`, `/dev/api/office` | POST | each game server, with the bot's key in a header, when a Jarl names or removes their hold's Court, Steward or Guard on the Office page of K; the site checks the Jarl's role again and sets the Discord role with the bot's token, and the game reads it back through `/api/allowed` (#2551, `game\gamemode.js`) |
 | `/api/play/owns` | POST | the voice service, on every `/token`: before it hands out a voice token for a character, whether the launcher's sign in holds that character (`voice\voice-server.js`) |
-| `/api/ticket` | POST | the Discord bot, for a support ticket (`bot\bot_core.py`) |
+| `/api/ticket` | POST | the Discord bot, for a support ticket, with the bot's key in the `X-Thornswood-Key` header, checked before the body is read (#7921) (`bot\bot_core.py`) |
 | `/api/public` | GET | the front page and the launchers, for the news and the files; the Discord bot, for the open switch and the hints and lore lines it shows as its status, from `data\site\lines.md` (#3147, `bot\bot_ticket_panels.py`) |
 | `/api/report/game`, `/dev/api/report/game` | POST | each game server, with the bot's key in a header, when somebody types /helpme or /report; the row goes into the inbox and the bot says it in the staff channel (`game\gamemode.js`, the asking staff block) |
 | `/api/play/who` | POST | nothing in the repo asks it now. It says who a ticket belongs to and writes nothing, which makes it the one to try by hand |
@@ -302,11 +303,14 @@ deadline. The retention sweep can remove the file once the hold ends.
 A submission lands in `uploads\` under the same stamped name `/api/upload` uses
 (`receiveUpload` in `lib\uploads.js` is the one helper both go through) and adds
 `{ name, by, note, at, from: 'web'|'launcher', discordId? }` to the queue. The
-cap is 100 MB rather than the 200 MB `/api/upload` takes for logs, and video as
+cap is 100 MB, the most Cloudflare passes to the site on the zone's Free plan,
+and `/api/upload` takes no more for logs (`UPLOAD_CAP`, #4933): over it,
+Cloudflare answers its own 413 page and the site never sees the file, so a
+bigger log is sent zipped or in parts. Video as
 well as images is taken (mp4 and webm alongside png, jpg, jpeg, webp and gif):
 `/shot` answers byte ranges through `rangeReply`, so browsers can stream and
-play video. Staff means the `access.dev` roles (Owner, Dev, Gamemaster,
-Moderator, Loremaster), not Owner/Dev-only `w.admin`. The public `/gallery`
+play video. Staff means the `access.dev` roles (listed in
+`config.example.json`), not the narrower `w.admin`. The public `/gallery`
 page has the member submit form; the hub Gallery page, `/uploads`, shows the
 queue and the live list. That page is `LEVEL.uploads: 'staff'` (#742), so the
 roles that may call the doors are the roles that may open the page it is called

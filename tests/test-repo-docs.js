@@ -118,33 +118,34 @@ const instReadme = read('installer/README.md') || '';
 yes('installer/README.md says what a person reads is the join guide on the site',
     /\bhttps:\/\/thornswood\.net\/join\b/.test(instReadme) && instReadme.indexOf('site\\data\\site\\join.md') >= 0);
 
-// ------------------------------------------------------ config.example.json
+// --------------------------------------------- launcher/config.example.json
+// Beside the launcher since #6300, as site/config.example.json is beside the site.
 // Either gone or the same as what the launcher defaults to. Config.cs is the
 // one place those defaults live, so the example is read against it rather
 // than against numbers copied into this file.
-const cfgText = read('config.example.json');
+const cfgText = read('launcher/config.example.json');
 if (cfgText === null) {
-  yes('config.example.json is gone, so it cannot drift', true);
+  yes('launcher/config.example.json is gone, so it cannot drift', true);
 } else {
   let cfg = null;
   try { cfg = JSON.parse(cfgText); } catch (e) { cfg = null; }
-  yes('config.example.json is valid JSON', cfg !== null);
+  yes('launcher/config.example.json is valid JSON', cfg !== null);
   const cs = read('launcher/app/Config.cs') || '';
   const m1 = /public string ServerAddress = "([^"]+)"/.exec(cs);
   const m2 = /public string ServerPort = "([^"]+)"/.exec(cs);
   const mTheme = /public string Theme = "([^"]+)"/.exec(cs);
   yes('Config.cs defaults can be read (address, port, theme)', !!(m1 && m2 && mTheme));
   if (cfg && m1 && m2 && mTheme) {
-    yes('config.example.json ServerAddress ' + cfg.ServerAddress + ' is the launcher default ' + m1[1],
+    yes('launcher/config.example.json ServerAddress ' + cfg.ServerAddress + ' is the launcher default ' + m1[1],
         cfg.ServerAddress === m1[1]);
-    yes('config.example.json ServerPort ' + cfg.ServerPort + ' is the launcher default ' + m2[1],
+    yes('launcher/config.example.json ServerPort ' + cfg.ServerPort + ' is the launcher default ' + m2[1],
         String(cfg.ServerPort) === m2[1]);
-    yes('config.example.json Theme ' + cfg.Theme + ' is the launcher default ' + mTheme[1],
+    yes('launcher/config.example.json Theme ' + cfg.Theme + ' is the launcher default ' + mTheme[1],
         cfg.Theme === mTheme[1]);
-    yes('config.example.json carries no update feed address, repository or token (#5608)',
+    yes('launcher/config.example.json carries no update feed address, repository or token (#5608)',
         !('UpdateFeedUrl' in cfg) && !('UpdateRepo' in cfg) && !('UpdateToken' in cfg));
   }
-  yes('config.example.json does not name the old product or its box',
+  yes('launcher/config.example.json does not name the old product or its box',
       !/skyrim\s*-?\s*together|25565|192\.135\.119\.166/i.test(cfgText));
 }
 
@@ -156,11 +157,13 @@ if (tracked) {
   // copy of either would only drift again, the way this one did.
   yes('SETUP.md is not tracked', tracked.indexOf('SETUP.md') < 0);
   // #578: one suffix for committed config templates. Root already used
-  // .example; the site file was renamed from config.sample.json.
+  // .example; the site file was renamed from config.sample.json. Since #6300
+  // the launcher's sits beside the launcher, and none is at the top.
   yes('site/config.sample.json is not tracked (suffix unified to .example)',
       tracked.indexOf('site/config.sample.json') < 0);
-  yes('site/config.example.json is tracked (same suffix as root config.example.json)',
+  yes('site/config.example.json is tracked (same suffix as launcher/config.example.json)',
       tracked.indexOf('site/config.example.json') >= 0);
+  yes('no config.example.json is at the top of the repository (#6300)', tracked.indexOf('config.example.json') < 0);
   // The long CLAUDE.md is in the private ops repo since #3693; its
   // tests/test-ops-docs.js holds the same check of it there.
   // The guide is its index and its pages (tests/guide-text.js).

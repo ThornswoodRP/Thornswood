@@ -13,7 +13,7 @@
        each one once, and none twice;
     2. a harness that passes, one that fails, one past its clock (named in
        its header) and one that leaves a process running are each printed
-       as they end, and the summary names the two that failed, the one that
+       as they end, what was left running is ended, and the summary names the two that failed, the one that
        timed out as such, the slowest, and exits 1. A lasting change at the
        checkout's root fails the share and keeps the evidence;
     3. a harness whose clock would not fit in what is left of the budget is
@@ -56,6 +56,11 @@
        LOCALAPPDATA whatever the process is given, so there that half says
        SKIP).
 
+  Every part runs on every machine (#4904). Nightly-Harnesses.ps1 finds what
+  a harness leaves running through a job object on Windows and, elsewhere,
+  through a mark in each harness's environment that /proc shows, so parts 1
+  to 3 and 5 run off Windows too and hold its kill there to the same test.
+
   Writes only into a scratch folder under TEMP, which it removes.
 #>
 [CmdletBinding()]
@@ -91,74 +96,82 @@ function Ran([string]$said) {
 }
 
 try {
-    # The runs need Windows: the runner finds what a harness left running
-    # through Win32_Process. Off Windows they are said as not run (#2957).
-    if ($OnWindows) {
-        # ---- 1. the shares --------------------------------------------------------
-        $a = Join-Path $work 'shares'
-        foreach ($n in 'a', 'b', 'c', 'd', 'e') { Put (Join-Path $a "tests\test-$n.js") "process.exitCode = 0;`n" }
-        Put (Join-Path $a 'tests\test-f.ps1') "exit 0`n"
-        Put (Join-Path $a 'tests\not-a-harness.js') "process.exitCode = 1;`n"
-        Put (Join-Path $a 'voice\tests\test-v.js') "process.exitCode = 0;`n"
-        Put (Join-Path $a 'launcher\tests\test-l.js') "process.exitCode = 0;`n"
-        Put (Join-Path $a 'launcher\tests\helper.js') "process.exitCode = 1;`n"
-        $r1 = Run $a @('-Shard', '1', '-Of', '2')
-        $r2 = Run $a @('-Shard', '2', '-Of', '2')
-        $one = @(Ran $r1.Said); $two = @(Ran $r2.Said)
-        $all = @($one + $two | Sort-Object)
-        $want = @('test-a.js', 'test-b.js', 'test-c.js', 'test-d.js', 'test-e.js', 'test-f.ps1', 'voice/tests/test-v.js', 'launcher/tests/test-l.js' | Sort-Object)
-        Yes ("two shares between them run every harness once, a product's own by its path (" + ($all -join ', ') + ")") (($all -join ',') -eq ($want -join ','))
-        Yes '  and no harness in both' (-not @($one | Where-Object { $two -contains $_ }).Count)
-        Yes ("  each share some of them ({0} and {1})" -f $one.Count, $two.Count) ($one.Count -ge 3 -and $two.Count -ge 3)
-        Yes '  a file that is not test-* is no harness' (-not ($all -contains 'not-a-harness.js'))
-        Yes '  both green, each saying so' ($r1.Code -eq 0 -and $r2.Code -eq 0 -and $r1.Said -match 'every harness passed' -and $r2.Said -match 'every harness passed')
-        $r = Run $a @('-Shard', '3', '-Of', '2')
-        Yes "  a share that is not one of them is refused (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
+    # ---- 1. the shares --------------------------------------------------------
+    $a = Join-Path $work 'shares'
+    foreach ($n in 'a', 'b', 'c', 'd', 'e') { Put (Join-Path $a "tests\test-$n.js") "process.exitCode = 0;`n" }
+    Put (Join-Path $a 'tests\test-f.ps1') "exit 0`n"
+    Put (Join-Path $a 'tests\not-a-harness.js') "process.exitCode = 1;`n"
+    Put (Join-Path $a 'voice\tests\test-v.js') "process.exitCode = 0;`n"
+    Put (Join-Path $a 'launcher\tests\test-l.js') "process.exitCode = 0;`n"
+    Put (Join-Path $a 'launcher\tests\helper.js') "process.exitCode = 1;`n"
+    $r1 = Run $a @('-Shard', '1', '-Of', '2')
+    $r2 = Run $a @('-Shard', '2', '-Of', '2')
+    $one = @(Ran $r1.Said); $two = @(Ran $r2.Said)
+    $all = @($one + $two | Sort-Object)
+    $want = @('test-a.js', 'test-b.js', 'test-c.js', 'test-d.js', 'test-e.js', 'test-f.ps1', 'voice/tests/test-v.js', 'launcher/tests/test-l.js' | Sort-Object)
+    Yes ("two shares between them run every harness once, a product's own by its path (" + ($all -join ', ') + ")") (($all -join ',') -eq ($want -join ','))
+    Yes '  and no harness in both' (-not @($one | Where-Object { $two -contains $_ }).Count)
+    Yes ("  each share some of them ({0} and {1})" -f $one.Count, $two.Count) ($one.Count -ge 3 -and $two.Count -ge 3)
+    Yes '  a file that is not test-* is no harness' (-not ($all -contains 'not-a-harness.js'))
+    Yes '  both green, each saying so' ($r1.Code -eq 0 -and $r2.Code -eq 0 -and $r1.Said -match 'every harness passed' -and $r2.Said -match 'every harness passed')
+    $r = Run $a @('-Shard', '3', '-Of', '2')
+    Yes "  a share that is not one of them is refused (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
 
-        # ---- 2. what each kind of harness looks like ------------------------------
-        $b = Join-Path $work 'kinds'
-        Put (Join-Path $b 'tests\test-1-pass.js') "console.log('PASS  one thing');`nprocess.exitCode = 0;`n"
-        Put (Join-Path $b 'tests\test-2-fail.ps1') "Write-Host 'FAIL  one thing'`nexit 1`n"
-        Put (Join-Path $b 'tests\test-3-hang.js') "// NIGHTLY CLOCK: 3 seconds. A stand-in that never ends.`nconsole.log('started');`nsetInterval(() => {}, 1000);`n"
-        Put (Join-Path $b 'tests\test-4-leaves.js') ("const { spawn } = require('child_process');`n" +
-            "const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });`n" +
-            "c.unref();`nconsole.log('left one running');`nprocess.exitCode = 0;`n")
-        $r = Run $b @()
-        Yes "a share with a failure is red (exit $($r.Code))" ($r.Code -eq 1)
-        Yes '  every harness is printed with its time and what it said' ($r.Said -match '(?m)^--- test-1-pass\.js  \([0-9.]+s[,)]' -and $r.Said -match 'PASS  one thing' -and $r.Said -match 'FAIL  one thing')
-        Yes '  the failed one is named where it failed' ($r.Said -match '::error file=.*?test-2-fail\.ps1::harness failed \(exit 1\)')
-        Yes '  the one past its clock is killed and named, on the clock its header gives' ($r.Said -match '::error file=.*?test-3-hang\.js::harness timed out after 3s and was killed' -and $r.Said -match '--- test-3-hang\.js  \([0-9.]+s, on a 3 s clock it names[,)]')
-        Yes '  what one left running is killed and named' ($r.Said -match '::warning file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
-        Yes '  the summary names both that failed, the one that timed out as such' ($r.Said -match '(?m)^2 harness\(es\) failed: test-2-fail\.ps1, test-3-hang\.js \(timed out\)\s*$')
-        # Which ran longest is the machine's to say: on a busy runner the
-        # PowerShell one can take longer than the 3 s clock the hang is
-        # killed on. So the line is held to the times printed above it: every
-        # harness that ran, each with its own time, longest first.
-        $ran = @{}
-        foreach ($m in [regex]::Matches($r.Said, '(?m)^--- (\S+)  \(([0-9.]+)s')) { $ran[$m.Groups[1].Value] = [double]$m.Groups[2].Value }
-        $slow = [regex]::Match($r.Said, '(?m)^slowest: (.+?)\s*$').Groups[1].Value
-        $listed = @($slow -split ', ' | Where-Object { $_ } | ForEach-Object { $n, $t = $_ -split ' ', 2; [pscustomobject]@{ Name = $n; Secs = [double]($t -replace 's$', '') } })
-        $inOrder = $true
-        for ($i = 1; $i -lt $listed.Count; $i++) { if ($listed[$i].Secs -gt $listed[$i - 1].Secs) { $inOrder = $false } }
-        $same = $listed.Count -eq $ran.Count -and -not @($listed | Where-Object { -not $ran.ContainsKey($_.Name) -or $ran[$_.Name] -ne $_.Secs }).Count
-        Yes ('  and the slowest, longest first, with the times above (' + $slow + ')') ($ran.Count -eq 4 -and $same -and $inOrder -and $r.Said -match '(?m)^all of them, added up: \d+s, in \d+s')
+    # ---- 2. what each kind of harness looks like ------------------------------
+    $b = Join-Path $work 'kinds'
+    Put (Join-Path $b 'tests\test-1-pass.js') "console.log('PASS  one thing');`nprocess.exitCode = 0;`n"
+    Put (Join-Path $b 'tests\test-2-fail.ps1') "Write-Host 'FAIL  one thing'`nexit 1`n"
+    Put (Join-Path $b 'tests\test-3-hang.js') "// NIGHTLY CLOCK: 3 seconds. A stand-in that never ends.`nconsole.log('started');`nsetInterval(() => {}, 1000);`n"
+    # It writes the id of what it leaves running outside the checkout, so
+    # the run can be held to having ended it, not only to naming it (#4904).
+    $leftPid = Join-Path $work 'left.pid'
+    Put (Join-Path $b 'tests\test-4-leaves.js') ("const { spawn } = require('child_process');`n" +
+        "const c = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { detached: true, stdio: 'ignore' });`n" +
+        "require('fs').writeFileSync(" + ($leftPid | ConvertTo-Json) + ", String(c.pid));`n" +
+        "c.unref();`nconsole.log('left one running');`nprocess.exitCode = 0;`n")
+    $r = Run $b @()
+    Yes "a share with a failure is red (exit $($r.Code))" ($r.Code -eq 1)
+    Yes '  every harness is printed with its time and what it said' ($r.Said -match '(?m)^--- test-1-pass\.js  \([0-9.]+s[,)]' -and $r.Said -match 'PASS  one thing' -and $r.Said -match 'FAIL  one thing')
+    Yes '  the failed one is named where it failed' ($r.Said -match '::error file=.*?test-2-fail\.ps1::harness failed \(exit 1\)')
+    Yes '  the one past its clock is killed and named, on the clock its header gives' ($r.Said -match '::error file=.*?test-3-hang\.js::harness timed out after 3s and was killed' -and $r.Said -match '--- test-3-hang\.js  \([0-9.]+s, on a 3 s clock it names[,)]')
+    Yes '  what one left running is killed and named' ($r.Said -match '::warning file=.*?test-4-leaves\.js::harness left 1 process\(es\) running when it ended, now killed: node')
+    $left = $(if (Test-Path -LiteralPath $leftPid) { [int]([IO.File]::ReadAllText($leftPid)) } else { 0 })
+    # Off Windows a killed process whose parent ended stays in /proc as a
+    # zombie (state Z) until init collects it, so that counts as ended.
+    $state = ''
+    if (-not $OnWindows -and $left) { try { $st = [IO.File]::ReadAllText('/proc/' + $left + '/stat'); $state = ($st.Substring($st.LastIndexOf(')') + 2) -split ' ')[0] } catch { $state = '' } }
+    $still = $left -and (Get-Process -Id $left -ErrorAction SilentlyContinue) -and $state -ne 'Z'
+    Yes ("  and it is ended once the run ends (process $left" + $(if ($state) { ', state ' + $state } else { '' }) + ')') ($left -gt 0 -and -not $still)
+    # Nothing is stopped here by that number: once the run has ended it, the
+    # number may be another harness's process (#7922). What this harness
+    # leaves running the gate ends at its end, by its own job or mark.
+    Yes '  the summary names both that failed, the one that timed out as such' ($r.Said -match '(?m)^2 harness\(es\) failed: test-2-fail\.ps1, test-3-hang\.js \(timed out\)\s*$')
+    # Which ran longest is the machine's to say: on a busy runner the
+    # PowerShell one can take longer than the 3 s clock the hang is
+    # killed on. So the line is held to the times printed above it: every
+    # harness that ran, each with its own time, longest first.
+    $ran = @{}
+    foreach ($m in [regex]::Matches($r.Said, '(?m)^--- (\S+)  \(([0-9.]+)s')) { $ran[$m.Groups[1].Value] = [double]$m.Groups[2].Value }
+    $slow = [regex]::Match($r.Said, '(?m)^slowest: (.+?)\s*$').Groups[1].Value
+    $listed = @($slow -split ', ' | Where-Object { $_ } | ForEach-Object { $n, $t = $_ -split ' ', 2; [pscustomobject]@{ Name = $n; Secs = [double]($t -replace 's$', '') } })
+    $inOrder = $true
+    for ($i = 1; $i -lt $listed.Count; $i++) { if ($listed[$i].Secs -gt $listed[$i - 1].Secs) { $inOrder = $false } }
+    $same = $listed.Count -eq $ran.Count -and -not @($listed | Where-Object { -not $ran.ContainsKey($_.Name) -or $ran[$_.Name] -ne $_.Secs }).Count
+    Yes ('  and the slowest, longest first, with the times above (' + $slow + ')') ($ran.Count -eq 4 -and $same -and $inOrder -and $r.Said -match '(?m)^all of them, added up: \d+s, in \d+s')
 
-        # ---- 3. the budget ----------------------------------------------------------
-        $c = Join-Path $work 'budget'
-        Put (Join-Path $c 'tests\test-1-first.js') "// NIGHTLY CLOCK: 10 seconds`nsetTimeout(() => { process.exitCode = 0; }, 3000);`n"
-        Put (Join-Path $c 'tests\test-2-second.js') "// NIGHTLY CLOCK: 10 seconds`nprocess.exitCode = 0;`n"
-        Put (Join-Path $c 'tests\test-3-third.js') "// NIGHTLY CLOCK: 10 seconds`nprocess.exitCode = 0;`n"
-        $r = Run $c @('-BudgetSeconds', '12')
-        Yes "with 12 s to run them in, the first (clock 10) runs and passes" ((@(Ran $r.Said) -join ',') -eq 'test-1-first.js')
-        Yes '  the next two, whose 10 s would not fit after it, are not started' ($r.Said -match '::error file=.*?test-2-second\.js::not run, out of time' -and $r.Said -match '::error file=.*?test-3-third\.js::not run, out of time')
-        Yes '  and are named in the summary, which is still printed' ($r.Said -match "(?m)^2 harness\(es\) not run, out of this share's 12 s; nightly\.yml needs another share: test-2-second\.js, test-3-third\.js\s*$" -and $r.Said -match '(?m)^slowest: test-1-first\.js ')
-        Yes "  so the share is red though nothing that ran failed (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -notmatch 'every harness passed')
-        $r = Run $c @('-BudgetSeconds', '60')
-        Yes "with 60 s all three run and the share is green (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said)).Count -eq 3)
+    # ---- 3. the budget ----------------------------------------------------------
+    $c = Join-Path $work 'budget'
+    Put (Join-Path $c 'tests\test-1-first.js') "// NIGHTLY CLOCK: 10 seconds`nsetTimeout(() => { process.exitCode = 0; }, 3000);`n"
+    Put (Join-Path $c 'tests\test-2-second.js') "// NIGHTLY CLOCK: 10 seconds`nprocess.exitCode = 0;`n"
+    Put (Join-Path $c 'tests\test-3-third.js') "// NIGHTLY CLOCK: 10 seconds`nprocess.exitCode = 0;`n"
+    $r = Run $c @('-BudgetSeconds', '12')
+    Yes "with 12 s to run them in, the first (clock 10) runs and passes" ((@(Ran $r.Said) -join ',') -eq 'test-1-first.js')
+    Yes '  the next two, whose 10 s would not fit after it, are not started' ($r.Said -match '::error file=.*?test-2-second\.js::not run, out of time' -and $r.Said -match '::error file=.*?test-3-third\.js::not run, out of time')
+    Yes '  and are named in the summary, which is still printed' ($r.Said -match "(?m)^2 harness\(es\) not run, out of this share's 12 s; nightly\.yml needs another share: test-2-second\.js, test-3-third\.js\s*$" -and $r.Said -match '(?m)^slowest: test-1-first\.js ')
+    Yes "  so the share is red though nothing that ran failed (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -notmatch 'every harness passed')
+    $r = Run $c @('-BudgetSeconds', '60')
+    Yes "with 60 s all three run and the share is green (exit $($r.Code))" ($r.Code -eq 0 -and (@(Ran $r.Said)).Count -eq 3)
 
-    } else {
-        Write-Host 'SKIP  the runs in 1 to 3: Nightly-Harnesses.ps1 kills what a harness leaves through Win32_Process, which only Windows has'
-    }
 
     # ---- 4. the workflow ------------------------------------------------------
     $y = [IO.File]::ReadAllText((Join-Path $repo '.github\workflows\nightly.yml'))
@@ -197,25 +210,21 @@ try {
     Yes ("  with a budget ($budget s) that leaves room inside the job's $minutes minutes for the rest of it") ($budget -gt 0 -and $minutes -gt 0 -and $budget -le ($minutes * 60 - 180))
     Yes '  and the old inline harness loop is gone from the workflow' ($y -notmatch 'function Run-One' -and $y -notmatch 'function Kill-Left')
 
-    if ($OnWindows) {
-        # ---- 5. named harnesses (-Only, #2970) -----------------------------------
-        $r = Run $a @('-Only', 'test-b.js, voice/tests/test-v.js test-f.ps1')
-        Yes ("-Only runs the named harnesses and no others (" + ((@(Ran $r.Said) | Sort-Object) -join ', ') + ")") (((@(Ran $r.Said) | Sort-Object) -join ',') -eq ((@('test-b.js', 'test-f.ps1', 'voice/tests/test-v.js') | Sort-Object) -join ','))
-        Yes "  split by commas or spaces, and green when they pass (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match 'every harness passed')
-        # In the order given (12 Nov 2026): Run-Gate.ps1 hands a share's
-        # names longest first, and one at a time each ends before the next.
-        $r = Run $a @('-Only', 'test-e.js test-a.js voice/tests/test-v.js test-c.js')
-        Yes ("  and starts them in the order given, not by name (" + ((Ran $r.Said) -join ', ') + ")") ($r.Code -eq 0 -and ((Ran $r.Said) -join ',') -eq 'test-e.js,test-a.js,voice/tests/test-v.js,test-c.js')
-        $r = Run $a @('-Only', 'test-b.js test-nope.js')
-        Yes "  a name that is no harness is refused and nothing runs (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count -and $r.Said -match 'no such harness here, so nothing was run: test-nope\.js')
-        $r = Run $a @('-Only', 'not-a-harness.js')
-        Yes "  a file that is not test-* cannot be named into a run (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
-        $r = Run $b @('-Only', 'test-2-fail.ps1')
-        Yes "  a named harness that fails turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$')
+    # ---- 5. named harnesses (-Only, #2970) -----------------------------------
+    $r = Run $a @('-Only', 'test-b.js, voice/tests/test-v.js test-f.ps1')
+    Yes ("-Only runs the named harnesses and no others (" + ((@(Ran $r.Said) | Sort-Object) -join ', ') + ")") (((@(Ran $r.Said) | Sort-Object) -join ',') -eq ((@('test-b.js', 'test-f.ps1', 'voice/tests/test-v.js') | Sort-Object) -join ','))
+    Yes "  split by commas or spaces, and green when they pass (exit $($r.Code))" ($r.Code -eq 0 -and $r.Said -match 'every harness passed')
+    # In the order given (12 Nov 2026): Run-Gate.ps1 hands a share's
+    # names longest first, and one at a time each ends before the next.
+    $r = Run $a @('-Only', 'test-e.js test-a.js voice/tests/test-v.js test-c.js')
+    Yes ("  and starts them in the order given, not by name (" + ((Ran $r.Said) -join ', ') + ")") ($r.Code -eq 0 -and ((Ran $r.Said) -join ',') -eq 'test-e.js,test-a.js,voice/tests/test-v.js,test-c.js')
+    $r = Run $a @('-Only', 'test-b.js test-nope.js')
+    Yes "  a name that is no harness is refused and nothing runs (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count -and $r.Said -match 'no such harness here, so nothing was run: test-nope\.js')
+    $r = Run $a @('-Only', 'not-a-harness.js')
+    Yes "  a file that is not test-* cannot be named into a run (exit $($r.Code))" ($r.Code -eq 2 -and -not (Ran $r.Said).Count)
+    $r = Run $b @('-Only', 'test-2-fail.ps1')
+    Yes "  a named harness that fails turns the run red (exit $($r.Code))" ($r.Code -eq 1 -and $r.Said -match '(?m)^1 harness\(es\) failed: test-2-fail\.ps1\s*$')
 
-    } else {
-        Write-Host 'SKIP  the runs in 5: Nightly-Harnesses.ps1 kills what a harness leaves through Win32_Process, which only Windows has'
-    }
 
     # ---- 6. the workflow that runs them on demand -----------------------------
     $h = [IO.File]::ReadAllText((Join-Path $repo '.github\workflows\harnesses.yml'))

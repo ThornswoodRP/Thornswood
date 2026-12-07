@@ -16,13 +16,15 @@ When the face is done they are dressed in a plain tunic and boots. A
 riekling is dressed in the riekling cut of the same tunic and in
 footwraps instead, because the tunic and boots are cut for the other peoples and
 do not fit a riekling (Patrick, 12 October 2026). The
-panel behind K opens on its own. It keeps the keyboard until creation is
-complete: K, Escape and waiting do not dismiss it or release movement in
-the hall. Close Skyrim remains available and asks for confirmation. On it:
+panel behind K opens on its own and normally keeps the keyboard until
+creation is complete. Close Skyrim remains available and asks for
+confirmation. On it:
 
-- **Starting Location.** The town they wake in. This one is required before they leave
-  the hall. Confirming it sends them to that town's start spot, not its inn
-  (#2622).
+- **Starting Location.** The town they wake in. Select a town from the list or
+  use **Choose at a door** to walk to one of the nine hold doors. Activating a
+  door marks its town and returns to Review. Press K or Escape while walking
+  to return with your current choices. Confirm in Review sends you to the
+  town's start spot (#2622).
 - **Class.** Hunter, Fisher, Gatherer, Miner or Farmer. Can be left for
   later and picked in the world from the same panel. Until it is picked,
   every seam, carcass, plant, fishing spot and crop turns them away.
@@ -36,16 +38,43 @@ tab on the left through Review, including Skill tree and Profession guides.
 Profession has no Back button. Next stays grey until a profession and its
 half (or both Mage schools), a class, or Choose later is selected on the
 corresponding choice page. Starting Location requires a town. Reference
-pages require no selection. Choose later only defers that choice; the panel
-keeps the keyboard and movement stays blocked until Review is confirmed.
+pages require no selection. Choose later defers that choice. Confirming Review
+ends creation and opens the selected starting location.
 
-They are handed 40 gold once, and nothing else, except a tool at the
-moment a pick that needs one is made: a pickaxe for a Miner, a
+New characters receive two pieces of Bread and two bottles of clean water
+in the creation hall. The starting purse is 40 gold. The class or profession
+pick hands over its essential tool: a pickaxe for a Miner, a
 woodcutter's axe for a Woodworker, a shovel and seed for a Farmer, a
 crude fishing pole for a Fisher, and for the bench trades (#3162) a
 hammer for a Smith, a pair of shears for a Tailor, a wooden ladle for a
 Cook, an alembic for an Alchemist and a rune knife for an Enchanter. The
-tool has 50 uses.
+tool has 50 uses. It works from the pack, and using or equipping it there
+does nothing, so the line that hands it over says so and names the press:
+E on an ore vein or a salt seam, a chopping block, an empty farm plot, or a
+salmon or a clam in the water, and for a bench tool that every piece of the
+trade made at a bench asks for it (#7478).
+
+| Choice | Additional supplies |
+| --- | --- |
+| Hunter | 1 Long Bow and 12 Iron Arrows |
+| Bulwark | 1 Iron Shield |
+| Berserker | 1 Iron Greatsword |
+| Blightbrewer | 2 Red Mountain Flowers and 2 Nightshade |
+| Physicker | 2 Imp Stool and 2 Eyes of Sabre Cat |
+| Hearthcook | 1 Salt Pile, 1 Cabbage, and 1 Leek |
+| Confectioner | 1 Red Apple, 1 Sack of Flour, and 1 Butter |
+| Platewright | 1 Iron Ingot, 1 Leather, and 1 Poor Charcoal |
+| Edgewright | 1 Iron Ingot, 1 Leather Strip, and 1 Poor Charcoal |
+| Enchanter, either half | 1 filled Petty Soul Gem |
+| Liverywright | 2 Thread |
+| Haberdasher | 1 Tundra Cotton |
+| Woodwright | 2 Firewood, 1 Leather Strip, and 2 Tundra Cotton |
+| Charburner | 2 Firewood |
+
+Farmers receive three each of Cabbage, Leek, and Potato alongside their
+shovel. Gatherers start by picking novice plants such as thistle and
+tundra cotton. Mages choose two novice spells. Alchemists eat one of each
+ingredient to learn its taste and keep the second pair for the lab.
 
 The towns are Whiterun, Riften, Solitude, Windhelm, Markarth, Falkreath,
 Morthal, Dawnstar and Winterhold (`game\data\chargen.json`). The arrival
@@ -54,6 +83,15 @@ Whiterun, Solitude, Windhelm and Riften, Understone Keep in Markarth, and
 a quiet spot of each of the other four. The inn spot is kept for staff, as
 `/tp <town> inn`. A death wakes them at the nearest temple or Hall of the
 Dead instead. See [Death](death.md).
+
+The appearance menu groups skin, facial tints, and hair color under
+**Colors**, and native warpaint under **Paints**. Face and Hair hold shape
+and style choices. The same slider appears in only one category. RaceMenu
+body overlays are separate from the native warpaint masks. RaceMenu
+shows a category when the current race and sex have a usable control
+for it. A single paint or color control can offer several choices. RaceMenu
+shows a category when the current race and sex have a usable control
+for it. A single paint or color control can offer several choices.
 
 Nothing about a character is chosen in the launcher. Skyrim's own
 levelling is off, so the face menu does not start a perk tree.
@@ -76,7 +114,8 @@ server sees it done, in any order:
 3. Find the notice board in the town and press E on it. Its drop box is not
    the board.
 4. Do one piece of your own work: a seam, a log, a fish, a crop, a plant, a
-   hunt, or something made at a bench.
+   hunt, or something made at a bench. The step names each tool the picks
+   handed over and what to press with it, in the handover's words.
 5. Go back to the Cook.
 
 The Cook is the start town's guild Cook, from the trader list
@@ -98,8 +137,7 @@ The first time, the Cook gives the errand: find the notice board, do a piece
 of your own work, and come back. Before both are done the Cook says which
 are left. After them the errand is finished, and the Cook names where the
 guild's trader of your own profession stands in that hold, for a Smith,
-Woodworker, Tailor, Enchanter, Cook or Alchemist. Nothing is handed over:
-the 40 gold and the tool are the whole start. The page goes when the errand
+Woodworker, Tailor, Enchanter, Cook or Alchemist. The page goes when the errand
 is finished, and **Put this away** on it takes it off at any time.
 
 Only a character who arrives from the hall has first steps. A character

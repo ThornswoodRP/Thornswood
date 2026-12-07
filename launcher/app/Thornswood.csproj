@@ -2,7 +2,7 @@
   <!--
     The launcher (#4823): Avalonia on .NET 10, Windows only, compiled to
     native code and self-contained, so it needs nothing installed on the PC.
-    Decided by Patrick on 27 Oct 2026 (docs/studies/launcher-stack/README.md):
+    Decided by Patrick on 27 Oct 2026 (docs/studies/launcher-stack.md):
     measured on One, the native build starts in 0.5 seconds in one process,
     against 3.7 seconds and eight processes for the WPF launcher it replaces.
 
@@ -56,6 +56,8 @@
     <PackageReference Include="Avalonia" Version="12.2.0" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
+    <!-- Used only when someone opens an MP4 or WebM from Gallery. -->
+    <PackageReference Include="Avalonia.Controls.WebView" Version="12.1.2" />
     <!-- Avalonia brings Avalonia.BuildServices, whose only part is a build
          step that starts a process to send Avalonia statistics about each
          build. Nothing of it is used: the launcher sends nothing nobody asked

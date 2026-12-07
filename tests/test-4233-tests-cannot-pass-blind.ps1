@@ -7,7 +7,7 @@
   where the part they check went wrong, so that part could never fail. This
   runs each of them on a scratch folder where that part goes wrong and holds
   it to failing:
-    1. test-bodies-retired.ps1, given a game folder whose female body cannot
+    1. scripts\tests\test-bodies-retired.ps1, given a game folder whose female body cannot
        be read, or is not there: a failure, not a SKIP saying the body is
        still the nude one or that there is no game folder.
     2. test-third-party.js, given a Vortex mods folder with no Client Runtime
@@ -38,7 +38,7 @@ $savedEnv = @{}
 foreach ($n in @('THORNSWOOD_VORTEX_MODS', 'THORNSWOOD_PROFILE', 'THORNSWOOD_INSTALL')) { $savedEnv[$n] = [Environment]::GetEnvironmentVariable($n) }
 try {
     # ---- 1. test-bodies-retired ------------------------------------------------
-    $bodies = Join-Path $PSScriptRoot 'test-bodies-retired.ps1'
+    $bodies = Join-Path (Split-Path -Parent $PSScriptRoot) (Join-Path 'scripts' (Join-Path 'tests' 'test-bodies-retired.ps1'))
     $game = Join-Path $T 'Thornswood'
     $assets = Dir (Join-Path $game (Join-Path 'Game' (Join-Path 'Data' (Join-Path 'meshes' (Join-Path 'actors' (Join-Path 'character' 'character assets'))))))
     [IO.File]::WriteAllText((Join-Path $assets 'femalebody_1.nif'), 'this is not a nif')

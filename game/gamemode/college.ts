@@ -243,8 +243,9 @@
       '    var pc = sp.Game.getPlayer();',
       '    if (!pc) { return; }',
       '    st.thornswoodTakeAt = v.at;',
+      '    var formOf = ' + clientFormOfDesc() + ';',
       '    for (var i = 0; i < v.ids.length; i++) {',
-      '      var spell = sp.Spell.from(sp.Game.getFormEx(v.ids[i]));',
+      '      var spell = sp.Spell.from(formOf(sp, v.ids[i]));',
       '      if (spell && pc.hasSpell(spell)) { pc.removeSpell(spell); }',
       '    }',
       '  } catch (e) { }',
@@ -320,10 +321,12 @@
     var s = C.stateOf(actorId);
     var take = [], names = [];
     for (var i = 0; i < ids.length; i++) {
-      if (!ids[i] || take.indexOf(ids[i]) !== -1) { continue; }
+      if (!ids[i]) { continue; }
       var desc = descOfId(ids[i]);
-      var kind = desc ? spellKind(ids[i]) : null;
-      if (desc && offBook(s, desc, kind)) { take.push(ids[i]); names.push(kind.name); }
+      if (!desc || take.indexOf(desc) !== -1) { continue; }
+      var kind = spellKind(ids[i]);
+      // The order names each spell by its plugin, never the raw id (#6245).
+      if (offBook(s, desc, kind)) { take.push(desc); names.push(kind.name); }
     }
     if (!take.length) { return; }
     try { mp.set(actorId, TAKE_PROPERTY, { ids: take, at: now() }); } catch (e) { clog(hex(actorId), 'could not order', names.join(', '), 'taken back:', e); return; }
@@ -494,7 +497,7 @@
     }
     if (!rec || rec.until || t >= rec.start + STRAIN.window * 1000) {
       rec = strain[actorId] = { start: t, n: 0, until: 0 };
-      setTimeout(guardOf('strainWindow', function () {
+      setTimeout(guard('strainWindow', function () {
         if (strain[actorId] === rec && !rec.until) { delete strain[actorId]; push(actorId); }
       }), STRAIN.window * 1000 + 50);
     }
@@ -504,15 +507,13 @@
       clog(hex(actorId), 'restoration refused for', STRAIN.refused, 'seconds after', rec.n, 'casts');
       tell(actorId, 'Your restoration is strained: for ' + STRAIN.refused + ' seconds no restoration spell takes, ' +
            'and your stamina and health come back slower.');
-      setTimeout(guardOf('strainRefused', function () {
+      setTimeout(guard('strainRefused', function () {
         if (strain[actorId] === rec) { delete strain[actorId]; push(actorId); }
       }), STRAIN.refused * 1000 + 50);
     }
     push(actorId);
     return rec;
   }
-
-  function guardOf(name, fn) { return (typeof guard === 'function') ? guard(name, fn) : fn; }
 
   // ------------------------------------------------------------ withered --
   var WITHERED = {
@@ -576,7 +577,7 @@
     if (witherTimers[actorId] && witherTimers[actorId].until === until) { return; }
     var mine = { until: until };
     witherTimers[actorId] = mine;
-    setTimeout(guardOf('witheredEnds', function () {
+    setTimeout(guard('witheredEnds', function () {
       if (witherTimers[actorId] !== mine) { return; }
       delete witherTimers[actorId];
       if (witheredRead(actorId).until > now()) { return; }
@@ -718,6 +719,10 @@ mp.onUpdateEquipmentAttempt = guard('onUpdateEquipmentAttempt', function (actorI
   // without onEquipItemAttempt. See the cuffs block.
   var cuffsEq = globalThis.__thornswoodCuffs;
   if (cuffsEq && cuffsEq.equipped) { cuffsEq.equipped(actorId, equipment); }
+  // Clothes on or off move the warmth from now, the time before banked in
+  // what was worn then (#6479). See dressed() in the needs block.
+  var needsEq = globalThis.__thornswoodNeeds;
+  if (needsEq && needsEq.dressed) { needsEq.dressed(actorId); }
 });
 // ==== end thornswood college ====
 

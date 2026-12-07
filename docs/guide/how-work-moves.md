@@ -46,10 +46,9 @@ The short form of the rules. The same decisions, with the dates they were made, 
   shared no history with main and was deleted on 31 Oct (#4177).
 - Nobody pushes to main any more, Patrick included. Everything goes through a
   pull request. This replaces the 18 Sep decision that his own work went
-  straight to main. GitHub refuses a push to main from write access. It does
-  not refuse one from the admin account: with `enforce_admins` off, GitHub
-  holds an admin to none of main's rules, so for the admin this is a team rule
-  kept by hand.
+  straight to main. GitHub refuses a push to main from everybody, the admin
+  account included: main's ruleset requires a pull request and lets nobody
+  past it, whatever `enforce_admins` on branch protection says.
 - What branch protection on main enforces, since 25 Sep:
   `enforce_admins` is **off**, branch protection itself names no check,
   required approving reviews is **0**, and the code owner review is **off**.
@@ -58,10 +57,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   anybody on the team merges their own pull request once `Build check result`
   (the build check, on GitHub's hosted runners) is green and they are confident in the
   change. A merge gets no line in #staff-updates (Patrick, 22 Oct: that
-  channel is only for what staff must act on). Nobody waits for Patrick. What GitHub does hold write
-  access to on main: a change comes through a pull request (with no approval
-  needed), and a force push or deleting main is refused. None of that applies
-  to the admin account while `enforce_admins` is off.
+  channel is only for what staff must act on). Nobody waits for Patrick. What GitHub holds everybody to
+  on main, the admin account included: a change comes through a pull request
+  (with no approval needed), and a force push or deleting main is refused.
+  Main's ruleset holds these, so `enforce_admins` being off lets nobody past.
   Branch protection still enforces no build check, but main's ruleset does:
   on 25 Sep 35 pull requests were merged with their VPS build red and 18 with
   no build at all, and main went red with them, so since 31 Oct (#3683,
@@ -83,8 +82,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   `outside work`, which carries the work of somebody outside the team: it
   merges only when Patrick says so for that person (8 Nov 2026), whoever
   opened the pull request that carries it. One that changes what runs on the
-  box (a workflow, the deploy gate, a verb list, or a file a verb runs or
-  reads, as the verb lists name them) is left off unless it is Patrick's,
+  box (a workflow, the deploy gate, a verb list, a file a verb runs or
+  reads, as the verb lists name them, or a script that changes the box over
+  ssh itself, as `records/remote-commands.json` maps it, #7443) is left off
+  unless it is Patrick's,
   and a Claude session's branch (`claude/...`) is not his for this, though
   GitHub names him as its author: it merges on his Main card in the Hermes
   app, which Bramble opens (Patrick, 15 Nov 2026). Nobody turns auto-merge
@@ -105,7 +106,8 @@ The short form of the rules. The same decisions, with the dates they were made, 
   straight to main, was turned on that day, since Ship writes nothing to the
   repository now: the launcher's number is worked out from git, never
   committed (#5179). It was off again by 25 Sep and is
-  off today, which is why the admin account is not held to main's rules.
+  off today. That leaves the admin account free of branch protection's
+  rules only; main's ruleset holds it to the same rules as everybody.
   Check which it is rather than assuming, because this paragraph was wrong
   for a day before anybody looked:
   `gh api repos/ThornswoodRP/Thornswood/branches/main/protection`
@@ -152,10 +154,12 @@ The short form of the rules. The same decisions, with the dates they were made, 
   a setting name (WEBVIEW2_LIKE_THIS), a name out of the code (PutInServerOrder,
   camelCase), our own words for how we work (demoting, worktree, squash, CI),
   and the same line twice. On 26 and 27 Sep all of those went out to the
-  launcher, the site and Discord. And "The load order moved, so start a new
-  character" is added by Publish-Update only when the plugins that are on, or
-  their order, really changed; it used to follow any byte of plugins.txt and
-  told testers to start over three times in two days. The shape:
+  launcher, the site and Discord. Changes to the enabled plugin order are
+  recorded in the publishing log. Existing characters carry forward, and
+  changes that move full plugin indices require a verified migration before
+  the collection can be published. See
+  [Changing the collection](../COLLECTION-CHANGES.md#changing-the-order-or-a-rule).
+  The shape:
 
   ```
   .\scripts\release\Ship.ps1 -Channel dev "The Downgrade button shows its progress and says why it stopped
@@ -278,7 +282,10 @@ The short form of the rules. The same decisions, with the dates they were made, 
   gate harnesses" says what each share runs (#5183): on a pull request only
   the harnesses its change can reach, from the map main's nightly trace keeps
   (`.github\workflows\gate-map.yml`), and then the shares' names end in
-  ", what the change reaches"; on main the whole gate. It splits them by the
+  ", what the change reaches"; on main and in the merge queue the whole
+  gate (when the newest content build cannot check some content checks,
+  those wait for the merge release and the names end in ", content checks
+  at release", which main takes from a queue run as its own). It splits them by the
   seconds each took when traced, so the shares end together, and its log
   says why each one runs. A change that reaches no harness on a platform
   starts no runner there. Main runs the whole gate after a pull request that
@@ -330,8 +337,8 @@ this is the long form.
   shipped is already on GitHub and every other machine can `git pull` exactly
   that.
 - **Every change goes through a pull request, Patrick's included.** Nobody
-  pushes to main from any machine. GitHub refuses it from write access; from
-  the admin account it does not, so there it is our rule. `git checkout -b
+  pushes to main from any machine. GitHub refuses it from everybody, the
+  admin account included, since main's ruleset lets nobody past it. `git checkout -b
   <name>/what-it-is` (your name, then a slash; a Claude uses `claude/`; older
   branches use `gavin/`), small
   commits with plain messages, `git push -u origin <branch>`, then
@@ -341,10 +348,9 @@ this is the long form.
   required approving reviews is 0; the code owner review is off. Main's
   ruleset (since 31 Oct, #3683) is what holds the checks: it requires
   `Build check result`, `Test tasks in the pull request` and
-  `Release note` of everybody, the admin account included. For write access a change
-  still has to come through a pull request, and a force push or deleting
-  main is refused; with `enforce_admins` off, GitHub holds an admin to none
-  of main's rules. The build check,
+  `Release note` of everybody, the admin account included. The same ruleset
+  makes every change come through a pull request and refuses a force push
+  or deleting main, and it lets nobody past it, the admin account included. The build check,
   `Build check result` in `.github/workflows/build-pr.yml`, runs on every pull
   request on GitHub's runners, and main's ruleset makes it a setting, not only
   a rule of ours:
@@ -352,8 +358,11 @@ this is the long form.
   merges it once `Build check result` is green, which main's ruleset requires
   of everybody (#5182). Open it as a draft while it is not ready. Somebody else on the team reading a pull request first is a habit,
   not a setting. `.github/CODEOWNERS` asks the rest of the team for a review when
-  a pull request touches one of the shared files, and blocks nothing while
-  the code owner review is off. The settings change without a commit, so
+  a pull request touches one of the shared files, `Ship.ps1` or
+  `Ship-Rules.ps1`, or a launcher file that reads and checks an update
+  (`GitHub.cs`, `VeloUpdate.cs`, `VeloRecord.cs`, `VeloPackage.cs` and
+  `Signature.cs`, #6092), and blocks nothing while the code owner review is
+  off. The settings change without a commit, so
   read them rather than this paragraph:
   `gh api repos/ThornswoodRP/Thornswood/branches/main/protection`
 - **One fix per pull request.** A branch that changes eight things is eight

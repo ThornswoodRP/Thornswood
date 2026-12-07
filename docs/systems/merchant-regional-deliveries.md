@@ -11,7 +11,7 @@ Master professions require their named mastered half. Master classes require cla
 | Offering specialist and exact reference | Rank and requirement | Complete parcel | Existing source references | Personal rest |
 | --- | --- | --- | --- | --- |
 | Smith `19df1:Skyrim.esm` | novice, smith, platewright | 1 Fur Helmet (`6f39e:Skyrim.esm`); 1 Woodcutter's Axe (`2f2f4:Skyrim.esm`) | `849:MoreCraftableEquipment.esp`; `1548e:Thornswood-Content.esp` | 6 hours |
-| Smith `19df1:Skyrim.esm` | advanced, smith, platewright | 2 Ancient Nord Armor (`18388:Skyrim.esm`); 1 Leather Bracers (`13921:Skyrim.esm`) | `f46cc:Skyrim.esm`; `dca03:Skyrim.esm` | 12 hours |
+| Smith `19df1:Skyrim.esm` | advanced, smith, platewright | 2 Steel Armor (`13952:Skyrim.esm`); 1 Leather Bracers (`13921:Skyrim.esm`) | `dd975:Skyrim.esm`; `dca03:Skyrim.esm` | 12 hours |
 | Smith `19df1:Skyrim.esm` | expert, smith, platewright | 2 Elven Helmet (`1391d:Skyrim.esm`); 2 Fur Bracers (`6f39b:Skyrim.esm`) | `dc9fd:Skyrim.esm`; `848:MoreCraftableEquipment.esp` | 24 hours |
 | Smith `19df1:Skyrim.esm` | master, smith, edgewright | 2 Stalhrim Battleaxe (`1cdb4:Dragonborn.esm`); 2 Woodcutter's Axe (`2f2f4:Skyrim.esm`) | `2b076:Dragonborn.esm`; `1548e:Thornswood-Content.esp` | 48 hours |
 | Woodworker `19dd0:Skyrim.esm` | advanced, woodworker, woodwright | 2 Nordic Bow (`26232:Dragonborn.esm`); 1 Crude Fishing Pole (`15498:Thornswood-Content.esp`) | `2b07f:Dragonborn.esm`; `1549c:Thornswood-Content.esp` | 12 hours |
@@ -79,7 +79,7 @@ Master professions require their named mastered half. Master classes require cla
 | Tailor `198ac:Skyrim.esm` | expert, tailor, haberdasher | 2 Fur Cloak (Snowy Sabre) (`2885:Cloaks&Capes.esp`); 2 Green Robes (`10cff0:Skyrim.esm`) | `2e06:Cloaks&Capes.esp`; `9a0:MoreCraftableEquipment.esp` | 24 hours |
 | Tailor `198ac:Skyrim.esm` | master, tailor, haberdasher | 3 Fur Cloak (White) (`1d8e:Cloaks&Capes.esp`); 3 Fur Cloak (Snowy Sabre) (`2885:Cloaks&Capes.esp`) | `2e03:Cloaks&Capes.esp`; `2e06:Cloaks&Capes.esp` | 48 hours |
 | Enchanter `198c5:Skyrim.esm` | novice, enchanter, wardweaver | 1 Hooded Necromancer Robes (`82a:MoreCraftableEquipment.esp`); 1 Hooded Green Robes (`10cfec:Skyrim.esm`) | `9b5:MoreCraftableEquipment.esp`; `9a2:MoreCraftableEquipment.esp` | 6 hours |
-| Enchanter `198c5:Skyrim.esm` | advanced, enchanter, wardweaver | 2 Ancient Nord Helmet (`56a9e:Skyrim.esm`); 1 Hooded Red Robes (`10cfeb:Skyrim.esm`) | `f46d0:Skyrim.esm`; `9a8:MoreCraftableEquipment.esp` | 12 hours |
+| Enchanter `198c5:Skyrim.esm` | advanced, enchanter, wardweaver | 2 Steel Helmet (`13954:Skyrim.esm`); 1 Hooded Red Robes (`10cfeb:Skyrim.esm`) | `dd977:Skyrim.esm`; `9a8:MoreCraftableEquipment.esp` | 12 hours |
 | Enchanter `198c5:Skyrim.esm` | expert, enchanter, wardweaver | 2 Glass Helmet (`1393b:Skyrim.esm`); 2 Mythic Dawn Robes (`841:MoreCraftableEquipment.esp`) | `dca11:Skyrim.esm`; `9b1:MoreCraftableEquipment.esp` | 24 hours |
 | Enchanter `198c5:Skyrim.esm` | master, enchanter, bladebinder | 2 Stalhrim Boots (`1cd9e:Dragonborn.esm`); 2 Ragged Robes (`13105:Skyrim.esm`) | `2b070:Dragonborn.esm`; `924:MoreCraftableEquipment.esp` | 48 hours |
 | Cook `198a0:Skyrim.esm` | advanced, cook, hearthcook | 2 Braided Bread (`9db:HearthFires.esm`); 1 Potato Bread (`3537:HearthFires.esm`) | `a11:HearthFires.esm`; `117f8:HearthFires.esm` | 12 hours |

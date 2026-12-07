@@ -25,7 +25,11 @@ pwsh scripts/vps/Box-Run.ps1 -Line 'Apply-Discord'
 
 `-Check` says what it would change, and `-Audit` reads the live server
 against the plan, with who changed channels, permissions and roles in
-Discord's audit log over the last week. `-Record` writes the plan as the
+Discord's audit log over the last week. It also lists every forum post
+with its pictures and link, and prints in full the posts of each forum the
+plan marks `read=True` (#lawspeakers-saga), each message with its author and
+when it was last edited, so the laws written there are read off the server
+and nobody pastes them. `-Record` writes the plan as the
 record and asks Discord nothing: once, when there is no record and `-Audit`
 says the live server is the plan. It never writes over a record.
 
@@ -110,6 +114,10 @@ name and no run makes them again.
 
 ### Out of Character
 
+Members can post in `#roleplay-connections` to find people for scenes and
+character ties. The Roleplay connections pings button in `#welcome` lets
+people opt into meetup notifications from staff.
+
 One general, `#general-chat`: a second one only ever splits the same
 conversation in half. Its topic is written by the builder, from the plan.
 `#welcome-travelers` is
@@ -141,13 +149,15 @@ and a `<Hold> Court` voice room. A hold's Citizen role opens its category.
 ### The ping buttons
 
 `#welcome` has the bot's two ping buttons (`bot_pings.py`, moved there from
-under the holds on 12 Nov 2026), so every Member can press them. News Pings
-is pinged when the bot posts a change to the live server in `#news`, and
-Updates Pings when it warns of a live game server restart in `#updates`.
-Staff who took a role are pinged on the staff side as well: News Pings for a
-dev release in `#staff-news`, Updates Pings for a dev server restart in
-`#staff-updates` (Patrick, 15 Nov 2026). Pressing one again takes the role
-off.
+under the holds on 12 Nov 2026), so every Member can press them. Updates
+Pings is pinged when the bot posts a change to the live server in `#updates`,
+and Announcements Pings when it warns of a live game server restart in
+`#announcements`. Staff who took a role are pinged on the staff side as well:
+Updates Pings for a dev release in `#staff-news`, Announcements Pings for a
+dev server restart in `#staff-updates` (Patrick, 15 Nov 2026). Pressing one
+again takes the role off. Patrick renamed the channels and the roles on 28 Nov
+2026: `#updates` was called news and `#announcements` was called updates, and the bot
+renamed News Pings and Updates Pings to match, so each kept its holders.
 
 ### The factions
 
@@ -203,8 +213,8 @@ kept from `ThornswoodRP/Thornswood`, every five minutes (`KNOWN_ISSUES_EVERY`,
 never under a minute), with a token for that repository's issues: the one
 the box admin service's App makes every half hour into
 `C:\Thornswood-Admin\for-bot\github-token.json` (`GITHUB_TOKEN_FILE`), issues
-write on Thornswood alone (#5184), or while that has none, `GITHUB_TOKEN` from
-`bot.env.json`. Reading them is all these forums need; the token
+write on Thornswood alone (#5184). The old `GITHUB_TOKEN` in `bot.env.json`
+is no longer read (#6073): it expired. Reading them is all these forums need; the token
 also needs issues write, for the comments the bot leaves on an issue and for
 Report a problem below, which files new ones. No token, none is kept, said
 once in the log.
@@ -257,6 +267,13 @@ once in the log.
   confirm creation, the bot keeps checking for that receipt before recording
   the post. It does not send another copy while the outcome is uncertain.
   Staff close a test task in Discord once it is confirmed.
+  A tester's mark on a post's first message is written on its issue
+  (#8126, `bot_marks.py`): a white check mark from a playtester or staff
+  member writes `Checked: passed`, which takes the post down, and a red
+  cross files the finding and writes `Checked: failed` naming it, both with
+  who, when and the post's replies. The same holds in `#dev-test-tasks`.
+  Each mark is written once (`test-marks.json` in the data folder), and
+  each time the bot connects it writes the marks made while it was away.
 - `#dev-test-tasks`, in Staff and seen only by staff (Patrick, 12 Oct): one
   post per issue from its last `Test task:` comment that has `Server: Dev`
   straight under its first line, tagged Dev. That is a check only a dev can do: it
@@ -379,11 +396,59 @@ board themselves, from two places, and each one becomes an issue in
 
 The logs are never copied into the issue. They reach the site from the
 launcher when the game closes, as they always have, and the issue links the
-hub's Sessions page at that session (`/sessions?find=<session>`), or, from
-Discord, at the account's sessions. What the tester typed goes into the
+hub's Sessions page at that session (`/sessions?find=<session>`). The
+repository is public, so nothing that says who sent a report or where they
+stood goes in the issue: no Discord id, not even in a link (#7820), and no
+name, profile, cell or position (#5505). A problem from the game names its
+row in the site's inbox by id (`report i...`), which the Inbox on the hub
+shows beside the character and place, and which goes at 365 days with the
+other reports. A problem from Discord has no row there; the bot's post for
+it in the staff channel names the sender beside the issue's number. Either
+way that post links the account's sessions by Discord id, which is where a
+report from Discord, or one with no open session, sends staff. What the
+tester typed goes into the
 issue inside a `<pre>` block, so nothing in it can mention anybody or turn
 into markup. `bot\tests\test-3155-problems.py` holds the bot's half and
-`tests\test-3155-report-problem.js` the game's and the site's.
+`tests\test-3155-report-problem.js` the game's and the site's, and
+`bot\tests\test-5505-report-issue-private.py` that nothing of who or where
+reaches the issue.
+
+**Posts in #suggestions and #test-findings** (#8125). Until 6 Dec 2026
+nothing read these two forums: every suggestion and finding posted there
+reached the board only when somebody copied it by hand, and no post was told
+what became of it. `watch_posts` (`bot_posts.py`) reads both every
+`KNOWN_ISSUES_EVERY` seconds and files each new post once, oldest first, as
+an issue labelled `Suggestion` (#suggestions, `SUGGESTIONS_CHANNEL`) or
+`Tester report` (#test-findings), with `triage` and the `area:` label each of
+the post's forum tags names by its name (a tag called Launcher gives
+`area: Launcher`). A post whose tags name no area gets one from its title,
+by `area-label.yml`. The issue holds the post's words in a `<pre>` block, with
+Discord ids and email addresses left out, the forum and the post's title as
+the way back, and never who wrote it: a link to the post would be a run of
+Discord ids on a public board. The bot's own posts are not filed, and one
+person's posts are filed five an hour; more wait on the forum for the next
+hour.
+
+The post is answered with its issue at once, and again whenever the issue's
+outcome changes: put on the roadmap (with its column), closed as done,
+closed without the change, closed as a duplicate, or opened again. Once every
+issue a post is on is closed and the post has been told, the post is
+archived, so the forum's open list is what is still being worked on (Patrick,
+6 Dec 2026); an answer after that, for an issue opened again, brings it back
+up. `KEPT_UP` names the posts that stay up even when done: Kaltec's findings
+in #test-findings, at Patrick's word. The board
+is read as one list of the issues changed since the last pass.
+`data\forum-posts.json` is the record, written after every step. A post is
+marked as being filed before GitHub is asked, and the mark goes into the
+issue as an HTML comment, so a stop between GitHub making the issue and the
+record holding its number finds that issue by its mark rather than filing a
+second. A refusal from GitHub or Discord is said once in the staff channel
+and the post waits, filed or answered as soon as it is taken. Discord giving
+a post's words as empty means the bot's Message Content Intent is off, and is
+said once the same way. The posts the team had filed by hand before this are
+in `ON_THE_BOARD`, by forum and title, with their issues, and are answered
+like the rest. `bot\tests\test-8125-forum-posts.py` holds all of it,
+restarts included.
 
 **The one-time setup.** Moving a server from the old shape is the only channel
 change the bot makes, Patrick's explicit exception for these three changes. It
@@ -460,7 +525,8 @@ whole file at once.
 
 **Report and action copies.** The report and moderation watchers keep their
 confirmed message IDs in `data\report-posts.json` and
-`data\moderation-posts.json`. Unacknowledged input from while the bot was down
+`data\moderation-posts.json`, and keeps shrine prayer receipts in
+`data\prayer-posts.json`. Unacknowledged input from while the bot was down
 is delivered on the next pass. A burst can share one summary message; its
 copy stays until the last retained source item expires.
 
@@ -488,10 +554,10 @@ legacy confirmed receipts and cleanup when the source session expires stay
 in place. Malformed source data cannot prove expiry. The local watcher
 regression is `bot\tests\test-4943-trouble-receipts.py`.
 
-`#staff-news` (the staff `#news` until #3317, then staff-announcements
-until 15 Nov 2026; dev releases are posted here, the staff side of `#news`),
-`#council-decisions`, `#staff-updates` (dev server restarts, the staff side of
-`#updates`, and the watchdog), `#staff-general`,
+`#staff-news` (the staff news channel until #3317, then staff-announcements
+until 15 Nov 2026; dev releases are posted here, the staff side of
+`#updates`), `#council-decisions`, `#staff-updates` (dev server restarts, the
+staff side of `#announcements`, and the watchdog), `#staff-general`,
 `#council`, `#ticket-log` and a Staff Room. Invisible to everybody else, and
 `#council` and `#ticket-log` are the council's only. `#dev-test-tasks` (a
 forum the bot keeps, see Testing above) and `#dev-test-findings` are in the
@@ -504,6 +570,25 @@ closes the issue, and the label `notice: take back` takes it out again
 (#5187). That is how `scripts\ops\Say-Staff.ps1` posts from a machine with
 no ssh to the box. The issue is public, so a notice that must stay with
 staff goes over ssh.
+
+A notice for everybody is the same, labelled `notice: updates` or
+`notice: announcements` (#7523): the bot posts it in that channel with no
+sender in front and no pings, adds `notice: pin` to pin its first message,
+and `notice: take back` deletes what it became. A line holding only
+`<!-- next message -->` starts another message, each under 2,000
+characters, and a message may start with one site picture,
+`![its description](https://thornswood.net/news-<name>.png)` as
+docs/NEWS-PICTURES.md names them: the bot sends it as a file carrying that
+description, which screen readers read out, and waits until the site serves
+it. This is how the team posts a changelog, a flyer with its text or a
+pinned guide without pasting it by hand. Labelled `notice: discord`
+instead, the body's first line is `Where:` and the link of a channel or forum
+post of the server (right click, Copy Link), and the notice goes there: a
+flyer's text goes in the post the flyer is in. Labelled `notice: event`,
+the body's first four lines are `Name:`, `Starts:` and `Ends:` (times with
+their offset, like `2026-11-29T14:00-07:00`) and `Where:`, and the rest is
+what the event says: the bot makes it a Discord Event, which shows at the top
+of the server with a countdown.
 
 Three staff channels of before (dev notes, deploys and reports) are gone, and
 like the old bug forum the builder keeps their names so that a prune cannot
@@ -546,7 +631,7 @@ two different servers stitched together.
 | Business Owner | Owns a business book in the game. Support gives it |
 | Member | Reacted to the rules in `#rules`, which the bot gives it for. Reads Start Here, Tickets, Information, the Roleplay Guide and Applications |
 | Banned | What the site keys a ban off. No permissions, not hoisted |
-| News Pings, Updates Pings | Made by the bot, never here, and handed out by its buttons in `#welcome`. They are in the builder's list for their place in the order and nothing else |
+| Updates Pings, Announcements Pings | Made by the bot, never here, and handed out by its buttons in `#welcome`. They are in the builder's list for their place in the order and nothing else |
 
 The council is Owner, Co-Owner and the six leads. It talks and posts in
 every read only channel and sees every staff space. "Everybody on staff" in
@@ -711,7 +796,8 @@ the roots it trusts, loaded first), `bot_core.py` (its settings, its client,
 the log and what every part uses), then joins, holds, the staff channel,
 reports, tickets, the Member reaction in `#rules`, hold offices, factions, the testing channels, the GitHub
 reads, the forums' post text, rules and passes, the site's lists, staff
-notices, release news, the watchdog, Report a problem, staff in the world,
+notices, release news, the watchdog, Report a problem, the posts in
+#suggestions and #test-findings, staff in the world,
 the heartbeat, the uptime ping, `on_ready`, the by-hand jobs and deletion
 requests. Each module imports what it uses from the ones before it, by name,
 so the build check's name check (ruff, `F821`) still reads every name the bot
@@ -848,11 +934,12 @@ Since #5187 a release's news is posted when the release is deployed. The box's
 deploy agent leaves each deployed Release's notes in
 `C:\Thornswood-Deploys\for-bot`, and the bot posts each release once: a
 merge's release in #staff-news (`dev-channel.txt`), a main release
-in #news (`news-channel.txt`, by id). Notes that say nothing people would
+in #updates (`news-channel.txt`, by id; the channel was called news until 28
+Nov 2026). Notes that say nothing people would
 notice are not posted. What follows is how a Ship posts, which still holds
 for a release the agent does not deploy.
 
-The build makes a webhook in `#news` and saves it to `news-webhook.txt` beside
+The build makes a webhook in `#updates` and saves it to `news-webhook.txt` beside
 these files. `Ship.ps1` calls `Publish-Discord.ps1` at the end of every
 release, which reads the newest entry out of `version.json` and posts it.
 
@@ -941,9 +1028,9 @@ else.
 **Server description.** This is what shows in the embed whenever somebody
 pastes your invite link anywhere, so it is worth more than it looks:
 
-> A Skyrim roleplay server set fifty years after the civil war. Fewer NPCs, not
-> none, so the world is still alive at three in the morning. Free, and Special
-> Edition is all you need.
+> A Skyrim roleplay server set in 4E 205, after the Civil War and the Dragon
+> Crisis. The holds are rebuilding while the Jarls choose a new High King.
+> Free, with Skyrim Special Edition. Ages 18+.
 
 ## Onboarding
 

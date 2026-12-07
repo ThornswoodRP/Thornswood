@@ -34,6 +34,9 @@
       health.json   what the voice service says about itself right now
       deploy-<id>.log  the box deploy agent's log of each of the last ten
                     Deployments to this server (#6149)
+      deploy-<id>.server.log  what the game server's log said during each of
+                    them, which the agent keeps in the server's private
+                    folder and out of the log it serves (#5268)
 
   For every log that rolls (server, thornswood, voice, site, bot), its
   rolled generations come down too, under the same names: the box is asked
@@ -46,6 +49,13 @@
   and voice.log and thornswood.log, which it rolls the same way since #2166
   (up to 90 days of them).
   door.log does not roll, so only the current file is fetched.
+
+  What is in the folder afterwards is this pull and nothing older (#4477).
+  A copy of one of these logs that this pull did not write, because the
+  box does not have it now, a read failed, or it is outside the window, is
+  taken out of the folder and said, so an earlier pull's file never sits
+  under the same name beside fresh ones. Only these logs' own names are
+  touched: anything else in the folder, and logs\dev from a dev pull, stay.
 
   Nothing on the VPS is changed. Everything here is a read.
 #>
@@ -106,6 +116,8 @@ function Head($m) { Write-Host ''; Write-Host $m -ForegroundColor Cyan; Write-Ho
 $Here = $PSScriptRoot
 if (-not $Here) { $Here = Split-Path -Parent $MyInvocation.MyCommand.Definition }
 . (Join-Path $Here 'Vps.ps1')
+# Get-ThornswoodFarCommand: the far command line, with -OutputFormat Text (#4140, #7674).
+. (Join-Path $Here 'Send-Script.ps1')
 $ErrorActionPreference = 'Continue'
 if (-not $User) { $User = Get-ThornswoodVpsUser }
 if (-not $Vps) { $Vps = Get-ThornswoodVpsAddress }
@@ -188,6 +200,21 @@ $deployDir = "$srvRoot\data"
 $deployLeaf = '^deploy-[A-Za-z0-9._-]+\.log$'
 
 <#
+  WHAT THE SERVER SAID DURING A DEPLOYMENT (#5268).
+
+  A Deployment's log is served to anybody on the resources port, so the
+  agent keeps the game server's own lines out of it: what server.log said
+  while a gamemode loaded, or before a start failed, carries Discord ids,
+  character and game data, and addresses. It keeps them in the server's
+  private folder, beside door.log, as deploy-<Deployment id>.server.log, the
+  newest ten kept (tools/DeployAgent/Record.cs, PublishQuotes), and the
+  Deployment's log says how many lines and that they are there. They come
+  down with the Deployment's log, under their own names.
+#>
+$quoteDir = "$srvRoot\private"
+$quoteLeaf = '^deploy-[A-Za-z0-9._-]+\.server\.log$'
+
+<#
   WHAT THE BOX HAS, asked once (#1605).
 
   This used to make up the names: every log that rolls got .1 through .5
@@ -224,7 +251,11 @@ $listing += "`n" + @'
 if (Test-Path -LiteralPath 'DEPLOYDIR' -PathType Container) {
     Get-ChildItem -LiteralPath 'DEPLOYDIR' -File | Where-Object { $_.Name -match 'DEPLOYLEAF' } | ForEach-Object { $_.FullName }
 }
+if (Test-Path -LiteralPath 'QUOTEDIR' -PathType Container) {
+    Get-ChildItem -LiteralPath 'QUOTEDIR' -File | Where-Object { $_.Name -match 'QUOTELEAF' } | ForEach-Object { $_.FullName }
+}
 '@.Replace('DEPLOYDIR', $deployDir.Replace("'", "''")).Replace('DEPLOYLEAF', $deployLeaf)
+$listing = $listing.Replace('QUOTEDIR', $quoteDir.Replace("'", "''")).Replace('QUOTELEAF', $quoteLeaf)
 
 <#
   One question to the box. Any failure there stops that question with exit 1
@@ -234,8 +265,8 @@ if (Test-Path -LiteralPath 'DEPLOYDIR' -PathType Container) {
 #>
 function Read-Box([string]$Remote) {
     $wrapped = "`$ErrorActionPreference = 'Stop'; `$ProgressPreference = 'SilentlyContinue'`ntry {`n$Remote`n} catch { [Console]::Error.WriteLine(`$_.Exception.Message); exit 1 }"
-    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($wrapped))
-    $said = @(Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes $target "pwsh -NoProfile -EncodedCommand $enc" } 2>&1)
+    $farLine = Get-ThornswoodFarCommand -Script $wrapped
+    $said = @(Invoke-ThornswoodNative { & ssh -o BatchMode=yes -o StrictHostKeyChecking=yes $target $farLine } 2>&1)
     # What the box printed is the answer. What ssh or powershell wrote on
     # stderr is about the connection or the failure, never part of a log.
     [pscustomobject]@{
@@ -253,6 +284,10 @@ Head 'Pulling'
 Say ("  {0}{1}" -f $(if ($window) { "the rolled generations written in the last $window day(s)" } else { 'every rolled generation the box keeps' }),
      $(if ($words.Count) { ', only the lines holding ' + ($words -join ' or ') } else { '' })) 'DarkGray'
 
+# Every log file this pull writes, by its name here, so what it did not
+# write can be taken out of the folder at the end (#4477).
+$wrote = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+
 $box = Read-Box $listing
 if ($box.Code -ne 0) {
     $why = if ($box.Stderr.Count) { $box.Stderr -join ' | ' } else { 'nothing on stderr' }
@@ -264,11 +299,15 @@ if ($box.Code -ne 0) {
     $deployLogs = @($onBox | Where-Object {
         (Split-Path -Parent $_) -ieq $deployDir -and (Split-Path -Leaf $_) -match $deployLeaf
     } | Sort-Object -Descending)
+    $deployQuotes = @($onBox | Where-Object {
+        (Split-Path -Parent $_) -ieq $quoteDir -and (Split-Path -Leaf $_) -match $quoteLeaf
+    } | Sort-Object -Descending)
     $sets = @($logs) + @(@{ Deploy = $deployLogs })
     foreach ($base in $sets) {
         $files = New-Object System.Collections.Generic.List[object]
         if ($base.ContainsKey('Deploy')) {
             foreach ($p in $base.Deploy) { [void]$files.Add(@{ Name = (Split-Path -Leaf $p); Path = $p; What = 'the deploy agent, one Deployment' }) }
+            foreach ($p in $deployQuotes) { [void]$files.Add(@{ Name = (Split-Path -Leaf $p); Path = $p; What = 'what the game server said during one Deployment' }) }
         } else {
             # The current file, then its rolled generations oldest last, the way
             # they sit on the box.
@@ -346,9 +385,37 @@ if ($box.Code -ne 0) {
             #>
             $got = $read.Answer
             Set-Content -LiteralPath $dest -Value $got -Encoding UTF8
+            [void]$wrote.Add($f.Name)
             $size = (Get-Item -LiteralPath $dest).Length
             Say ("  {0,-14} {1,7:n0} lines  {2,9:n0} bytes   {3}" -f $f.Name, $got.Count, $size, $f.What) 'Gray'
         }
+    }
+}
+
+<#
+  AN EARLIER PULL'S COPIES (#4477).
+
+  A log this pull did not write keeps no file here: not one the box does
+  not have now, not one whose read failed, not a rolled generation the box
+  has since dropped or that is outside the window. Each is the name of one
+  of the logs above, one of its rolled generations, or a deploy agent's
+  log, and was left by an earlier pull, so beside this pull's files it
+  would read as current. It is taken out and said. A copy that will not go
+  is said too, as still being the earlier pull's.
+#>
+$ours = @(foreach ($base in $logs) {
+    '^' + [regex]::Escape($base.Name) + $(if ($base.ContainsKey('Rolls') -and $base.Rolls) { '(\.\d{1,18})?$' } else { '$' })
+}) + @($deployLeaf, $quoteLeaf)
+$stale = @(Get-ChildItem -LiteralPath $Out -File -Force | Where-Object {
+    $n = $_.Name
+    -not $wrote.Contains($n) -and @($ours | Where-Object { $n -match $_ }).Count
+} | Sort-Object Name)
+foreach ($old in $stale) {
+    try {
+        Remove-Item -LiteralPath $old.FullName -Force -ErrorAction Stop
+        Say ("  {0,-14} taken out of {1}: an earlier pull's copy, not read this time" -f $old.Name, $Out) 'Yellow'
+    } catch {
+        Say ("  {0,-14} is an earlier pull's copy, not read this time, and could not be taken out: {1}" -f $old.Name, $_.Exception.Message) 'Red'
     }
 }
 

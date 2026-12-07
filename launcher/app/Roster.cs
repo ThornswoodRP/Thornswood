@@ -49,8 +49,9 @@ namespace Thornswood
 
         // This account's characters staff have killed for good, and the ones
         // under a ban of their own (#1010). The menu shows a dead one in no
-        // slot, so the account can make a new character, and neither can be
-        // picked. Empty when the site said nothing.
+        // slot, so the account can make a new character, and offers it as Go
+        // to the Soul Cairn (#7475); a banned one cannot be picked. Empty when
+        // the site said nothing.
         static HashSet<int> dead = new HashSet<int>();
         static HashSet<int> barred = new HashSet<int>();
         // And the ones an admin brought back from a PK made by mistake (#1010,

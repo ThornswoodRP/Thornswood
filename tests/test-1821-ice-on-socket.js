@@ -53,7 +53,6 @@ const REPO_DIR = require('path').join(__dirname, '..');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const net = require('net');
 const http = require('http');
 const vm = require('vm');
 const crypto = require('crypto');
@@ -75,34 +74,28 @@ function yes(what, cond, why) {
 const read = (rel) => fs.readFileSync(path.join(REPO_DIR, rel), 'utf8').split(CR).join('');
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
-/* A port of this run's own (#1703), handed out by the system. */
-function freePort(host) {
-  return new Promise((ok, bad) => {
-    const s = net.createServer();
-    s.on('error', bad);
-    s.listen(0, host, () => { const p = s.address().port; s.close(() => ok(p)); });
-  });
-}
-/* Waits for srv's own "listening on ...:port" line, or says why it stopped. */
+/* Waits for srv's own "listening on ...:port" line and gives the port it
+   names. Each copy starts on port 0, so the system gives it a port as it
+   binds and no other process can take that port first (#7364). Given another
+   port, it waits for that one. If the service stops first, the error says
+   why, with what it printed. It keeps no clock of its own (#7859): the
+   harness's clock stops a service that never speaks. */
 function listening(srv, port) {
   return new Promise((ok, bad) => {
     let out = '';
     const said = (d) => {
       out += d;
       const m = /\[voice\] listening on \S+:(\d+)/.exec(out);
-      if (m && Number(m[1]) === port) { end(null); }
+      if (m && (port === 0 || Number(m[1]) === port)) { end(null, Number(m[1])); }
     };
     const more = (d) => { out += d; };
     const gone = (code) => end(new Error((/EADDRINUSE/.test(out) ? 'something else already holds port ' + port + ', so ' : '') +
                                          'the voice service stopped (exit ' + code + ') before it was listening. It printed:\n' + out));
-    const late = setTimeout(() => end(new Error('the voice service did not say it was listening on ' + port +
-                                                ' within fifteen seconds. It printed:\n' + out)), 15000);
-    function end(err) {
-      clearTimeout(late);
+    function end(err, got) {
       srv.stdout.removeListener('data', said);
       srv.stderr.removeListener('data', more);
       srv.removeListener('exit', gone);
-      if (err) { bad(err); } else { ok(); }
+      if (err) { bad(err); } else { ok(got); }
     }
     srv.stdout.on('data', said);
     srv.stderr.on('data', more);
@@ -156,17 +149,17 @@ async function start(env) {
   fs.copyFileSync(VOICE, path.join(dir, 'voice-server.js'));
   fs.copyFileSync(path.join(path.dirname(VOICE), 'headlines.js'), path.join(dir, 'headlines.js'));
   fs.writeFileSync(path.join(dir, 'token-key.txt'), KEY);
-  const port = await freePort('127.0.0.1');
   const own = {};
   for (const k of Object.keys(process.env)) { if (!/^THORNSWOOD_/i.test(k)) { own[k] = process.env[k]; } }
   const srv = spawn(process.execPath, ['voice-server.js'], { cwd: dir,
-    env: Object.assign(own, { THORNSWOOD_VOICE_PORT: String(port), THORNSWOOD_VOICE_BIND: '127.0.0.1',
+    env: Object.assign(own, { THORNSWOOD_VOICE_PORT: '0', THORNSWOOD_VOICE_BIND: '127.0.0.1',
                               THORNSWOOD_SITE: SITE, THORNSWOOD_CHAT_DIR: path.join(dir, 'chat') }, env) });
-  const s = { port: port, srv: srv, log: '' };
+  const s = { port: 0, srv: srv, log: '' };
   running.add(s);
   srv.stdout.on('data', (d) => { s.log += d; });
   srv.stderr.on('data', (d) => { s.log += d; });
-  await listening(srv, port);
+  s.port = await listening(srv, 0);
+  const port = s.port;
   // The pages below are in the world, since only they hold a voice place
   // and are sent a roster (#3570): the gamemode's position feed, stood in for,
   // five times a second as it posts, since a position three seconds old does
@@ -547,7 +540,7 @@ function lift(src, name) {
   */
   process.exitCode = fail ? 1 : 0;
 })().catch((e) => {
-  console.log('FAIL  the harness itself: ' + (e && e.stack || e));
+  console.log('FAIL  the harness itself: ' + String(e && e.stack || e).replace(/\n/g, '\n      '));
   process.exitCode = 1;
   return Promise.all(Array.from(running, stop));
 });

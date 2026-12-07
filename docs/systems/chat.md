@@ -3,6 +3,14 @@
 What you type. Enter opens the box. A line that starts with `/` is a
 command. A line that does not is speech.
 
+With the box open, Page Up reads back through the lines the chat
+holds, a box at a time, and Page Down comes forward again. A line that
+arrives meanwhile is kept without moving what you are reading, and the
+box says "Page Down for newer lines" until you are back at the newest.
+Shutting the box goes back to the newest line. The chat holds the last
+50 lines; older ones are gone. There is no scrollbar, because nothing
+in the chat needs the mouse (#4420).
+
 If the chat input refuses Enter, its text stays in the open box. You can
 edit it, press Enter again, or use Escape to return to the game.
 
@@ -10,10 +18,21 @@ While disconnected, chat keeps the newest 20 waiting lines. If another
 line removes the oldest one, a warning says it was removed and the new
 one is queued. It does not repeat the contents of either line.
 
+A waiting line goes when chat is back only if it was said in the last
+30 seconds; an older one is not sent, and a warning says how many were
+not. Changing character drops the lines still waiting from the character
+you left, so nothing typed or pressed as one goes out as another, and a
+warning says how many. Neither repeats the contents of a line.
+
 How a line is said, out of character, and the dice are typed, and the
 help names them. There are no buttons for them on the chat box.
 Decided by Patrick on 4 Oct (#1639): "Allow those commands and don't
 do buttons."
+
+A line the server writes, such as a notice, an answer to a command or a
+roll, starts with Thornswood in a gold frame. Only the server's lines
+get the frame, so a character named Thornswood cannot write a line that
+looks like one (#4240).
 
 Speech is local. Two people on the Whiterun road are not read by a
 smith in Markarth.

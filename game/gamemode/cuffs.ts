@@ -167,7 +167,8 @@
   function write(id, bound, hold) {
     stamp = Math.max(stamp + 1, Date.now());
     delete wornWas[id];
-    mp.set(id, CUFF_PROPERTY, { bound: !!bound, hold: hold, at: stamp, item: cuffsId() });
+    // The pair by its plugin, never the raw id (#6245).
+    mp.set(id, CUFF_PROPERTY, { bound: !!bound, hold: hold, at: stamp, item: CUFFS_DESC });
   }
 
   /*
@@ -322,7 +323,7 @@
     if (was === undefined || was || !on) { return; }
     if (used(actorId)) {
       stamp = Math.max(stamp + 1, Date.now());
-      try { mp.set(actorId, USE_PROPERTY, { at: stamp, item: b }); } catch (e) { clog('could not hand back the pair of', hex(actorId) + ':', e); }
+      try { mp.set(actorId, USE_PROPERTY, { at: stamp, item: CUFFS_DESC }); } catch (e) { clog('could not hand back the pair of', hex(actorId) + ':', e); }
     }
   }
 
@@ -415,7 +416,7 @@
       '  step("look at the cuffed record", function () {',
       '    var pc = sp.Game.getPlayer();',
       '    if (!pc) { return; }',
-      '    var cuffs = v.item ? sp.Game.getFormEx(v.item) : null;',
+      '    var cuffs = v.item ? (' + clientFormOfDesc() + ')(sp, v.item) : null;',
       '    var cell = pc.getParentCell();',
       '    var where = cell ? cell.getFormID() : 0;',
       '    if (st.thornswoodCuffAt !== v.at) {',
@@ -454,7 +455,7 @@
       '  st.thornswoodCuffUseAt = v.at;',
       '  step("take back off the pair that was used", function () {',
       '    var pc = sp.Game.getPlayer();',
-      '    var cuffs = v.item ? sp.Game.getFormEx(v.item) : null;',
+      '    var cuffs = v.item ? (' + clientFormOfDesc() + ')(sp, v.item) : null;',
       '    if (pc && cuffs && pc.isEquipped(cuffs)) { pc.unequipItem(cuffs, false, true); }',
       '  });',
       '})();'
@@ -1099,11 +1100,21 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
   world container nobody holds, an NPC's body, your own body and anything in
   a building you hold.
 
-  THE RULE. At most TAKE_LIMIT takes per taker, per body or container, per
+  THE RULE. At most TAKE_LIMIT takes per person, per body or container, per
   TAKE_WINDOW_MS. A stack counts as one take, and one take may carry off no
   more than STACK_SHARE of that stack, rounded down and never less than one.
-  The taker is a profile, not a character, so a second character on the same
-  account does not start a fresh count.
+
+  A PERSON, NOT A CHARACTER (#4839, Patrick's A on 30 November). Each
+  character here is its own profile, so a count kept by profile alone gave a
+  person with three characters nine takes from the same body or chest in a
+  day, one character after another. The counts are still kept by profile, and
+  a take adds to the taking character's own row, but what is counted against
+  a take is every row of the account's characters, as the door list names
+  them (__thornswoodAccountProfiles, door.ts, its forgotten characters too).
+  An account the door list does not know yet stands alone, the way the staff
+  block's freeze and silence do. The owner's own other characters are held to
+  the limit in that house or at that body like anybody else: only the
+  character that holds the building, or whose body it is, takes freely.
 
   WHY 24 HOURS AND NOT A RESPAWN. A body here is the person's own actor: it
   gets up where it respawns and falls again as the same reference, so there is
@@ -1151,7 +1162,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
   function now() { return Date.now(); }
 
-  // "<taker profile>|<source form id in hex>" -> { n: takes counted, at: first take }
+  // "<taking character's profile>|<source form id in hex>" -> { n: takes counted, at: first take }
   var counts = loadCounts();
 
   function loadCounts() {
@@ -1250,6 +1261,26 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
     return least || total;
   }
 
+  /*
+    The taker and every other character on the taker's account, the taker
+    first. Only the taker when the door list names no account for it, or the
+    lookup is missing or throws: the count is then the character's own, which
+    is what is known.
+  */
+  function personOf(taker) {
+    var all = null;
+    try {
+      all = typeof g.__thornswoodAccountProfiles === 'function' ? g.__thornswoodAccountProfiles(taker) : null;
+    } catch (e) { all = null; }
+    var out = [taker];
+    if (!Array.isArray(all)) { return out; }
+    for (var i = 0; i < all.length; i++) {
+      var p = Number(all[i]) || 0;
+      if (p > 0 && out.indexOf(p) === -1) { out.push(p); }
+    }
+    return out;
+  }
+
   /* Send the taker their pack as the server has it, so a refused item leaves it. */
   function packAsServerHasIt(actorId) {
     try { mp.set(actorId, 'inventory', mp.get(actorId, 'inventory')); } catch (e) { }
@@ -1273,18 +1304,38 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
 
     var n = Number(count) || 0;
     if (n < 1) { n = 1; }
-    var key = taker + '|' + ((Number(sourceRefrId) || 0) >>> 0).toString(16);
-    var row = Object.prototype.hasOwnProperty.call(counts, key) ? counts[key] : null;
-    if (row && now() - row.at >= TAKE_WINDOW_MS) { row = null; }
-    var used = row ? row.n : 0;
+    var source = '|' + ((Number(sourceRefrId) || 0) >>> 0).toString(16);
+    var key = taker + source;
+    var t = now();
+
+    // The rows of every character of the person, still inside their window.
+    var person = personOf(taker);
+    var live = [];
+    var row = null, used = 0, others = 0;
+    for (var i = 0; i < person.length; i++) {
+      var k = person[i] + source;
+      var r = Object.prototype.hasOwnProperty.call(counts, k) ? counts[k] : null;
+      if (!r || t - r.at >= TAKE_WINDOW_MS) { continue; }
+      live.push(r);
+      used += r.n;
+      if (k === key) { row = r; } else { others += r.n; }
+    }
     var where = owner.what === 'body' ? 'this body' : 'this container';
 
     if (used >= TAKE_LIMIT) {
-      var hours = Math.max(1, Math.ceil((row.at + TAKE_WINDOW_MS - now()) / 3600000));
+      // The take is free again once enough of the oldest rows have run out.
+      live.sort(function (a, b) { return a.at - b.at; });
+      var left = used, until = t;
+      for (var j = 0; j < live.length && left >= TAKE_LIMIT; j++) {
+        left -= live[j].n;
+        until = live[j].at + TAKE_WINDOW_MS;
+      }
+      var hours = Math.max(1, Math.ceil((until - t) / 3600000));
       return refuse(actorId, 'You have already taken ' + TAKE_LIMIT + ' things from ' + where +
+                    (others ? ', counting your other characters' : '') +
                     '. Leave the rest. You may take again in ' + hours +
                     (hours === 1 ? ' hour.' : ' hours.'),
-                    'the limit of ' + TAKE_LIMIT + ' takes');
+                    'the limit of ' + TAKE_LIMIT + ' takes' + (others ? ', ' + others + ' of them by other characters of the account' : ''));
     }
 
     var stack = stackOf(sourceRefrId, baseId, n);
@@ -1299,7 +1350,7 @@ mp.onUpdateAppearanceAttempt = guard('onUpdateAppearanceAttempt', function (acto
       }
     }
 
-    counts[key] = { n: used + 1, at: row ? row.at : now() };
+    counts[key] = { n: (row ? row.n : 0) + 1, at: row ? row.at : t };
     saveCounts();
     return null;
   }

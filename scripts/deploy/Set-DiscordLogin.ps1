@@ -44,8 +44,11 @@
 
   Which roles mean what (#3317). Each -Access is one list, written whole:
   pass every role name the list should hold, not just the new one. The lists
-  are the site's cfg.access ones: admin, play, dev, devBuild, banned, company
-  and slots3. Lists not named keep what they hold.
+  are the site's cfg.access ones: admin, play, dev, devBuild, banned, company,
+  slots3, slots4 and slots5 (the roles that give that many character slots,
+  #7568), priority (the roles ahead in the line when the world is full) and
+  front (the roles ahead of those, #7593). Lists not named keep what they
+  hold.
 
     .\Set-DiscordLogin.ps1 -NoSecrets -Access 'company=Free Skyrim Trading Company'
 
@@ -115,12 +118,7 @@ function Remote($script) {
   return Invoke-ThornswoodRemote -Target "$User@$Vps" -SshArgs $ssh -Script $script
 }
 
-function AskSecret($what) {
-  $ss = Read-Host $what -AsSecureString
-  if (-not $ss -or $ss.Length -eq 0) { return '' }
-  [Runtime.InteropServices.Marshal]::PtrToStringAuto(
-    [Runtime.InteropServices.Marshal]::SecureStringToBSTR($ss))
-}
+function AskSecret($what) { Read-ThornswoodSecret $what }
 
 if ($NewPatreon) {
   Write-Host ''
@@ -274,7 +272,7 @@ if ($Patreon -and $Patreon -ne 'none') {
 
 # The access lists, checked here so nothing odd leaves this machine: a list
 # the site has, and role names in plain words.
-$accessLists = 'admin', 'play', 'dev', 'devBuild', 'banned', 'company', 'slots3'
+$accessLists = 'admin', 'play', 'dev', 'devBuild', 'banned', 'company', 'slots3', 'slots4', 'slots5', 'priority', 'front'
 $acc = @{}
 foreach ($a in @($Access | Where-Object { "$_".Trim() })) {
   if ("$a" -notmatch '^\s*([A-Za-z0-9]+)\s*=(.*)$' -or $accessLists -cnotcontains $Matches[1]) {
@@ -382,8 +380,12 @@ if (`$patch.token) {
 
 # Read it back off the disk. What was in memory a second ago proves nothing.
 `$bytes = [IO.File]::ReadAllBytes(`$f)
-if (`$bytes.Length -ge 3 -and `$bytes[0] -eq 239 -and `$bytes[1] -eq 187 -and `$bytes[2] -eq 191) {
-  'BYTE ORDER MARK STILL ON THE FILE. The site cannot read it. Tell Claude.'
+# Both writes above leave no mark, so a mark here was put there by something
+# else that wrote config.json while this ran. The site would start on a file
+# it cannot read, so it is not restarted, and the line says what to do (#6109).
+`$marked = (`$bytes.Length -ge 3 -and `$bytes[0] -eq 239 -and `$bytes[1] -eq 187 -and `$bytes[2] -eq 191)
+if (`$marked) {
+  'SITE NOT RESTARTED: config.json has a byte order mark again after this wrote it without one, so something else wrote it while this ran, and the site cannot read it. Close whatever has config.json open on the VPS, then run Set-DiscordLogin.ps1 again.'
 }
 `$back = [Text.Encoding]::UTF8.GetString(`$bytes) | ConvertFrom-Json
 
@@ -425,7 +427,7 @@ if (`$patch.access) {
   }
 }
 
-Restart-ThornswoodSite -Root '$rootWin' -Task '$Task'
+if (-not `$marked) { Restart-ThornswoodSite -Root '$rootWin' -Task '$Task' }
 if (`$tokenChanged) { Restart-ThornswoodBot -Root '$botWin' -Service '$BotService' }
 "@))
 $payload = $null

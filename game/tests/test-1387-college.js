@@ -191,7 +191,7 @@ function server(store, opts) {
   vm.runInContext(RULES, ctx, { filename: 'gamemode.js rules' });
   vm.runInContext(CHARACTER, ctx, { filename: 'gamemode.js character' });
   vm.runInContext(TOMES, ctx, { filename: 'gamemode.js tomes' });
-  vm.runInContext(COLLEGE, ctx, { filename: 'gamemode.js college' });
+  vm.runInContext(require('../../tests/fixtures/form-desc-helpers') + COLLEGE, ctx, { filename: 'gamemode.js college' });
   vm.runInContext(ONHIT, ctx, { filename: 'gamemode.js OnHit' });
   const C = ctx.__thornswoodCharacter;
   return {
@@ -405,7 +405,7 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   srv.ctx.mp.onUpdateEquipmentAttempt(CASTER, { inv: { entries: [] }, leftSpell: idOf(MENDING), rightSpell: idOf(FLAMES), numChanges: 3 }, true);
   const take = JSON.parse(store[CASTER][srv.CO.TAKE_PROPERTY]);
   yes('D2: a spell a mod\'s menu put in a hand is taken back, and only that one (' + srv.told(CASTER).join(' ') + ')',
-      take.ids.join() === String(idOf(MENDING)) && take.at === srv.now() &&
+      take.ids.join() === MENDING && take.at === srv.now() &&
       /^Mending Touch is not in the College's book, so it is taken back\. Only the book's spells are granted here\.$/.test(srv.told(CASTER)[0]));
   srv.said.length = 0;
   srv.ctx.mp.onUpdateEquipmentAttempt(CASTER, { inv: { entries: [] }, leftSpell: idOf(MENDING), rightSpell: idOf(FLAMES), numChanges: 4 }, true);
@@ -418,7 +418,10 @@ person(srv, OUT, 13, 'smith', 'platewright', function (s) {
   // The client's half: one removal per order, and only once the character is there.
   const removed = [];
   const pc = { hasSpell: function (sp) { return sp.id !== 0; }, removeSpell: function (sp) { removed.push(sp.id); } };
-  const SP = { Game: { getPlayer: function () { return pc; }, getFormEx: function (id) { return { id: id }; } },
+  // The order names the spell by plugin (#6245); the client finds it in its own load order.
+  const SP = { Game: { getPlayer: function () { return pc; }, getFormEx: function (id) { return { id: id }; },
+                       getModByName: function (f) { const id = idOf('1:' + f); return id ? id >>> 24 : 255; },
+                       getLightModByName: function () { return 0xffff; } },
                Spell: { from: function (f) { return f; } } };
   const ownerCtx = { sp: SP, state: {}, value: take };
   const script = new Function('ctx', srv.made[srv.CO.TAKE_PROPERTY].updateOwner);

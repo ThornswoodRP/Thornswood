@@ -158,6 +158,8 @@ const dataLines = [];
 let failPack = null;
 function makeMp() {
   return {
+    // The engine's pack entry converter (#6245): this fake keeps no load order.
+    ...require('./fixtures/pack-ids-engine'),
     makeProperty: function () { },
     get: function (id, key) {
       if (id === 0 && key === 'onlinePlayers') { return online.slice(); }
@@ -174,15 +176,20 @@ function makeMp() {
       refs[id][key] = JSON.parse(JSON.stringify(v));
     },
     getDescFromId: function (id) { return id.toString(16) + ':Skyrim.esm'; },
+    getIdFromDesc: function (d) { return parseInt(String(d).split(':')[0], 16); },
     lookupEspmRecordById: function () { return null; },
     getNeighborsByPosition: function () { return []; }
   };
 }
+// What the page sends back for an item: the view's word for it (#6245).
+function w(id) { return encodeURIComponent(id.toString(16) + ':Skyrim.esm'); }
 let released = null;
+let ticks = [];
+const PACK_FIRST = require('./fixtures/pack-first');
 function makeWorld(releaseWho) {
   const box = {
     console: { log: function () { } },
-    require: require, mp: makeMp(), Date: FakeDate,
+    require: require, mp: PACK_FIRST.receipts(makeMp()), Date: FakeDate,
     BUILDING_BY_DOOR: {}, BUILDING_NAME: {}, WAY_OUT: {}, BENCH_BY_BASE: {},
     ITEM_NAMES: { 'iron sword': ['Iron Sword', '12eb7:Skyrim.esm'], 'iron ingot': ['Iron Ingot', '5ace4:Skyrim.esm'],
                   'salt pile': ['Salt Pile', '34cdf:Skyrim.esm'] },
@@ -191,7 +198,7 @@ function makeWorld(releaseWho) {
     questItemBlocked: function () { return false; },
     notify: function () { }, say: function () { },
     guard: function (n, f) { return f; },
-    setInterval: function () { return 1; }, clearInterval: function () { },
+    setInterval: function (f) { ticks.push(f); return ticks.length; }, clearInterval: function () { },
     log: function () { },
     __thornswoodOffices: function (pid) { return { jarl: [], court: [], steward: pid === 606 ? ['whiterun'] : [], guard: [] }; },
     __thornswoodCharacter: { stateOf: function () { return { prof: 'cook' }; }, writeState: function () { } },
@@ -207,9 +214,12 @@ function makeWorld(releaseWho) {
   if (releaseWho) {
     box.__thornswoodRelease = function (part, f) { if (part === 'stalls') { released = f(releaseWho); } };
   }
+  // Takes out of a pack are admitted the way the merchant service admits them (#4901, #5908).
+  box.__thornswoodMerchantTrade = { withQuestInventoryMutation: box.mp.admitPackDebit };
   box.globalThis = box;
+  ticks = [];
   inDir(function () {
-    vm.runInNewContext(propBlock, box, { filename: 'gamemode.js property' });
+    vm.runInNewContext(require('./fixtures/form-desc-helpers') + propBlock, box, { filename: 'gamemode.js property' });
     vm.runInNewContext(stallBlock, box, { filename: 'gamemode.js market stalls' });
   });
   return box;
@@ -248,18 +258,18 @@ r = stall(ALICE, ['open', 'whiterun-1']);
 const swordStack = r.view.pack.filter(function (x) { return x.what === 'Iron Sword'; });
 yes('S4 her panel lists what she carries to lay out: not gold, not the sword she wears',
     swordStack.length === 1 && swordStack[0].count === 3 && r.view.pack.every(function (x) { return x.what !== 'Gold'; }));
-r = stall(ALICE, ['lay', SWORD.toString(16), '0', '2', 'gold', '30']);
+r = stall(ALICE, ['lay', w(SWORD), '0', '2', 'gold', '30']);
 yes('S5 she lays out 2 swords at 30 gold: they leave her pack and are on the stall',
     count(ALICE, SWORD) === 1 && r.view.lines.length === 1 && r.view.lines[0].count === 2 && r.view.lines[0].words === '30 gold');
-r = stall(ALICE, ['lay', GOLD.toString(16), '0', '10', 'gold', '1']);
+r = stall(ALICE, ['lay', w(GOLD), '0', '10', 'gold', '1']);
 yes('  gold is refused as goods, and nothing moves', /price, not goods/.test(r.view.said) && count(ALICE, GOLD) === 100);
-r = stall(ALICE, ['lay', SWORD.toString(16), '0', '9', 'gold', '30']);
+r = stall(ALICE, ['lay', w(SWORD), '0', '9', 'gold', '30']);
 yes('  more than she carries is refused', /do not carry that many/.test(r.view.said) && count(ALICE, SWORD) === 1);
 r = stall(ALICE, ['find', 'iron', 'ingot']);
-yes('S6 Find turns up what a goods price can name', r.view.found.some(function (f) { return f.name === 'Iron Ingot' && f.base === INGOT.toString(16); }));
+yes('S6 Find turns up what a goods price can name, by plugin', r.view.found.some(function (f) { return f.name === 'Iron Ingot' && f.base === w(INGOT); }));
 r = stall(ALICE, ['find', 'gold']);
 yes('  never gold', /Nothing goes by that name/.test(r.view.said) && r.view.found.length === 0);
-r = stall(ALICE, ['lay', SALT.toString(16), '0', '3', 'goods', INGOT.toString(16), '2']);
+r = stall(ALICE, ['lay', w(SALT), '0', '3', 'goods', w(INGOT), '2']);
 const saltLine = r.view.lines.filter(function (l) { return l.what === 'Salt Pile'; })[0];
 yes('S7 she lays out 3 salt at 2 Iron Ingot a piece: a price in goods', !!saltLine && saltLine.count === 3 &&
     saltLine.words === '2 Iron Ingot' && count(ALICE, SALT) === 2);
@@ -306,7 +316,7 @@ r = stall(ALICE, ['buy', String(swordLine.n), '1']);
 yes('  and she cannot buy from her own stall', /your own stall/.test(r.view.said));
 
 // ------------------------------------------------------- her prices, her goods
-r = stall(ALICE, ['price', String(swordLine.n), 'goods', INGOT.toString(16), '3']);
+r = stall(ALICE, ['price', String(swordLine.n), 'goods', w(INGOT), '3']);
 yes('S13 she changes a price to goods', r.view.lines.filter(function (l) { return l.n === swordLine.n; })[0].words === '3 Iron Ingot');
 r = stall(BOB, ['price', String(swordLine.n), 'gold', '1']);
 yes('  and Bob cannot', /not yours/.test(r.view.said));
@@ -378,7 +388,7 @@ yes('  and the box keeps the receipt, so the same piece never goes in twice',
 // ------------------------------------------------ a steward, staff, and letting go
 stall(ALICE, ['open', 'whiterun-1']);
 stall(ALICE, ['claim']);
-stall(ALICE, ['lay', SWORD.toString(16), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
 r = stall(BOB, ['end']);
 yes('S18 Bob cannot end her keeping', /Only this hold's steward, or staff/.test(r.view.said) && !r.view.free);
 stall(STEWARD, ['open', 'whiterun-1']);
@@ -400,30 +410,32 @@ yes('S21 she lets it go, and it is free', r.view.free === true && /You let the s
 
 // ------------------------------------------------ a pack that will not take it
 stall(ALICE, ['claim']);
-stall(ALICE, ['lay', SALT.toString(16), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SALT), '0', '1', 'gold', '5']);
 const line5 = bookFile().stalls['whiterun-1'].lines[0].n;
 const g0 = { bob: count(BOB, GOLD), alice: count(ALICE, GOLD), salt: count(BOB, SALT) };
+failPack = { id: BOB.a, skip: 0 };
+r = stall(BOB, ['buy', String(line5), '1']);
+failPack = null;
+yes('S24 when the buyer\'s pack is not written, nothing is sold and nothing moves, and the salt is back on its line (#5908)',
+    /nothing was bought/.test(r.view.said) && count(BOB, GOLD) === g0.bob && count(ALICE, GOLD) === g0.alice &&
+    count(BOB, SALT) === g0.salt && bookFile().stalls['whiterun-1'].lines.length === 1 && bookFile().stalls['whiterun-1'].lines[0].count === 1 &&
+    bookFile().debits.length === 0);
 failPack = { id: ALICE.a, skip: 0 };
 r = stall(BOB, ['buy', String(line5), '1']);
 failPack = null;
-yes('S24 when the keeper\'s pack will not take the price, nothing is sold and nothing moves',
-    /could not take the price, so nothing was sold/.test(r.view.said) && count(BOB, GOLD) === g0.bob && count(ALICE, GOLD) === g0.alice &&
-    count(BOB, SALT) === g0.salt && bookFile().stalls['whiterun-1'].lines.length === 1 && bookFile().stalls['whiterun-1'].lines[0].count === 1);
-const boxWas = ((W.__thornswoodProperty.dropbox().whiterun || {}).items || []).length;
-failPack = { id: BOB.a, skip: 1 };
-r = stall(BOB, ['buy', String(line5), '1']);
-failPack = null;
-const boxNow = W.__thornswoodProperty.dropbox().whiterun.items;
-yes('S25 when the buyer\'s pack will not take the piece, the sale stands and it waits in the hold\'s drop box for him',
-    /in this hold's drop box for you/.test(r.view.said) && count(BOB, GOLD) === g0.bob - 5 && count(ALICE, GOLD) === g0.alice + 5 &&
-    count(BOB, SALT) === g0.salt && bookFile().stalls['whiterun-1'].lines.length === 0 && bookFile().out.length === 0 &&
-    boxNow.length === boxWas + 1 && boxNow[boxNow.length - 1].by === BOB.pid && boxNow[boxNow.length - 1].baseId === SALT &&
-    boxNow[boxNow.length - 1].count === 1);
+yes('S25 when the keeper\'s pack is not written, the sale stands and the price is owed to her in the book, in one place',
+    /Bought Salt Pile/.test(r.view.said) && count(BOB, GOLD) === g0.bob - 5 && count(ALICE, GOLD) === g0.alice &&
+    count(BOB, SALT) === g0.salt + 1 && bookFile().stalls['whiterun-1'].lines.length === 0 &&
+    bookFile().owed.length === 1 && bookFile().owed[0].to.profile === ALICE.pid && bookFile().owed[0].entries[0].count === 5);
+inDir(function () { ticks.forEach(function (f) { f(); }); });
+inDir(function () { ticks.forEach(function (f) { f(); }); });
+yes('  and the next tick pays it into her pack, once', count(ALICE, GOLD) === g0.alice + 5 && bookFile().owed.length === 0 &&
+    bookFile().debits.length === 0);
 stall(ALICE, ['letgo']);
 
 // --------------------------------------------------------------- the release
 stall(ALICE, ['claim']);
-stall(ALICE, ['lay', SWORD.toString(16), '0', '1', 'gold', '5']);
+stall(ALICE, ['lay', w(SWORD), '0', '1', 'gold', '5']);
 const boxBefore = W.__thornswoodProperty.dropbox().whiterun.items.length;
 W = makeWorld({ actor: function (x) { return x === ALICE.a; }, profile: function (x) { return x === ALICE.pid; } });
 yes('S22 when she is deleted her stall ends at the next start, and the sword is in the box with no name on it',

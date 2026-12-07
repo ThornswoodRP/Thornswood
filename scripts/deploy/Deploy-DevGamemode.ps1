@@ -1399,44 +1399,64 @@ if ('$Npcs' -and `$s.npcEnabled -ne `$npcOn) {
 # and left the server unable to parse its own settings.
 `$bom = (`$raw.Length -gt 0 -and `$raw[0] -eq 0xEF)
 if (`$bom) { 'the settings file starts with a byte order mark, rewriting it without one' }
-if (`$have -eq $VoicePort -and -not `$bom -and -not `$wantEquip -and -not `$wantOrder -and -not `$wantStart -and -not `$wantMax -and -not `$wantNpc -and -not `$wantPeople -and -not `$wantRefuse -and -not `$wantPass -and -not `$wantServer -and -not `$wantNpcs) {
+if (`$wantEquip) { 'the equipment checks are not all as the dev server needs them, setting them' }
+
+# Every key this block owns is set on the settings first, and the file is
+# written only when what would be written is not what was read, plus a byte
+# order mark. WHY, issue #4152: the rewrite used to be decided by a list of
+# checks kept apart from what was written, and forbiddenReloot and
+# forbiddenBaseContainer were written but never checked, so a box missing
+# them kept them missing whenever nothing else moved. Comparing the result
+# itself leaves no setting to forget. Add-Member -Force puts a key it sets
+# last, so the two are compared with their keys in one order.
+# scripts\tests\test-4152-dev-settings-rewrite.ps1 holds every key of
+# `$DevSettingsKeys to it.
+function Get-SettingsText(`$o) {
+  [string[]]`$names = @(`$o.PSObject.Properties | ForEach-Object { `$_.Name })
+  [Array]::Sort(`$names, [StringComparer]::Ordinal)
+  `$h = [ordered]@{}
+  foreach (`$n in `$names) { `$h[`$n] = `$o.`$n }
+  return (`$h | ConvertTo-Json -Depth 30 -Compress)
+}
+`$was = Get-SettingsText `$s
+if (`$wantOrder) { `$s | Add-Member -NotePropertyName loadOrder -NotePropertyValue `$newOrder -Force }
+if (`$wantStart) {
+  `$pt.worldOrCell = ('0x{0:X8}' -f `$startWant)
+  `$s | Add-Member -NotePropertyName startPoints -NotePropertyValue @(`$pt) -Force
+  'start point moved to 0x{0:X8}, index {1}' -f `$startWant, `$unb
+}
+if (`$wantMax) {
+  `$s | Add-Member -NotePropertyName thornswoodMostOnline -NotePropertyValue $maxOnline -Force
+  `$s | Add-Member -NotePropertyName maxPlayers -NotePropertyValue $seats -Force
+}
+if (`$wantNpc) { `$s.npcSettings.PSObject.Properties.Remove('default') }
+`$s | Add-Member -NotePropertyName npcAllowCrimeFaction -NotePropertyValue `$true -Force
+`$s | Add-Member -NotePropertyName npcAllowEssential -NotePropertyValue `$true -Force
+if (`$wantRefuse) { `$s | Add-Member -NotePropertyName thornswoodLoadOrderRefuse -NotePropertyValue `$refuse -Force }
+if (`$wantPass) { `$s | Add-Member -NotePropertyName thornswoodRequirePass -NotePropertyValue `$needPass -Force }
+`$s | Add-Member -NotePropertyName thornswoodServer -NotePropertyValue 'dev' -Force
+if (`$wantNpcs) { `$s | Add-Member -NotePropertyName npcEnabled -NotePropertyValue `$npcOn -Force }
+`$s | Add-Member -NotePropertyName thornswoodVoicePort -NotePropertyValue $VoicePort -Force
+`$s | Add-Member -NotePropertyName equipmentSlotCheckEnabled  -NotePropertyValue `$false -Force
+`$s | Add-Member -NotePropertyName equipmentSpellCheckEnabled -NotePropertyValue `$false -Force
+`$s | Add-Member -NotePropertyName equipmentInventoryCheckEnabled -NotePropertyValue `$false -Force
+`$s | Add-Member -NotePropertyName equipItemAttemptEnabled -NotePropertyValue `$true -Force
+# Nothing in the world comes back except FLOR and TREE, which is the hanging
+# meat, the garlic, the elves ears, every plant and every crop. The argument
+# and the census behind the exception are written out in Deploy-Gamemode.ps1;
+# dev carries the same list so that a thing tested here behaves the same live.
+`$s | Add-Member -NotePropertyName forbiddenReloot -NotePropertyValue @(
+    'CONT',
+    'WEAP', 'ARMO', 'AMMO', 'MISC', 'ALCH', 'INGR', 'BOOK', 'SLGM', 'SCRL',
+    'LIGH', 'KEYM', 'NOTE'
+) -Force
+# A container starts with none of its record's contents (#3078): the
+# argument is written out in Deploy-Gamemode.ps1, and dev carries the same.
+`$s | Add-Member -NotePropertyName forbiddenBaseContainer -NotePropertyValue @('CONT') -Force
+if ((Get-SettingsText `$s) -ceq `$was -and -not `$bom) {
   'thornswoodVoicePort is already $VoicePort, both equipment checks are already off, and the load order is already right'
 } else {
   Copy-Item `$p (`$p + '.before-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) -Force
-  if (`$wantOrder) { `$s | Add-Member -NotePropertyName loadOrder -NotePropertyValue `$newOrder -Force }
-  if (`$wantStart) {
-    `$pt.worldOrCell = ('0x{0:X8}' -f `$startWant)
-    `$s | Add-Member -NotePropertyName startPoints -NotePropertyValue @(`$pt) -Force
-    'start point moved to 0x{0:X8}, index {1}' -f `$startWant, `$unb
-  }
-  if (`$wantMax) {
-    `$s | Add-Member -NotePropertyName thornswoodMostOnline -NotePropertyValue $maxOnline -Force
-    `$s | Add-Member -NotePropertyName maxPlayers -NotePropertyValue $seats -Force
-  }
-  if (`$wantNpc) { `$s.npcSettings.PSObject.Properties.Remove('default') }
-  `$s | Add-Member -NotePropertyName npcAllowCrimeFaction -NotePropertyValue `$true -Force
-  `$s | Add-Member -NotePropertyName npcAllowEssential -NotePropertyValue `$true -Force
-  if (`$wantRefuse) { `$s | Add-Member -NotePropertyName thornswoodLoadOrderRefuse -NotePropertyValue `$refuse -Force }
-  if (`$wantPass) { `$s | Add-Member -NotePropertyName thornswoodRequirePass -NotePropertyValue `$needPass -Force }
-  `$s | Add-Member -NotePropertyName thornswoodServer -NotePropertyValue 'dev' -Force
-  if (`$wantNpcs) { `$s | Add-Member -NotePropertyName npcEnabled -NotePropertyValue `$npcOn -Force }
-  `$s | Add-Member -NotePropertyName thornswoodVoicePort -NotePropertyValue $VoicePort -Force
-  `$s | Add-Member -NotePropertyName equipmentSlotCheckEnabled  -NotePropertyValue `$false -Force
-  `$s | Add-Member -NotePropertyName equipmentSpellCheckEnabled -NotePropertyValue `$false -Force
-  `$s | Add-Member -NotePropertyName equipmentInventoryCheckEnabled -NotePropertyValue `$false -Force
-  `$s | Add-Member -NotePropertyName equipItemAttemptEnabled -NotePropertyValue `$true -Force
-  # Nothing in the world comes back except FLOR and TREE, which is the hanging
-  # meat, the garlic, the elves ears, every plant and every crop. The argument
-  # and the census behind the exception are written out in Deploy-Gamemode.ps1;
-  # dev carries the same list so that a thing tested here behaves the same live.
-  `$s | Add-Member -NotePropertyName forbiddenReloot -NotePropertyValue @(
-      'CONT',
-      'WEAP', 'ARMO', 'AMMO', 'MISC', 'ALCH', 'INGR', 'BOOK', 'SLGM', 'SCRL',
-      'LIGH', 'KEYM', 'NOTE'
-  ) -Force
-  # A container starts with none of its record's contents (#3078): the
-  # argument is written out in Deploy-Gamemode.ps1, and dev carries the same.
-  `$s | Add-Member -NotePropertyName forbiddenBaseContainer -NotePropertyValue @('CONT') -Force
   # NOT Set-Content -Encoding UTF8. At the far end of ssh this is Windows
   # PowerShell 5.1, where that means UTF-8 WITH a byte order mark, and the
   # server reads this file with JSON.parse, which refuses one:

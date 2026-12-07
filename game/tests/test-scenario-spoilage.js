@@ -2,6 +2,10 @@
 /*
   test-scenario-spoilage.js
 
+  NIGHTLY CLOCK: 600 seconds. This exercises two days of real gamemode
+  timers. Hosted Windows checks twice reached the default 300 seconds
+  while the second day was still running.
+
   Scenario: systems/spoilage.md
 
   #5198. Food spoiling, end to end: the WHOLE of game/gamemode.js over the
@@ -52,7 +56,18 @@ const t = standIn.checks();
 const yes = t.yes;
 
 const DATA = require('../../game/gamemode-tables/DATA.json');
-const w = standIn.world({ name: 'spoilage' });
+const w = standIn.world({ name: 'spoilage', tables: { FIRE_SPOTS: { reach: 300, inside: 90, items: { '1691d:Skyrim.esm': [[20000, 0, 0, 1, 0]] } } } });
+// The server measures the fire (#4722, #4940): one flame at 20000, 0, 0 in the city (CITY, below),
+// far from everybody, and fireAt walks somebody to it, that far from it, or
+// back home with null, and says the client's /place as they arrive.
+const FIRE_AT = [20000, 0, 0];
+function fireAt(who, away) {
+  if (!fireAt.home) { fireAt.home = {}; }
+  if (!fireAt.home[who]) { fireAt.home[who] = w.row(who).pos.slice(); }
+  w.moveTo(who, CITY, away === null ? fireAt.home[who] : [FIRE_AT[0] + away, FIRE_AT[1], FIRE_AT[2]]);
+  w.say(who, '/place indoors - 0 1 0 -');
+}
+
 const CITY = '1691d:Skyrim.esm';                     // Windhelm
 const WINTERHOLD_ROOM = Object.keys(DATA.cellToHold).find(function (c) { return DATA.cellToHold[c] === 'WinterholdHoldLocation'; });
 const RAW = '10211a:Skyrim.esm';                     // Mammoth Snout, raw: 7 days
@@ -107,7 +122,7 @@ yes('A1 and the piece Corvin bought keeps its day (' + show(CORVIN) + ')', has(C
 
 // ----------------------------------------------------------- B. preserving --
 const corvinWas = show(CORVIN);
-answer = say(CORVIN, '/preserve salt ' + id(RAW).toString(16) + ' 7 ' + SNOUT);
+answer = say(CORVIN, '/preserve salt ' + encodeURIComponent(w.descOf(id(RAW))) + ' 7 ' + SNOUT);
 yes('B1 Corvin is told preserving is a cook\'s work, and nothing is used (' + answer + ')',
   /^Salting and smoking food is a cook's work\./.test(answer) && show(CORVIN) === corvinWas);
 yes('B2 Brenna\'s inventory shows the key\'s line', !!w.prop(BRENNA, 'thornswoodPreserveLine') && w.prop(BRENNA, 'thornswoodPreserveLine').on === true);
@@ -115,21 +130,21 @@ say(BRENNA, '/preserve');
 const view = w.prop(BRENNA, 'thornswoodPreserveView') || {};
 yes('B2 the key draws the panel: her snout, 7 days, with her salt and wood (' + JSON.stringify(view.rows) + ')',
   view.may === true && view.salt === 2 && view.wood === 1 && (view.rows || []).length === 1 && view.rows[0].left === 7 && view.rows[0].count === 10);
-answer = say(BRENNA, '/preserve salt ' + id(RAW).toString(16) + ' 7 ' + SNOUT);
+answer = say(BRENNA, '/preserve salt ' + encodeURIComponent(w.descOf(id(RAW))) + ' 7 ' + SNOUT);
 yes('B3 Salt: two snouts salted, a Salt Pile each (' + answer + ', ' + show(BRENNA) + ')',
   answer === '2 of your Mammoth Snout are salted and will not spoil. You used 2 Salt Piles.' &&
   has(BRENNA, SNOUT + ' (salted)') === 2 && has(BRENNA, left(7)) === 8 && w.count(BRENNA, id(SALT)) === 0);
 const brennaWas = show(BRENNA);
-answer = say(BRENNA, '/preserve smoke ' + id(RAW).toString(16) + ' 7 ' + SNOUT);
+answer = say(BRENNA, '/preserve smoke ' + encodeURIComponent(w.descOf(id(RAW))) + ' 7 ' + SNOUT);
 yes('B4 smoking with no fire is refused and nothing is used (' + answer + ')',
   /^Smoking takes a lit fire\./.test(answer) && show(BRENNA) === brennaWas);
-w.say(BRENNA, '/place indoors - 0 1 0 50');
+fireAt(BRENNA, 50);
 w.run(1000);
-answer = say(BRENNA, '/preserve smoke ' + id(RAW).toString(16) + ' 7 ' + SNOUT);
+answer = say(BRENNA, '/preserve smoke ' + encodeURIComponent(w.descOf(id(RAW))) + ' 7 ' + SNOUT);
 yes('B5 at a fire one Firewood smokes five, and the rest of the stack is left (' + answer + ', ' + show(BRENNA) + ')',
   answer === '5 of your Mammoth Snout are smoked and will not spoil. You used a Firewood.' &&
   has(BRENNA, SNOUT + ' (smoked)') === 5 && has(BRENNA, left(7)) === 3 && w.count(BRENNA, id(WOOD)) === 0);
-w.say(BRENNA, '/place indoors - 0 1 0 -');
+fireAt(BRENNA, null);
 
 // --------------------------------------------------------------- C. chests --
 const chestFrom = w.now();

@@ -15,7 +15,7 @@ const observedOfferVersion = require('./fixtures/trade-version');
 // gold are not spawned in the world at all", and "everyone starts with 40
 // gold, and we can add a job for gold later but that's just to start." So
 // today the one mint is purse() in the spoils block: forty gold, once per
-// character, with the mark on the character.
+// account on each server, with the mark on the character (#4670).
 //
 // An economy with a floor is only as good as that staying true, and nothing
 // checked it. The entry's own check was Select-String for 'f:Skyrim\.esm'.
@@ -102,6 +102,13 @@ function fakeMp(store, extra) {
     set: function (id, key, v) {
       if (!store[id]) { store[id] = {}; }
       store[id][key] = JSON.parse(JSON.stringify(v));
+    },
+    // The fork's two-pack write (#5814): both packs, as set writes each.
+    setInventoriesTogether: function (a, packA, b, packB) {
+      if (a === b) { throw new Error('setInventoriesTogether needs two forms'); }
+      mp.set(a, 'inventory', packA);
+      mp.set(b, 'inventory', packB);
+      return true;
     },
     lookupEspmRecordById: function () { return null; }
   };
@@ -276,12 +283,26 @@ function bodyOf(key, text) {
 const spoils = lift('// ==== thornswood spoils ====', '// ==== end thornswood spoils ====');
 yes('the spoils block is in the gamemode', spoils !== null);
 
-function spoilsOver(store) {
+// The door list's accounts (#4670): profile -> every profile of its account
+// on this server, forgotten ones included, as __thornswoodAccountProfiles
+// answers; and the engine's profile -> actors.
+function accountsOver(store, kin) {
+  return {
+    __thornswoodAccountProfiles: function (pid) {
+      for (const acct in kin) if (kin[acct].indexOf(Number(pid)) >= 0) return kin[acct].slice();
+      return null;
+    }
+  };
+}
+function spoilsOver(store, kin) {
   try {
     const fn = new Function(
       'globalThis', 'mp', 'console', 'idOf', 'TOOLS', 'setTimeout',
       spoils + '\nreturn globalThis.__thornswoodSpoils;');
-    const api = fn({}, fakeMp(store), { log: function () { } },
+    const actorsOf = function (pid) {
+      return Object.keys(store).map(Number).filter(function (id) { return store[id].profileId === pid; });
+    };
+    const api = fn(accountsOver(store, kin || {}), fakeMp(store, { getActorsByProfileId: actorsOf }), { log: function () { } },
                    function () { return 0; }, {}, function () { });
     return (api && typeof api.purse === 'function') ? api : null;
   } catch (e) {
@@ -290,11 +311,14 @@ function spoilsOver(store) {
 }
 
 const packs = {};
-const first = spoils !== null ? spoilsOver(packs) : null;
+// Account one holds profiles 501 (A), 502 (B) and 503, forgotten (C); 600 is
+// on no account the door list names.
+const KIN = { one: [501, 502, 503] };
+const first = spoils !== null ? spoilsOver(packs, KIN) : null;
 yes('and it hands out a purse', first !== null);
 if (first !== null) {
   const A = 0xff000058, B = 0xff000059;
-  packs[A] = { inventory: { entries: [] } };
+  packs[A] = { inventory: { entries: [] }, profileId: 501 };
 
   yes('the purse is forty, the number Patrick gave', first.PURSE === 40);
   yes('a character nobody has paid is handed it', first.purse(A) === true);
@@ -302,14 +326,32 @@ if (first !== null) {
   yes('a second time they are handed nothing',
       first.purse(A) === false && goldIn(packs[A].inventory) === 40);
 
-  const afterRestart = spoilsOver(packs);
+  const afterRestart = spoilsOver(packs, KIN);
   yes('AFTER A RESTART they are still handed nothing, because the mark is on the character',
       afterRestart !== null && afterRestart.purse(A) === false &&
       goldIn(packs[A].inventory) === 40);
 
-  packs[B] = { inventory: { entries: [] }, broken: first.PURSE_PROPERTY };
+  packs[B] = { inventory: { entries: [] }, profileId: 502, broken: first.PURSE_PROPERTY };
   yes('when the mark cannot be read, nothing is handed over',
       first.purse(B) === false && goldIn(packs[B].inventory) === 0);
+
+  // #4670: forget a character and make the next one on the same account.
+  const C = 0xff00005a, D = 0xff00005b, E = 0xff00005c;
+  packs[C] = { inventory: { entries: [] }, profileId: 503 };
+  yes('FORGET AND REMAKE: another character on an account already paid is handed nothing (#4670)',
+      first.purse(C) === false && goldIn(packs[C].inventory) === 0);
+  const freshKin = { two: [701, 702] };
+  const second = spoilsOver(packs, freshKin);
+  packs[D] = { inventory: { entries: [] }, profileId: 701 };
+  packs[E] = { inventory: { entries: [] }, profileId: 702 };
+  yes('the first character of an account nobody has paid is handed forty',
+      second !== null && second.purse(D) === true && goldIn(packs[D].inventory) === 40);
+  yes('and the account\'s next character, made after it, is handed nothing',
+      second.purse(E) === false && goldIn(packs[E].inventory) === 0);
+  const F = 0xff00005d;
+  packs[F] = { inventory: { entries: [] }, profileId: 600 };
+  yes('a profile the door list names no account for is handed nothing',
+      second.purse(F) === false && goldIn(packs[F].inventory) === 0);
 }
 
 // ---------------------------------------------- 2. every write into a pack
@@ -328,6 +370,8 @@ const WRITERS = {
   'outer/addItemsAtomic': [1, 'adds verified fish, hanging-game and carcass descriptor bundles; the caller audit below pins those paths'],
   'outer/takeItem': [1, 'only takes things away'],
   'outer/takeItemById': [1, 'only takes things away'],
+  'outer/wearTool': [1, 'writes back the pack it has just read with one tool of a stack renamed for its uses left, or taken away when it breaks. No base is added and no count grows (test-scenario-4906-tool-wear.js)'],
+  'needs/boilCarried': [1, 'a finished boil turns the River Water a pack holds into the same count of Glacier Water (#4790): bottles of water, never gold'],
   'outer/giveShift': [1, 'the shift, out of CHARGEN.shift'],
   'outer/rieklingShift': [1, 'a new riekling\'s shift taken back and its own plain clothes, out of CHARGEN.rieklingShift, put in (#614): clothing descriptors, never gold'],
   'outer/giveItems': [1, 'descriptor pairs, and nothing calls it (checked below)'],
@@ -336,27 +380,31 @@ const WRITERS = {
   'property/giveDeed': [1, 'one deed, DEED'],
   'property/giveNamed': [1, 'one named key or mold, KEY or MOLD'],
   'property/takeBlankMold': [1, 'only takes a mold away'],
-  'property/takeGold': [1, 'takes a carriage or ferry fare out and never puts any in (checked below); the board and drop box take through packFirst (#4901)'],
-  'spoils/purse': [1, 'THE MINT: forty gold, once per character'],
-  'trade/moveById': [2, 'moves a pile from one pack to the other, one write each (section 4)'],
-  'trade/saleById': [2, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; one write each (section 4)'],
+  'spoils/purse': [1, 'THE MINT: forty gold, once per account'],
+  'trade/moveById': [1, 'moves a pile from one pack to the other, both packs in one bothPacks (section 4)'],
+  'trade/saleById': [1, 'a company sale (#1393): the things out of the seller\'s pack and out of the world with the seller\'s share in, and the price less the worker\'s cut out of the worker\'s pack, which is never less than the share; both packs in one bothPacks (section 4)'],
+  'trade/bothPacks': [1, 'sets the two packs moveById or saleById worked out, both or neither, through mp.setInventoriesTogether (#5814); it adds nothing of its own, and a new caller of it is a new writer this list fails on'],
   'durability/writePack': [1, 'writes back a pack or chest it has just read: a stack renamed for its condition, or a kit or a broken piece taken away. No base is added and no count grows (test-1384-condition.js)'],
   'spoilage/writeInventory': [1, 'writes back a pack or chest it has just read: food renamed for its days left or its salting or smoking, food that went off turned into as many Spoiled Food (19100:Thornswood-Content.esp, never gold) named for it, and the Salt Pile or Firewood a cook used. A preserved stack is split off the stack it came from, so no count grows (#3163, test-3163-spoilage.js)'],
   'farming/compost': [2, 'one Spoiled Food taken off the pack it has just read to work into a plot, and that same pack put back as it was when the plot will not take the write; it never adds (#3526, test-3526-compost.js)'],
   'hair dye/setPack': [1, 'writes back the pack it has just read: a hair dye\'s inputs taken and one entry named for the dye added to the list\'s item (a Bowl, never gold), or one dye taken away, or the pack it read put back when the hair would not take (#2675, test-2675-hair-dye-wiring.js)'],
-  'trade ships/packTake': [1, 'the dock\'s load (#2700) and a cart stop\'s (#3158, the same function through __thornswoodCargoHands): a stack off the pack onto a trade ship\'s or cart\'s manifest, coin refused before the pack is read; it only takes away (test-2700-trade-ship-dock.js, test-3158-trade-carts.js)'],
-  'trade ships/packGive': [1, 'the dock\'s hand out (#2700) and a cart\'s collect, take back and raid (#3158, the same function through __thornswoodCargoHands): only a piece the manifest begin() hands back, or the piece a refused load just took, each first debited off a pack, so never coin (trade-cargo refuses base 0xF aboard) and never more than was loaded (test-2700-trade-ship-dock.js, test-3158-trade-carts.js)'],
-  'market stalls/writePack': [1, 'the market stalls (#3160): packTake lays a stack out of the keeper\'s pack and refuses coin; packPay takes a price out of the buyer\'s pack; packGive puts in only what the stall book hands back, a piece laid out (the book refuses coin on a stall), or the very pieces packPay just took, to the keeper or back to the buyer when the sale cannot finish. No count grows (test-3160-market-stalls.js)'],
+  'trade ships/packGive': [1, 'the dock\'s hand out (#2700) and a cart\'s collect, take back and raid (#3158, the same function through __thornswoodCargoHands): only a piece the manifest begin() hands back, each first debited off a pack (a load takes through packFirst since #5908), so never coin (trade-cargo refuses base 0xF aboard) and never more than was loaded (test-2700-trade-ship-dock.js, test-3158-trade-carts.js)'],
   'take back/doAsk': [1, 'an admin\'s take back (#6271): writes back the pack it has just read with the asked record\'s counts lowered, never below 0, and the emptied stacks left out; no base is added and no count grows (test-6271-take-back.js)']
 };
 
 const writes = {};
 {
-  const re = /\bmp\.set\(\s*[^,()]+,\s*(['"])inventory\1/g;
-  let m;
-  while ((m = re.exec(code)) !== null) {
-    const at = where(m.index);
-    (writes[at] = writes[at] || []).push(lineOf(m.index));
+  // A pack is written by mp.set of 'inventory', by mp.setInventoriesTogether
+  // (both packs, #5814), or by a call to the trade block's bothPacks, which
+  // makes that one and is counted where it is called.
+  const res = [/\bmp\.set\(\s*[^,()]+,\s*(['"])inventory\1/g, /\bmp\.setInventoriesTogether\(/g,
+               /(?<!function )\bbothPacks\(/g];
+  for (const re of res) {
+    let m;
+    while ((m = re.exec(code)) !== null) {
+      const at = where(m.index);
+      (writes[at] = writes[at] || []).push(lineOf(m.index));
+    }
   }
 }
 yes('the writes into a pack were found at all', Object.keys(writes).length >= 10);
@@ -397,7 +445,7 @@ for (const at of Object.keys(WRITERS)) {
   /*
     The merchant and mold CAS writers and the property-bound quest and pack
     writers are each counted here. packFirst (#4901) uses the same text in the
-    property and furniture blocks,
+    property and furniture blocks and the cargo loads (#5908),
     which writes only the entries a cut made out of the pack it read. Its
     cuts only take: goldCut takes a count of gold out of one stack,
     furniture's cutOne takes one item, and the drop box's lays a stack out
@@ -405,16 +453,18 @@ for (const at of Object.keys(WRITERS)) {
   */
   const calls = code.match(/\b\w+\.compareAndSetInventory\(/g) || [];
   const markedCalls = code.match(/\b\w+\.compareAndSetInventoryAndProperty\(/g) || [];
+  // One packFirst per block that takes through it: property, furniture, the cargo loads (#5908), and any later one.
+  const packFirstBlocks = (src.match(/\/\/ -- pack first \(#4901\), begin --/g) || []).length;
   const packDebit = /mp\.compareAndSetInventoryAndProperty\(actorId, \{ entries: before \}, receipt, \{ entries: out\.entries \},\s*sequence, who\.profileId, \{ name: markerField, expected: previousMarker, replacement: marker,/g;
   yes('merchant and mold CAS writers remain profile-bound and both pack debit writers save a private operation marker',
     calls.length === 2 && calls.every(call => call === 'mp.compareAndSetInventory(') &&
     /mp\.compareAndSetInventory\(id, expected, receipt, next, sequence, profile\)/.test(code) &&
     /mp\.compareAndSetInventory\(s.actor, s.inventory, s.receipt, next, s.sequence, s.profile\)/.test(code) &&
-    markedCalls.length === 3 && (code.match(packDebit) || []).length === 2 &&
+    markedCalls.length === packFirstBlocks + 1 && (code.match(packDebit) || []).length === packFirstBlocks && packFirstBlocks >= 3 &&
     /mp\.compareAndSetInventoryAndProperty\(actor,before,receipt,next,sequence,human\.profileId,/.test(code));
   yes('the mold writer adds only one named mold after selecting a blank, and refunds its original snapshot',
     /debit = blankMoldAfter\(source.inventory\)/.test(code) &&
-    /named.entries.push\(\{baseId:idOf\(MOLD\),count:1,name:moldLabel\(building\)\}\)/.test(code) &&
+    /named.entries.push\(\{baseId:idOf\(MOLD\),count:1,name:moldLabel\(building, no\)\}\)/.test(code) &&
     /replace\(taken.snapshot, source.inventory, alive\)/.test(code));
   const goldCut = lift('  function goldCut(amount, refusal) {', '\n  }\n') || '';
   const cutOne = lift('  function cutOne(entries, itemDesc) {', '\n  }\n') || '';
@@ -444,7 +494,7 @@ for (const at of Object.keys(WRITERS)) {
     /var list = owing\[keys\[k\]\];/.test(payOwed) && /packs\.begin\(to, giveCut\(rows\), 'owed'/.test(payOwed) &&
     /if \(!landed\) \{ return ''; \}/.test(landOwed) && /return !paid\[r\.id\];/.test(landOwed));
   const putOne = lift('  function putOne(entries, itemDesc) {', '\n  }\n') || '';
-  const pickFn = lift('    function pick(actorId, refHex) {', '\n    }\n') || '';
+  const pickFn = lift('    function pick(actorId, refHex, cmd) {', '\n    }\n') || '';
   yes('furniture\'s putOne adds one item and refuses gold, and pick hands it to packFirst after taking the piece off the register',
     /baseId === 0xF\) \{ return null; \}/.test(putOne) && (putOne.match(/\+ 1|\.push\(/g) || []).length === 2 &&
     /count: 1 \}\);/.test(putOne) && /taken: \[\]/.test(putOne) &&
@@ -454,7 +504,8 @@ for (const at of Object.keys(WRITERS)) {
   const handLand = lift('  function landParcelHand(row, landed) {', '\n  }\n') || '';
   const parcelLand = lift('  function landParcel(row, landed) {', '\n  }\n') || '';
   yes('a parcel\'s hand over puts in only the stack its notice holds, which a saved pack gave up, and the notice comes down with it',
-    /var give = JSON\.parse\(JSON\.stringify\(p\.entry\)\);\s*\n\s*give\.count = Number\(p\.count\);/.test(hand) &&
+    /var give = recoverPropertyItem\(Object\.assign\(\{\}, p\.entry, \{ count: Number\(p\.count\) \}\)\);/.test(hand) &&
+    /if \(!give\) \{ return 'The parcel holds something unavailable/.test(hand) &&
     /entries\.push\(give\);\s*\n\s*return \{ entries: entries, taken: \[\] \};/.test(hand) &&
     (hand.match(/entries\.push\(/g) || []).length === 1 &&
     /var kept = JSON\.parse\(JSON\.stringify\(row\.taken\[1\] \|\| \{\}\)\);/.test(parcelLand) &&
@@ -467,8 +518,9 @@ for (const at of Object.keys(WRITERS)) {
 }
 
 {
-  // Of all the writers, only four name gold: the mint that hands it out,
-  // the fee that takes it, the ledger paying a letter's held pay back out
+  // Of all the writers, only two name gold: the mint that hands it out
+  // and a company sale. The fees and the fare once had their own (takeGold);
+  // they take through packFirst now. The ledger paying a letter's held pay back out
   // (#1374), and a company sale (#1393), which puts the seller's share in
   // and takes more than that out of the worker's pack in the same step,
   // driven in section 4. A fifth one naming gold is a second mint until
@@ -482,9 +534,10 @@ for (const at of Object.keys(WRITERS)) {
   }
   naming.sort();
   // Payouts write no pack since #4258: they are owed, and packFirst pays them (above).
-  yes('of the writers, only purse, takeGold and a company sale name gold' +
+  // The fees and the fare take through packFirst's goldCut (#4901, #5908), which writes no pack itself.
+  yes('of the writers, only purse and a company sale name gold' +
       (naming.length ? ' (' + naming.join(', ') + ')' : ''),
-      naming.join(',') === 'property/takeGold,spoils/purse,trade/saleById');
+      naming.join(',') === 'spoils/purse,trade/saleById');
 }
 
 {
@@ -505,52 +558,31 @@ for (const at of Object.keys(WRITERS)) {
   callers.sort();
   // A fish trap taken up hands back the trap and its water's catch, a
   // FISH_BY_BASE row, in one write (#4655).
-  yes('atomic item bundles are only paid by the checked dungeon reward, three harvests and a fish trap',
-      callers.join(',') === 'dungeon loot/give,outer/collectFishTrap,outer/fish,outer/game,outer/loot');
+  yes('atomic item bundles are limited to the dungeon reward, harvests, the fish trap, and starter supplies',
+      callers.join(',') === 'character/command,dungeon loot/give,outer/beginAppearance,outer/collectFishTrap,outer/fish,outer/game,outer/loot');
   const reward=bodyOf('dungeon loot/give') || '';
   yes('the dungeon reward bundles its fixed gold and rolled goods into one inventory write',
       /if\(rolled\.gold>0\) goods\.push\(\{item:GOLD_DESC,count:rolled\.gold\}\)/.test(reward) &&
       /addItemsAtomic\(actorId,goods\)/.test(reward) &&
-      /var GOLD_SPAN = \{ 1: \[5, 15\], 2: \[12, 35\], 3: \[25, 70\], 4: \[50, 120\] \};/.test(code));
+      /var GOLD_SPAN = \{ 1: \[5, 15\], 2: \[12, 35\], 3: \[25, 70\], 4: \[50, 120\], 5: \[100, 250\] \};/.test(code));
 }
 
 {
   /*
-    takeGold only ever takes. Driven out of the property block: it takes the
-    fee from a pack that has it, refuses one that does not, and in neither
-    case is there more gold afterwards than before.
-
-    It does not refuse a negative amount, and a negative amount would add.
-    Nothing hands it one: the board passes a fee that is one of two positive
-    constants, a letter passes its fee and pay, and a ride (#1394) passes its
-    fare, which is one of three and is refused at 0 or less before takeGold is
-    reached. All are checked here rather than trusted.
+    A FARE (#1394) takes through packFirst's goldCut since #5908, like the
+    fees: payFare refuses a fare of 0 or less before goldCut is reached, and
+    its one caller, a ride, passes its fare, which is one of four and is
+    refused at 0 or less first. All are checked here rather than trusted.
   */
-  const take = lift('  function takeGold(actorId, amount) {', '\n  }\n');
-  yes('the fee taker is in the gamemode', take !== null);
-  if (take !== null) {
-    attempt('driving takeGold', function () {
-      const A = 0xff000058;
-      const store = {};
-      store[A] = { inventory: { entries: [{ baseId: GOLD, count: 50 }] } };
-      const takeGold = new Function('mp', 'GOLD_ID', take + '\nreturn takeGold;')(fakeMp(store), GOLD);
-      yes('a fee comes out of a pack that has it',
-          takeGold(A, 20) === true && goldIn(store[A].inventory) === 30);
-      yes('the last of it clears the pack of gold',
-          takeGold(A, 30) === true && goldIn(store[A].inventory) === 0 &&
-          store[A].inventory.entries.length === 0);
-      store[A].inventory.entries.push({ baseId: GOLD, count: 10 });
-      yes('a fee a pack cannot pay takes nothing',
-          takeGold(A, 20) === false && goldIn(store[A].inventory) === 10);
-    });
-  }
   const callers = [];
-  const re = /\btakeGold\(\s*[^,()]+,\s*([^()]+?)\)/g;
+  const re = /\bpayFare\(\s*[^,()]+,\s*[^,()]+,\s*([^,()]+?),/g;
   let m;
   while ((m = re.exec(code)) !== null) {
     if (code.slice(Math.max(0, m.index - 9), m.index) === 'function ') { continue; }
     callers.push(m[1].trim());
   }
+  yes('the fare taker is in the gamemode and refuses a fare of nothing',
+      /function payFare\(actorId, hold, amount, reason\) \{\s*\n\s*var key = [^\n]*\n\s*var n = Number\(amount\);\s*\n\s*if \(!Number\.isInteger\(n\) \|\| n <= 0\) \{ return \{ why:/.test(code));
   const notice = /\bvar NOTICE_FEE = (\d+);/.exec(code);
   const job = /\bvar JOB_FEE = (\d+);/.exec(code);
   const letterFee = /\bvar LETTER_FEE = (\d+);/.exec(code);
@@ -565,7 +597,7 @@ for (const at of Object.keys(WRITERS)) {
   */
   // And gold put in the drop box (#2298): n, a whole number above nothing, or refused first.
   // A post's cost (#2554) is its fee, NOTICE_FEE or JOB_FEE, and a job's reward, a whole number above nothing.
-  // Since #4901 those four take through packFirst's goldCut, and takeGold keeps only the fare.
+  // Since #4901 those four take through packFirst's goldCut, and since #5908 the fare does too.
   const cuts = [];
   const reCut = /\bgoldCut\(\s*([^,()]+),/g;
   let mc;
@@ -573,11 +605,11 @@ for (const at of Object.keys(WRITERS)) {
     if (code.slice(Math.max(0, mc.index - 9), mc.index) === 'function ') { continue; }
     cuts.push(mc[1].trim());
   }
-  yes('takeGold\'s one caller passes a ride\'s fare', callers.join(',') === 'price');
+  yes('payFare\'s one caller passes a ride\'s fare', callers.join(',') === 'price');
   // A parcel's cost (#4560): LETTER_FEE and the pay the sender names, never under PARCEL_PAY_MIN.
-  yes('goldCut\'s five callers pass a post\'s cost, NOTICE_FEE, or JOB_FEE and the reward, a letter\'s cost, LETTER_FEE and ' +
-      'LETTER_PAY, a parcel\'s cost, LETTER_FEE and its pay, a haul\'s cost, the company\'s haul fee and the pay, and gold put in the drop box',
-      cuts.slice().sort().join(',') === 'cost,cost,cost,cost,n' &&
+  yes('goldCut\'s six callers pass a post\'s cost, NOTICE_FEE, or JOB_FEE and the reward, a letter\'s cost, LETTER_FEE and ' +
+      'LETTER_PAY, a parcel\'s cost, LETTER_FEE and its pay, a haul\'s cost, the company\'s haul fee and the pay, gold put in the drop box, and a fare',
+      cuts.slice().sort().join(',') === 'cost,cost,cost,cost,n,n' &&
       /var n = Math\.floor\(Number\(amount\)\);\s*\n\s*if \(!\(n > 0\)/.test(code) &&
       /\bvar fee = isJob \? JOB_FEE : NOTICE_FEE;\s*\n\s*var cost = fee \+ reward;/.test(code) &&
       /reward = \/\^\\d\+\$\/\.test\(first\) \? Number\(first\) : 0;\s*\n\s*if \(!\(reward > 0\)/.test(code) &&
@@ -676,7 +708,8 @@ for (const at of Object.keys(WRITERS)) {
   });
   const holds = lift('  var LEDGER_HOLDS = [', ';\n');
   yes('the ledger\'s withdrawal and the haul\'s hand over are in the gamemode', drive.every(Boolean) && !!holds);
-  if (drive.every(Boolean) && holds) {
+  const propertyBase = lift('  function propertyBase(base) {', '\n  }\n');
+  if (drive.every(Boolean) && holds && propertyBase) {
     attempt('driving a haul\'s payout', function () {
       const A = 0xff000058;
       const store = {};
@@ -690,7 +723,7 @@ for (const at of Object.keys(WRITERS)) {
       const owing = {};
       let ids = 0;
       const api = new Function('mp', 'GOLD_ID', 'funds', 'notices', 'plog', 'save', 'onlineActorOf', 'owing', 'newId',
-        holds + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
+        holds + '\n' + propertyBase + '\n' + lift('  function owe(profileId, entry, line) {', '\n  }\n') + '\n' + drive.join('\n') + '\nreturn { handHaul: handHaul, withdraw: withdraw };')(
         fakeMp(store), GOLD, funds, notices, function () { }, function () { },
         function (pid) { return pid === 7 ? A : 0; }, owing, function () { return 'id-' + (++ids); });
       const owedTo = function (pid) {
@@ -712,7 +745,8 @@ for (const at of Object.keys(WRITERS)) {
           api.withdraw('riften', 1, 'x') === false);
     });
   }
-  const pay = lift('  function owe(profileId, entry, line) {', '\n  }\n');
+  const owe = lift('  function owe(profileId, entry, line) {', '\n  }\n');
+  const pay = propertyBase && owe ? propertyBase + '\n' + owe : null;
   const held = lift('  function payHeld(hold, n, actorId) {', '\n  }\n');
   const who = lift('  function profileOf(actorId) {', '\n  }\n');
   yes('what is owed and the held pay are in the gamemode', pay !== null && held !== null && who !== null);
@@ -846,11 +880,13 @@ function goldDescriptors(text) {
       dungeonGold.gold.length===1 && /var GOLD_DESC = 'f:Skyrim.esm';/.test(dungeon || ''));
   const sceneQuest = lift('// ==== thornswood custom quests ====','// ==== end thornswood custom quests ====');
   const sceneGold = goldDescriptors(sceneQuest || '');
-  yes('scene finish gold is the named GOLD_DESC row, and those lines stay in the scan',
+  yes('quest rewards use the named GOLD_DESC row and each payout stays in the scan',
       !!sceneQuest && sceneGold.gold.length === 0 &&
-      (sceneQuest.match(/\bitem:\s*GOLD_DESC\b/g) || []).length === 3 &&
+      (sceneQuest.match(/\bitem:\s*GOLD_DESC\b/g) || []).length === 5 &&
       (sceneQuest.match(/\{item: GOLD_DESC, count: row\.gold\}/g) || []).length === 2 &&
       (sceneQuest.match(/\{item:GOLD_DESC,count:open\.terms\.gold\}/g) || []).length === 1 &&
+      /changes\.push\(\{item:GOLD_DESC,count:row\.gold\}\);[\s\S]+?keep\(actor,b,changes,eligible\)/.test(sceneQuest) &&
+      /return keep\(actor,b,\[\{item:GOLD_DESC,count:row\.gold\}\],eligible\)/.test(sceneQuest) &&
       /!paid\.ok \|\| paid\.gold!==open\.terms\.gold/.test(sceneQuest) &&
       !/addItem\(actor, GOLD_DESC/.test(sceneQuest) &&
       /if \(!keep\(actor, b, changes,eligible\)\)/.test(sceneQuest) &&
@@ -942,6 +978,7 @@ function goldDescriptors(text) {
     'row.out': 'Grand Chef\'s second batch, the output of a Cook row of RECIPES_BY_ID (#1398), and section 5 says no recipe makes gold',
     'KEY_INGOT': 'puts back the iron ingot a key at a forge took a line before, when the key could not be handed over (#1637); an iron ingot, not a coin',
     'NEEDS.waterItems.full': 'a bottle of water for the empty bottle a well took a line before, a constant of the needs block (#1382); Glacier Water, not a coin',
+    'fullDesc': 'the bottle of water fillBottle hands over for the empty bottle it took a line before, NEEDS.waterItems.full at a well or NEEDS.waterItems.river at the water bucket (#4790); water, not a coin',
     'NEEDS.waterItems.empty': 'puts back the empty bottle a well took, when the water could not be handed over (#1382); not a coin',
     'CUFFS_DESC': 'one pair of Prisoner\'s Cuffs (10e039:Skyrim.esm, clothing), a constant of the cuffs block (#2573): issued to a guard with none at most once a day, or moved from guard to prisoner and back, never gold'
   };
@@ -1000,7 +1037,7 @@ function tradeWorld() {
   });
   new Function(
     'require', 'globalThis', 'mp', 'console', 'setInterval', 'clearInterval', 'guard', 'say', 'notify',
-    require('./fixtures/ordinary-quest-items') + tradeBlock)(
+    require('./fixtures/ordinary-quest-items') + require('./fixtures/form-desc-helpers') + tradeBlock)(
     require, g, mp, { log: function () { } }, function () { return 1; }, function () { },
     function (n, f) { return f; }, function () { }, function () { });
   return {

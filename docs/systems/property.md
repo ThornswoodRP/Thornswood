@@ -11,13 +11,18 @@ court's, and the server does not pick a side.
 ## Contents
 
 - [A claim](#a-claim)
+- [City entrances](#city-entrances)
+- [Giving a claim up](#giving-a-claim-up)
+- [Storage](#storage)
 - [The deed](#the-deed)
 - [Locks and keys](#locks-and-keys)
 - [The master key](#the-master-key)
 - [Stewards and rent](#stewards-and-rent)
 - [The hold's box](#the-holds-box)
 - [What a home is for](#what-a-home-is-for)
+- [Upkeep](#upkeep)
 - [Furniture](#furniture)
+  - [A bedroll on the road](#a-bedroll-on-the-road)
 - [A shop](#a-shop)
 - [What is not a house](#what-is-not-a-house)
 - [Word to the holder](#word-to-the-holder)
@@ -78,6 +83,63 @@ plot on the ground outside its door, a granted building's included,
 and claiming one there adds no claim. A plot on ground somebody else
 holds is refused, and says whose it is.
 
+## City entrances
+
+Only the steward of the city's hold can claim an unheld gate or door that
+takes you directly into the city. A steward can claim more than one entrance.
+City entrances do not count against anyone's ordinary property claim.
+
+To transfer an entrance, give its current deed to the new owner. They take
+ownership when they open a door of that entrance, just as with an ordinary
+deed. The new owner does not need to hold office.
+
+## Giving a claim up
+
+Patrick, 28 Nov (#7471): people give up their storage, their property
+and their farm, and staff end anybody's. On the property page of K, the
+card of each thing you hold has Give it up. It asks twice: the first
+press says what the second does, and the second gives it up. Nothing is
+typed, and you need not stand there.
+
+- A building given up ends the way an eviction ends it. Nobody holds it,
+  its doors unlock, and its deed, master key and mold stop working for
+  it. What is inside stays inside, keys already cut still open it, and
+  rent you owed on it stays yours (#3950).
+- A farm given up is ground anybody can claim. What is growing on it stays
+  in the ground.
+- Storage given up opens for anybody, with what is in it left in it.
+
+Staff end any of them from anywhere with `/unclaim` (see
+[Staff commands](../guide/staff-commands.md#claims)): `/unclaim <person>`
+says what they hold, and `property`, `farm`, `storage` or `all` after the
+name ends that part, the same way as giving it up. They are told when they
+are in the world, and each claim ended is a line in the staff log. Evict on
+the Office page still ends a building's claim at its door.
+
+## Storage
+
+Storage is a container the world already has: a chest, a barrel, a sack, a
+wardrobe (#7471). Look at one and, when it may be claimed, the line under
+the crosshair says Claim this as your storage on the lock key, X unless you
+changed it. Press it and it is yours. Nothing in it moves, and nothing is
+typed.
+
+From then on only you open it: anybody else who presses it is told it is
+claimed storage, and not whose. A bench in the building it stands in does
+not draw from it for anybody but you. Opening it keeps it, and it lapses
+like a house: 14 real days after you last opened it, it is anybody's again,
+with what is in it left in it. It is on the property page of K with the
+days it has left, and Give it up.
+
+A character claims one storage of their own, the way they claim one
+property. These are never storage:
+
+- a chest in a building somebody holds, which is the holder's already;
+- a chest in a dungeon, a cave or a sewer, which fills again for whoever
+  comes next ([Dungeon loot](dungeon-loot.md));
+- a trade ship's or a cart stop's crate, which opens its panel;
+- a chest set down as furniture, which is the building's.
+
 ## The deed
 
 Claiming hands you a deed there and then, and the building's master
@@ -86,9 +148,11 @@ The name on that copy is the building and its hold: Deed to Breezehome,
 Whiterun is not Deed to Honeyside, Riften. Some names are carried by more
 than one building (six Halls of the Dead), so the hold is what tells them
 apart, and where two in one hold share a name a number follows it, as on
-a master key: Warehouse, Windhelm, no. 2. Keys and key molds are named the
-same way, and a key, mold or deed opens and hands over only the one
-building its name says.
+a master key: Warehouse, Windhelm, no. 2. Newly mapped doors and rooms
+carry a short site code so two nearby gates can keep distinct deeds even
+when they have the same name. Keys and key molds identify the same site.
+Keys and master keys sit under Keys in the inventory, beside Skyrim's
+own; a mold is under Misc and a deed under Books.
 
 What you hold is on the property page of the K panel: each building,
 whether it is locked, the rent owed on it, and your farm with the days
@@ -140,6 +204,14 @@ Cut a key. It costs one iron ingot, the same as the Key in the forge's
 own list, and the key goes into the smith's pack, named for the
 building. The mold is kept for the next one. The key opens that
 building.
+
+A mold cuts keys only for the claim it was pressed for. Each mold
+carries a number on its name, "Key mold for Honeyside, Windhelm (mold
+3)", and the claim names that number and whose claim it was. When the
+claim lapses, is evicted or passes to someone with the deed, its mold
+cuts nothing more, and the next holder presses a new one. Pressing a new
+mold replaces the old one, so a lost mold stops working once a new one
+is pressed. Keys already cut still open the door.
 
 A key can be lifted, the same as any other thing in a pack. The server
 does not change which key a door wants.
@@ -194,7 +266,7 @@ included (Patrick, 17 Oct, #2551). Staff hold no office by being staff,
 so this is not a steward's office: it is the same Evict, Set rent and
 No rent on the Office page of K, which staff get at every door, saying
 they act as staff there. Staff are who the staff commands take (the
-Owner, Dev, Gamemaster, Moderator and Loremaster roles, and the admins),
+site's staff roles and the admins),
 and a press needs what a staff command needs: the chat proved who they
 are and the launcher's pass is on hand. Every press is one line in the
 staff log, the one the staff commands write, which the bot says in the
@@ -276,24 +348,26 @@ The number the board panel shows as paid in is the hold's ledger, a
 record on the server of the fees paid at its board. A fee taken for a
 notice or a job is counted on the ledger and is never in the drop box.
 Nothing withdraws from the ledger except the payouts named on
-[Free Skyrim Trading Company](trading-company.md), and a letter's 15,
-which goes to its courier or back to its sender.
+[Free Skyrim Trading Company](trading-company.md), a job's reward,
+which goes to whoever took the job or back to its poster, and a
+letter's 15, which goes to its courier or back to its sender.
 See [Notice boards](noticeboards.md), [Gold](gold.md),
 [Merchant's Guild](merchants-guild.md).
 
 ## What a home is for
 
 Your own bed is the best rest on [Exhaustion](exhaustion.md), 80 an
-hour. A bed you are allowed in is 50. Log out lying in either and
+hour, while the place is kept up ([Upkeep](#upkeep)). A bed you are allowed in is 50. Log out lying in either and
 nothing runs down while you are away, and after a night you come back
 with rest full and 25 back on hunger and on thirst. A bed in an inn
 or a temple nobody holds is 40 an hour, 45 with a fire in reach, and
 logging out in it is the same, with 15 back instead of 25 (Patrick,
-12 Oct, #2246). A bed or bedroll in any other building nobody holds,
-or out on the road, is nobody's to lend: 25 an hour, or 45 with a fire
-in reach. Logged out there, hunger, thirst and rest fall at half their
-pace and the time away takes none below 25, and a night leaves rest at
-least 50. The whole table is on [Exhaustion](exhaustion.md), Logging
+12 Oct, #2246). A bed in any other building nobody holds is nobody's
+to lend: 25 an hour, or 45 with a fire in reach. Logged out there,
+hunger, thirst and rest fall at half their pace and the time away takes
+none below 25, and a night leaves rest at least 50. A bedroll rests
+less than a bed in each of these places, 70 for your own down to 22 on
+the road (Patrick, 6 Dec, #8129). The whole table is on [Exhaustion](exhaustion.md), Logging
 out. A bed in a
 building somebody else holds, who has not let you, is no rest at all.
 Lying down in the bed is how you rest in it, and there is nothing to
@@ -319,7 +393,9 @@ The fire in the hearth is a fire. It warms the way any fire does on
 hotter.
 
 Chests and barrels in the building are storage. A claim does not add
-slots. The server already owns containers. When a claim ends, the
+slots. A chest somebody claimed as their own storage before the building
+was claimed stays theirs (see [Storage](#storage)), and the holder's
+bench does not draw from it. The server already owns containers. When a claim ends, the
 containers stay as they are for the next holder.
 
 A crafting bench in a building you hold draws from its chests (#3159,
@@ -334,6 +410,33 @@ An outhouse or a pot would be relief for the optional meter on
 [The body](body.md). That meter is not built unless a vote after the
 server is fully live says to add it. Until then the server does not
 treat an outhouse or a pot as furniture.
+
+## Upkeep
+
+A place you hold is kept up every week (#4564). Patrick, 22 Oct:
+upkeep is weekly, and missing it never takes the claim away but brings a
+penalty, the way an unkept home falls into disrepair. His answers of
+13 Nov say what it is: the same for every building, 2 Firewood or one
+minute of mending inside it.
+
+A claim, or a steward's grant, starts a week of it. In the last 3 days
+before the week runs out, the place asks for the next one: its card on
+the property page of K says when it falls due and shows Keep it up and
+Mend, and opening one of its doors tells you, once an hour at most.
+Inside the building, Keep it up takes 2 Firewood from your pack, and
+Mend is a minute of work there. Leaving the building, or leaving the
+world, before the minute is up ends the mending with nothing counted;
+Mend again starts the minute over. Either one keeps the place up for a
+week from when the last one ran out, so meeting it early keeps the same
+day of the week.
+
+A week not met leaves the place in disrepair until it is. Its beds rest
+everybody at 50 an hour, the holder too, instead of the holder's 80
+(Patrick, 13 Nov). The claim, the locks, the chests, the 14 day lapse
+and the rent are as they were. Weeks missed are not owed: one Keep it
+up or Mend ends the disrepair and keeps the place up for a week from
+then. A deed that changes hands keeps the time, so a place in disrepair
+is still in disrepair for whoever presents the deed.
 
 ## Furniture
 
@@ -368,6 +471,27 @@ hands and how far one press turns it are staff numbers in
 `game/data/furniture.json`, with the catalog. Tables, shelves and other
 statics are in the catalog and switched off until a dev check shows
 the server keeps one that was set down.
+
+### A bedroll on the road
+
+Patrick, 6 Dec 2026 (#8129, answer A): a bedroll may be laid anywhere
+out of doors outside a town, with no campfire needed. Out of doors,
+with a bedroll in your pack, the inventory shows Lay a bedroll down on
+the lock key. The panel lists only the bedroll there, and Place lays it
+in front of you. Indoors and in a town it stays in your pack and the
+server says why. A town is the game's own: ground whose location, or
+the location it is inside, is a city or a town in the game's records
+(Whiterun, Solitude, Markarth, Riften and Windhelm throughout, Riverwood,
+Falkreath, Dawnstar, Raven Rock and the other towns where they stand).
+A farm, a mill, a mine or a camp is not a town.
+
+A bedroll laid on the road stays yours until you pick it up: only you
+move it or pick it up, the same keys as furniture indoors. Anybody may
+lie on it. It rests as a bedroll where nobody holds a roof over it, 22
+an hour and 38 with a fire in reach (see
+[Exhaustion](exhaustion.md)). Staff may pick up anybody's, and
+that is a staff press in the staff log. The next server restart takes
+every bedroll laid on the road out of the world, and the item with it.
 
 ## A shop
 
@@ -426,7 +550,9 @@ transfer. All of these numbers are staff data.
 ## Where this is
 
 Claims, deeds, the 14 day lapse, locks, molds, keys, master keys,
-stewards, eviction, rent, the hold's drop box and furniture are in the server. The register
+stewards, eviction, rent, upkeep, the hold's drop box and furniture are in the server.
+Upkeep is `upkeep.until` on each claim in the register, and `upkeepCmd`,
+`landUpkeep` and `upkeepTick` in the property block (#4564). The register
 is `private/property.json`, with the rent still owed by somebody who no longer holds the place
 under `arrears` (#3893), and the furniture's is `private/furniture.json`, which
 names no person (the furniture block in `game/gamemode.js`). Eviction and the rent are
@@ -533,8 +659,9 @@ in the world, and that is the last gold the book holds.
 Outhouses and pots stay unknown until the vote on
 [The body](body.md). The company payouts that
 withdraw from the ledger are built: a haul's pay to its hauler, less
-the company's tenth, or back to its poster. A withdrawal never leaves
-less on the ledger than the open letters and hauls still hold, and
+the company's tenth, or back to its poster. So is a job's reward, to
+whoever took the job or back to its poster. A withdrawal never leaves
+less on the ledger than the open letters, jobs and hauls still hold, and
 what a haul holds for somebody away. The four house parts are
 already refused. The drop box stands on the notice board's post, and
 E on it opens its own panel (#2298). Standing at the board and clicking
@@ -564,3 +691,13 @@ there keeps the default and is logged. The words wait in the register,
 `private/property.json`, under `word`, so a restart keeps them and a
 wipe moves them aside. A word that has gone out is kept only while the
 limits count it. `game\tests\test-2680-holder-word.js` drives all of it.
+
+### Storage and giving a claim up
+
+Storage and giving a claim up (#7471) are the property block's storage
+section: `storage` in the register, keyed by the container's form by
+plugin, with `storageLine`, `storageClaim`, `storageOpened` (asked by
+`onActivate` before anything else answers a container), `giveUpCmd` and
+`unclaimFor`, which the staff block's `/unclaim` calls. A farm given up is
+`giveUp` in the farming block. `tests/test-7471-storage-claims.js` drives
+it.

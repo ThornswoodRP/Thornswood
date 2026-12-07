@@ -6,7 +6,7 @@
 // half warmth, the cures (a potion of cure disease, the temple shrine, rest
 // and warmth for a chill, the healing spells by rank), the costs the needs
 // block now reads, the bench refused while a disease is bad or an arm is
-// broken, the wound kept through a death, and /hurt for staff.
+// broken, the temple wake clearing soft wounds, and /hurt for staff.
 //
 // It drives the REAL injury and disease block and the REAL needs block out of
 // gamemode.js over one fake mp and one fake clock, the way test-temp.js does.
@@ -376,7 +376,8 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('a body does not bleed', r.damage.length === 0);
     r.set(me, 'dead', false);
     r.H.died(me);
-    yes('a death stops the bleed and keeps the cut', r.H.bleedRate(r.rec(me)) === 0 && !!woundOf(r, me, 'cut'));
+    yes('a death clears the cut and stops the bleed (#6616)', r.H.bleedRate(r.rec(me)) === 0 && !woundOf(r, me, 'cut') &&
+      r.rec(me).show.indexOf('Open cut') === -1);
 
     // The fever roll, in a rig of its own so nobody else's wound takes the dice.
     const r2 = rig();
@@ -508,15 +509,15 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('the burn heals in a day', !woundOf(r, me, 'burn') && r.H.burntWear(me) === null &&
       r.lines(me).some(function (l) { return /burn has healed/.test(l); }));
 
-    // What the needs block makes of it: the cover halves.
+    // What the needs block makes of it: the clothes are worth half.
     const two = r.person(0x81);
     let fur = null;
     for (const dsc in WARMTH.items) { if (WARMTH.items[dsc].m === 'fur' && WARMTH.items[dsc].c === 'body') { fur = dsc; break; } }
     r.set(two, 'worn', [{ baseId: r.idOf(fur), worn: true }]);
     r.needs(two, { place: 'outdoors' });
-    const before = r.N.view(two).cover;
+    const before = r.N.view(two).clothes;
     r.H.burning(two, true); r.clock.now += 6000; r.H.burning(two, false);
-    const after = r.N.view(two).cover;
+    const after = r.N.view(two).clothes;
     yes('with a bad burn a fur cuirass counts at half its warmth (' + before + ' to ' + after + ')',
       !!fur && before > 0 && Math.abs(after - before / 2) <= 1);
   }
@@ -673,7 +674,7 @@ if (NEEDS_SRC && HURT_SRC && P) {
     yes('the one OnHit handler hands a hit to the injury block', JSON.stringify(hitCalls) === '[[11,22,33]]');
     yes('there is one OnSpellCast handler in the file', (src.match(/mp\['onPapyrusEvent:OnSpellCast'\] =/g) || []).length === 1);
     yes('one OnHit handler, still', (src.match(/mp\['onPapyrusEvent:OnHit'\] =/g) || []).length === 1);
-    const bless = slice('function bless(actorId, baseDesc) {', '\n}\n');
+    const bless = slice('function bless(actorId, refrId, baseDesc) {', '\n}\n');
     yes('a shrine press asks for the temple rite', !!bless && /hurt\.rite\(actorId\)/.test(bless));
     yes('the needs block reads a disease and a wound', /H\.forNeeds\(actorId\)/.test(NEEDS_SRC) && /H\.burntWear\(actorId\)/.test(NEEDS_SRC));
     const words = /^const WORDS = \[([\s\S]*?)\];/m.exec(src);

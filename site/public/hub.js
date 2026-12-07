@@ -70,8 +70,7 @@ function label(k) {
   return S.titles[k] || k;
 }
 /* The level the server sent for this page, against who the server says we are.
-   'staff' is the access.dev roles (Owner, Dev, Gamemaster, Moderator,
-   Loremaster), which is who the gallery doors behind /uploads let in (#742).
+   'staff' is the access.dev roles (site/config.example.json), which is who the gallery doors behind /uploads let in (#742).
    The server's dev already folds admin in; admin is named here as well so the
    page does not quietly depend on that being true at the other end. */
 function maySee(k) {
@@ -322,12 +321,12 @@ function drawLinked() {
   out += '<p class="lede mt-20">Every staff role can do these, from here or in ' +
     'the game. <b>Ban account</b> (/banaccount) keeps every character on that account out of both ' +
     'worlds, and stops it making new ones, until it ends. <b>Ban character</b> (/ban) keeps that ' +
-    'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: it can ' +
-    'never be played or picked again, it is kept here for staff, the account can make a new ' +
-    'character, and nobody but its owner is told. <b>Undo PK</b> (/unpk) is for a PK made by ' +
+    'one character out and leaves the rest. <b>PK</b> (/pk) kills a character for good: its owner can ' +
+    'play it only in the Soul Cairn, where it is taken at once if it is in the world, it holds no ' +
+    'slot, so the account can make a new character, and nobody but its owner is told. <b>Undo PK</b> (/unpk) is for a PK made by ' +
     'mistake and only an admin can use it: the character comes back into a free slot on its ' +
     'account, or stays dead while every slot is taken, and the PK stays on its record with the ' +
-    'undo beside it. Anybody banned or dead for good who is in the ' +
+    'undo beside it. Anybody banned who is in the ' +
     'world has their session ended. The <b>Banned</b> role in Discord still works too, for good. ' +
     'Notes are for staff and nobody else sees them.</p>';
   el('page').innerHTML = out;
@@ -538,7 +537,7 @@ function wireLinked() {
         bodyOf.why = (pick('banwhy', key) || {}).value || '';
         if (!bodyOf.why.trim()) { alert('Say why the character dies.'); return; }
         if (!confirm('PK ' + (this.getAttribute('data-name') || 'this character') + '? It dies for good and ' +
-                     'can never be played again. It is kept for staff, and only an admin can undo it.')) return;
+                     'can be played only in the Soul Cairn. Only an admin can undo it.')) return;
       }
       if (act === 'unpk') {
         bodyOf.why = (pick('unpkwhy', key) || {}).value || '';
@@ -2004,7 +2003,7 @@ function ledgerWhat(gold, things) {
   (things || []).forEach(function (t) { bits.push(t.c + ' ' + (t.n || t.desc || 'something')); });
   return bits.length ? esc(bits.join(', ')) : '<span class="faint">nothing</span>';
 }
-var LEDGER_KIND = { trade: 'Trade', halftrade: 'Trade, half through', sale: 'Sale to the company',
+var LEDGER_KIND = { trade: 'Trade', sale: 'Sale to the company',
                     take: 'Took gold', drop: 'Dropped gold', put: 'Put gold away',
                     takeback: 'Taken back by staff' };
 
@@ -2058,7 +2057,7 @@ function drawLedger() {
   out += '<div class="tablewrap"><table class="board ledger"><thead><tr><th>When</th><th>What</th>' +
     '<th>From</th><th>Gave</th><th>To</th><th>Gave back</th><th>Where</th></tr></thead><tbody>' +
     LEDG.rows.map(function (r) {
-      var back = (r.kind === 'trade' || r.kind === 'halftrade' || r.kind === 'sale');
+      var back = (r.kind === 'trade' || r.kind === 'sale');
       return '<tr' + (r.flagged ? ' class="flagged"' : '') + '>' +
         '<td data-label="When"><div class="cell">' + esc(new Date(r.at).toLocaleString()) + '</div></td>' +
         '<td data-label="What"><div class="cell">' + esc(LEDGER_KIND[r.kind] || r.kind) +
@@ -2539,13 +2538,20 @@ function loadGalleryStaff(after) {
           var at = href + '?w=' + n;
           return '<a class="thumb sm" href="' + at + '" target="_blank" title="The ' + n + ' pixel copy"><img src="' + at + '" alt="The ' + n + ' pixel copy" loading="lazy"></a>';
         }).join('');
+        /* Its description (#4575), what the gallery gives a screen reader
+           once it is up. Staff check it here and may correct it; Accept
+           sends what the box holds. */
+        var altId = 'galalt-' + g.name.replace(/[^A-Za-z0-9_-]/g, '_');
         out += '<div class="file">' +
-          '<a class="thumb" href="' + href + '" target="_blank"><img src="' + href + '" alt="' + esc(g.by || 'Pending gallery image') + '" loading="lazy"></a>' + shown +
+          '<a class="thumb" href="' + href + '" target="_blank"><img src="' + href + '" alt="' + esc(g.alt || g.by || 'Pending gallery image') + '" loading="lazy"></a>' + shown +
           '<div class="who"><div class="nm">' + esc(g.name) + ' <span class="pill">waiting</span></div>' +
           '<div class="meta">' + (g.by ? esc(g.by) + '  &middot;  ' : '') +
             'from ' + esc(g.from || '?') + '  &middot;  ' + new Date(g.at).toLocaleString() +
             (g.note ? '<br>' + esc(g.note) : '') +
-            (copies.length ? '<br>Beside it, its smaller copies: what most screens are shown once it is accepted.' : '') + '</div></div>' +
+            (copies.length ? '<br>Beside it, its smaller copies: what most screens are shown once it is accepted.' : '') + '</div>' +
+          '<label class="meta" id="' + altId + '-label" for="' + altId + '">Description, read out in place of the picture' +
+            (g.alt ? '' : ' (none was sent: write one before Accept)') + '</label>' +
+          '<input type="text" id="' + altId + '" aria-labelledby="' + altId + '-label" maxlength="200" data-galalt="' + esc(g.name) + '" value="' + esc(g.alt || '') + '"></div>' +
           (!copies.length && GAL_STILL.test(g.name) ? '<button class="btn" data-galcopy="' + esc(g.name) + '" data-galfrom="' + href + '">Make smaller copies</button>' : '') +
           '<button class="btn key" data-galok="' + esc(g.name) + '" data-galshown="' + copies.join(',') + '">Accept</button>' +
           '<button class="btn" data-galdel="' + esc(g.name) + '" data-galpend="1">Delete</button>' +
@@ -2554,7 +2560,7 @@ function loadGalleryStaff(after) {
       live.forEach(function (g) {
         var href = g.url || ('/shot/' + encodeURIComponent(g.name));
         out += '<div class="file compact">' +
-          '<a class="thumb sm" href="' + esc(href) + '" target="_blank"><img src="' + esc(href) + '" alt="' + esc(g.by || 'Live gallery image') + '" loading="lazy"></a>' +
+          '<a class="thumb sm" href="' + esc(href) + '" target="_blank"><img src="' + esc(href) + '" alt="' + esc(g.alt || g.by || 'Live gallery image') + '" loading="lazy"></a>' +
           '<div class="who"><div class="nm">' + esc(g.name) + '</div>' +
           '<div class="meta">' + (g.by ? esc(g.by) : 'no by') + '</div></div>' +
           (!g.srcset && GAL_STILL.test(g.name) ? '<button class="btn" data-galcopy="' + esc(g.name) + '" data-galfrom="' + esc(href) + '">Make smaller copies</button>' : '') +
@@ -2568,8 +2574,12 @@ function loadGalleryStaff(after) {
         var name = b.dataset.galok, words = 'Not accepted: ' + name + '.';
         var after = galAfter(name, function () { return words; });
         b.disabled = true; b.textContent = 'accepting';
+        var altBox = null;
+        Array.prototype.forEach.call(box.querySelectorAll('[data-galalt]'), function (x) {
+          if (x.getAttribute('data-galalt') === name) altBox = x;
+        });
         api('/api/gallery/approve', { method:'POST', headers:{ 'content-type':'application/json' },
-            body: JSON.stringify({ name: b.dataset.galok,
+            body: JSON.stringify({ name: b.dataset.galok, alt: altBox ? altBox.value : undefined,
               copies: b.dataset.galshown ? b.dataset.galshown.split(',').map(Number) : [] }) })
           .then(function (r) { return r.json().catch(function () { return { ok: r.ok }; }); })
           .then(function (a) {
@@ -2778,6 +2788,9 @@ function drawInbox() {
         (n.detail ? '<div class="d">' + esc(n.detail) + '</div>' : '') +
         '<div class="m">' + (n.by ? esc(n.by) + '  &middot;  ' : '') +
           new Date(n.at).toLocaleString() +
+          // A problem's issue on the public board names this row by its id
+          // rather than who sent it or where (#5505), so the row shows it.
+          (n.kind === 'problem' ? '  &middot;  report ' + esc(n.id) : '') +
           (n.state !== 'new' ? '  &middot;  ' + esc(n.state) : '') + '</div>' +
         (n.state === 'new' ? '<div class="acts">' +
           '<button class="btn small" data-dismiss="' + n.id + '" aria-label="Not doing this: ' + esc(inboxName(n)) + '">Not doing this</button>' +

@@ -165,7 +165,8 @@
 
     property: [ { name, mine: <bool>, locked, keyed, master (#2254), b, by,
                   rent: { amount, every, owed } | null, before, owes (#3893),
-                  sleep: [ { pid, name } ], farm, days, reach } ]
+                  sleep: [ { pid, name } ], farm, days, reach,
+                  upkeep: { missed, asks, hours, wood, mendSeconds, mending } | null } ]
       The property page (#1637, #1603), sent once somebody holds a building
       or a farm or carries a key to one, and left out otherwise: the page is
       drawn from whether this arrived. mine is a place you hold, b is its
@@ -174,10 +175,18 @@
       A farm row has farm, days and reach and nothing else. owes is rent
       still owed on a place you no longer hold, and before the same on one
       you hold again (#3893); a row with owes and no key is that alone.
+      upkeep is the weekly upkeep of a place you hold (#4564): hours until
+      it falls due, asks once it may be met, missed while it is in
+      disrepair, and mending while a minute of mending runs. Keep it up
+      sends '/upkeep wood <b>' and Mend '/upkeep mend <b>'.
+      A storage row (#7471) has storage, s (the container by its plugin),
+      name and days. Give it up, on every row you hold, asks twice and
+      sends '/giveup property <b>', '/giveup farm' or '/giveup storage <s>'.
 
     body: { food, drink, rest, temp, foodBand, drinkBand, restBand, tempBand,
             resting, place, roof, night, fireAway, fireWorth, tempTarget,
-            exposure, cover, worn: [ { name, worth, known } ] }
+            exposure, clothes, everyday, wet, moving, movingBand, drinkWarm,
+            sheltered, tent, worn: [ { name, worth, known } ] }
       The Body page (#1631), the needs block's view, sent with every panel
       in the world and never while creating. What /needs used to say: the
       four meters and their bands, where you are resting, the warmth with
@@ -269,7 +278,7 @@
         { key: 'warrior', name: 'Warrior', desc: 'Arms, and the people who carry them.',
           subs: [{ key: 'bulwark', name: 'Bulwark', desc: 'Shields, heavy armour, holding the line' },
                  { key: 'berserker', name: 'Berserker', desc: 'Two handed, dual wield, ending the fight' }],
-          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier manoeuvres.' },
+          perk: 'At Master, Warlord: teach novice combat to non-warriors, and the master-tier maneuvers.' },
         { key: 'mage', name: 'Mage', desc: 'Two schools of magic, and spells learned by the point.', pick: 2,
           subs: [{ key: 'destruction', name: 'Destruction' }, { key: 'restoration', name: 'Restoration' },
                  { key: 'alteration', name: 'Alteration' }, { key: 'conjuration', name: 'Conjuration' },
@@ -486,7 +495,7 @@
     },
     home: {
       title: 'Starting Location',
-      lead: 'The town you start in. You arrive at a quiet spot in or near it, not in its inn.',
+      lead: 'Your story begins in 4E 205. The Civil War and the Dragon Crisis have recently ended. Choose a town and you will arrive at a quiet spot in or near it.',
       rows: []   // the server sends the towns while you are new
     },
     review: {
@@ -561,7 +570,7 @@
         bulwark: 'Nothing at a bench. A Bulwark holds the line, and each rank gives one more maneuver on the maneuver key.',
         berserker: 'Nothing at a bench. A Berserker breaks the line, and each rank gives one more maneuver on the maneuver key.'
       },
-      climb: 'A kill counts on your half: anything that is not a person, brought down by you. A chicken is 1 piece of work, a bear 4, a giant 8 and a dragon 16. A person killed by a person counts for nothing, and no other profession is credited for a kill.',
+      climb: 'A kill counts on your half: anything that is not a person, brought down by you. A chicken is 1 piece of work, a bear 4, a giant 8 and a dragon 16. A person killed by a person counts for nothing, and so do a block, a hit taken and the armour you wear. No other profession is credited for a kill.',
       where: 'A warrior needs no materials of their own. A Smith makes the arms and armour, and a Tailor the clothes under them.',
       sister: 'Your sister half stays at Novice, and its Novice maneuver opens only when a Master of it takes you on.'
     },
@@ -609,11 +618,48 @@
   };
   // The class whose work an input rests on, as a person says it.
   var GUIDE_WHO = { miner: 'Miner', hunter: 'Hunter', gatherer: 'Gatherer', farmer: 'Farmer', fisher: 'Fisher', woodworker: 'Woodworker' };
+
+  /*
+    WHAT MOVES A BAR (#7469). The lines over the Skill tree said how far each
+    class, half and school was from its next rank, and never what moves it.
+    A Bulwark on main blocked with a shield in heavy armour through a fight
+    with another person and watched the Bulwark bar stay where it was while
+    the Gatherer bar climbed: the half is picked as "Shields, heavy armour,
+    holding the line", and it climbs only on a kill of something that is not
+    a person (the server's onDeath, docs/systems/professions/warrior.md). So
+    under each line is the sentence that says what counts toward it: a
+    class's from CLASS_CLIMB, a half's or a school's from its profession's
+    climb above, the words the profession guide already shows. A key this
+    page has no sentence for, or whose sentence needs a ladder number the
+    guides file has not brought yet, draws none.
+  */
+  var CLASS_CLIMB = {
+    hunter: 'Each animal body you dress is one piece of work, whatever you take from it.',
+    fisher: 'Each catch is one piece of work, and so is setting or emptying a fish trap. A catch of nothing is none.',
+    gatherer: 'Each plant or material you pick is one piece of work.',
+    miner: 'Each swing that takes ore from a seam is one piece of work, however much it gives.',
+    farmer: 'Each crop you sow and each crop you bring in is one piece of work.'
+  };
+  function climbOf(key) {
+    if (Object.prototype.hasOwnProperty.call(CLASS_CLIMB, key)) return CLASS_CLIMB[key];
+    var rows = DATA.profession.rows;
+    for (var i = 0; i < rows.length; i++) {
+      var subs = rows[i].subs || [];
+      for (var j = 0; j < subs.length; j++) {
+        if (subs[j].key !== key) continue;
+        var g = GUIDE_TEXT[rows[i].key];
+        var said = (g && g.climb) ? guideFill(g.climb) : '';
+        // A ladder number the guides file has not brought yet is no sentence.
+        return /\{\w+\}/.test(said) ? '' : said;
+      }
+    }
+    return '';
+  }
   // What each maneuver does, from the table on docs/systems/professions/warrior.md.
   var GUIDE_MANEUVER = {
     Set: 'a block costs half the stamina for 8 seconds',
     Plant: 'nothing staggers you for 8 seconds',
-    Cover: 'one person within 3 metres takes 20% less damage while you block',
+    Cover: 'one person in your party within 3 metres takes 20% less damage while you block',
     Wall: 'you and your party within 3 metres take 20% less damage for 10 seconds',
     Rush: '+4 speed for 5 seconds',
     Heavy: 'the next power attack within 8 seconds deals 25% more',
@@ -776,6 +822,7 @@
     'border:1px solid rgba(198,170,109,.45);background:rgba(0,0,0,.35)}',
     '#ts-skills .prow .pfill{height:100%;background:#c6aa6d}',
     '#ts-skills .prow .pbar.done .pfill{background:#7fb877}',
+    '#ts-skills .progress .phow{margin:0 0 6px 168px;max-width:512px;font-size:12px;line-height:1.45;color:rgba(217,207,180,.7)}',
     '#ts-skills .plus{width:26px;height:26px;border:1px solid rgba(198,170,109,.55);color:#e9d19b;display:grid;place-items:center;',
     'font-size:18px;line-height:1;background:rgba(0,0,0,.25);cursor:pointer}',
     '#ts-skills .plus.off{opacity:.25;pointer-events:none}',
@@ -1607,7 +1654,7 @@
       }
       else if (p.left !== undefined && p.left !== null) left = Number(p.left);
       if (left === null || !isFinite(left)) continue;
-      out.push({ k: labelOf(k), next: next, bar: bar,
+      out.push({ k: labelOf(k), next: next, bar: bar, how: climbOf(k),
                  t: left > 0 ? next + ' in ' + left + ' more' + (p.unit ? ' ' + p.unit : '') : next + ' earned' });
     }
     return out;
@@ -2290,9 +2337,13 @@
   var BAND_WORDS = { fine: 'fine', weary: 'weary', bad: 'bad', spent: 'spent' };
   var REST_WORDS = {
     sit: 'sitting', campfire: 'sitting by a fire', rough: 'in a bed nobody can lend you',
-    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed', bedroll: 'in a bedroll',
+    camp: 'in a bed by a fire', inn: 'in a bed you may use', bed: 'in your own bed',
     // An inn or a temple nobody holds (#2246).
-    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire'
+    common: 'in an inn or temple bed nobody holds', commonfire: 'in an inn or temple bed by a fire',
+    // A bedroll, under the bed of the same place (#8129).
+    rollrough: 'on a bedroll, sleeping rough', rollcamp: 'on a bedroll by a fire',
+    rollinn: 'on a bedroll you may use', rollbed: 'on your own bedroll',
+    rollcommon: 'on an inn or temple bedroll nobody holds', rollcommonfire: 'on an inn or temple bedroll by a fire'
   };
   var PLACE_WORDS = {
     indoors: 'indoors', outdoors: 'out of doors', rain: 'out in the rain', snow: 'out in the snow',
@@ -2311,15 +2362,18 @@
       card.appendChild(el('div', 'desc', (Number(value) || 0) + ' of 100.' + (extra ? ' ' + extra : '')));
       wrap.appendChild(card);
     }
-    meter('Hunger', v.food, v.foodBand, 'Eating something from your pack fills it.');
-    meter('Thirst', v.drink, v.drinkBand, 'Drinking something from your pack fills it.');
-    meter('Rest', v.rest, v.restBand, (v.resting
-      ? 'Resting now, ' + (REST_WORDS[v.resting] || v.resting) + '.'
-      : 'Not resting. Sit down or lie down and it fills.') +
-      // What logging out here would do (#2246), the server's own words.
-      (v.away ? ' ' + String(v.away) : ''));
+    if (!v.survivalPaused) {
+      meter('Hunger', v.food, v.foodBand, 'Eating something from your pack fills it.');
+      meter('Thirst', v.drink, v.drinkBand, 'Drinking something from your pack fills it.');
+      meter('Rest', v.rest, v.restBand, (v.resting
+        ? 'Resting now, ' + (REST_WORDS[v.resting] || v.resting) + '.'
+        : 'Not resting. Sit down or lie down and it fills.') +
+        // What logging out here would do (#2246), the server's own words.
+        (v.away ? ' ' + String(v.away) : ''));
+    }
 
     var t = Number(v.temp) || 0, to = Number(v.tempTarget) || 0;
+    var MOVING_WORDS = { run: 'Running', work: 'Working', still: 'Standing still out of doors' };
     var card = el('div', 'card' + (v.tempBand && v.tempBand !== 'fine' ? '' : ' mine'));
     var nm = el('div', 'name', 'Warmth');
     nm.appendChild(el('span', 'tag' + (v.tempBand && v.tempBand !== 'fine' ? ' gold' : ''), tempWord(t) + ' ' + t));
@@ -2332,22 +2386,31 @@
       : (v.burning ? 'no nearby fire in reach' : 'no fire in reach');
     card.appendChild(el('div', 'inn',
       'You are ' + (PLACE_WORDS[v.place] || 'somewhere the server does not know yet') +
-      (v.roof ? ', under a roof' : ', with no roof') + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
-      'Weather and height are worth ' + (Number(v.exposure) || 0) + '. ' +
+      (v.roof ? ', under a roof' : (v.tent ? ', in a tent' : ', with no roof')) + (v.night ? ', at night' : '') + ', with ' + fire + '. ' +
+      'Weather and height are worth ' + (Number(v.exposure) || 0) +
+      // Walls breaking the wind, moving, and a drink's heat (#6479).
+      (v.sheltered ? ', with the town\'s walls breaking the wind' : '') +
+      (v.tent ? ', with the tent keeping off the wind, rain and snow' : '') + '. ' +
+      (MOVING_WORDS[v.movingBand] && Number(v.moving) ? MOVING_WORDS[v.movingBand] + ' is worth ' + Number(v.moving) + '. ' : '') +
+      (Number(v.drinkWarm) > 0 ? 'A warm drink is worth ' + Number(v.drinkWarm) + '. ' : '') +
       (v.burning ? 'You are on fire. It counts as a fire at your feet. ' : '') +
       // A blizzard or a heavy storm (#3176), the server's own number.
       (Number(v.storm) > 0 ? 'The storm slows you by ' + Number(v.storm) + ' per cent while you are out in it. ' : '') +
-      'What you are wearing covers ' + (Number(v.cover) || 0) + ' per cent of you.'));
+      // What is worn, in degrees, against everyday clothes (#6479), the
+      // server's own numbers.
+      'What you are wearing is worth ' + (Number(v.clothes) || 0) +
+      (Number(v.wet) > 0 ? ' while you are wet (' + Number(v.wet) + ' per cent)' : '') + '; a shirt and boots are worth ' +
+      (Number(v.everyday) || 0) + ', and the place is reckoned for those.'));
     var worn = Array.isArray(v.worn) ? v.worn : [];
     if (!worn.length) {
       card.appendChild(el('div', 'inn',
         'The server has no record of anything on you. Whatever you are wearing was handed to your own ' +
-        'game and never reached it, so it cannot count toward warmth. Say so in the dev channel.'));
+        'game and never reached it, so it cannot count toward warmth. Tell staff with /helpme.'));
     }
     worn.forEach(function (w) {
       var row = el('div', 'guest');
       row.appendChild(el('span', 'who', String((w && w.name) || 'something')));
-      row.appendChild(el('span', 'dim', (w && w.known) ? (Number(w.worth) || 0) + '%' : 'not in the warmth table'));
+      row.appendChild(el('span', 'dim', (w && w.known) ? 'worth ' + (Number(w.worth) || 0) : 'not in the warmth table'));
       card.appendChild(row);
     });
     wrap.appendChild(card);
@@ -2487,7 +2550,7 @@
     pRows.forEach(function (r) {
       var card = el('div', 'card' + (r.mine ? ' mine' : ' off'));
       var name = el('div', 'name', String(r.name || 'somewhere'));
-      name.appendChild(el('span', 'tag', r.farm ? 'farm' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed')))));
+      name.appendChild(el('span', 'tag', r.farm ? 'farm' : (r.storage ? 'storage' : (r.mine ? 'yours' : (r.master ? 'master key' : (r.keyed ? 'key only' : 'rent owed'))))));
       card.appendChild(name);
       // Rent you still owe on a place you no longer hold (#3893): the debt stayed yours.
       if (!r.mine && !r.keyed && r.owes) {
@@ -2500,6 +2563,16 @@
         card.appendChild(el('div', 'desc', 'The ground ' + (Number(r.reach) || 0) +
           ' out from the plot you claimed it at. Sowing or bringing something in keeps it; ' +
           'with nothing done on it, it goes back in ' + days + (days === 1 ? ' day.' : ' days.')));
+        drawGiveUp(card, '/giveup farm', 'your farm');
+        wrap.appendChild(card);
+        return;
+      }
+      // Storage you claimed at the chest (#7471): yours alone to open.
+      if (r.storage) {
+        var sDays = Number(r.days) || 0;
+        card.appendChild(el('div', 'desc', 'Only you open it. Opening it keeps it; with nobody opening it, ' +
+          'it goes back in ' + sDays + (sDays === 1 ? ' day.' : ' days.')));
+        drawGiveUp(card, '/giveup storage ' + String(r.s || ''), String(r.name || 'this storage'));
         wrap.appendChild(card);
         return;
       }
@@ -2517,10 +2590,45 @@
                     : (r.locked ? 'Your key opens the door.'
                                 : 'It is not locked, so your key is not needed yet.')) +
           (r.owes ? ' ' + owesLine(r.owes) : '')));
+      if (r.mine) drawUpkeep(card, r);
       if (r.mine) drawGuests(card, r);
+      if (r.mine) drawGiveUp(card, '/giveup property ' + String(r.b || ''), String(r.name || 'this place'));
       wrap.appendChild(card);
     });
     elBody.appendChild(wrap);
+  }
+
+  /*
+    GIVE IT UP (#7471). Patrick, 28 Nov: people unclaim their storage,
+    property and farms. One button on the card of each thing you hold, and
+    it asks twice, the way Evict does, because a claim given up is anybody's
+    to take. It sends '/giveup property <b>', '/giveup farm' or
+    '/giveup storage <container>'; the server checks it is yours and draws
+    the page again.
+  */
+  var GIVE_UP_ARM_MS = 5000;
+  var giveUpArmed = null;   // { line, until } while the first press waits for the second
+  function drawGiveUp(card, line, what) {
+    var row = el('div', 'guest');
+    var armed = !!(giveUpArmed && giveUpArmed.line === line && Date.now() < giveUpArmed.until);
+    var b = el('span', 'act' + (armed ? ' armed' : ''), armed ? 'Press again to give up ' + what : 'Give it up');
+    b.title = 'Give up ' + what + ': it is anybody\'s to claim after';
+    b.onclick = function (ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      var again = !!(giveUpArmed && giveUpArmed.line === line && Date.now() < giveUpArmed.until);
+      if (!again) {
+        giveUpArmed = { line: line, until: Date.now() + GIVE_UP_ARM_MS };
+        b.className = 'act armed';
+        b.textContent = 'Press again to give up ' + what;
+        return;
+      }
+      giveUpArmed = null;
+      b.className = 'act';
+      b.textContent = 'Give it up';
+      if (window.thornswoodNet && window.thornswoodNet.say) window.thornswoodNet.say(line);
+    };
+    row.appendChild(b);
+    card.appendChild(row);
   }
 
   /* What you still owe on a place you no longer hold (#3893), and how it is paid. */
@@ -2535,6 +2643,54 @@
     var owed = Number(rent.owed) || 0;
     return ' Rent is ' + (Number(rent.amount) || 0) + ' gold every ' + (Number(rent.every) || 7) +
       ' days, ' + (owed ? owed + ' gold owed now.' : 'and nothing is owed now.');
+  }
+
+  /*
+    THE WEEKLY UPKEEP OF A PLACE YOU HOLD (#4564). Patrick, 22 Oct and
+    13 Nov: every week, 2 Firewood or a minute of mending inside, and a
+    week missed leaves its beds resting you at 50 until it is met; the
+    claim stays. The line says where it stands, and while it asks, Keep it
+    up and Mend send '/upkeep wood <b>' and '/upkeep mend <b>'. The server
+    checks that you are inside and that it is yours.
+  */
+  function upkeepHours(h) {
+    h = Number(h) || 0;
+    if (h < 1) return 'less than an hour';
+    if (h < 24) return h + (h === 1 ? ' hour' : ' hours');
+    var d = Math.round(h / 24);
+    return d + (d === 1 ? ' day' : ' days');
+  }
+
+  function drawUpkeep(card, r) {
+    var u = r.upkeep;
+    if (!u || typeof u !== 'object') return;
+    var wood = Number(u.wood) || 2;
+    var desc = u.missed
+      ? 'In disrepair: its upkeep was not met, so its beds rest you at 50 instead of 80 until it is. The claim stays yours.'
+      : (u.asks ? 'Its upkeep for the week falls due in ' + upkeepHours(u.hours) + '.'
+                : 'Kept up for ' + upkeepHours(u.hours) + ' more.');
+    if (u.asks || u.missed) {
+      desc += ' Inside, keep it up with ' + wood + ' Firewood or a minute of mending.';
+    }
+    if (u.mending) desc += ' You are mending it now: stay inside until the minute is up.';
+    card.appendChild(el('div', 'inn', desc));
+    if (!(u.asks || u.missed) || u.mending) return;
+    var row = el('div', 'guest');
+    function button(label, title, how) {
+      var b = el('span', 'act', label);
+      b.title = title;
+      b.onclick = function (ev) {
+        ev.stopPropagation();
+        var line = '/upkeep ' + how + ' ' + String(r.b || '');
+        if (window.thornswoodNet && window.thornswoodNet.say) {
+          window.thornswoodNet.say(line);
+        }
+      };
+      row.appendChild(b);
+    }
+    button('Keep it up', 'Use ' + wood + ' Firewood from your pack to keep ' + String(r.name || 'this place') + ' up for a week', 'wood');
+    button('Mend', 'Spend a minute mending inside ' + String(r.name || 'this place') + ' to keep it up for a week', 'mend');
+    card.appendChild(row);
   }
 
   /* Who may sleep in a place you hold tonight, and a Stop for each. */
@@ -3606,6 +3762,12 @@
 
   function drawHome() {
     var towns = (mine && mine.towns) || [];
+    if (mine && mine.hallDoors && !haveHome()) {
+      var walk = el('button', 'tsbtn ghost', 'Choose at a door');
+      walk.type = 'button';
+      walk.onclick = function () { tell('pick', 'halldoor walk'); };
+      elBody.appendChild(walk);
+    }
     var wrap = el('div', 'cards three');
     var p = picked.home || {};
     towns.forEach(function (t, i) {
@@ -3620,6 +3782,24 @@
     });
     if (!towns.length) elBody.appendChild(el('p', 'lead', 'The server has not sent the town list yet. Give it a moment.'));
     elBody.appendChild(wrap);
+  }
+
+  function applyHallDoorView(before) {
+    var doors = creating() && mine.hallDoors;
+    if (!doors) return;
+    if (doors.walking) {
+      if (root.className !== 'gone') {
+        root.className = 'gone';
+        tell('closed');
+      }
+      return;
+    }
+    var previous = before && before.hallDoors;
+    if (doors.choice && (!previous || previous.choice !== doors.choice) &&
+        mine.towns.some(function (town) { return town.key === doors.town; })) {
+      choose('home', doors.town, []);
+      goTo('review');
+    }
   }
 
   /*
@@ -3677,6 +3857,8 @@
         progRows.push(pv);
         progBars.push(bar);
         pw.appendChild(prow);
+        // What moves it (#7469), under the line: see CLASS_CLIMB.
+        if (p.how) pw.appendChild(el('div', 'phow', p.how));
       });
       elBody.appendChild(pw);
       progKey = progWords(prog);
@@ -4618,6 +4800,7 @@
   var api = {
     open: function () {
       if (root.className !== 'gone') return;
+      if (creating() && mine.hallDoors && mine.hallDoors.walking) return;
       root.className = '';
       fit();
       draw();
@@ -4717,6 +4900,7 @@
       if (got && typeof got === 'object') {
         var before = mine;
         mine = (got.panel && typeof got.panel === 'object') ? got.panel : got;
+        applyHallDoorView(before);
         answered(before, mine);
         apprAnswered();
         // A note is new when its time, its words or what it is about

@@ -29,6 +29,7 @@
     "Get-Logs": {
       "script": "scripts/vps/Get-Logs.ps1",
       "reads": [
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 15,
@@ -72,12 +73,13 @@
         "scripts/dev/own_plugins.py",
         "scripts/mods/Add-ContentRecords.py",
         "scripts/mods/Build-LastPlugin.py",
-        "scripts/mods/cistern_passage.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
         "scripts/mods/Make-LastPlugin.py",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/authored_doors.py",
+        "scripts/mods/character_colors.py",
+        "scripts/mods/cistern_passage.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/ops/Publish-Discord.ps1",
@@ -93,6 +95,7 @@
         "scripts/release/Feed-Store.ps1",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -357,6 +360,7 @@
       "reads": [
         "scripts/vps/Lock-Folder.ps1",
         "scripts/vps/Send-Script.ps1",
+        "scripts/vps/Send-Secret.ps1",
         "scripts/vps/ServerHold.ps1",
         "scripts/vps/Vps.ps1",
         "scripts/vps/vps-say-staff.ps1"
@@ -436,6 +440,27 @@
         "Days": "^[0-9]{1,3}$"
       }
     },
+    "Read-SessionLogs": {
+      "script": "scripts/vps/Read-SessionLogs.ps1",
+      "timeoutMinutes": 10,
+      "onlyReads": true,
+      "fixed": [],
+      "out": "-Out",
+      "params": {
+        "Session": "^[A-Za-z0-9-]{8,64}$",
+        "Profile": "^[0-9]{1,12}$",
+        "Day": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+      }
+    },
+    "Read-CheckInFails": {
+      "script": "scripts/vps/Read-CheckInFails.ps1",
+      "timeoutMinutes": 10,
+      "onlyReads": true,
+      "fixed": [],
+      "params": {
+        "Days": "^([1-9]|[12][0-9]|30)$"
+      }
+    },
     "Read-CursorLines": {
       "script": "scripts/vps/Read-CursorLines.ps1",
       "timeoutMinutes": 10,
@@ -505,6 +530,7 @@
       "script": "scripts/vps/Check-LiveGamemode.ps1",
       "reads": [
         "scripts/deploy/GamemodeId.ps1",
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 10,
@@ -610,6 +636,8 @@
       "reads": [
         "scripts/deploy/CloudflareRanges.ps1",
         "scripts/deploy/ServiceAccount.ps1",
+        "scripts/deploy/SiteRestart.ps1",
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/vps/BoxFirewall.ps1",
         "scripts/vps/Lock-Folder.ps1",
         "scripts/vps/Send-Script.ps1",
@@ -652,12 +680,13 @@
         "scripts/dev/own_plugins.py",
         "scripts/mods/Add-ContentRecords.py",
         "scripts/mods/Build-LastPlugin.py",
-        "scripts/mods/cistern_passage.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
         "scripts/mods/Make-LastPlugin.py",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/authored_doors.py",
+        "scripts/mods/character_colors.py",
+        "scripts/mods/cistern_passage.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/Set-Ref.ps1",
@@ -675,6 +704,7 @@
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-EngineArtifact.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -741,12 +771,13 @@
         "scripts/dev/own_plugins.py",
         "scripts/mods/Add-ContentRecords.py",
         "scripts/mods/Build-LastPlugin.py",
-        "scripts/mods/cistern_passage.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
         "scripts/mods/Make-LastPlugin.py",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/authored_doors.py",
+        "scripts/mods/character_colors.py",
+        "scripts/mods/cistern_passage.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/WorkflowRun.ps1",
@@ -755,6 +786,7 @@
         "scripts/release/CollectionRevision.ps1",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -828,12 +860,13 @@
         "scripts/dev/own_plugins.py",
         "scripts/mods/Add-ContentRecords.py",
         "scripts/mods/Build-LastPlugin.py",
-        "scripts/mods/cistern_passage.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
         "scripts/mods/Make-LastPlugin.py",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/authored_doors.py",
+        "scripts/mods/character_colors.py",
+        "scripts/mods/cistern_passage.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/Set-Ref.ps1",
@@ -851,6 +884,7 @@
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-EngineArtifact.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -907,6 +941,35 @@
       "fixed": ["-Server", "dev", "-Yes", "-NoPause"],
       "params": {}
     },
+    "Wipe-Main": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 15,
+      "build": true,
+      "fixed": ["-Server", "main", "-Yes", "-NoPause"],
+      "params": {}
+    },
+    "Wipe-Survey": {
+      "script": "scripts/ops/Wipe-Saves.ps1",
+      "reads": [
+        "scripts/deploy/World.ps1",
+        "scripts/ops/Release-List.ps1",
+        "scripts/vps/Send-Script.ps1",
+        "scripts/vps/ServerHold.ps1",
+        "scripts/vps/Vps.ps1",
+        "scripts/vps/world.js"
+      ],
+      "timeoutMinutes": 10,
+      "fixed": ["-Survey", "-NoPause"],
+      "params": {"Server": "^(dev|main)$"}
+    },
     "Reset-Npcs-Dev": {
       "script": "scripts/ops/Reset-Npcs.ps1",
       "reads": [
@@ -945,45 +1008,47 @@
         "Survey": "switch"
       }
     },
-    "Move-World-Dev": {
-      "script": "scripts/ops/Move-World.ps1",
+    "Preview-ClaimReset": {
+      "script": "scripts/ops/Reset-ClaimRegisters.ps1",
       "reads": [
-        "records/mongodb.json",
-        "scripts/deploy/Mongo.ps1",
+        "scripts/deploy/ServerFolderTurn.ps1",
         "scripts/deploy/ServerReadyWait.ps1",
         "scripts/deploy/StopAndMove.ps1",
-        "scripts/deploy/World.ps1",
-        "scripts/vps/Send-Script.ps1",
-        "scripts/vps/ServerHold.ps1",
-        "scripts/vps/Vps.ps1",
-        "scripts/vps/world.js"
+        "scripts/ops/ClaimReset.js",
+        "scripts/ops/ResetClaimRegisters.js",
+        "scripts/vps/ServerHold.ps1"
       ],
-      "timeoutMinutes": 40,
-      "afterDeploy": ["dev"],
-      "fixed": ["-Server", "dev", "-Yes", "-NoPause"],
-      "params": {
-        "Survey": "switch"
-      }
+      "timeoutMinutes": 3,
+      "params": { "Server": "^(dev|main)$" }
     },
-    "Move-World-Main": {
-      "script": "scripts/ops/Move-World.ps1",
+    "Reset-DevClaims": {
+      "script": "scripts/ops/Reset-ClaimRegisters.ps1",
       "reads": [
-        "records/mongodb.json",
-        "scripts/deploy/Mongo.ps1",
+        "scripts/deploy/ServerFolderTurn.ps1",
         "scripts/deploy/ServerReadyWait.ps1",
         "scripts/deploy/StopAndMove.ps1",
-        "scripts/deploy/World.ps1",
-        "scripts/vps/Send-Script.ps1",
-        "scripts/vps/ServerHold.ps1",
-        "scripts/vps/Vps.ps1",
-        "scripts/vps/world.js"
+        "scripts/ops/ClaimReset.js",
+        "scripts/ops/ResetClaimRegisters.js",
+        "scripts/vps/ServerHold.ps1"
       ],
-      "timeoutMinutes": 40,
+      "timeoutMinutes": 10,
+      "fixed": ["-Server", "dev", "-Apply"],
+      "params": {}
+    },
+    "Reset-MainClaims": {
+      "script": "scripts/ops/Reset-ClaimRegisters.ps1",
+      "reads": [
+        "scripts/deploy/ServerFolderTurn.ps1",
+        "scripts/deploy/ServerReadyWait.ps1",
+        "scripts/deploy/StopAndMove.ps1",
+        "scripts/ops/ClaimReset.js",
+        "scripts/ops/ResetClaimRegisters.js",
+        "scripts/vps/ServerHold.ps1"
+      ],
       "build": true,
-      "fixed": ["-Server", "main", "-Yes", "-NoPause"],
-      "params": {
-        "Survey": "switch"
-      }
+      "timeoutMinutes": 10,
+      "fixed": ["-Server", "main", "-Apply"],
+      "params": {}
     },
     "Build-Content": {
       "script": "scripts/mods/Build-ContentOnBox.ps1",
@@ -1000,20 +1065,21 @@
         "scripts/dev/MerchantRoster.py",
         "scripts/dev/OwnPlugins.ps1",
         "scripts/dev/bsa.py",
-        "scripts/dev/claimable_doors.py",
         "scripts/dev/claim_sites.py",
+        "scripts/dev/claimable_doors.py",
         "scripts/dev/gamemode_tables.py",
         "scripts/dev/own_plugins.py",
         "scripts/dev/riftweald.py",
         "scripts/mods/Add-ContentRecords.py",
         "scripts/mods/Build-LastPlugin.py",
-        "scripts/mods/cistern_passage.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/Rebuild-ContentTables.ps1",
         "scripts/mods/Run-OnBox.ps1",
         "scripts/mods/authored_doors.py",
+        "scripts/mods/character_colors.py",
+        "scripts/mods/cistern_passage.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Sealed.ps1",
         "scripts/ops/WorkflowRun.ps1",
@@ -1021,6 +1087,7 @@
         "scripts/release/CollectionRevision.ps1",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1060,7 +1127,12 @@
         "scripts/deploy/Artifact.ps1",
         "scripts/deploy/ServiceAccount.ps1",
         "scripts/dev/Build-DoorTable.py",
+        "scripts/dev/Build-WoodworkingBenches.py",
+        "scripts/dev/List-ArmourMaterials.py",
+        "scripts/dev/List-CellFlags.py",
+        "scripts/dev/List-CellRefs.py",
         "scripts/dev/List-KillMoveIdles.py",
+        "scripts/dev/List-ModelNodes.py",
         "scripts/dev/List-ToolRecords.py",
         "scripts/dev/bsa.py",
         "scripts/dev/claim_sites.py",
@@ -1070,12 +1142,13 @@
         "scripts/dev/riftweald.py",
         "scripts/mods/Add-ContentRecords.py",
         "scripts/mods/Build-LastPlugin.py",
-        "scripts/mods/cistern_passage.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/ContentPaths.ps1",
         "scripts/mods/OnBox.ps1",
         "scripts/mods/Run-OnBox.ps1",
         "scripts/mods/authored_doors.py",
+        "scripts/mods/character_colors.py",
+        "scripts/mods/cistern_passage.py",
         "scripts/mods/last_recipe.py",
         "scripts/release/Get-ContentBuild.ps1",
         "scripts/release/Get-ScratchDir.ps1",
@@ -1090,7 +1163,9 @@
       "timeoutMinutes": 20,
       "fixed": [],
       "params": {
-        "Lister": "^(KillMoveIdles|ToolRecords)$",
+        "Lister": "^(ArmourMaterials|CellFlags|CellRefs|KillMoveIdles|ModelNodes|ToolRecords)$",
+        "Near": "^[0-9a-f]{1,8}:[A-Za-z0-9._-]{1,64}\\.es[mpl],-?[0-9]{1,7},-?[0-9]{1,7},[0-9]{1,5}$",
+        "Models": "^([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif(,([A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}/){0,7}[A-Za-z0-9_-][A-Za-z0-9_.-]{0,63}\\.nif){0,3}$",
         "Server": "^(dev|main)$"
       }
     },
@@ -1120,13 +1195,14 @@
         "scripts/mods/Audit-ModMenus.js",
         "scripts/mods/Build-Generated.ps1",
         "scripts/mods/Build-LastPlugin.py",
-        "scripts/mods/cistern_passage.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/Check-SkyUIMenus.js",
         "scripts/mods/ContentPaths.ps1",
         "scripts/mods/Generated.ps1",
         "scripts/mods/LoadOrder.ps1",
         "scripts/mods/authored_doors.py",
+        "scripts/mods/character_colors.py",
+        "scripts/mods/cistern_passage.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/ops/Publish-Discord.ps1",
@@ -1152,6 +1228,7 @@
         "scripts/release/Get-EngineArtifact.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/Go.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1235,13 +1312,14 @@
         "scripts/mods/Audit-ModMenus.js",
         "scripts/mods/Build-Generated.ps1",
         "scripts/mods/Build-LastPlugin.py",
-        "scripts/mods/cistern_passage.py",
         "scripts/mods/Check-PluginClean.py",
         "scripts/mods/Check-SkyUIMenus.js",
         "scripts/mods/ContentPaths.ps1",
         "scripts/mods/Generated.ps1",
         "scripts/mods/LoadOrder.ps1",
         "scripts/mods/authored_doors.py",
+        "scripts/mods/character_colors.py",
+        "scripts/mods/cistern_passage.py",
         "scripts/mods/last_recipe.py",
         "scripts/ops/Discord-Hook.ps1",
         "scripts/ops/Publish-Discord.ps1",
@@ -1267,6 +1345,7 @@
         "scripts/release/Get-EngineArtifact.ps1",
         "scripts/release/Get-ScratchDir.ps1",
         "scripts/release/Go.ps1",
+        "scripts/release/HashStamps.ps1",
         "scripts/release/LauncherVersion.ps1",
         "scripts/release/LogHandBack.ps1",
         "scripts/release/MergeRelease.ps1",
@@ -1343,6 +1422,22 @@
       "timeoutMinutes": 45,
       "fixed": ["-NoPause"],
       "params": {}
+    },
+    "Read-BoxUpdates": {
+      "script": "scripts/vps/Restart-Box.ps1",
+      "timeoutMinutes": 10,
+      "onlyReads": true,
+      "fixed": ["-Check", "-NoPause"],
+      "params": {}
+    },
+    "Restart-Box": {
+      "script": "scripts/vps/Restart-Box.ps1",
+      "timeoutMinutes": 40,
+      "build": true,
+      "fixed": ["-NoPause"],
+      "params": {
+        "Updates": "switch"
+      }
     },
     "Rehearse-Restore": {
       "script": "scripts/vps/Rehearse-OnBox.ps1",
@@ -1498,6 +1593,7 @@
     "Check-Roster": {
       "script": "scripts/ops/Check-Roster.ps1",
       "reads": [
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 5,
@@ -1508,13 +1604,16 @@
     "Chargen-Log": {
       "script": "scripts/ops/Chargen-Log.ps1",
       "reads": [
+        "scripts/vps/Send-Script.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 5,
       "onlyReads": true,
       "fixed": [],
       "params": {
-        "Lines": "^[0-9]{1,4}$"
+        "Lines": "^[0-9]{1,4}$",
+        "Dev": "switch",
+        "Days": "^[0-9]{1,3}$"
       }
     },
     "Check-Load": {
@@ -1543,8 +1642,11 @@
       "script": "scripts/deploy/Rotate-ServerPassword.ps1",
       "reads": [
         "scripts/deploy/SiteConfigSet.ps1",
+        "scripts/deploy/SiteRestart.ps1",
+        "scripts/deploy/StopAndMove.ps1",
         "scripts/vps/Send-Script.ps1",
         "scripts/vps/Send-Secret.ps1",
+        "scripts/vps/ServerHold.ps1",
         "scripts/vps/Vps.ps1"
       ],
       "timeoutMinutes": 10,

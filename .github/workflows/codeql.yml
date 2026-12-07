@@ -56,6 +56,17 @@
 # alone holds actions: write, which deleting a cache needs, runs only on a
 # push to main, checks nothing out and runs nothing but gh.
 #
+# EVERY LANGUAGE ON EVERY PULL REQUEST (#5638; Patrick, 6 Dec 2026, answer A
+# on q-5638-codeql-every-language). Main's ruleset holds a pull request whose
+# CodeQL finds a new alert of high or above. Code scanning can say what a
+# pull request adds only when the pull request has a result for every
+# language main has one for: measured 30 Nov, a pull request that read only
+# the languages it changed (#7676) got "cannot determine the alerts
+# introduced by this pull request, because 2 configurations present on
+# refs/heads/main were not found" on #7891, #7892 and #7893, which the rule
+# reads as no result. So every pull request reads all four, as every push to
+# main does, at about four CodeQL jobs a pull request.
+#
 # Every action here is named by a full length commit SHA with its tag in the
 # comment, for the reason build.yml gives.
 name: CodeQL
@@ -67,9 +78,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A pull request's newer push replaces its older scan, which nobody reads
+# again. A push to main is never cancelled: each saves the overlay database
+# the pull requests read, and on 29 Nov 40 of 54 main scans in 24 hours were
+# cancelled by the next merge, 22 of them mid-run (about 134 job-minutes
+# thrown away), so main's database was seldom the current one.
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   analyze:
     name: CodeQL (${{ matrix.language }})
@@ -91,7 +107,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up CodeQL
-        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
           build-mode: none
@@ -101,7 +117,7 @@ jobs:
               - site/public/marked-12.0.2.min.js
 
       - name: Analyze with CodeQL
-        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4.39.4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: /language:${{ matrix.language }}
 

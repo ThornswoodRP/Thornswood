@@ -95,7 +95,10 @@ and the speaking mark stop for everybody. They are told how long, and
 the microphone at the bottom of their screen says SILENCED and stays
 still while it lasts, push to talk held or not (#4773). They
 cannot lift it. `/unsilence` and the name, from any staff member but the one silenced,
-lifts it, and it lifts by itself when the minutes run out.
+lifts it, and it lifts by itself when the minutes run out. A silence is on the
+person, not only the character staff named: it covers every character
+of their account on this server, and `/unsilence` on any of them lifts
+it (#4640).
 
 The game server saves a staff silence before confirming it. Reconnecting,
 reloading the game code or restarting either service keeps the original
@@ -126,7 +129,9 @@ sends it any words yet.
 When it is on, the service uses a separate distance for captions in
 the same cell. By default a whisper reaches 7 metres, ordinary speech
 30 and a yell 85. The speaker sees their own.
-The service never writes them down. A staff silence stops them.
+The service never writes them down. A staff silence stops them, and
+so does turning someone's Voice or Text off in P: their words never
+reach you.
 
 Staff can tune it without a release:
 
@@ -136,16 +141,27 @@ Staff can tune it without a release:
 | `THORNSWOOD_CAPTION_BURST` | 3 | How many lines may go at once |
 | `THORNSWOOD_CAPTION_REFILL_MS` | 1000 | How often one more line is allowed after that |
 | `THORNSWOOD_CAPTION_REACH` | the voice reach | A shorter cap, never past the voice reach |
-| `THORNSWOOD_CAPTION_TEXT_MUTE` | on | `off` means only the Voice switch hides someone's words |
 
 `/health` on the voice service shows whether it is on, how many lines
 went out and how many were dropped, and each setting.
 
-Still waiting on Patrick's answers on #2475: turning speech into
-words in the launcher, whether the words are kept, and the switches
-for your own words and for seeing other people's.
+Patrick decided it on 18 Oct: the sound never leaves your PC, your own
+voice as words is off until you turn it on, other people's are shown
+unless you turn them off, nothing keeps them, they reach as far as
+voice does, and a Voice or Text mute hides someone's words. What is
+left is the launcher turning speech into words and the game drawing
+them and adding the two switches to P.
 
 ## Where this is
+
+Sound through the voice service (#4665, decided 26 Oct) is built on the
+service side and off. With `THORNSWOOD_VOICE_FORWARD=on`, the service
+takes each piece of sound from your launcher and passes it on, as it
+came, only to the people in the same cell within your voice's reach,
+skipping anyone who turned your voice off and sending nothing while
+staff have you silenced. Nothing changes until the launcher sends its
+sound there instead of to each person's machine, which is still to
+come, so it stays off until then. What follows is how it works today.
 
 The three distances, V, O, B, and the voice mute are in the server.
 The microphone is the launcher's. A voice mute sets the level to

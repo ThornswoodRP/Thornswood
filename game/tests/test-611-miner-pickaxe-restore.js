@@ -27,12 +27,13 @@ yes('A1 end path restores via thornswoodSwingHadTool',
   /pc\.equipItem\(back, false, true\)/.test(body));
 
 yes('A2 start path remembers isEquipped before unequip',
-  /had = !!ac\.isEquipped\(it\)/.test(body) &&
-  /thornswoodSwingHadTool = had \? v\.tool : 0/.test(body) &&
-  /if \(had\) \{ pc\.unequipItem\(it, false, true\); \}/.test(body));
+  /equipped = !!\(it && ad && ad\.isEquipped\(it\)\)/.test(body) &&
+  /thornswoodSwingHadTool = equipped \? v\.tool : ""/.test(body) &&
+  /if \(equipped\) \{\x27,\s*\x27\s*pc\.unequipItem\(it, false, true\);/.test(body));
 
+// The tool is a descriptor since #6245, so none is the empty one.
 yes('A3 restore clears the remembered flag',
-  /st\.thornswoodSwingHadTool = 0/.test(body));
+  /st\.thornswoodSwingHadTool = ""/.test(body));
 
 yes('A4 restore runs on the end message, before return', (() => {
   const iEnd = body.indexOf("if (v.end) {");

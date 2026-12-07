@@ -9,13 +9,18 @@
 // stayed off for the rest of the game.
 //
 // The real loadGame handler and cameBack, lifted out of thornswood-front.js,
-// run against a stand-in game that sends update the way SkyrimPlatform does:
-// from the Papyrus VM's OnUpdate, so never while the main menu is up. The
-// flag must go up only once the world is back (a load while it was down, a
-// character, no menu, connected), never in the old world's last frames before
-// the main menu (that would tell skymp5-client it is already in a game, and
-// the pick would load no world), and a choice still up comes down the way the
-// first arrival takes it down.
+// run against a stand-in game that sends update the way SkyrimPlatform does
+// after one of our own quits: on through the main menu (25 Nov, main: the
+// update pulse logged "menu yes [Main Menu, Fader Menu]" after the server
+// ended a session). The flag must go up only once the world is back (a pick
+// connected again, a character, no menu), never in the old world's last
+// frames before the main menu nor at the main menu itself, and a choice still
+// up comes down the way the first arrival takes it down.
+//
+// #7473: after such a quit skymp5-client places the picked character by a
+// move, with no load, because update runs. The arrival used to wait for a
+// load, so on 27 Nov on main the flag never came back, and every second
+// Change character said "you left the world".
 //
 // Read only.
 const fs = require('fs');
@@ -117,43 +122,50 @@ function game() {
   const guard = function (name, fn) { return fn; };
   const clockDate = { now: function () { return g.clock; } };
   const fn = new Function('sp', 'globalThis', 'gameMenuOpen', 'choiceUp', 'menuGone', 'log', 'guard', 'Date', 'PROFILE', 'tellServer', 'fireDistance',
-    'let menuPhase = 0;\nlet loadedOutOfWorld = 0;\n' +
-    'let placeAt = 0, placeSaid = "", placeFire = -1, placeBeat = 0, fireFlame = -1;\n' +
-    'const FIRE_INSIDE = 90, PLACE_FAST = 250, PLACE_SLOW = 1000, PLACE_BEAT = 30000;\n' +
+    'let menuPhase = 0;\nconst chooseAtMenu = true;\nlet relogAt = 0;\n' + require('../../tests/fixtures/menu-phase.js') + 'let loadedOutOfWorld = 0;\n' +
+    'let placeAt = 0, placeFireAt = 0, placeSaid = "", placeFire = -1, placeBeat = 0, fireFlame = -1;\n' +
+    'const FIRE_INSIDE = 90, PLACE_FAST = 250, PLACE_SLOW = 1000, PLACE_LIVE = 100, PLACE_BEAT = 30000;\n' +
     'const say = () => {};\n' + ground + '\n' + onLoad + '\n' + came + '\n' + onPlace +
-    '\nreturn { frame: cameBack, menuPhase: function () { return menuPhase; } };');
+    '\nreturn { frame: cameBack, menuPhase: function () { return menuPhase; },' +
+    ' relog: function (at) { relogAt = at; } };');
   g.api = fn(sp, g.world, gameMenuOpen, choiceUp, menuGone, log, guard, clockDate, 7,
     line => g.placeReports.push(line), () => g.fireDistance);
   g.samplePlace = () => {
     g.clock += 1000;
     handlers.update();
   };
-  // Update frames: none while the main menu is up, as in the game.
+  // Update frames, on through the main menu, as after our own quit.
   g.frames = function (n) {
     let any = false;
     for (let i = 0; i < n; i++) {
       g.clock += 16;
-      if (g.menus['Main Menu']) { continue; }
       any = g.api.frame(g.clock) || any;
     }
     return any;
   };
   g.load = function () { handlers.loadGame(); };
-  // A way out: flag down and connection closed, then a few frames of the old
-  // world while the quit lands, then the main menu.
+  // A way out: flag down and connection closed, backToChoice clears
+  // relogAt, then a few frames of the old world while the quit lands, then
+  // the main menu, where update goes on.
   g.leave = function () {
     g.world.__thornswoodInWorld = false;
     g.connected = false;
+    g.api.relog(0);
     g.frames(10);
     g.menus['Main Menu'] = true;
+    g.frames(30);
   };
-  // A pick: connect again, the load, the loading screen, the world.
-  g.pick = function () {
+  // A pick: relogAs connects again while the main menu is still up, then the
+  // character is placed. By a move (how 'move', what the client does after
+  // our own quit, 27 Nov) there is no load; by a load there is.
+  g.pick = function (how) {
     g.choice = false;
+    g.api.relog(g.clock);
     g.connected = true;
+    g.frames(20);
     g.menus['Main Menu'] = false;
     g.menus['Loading Menu'] = true;
-    g.load();
+    if (how === 'load') { g.load(); }
     g.frames(30);
     g.menus['Loading Menu'] = false;
   };
@@ -177,7 +189,8 @@ if (came && onLoad && onPlace) {
         g.world.__thornswoodInWorld === false);
     g.choice = true;
     g.frames(30);
-    g.pick();
+    yes('R2 nor does the main menu, where update goes on', g.world.__thornswoodInWorld === false);
+    g.pick('load');
     yes('R2 nor does the loading screen', g.world.__thornswoodInWorld === false);
     const arrived = g.frames(1);
     yes('R2 THE BUG: back in the world, it is marked as back',
@@ -188,17 +201,30 @@ if (came && onLoad && onPlace) {
     yes('R2 once, not every frame after', !g.frames(50) && g.logs.length === 1);
   }
 
-  // R3: the old world's last frames still connected (a quit before the close
-  // lands): no load since the flag went down, so no arrival.
+  // R3: the old world's last frames still connected (a close that did not
+  // take): no pick since the flag went down, so no arrival.
   {
     const g = game();
     g.world.__thornswoodInWorld = false;
     g.frames(10);
-    yes('R3 no load since leaving, no arrival even while connected',
+    yes('R3 no pick since leaving, no arrival even while connected',
         g.world.__thornswoodInWorld === false);
   }
 
-  // R4: the load came, but the connection did not.
+  // R9: #7473. The pick placed by a move, with no load at all.
+  {
+    const g = game();
+    g.leave();
+    g.pick('move');
+    yes('R9 the pick connected at the main menu is not yet an arrival',
+        g.world.__thornswoodInWorld === false);
+    const arrived = g.frames(1);
+    yes('R9 THE BUG: placed by a move with no load, it is marked as back',
+        arrived && g.world.__thornswoodInWorld === true &&
+        g.logs.some(function (l) { return /back in the world as profile 7 .*after the pick connected again/.test(l); }));
+  }
+
+  // R4: the world came, but the connection did not.
   {
     const g = game();
     g.leave();
@@ -212,14 +238,14 @@ if (came && onLoad && onPlace) {
     yes('R4 then connected, it is', g.world.__thornswoodInWorld === true);
   }
 
-  // R5: the world loads with the choice still up (the client's own fallback).
+  // R5: the world comes with the choice still up.
   {
     const g = game();
     g.leave();
     g.choice = true;
+    g.api.relog(g.clock);
     g.connected = true;
     g.menus['Main Menu'] = false;
-    g.load();
     g.choice = true;
     g.frames(1);
     yes('R5 a choice still up is taken down, as at the first arrival',
@@ -229,12 +255,12 @@ if (came && onLoad && onPlace) {
   // R6: out and back twice.
   {
     const g = game();
-    for (let round = 1; round <= 2; round++) { g.leave(); g.pick(); g.frames(3); }
+    for (let round = 1; round <= 2; round++) { g.leave(); g.pick(round === 1 ? 'load' : 'move'); g.frames(3); }
     yes('R6 each return is marked', g.world.__thornswoodInWorld === true &&
         g.logs.filter(function (l) { return l.indexOf('back in the world') !== -1; }).length === 2);
   }
 
-  // R7: no character yet after the load, so nothing is claimed.
+  // R7: no character yet after the pick, so nothing is claimed.
   {
     const g = game();
     g.leave();
