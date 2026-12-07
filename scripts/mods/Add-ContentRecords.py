@@ -313,6 +313,34 @@ of each hold capital (WHERE THE STATIONS STAND, above), and carries ThornswoodCr
 until now. Skyrim's own alchemy lab cannot show a recipe at all: it brews from
 the effects ingredients share. So the physicker's two are made at this one.
 
+THE WARDWEAVER'S SOUL GEMS (#4673). Patrick, 26 October 2026, A on the report
+page (#3132, #5038): the Wardweaver makes soul gems, a size up by rank, at the
+arcane enchanter. Nobody made the lesser, common, greater, grand or black soul
+gem, so the seven Tribunal robe and mantle rows that ask for a common gem could
+not be made. Skyrim's arcane enchanter cannot show a recipe at all: its workbench
+type (WBDT 03) opens the enchanting menu, which works from what is learned and
+lists no COBJ. So, the way the Physicker's lab stands beside Skyrim's own,
+ThornswoodCraftingSoulGemWorkbench (FURN 0x501D001) is a create-object bench,
+WBDT 01 and the enchanting skill (0x17), wearing Skyrim's arcane enchanter
+(CraftingEnchantingWorkbench, FURN 0xBAD0D: its mesh, bounds, marker and the
+isEnchanting working animation), carrying ThornswoodCraftingSoulGem (KYWD
+0x501D000). scripts\\dev\\Build-StationSites.py stands one beside the court
+wizard's arcane enchanter in each of the nine hold capitals (the 'gem' kind).
+
+    ThornswoodRecipeSoulGemLesser    2 petty soul gems into a lesser. Novice.
+    ThornswoodRecipeSoulGemCommon    2 lesser into a common. Advanced.
+    ThornswoodRecipeSoulGemGreater   2 common into a greater. Expert.
+    ThornswoodRecipeSoulGemGrand     2 greater into a grand. Master.
+    ThornswoodRecipeSoulGemBlack     2 grand into a black. Master.
+
+Each makes Skyrim's own empty gem. The petty gem at the bottom is the one the
+Enchanter's Blackreach geode work gives (game\\data\\merchant-scarce-geodes.json),
+which is the geode the decision names; the dungeons pay every size as before.
+The bench's keyword gives every row to Enchanter/Wardweaver (BENCH_OWNER in
+scripts\\dev\\Build-RecipeTable.ps1), and records\\recipe-owners.json names each
+rank. Two of the size below is this change's pick of "several", worth at least
+the gem it makes; the numbers are one table, SOUL_GEM_RECIPES.
+
 The owner and the half are named in records/recipe-owners.json (RECIPE_OWNER
 in scripts/dev/Build-RecipeTable.ps1), because none of the four can be read off a
 MISC at these benches. All four MISC records wear Skyrim's charcoal stick,
@@ -471,6 +499,7 @@ CONTENTS = (
     (r'(KYWD|FURN) ThornswoodCraftingCharcoalKiln', 'own', 'charcoal kilns'),
     (r'(KYWD|FURN) ThornswoodCraftingAlchemy', 'own', 'alchemy labs'),
     (r'(KYWD|FURN) ThornswoodCraftingWoodworking', 'own', 'woodworking benches'),
+    (r'(KYWD|FURN) ThornswoodCraftingSoulGem|COBJ ThornswoodRecipeSoulGem\w+$', 'own', 'soul gem benches'),
     (r'FURN ThornswoodFurnitureSaltMine$', 'own', 'salt quarries'),
     (r'FLOR ThornswoodFloraBeehive$', 'own', 'beehives'),
     (r'ACTI ThornswoodActivator(Well|Water)Bucket$', 'own', 'well and water buckets'),
@@ -1493,6 +1522,34 @@ KILN_BOUNDS = (-229, -149, -34, 212, 305, 254)
 ALCHEMY_LAB = 0x5042E69
 ALCHEMY_MODEL = 'Furniture\\AlchemyWorkbench.nif'
 ALCHEMY_BOUNDS = (-60, -10, -34, 60, 123, 112)
+# The Wardweaver's soul gem bench (#4673, THE WARDWEAVER'S SOUL GEMS above) is
+# Skyrim's arcane enchanter (CraftingEnchantingWorkbench, FURN 0xBAD0D): its
+# mesh, bounds, marker (MNAM 0x40000001, entered from the front, as BENCH_MARKERS
+# and BENCH_ENTRY are) and isEnchanting, made a bench that makes things from a
+# recipe list under Thornswood's keyword. Read out of Skyrim.esm on 7 Dec 2026.
+SOUL_GEM_KEYWORD = 0x501D000
+SOUL_GEM_BENCH = 0x501D001
+SOUL_GEM_MODEL = 'Furniture\\EnchantingWorkbench.nif'
+SOUL_GEM_BOUNDS = (-88, -10, -34, 88, 160, 166)
+SOUL_GEM_FULL = 'Soul Gem Bench'
+ENCHANTING_SKILL = 0x17          # WBDT's skill: Enchanting, as the arcane enchanter's 03 17
+IS_ENCHANTING = 0x0006E2A3       # isEnchanting, the arcane enchanter's working animation
+# Skyrim.esm's empty soul gems (SLGM), smallest first, and each one's recipe:
+# what it makes, its form id, its editor id, and the gem below it, two of which
+# make it. The ranks are in records\recipe-owners.json.
+SOUL_GEM_PETTY = 0x0002E4E2
+SOUL_GEM_LESSER = 0x0002E4E4
+SOUL_GEM_COMMON = 0x0002E4E6
+SOUL_GEM_GREATER = 0x0002E4F4
+SOUL_GEM_GRAND = 0x0002E4FC
+SOUL_GEM_BLACK = 0x0002E500
+SOUL_GEM_RECIPES = (
+    (0x501D010, 'ThornswoodRecipeSoulGemLesser', SOUL_GEM_LESSER, SOUL_GEM_PETTY, 2),
+    (0x501D011, 'ThornswoodRecipeSoulGemCommon', SOUL_GEM_COMMON, SOUL_GEM_LESSER, 2),
+    (0x501D012, 'ThornswoodRecipeSoulGemGreater', SOUL_GEM_GREATER, SOUL_GEM_COMMON, 2),
+    (0x501D013, 'ThornswoodRecipeSoulGemGrand', SOUL_GEM_GRAND, SOUL_GEM_GREATER, 2),
+    (0x501D014, 'ThornswoodRecipeSoulGemBlack', SOUL_GEM_BLACK, SOUL_GEM_GRAND, 2),
+)
 # The salt quarry (miner.md) wears Skyrim's moonstone vein (MineOreMoonstone02,
 # ACTI 0xA2C4F), pale like salt, and its bounds. It is furniture nobody sits
 # at: no markers. The server answers the swing.
@@ -2039,6 +2096,7 @@ def thornswood_records(clam, scrap):
         kywd(KILN_KEYWORD, 'ThornswoodCraftingCharcoalKiln'),
         kywd(ALCHEMY_KEYWORD, 'ThornswoodCraftingAlchemy'),
         kywd(WOODWORKING_KEYWORD, 'ThornswoodCraftingWoodworking'),
+        kywd(SOUL_GEM_KEYWORD, 'ThornswoodCraftingSoulGem'),
         acti(BOARD, 'ThornswoodMessageBoard', BOARD_BOUNDS, 'Message Board', BOARD_MODEL),
         acti(DROP_BOX, 'ThornswoodDropBox', DROP_BOX_BOUNDS, 'Drop Box', DROP_BOX_MODEL),
         own_record(b'FLOR', BEEHIVE, [
@@ -2054,6 +2112,10 @@ def thornswood_records(clam, scrap):
               ALCHEMY_MODEL,
               (FURNITURE_FORCE_3RD, FURNITURE_SPECIAL, IS_ALCHEMY, ALCHEMY_KEYWORD, RACE_TO_SCALE),
               skill=0x10),
+        bench(SOUL_GEM_BENCH, 'ThornswoodCraftingSoulGemWorkbench', SOUL_GEM_BOUNDS, SOUL_GEM_FULL,
+              SOUL_GEM_MODEL,
+              (FURNITURE_FORCE_3RD, FURNITURE_SPECIAL, IS_ENCHANTING, SOUL_GEM_KEYWORD, RACE_TO_SCALE),
+              skill=ENCHANTING_SKILL),
         own_record(b'FURN', SALT_QUARRY, [
             (b'EDID', zstr('ThornswoodFurnitureSaltMine')), (b'OBND', bounds(QUARRY_BOUNDS)),
             (b'FULL', zstr('Salt Quarry')), (b'MODL', zstr(QUARRY_MODEL)),
@@ -2069,6 +2131,8 @@ def thornswood_records(clam, scrap):
                         CHARCOAL_VALUE, CHARCOAL_WEIGHT))
     for item, recipe, item_id, recipe_id, name, logs, makes in CHARCOAL_GRADES:
         out.append(cobj(recipe, recipe_id, [(FIREWOOD, logs)], makes, KILN_KEYWORD))
+    for recipe, recipe_id, gem, smaller, count in SOUL_GEM_RECIPES:
+        out.append(cobj(recipe, recipe_id, [(smaller, count)], gem, SOUL_GEM_KEYWORD))
 
     def stick(fid, edid, name, value, weight):
         return misc(fid, edid, name, CHARCOAL_MODEL, CHARCOAL_BOUNDS, value, weight)
@@ -2333,7 +2397,7 @@ STATION_SITES = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__
                                               'game', 'data', 'station-sites.json'))
 STATION_NAMES = {KILN: 'charcoal kilns', SALT_QUARRY: 'salt quarries', BEEHIVE: 'beehives',
                  ALCHEMY_LAB: 'alchemy labs', WELL_BUCKET: 'well buckets', RIVER_BUCKET: 'water buckets',
-                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots'}
+                 STUDY_DESK: 'study desks', INN_COOKPOT: 'inn cooking pots', SOUL_GEM_BENCH: 'soul gem benches'}
 STATION_BASES = set(STATION_NAMES)
 QUEST_CONTENT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..',
                                              'game', 'data', 'quest-content.json'))

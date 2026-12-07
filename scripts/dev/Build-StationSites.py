@@ -227,6 +227,12 @@ KINDS = {
     # user does.
     'cook': {'base': 0x1010B3, 'plugin': 'Skyrim.esm', 'edid': 'CraftingCookingPotSm', 'name': 'cooking pot',
              'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 600, 'step': 16},
+    # The Wardweaver's soul gem bench (#4673) wears Skyrim's arcane enchanter:
+    # one furniture marker at its origin, entered from the front, as the lab's
+    # is (Add-ContentRecords.py, THE WARDWEAVER'S SOUL GEMS), so its user stands
+    # where the lab's does.
+    'gem': {'base': 0x1D001, 'edid': 'ThornswoodCraftingSoulGemWorkbench', 'name': 'soul gem bench',
+            'user': (-35.0, -55.0, 35.0, 8.0), 'flat': 8.0, 'reach': 900, 'step': 16},
 }
 
 RULES = {
@@ -267,6 +273,11 @@ RULES = {
              'Cornerclub in Windhelm and North Keep\'s inn have none. A room in a cell of a plugin that is not '
              'a master of the content plugin cannot take a placement there, so the server stands that pot at '
              'start, the way it stands the woodworking benches (#516).'),
+    'gem': ('One beside the court wizard\'s arcane enchanter in each of the nine hold capitals: the Jarl\'s '
+            'own hall, Falion\'s house in Morthal, whose Jarl keeps no wizard at court, and the College\'s Hall of '
+            'Countenance in Winterhold. Skyrim\'s arcane enchanter opens the enchanting menu, which lists no recipe, '
+            'so the Wardweaver makes soul gems, a size up by rank, at this bench beside it (Patrick, 26 October '
+            '2026, A on #3132; #4673; wardweaver.md).'),
     'lab': ('One in the apothecary of each of the nine hold capitals, the shop Skyrim marks as a store that holds '
             'Skyrim\'s own alchemy lab, beside that lab; Winterhold has no apothecary in town, so the College\'s '
             'Hall of Countenance. The poultice and the remedy are made only at Thornswood\'s lab (physicker.md, '
@@ -406,6 +417,27 @@ SITES = {
     'well-28': {'kind': 'well', 'where': 'ImpWell01 in TrevasWatchExterior01', 'anchors': ['69f82:Skyrim.esm'], 'ref': 0x1811B},
     'well-29': {'kind': 'well', 'where': 'FarmBWell01 in WindhelmMarketplaceExterior', 'anchors': ['9283:JKs Skyrim.esp'], 'ref': 0x1811C},
     'well-30': {'kind': 'well', 'where': 'RTPlazaWell01 in bcd0:Skyrim.esm', 'anchors': ['10060d:Skyrim.esm'], 'ref': 0x1811D},
+    # Soul gem benches (#4673): beside the court wizard's own arcane enchanter in
+    # each capital, read out of Skyrim.esm on 7 Dec 2026 (every placed
+    # CraftingEnchantingWorkbench and its tabletop, by cell). room: its cell.
+    'gem-whiterun': {'kind': 'gem', 'where': 'Farengar\'s study, Dragonsreach, Whiterun', 'room': '165a3:Skyrim.esm',
+                     'anchors': ['c6e44:Skyrim.esm'], 'ref': 0x18170},
+    'gem-solitude': {'kind': 'gem', 'where': 'Sybille Stentor\'s rooms, the Blue Palace, Solitude',
+                     'room': '16a04:Skyrim.esm', 'anchors': ['c6c95:Skyrim.esm'], 'ref': 0x18171},
+    'gem-windhelm': {'kind': 'gem', 'where': 'Wuunferth\'s quarters, the Palace of the Kings, Windhelm',
+                     'room': '97299:Skyrim.esm', 'anchors': ['d643b:Skyrim.esm'], 'ref': 0x18172},
+    'gem-riften': {'kind': 'gem', 'where': 'Wylandriah\'s quarters, Mistveil Keep, Riften', 'room': '16bd2:Skyrim.esm',
+                   'anchors': ['c6fbe:Skyrim.esm'], 'ref': 0x18173},
+    'gem-markarth': {'kind': 'gem', 'where': 'Calcelmo\'s quarters, Understone Keep, Markarth', 'room': '16df2:Skyrim.esm',
+                     'anchors': ['c76e6:Skyrim.esm'], 'ref': 0x18174},
+    'gem-falkreath': {'kind': 'gem', 'where': 'the Jarl\'s Longhouse, Falkreath', 'room': '13a79:Skyrim.esm',
+                      'anchors': ['10cd69:Skyrim.esm'], 'ref': 0x18175},
+    'gem-dawnstar': {'kind': 'gem', 'where': 'Madena\'s corner, the White Hall, Dawnstar', 'room': '13a80:Skyrim.esm',
+                     'anchors': ['c76e4:Skyrim.esm'], 'ref': 0x18176},
+    'gem-morthal': {'kind': 'gem', 'where': 'Falion\'s house, Morthal', 'room': '138d0:Skyrim.esm',
+                    'anchors': ['c6c3f:Skyrim.esm'], 'ref': 0x18177},
+    'gem-winterhold': {'kind': 'gem', 'where': 'the College\'s Hall of Countenance, Winterhold',
+                       'room': '1380f:Skyrim.esm', 'anchors': ['86d3e:Skyrim.esm'], 'ref': 0x18178},
     # Cooking pots (#6893): beside the room's own cooking scenery, or its
     # fireplace. room: the inn's cell. stand: 'server' where the content
     # plugin cannot place into that cell, which the builder checks.
@@ -1243,6 +1275,19 @@ def anchors_for(site, s, world, first, benches):
                 return '%s is not one of Skyrim\'s alchemy labs' % a
             if r['space'][0] != 'cell':
                 return 'the lab %s is not indoors' % a
+            out.append((key_of(a), r))
+        return out
+    if kind == 'gem':
+        out = []
+        for a in s['anchors']:
+            r = first.refs.get(key_of(a))
+            b = world.bases.get(r['base']) if r else None
+            if not r or not usable(r):
+                return 'the arcane enchanter %s is not placed, or is switched off or has an enable parent' % a
+            if not b or b[0] != 'FURN' or 'WICraftingEnchanting' not in [world.kywd.get(x, '') for x in b[3]]:
+                return '%s is not one of Skyrim\'s arcane enchanters' % a
+            if r['space'] != ('cell', key_of(s['room'])):
+                return 'the arcane enchanter %s is not in the room %s' % (a, s['room'])
             out.append((key_of(a), r))
         return out
     if kind == 'cook':
