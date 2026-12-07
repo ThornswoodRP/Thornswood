@@ -86,18 +86,6 @@ function waiter(me) {
   return me;
 }
 
-/*
-  A page's own ping, answered once the service has handled everything that
-  socket sent before it, and written after everything it sent that socket
-  before it (#519). So once the pong is in, nothing the service sent this
-  socket before it is still to come.
-*/
-function settle(me, who) {
-  const mark = me.msgs.length;
-  me.send({ t: 'ping' });
-  return me.until(() => me.msgs.slice(mark).some((m) => m.t === 'pong'), 'pong to a ping from ' + who);
-}
-
 /* Waits for srv's own "listening on ...:port" line and gives the port it
    names. Each copy starts on port 0, so the system gives it a port as it
    binds and no other process can take that port first (#7364). Given another
